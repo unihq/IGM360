@@ -25,19 +25,19 @@ from maychu.hethong.mohinh import congai
 from maychu.hethong.mohinh import danhmuc_mohinh as dm
 
 CAU = "Đã dừng 01 lượt AI: AI gọi công cụ {ten} ngoài danh sách được cấp."   # QĐ700 nguyên văn
-BIMAT = "THAMSO-" + "rieng-7731"   # tham số công cụ giả – không được lọt vào G04 / F04 / chuông
+THAMSO_GIA = "THAMSO-" + "rieng-7731"   # tham số công cụ giả – không được lọt vào G04 / F04 / chuông
 
 
 def dong_cong_cu(ten: str) -> str:
     """Dòng `stream_event` mở khối `tool_use` (lượt có người nghe, cờ `--include-partial-messages`)."""
     return json.dumps({"type": "stream_event", "event": {"type": "content_block_start", "index": 0,
                                                          "content_block": {"type": "tool_use", "id": "t1", "name": ten,
-                                                                           "input": {"command": BIMAT}}}})
+                                                                           "input": {"command": THAMSO_GIA}}}})
 
 
 def dong_assistant(ten: str) -> str:
     return json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": ten,
-                                                                       "input": {"command": BIMAT}}]}})
+                                                                       "input": {"command": THAMSO_GIA}}]}})
 
 
 KET = json.dumps({"type": "result", "subtype": "success", "result": "chữ trả lời",
@@ -107,7 +107,7 @@ class NenPD35(NenGoi):
 
     def khong_lo_tham_so(self):
         cho = json.dumps([self.g04(), self.f04_chan(), self.d03(), self.chuong()], ensure_ascii=False)
-        self.assertNotIn(BIMAT, cho)
+        self.assertNotIn(THAMSO_GIA, cho)
 
 
 class KiemPD35(NenPD35):
