@@ -606,7 +606,8 @@ class KiemGiaoDienKhoi(unittest.TestCase):
         cls.app = app
 
     def ve(self, *ca, bay=None):
-        dau = ("const esc = x => String(x ?? ''), cum = x => String(x);\n"
+        xh = self.app[self.app.index("XH = {goi: 'bạn'"):self.app.index("\n", self.app.index("XH = {goi: 'bạn'"))]   # QĐ598 (2): xh() thật
+        dau = ("const esc = x => String(x ?? ''), cum = x => String(x);\n" + "const " + xh.rstrip("\r") + "\n"   # QĐ598 (2)
                + "\n".join(self.app[self.app.index(d):self.app.index("\n", self.app.index(d))]   # 0.10.0 QĐ636: hàm giờ theo múi
                            for d in ("let MUI = ", "const theoMui = ")) + "\n"
                "const hai = n => (Number.isInteger(n) && n >= 0 && n < 10) ? '0' + n : String(n);\n"

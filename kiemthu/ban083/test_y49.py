@@ -340,7 +340,7 @@ class KiemChu(unittest.TestCase):
         for x in ("'Sao lưu dữ liệu'", "'Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive.'" if False else "Tắt sao lưu Google Drive?",
                   "Bản sao chỉ nằm trên máy chủ. Máy chủ hỏng thì không lấy lại được.", "Drive chưa nối: bản sao chỉ nằm trên máy chủ.",
                   "Sao lưu Google Drive đang tắt: bản sao chỉ lưu trên máy chủ.", "Bản này có nâng dữ liệu.", "Bản sao Drive: tắt",
-                  "tat: 'tắt'", " · Mặc định", " · Bạn đổi"):
+                  "tat: 'tắt'", " · Mặc định", " · {Gọi} đổi"):   # QĐ598 (2)
             self.assertIn(x, chu)
         self.assertEqual(thongso.GIAI_THICH["saoluu_drive"], "Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive.")
         self.assertEqual(antoan.CHU["sao_loi"], "Chưa tạo được bản sao trước khi cập nhật: {lydo}")

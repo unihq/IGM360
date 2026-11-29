@@ -18,7 +18,7 @@ from urllib.parse import urlencode
 import httpx
 
 from maychu.dulieu import muigio
-from maychu.dulieu import ketnoi, phienban
+from maychu.dulieu import hoso, ketnoi, phienban
 from maychu.hethong.kekhoa import kho
 
 URL_XIN = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -127,7 +127,7 @@ def _ma(thumuc, c) -> str:
     r = c.post(URL_MA, data={"client_id": ud["client_id"], "client_secret": ud["client_secret"],
                              "refresh_token": kho.doc(ma_lammoi, thumuc), "grant_type": "refresh_token"})
     if r.status_code != 200:
-        _ghi_loi(thumuc, "Google từ chối quyền đẩy file (có thể bạn đã gỡ quyền); bấm Kết nối lại", "mat_quyen")
+        _ghi_loi(thumuc, "Google từ chối quyền đẩy file (có thể {gọi} đã gỡ quyền); bấm Kết nối lại", "mat_quyen")
         raise PermissionError("mat_quyen")
     kq = r.json()
     _MA_TRUYCAP.update(ma=kq["access_token"], het=time.time() + int(kq.get("expires_in", 3600)) - 60)
@@ -251,7 +251,7 @@ def ngung(thumuc: Path | None = None) -> None:
     _MA_TRUYCAP.clear()
 
 
-def tinh_hinh(thumuc: Path | None = None) -> dict:
+def tinh_hinh(thumuc: Path | None = None, xungho: dict | None = None) -> dict:
     """Số cho màn 11: trạng thái kết nối, hàng chờ, lần đẩy gần nhất."""
     cn = ketnoi.mo("Ketnoi", thumuc)
     try:
@@ -268,6 +268,6 @@ def tinh_hinh(thumuc: Path | None = None) -> dict:
         h.close()
     return {"co_ungdung": bool(kho.tim(DV_UNGDUNG, thumuc)), "ketnoi_id": k[0] if k else None,
             "trangthai": k[1] if k else None, "phien": k[2] if k else None, "noi_luc": k[3] if k else None,
-            "loi": k[4] if k else None, "hang_cho": {"cho": dem.get("cho", 0), "loi": dem.get("loi", 0),
+            "loi": hoso.ghep_xungho(k[4], xungho) if k else None, "hang_cho": {"cho": dem.get("cho", 0), "loi": dem.get("loi", 0),
                                                        "xong": dem.get("xong", 0)},
             "cho_byte": cho_byte, "day_cuoi": cuoi}

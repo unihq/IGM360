@@ -38,7 +38,7 @@ DANHMUC = [
     ("chuong_tamtat", 2, "Tạm tắt thông báo", "codong", "", "0", {"0": "Tắt", "1": "Bật"}, ""),
     ("tyle_bao_hanmuc_tuan", 2, "Báo khi gói AI dùng quá hạn mức tuần", "so", "%", "80", None, ""),   # QĐ165, PTD-06 mục 10
     ("nguong_tien_ai_tuapdung", 2, "Ngưỡng tự duyệt", "so", "đ", None, None,
-     "GĐ 1: AI chỉ đề xuất, mọi việc chờ bạn bấm."),
+     "GĐ 1: AI chỉ đề xuất, mọi việc chờ {gọi} bấm."),
     ("tran_tien_thang_khoa_api", 2, "Hạn mức chi tháng", "so", "USD", None, None,
      "Không gọi AI bằng khóa API, chỉ dùng gói"),
     ("nhip_gui_baocao", 3, "Nhịp gửi báo cáo định kỳ", "chu", "", None, {"hangngay": "Mỗi ngày", "hangtuan": "Mỗi tuần"},
@@ -172,7 +172,8 @@ def doc_mot(ten: str, macdinh: str | None = None, thumuc: Path | None = None) ->
     return d[1] if d and d[1] not in (None, "") else macdinh
 
 
-def doc_het(thumuc: Path | None = None) -> dict:
+def doc_het(thumuc: Path | None = None, xungho: dict | None = None) -> dict:
+    from maychu.dulieu import hoso   # QĐ598: "khi_trong" là chữ cố định có mẫu; mặc định "bạn"
     ngay = _hom_nay()
     cn = ketnoi.mo("Dulieu_Chinh", thumuc)
     try:
@@ -186,7 +187,7 @@ def doc_het(thumuc: Path | None = None) -> dict:
                        "giatri": gt, "giatri_chu": (lua or {}).get(gt, gt) if gt is not None else None,
                        "hieuluc_tu": d[2] if d else None, "nguoi_dat": d[3] if d else None,
                        "luachon": [{"giatri": k, "chu": v} for k, v in (lua or {}).items()],
-                       "khi_trong": trong, "khong_sua": KHONG_SUA.get(ten),
+                       "khi_trong": hoso.ghep_xungho(trong, xungho), "khong_sua": KHONG_SUA.get(ten),
                        "cong_tac": ten in CONG_TAC, "giai_thich": GIAI_THICH.get(ten), "sap_ap_dung": {"giatri": sap[0], "tu": sap[1]} if sap else None})
     finally:
         cn.close()

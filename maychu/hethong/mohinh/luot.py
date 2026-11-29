@@ -15,15 +15,15 @@ import time
 from datetime import timedelta
 
 from maychu.dulieu import muigio
-from maychu.dulieu import ketnoi, maso
+from maychu.dulieu import hoso, ketnoi, maso
 
 BOOT_ID = maso.tao()   # mã lần khởi động: dòng G02 `dangchay` mang mã khác là lượt bị cắt do khởi động lại
 GIU_SU_KIEN_GIAY = 300
 GIAY_TOIDA_XEM = 600   # `giu_den` = bắt đầu + 600 giây: chỉ để xem, không dùng làm điều kiện đóng (SOAT-H2 S1)
 LOAI = "trochuyen"
 # QĐ352 (anh "Duyệt A cả 02"), đúng chữ bảng "Câu báo trò chuyện 0.8.7"
-CHU_CAT = "Câu trả lời bị ngắt vì phần mềm khởi động lại. Bạn gửi lại câu hỏi."
-CHU_CHO_CAPNHAT = "Phần mềm đang chờ cập nhật nên chưa nhận câu hỏi mới. Câu hỏi vẫn ở ô nhập, bạn gửi lại sau khi cập nhật xong."
+CHU_CAT = "Câu trả lời bị ngắt vì phần mềm khởi động lại. {Gọi} gửi lại câu hỏi."   # QĐ598 mẫu: thay lúc ghi tin
+CHU_CHO_CAPNHAT = "Phần mềm đang chờ cập nhật nên chưa nhận câu hỏi mới. Câu hỏi vẫn ở ô nhập, {gọi} gửi lại sau khi cập nhật xong."   # QĐ598 mẫu
 PHU_CAT = {"loai": "luot_cat"}   # QĐ350: tin bị cắt không hiện nút "Mở Mô hình AI"
 KET_THUC = ("xong", "dung", "loi")
 
@@ -184,7 +184,9 @@ def doi_chieu_dong(luot_id: str, ketqua_json: str | None, thumuc=None) -> str | 
     if co_hoi and ht:   # tin hỏi đã ghi mà không có trả lời → 01 tin báo bị cắt (QĐ352 Đ2, QĐ350)
         cn = ketnoi.mo("Bot", thumuc)
         try:
-            trochuyen._ghi_tin(cn, ht, "hethong", CHU_CAT, trangthai="loi", tra_loi_cho=hoi, phu=PHU_CAT)
+            d = cn.execute("SELECT nguoidung_id FROM hoithoai WHERE id = ?", (ht,)).fetchone()
+            chu = hoso.ghep_xungho(CHU_CAT, hoso.cua_nguoidung(d[0] if d else None, thumuc))   # QĐ598: xưng hô của chủ cuộc
+            trochuyen._ghi_tin(cn, ht, "hethong", chu, trangthai="loi", tra_loi_cho=hoi, phu=PHU_CAT)
         finally:
             cn.close()
     return "cat"

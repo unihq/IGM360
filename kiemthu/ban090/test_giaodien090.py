@@ -17,10 +17,10 @@ CHU_2LOP = {
     "gat": "Bật đăng nhập 02 lớp",                                                                              # 2
     "giaiBat": "Đăng nhập trên máy mới cần thêm mã 06 số trên điện thoại.",                                     # 3
     "giaiTat": "Chỉ cần mật khẩu là vào được phần mềm.",                                                        # 4
-    "baoTat": "Đăng nhập 02 lớp đang tắt: ai có mật khẩu của bạn là vào được phần mềm, gồm cả khóa kết nối và số liệu tài chính.",   # 5
+    "baoTat": "Đăng nhập 02 lớp đang tắt: ai có mật khẩu của {gọi} là vào được phần mềm, gồm cả khóa kết nối và số liệu tài chính.",   # 5; QĐ598 (2)
     "nutBatLai": "Bật lại",                                                                                     # 5
     "hopTatTieu": "Tắt đăng nhập 02 lớp?",                                                                      # 6
-    "hopTatThan": "Khi tắt, ai có mật khẩu của bạn là vào được phần mềm. Bạn nhập mật khẩu và mã 06 số đang hiện trên điện thoại để xác nhận.",   # 7
+    "hopTatThan": "Khi tắt, ai có mật khẩu của {gọi} là vào được phần mềm. {Gọi} nhập mật khẩu và mã 06 số đang hiện trên điện thoại để xác nhận.",   # 7; QĐ598 (2)
     "oMk": "Mật khẩu đang dùng", "oMa": "Mã 06 số", "huy": "Hủy", "nutTat": "Tắt 02 lớp",                      # 8
     "saiTat": "Mật khẩu hoặc mã 06 số chưa đúng.",                                                              # 9
     "hopBatTieu": "Bật lại đăng nhập 02 lớp",                                                                   # 10

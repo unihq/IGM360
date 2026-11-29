@@ -29,7 +29,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from maychu.dulieu import muigio
-from maychu.dulieu import ketnoi
+from maychu.dulieu import hoso, ketnoi
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.kekhoa.che import che  # noqa: F401 - nơi khác gọi `madaihan.che`
 
@@ -53,14 +53,14 @@ TIEN_TO = "sk-ant-oat01-"
 _KY_TU_AN = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
 # N28 (QĐ216): chữ báo khi dán mã, viết ở 01 chỗ; anh duyệt nguyên văn (QĐ217, bảng Z15b dòng 22, 23)
 CHU_DAN = {
-    "trong": "Bạn dán mã dài hạn vào ô",
+    "trong": "{Gọi} dán mã dài hạn vào ô",
     "chua_tron": "Mã vừa dán có {n} ký tự, chưa trọn. Chép lại cả mã rồi dán lại",   # Z15b dòng 23 (CPO trình anh)
     "trung": "Tài khoản Claude này đã kết nối ở Tài khoản {tk}. Phần mềm không lưu mã. Thu hồi mã vừa tạo ở claude.ai/settings/claude-code",   # Z15b dòng 22
     # Y38d N30: CHỮ MỚI do CDO đề xuất, CHỜ ANH DUYỆT (CPO trình): khóa API, và chuỗi không có tiền tố
     "khoa_api": "Đây là khóa API, không phải mã dài hạn. Khóa API thêm ở thẻ Khóa API.",            # QĐ219 A1
     "sai_tien_to": "Đây không phải mã dài hạn (mã bắt đầu bằng sk-ant-oat01-).",                     # QĐ219 A2
     # QĐ219 A8 (N40: không gỡ mã): "Lấy tên, gói" đăng nhập nhầm tài khoản đã có ở ô khác
-    "trung_dang_nhap_lai": "Bạn vừa đăng nhập tài khoản đã kết nối ở Tài khoản {tk}. Bấm Lấy tên, gói, đăng nhập đúng tài khoản của mã này.",
+    "trung_dang_nhap_lai": "{{Gọi}} vừa đăng nhập tài khoản đã kết nối ở Tài khoản {tk}. Bấm Lấy tên, gói, đăng nhập đúng tài khoản của mã này.",
 }
 
 
@@ -78,11 +78,11 @@ def hop_le(ma: str) -> bool:
     return isinstance(ma, str) and bool(MA_RE.fullmatch(lam_sach(ma)))
 
 
-def chu_loi_dan(ma) -> str:
+def chu_loi_dan(ma, xungho: dict | None = None) -> str:
     """N28 (c): câu báo ghi số ký tự đã nhận (không hiện mã), chỉ đúng chỗ dán."""
     s = lam_sach(ma)
     if not s:
-        return CHU_DAN["trong"]
+        return hoso.ghep_xungho(CHU_DAN["trong"], xungho)   # QĐ598: mặc định "bạn"
     if s.startswith("sk-ant-api"):   # Y38d N30: khóa API dán nhầm hộp
         return CHU_DAN["khoa_api"]
     if not s.startswith(TIEN_TO):
@@ -139,7 +139,7 @@ def luu(tk: int, ma: str, thumuc=None, nguoi: str = "hethong") -> dict:
     """Đ1, Đ7, Đ8: kiểm tiền tố rồi cất (thay dòng cũ nếu có). Trả thông tin thẻ."""
     ma = lam_sach(ma)
     if not hop_le(ma):
-        raise ValueError(chu_loi_dan(ma))
+        raise ValueError(chu_loi_dan(ma, hoso.cua_nguoidung(nguoi, thumuc)))
     han = muigio.gio_luu(muigio.bay() + timedelta(days=SO_NGAY))
     cu = kho.tim(dichvu(tk), thumuc)
     if cu:
@@ -333,12 +333,12 @@ def bat_dau_lay(tk: int, env: dict) -> dict:
     return {"loi": "Claude không đưa ra đường link đăng nhập", "chi_tiet": duoi}
 
 
-def gui_ma(tk: int, ma_web: str) -> dict:
+def gui_ma(tk: int, ma_web: str, xungho: dict | None = None) -> dict:
     """Gõ mã trang đăng nhập hiện, chờ mã dài hạn. {ma} (chỉ cho lớp lưu, không trả ra API) hoặc {loi}."""
     ma_web = "".join(str(ma_web or "").split())
     if lam_sach(ma_web).startswith(TIEN_TO):   # N28 (b): mã dài hạn dán nhầm ô bước 2 → hủy lượt, lưu như Dán mã
         huy_lay(tk)
-        return {"ma": lam_sach(ma_web), "dan_nham": True} if hop_le(ma_web) else {"loi": chu_loi_dan(ma_web)}
+        return {"ma": lam_sach(ma_web), "dan_nham": True} if hop_le(ma_web) else {"loi": chu_loi_dan(ma_web, xungho)}
     with _KHOA:
         p = _PHIEN.get(tk)
     if not p:
@@ -479,7 +479,8 @@ def ket_noi(tk: int, ma: str, nguoi: str = "hethong", thumuc=None) -> dict:
                lydo=loi or None, thumuc=thumuc)
     return {"xong": True, "goi_thu": dat, **({"loi_goi_thu": loi} if loi else {}), **({"giu_ma_cu": True} if giu_cu else {}),
             **({"het_hanmuc": True} if kiem.get("het_hanmuc") else {}),   # QĐ222: giao diện báo câu A15
-            **({"trung_voi": trung_o1, "lay_lai": True, "trung_chu": CHU_DAN["trung_dang_nhap_lai"].format(tk=trung_o1)}
+            **({"trung_voi": trung_o1, "lay_lai": True,   # QĐ598: chữ cố định ghép theo người bấm (mặc định "bạn")
+                "trung_chu": hoso.ghep_xungho(CHU_DAN["trung_dang_nhap_lai"].format(tk=trung_o1), hoso.cua_nguoidung(nguoi, thumuc))}
                if trung_o1 else {}), **(tt or {})}   # QĐ223: giao diện hiện ô A8 kèm nút "Lấy tên, gói" ở tài khoản 1
 
 

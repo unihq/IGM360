@@ -8,14 +8,22 @@ N0 (QĐ344, QĐ347, QĐ350; kế hoạch Kehoach_Luot_Chaynen mục 2, 8): `bat_
 Tin trả lời ghi `trangthai` (`xong`, `dung`) và `tra_loi_cho` = mã tin hỏi; tin hệ thống lỗi cũng ghi `tra_loi_cho` (C1).
 """
 import json
+import re
 import threading
 
 from maychu.dulieu import muigio
-from maychu.dulieu import ketnoi, maso, timchu
+from maychu.dulieu import hoso, ketnoi, maso, timchu
 from maychu.hethong.mohinh import congai, luot
 
 GIU_CHU = 24_000
-VAI_CHU = {"nguoi": "Bạn", "ai": "Trợ lý"}   # QĐ221: lời gửi AI xưng "bạn"
+# Bổ sung QĐ598 lần 2 (phương án B, CDA phiếu 17 mục 11.5): nhãn vai TRUNG TÍNH, không đại từ – cách xưng chỉ do dòng
+# hồ sơ trong lời dặn quyết; giữ mục đích QĐ221 (nhãn không kéo AI xưng sai), lịch sử giống nhau giữa các lượt.
+VAI_CHU = {"nguoi": "Người dùng", "ai": "Trợ lý"}
+NOI_HOI_TIEP = "Câu hỏi tiếp:"
+# Bổ sung QĐ598 (2), F04 CDA đã chốt: AI nhận ra cách xưng mới thì chèn khối ẩn; máy chủ kiểm rồi ghi hồ sơ, bỏ khối
+# trước khi lưu tin (0 lượt AI thêm, không dò mẫu chữ ở máy chủ). Khối thiếu dấu đóng (câu bị cắt) cũng bỏ tới hết chữ.
+KHOI_XUNGHO = re.compile(r"[ \t]*<!--IGM360_XUNGHO(.*?)(?:-->|\Z)\n?", re.S)
+TRUONG_XUNGHO = {"goi", "xung"}
 
 
 class DangTraLoi(Exception):
@@ -69,7 +77,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     if not noidung:
         raise ValueError("Chưa có nội dung")
     if capnhat.dang_cho():   # QĐ347 H1: 0 dòng G02, 0 tin
-        raise ChoCapNhat(luot.CHU_CHO_CAPNHAT)
+        raise ChoCapNhat(hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT, hoso.cua_nguoidung(nguoidung_id, thumuc)))   # QĐ598 mẫu
     if hoithoai_id is not None:
         cn = ketnoi.mo("Bot", thumuc)
         try:
@@ -113,7 +121,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     finally:
         cn.close()
     lich_su = "\n\n".join(f"{VAI_CHU[v]}: {n}" for v, n in truoc)[-GIU_CHU:]
-    cau = (f"Các lượt trước của cuộc trò chuyện:\n{lich_su}\n\nBạn hỏi tiếp:\n{noidung}" if lich_su else noidung)
+    cau = (f"Các lượt trước của cuộc trò chuyện:\n{lich_su}\n\n{NOI_HOI_TIEP}\n{noidung}" if lich_su else noidung)
     if nghe:
         lt.nghe = congai.Nghe(lt.phat)
     lt.phat("bat_dau", luot_id=lt.id, hoithoai_id=hoithoai_id)
@@ -123,14 +131,51 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     return {"hoithoai_id": hoithoai_id, "hoi": hoi, "luot_id": lt.id}
 
 
-def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None) -> dict:
+def _tach_khoi_xungho(chu: str) -> tuple[str, dict | None]:
+    """PD08: bỏ MỌI khối `<!--IGM360_XUNGHO {json}-->` khỏi chữ; trả (chữ đã bỏ khối, {goi, xung} của khối hợp lệ cuối
+    cùng hoặc None). Hợp lệ = JSON object đúng 02 trường `goi`, `xung`, mỗi bên 01–02 tiếng chỉ chữ cái (CDA 11.3);
+    khối hỏng, trường lạ, thiếu trường → bỏ khối, không ghi. Chữ không có khối → trả nguyên chữ."""
+    if not isinstance(chu, str) or "<!--IGM360_XUNGHO" not in chu:
+        return chu, None
+    moi = None
+    for m in KHOI_XUNGHO.finditer(chu):
+        try:
+            o = json.loads(m.group(1).strip())
+        except ValueError:
+            continue
+        if not isinstance(o, dict) or set(o) != TRUONG_XUNGHO:
+            continue
+        goi, xung = hoso.kiem_tu(o.get("goi")), hoso.kiem_tu(o.get("xung"))
+        if goi and xung:
+            moi = {"goi": goi, "xung": xung}
+    return KHOI_XUNGHO.sub("", chu).rstrip(), moi
+
+
+def _hoc_xungho(chu: str, nguoidung_id: str | None, thumuc=None) -> tuple[str, dict | None]:
+    """PD08: máy chủ kiểm khối rồi ghi hồ sơ (lần mới nhất thắng); lỗi ghi hồ sơ không làm hỏng lượt."""
+    chu, moi = _tach_khoi_xungho(chu)
+    if moi is None:
+        return chu, None
+    ma = hoso.ma_a18(nguoidung_id, thumuc)
+    if not ma:
+        return chu, None
+    try:
+        return chu, {k: v for k, v in hoso.ghi_xungho(ma, moi["goi"], moi["xung"], thumuc).items() if k != "luc"}
+    except (OSError, ValueError):
+        return chu, None
+
+
+def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung_id: str | None = None) -> dict:
     cn = ketnoi.mo("Bot", thumuc)
     try:
         if "loi" in kq:
             ly = "; ".join(f"{b['nguon']}: {b['lydo']}" for b in kq["bo_qua"])
             return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"] + (f" ({ly})" if ly else "") + ". Mở mục Mô hình AI để kiểm nguồn AI.",
                             trangthai="loi", tra_loi_cho=tin_hoi_id)
-        tl = _ghi_tin(cn, hoithoai_id, "ai", kq["chu"], kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id)
+        chu, xungho = _hoc_xungho(kq["chu"], nguoidung_id, thumuc)   # PD08: bỏ khối ẩn TRƯỚC khi lưu tin
+        tl = _ghi_tin(cn, hoithoai_id, "ai", chu, kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id)
+        if xungho:
+            tl["xungho"] = xungho   # giao diện đổi chữ theo cách xưng vừa học (PD09)
         tl["nguon"], tl["nguon_id"] = kq["nguon"], kq.get("nguon_id")   # Z10a: giao diện đặt chữ theo mã nguồn
         tl["mohinh_id"], tl["mohinh"], tl["ghim_hong"] = kq.get("mohinh_id"), kq.get("mohinh"), kq.get("ghim_hong")
         tl["md_hong"] = kq.get("md_hong")   # Y36c: lượt thường đã sang hãng khác vì mô hình mặc định hết hạn mức
@@ -147,12 +192,13 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc) -> None:
     tok = congai._NGHE.set(lt.nghe) if lt.nghe is not None else None
     try:
         try:
-            kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", mohinh_id=mohinh_id)   # CDA (1): không viecnen_id
+            kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
+                            ma_luot=lt.id, mohinh_id=mohinh_id)   # CDA (1): không viecnen_id; PD10, PD11: lời dặn của lượt
         except congai.DaDung:   # nền TC46: ghi phần chữ đã có
             cn = ketnoi.mo("Bot", thumuc)
             try:
-                tl = _ghi_tin(cn, lt.hoithoai_id, "ai", lt.nghe.chu_da_co() if lt.nghe else "", trangthai="dung",
-                              tra_loi_cho=hoi["id"])
+                tl = _ghi_tin(cn, lt.hoithoai_id, "ai", _tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe else "")[0],
+                              trangthai="dung", tra_loi_cho=hoi["id"])   # PD08: lượt dừng giữa chừng không ghi hồ sơ
             finally:
                 cn.close()
             luot.dong_g02(lt.id, "huy", thumuc=thumuc)
@@ -161,7 +207,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc) -> None:
             lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl}
             lt.phat("dung", tra_loi=tl)
             return
-        tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc)
+        tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id)
         luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", "không nguồn AI nào trả lời" if "loi" in kq else None, thumuc)
         lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl}
         lt.phat("xong", tra_loi=tl)
@@ -184,7 +230,8 @@ def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, m
     kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False)
     lt = luot.lay(kq["luot_id"], nguoidung_id)
     if lt is None or kq.get("trung"):
-        raise DangTraLoi("AI đang trả lời câu hỏi trước. Bạn gửi câu mới khi câu trả lời xong")   # QĐ358 (N2 câu 1), không dấu chấm cuối
+        raise DangTraLoi(hoso.ghep_xungho("AI đang trả lời câu hỏi trước. {Gọi} gửi câu mới khi câu trả lời xong",   # QĐ358 (N2 câu 1)
+                                          hoso.cua_nguoidung(nguoidung_id, thumuc)))   # không dấu chấm cuối; QĐ598 mẫu
     lt.luong.join()
     if lt.loi_ngoai is not None:
         raise lt.loi_ngoai

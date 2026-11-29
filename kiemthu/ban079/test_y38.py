@@ -271,7 +271,8 @@ class KiemLop3(NenAT):
             q = antoan.thong_tin_quayve()
             self.assertEqual((q["co"], q["ban"], q["mat_tu"][:16]), (True, "0.7.8", "2026-11-24T10:05"))
             self.assertIn("dữ liệu trả về lúc 10:05", q["chu"])                     # QĐ218 dòng 40
-            self.assertEqual(antoan.quay_ve("nguoi")["loi"], antoan.CHU["qv_can_dong_y"])
+            from maychu.dulieu import hoso   # QĐ598 (2)
+            self.assertEqual(antoan.quay_ve("nguoi")["loi"], hoso.ghep_xungho(antoan.CHU["qv_can_dong_y"]))   # QĐ598 (2)
             self.assertEqual(antoan.quay_ve("nguoi", True, tre_giay=0.01), {"ok": True, "ban": "0.7.8"})
             time.sleep(0.3)
             th.assert_called_once()
@@ -752,7 +753,8 @@ class KiemY38dBoSung(NenAT):
 
     def test_n40_cach_cdo_giu_ma(self):
         kq = self.lay_ten_trung(False)                                             # cách CDO: giữ mã, báo đăng nhập lại
-        self.assertEqual(kq["loi"], madaihan.CHU_DAN["trung_dang_nhap_lai"].format(tk=1))
+        from maychu.dulieu import hoso   # QĐ598 (2)
+        self.assertEqual(kq["loi"], hoso.ghep_xungho(madaihan.CHU_DAN["trung_dang_nhap_lai"].format(tk=1)))   # QĐ598 (2)
         self.assertEqual(madaihan.lay(2), MA_GIA)
         self.assertFalse(dg.tep_chup(2).exists())
 
@@ -809,8 +811,12 @@ class KiemY38e(NenAT):
         self.assertEqual((madaihan.CHU_DAN["khoa_api"], madaihan.CHU_DAN["sai_tien_to"]), (A[1], A[2]))
         self.assertEqual(madaihan.chu_loi_dan("sk-ant-api03-" + "x" * 85), A[1])
         self.assertEqual(madaihan.chu_loi_dan("abc-xyz-123"), A[2])
-        for k, c in (("khoaApi", A[1]), ("saiTienTo", A[2]), ("chepLoi", A[14]), ("kiemHanMucRe", A[15])):
+        for k, c in (("khoaApi", A[1]), ("saiTienTo", A[2]), ("kiemHanMucRe", A[15])):
             self.assertIn(f"  {k}: '{c}'", js)
+        from maychu.dulieu import hoso   # QĐ598 (2)
+        mau = "Trình duyệt chặn chép. {Gọi} bôi đen lệnh rồi chép tay."   # QĐ598 (2)
+        self.assertIn("  get chepLoi() { return (typeof xh === 'function' ? xh : String)('" + mau + "'); },", js)   # QĐ598 (2)
+        self.assertEqual(hoso.ghep_xungho(mau), A[14])   # QĐ598 (2): mặc định ra đúng câu A14
         self.assertIn("qvDang: 'Đang quay về bản ',", js)
         self.assertIn("tieuDangCn(CHU_CN.qvDang + q.ban)", js)                     # A3 = "Đang quay về bản " + bản trước
         d = {"luc": "x", "ban_truoc": "0.7.8", "ban_anh": "0.7.9"}
@@ -818,7 +824,7 @@ class KiemY38e(NenAT):
         self.assertEqual(antoan.chu_quay_ve_loi({**d, "kieu": "khoidong", "so_lan": 3}, "0.7.9"), A[7])
         self.assertEqual(antoan.cau_chuong(A[6]), A[4])
         self.assertEqual(antoan.cau_chuong(A[7]), A[5])
-        self.assertEqual(madaihan.CHU_DAN["trung_dang_nhap_lai"].format(tk=1), A[8])
+        self.assertEqual(hoso.ghep_xungho(madaihan.CHU_DAN["trung_dang_nhap_lai"].format(tk=1)), A[8])   # QĐ598 (2): mặc định ra câu A8
         self.assertEqual([antoan.TEN_DIEM[k] for k in ("ban", "dulieu", "luocdo", "cli", "o_trong")],
                          ["chưa lên đúng bản", "tệp dữ liệu hỏng", "cấu trúc dữ liệu lệch", "gói AI chưa chạy được",
                           "chưa đủ ổ trống"])                                       # A9–A13
@@ -926,9 +932,9 @@ class KiemY38f(NenAT):
         with mock.patch.object(trochuyen.congai, "goi", goi):
             kq = trochuyen.gui(None, ng, "Câu 01")
             trochuyen.gui(kq["hoithoai_id"], ng, "Câu 02")
-        self.assertEqual(trochuyen.VAI_CHU["nguoi"], "Bạn")
-        self.assertIn("Bạn: Câu 01", cau[1])
-        self.assertIn("\n\nBạn hỏi tiếp:\nCâu 02", cau[1])
+        self.assertEqual(trochuyen.VAI_CHU["nguoi"], "Người dùng")   # Bổ sung QĐ598 lần 2: nhãn trung tính (thay "Bạn" QĐ221)
+        self.assertIn("Người dùng: Câu 01", cau[1])                  # Bổ sung QĐ598 lần 2
+        self.assertIn("\n\nCâu hỏi tiếp:\nCâu 02", cau[1])           # Bổ sung QĐ598 lần 2
         self.assertIsNone(TU_ANH.search(cau[1]))
 
     def test_l3_may_chu_bao_lay_lai(self):
@@ -1095,7 +1101,8 @@ class KiemY38i(NenAT):
     def test_g1_o1_trung_o2_co_ma(self):
         kq, dx, gn = self.lay_ten_o1(o2_co_ma=True)
         self.assertEqual((kq["trung_voi"], kq.get("lay_lai"), kq.get("chu_rieng")), (2, True, True))
-        self.assertEqual(kq["loi"], madaihan.CHU_DAN["trung_dang_nhap_lai"].format(tk=2))   # A8, số ô đang giữ tài khoản
+        from maychu.dulieu import hoso   # QĐ598 (2)
+        self.assertEqual(kq["loi"], hoso.ghep_xungho(madaihan.CHU_DAN["trung_dang_nhap_lai"].format(tk=2)))   # A8, số ô đang giữ tài khoản; QĐ598 (2)
         self.assertEqual(madaihan.lay(1), MA_GIA)                                    # giữ mã ô 1
         self.assertIsNone(dg.doc_chup(1))                                            # không ghi tên, gói của ô 2 vào ô 1
         dx.assert_called_once()
@@ -1264,15 +1271,15 @@ class KiemChu(unittest.TestCase):
         js = (GD / "app.js").read_text(encoding="utf-8")
         for c in ("Mã dài hạn là gì?", "'Mã dài hạn'",
                   "Đăng nhập kiểu cũ có thể hết phiên giữa chừng: bot và việc nền dừng theo. Mã dài hạn giữ kết nối ổn định.",
-                  "Mỗi mã dùng 365 ngày. Mã mới chỉ cấp khi bạn đăng nhập trang claude.ai.",
-                  'Trước hạn 07 ngày, chuông nhắc mỗi ngày; bạn bấm "Lấy mã mới" là xong.',
-                  'Cách 1 (nên dùng): bấm "Kết nối Claude", máy chủ tự chạy lệnh; bạn chỉ đăng nhập claude.ai và dán mã xác nhận.',
+                  "Mỗi mã dùng 365 ngày. Mã mới chỉ cấp khi {gọi} đăng nhập trang claude.ai.",   # QĐ598 (2)
+                  'Trước hạn 07 ngày, chuông nhắc mỗi ngày; {gọi} bấm "Lấy mã mới" là xong.',   # QĐ598 (2)
+                  'Cách 1 (nên dùng): bấm "Kết nối Claude", máy chủ tự chạy lệnh; {gọi} chỉ đăng nhập claude.ai và dán mã xác nhận.',   # QĐ598 (2)
                   'Cách 2: khi máy chủ không tự lấy được, chạy lệnh claude setup-token ở máy khác rồi bấm "Dán mã".',
-                  "Mã vẫn tính vào gói Claude của bạn: việc chạy nền tính như khi đăng nhập gói.",
+                  "Mã vẫn tính vào gói Claude của {gọi}: việc chạy nền tính như khi đăng nhập gói.",   # QĐ598 (2)
                   'Mã dài hạn chỉ dán vào ô "Dán mã". Không chụp ảnh, không gửi qua tin nhắn.', "'Đã hiểu'",
                   "Tạo mã ở máy có Claude Code, chạy lệnh:", "'claude setup-token'", "'Đã chép.'", "'Thu hồi mã cũ ở trang '",
                   "claude.ai/settings/claude-code", "Trang hiện 01 mã xác nhận. Chép mã đó, dán vào ô dưới.",
-                  "Máy chủ tự đổi thành mã dài hạn, cất ở Két khóa; bạn không cần chép mã dài hạn.", "'Mã xác nhận'",
+                  "Máy chủ tự đổi thành mã dài hạn, cất ở Két khóa; {gọi} không cần chép mã dài hạn.", "'Mã xác nhận'",   # QĐ598 (2)
                   "'Kiểm mã · đạt '", "'Kiểm mã · chưa được '", "Claude chưa nhận mã này. Bấm Lấy mã mới hoặc Dán mã lại.",
                   "'Chưa kiểm được trùng tài khoản'",
                   "Phần mềm chưa có tên, gói của tài khoản này nên chưa so được với tài khoản khác. Mã vẫn dùng bình thường.",
@@ -1287,7 +1294,7 @@ class KiemChu(unittest.TestCase):
 
     def test_24_cau_05_lop_dung_nguyen_van(self):   # QĐ218 (bảng Z16 dòng 24–47)
         js = (GD / "app.js").read_text(encoding="utf-8")
-        for c in ("Bước 1/2 · Đang tạo bản sao Drive (tối đa 10 phút)", "Bước 1/2 · Bản sao Drive quá 10 phút, chờ bạn chọn",
+        for c in ("Bước 1/2 · Đang tạo bản sao Drive (tối đa 10 phút)", "Bước 1/2 · Bản sao Drive quá 10 phút, chờ {gọi} chọn",   # QĐ598 (2)
                   "'Bước 2/2 · Đang tải bản '", "'Chưa đủ ổ trống'", "Cập nhật khi chưa có bản sao Drive?",
                   "Máy chủ hỏng thì không lấy lại được bản sao này.", "'Kết nối Drive'", "'Hủy'", "'Vẫn cập nhật'",
                   "'Chế độ an toàn'", "'Việc nền, AI tạm dừng.'", "Chỉ mở Cập nhật và nhật ký; việc ghi khác bị chặn.",

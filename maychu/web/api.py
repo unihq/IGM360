@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from maychu.dulieu import muigio
-from maychu.dulieu import ketnoi
+from maychu.dulieu import hoso, ketnoi
 from maychu.hethong import capnhat
 from maychu.hethong.caidat import tenmien, thongso
 from maychu.hethong.kekhoa import kho
@@ -23,6 +23,14 @@ from maychu.hethong.taikhoan import nguoidung, phien
 from maychu.ketnoi import drive
 
 COOKIE = "igm360_phien"
+
+
+def _hs(p: dict | None) -> dict:
+    """QĐ598 (PD09): hồ sơ xưng hô của người đang gọi – chỉ dùng để ghép CHỮ CỐ ĐỊNH có mẫu tại đúng chỗ sinh câu;
+    nội dung tin, tên cuộc, thân tệp quy tắc / kỹ năng không qua `hoso.ghep_xungho`."""
+    return hoso.cua_nguoidung(p["nguoidung_id"]) if p else dict(hoso.MAC_DINH)
+
+
 router = APIRouter(prefix="/api")
 
 
@@ -121,8 +129,10 @@ def dang_xuat(response: Response, p: dict = Depends(can_dang_nhap)):
 
 @router.get("/toi")
 def toi(p: dict = Depends(can_dang_nhap)):
+    h = _hs(p)   # PD09 (QĐ598): giao diện thay mẫu xưng hô bằng `xh()`
     return {**nguoidung.thong_tin(p["nguoidung_id"]), "phien_id": p["phien_id"], "het_luc": p["het_luc"],
-            "muigio": thongso.doc_mot(muigio.TEN, muigio.MAC_DINH)}   # QĐ636: giao diện hiện giờ theo múi đã chọn
+            "muigio": thongso.doc_mot(muigio.TEN, muigio.MAC_DINH),   # QĐ636: giao diện hiện giờ theo múi đã chọn
+            "goi": h["goi"], "xung": h["xung"]}
 
 
 @router.post("/phien/giahan")
@@ -173,7 +183,7 @@ def doc_thongso(p: dict = Depends(can_dang_nhap)):
         noi = drive.dang_noi()
     except Exception:  # noqa: BLE001
         noi = False
-    return {**thongso.doc_het(), "drive_noi": noi}   # QĐ278 Z21 dòng 2: bật mà chưa nối thì hiện dòng nhắc
+    return {**thongso.doc_het(xungho=_hs(p)), "drive_noi": noi}   # QĐ278 Z21 dòng 2: bật mà chưa nối thì hiện dòng nhắc
 
 
 @router.get("/thongso/{ten}/lichsu")
@@ -243,7 +253,7 @@ def gat_cong_tac(ten: str, body: GatCongTac, p: dict = Depends(can_dang_nhap)):
         ghi_f04("thongso", "gat", f"{ten} → {'bật' if body.bat else 'tắt'}", nguoi_id=p["nguoidung_id"])
     if ten == "tunang_congcu_ai" and body.bat:   # QĐ264 (Z20 dòng 13): gạt bật lại thì bỏ tạm dừng sau quay về
         from maychu.hethong.mohinh import nangcli
-        nangcli.mo_lai(ly_do="bạn bật lại công tắc")
+        nangcli.mo_lai(ly_do=hoso.ghep_xungho("{gọi} bật lại công tắc", _hs(p)))   # QĐ598 (c): F04 thay lúc ghi
     return kq
 
 
@@ -428,12 +438,12 @@ def _tien_do() -> dict | None:
 
 @router.get("/capnhat")
 def xem_capnhat(p: dict = Depends(can_dang_nhap)):
-    return {**capnhat.kiem_tra(), "lichsu": capnhat.lich_su(), "so_viec_ai": capnhat.so_viec_ai_dangchay(), **_them_antoan()}
+    return {**capnhat.kiem_tra(xungho=_hs(p)), "lichsu": capnhat.lich_su(), "so_viec_ai": capnhat.so_viec_ai_dangchay(), **_them_antoan()}
 
 
 @router.post("/capnhat/kiemtra")
 def kiem_lai(p: dict = Depends(can_dang_nhap)):
-    return {**capnhat.kiem_tra(bat_buoc=True), "lichsu": capnhat.lich_su(), "so_viec_ai": capnhat.so_viec_ai_dangchay(),
+    return {**capnhat.kiem_tra(bat_buoc=True, xungho=_hs(p)), "lichsu": capnhat.lich_su(), "so_viec_ai": capnhat.so_viec_ai_dangchay(),
             **_them_antoan()}
 
 
@@ -596,7 +606,7 @@ def _duong_ve(request: Request) -> str:
 
 @router.get("/nguon")
 def xem_nguon(request: Request, p: dict = Depends(can_dang_nhap)):
-    return {"drive": drive.tinh_hinh(), "duong_ve": _duong_ve(request)}
+    return {"drive": drive.tinh_hinh(xungho=_hs(p)), "duong_ve": _duong_ve(request)}
 
 
 @router.post("/ketnoi/drive/ungdung")
@@ -621,7 +631,7 @@ def bat_dau_drive(request: Request, p: dict = Depends(can_dang_nhap)):
 def ve_trang_drive(code: str = "", state: str = "", error: str = ""):
     """Google chuyển về đây (không mang cookie vì SameSite=Strict); kiểm bằng mã chống giả dùng 01 lần."""
     if error:
-        kq, ok = "Bạn chưa cấp quyền cho IGM360 trên Google.", False
+        kq, ok = hoso.ghep_xungho("{Gọi} chưa cấp quyền cho IGM360 trên Google."), False   # QĐ598: trang không mang cookie → mặc định
     else:
         try:
             drive.ve_trang(code, state)
@@ -732,7 +742,7 @@ def goi_huy(goi: str, body: TaiKhoanGoi, p: dict = Depends(can_dang_nhap)):
 def goi_go(goi: str, body: TaiKhoanGoi, p: dict = Depends(can_dang_nhap)):
     """QĐ164 ý 2: gỡ tài khoản gói (giao diện đã hỏi lại 01 lần)."""
     _goi(goi, body.taikhoan)
-    kq = dangnhap_goi.go(goi, body.taikhoan)
+    kq = dangnhap_goi.go(goi, body.taikhoan, xungho=_hs(p))
     if goi == "claude" and "loi" not in kq:
         thongbao.quet_madaihan()   # N24: mã đã xóa thì đóng ngay tin "hết hạn", không chờ lần quét kế tiếp
     ghi_f04("mohinh", "go_goi", dangnhap_goi.nhan_dangnhap(goi, body.taikhoan), ketqua="loi" if "loi" in kq else "dat",
@@ -774,7 +784,7 @@ def md_bat_dau(body: TaiKhoanGoi, p: dict = Depends(can_dang_nhap)):
     if "loi" in kq:
         raise HTTPException(400, {"loi": kq["loi"], "chi_tiet": kq.get("chi_tiet") or ""})   # N17: câu gốc để rê chuột
     if kq.get("xong"):   # lệnh in mã ngay, không cần mã trang đăng nhập
-        r = madaihan.gui_ma(body.taikhoan, "")
+        r = madaihan.gui_ma(body.taikhoan, "", xungho=_hs(p))
         if "ma" in r:
             return _md_xong(body.taikhoan, r["ma"], p)
     return {"url": kq["url"]}
@@ -784,7 +794,7 @@ def md_bat_dau(body: TaiKhoanGoi, p: dict = Depends(can_dang_nhap)):
 def md_gui_ma(body: MaGoi, p: dict = Depends(can_dang_nhap)):
     """Mã trang đăng nhập hiện → lệnh in mã dài hạn → lưu Két khóa, gọi thử."""
     _goi("claude", body.taikhoan)
-    r = madaihan.gui_ma(body.taikhoan, body.ma)
+    r = madaihan.gui_ma(body.taikhoan, body.ma, xungho=_hs(p))
     if "loi" in r:
         raise HTTPException(400, {"loi": r["loi"], "chi_tiet": r.get("chi_tiet") or ""})
     return _md_xong(body.taikhoan, r["ma"], p)
@@ -795,7 +805,7 @@ def md_dan(body: MaGoi, p: dict = Depends(can_dang_nhap)):
     """Dán mã dài hạn làm ở nơi khác (`claude setup-token` trên máy anh)."""
     _goi("claude", body.taikhoan)
     if not madaihan.hop_le(body.ma):
-        raise HTTPException(400, madaihan.chu_loi_dan(body.ma))   # N28 (c)
+        raise HTTPException(400, madaihan.chu_loi_dan(body.ma, _hs(p)))   # N28 (c)
     return _md_xong(body.taikhoan, madaihan.lam_sach(body.ma), p)
 
 
@@ -883,7 +893,7 @@ async def su_kien_luot(luot_id: str, request: Request, tu: int = 0, p: dict = De
     lại từ `tu` hoặc `Last-Event-ID`; 15 giây không có gì thì gửi 01 dòng giữ kết nối. Lượt của người khác: 404."""
     lt = luot.lay(luot_id, p["nguoidung_id"])
     if lt is None:
-        raise HTTPException(404, "Câu trả lời này đã xong hoặc không còn chạy. Bạn mở lại hội thoại để xem")   # QĐ358 (N2 câu 2), không dấu chấm cuối
+        raise HTTPException(404, hoso.ghep_xungho("Câu trả lời này đã xong hoặc không còn chạy. {Gọi} mở lại hội thoại để xem", _hs(p)))   # QĐ358 (N2 câu 2), không dấu chấm cuối
     try:
         tu = max(tu, int(request.headers.get("last-event-id") or 0))
     except ValueError:

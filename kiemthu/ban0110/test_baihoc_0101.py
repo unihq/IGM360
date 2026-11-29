@@ -3,8 +3,10 @@
 Tệp này giữ 06 bài dự kiến XANH trên mã d9a2bc5: G01 luật ẩn trạng thái bị luật khác đè · G02 số làm tròn khi đặt biến
 kích thước · G05 dấu vết mã gốc trong maychu · G10 giữ khóa API trò chuyện · G12 lớp `.dn` chỉ dùng cho trang đăng nhập ·
 G13 lùi lề trên phần tử rộng 100% phải kèm width:auto. Mỗi bài có 01 ca giả chứng minh bài bắt được lỗi.
+P3 thêm G04 (nhãn vai gửi AI không đại từ) – bài hỏng viết trước: ĐỎ trên d9a2bc5 / df89e00, XANH sau P3.
 Bài cũ của 0.10.1 (`kiemthu/ban0101/test_baihoc_0100.py`) giữ chạy.
 """
+import ast
 import re
 import unittest
 from html.parser import HTMLParser
@@ -400,6 +402,39 @@ def lui_khong_auto(html):
             if not bu:
                 loi.append((c, cw))
     return loi
+
+
+# ---------- G04 ----------
+# Lý do QĐ221, Bổ sung QĐ598 lần 2: đại từ đứng làm nhãn trong lời gửi AI ("Bạn: …", "Bạn hỏi tiếp:") kéo AI xưng sai.
+NHAN_DAI_TU = re.compile(r"(?<![\w-])(?:[Bb]ạn|[Aa]nh|[Ee]m)(?: hỏi tiếp| hỏi| nói)?[ \t]*:")
+TEP_GUI_AI = (GOC / "maychu" / "hethong" / "mohinh" / "trochuyen.py", GOC / "maychu" / "hethong" / "mohinh" / "loidan.py")
+
+
+def chuoi_co_dinh(p):
+    """Mọi chuỗi cố định của 01 tệp .py (hằng chữ, phần chữ của chuỗi f), trừ chuỗi mô tả (docstring) – chú thích không
+    nằm trong cây cú pháp."""
+    cay = ast.parse(p.read_text(encoding="utf-8"))
+    mota = {id(n.body[0].value) for n in ast.walk(cay)
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body
+            and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+    return [n.value for n in ast.walk(cay) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in mota]
+
+
+class G04NhanTrungTinh(unittest.TestCase):
+    def test_g04_nhan_trung_tinh(self):
+        from maychu.hethong.mohinh import trochuyen
+        for v in trochuyen.VAI_CHU.values():
+            self.assertIsNone(re.fullmatch(r"(?i)bạn|anh|em|chị|mày|tao|tôi", v), v)
+        loi = [(p.name, c) for p in TEP_GUI_AI if p.exists() for c in chuoi_co_dinh(p) if NHAN_DAI_TU.search(c)]
+        self.assertEqual(loi, [], "đại từ đứng làm nhãn trong chữ cố định gửi AI")
+        y38 = doc(GOC / "kiemthu" / "ban079" / "test_y38.py")
+        self.assertIn("        self.assertIsNone(TU_ANH.search(cau[1]))\n", y38)   # câu ví dụ test_y38.py 932 giữ
+
+    def test_g04_bai_bat_duoc_loi_cu(self):
+        for cu in ("Bạn: Câu 01", "\n\nBạn hỏi tiếp:\nCâu 02", "Anh: x", "em :"):
+            self.assertTrue(NHAN_DAI_TU.search(cu), cu)
+        for tot in ("Người dùng: Câu 01", "\n\nCâu hỏi tiếp:\nCâu 02", "Trợ lý: Chào bạn", "anh Đạt: đã gửi", "nhanh:"):
+            self.assertIsNone(NHAN_DAI_TU.search(tot), tot)
 
 
 class G13LuiLe(unittest.TestCase):

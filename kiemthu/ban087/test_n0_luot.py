@@ -302,7 +302,8 @@ class KiemDuongGoi(Nen):
             r = self.c.post("/api/trochuyen", json={"noidung": "Câu", "nen": True}, headers={"X-IGM360": "1"})
             r2 = self.c.post("/api/trochuyen", json={"noidung": "Câu"}, headers={"X-IGM360": "1"})   # đường đồng bộ cũ cũng chặn
         self.assertEqual((r.status_code, r.json()["ma"], r2.status_code), (409, "cho_capnhat", 409))
-        self.assertEqual(r.json()["detail"], luot.CHU_CHO_CAPNHAT)
+        from maychu.dulieu import hoso   # QĐ598 (2)
+        self.assertEqual(r.json()["detail"], hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT))   # QĐ598 (2)
 
     def test_xem_tra_luot_dang_va_phu(self):
         cho = threading.Event()

@@ -40,7 +40,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from maychu.dulieu import muigio
+from maychu.dulieu import hoso, muigio
 from maychu.dulieu import aibam, ketnoi, phienban
 
 GOI = {
@@ -425,7 +425,7 @@ def _ket_thuc(goi: str, taikhoan: int, nguoi: str = "hethong") -> dict:
                 if GO_MA_KHI_TRUNG:   # gỡ luôn mã của tài khoản trùng (câu 22)
                     go(goi, taikhoan)
                     return {"loi": madaihan.CHU_DAN["trung"].format(tk=tk), "trung_voi": tk, "chu_rieng": True}
-                return {"loi": madaihan.CHU_DAN["trung_dang_nhap_lai"].format(tk=tk), "trung_voi": tk, "chu_rieng": True,
+                return {"loi": hoso.ghep_xungho(madaihan.CHU_DAN["trung_dang_nhap_lai"].format(tk=tk), hoso.cua_nguoidung(nguoi)), "trung_voi": tk, "chu_rieng": True,
                         "lay_lai": True}   # Y38f L3: giao diện hiện ô báo lỗi kèm nút "Lấy tên, gói" ở đúng ô này
             _don(goi, taikhoan)
             return {"loi": f"Tài khoản này đã kết nối ở tài khoản {tk:02d}", "trung_voi": tk}
@@ -438,7 +438,7 @@ def _ket_thuc(goi: str, taikhoan: int, nguoi: str = "hethong") -> dict:
     return {"xong": True, **tt}
 
 
-def go(goi: str, taikhoan: int, thumuc: Path | None = None) -> dict:
+def go(goi: str, taikhoan: int, thumuc: Path | None = None, xungho: dict | None = None) -> dict:
     """QĐ164 ý 2: gỡ tài khoản gói: đăng xuất CLI ở thư mục đó, G06 `trangthai` = `ngung` (giữ dòng, giữ lịch sử)."""
     _kiem(goi, taikhoan)
     p = _PHIEN.pop((goi, taikhoan), None)
@@ -451,7 +451,7 @@ def go(goi: str, taikhoan: int, thumuc: Path | None = None) -> dict:
         xoa_chup(taikhoan)   # QĐ216 N5
         _NHO_TRANGTHAI.pop((goi, taikhoan), None)
     if trang_thai(goi, taikhoan, bo_nho=True)["da_noi"] and not _dang_xuat(goi, taikhoan):
-        return {"loi": f"Chưa đăng xuất được tài khoản {taikhoan:02d}: bạn thử lại sau ít phút"}
+        return {"loi": hoso.ghep_xungho(f"Chưa đăng xuất được tài khoản {taikhoan:02d}: {{gọi}} thử lại sau ít phút", xungho)}
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
         so = cn.execute("UPDATE nguon_ai SET trangthai = 'ngung' WHERE ma = ?", (ma_nguon(goi, taikhoan),)).rowcount

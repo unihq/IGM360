@@ -39,7 +39,10 @@ class KiemChu087(unittest.TestCase):
 
     def test_n2_cau_1_gui_dong_bo_khi_dang_tra_loi(self):
         ma = (GOC / "maychu/hethong/mohinh/trochuyen.py").read_text(encoding="utf-8")
-        self.assertIn('raise DangTraLoi("' + C1 + '")', ma)
+        from maychu.dulieu import hoso   # QĐ598 (2)
+        mau = C1.replace("Bạn", "{Gọi}", 1)   # QĐ598 (2)
+        self.assertIn('raise DangTraLoi(hoso.ghep_xungho("' + mau + '",', ma)   # QĐ598 (2)
+        self.assertEqual(hoso.ghep_xungho(mau), C1)   # QĐ598 (2): mặc định ra đúng câu QĐ358
         self.assertFalse(C1.endswith("."))                                        # báo nổi tự thêm dấu chấm
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
         self.assertIn("$('#ds-tin').innerHTML = cu.map(tinHtml).join(''); o.value = nd;", js)   # câu hỏi trở lại ô nhập (SUA-BT7: mọi lỗi)
@@ -65,9 +68,11 @@ class KiemChu087(unittest.TestCase):
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
         cau = "Mất kết nối máy chủ, thao tác này chưa lưu được. Bạn thử lại khi đã nối lại"
         self.assertIn("} catch (e) { S.k = 'matketnoi'; ve();", js)                # dải đỏ giữ như cũ
-        i = js.index("const m = new Error('") + len("const m = new Error('")
+        from maychu.dulieu import hoso   # QĐ598 (2)
+        moc = "const m = new Error((typeof xh === 'function' ? xh : String)('"   # QĐ598 (2)
+        i = js.index(moc) + len(moc)   # QĐ598 (2)
         nguon = js[i:js.index("')", i)]                                           # chữ trong mã, U+00A0 viết dạng mã JS
-        hien = nguon.replace("\\u00a0", "\u00a0")
+        hien = hoso.ghep_xungho(nguon.replace("\\u00a0", "\u00a0"))   # QĐ598 (2): chữ hiện = mẫu ghép mặc định
         self.assertEqual(hien.replace("\u00a0", " "), cau)                     # QĐ361 (A): đổi U+00A0 về cách thường thì đúng bảng chữ
         self.assertEqual(hien.count("\u00a0"), 1)                                # SUA-NBSP: đúng 01 chỗ
         self.assertIn("nối\u00a0lại", hien)                                     # ở cụm "nối lại" (Phần 3: không tách cụm)

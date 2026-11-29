@@ -22,7 +22,7 @@ Giao diện 01 trang: `index.html` (khung, CSS), `app.js` (vẽ màn, gọi `/ap
 - Chữ đưa vào HTML phải qua `esc()` hoặc `cum()`; không ghép chữ từ máy chủ thẳng vào HTML.
 - Không thêm thư viện JS ngoài; không tải tệp từ mạng ngoài lúc chạy.
 - Tiếng Việt có dấu, không ngắt dòng giữa 01 cụm từ; số 1–9 trước danh từ đếm ghi 02 chữ số.
-- Chữ người dùng thấy xưng "bạn", không xưng "anh" (QĐ219, QĐ220).
+- Chữ người dùng thấy: xưng hô viết mẫu `{Gọi}` / `{gọi}` / `{Xưng}` / `{xưng}`, thay bằng `xh()` ngay tại chỗ chữ cố định, trước `esc()` / `cum()` (không gọi `xh()` trên nội dung tin, tên cuộc, thân tệp); chữ sẵn trong `index.html` đánh dấu `data-xh` (giữ mẫu gốc), `datXh()` chỉ thay phần tử có `data-xh`; xưng hô theo hồ sơ (`/api/toi` goi, xung) – mặc định "bạn / tôi", chỉ đổi khi người dùng đổi cách xưng hô (QĐ598 + Bổ sung, thay QĐ219, QĐ220); trang đăng nhập, phiên hết hạn giữ "bạn" (chưa biết người).
 - Dùng đúng từ điển thuật ngữ (tài liệu nội bộ, hỏi người giữ); nhãn, tên chỉ số 02–04 tiếng (QĐ135, QĐ136).
 - Số: dấu chấm ngăn nghìn, dấu phẩy thập phân, bỏ số 0 thừa, đơn vị đặt sau số (ví dụ 1.250 MB, 0,5%).
 - Chữ màu Đạt #258832 và Cảnh báo #E22E28 chỉ đặt trên nền trắng, luôn có icon hoặc chấm đi kèm.

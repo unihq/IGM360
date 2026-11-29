@@ -21,19 +21,26 @@ const ngay = iso => { if (!iso) return ''; const [y, m, d] = hien(iso).slice(0, 
 const gio = iso => iso ? hien(iso).slice(11, 16) : '';
 const homNay = () => theoMui(Date.now()).slice(0, 10);
 const luc = iso => !iso ? '' : (hien(iso).slice(0, 10) === homNay() ? gio(iso) + '\u00a0hôm\u00a0nay' : ngay(iso) + ' · ' + gio(iso));
-const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+// ---- Xưng hô (QĐ598 + Bổ sung (3), PD09): chữ cố định viết mẫu {Gọi} / {gọi} (người dùng), {Xưng} / {xưng} (phần mềm);
+// xh() thay theo hồ sơ người đăng nhập (`/api/toi` goi, xung; mặc định bạn / tôi) ĐÚNG tại từng chỗ chữ cố định, TRƯỚC
+// esc() / cum(). Không thay trong nội dung tin, tên cuộc, thân tệp (esc, cum không gọi xh). xh khai cùng dòng esc để đoạn
+// mã bài cũ cắt ra chạy riêng vẫn có; chỗ gọi viết dạng an toàn (typeof xh). Chữ sẵn trong index.html: chỉ phần tử có
+// `data-xh` (giữ mẫu gốc ở thuộc tính); datXh() chỉ thay các phần tử đó. Trang đăng nhập, phiên hết hạn giữ 'bạn'.
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])), XH = {goi: 'bạn', xung: 'tôi'}, xh = t => { const s = String(t ?? ''); return s.indexOf('{') < 0 ? s : s.replace(/\{(Gọi|gọi|Xưng|xưng)\}/g, (_, m) => { const v = m.toLowerCase() === 'gọi' ? XH.goi : XH.xung; return m[0] === m[0].toLowerCase() ? v : v.charAt(0).toUpperCase() + v.slice(1); }); };
+function datXh(o) { if (o && o.goi) XH.goi = String(o.goi); if (o && o.xung) XH.xung = String(o.xung);
+  document.querySelectorAll('[data-xh]').forEach(e => { e.textContent = xh(e.getAttribute('data-xh')); }); }
 // Không tách cụm từ khi xuống dòng (chữ do máy chủ gửi): nối các cụm thường gặp bằng dấu cách không ngắt
 // U4 (S1, S3): cụm "mục + tên màn" dài hơn đặt trước để nối trước khi cụm ngắn hơn được nối.
 const CUM = ['Việc nền', 'mục Chờ duyệt', 'mục Két khóa', 'mục Bộ mã chung', 'mục Nguồn dữ liệu', 'mục Mô hình AI', 'giai đoạn', 'giá trị', 'ứng dụng', 'gấp đôi', 'tài khoản', 'mật khẩu', 'phần mềm', 'sao lưu', 'trò chuyện',
   'đăng nhập', 'cập nhật', 'khóa API', 'Google Drive', 'tỷ giá', 'hạn mức', 'nguồn AI', 'việc AI', 'thông số', 'mỗi ngày',
-  'bản mới', 'máy chủ', 'Chờ duyệt', 'Két khóa', 'đề xuất', 'chờ bạn', 'tự áp dụng', 'thao tác', 'hằng ngày', 'quy đổi',
+  'bản mới', 'máy chủ', 'Chờ duyệt', 'Két khóa', 'đề xuất', 'chờ {gọi}', 'tự áp dụng', 'thao tác', 'hằng ngày', 'quy đổi',
   'tham khảo', 'ưu tiên', 'gì mới', 'Cài đặt', 'Thông số', 'dự phòng', 'cài máy',
   'Mở trang', 'TikTok Shop', 'mã sàn'];   // N12, T1
 CUM.push('trả về', 'giữ được', 'an toàn', 'bản sao Drive');   // Y38d N35: câu 25, 30, 40 không ngắt giữa cụm
 CUM.push('Khóa API', 'khởi động', 'chưa được', 'Dữ liệu', 'dữ liệu');   // Y38f U14 L1 (A1), L2 (A6, A7)
 // Số luôn đi liền chữ đứng sau (04 dòng, 1.240 dòng); "tài khoản 01", "ưu tiên 2", "bản 0.5.0", "02 lớp" không tách.
 const cum = s => { let r = esc(s).replace(/(?<![\p{L}\d])(\d+(?:[.,]\d+)*) (?=\p{L})/gu, '$1&nbsp;');
-  CUM.forEach(c => { r = r.split(c).join(c.replace(/ /g, '&nbsp;')); });
+  CUM.forEach(c => { c = (typeof xh === 'function' ? xh : String)(c); r = r.split(c).join(c.replace(/ /g, '&nbsp;')); });   // (d) 'chờ {gọi}'
   return r.replace(/(khoản|tiên|[Bb]ản|lớp) (\d)/g, '$1&nbsp;$2').replace(/ (›|·) /g, '&nbsp;$1 '); };
 const cau = s => /[.!?…]$/.test(String(s).trim()) ? s : s + '.';   // câu báo lỗi luôn có dấu chấm cuối (N12)
 
@@ -45,7 +52,7 @@ async function api(duong, than) {
     r = await fetch('/api' + duong, {method: than === undefined ? 'GET' : 'POST', credentials: 'same-origin',
       headers: {'Content-Type': 'application/json', 'X-IGM360': '1'}, body: than === undefined ? undefined : JSON.stringify(than)});
   } catch (e) { S.k = 'matketnoi'; ve();   // QĐ361: thay chữ "Failed to fetch" của trình duyệt (dải đỏ giữ như cũ)
-    const m = new Error('Mất kết nối máy chủ, thao tác này chưa lưu được. Bạn thử lại khi đã nối\u00a0lại'); m.matKetNoi = true; throw m; }   // SUA-NBSP: "nối lại" không tách 02 dòng
+    const m = new Error((typeof xh === 'function' ? xh : String)('Mất kết nối máy chủ, thao tác này chưa lưu được. {Gọi} thử lại khi đã nối\u00a0lại')); m.matKetNoi = true; throw m; }   // SUA-NBSP: "nối lại" không tách 02 dòng
   if (S.k === 'matketnoi') { S.k = 'binhthuong'; }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
@@ -262,6 +269,7 @@ async function vaoPhanMem() {
   const chu = (toi.ten || toi.ten_dangnhap || '').trim();
   $('#tk-chu').textContent = chu.slice(0, 1).toUpperCase(); $('#tk-ten').textContent = chu;
   D.hetLuc = toi.het_luc; S.g = '02'; S.dn = 'matkhau'; if (toi.muigio) MUI = toi.muigio;   // QĐ636
+  if (typeof datXh === 'function') datXh(toi);   // PD09 (QĐ598): xưng hô theo hồ sơ người đăng nhập
   try { D.anToan = !!(await (await fetch('/suckhoe', {cache: 'no-store'})).json()).an_toan; } catch (e) { D.anToan = false; }
   if (D.anToan) { S.trang = '09'; S.tab = 'capnhat'; ve(); napTab(); return; }   // 0.7.9 lớp 2: chỉ mở Cài đặt › Cập nhật
   if (location.hash === DAU_SAU_CN) {   // CDO U21 G1: vừa tải lại sau cập nhật → mở đúng Cài đặt › Cập nhật để thấy thẻ kết quả
@@ -364,7 +372,7 @@ function veThongSo() {
   d.thongso.forEach(t => (nhom[t.nhom] = nhom[t.nhom] || []).push(t));
   $('#ts-dem').innerHTML = '<b>' + hai(d.da_dat) + '/' + hai(d.tong) + '</b> đã đặt';   // QĐ580 hàng 2
   $('#ts-thanh').style.width = (100 * d.da_dat / (d.tong || 1)).toFixed(1) + '%';
-  const chua = d.tong - d.da_dat; $('#ts-chua').textContent = chua ? hai(chua) + ' thông số bạn chưa đặt' : 'Bạn đã đặt đủ thông số';
+  const chua = d.tong - d.da_dat; $('#ts-chua').textContent = chua ? hai(chua) + (typeof xh === 'function' ? xh : String)(' thông số {gọi} chưa đặt') : (typeof xh === 'function' ? xh : String)('{Gọi} đã đặt đủ thông số');
   const dong = t => { const gt = hienGt(t);
       if (t.cong_tac) return veCongTac(t, d);
       return '<div class="ts' + (gt ? '' : ' chua') + '"><div class="ts-ten">' + esc(t.nhan)
@@ -383,7 +391,7 @@ function veThongSo() {
   veMenuCd();
 }
 // QĐ278 (Z21 dòng 1–3): công tắc "Sao lưu Google Drive" gạt ngay (không qua hộp "Sửa"), chữ đúng bảng chữ màn 09.
-const CHU_Z21 = {tat: 'Tắt', bat: 'Bật', tu: n => 'Từ ' + n, macDinh: ' · Mặc định', banDoi: ' · Bạn đổi',
+const CHU_Z21 = {tat: 'Tắt', bat: 'Bật', tu: n => 'Từ ' + n, macDinh: ' · Mặc định', get banDoi() { return (typeof xh === 'function' ? xh : String)(' · {Gọi} đổi'); },
   chuaNoi: 'Drive chưa nối: bản sao chỉ nằm trên máy chủ.',
   hopTieu: 'Tắt sao lưu Google Drive?', hopChu: 'Bản sao chỉ nằm trên máy chủ. Máy chủ hỏng thì không lấy lại được.', hopNut: 'Tắt'};
 function veCongTac(t, d) {
@@ -424,7 +432,7 @@ async function luuSua() {
   const t = D.thongso.thongso.find(x => x.ten === D.suaK);
   const giatri = t.luachon.length ? $('#sua-chon').value : $('#sua-gt').value.trim();
   const m = $('#sua-tu').value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!m) { bao('Bạn gõ ngày áp dụng theo dạng ngày/tháng/năm, ví dụ 22/11/2026.', 'thongtin'); return; }
+  if (!m) { bao((typeof xh === 'function' ? xh : String)('{Gọi} gõ ngày áp dụng theo dạng ngày/tháng/năm, ví dụ 22/11/2026.'), 'thongtin'); return; }
   const tu = m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
   try {
     await api('/thongso/' + D.suaK, {giatri, hieuluc_tu: tu, ghichu: $('#h-sua input[placeholder^="Vì sao"]').value.trim()});
@@ -458,7 +466,7 @@ async function doiMatKhau() {
 }
 async function doiMay() {
   const hop = $('#h-2lop'), ma = ma6(hop);
-  if (ma.length !== 6) { bao('Bạn nhập đủ 06 số.', 'thongtin'); return; }
+  if (ma.length !== 6) { bao((typeof xh === 'function' ? xh : String)('{Gọi} nhập đủ 06 số.'), 'thongtin'); return; }
   try {
     if (!D.maTamDoiMay) {
       const kq = await api('/2lop/doimay/batdau', {ma}); D.maTamDoiMay = kq.ma_tam; xoa6(hop);
@@ -481,10 +489,10 @@ const CHU_2LOP = {
   gat: "Bật đăng nhập 02 lớp",   // dòng 2
   giaiBat: "Đăng nhập trên máy mới cần thêm mã 06 số trên điện thoại.",   // dòng 3
   giaiTat: "Chỉ cần mật khẩu là vào được phần mềm.",   // dòng 4
-  baoTat: "Đăng nhập 02 lớp đang tắt: ai có mật khẩu của bạn là vào được phần mềm, gồm cả khóa kết nối và số liệu tài chính.",   // dòng 5
+  baoTat: "Đăng nhập 02 lớp đang tắt: ai có mật khẩu của {gọi} là vào được phần mềm, gồm cả khóa kết nối và số liệu tài chính.",   // dòng 5
   nutBatLai: "Bật lại",   // dòng 5
   hopTatTieu: "Tắt đăng nhập 02 lớp?",   // dòng 6
-  hopTatThan: "Khi tắt, ai có mật khẩu của bạn là vào được phần mềm. Bạn nhập mật khẩu và mã 06 số đang hiện trên điện thoại để xác nhận.",   // dòng 7
+  hopTatThan: "Khi tắt, ai có mật khẩu của {gọi} là vào được phần mềm. {Gọi} nhập mật khẩu và mã 06 số đang hiện trên điện thoại để xác nhận.",   // dòng 7
   oMk: "Mật khẩu đang dùng",   // dòng 8
   oMa: "Mã 06 số",   // dòng 8
   huy: "Hủy",   // dòng 8
@@ -513,7 +521,7 @@ function ve2Lop(d) {
   D.nutDoiMay = D.nutDoiMay || $('#the-2lop [data-mo="h-2lop"]');   // giữ tham chiếu: vẽ lại innerHTML không làm mất nút
   $('#f1-2lop').append(D.nutDoiMay); D.nutDoiMay.hidden = tat;   // QĐ398: đang tắt thì ẩn "Đổi máy nhận mã"
   const b = $('#bao-2lop'); b.hidden = !tat;   // dòng cảnh báo đầu ngăn khi tắt (BV03), nút "Bật lại" mở hộp bật lại
-  if (tat) b.innerHTML = icoMau(ICON['shield-alert'], 'var(--xem)', 18) + '<span class="f1 xem-chu t13">' + cum(C.baoTat) + '</span>'
+  if (tat) b.innerHTML = icoMau(ICON['shield-alert'], 'var(--xem)', 18) + '<span class="f1 xem-chu t13">' + cum((typeof xh === 'function' ? xh : String)(C.baoTat)) + '</span>'
     + '<button class="btn btn-chinh" data-bat2lopmo>' + icoMau(ICON['shield-check'], 'var(--chu-tren-nut)', 16) + esc(C.nutBatLai) + '</button>';
 }
 function hop2Lop(id) {   // hộp tắt, hộp bật lại (bản vẽ BV02, BV05, BV07, BV08); dựng 01 lần
@@ -522,7 +530,7 @@ function hop2Lop(id) {   // hộp tắt, hộp bật lại (bản vẽ BV02, BV0
     const tat = id === 'h-tat2lop', l = document.createElement('div'); l.className = 'lop'; l.id = id; l.hidden = true;
     l.innerHTML = '<div class="hop" style="width:440px;max-width:100%"><div class="hop-dau">' + icoMau(ICON[tat ? 'shield-alert' : 'shield-check'], 'var(--chu)', 20)
       + '<b class="f1 t16">' + cum(tat ? C.hopTatTieu : C.hopBatTieu) + '</b><button class="nut-ico" data-dong>' + icoMau(ICON.x, 'var(--phu)', 18) + '</button></div>'
-      + '<div class="hop-than">' + (tat ? '<div class="t13">' + cum(C.hopTatThan) + '</div><label class="nhan-o">' + esc(C.oMk) + '<div class="o-nhap"><input type="password" autocomplete="current-password"></div></label>'
+      + '<div class="hop-than">' + (tat ? '<div class="t13">' + cum((typeof xh === 'function' ? xh : String)(C.hopTatThan)) + '</div><label class="nhan-o">' + esc(C.oMk) + '<div class="o-nhap"><input type="password" autocomplete="current-password"></div></label>'
           + '<div class="nhan-o">' + cum(C.oMa) + o6 + '</div>'
         : '<div class="t13">' + cum(C.hopBatThan) + '</div>' + o6 + '<div class="dong t13 phu" style="gap:6px">' + icoMau(ICON['info'], 'var(--phu)', 16) + '<span>' + cum(C.hopBatDx) + '</span></div>')
       + '<div class="dong t13" data-loi2lop style="gap:6px;color:var(--canh);align-items:flex-start" hidden>' + icoMau(ICON['circle-alert'], 'var(--canh)', 16) + '<span></span></div></div>'
@@ -543,7 +551,7 @@ function loi2Lop(l, e) {   // bản vẽ BV07: câu báo sai + câu có sẵn s�
 }
 async function gui2Lop(tat) {   // bản vẽ BV08: đang xử lý – nút giữ màu, không mờ (quy chuẩn 5.1)
   const l = $(tat ? '#h-tat2lop' : '#h-bat2lop'), ma = ma6(l), nut = $('.hop-chan .btn-chinh', l), goc = nut.innerHTML;
-  if (ma.length !== 6) { bao('Bạn nhập đủ 06 số.', 'thongtin'); return; }
+  if (ma.length !== 6) { bao((typeof xh === 'function' ? xh : String)('{Gọi} nhập đủ 06 số.'), 'thongtin'); return; }
   const mk = tat ? $('input[type="password"]', l).value : '';
   $('[data-loi2lop]', l).hidden = true; $$('.o-nhap', l).forEach(x => x.classList.remove('loi')); $$('.o6', l).forEach(x => x.style.borderColor = '');   // L3: bỏ báo sai lần trước
   nut.disabled = true; nut.classList.add('dang'); nut.innerHTML = icoMau(ICON.loader, 'var(--chu-tren-nut)', 16) + CHU_DN.dang;   // L2: .lop .btn.dang không mờ
@@ -560,7 +568,7 @@ async function gui2Lop(tat) {   // bản vẽ BV08: đang xử lý – nút gi�
 // 0.7.9: chữ 05 lớp an toàn anh đã duyệt nguyên văn (QĐ218, bảng Z16 dòng 24–47), viết ở 01 chỗ này; số dòng ghi cuối câu.
 // Chữ máy chủ gửi (ổ trống, chế độ an toàn, quay về) viết ở maychu/hethong/antoan.py CHU.
 const CHU_CN = {sao: {chup: 'Bước 1/2 · Đang tạo bản sao Drive (tối đa 10 phút)', day: 'Bước 1/2 · Đang tạo bản sao Drive (tối đa 10 phút)',   // 27
-    qua_gio: 'Bước 1/2 · Bản sao Drive quá 10 phút, chờ bạn chọn', gui: 'Bước 2/2 · Đang tải bản ', tai: 'Bước 2/2 · Đang tải bản ',   // 28, 29
+    get qua_gio() { return (typeof xh === 'function' ? xh : String)('Bước 1/2 · Bản sao Drive quá 10 phút, chờ {gọi} chọn'); }, gui: 'Bước 2/2 · Đang tải bản ', tai: 'Bước 2/2 · Đang tải bản ',   // 28, 29
     cho_viec: 'Đã hẹn: chờ việc AI đang chạy xong (tối đa 30 phút) rồi tự cập nhật.'},   // Y38c R4: dùng lại câu đã có từ bản 0.6
   khoaRe: 'Chưa đủ ổ trống',                                                                                                         // 26
   hopTieu: 'Cập nhật khi chưa có bản sao Drive?', hopPhu: 'Máy chủ hỏng thì không lấy lại được bản sao này.',                      // 30, 33
@@ -573,7 +581,7 @@ const CHU_CN = {sao: {chup: 'Bước 1/2 · Đang tạo bản sao Drive (tối �
   // Y38d: CHỮ MỚI CHỜ ANH DUYỆT (CPO trình): N32 thẻ lúc đang quay về; câu quay về hỏng (CDO soạn ở U13b, null = chưa hiện)
   qvDang: 'Đang quay về bản ',
   qvDam: 'việc nhập sau lúc đó không giữ được',   // N36 (f): in đậm trong câu 40
-  cho: 'Trang tự tải lại khi xong. Bạn không cần bấm gì thêm.'};
+  get cho() { return (typeof xh === 'function' ? xh : String)('Trang tự tải lại khi xong. {Gọi} không cần bấm gì thêm.'); }};
 function veAnToan(d) {   // lớp 2 theo bản vẽ Z16: dải trên (35, nút ở dải), thẻ viền đỏ có vòng icon, 02 dòng (36) và nút
   let o = $('#dai-antoan'); const the = $('#cn-the-antoan'), qv = (d.quay_ve || {}).co;
   const nut = c => qv ? '<button class="btn btn-chinh' + c + '" data-quayve>' + ICON['rotate-ccw'] + nbsp(CHU_CN.quayve) + '</button>' : '';
@@ -732,11 +740,11 @@ const TD8 = {ma: ['o_trong', 'chup', 'drive', 'gui', 'tai', 'khoidong', 'nang', 
   tat: 'tắt',   // QĐ278 Z21 dòng 5: công tắc Sao lưu Google Drive tắt
   sauLen: 'sau khi lên bản', sauTaiLai: 'sau khi tải lại',   // QĐ261 dòng 2, 3: Drive đẩy nền, kiểm chạy nền sau khi tải lại
   dang: b => 'Đang cập nhật lên ' + b, daLen: b => 'Đã lên bản ' + b, chuaLen: b => 'Chưa cập nhật được lên ' + b,
-  buoc: k => 'Bước ' + k + '/8:', dung: k => 'Dừng ở bước ' + k + '/8:', xongBuoc: 'Xong 08/08 bước', quaChu: 'Bản sao Drive quá 10 phút, chờ bạn chọn',
+  buoc: k => 'Bước ' + k + '/8:', dung: k => 'Dừng ở bước ' + k + '/8:', xongBuoc: 'Xong 08/08 bước', get quaChu() { return (typeof xh === 'function' ? xh : String)('Bản sao Drive quá 10 phút, chờ {gọi} chọn'); },
   daChay: 'Đã chạy ', tong: 'Tổng thời gian ', conKhoang: p => ' · còn khoảng ' + hai(p) + ' phút (ước tính)',
   conDuoi: ' · còn dưới 01 phút (ước tính)', chuaUoc: ' · chưa ước tính được thời gian còn lại',
-  phuDang: 'Trang tự tải lại khi xong. Bạn không cần bấm gì thêm.', phuCham: 'Phần mềm vẫn đang chờ. Bạn không cần bấm gì thêm.',
-  phuQua: 'Bạn chọn ở hộp đang mở.', phuLoi: b => 'Chưa gửi lệnh cập nhật nên bản ' + b + ' và dữ liệu giữ nguyên. Lỗi ghi vào nhật ký.',
+  get phuDang() { return (typeof xh === 'function' ? xh : String)('Trang tự tải lại khi xong. {Gọi} không cần bấm gì thêm.'); }, get phuCham() { return (typeof xh === 'function' ? xh : String)('Phần mềm vẫn đang chờ. {Gọi} không cần bấm gì thêm.'); },
+  get phuQua() { return (typeof xh === 'function' ? xh : String)('{Gọi} chọn ở hộp đang mở.'); }, phuLoi: b => 'Chưa gửi lệnh cập nhật nên bản ' + b + ' và dữ liệu giữ nguyên. Lỗi ghi vào nhật ký.',
   phuXong: 'Trang tự tải lại sau 03 giây.', thuLai: 'Thử lại',
   NGUONG_CHAM: 2,   // điểm (a): bước ước tính chạy quá 02 lần thời gian dự kiến thì chuyển "lâu hơn ước tính"
   mau: {dang: 'var(--xanh-chu)', cham: 'var(--xem)', loi: 'var(--canh)', xong: 'var(--dat)', cho: 'var(--phu)', chu: 'var(--chu)'}};
@@ -776,8 +784,8 @@ const CA = {tieu: 'Công cụ AI', gat: 'Tự nâng mỗi ngày',
   luiPhu: b => 'AI vẫn chạy bình thường. Bản ' + b + ' không thử lại. Lỗi đã ghi nhật ký và báo chuông.',
   ve: 'Về bản trước', veTieu: (t, y) => 'Về ' + t + ' bản ' + y + '?', veChu: (x, y) => 'Bản ' + x + ' không tự nâng lại. Lượt AI mới dùng bản ' + y + ' ngay.',
   daVe: (t, y, l, x) => 'Đã về ' + t + ' bản ' + y + ' lúc ' + l + '. Bản ' + x + ' không tự nâng lại.',
-  tat: 'Tự nâng đang tắt. Hãng có bản mới thì hiện ở đây; bạn bấm Nâng công cụ AI để nâng.',
-  tamDung: b => 'Tự nâng tạm dừng: bạn đã quay về bản ' + b + ', công cụ AI dùng bản trong gói của bản này.',
+  get tat() { return (typeof xh === 'function' ? xh : String)('Tự nâng đang tắt. Hãng có bản mới thì hiện ở đây; {gọi} bấm Nâng công cụ AI để nâng.'); },
+  tamDung: b => (typeof xh === 'function' ? xh : String)('Tự nâng tạm dừng: {gọi} đã quay về bản ' + b + ', công cụ AI dùng bản trong gói của bản này.'),
   tamDungPhu: 'Bật lại: gạt công tắc Tự nâng mỗi ngày, hoặc cập nhật lên bản mới.',
   hoan: (t, b, g, y, n) => 'Hoãn nâng ' + t + ' ' + b + ': gói ' + g + ' đang hết hạn mức nên chưa kiểm thử được. Vẫn dùng bản ' + y
     + '; lượt kiểm 03:00 ' + n + ' thử lại.',   // QĐ307 dòng 20 (QĐ306): dòng xám, không chuông; n theo QĐ308 điểm 11
@@ -1128,28 +1136,28 @@ D.mdh = {};   // {tk: {url, loi, ct}}: hộp "Đang kết nối" đang mở củ
 const CHU_Z15 = {
   iRe: 'Mã dài hạn là gì?', iTieu: 'Mã dài hạn',                                                                   // 01, 02
   iDong: [['brain-circuit', 'Đăng nhập kiểu cũ có thể hết phiên giữa chừng: bot và việc nền dừng theo. Mã dài hạn giữ kết nối ổn định.'],   // 03
-    ['calendar', 'Mỗi mã dùng 365 ngày. Mã mới chỉ cấp khi bạn đăng nhập trang claude.ai.'],                              // 04
-    ['bell', 'Trước hạn 07 ngày, chuông nhắc mỗi ngày; bạn bấm "Lấy mã mới" là xong.'],                                   // 05
-    ['log-in', 'Cách 1 (nên dùng): bấm "Kết nối Claude", máy chủ tự chạy lệnh; bạn chỉ đăng nhập claude.ai và dán mã xác nhận.'],   // 06
+    ['calendar', 'Mỗi mã dùng 365 ngày. Mã mới chỉ cấp khi {gọi} đăng nhập trang claude.ai.'],                              // 04
+    ['bell', 'Trước hạn 07 ngày, chuông nhắc mỗi ngày; {gọi} bấm "Lấy mã mới" là xong.'],                                   // 05
+    ['log-in', 'Cách 1 (nên dùng): bấm "Kết nối Claude", máy chủ tự chạy lệnh; {gọi} chỉ đăng nhập claude.ai và dán mã xác nhận.'],   // 06
     ['key-round', 'Cách 2: khi máy chủ không tự lấy được, chạy lệnh claude setup-token ở máy khác rồi bấm "Dán mã".'],      // 07
-    ['wallet', 'Mã vẫn tính vào gói Claude của bạn: việc chạy nền tính như khi đăng nhập gói.']],                        // 08
+    ['wallet', 'Mã vẫn tính vào gói Claude của {gọi}: việc chạy nền tính như khi đăng nhập gói.']],                        // 08
   iNhac: 'Mã dài hạn chỉ dán vào ô "Dán mã". Không chụp ảnh, không gửi qua tin nhắn.', iNut: 'Đã hiểu',                 // 09, 10
   danLenh: 'Tạo mã ở máy có Claude Code, chạy lệnh:', lenh: 'claude setup-token', chep: 'Chép', daChep: 'Đã chép.',      // 11
   thuHoi: 'Thu hồi mã cũ ở trang ', thuHoiTrang: 'claude.ai/settings/claude-code',                                      // 12
   b2: 'Trang hiện 01 mã xác nhận. Chép mã đó, dán vào ô dưới.',                                                         // 13
-  b2Phu: 'Máy chủ tự đổi thành mã dài hạn, cất ở Két khóa; bạn không cần chép mã dài hạn.', b2O: 'Mã xác nhận',         // 14, 15
+  get b2Phu() { return (typeof xh === 'function' ? xh : String)('Máy chủ tự đổi thành mã dài hạn, cất ở Két khóa; {gọi} không cần chép mã dài hạn.'); }, b2O: 'Mã xác nhận',         // 14, 15
   kiemDat: 'Kiểm mã · đạt ', kiemLoi: 'Kiểm mã · chưa được ', kiemLoiRe: 'Claude chưa nhận mã này. Bấm Lấy mã mới hoặc Dán mã lại.',   // 16, 17
   chuaKiem: 'Chưa kiểm được trùng tài khoản',                                                                           // 18
   chuaKiemRe: 'Phần mềm chưa có tên, gói của tài khoản này nên chưa so được với tài khoản khác. Mã vẫn dùng bình thường.',
   hdTieu: 'Làm 01 lần để hiện tên, gói', hdNut: 'Lấy tên, gói',                                                         // 19
   hdChu: 'Bấm "Lấy tên, gói", đăng nhập đúng tài khoản Claude này; phần mềm tự ghi tên, gói và giữ nguyên mã dài hạn.',
   layMoi: 'Lấy mã mới · tài khoản ', dungTk: 'Đăng nhập đúng tài khoản ',                                               // 20, 21
-  danTrong: 'Bạn dán mã dài hạn vào ô', chuaTron: n => 'Mã vừa dán có ' + n + ' ký tự, chưa trọn. Chép lại cả mã rồi dán lại.',   // 23 (22 ở máy chủ)
+  get danTrong() { return (typeof xh === 'function' ? xh : String)('{Gọi} dán mã dài hạn vào ô'); }, chuaTron: n => 'Mã vừa dán có ' + n + ' ký tự, chưa trọn. Chép lại cả mã rồi dán lại.',   // 23 (22 ở máy chủ)
   // Y38c CPO-1: CHỮ MỚI, CHƯA DUYỆT (CPO trình anh) — chuỗi dán vào không có sk-ant-oat01-
   // Y38d: CHỮ MỚI CHỜ ANH DUYỆT (CPO trình): N30 khóa API, sai tiền tố (CDO đề xuất); N34 trình duyệt chặn chép; N37 gọi thử hết hạn mức
   khoaApi: 'Đây là khóa API, không phải mã dài hạn. Khóa API thêm ở thẻ Khóa API.',
   saiTienTo: 'Đây không phải mã dài hạn (mã bắt đầu bằng sk-ant-oat01-).',   // QĐ219 A2
-  chepLoi: 'Trình duyệt chặn chép. Bạn bôi đen lệnh rồi chép tay.',   // QĐ219 A14
+  get chepLoi() { return (typeof xh === 'function' ? xh : String)('Trình duyệt chặn chép. {Gọi} bôi đen lệnh rồi chép tay.'); },   // QĐ219 A14
   kiemHanMucRe: 'Mã đã lưu; lần gọi thử gặp hết hạn mức của gói nên chưa kiểm được mã.'};
 // Y38f L3 (Z17): A8 "Lấy tên, gói" đăng nhập nhầm, mã giữ nguyên: ô báo lỗi chữ đỏ + nút làm lại "Lấy tên, gói"
 const coBaoLayLai = (g, tk) => !!(D.trung[g] && (D.trungTk || {})[g] === tk && (D.trungChu || {})[g]);   // Y38f L3, Y38h L4
@@ -1187,7 +1195,7 @@ function moMdGt() {   // hộp (i) "Mã dài hạn" (QĐ214, Z15 dòng 02–10)
   if (!$('#h-mdgt')) $('#h-them').insertAdjacentHTML('afterend', '<div class="lop" id="h-mdgt" hidden><div class="hop" style="max-width:500px"><div class="hop-dau">'
     + ICON['key-round'] + '<b class="f1 t16">' + CHU_Z15.iTieu + '</b><button class="nut-ico" data-dong>' + icoMau(ICON.x, 'var(--phu)', 20) + '</button></div><div class="hop-than">'
     + CHU_Z15.iDong.map(([i, c]) => '<div class="dong t13 md-gt">' + icoMau(ICON[i], 'var(--xanh-chu)', 16) + '<span>'
-      + cum(c).replace(CHU_Z15.lenh, '<span class="nw">' + CHU_Z15.lenh + '</span>') + '</span></div>').join('')   // lệnh không ngắt dòng
+      + cum((typeof xh === 'function' ? xh : String)(c)).replace(CHU_Z15.lenh, '<span class="nw">' + CHU_Z15.lenh + '</span>') + '</span></div>').join('')   // lệnh không ngắt dòng
     + '<div class="bao-vang t13">' + ICON['circle-alert'] + '<span>' + cum(CHU_Z15.iNhac) + '</span></div></div>'
     + '<div class="hop-chan"><button class="btn btn-chinh" data-dong>' + CHU_Z15.iNut + '</button></div></div></div>');
   mo('h-mdgt'); }
@@ -1202,9 +1210,9 @@ const tkClaude = tk => ((D.md && D.md.goi.claude) || []).find(x => x.taikhoan ==
 const tenTkClaude = tk => tkClaude(tk).ten_hien;
 const theMdKetNoi = (tk, k) => '<div class="md-hop"><div class="b6 t13">' + (tkClaude(tk).ma_daihan ? nbsp(CHU_Z15.layMoi + tk)   // 20
   : 'Kết nối tài khoản ' + tk + ' bằng ' + CHU_MDH.toLowerCase()) + '</div>'
-  + '<div class="t12 phu">Dùng 365&nbsp;ngày, không tự hết phiên giữa&nbsp;chừng; vẫn tính vào gói Claude của&nbsp;bạn.</div>'
+  + (typeof xh === 'function' ? xh : String)('<div class="t12 phu">Dùng 365&nbsp;ngày, không tự hết phiên giữa&nbsp;chừng; vẫn tính vào gói Claude của&nbsp;{gọi}.</div>')
   + (tenTkClaude(tk) ? '<div class="t12 xem-chu">' + CHU_Z15.dungTk + '<b>' + esc(tenTkClaude(tk)) + '</b></div>' : '')   // 21 (QĐ216 N7)
-  + '<div class="buoc-dn"><span class="so-b">1</span><span class="f1">Mở trang claude.ai, đăng nhập tài&nbsp;khoản&nbsp;Claude của bạn để tạo ' + CHU_MDH.toLowerCase() + '.</span></div>'
+  + (typeof xh === 'function' ? xh : String)('<div class="buoc-dn"><span class="so-b">1</span><span class="f1">Mở trang claude.ai, đăng nhập tài&nbsp;khoản&nbsp;Claude của {gọi} để tạo ') + CHU_MDH.toLowerCase() + '.</span></div>'
   + '<div class="dong lk"><span class="t12 phu f1 cat">' + esc((k.url || '').replace(/^https?:\/\//, '')) + '</span><a class="btn btn-phu nho" href="' + esc(k.url || '') + '" target="_blank" rel="noopener noreferrer">' + ICON['external-link'] + 'Mở trang</a></div>'
   + '<div class="buoc-dn"><span class="so-b">2</span><span class="f1">' + cum(CHU_Z15.b2) + '<span class="t12 phu khoi">' + cum(CHU_Z15.b2Phu) + '</span></span></div>'   // 13, 14
   + '<div class="dong"><div class="o-nhap f1' + (k.loi ? ' loi' : '') + '">' + ICON.hash + '<input id="md-ma-web" placeholder="' + CHU_Z15.b2O + '" autocomplete="off"></div><button class="btn btn-chinh" data-md-gui="' + tk + '">Xác nhận mã</button></div>'
@@ -1221,7 +1229,7 @@ function veMdDan() { const k = D.mdDan; if (!k) return;
   $('#mdh-tieu').textContent = nbsp('Dán ' + CHU_MDH.toLowerCase()) + ' · ' + nbsp('Claude tài khoản ' + k.tk);   // N25
   $('#mdh-luu').dataset.mdLuu = k.tk;   // N27: nút Lưu mã mang đúng tài khoản đang dán
   $('#mdh-than').innerHTML = (k.tin ? '<div class="bao-xanh t13">' + ICON['info'] + '<span>' + cum(cau(k.tin)) + '</span></div>' : '')
-    + '<div class="t13 phu">Dùng khi bạn đã tạo ' + CHU_MDH.toLowerCase() + ' ở máy khác. Mã bắt đầu bằng <b class="nw">sk-ant-oat01-</b>, dùng 365&nbsp;ngày.</div>'
+    + (typeof xh === 'function' ? xh : String)('<div class="t13 phu">Dùng khi {gọi} đã tạo ') + CHU_MDH.toLowerCase() + ' ở máy khác. Mã bắt đầu bằng <b class="nw">sk-ant-oat01-</b>, dùng 365&nbsp;ngày.</div>'
     + '<div class="b6 t13">' + CHU_MDH + '</div><div class="o-nhap' + (k.loi ? ' loi' : '') + '">' + ICON['key-round'] + '<input id="md-ma-dan" type="password" placeholder="sk-ant-oat01-…" autocomplete="off"></div>'
     + (k.loi ? '<div class="loi-o">' + ICON['circle-alert'] + '<span>' + giuTienTo(cum(cau(k.loi))) + '</span></div>' : '')
     + '<div class="t13">' + CHU_Z15.danLenh + '</div><div class="dong ma-lenh"><code class="f1">' + CHU_Z15.lenh + '</code>'   // 11
@@ -1279,13 +1287,13 @@ function theGoi(g, ds, nguon, uu) {
     : 'Tài khoản ' + ten + ' này đã kết&nbsp;nối ở Tài&nbsp;khoản&nbsp;' + D.trung[g] + '. Phần mềm không tạo ô&nbsp;mới.') + '</span></div>';
   if (dn.url) {
     h += '<div class="dangnhap"><div class="b6 t13">Đăng nhập tài khoản ' + dn.tk + '</div>' + (dn.tk >= 2 ? canhTk(ten) : '')
-      + '<div class="buoc-dn"><span class="so-b">1</span><span class="f1">' + (g === 'claude' ? 'Mở trang đăng nhập, đăng nhập bằng tài&nbsp;khoản&nbsp;Claude của bạn.' : 'Mở trang xác nhận, đăng nhập ChatGPT.') + '</span></div>'
+      + '<div class="buoc-dn"><span class="so-b">1</span><span class="f1">' + (g === 'claude' ? (typeof xh === 'function' ? xh : String)('Mở trang đăng nhập, đăng nhập bằng tài&nbsp;khoản&nbsp;Claude của {gọi}.') : 'Mở trang xác nhận, đăng nhập ChatGPT.') + '</span></div>'
       + '<div class="dong lk"><span class="t12 phu f1 cat">' + esc(dn.url.replace(/^https?:\/\//, '')) + '</span><a class="btn btn-phu nho" href="' + esc(dn.url) + '" target="_blank" rel="noopener noreferrer">' + ICON['external-link'] + 'Mở trang</a></div>';
     if (g === 'claude') h += '<div class="buoc-dn"><span class="so-b">2</span><span class="f1">Trang sẽ hiện 01 mã. Chép mã, dán vào ô dưới.</span></div>'
       + '<div class="dong"><div class="o-nhap f1' + (dn.loi ? ' loi' : '') + '">' + ICON.hash + '<input id="ma-claude" placeholder="Dán mã ở đây" autocomplete="off"></div><button class="btn btn-chinh" data-mc-xacnhan>Xác nhận</button></div>'
       + (dn.loi ? '<div class="loi-o">' + ICON['circle-alert'] + '<span>' + cum(cau(dn.loi)) + '</span></div>' : '');
     else h += '<div class="buoc-dn"><span class="so-b">2</span><span class="f1">Gõ mã thiết bị này vào trang:</span></div><div class="ma-tb"><b>' + esc(dn.ma) + '</b><button class="btn-chu" data-chep="' + esc(dn.ma) + '">' + ICON.copy + 'Chép</button></div>'
-      + '<div class="dong t13 phu">' + ICON.loader + 'Đang chờ bạn xác nhận trên web. Xong là thẻ tự chuyển, không cần dán mã.</div>' + (dn.loi ? '<div class="loi-o">' + ICON['circle-alert'] + '<span>' + cum(cau(dn.loi)) + '</span></div>' : '');
+      + '<div class="dong t13 phu">' + ICON.loader + (typeof xh === 'function' ? xh : String)('Đang chờ {gọi} xác nhận trên web. Xong là thẻ tự chuyển, không cần dán mã.</div>') + (dn.loi ? '<div class="loi-o">' + ICON['circle-alert'] + '<span>' + cum(cau(dn.loi)) + '</span></div>' : '');
     h += '<button class="btn-chu" data-dn-huy="' + g + '">Hủy đăng nhập</button></div>';
   }
   const chua = rong ? {taikhoan: ds.length ? ds[0].taikhoan : oTrong(ds)} : ds.find(x => !x.da_noi && !x.ma_daihan);
@@ -1312,7 +1320,7 @@ async function themTk(g) {
   const o = oTrong(ds);
   if (so >= 2 || !o) { const c = ds.find(x => !x.da_noi); if (c && so < 2) { await vao(g, c.taikhoan); return; }
     bao(tenNguon({goi: g}) + ' đã đủ 02 tài khoản. Gỡ 01 tài khoản rồi mới thêm.', 'loi'); return; }
-  xacnhan('Thêm tài khoản ' + ten + ' khác?', 'Dùng khi bạn có 02 gói riêng, mỗi gói 01 tài khoản ' + ten + ' khác&nbsp;nhau.<br><br>Đăng nhập lại tài khoản đang kết nối thì phần mềm báo trùng, không tạo ô mới.' + canhTk(ten),
+  xacnhan('Thêm tài khoản ' + ten + ' khác?', (typeof xh === 'function' ? xh : String)('Dùng khi {gọi} có 02 gói riêng, mỗi gói 01 tài khoản ') + ten + ' khác&nbsp;nhau.<br><br>Đăng nhập lại tài khoản đang kết nối thì phần mềm báo trùng, không tạo ô mới.' + canhTk(ten),
     'Tiếp tục', () => vao(g, o));
 }
 function veMoHinh() {
@@ -1364,7 +1372,7 @@ async function hoiChatGPT(tk) {
 }
 async function danMaClaude() {
   const dn = D.dn.claude, ma = ($('#ma-claude') || {}).value || '';
-  if (!ma.trim()) { bao('Bạn dán mã trang Claude hiện ra.', 'thongtin'); return; }
+  if (!ma.trim()) { bao((typeof xh === 'function' ? xh : String)('{Gọi} dán mã trang Claude hiện ra.'), 'thongtin'); return; }
   try { await api('/mohinh/goi/claude/ma', {taikhoan: dn.tk, ma}); D.dn.claude = {}; bao('Đã kết nối ' + tenNguon({goi: 'claude'}) + ', tài khoản ' + dn.tk + '.', 'xong'); await napMoHinh(); }
   catch (e) { if (e.status === 409) { D.dn.claude = {}; D.trung.claude = (e.ct || {}).trung_voi;
       D.trungChu = {...(D.trungChu || {}), claude: (e.ct || {}).chu_rieng ? (e.ct || {}).loi : ''};
@@ -1528,7 +1536,7 @@ document.addEventListener('click', async ev => {
     catch (e) { bao('Đã bỏ ghim cuộc trò chuyện này; chưa đổi được mặc định: ' + cau(e.message), 'loi'); return; }
     await napDsMh(); if (D.md) veMoHinh(); veNutMh();
     bao('Đã bỏ ghim: cuộc này và các cuộc mới theo mặc định của nguồn ' + tn + '.', 'xong'); return; }
-  if (d.doimd) { await napDsMh(); if (!D.dsmh) { bao('Chưa tải được danh sách mô hình, bạn thử lại.', 'loi'); return; }
+  if (d.doimd) { await napDsMh(); if (!D.dsmh) { bao((typeof xh === 'function' ? xh : String)('Chưa tải được danh sách mô hình, {gọi} thử lại.'), 'loi'); return; }
     MH.dich = d.doimd; MH.noi = 'md'; MH.tim = ''; MH.mo = null;
     $('#mh-tieu').textContent = 'Chọn mô hình · ' + nbsp(D.dsmh.loai_viec[d.doimd]); $('#mh-than13').innerHTML = bangMhHtml('md'); mo('h-chonmh'); }
 }, true);
@@ -1575,13 +1583,16 @@ const htmlChay = () => '<div class="tn ai" id="tn-chay" aria-busy="true"><div cl
 const vungCuon = () => { const c = $('.tc-than'); if (c && c.scrollHeight > c.clientHeight) return c;   // KH-090 2.2 (b): khổ máy tính trang cuộn ở .cuon-trong
   const v = S.xem !== 'mb' && $('#app .cuon-trong'); return v && v.scrollHeight > v.clientHeight ? v : (document.scrollingElement || document.documentElement); };
 function veChay() { LUOT.hen = 0; const b = $('#tn-chay'), c = vungCuon(); if (!b) return;
-  const day = !c || c.scrollHeight - c.scrollTop - c.clientHeight <= 40, doan = cum(LUOT.chu).split(/\n{2,}/);
+  const day = !c || c.scrollHeight - c.scrollTop - c.clientHeight <= 40, doan = cum(boKhoiAn(LUOT.chu)).split(/\n{2,}/);
   b.querySelector('.tn-noi').innerHTML = doan.map((o, i) => '<p>' + o.replace(/\n/g, '<br>')
     + (i === doan.length - 1 ? '<span class="dang-viet"></span>' : '') + '</p>').join('');
   if (c && day) c.scrollTop = c.scrollHeight; }
+// PD08 (F04 CDA): khối ẩn <!--IGM360_XUNGHO {json}--> máy chủ bỏ trước khi lưu tin; lúc chữ chạy dần cũng không hiện
+const boKhoiAn = s => String(s).replace(/<!--IGM360_[A-Z]+[\s\S]*?(?:-->|$)/g, '').replace(/<!-{0,2}[A-Z0-9_]*$/, '');
 const henVe = () => { if (!LUOT.hen) LUOT.hen = requestAnimationFrame(veChay); };   // H4: gộp mẩu, vẽ 01 lần mỗi khung hình
 async function xongLuot(ds, tl, gh) {   // T1, T2: thay toàn bộ phần đang chạy bằng câu đã lưu (giữ dòng vàng, nhãn như nay)
   const v = vungCuon(), day = !v || v.scrollHeight - v.scrollTop - v.clientHeight <= 40;   // SUA-P3: đo trước khi vẽ lại
+  if (tl && tl.xungho && typeof datXh === 'function') datXh(tl.xungho);   // PD08: AI vừa học cách xưng mới → chữ đổi ngay
   ghiHong(tl, gh); veTin([...ds, tl], !day); veNutMh();
   try { D.ht = (await api('/trochuyen')).hoithoai; veDsHt(); } catch (e) { /* danh sách cuộc cập nhật ở lần sau */ } }
 function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id;
@@ -2126,7 +2137,7 @@ document.addEventListener('click', async ev => {
   else if ('cncho' in d) { await capNhat('cho'); }
   else if ('gd' in d) { const g = t.nextElementSibling; g.hidden = !g.hidden; }
   else if ('giu' in d) { try { const k = await api('/phien/giahan', {}); D.hetLuc = k.het_luc; S.k = 'binhthuong';
-      bao(Date.parse(k.het_luc) - Date.now() > 5 * 60e3 ? 'Đã gia hạn phiên đăng nhập.' : 'Đã đủ 30 ngày từ lần đăng nhập, bạn đăng nhập lại để dùng tiếp.', 'xong'); } catch (e) { /* */ } }
+      bao(Date.parse(k.het_luc) - Date.now() > 5 * 60e3 ? 'Đã gia hạn phiên đăng nhập.' : (typeof xh === 'function' ? xh : String)('Đã đủ 30 ngày từ lần đăng nhập, {gọi} đăng nhập lại để dùng tiếp.'), 'xong'); } catch (e) { /* */ } }
   else if ('dxkhac' in d) xacnhan('Đăng xuất mọi máy khác?', 'Các máy khác phải đăng nhập lại. Máy này vẫn giữ đăng nhập.', 'Đăng xuất', async () => {
     try { const k = await api('/phien/thuhoi_khac', {}); bao('Đã đăng xuất ' + hai(k.so) + ' phiên trên các máy khác.', 'xong'); napTaiKhoan(); } catch (e) { bao(cau(e.message), 'loi'); } });
   else if ('them' in d) mo('h-them');
@@ -2137,7 +2148,7 @@ document.addEventListener('click', async ev => {
   else if (d.mdLay) { t.disabled = true; await mdLay(Number(d.mdLay)); t.disabled = false; return; }
   else if (d.mdDan) { moMdDan(Number(d.mdDan)); return; }
   else if (d.mdGui) { const tk = Number(d.mdGui), o = $('#md-ma-web'), ma = (o || {}).value || '';
-    if (!ma.trim()) { bao('Bạn dán mã trang Claude hiện ra.', 'thongtin'); return; }
+    if (!ma.trim()) { bao((typeof xh === 'function' ? xh : String)('{Gọi} dán mã trang Claude hiện ra.'), 'thongtin'); return; }
     t.disabled = true; if (o) o.value = '';
     const dai = lamSachMa(ma).startsWith('sk-ant-oat01-');   // N28 (b): mã dài hạn dán nhầm ô bước 2 → lưu như Dán mã
     try { await mdXong(tk, await api(dai ? '/mohinh/goi/claude/madaihan/dan' : '/mohinh/goi/claude/madaihan/ma', {taikhoan: tk, ma: dai ? lamSachMa(ma) : ma})); }
@@ -2155,7 +2166,7 @@ document.addEventListener('click', async ev => {
   else if (d.goGoi) { const g = d.goGoi, tk = Number(d.goTk), ten = 'tài khoản ' + tk + ' của ' + tenNguon({goi: g});
     const coMd = g === 'claude' && ((D.md && D.md.goi.claude) || []).some(x => x.taikhoan === tk && x.ma_daihan);
     xacnhan('Gỡ ' + ten + '?', 'Phần mềm ngừng dùng tài khoản này, ô ẩn khỏi màn. Số đã dùng và chi phí cũ giữ nguyên; thao tác ghi vào nhật ký.'
-      + (coMd ? '<br><br>' + CHU_MDH + ' của tài khoản này bị xóa khỏi Két&nbsp;khóa; mã vẫn còn hiệu lực ở Claude tới khi bạn thu hồi trên trang của&nbsp;Claude.' : '')
+      + (coMd ? '<br><br>' + CHU_MDH + (typeof xh === 'function' ? xh : String)(' của tài khoản này bị xóa khỏi Két&nbsp;khóa; mã vẫn còn hiệu lực ở Claude tới khi {gọi} thu hồi trên trang của&nbsp;Claude.') : '')
       + '<br><br>Dùng lại thì kết nối lại.', 'Gỡ tài khoản', async () => {
       D.trung[g] = 0;
       try { await api('/mohinh/goi/' + g + '/go', {taikhoan: tk}); bao('Đã gỡ ' + ten + '. Nhật ký đã ghi.', 'xong'); } catch (e) { bao(cau(e.message), 'loi'); }
@@ -2164,7 +2175,7 @@ document.addEventListener('click', async ev => {
   else if (d.goithu) { t.disabled = true; const t0 = Date.now();
     try { const k = await api('/mohinh/' + encodeURIComponent(d.goithu) + '/goithu', {}); bao('Gọi thử đạt: ' + (tenNguon(timNguon(d.goithu)) || k.nguon) + ' trả lời sau ' + soVN(Math.round((Date.now() - t0) / 100) / 10) + ' giây.', 'xong'); }
     catch (e) { bao('Gọi thử chưa đạt: ' + cau(e.message), 'loi'); } t.disabled = false; await napMoHinh(); return; }
-  else if (d.chep) { try { await navigator.clipboard.writeText(d.chep); bao('Đã chép mã thiết bị.', 'xong'); } catch (e) { bao('Bạn chép tay mã ' + d.chep + '.', 'thongtin'); } }
+  else if (d.chep) { try { await navigator.clipboard.writeText(d.chep); bao('Đã chép mã thiết bị.', 'xong'); } catch (e) { bao((typeof xh === 'function' ? xh : String)('{Gọi} chép tay mã ') + d.chep + '.', 'thongtin'); } }
   else if (d.chepTin) { const x = (D.tin || []).find(y => y.id === d.chepTin); if (x) { try { await navigator.clipboard.writeText(x.noidung); bao('Đã chép câu trả lời.', 'xong'); } catch (e) { /* */ } } }
   else if ('tcThu' in d) datThu(true, $('#p08'));   // 0.10.1 PD11 (QĐ427): thu cột hội thoại thành dải 56 px
   else if ('tcMo' in d) { datThu(false, $('#p08')); veCot(); }

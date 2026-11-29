@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 
 from maychu.dulieu import muigio
-from maychu.dulieu import ketnoi, maso
+from maychu.dulieu import hoso, ketnoi, maso
 
 ANH = os.environ.get("IGM360_IMAGE", "unihq/igm360")
 KHO_MA = os.environ.get("IGM360_KHO_MA", "unihq/IGM360")
@@ -106,7 +106,7 @@ def co_nang_dulieu(tu_ban: str, den_ban: str | None, muc: list[dict]) -> bool:
     return any(m.get("nang_dulieu") is not False for m in trong)
 
 
-def kiem_tra(bat_buoc: bool = False) -> dict:
+def kiem_tra(bat_buoc: bool = False, xungho: dict | None = None) -> dict:
     """Kết quả nhớ `nhip_kiem_giay()` (QĐ174: 05 phút); `bat_buoc` (nút Kiểm tra lại) thì hỏi ngay.
     Mỗi lần hỏi: 02 lượt ghcr.io; THAYDOI.md (raw.githubusercontent.com) chỉ tải khi kho có nhãn mới so với lần tải
     trước, hoặc lần trước tải chưa được. Kho từ chối, lỗi mạng: giữ kết quả cũ, không báo lỗi, lượt sau hỏi lại;
@@ -122,7 +122,7 @@ def kiem_tra(bat_buoc: bool = False) -> dict:
         except (httpx.HTTPError, KeyError, ValueError, TypeError, OSError):   # OSError: tệp CA không đọc được (QA lượt 03 a)
             nhan_lon = None
             if not _NHO["luc_dat"]:
-                _NHO["loi"] = "Chưa kiểm được bản mới vì không kết nối được kho ảnh, bạn bấm Kiểm tra lại sau"
+                _NHO["loi"] = "Chưa kiểm được bản mới vì không kết nối được kho ảnh, {gọi} bấm Kiểm tra lại sau"
         if nhan_lon and nhan_lon != _NHO["nhan_thaydoi"]:
             try:
                 het, ma_tra = _tai_thaydoi_kq()
@@ -138,7 +138,7 @@ def kiem_tra(bat_buoc: bool = False) -> dict:
     return {"ban_dang": dang, "ban_moi": moi, "co_ban_moi": bool(moi and _khoa_so(moi) > _khoa_so(dang)),
             "luc_kiem": muigio.tu_so_giay(_NHO["luc_dat"]) if _NHO["luc_dat"] else None,
             "nhip_phut": nhip_kiem_giay() // 60,
-            "thaydoi": _NHO["thaydoi"] if moi else [], "tomtat": _NHO["tomtat"], "loi": _NHO["loi"],
+            "thaydoi": _NHO["thaydoi"] if moi else [], "tomtat": _NHO["tomtat"], "loi": hoso.ghep_xungho(_NHO["loi"], xungho),   # QĐ598
             "nang_dulieu": co_nang_dulieu(dang, moi, _NHO["thaydoi"])}   # QĐ258: trang biết trước khi bấm
 
 
@@ -205,7 +205,8 @@ def yeu_cau(nguoi_id: str, che_do: str, thumuc=None, van_capnhat: bool = False) 
     kq = kiem_tra()
     luc_o_trong = tiendo._bay()   # QĐ251 bước 1: kiểm ổ trống
     if not kq["co_ban_moi"]:   # QĐ174 điểm 04: chỉ cập nhật khi gói bản mới đã đóng xong trên kho
-        return {"loi": "Chưa có bản mới đóng gói xong, bạn chờ vài phút rồi bấm Kiểm tra lại"}
+        return {"loi": hoso.ghep_xungho("Chưa có bản mới đóng gói xong, {gọi} chờ vài phút rồi bấm Kiểm tra lại",
+                                        hoso.cua_nguoidung(nguoi_id, thumuc))}   # QĐ598
     o = antoan.o_trong(thumuc)
     if not o["du"]:
         _ghi_f04("chan_otrong", f"còn {antoan.chu_dungluong(o['trong'])}, cần {antoan.chu_dungluong(o['can'])}",
@@ -258,7 +259,8 @@ def tiep_tuc(nguoi_id: str, van: bool, thumuc=None) -> dict:
         _SAO.update(buoc=None, loi=None)
         from maychu.hethong import tiendo
         tiendo.huy(thumuc)
-        _ghi_f04("capnhat_ngay", ban_dang_chay(), "bichan", "bạn hủy: bản sao Drive quá 10 phút", nguoi_id, thumuc)
+        _ghi_f04("capnhat_ngay", ban_dang_chay(), "bichan",
+                 hoso.ghep_xungho("{gọi} hủy: bản sao Drive quá 10 phút", hoso.cua_nguoidung(nguoi_id, thumuc)), nguoi_id, thumuc)
         return {"ok": True, "huy": True}
     _SAO["buoc"] = "gui"
     _chay_nen(lambda: _gui(nguoi_id, _SAO["den"], False, thumuc))

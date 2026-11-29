@@ -61,7 +61,8 @@ class KiemQuayVe(Nen):
         antoan.ghi(self.dl, nang_luocdo={"den": khoitao.PHIENBAN_LUOCDO, "ban": "0.10.0", "luc": "2026-11-27T10:05:00+07:00"})
         q = antoan.thong_tin_quayve(self.dl)
         self.assertEqual((q["co"], q.get("khoa"), q["mat_tu"][:16]), (True, None, "2026-11-27T10:05"))
-        self.assertEqual(antoan.quay_ve("nguoi", False, self.dl)["loi"], antoan.CHU["qv_can_dong_y"])
+        from maychu.dulieu import hoso   # QĐ598 (2): chữ cố định ghép theo hồ sơ (mặc định "bạn")
+        self.assertEqual(antoan.quay_ve("nguoi", False, self.dl)["loi"], hoso.ghep_xungho(antoan.CHU["qv_can_dong_y"]))   # QĐ598 (2)
 
     def test_ban_chup_da_don_cau_qd287(self):
         antoan.ghi(self.dl, nang_luocdo={"den": khoitao.PHIENBAN_LUOCDO, "ban": "0.10.0", "luc": "2026-11-27T10:05:00+07:00"})

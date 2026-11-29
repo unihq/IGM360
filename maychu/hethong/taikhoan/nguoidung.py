@@ -292,7 +292,8 @@ def xac_nhan_doi_may(nguoidung_id: str, ma_tam: str, ma: str, thumuc: Path | Non
         return _bao_khoa(k)
     t = _doc_ma_tam(ma_tam)
     if not t or t["nguoidung_id"] != nguoidung_id or not t["khoa_moi"]:
-        return {"loi": "Đã quá thời gian, bạn bấm Đổi máy nhận mã lại"}
+        from maychu.dulieu import hoso   # QĐ598: ghép theo người đang đổi máy
+        return {"loi": hoso.ghep_xungho("Đã quá thời gian, {gọi} bấm Đổi máy nhận mã lại", hoso.cua_nguoidung(nguoidung_id, thumuc))}
     if not _kiem_ma(nguoidung_id, t["khoa_moi"], ma):
         return _sai(ip, "Mã 02 lớp chưa đúng", thumuc)
     _cat_khoa_2lop(nguoidung_id, t["khoa_moi"], thumuc)

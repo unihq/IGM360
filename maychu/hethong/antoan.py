@@ -51,7 +51,7 @@ CHU = {
               "việc nhập sau lúc đó không giữ được.",                                                             # 40
     "qv_giu": "Lần cập nhật này không nâng dữ liệu: dữ liệu giữ nguyên.",                                         # 41
     "qv_an_toan": "Dữ liệu đã trả về lúc {luc}, quay về không mất thêm.",                                         # 42
-    "qv_can_dong_y": "Lần cập nhật này có nâng dữ liệu: bạn xác nhận chấp nhận mất dữ liệu nhập sau giờ cập nhật",
+    "qv_can_dong_y": "Lần cập nhật này có nâng dữ liệu: {gọi} xác nhận chấp nhận mất dữ liệu nhập sau giờ cập nhật",
     # Quay về hỏng (QĐ219 bảng 15 câu A4–A7): chuông = câu đầu; màn Cập nhật, trang đang chờ = câu đầu + câu sau
     "qv_loi_tra": "Quay về bản {truoc} chưa được: chưa trả được dữ liệu",                                       # A4
     "qv_loi_hong": "Quay về bản {truoc} chưa được: bản này lỗi khởi động {n:02d} lần",                            # A5
@@ -396,7 +396,8 @@ def quay_ve(nguoi_id: str, dong_y_mat: bool = False, thumuc: Path | None = None,
     if not q["co"] or q.get("khoa"):   # QĐ287: nút khóa thì máy chủ cũng từ chối
         return {"loi": q["chu"]}
     if q["mat_tu"] and not dong_y_mat:
-        return {"loi": CHU["qv_can_dong_y"], "mat_tu": q["mat_tu"]}
+        from maychu.dulieu import hoso   # QĐ598: chữ cố định ghép theo người bấm
+        return {"loi": hoso.ghep_xungho(CHU["qv_can_dong_y"], hoso.cua_nguoidung(nguoi_id, thumuc)), "mat_tu": q["mat_tu"]}
     dang = capnhat.ban_dang_chay()
     co = {"ban_anh": dang, "ban_truoc": q["ban"], "luc": _bay(), "nguoi": nguoi_id}
     if q["mat_tu"]:   # Y38c R1, G4: KHÔNG trả dữ liệu lúc phần mềm còn chạy (lịch nền vẫn ghi); chỉ ghi việc cần trả,

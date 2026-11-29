@@ -120,7 +120,9 @@ class KiemCongAI(NenCongAI):
         dg.ghi_nguon("claude", 1)
         kq = congai.goi("Xin chào")
         self.assertEqual((kq["chu"], kq["nguon"]), ("Chào anh, Claude đây.", "Gói Claude · tài khoản 01"))
-        self.assertEqual((self.g / "claude" / "cau_cuoi.txt").read_text(), "Xin chào")   # câu hỏi qua đầu vào chuẩn
+        dau, _, sau = (self.g / "claude" / "cau_cuoi.txt").read_text().partition("\n\n")   # câu hỏi qua đầu vào chuẩn
+        self.assertRegex(dau, r"^Ngày giờ hiện tại: \d\d/\d\d/\d{4} \d\d:\d\d \(UTC[+-]\d\d:\d\d\)$")   # QĐ602–QĐ604 Phần 8 điểm 2
+        self.assertEqual(sau, "Xin chào")   # QĐ602–QĐ604 Phần 8 điểm 2: câu hỏi nguyên văn sau dòng ngày giờ
         d = self.g04()[0]
         self.assertEqual(d[1:], (120, 30, None, 12300, "xong"))          # tiền thật trống, quy đổi tham khảo 0,0123 USD
         h = self.g06("goi_claude_01")

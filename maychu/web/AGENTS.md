@@ -16,7 +16,7 @@
 - Đường ghi (POST) yêu cầu đầu báo của giao diện; không thêm đường ghi bằng GET.
 - Luồng sự kiện (N0): `GET /api/trochuyen/luot/{id}/sukien` chỉ đọc, `text/event-stream`, `Cache-Control: no-cache`; không thêm lớp nén cho đường này.
 - Thao tác thay đổi ghi F04 (ai, lúc, việc gì) qua `ghi_f04`.
-- Câu lỗi trả về là chữ người dùng thấy: tiếng Việt có dấu, xưng "bạn" không xưng "anh" (QĐ219, QĐ220), đúng từ điển thuật ngữ (tài liệu nội bộ, hỏi người giữ; QĐ135, QĐ136); không lộ khóa, đường dẫn, chi tiết kỹ thuật.
+- Câu lỗi trả về là chữ người dùng thấy: tiếng Việt có dấu, xưng hô viết mẫu `{Gọi}` / `{gọi}` / `{Xưng}` / `{xưng}` thay theo hồ sơ người đăng nhập – mặc định "bạn / tôi", chỉ đổi khi người dùng đổi cách xưng hô (QĐ598 + Bổ sung, thay QĐ219, QĐ220): ghép bằng `hoso.ghep_xungho` ĐÚNG tại chỗ sinh câu cố định, hồ sơ của người đang gọi; nội dung tin, tên cuộc, thân tệp quy tắc / kỹ năng không qua hàm này, đúng từ điển thuật ngữ (tài liệu nội bộ, hỏi người giữ; QĐ135, QĐ136); không lộ khóa, đường dẫn, chi tiết kỹ thuật.
 - Số trong câu trả về theo cách hiện số của giao diện (chấm ngăn nghìn, phẩy thập phân, bỏ số 0 thừa, đơn vị sau số).
 - Không trả bản mã khóa, mật khẩu, mã dài hạn trong câu trả lời.
 

@@ -36,7 +36,7 @@ from maychu.dulieu import ketnoi, maso
 from maychu.hethong.caidat import thongso
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.kekhoa.che import che
-from maychu.hethong.mohinh import dangnhap_goi, danhmuc_mohinh
+from maychu.hethong.mohinh import dangnhap_goi, danhmuc_mohinh, loidan
 
 TRIEU = 1_000_000
 GIAY_TOIDA = 600
@@ -842,6 +842,11 @@ CONGCU_CAM = "Bash,PowerShell,Write,Edit,MultiEdit,NotebookEdit"   # chặn thê
 # (c) Claude, lượt không phải trò chuyện: không công cụ nào (`--tools ""`), không MCP (`--strict-mcp-config`).
 CODEX_TAT_LENH = ["--disable", "shell_tool", "--disable", "view_image"]
 CLAUDE_KHONG_CONGCU = ["--tools", "", "--strict-mcp-config"]
+# 0.11.0 PD10–PD12 (T23): lời dặn của lượt {codinh, dong, tep} do `goi` đặt; lượt kiểm (Gọi thử `chi_nguon_id`, kiểm bản
+# CLI mới `cli`, `kiem_app_server`) không mang lời dặn. Claude: phần cố định qua `--append-system-prompt-file` (tệp ngoài
+# thư mục lượt – CDA-S4), ngày giờ ở đầu câu; Codex `exec` / `app-server`: ghép phần cố định + ngày giờ lên đầu câu.
+_LOIDAN: contextvars.ContextVar = contextvars.ContextVar("igm360_loidan", default=None)
+CO_LOIDAN_CLAUDE = "--append-system-prompt-file"
 LOI_CLAUDE = {"error_max_turns": "chạm trần số lượt", "error_during_execution": "lỗi khi chạy",
               "error_max_budget_usd": "chạm trần chi phí", "error_max_structured_output_retries": "lỗi định dạng trả lời"}
 
@@ -868,6 +873,18 @@ def _loi_claude(kq: dict | None, r) -> tuple[str, str]:
 
 def _goi_claude(taikhoan: int, cau: str, mohinh: str | None, cli: str | None = None) -> dict:
     lenh = [cli or dangnhap_goi._cli("claude"), "-p", "--output-format", "stream-json", "--verbose"]   # cli: Y46 kiểm thử bản mới
+    ld = _LOIDAN.get() if cli is None else None   # PD12: kiểm bản CLI mới không mang lời dặn
+    tep = loidan.ghi_tep(ld["tep"], ld["codinh"]) if ld and ld.get("codinh") and ld.get("tep") else None
+    if tep is not None:
+        lenh += [CO_LOIDAN_CLAUDE, str(tep)]   # PD11: phần cố định giữ từng byte (bộ nhớ đệm, QĐ617)
+    cau = loidan.cau_claude(ld, cau)
+    try:
+        return _goi_claude_chay(lenh, taikhoan, cau, mohinh, cli)
+    finally:
+        loidan.xoa_tep(tep)   # tệp sót (bị giữ trên Windows) để `loidan.don_tam_luot` dọn
+
+
+def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cli: str | None) -> dict:
     if _TRA_WEB.get():
         lenh += ["--tools", CONGCU_TRA_WEB, "--allowedTools", CONGCU_TRA_WEB, "--disallowedTools", CONGCU_CAM,
                  "--strict-mcp-config"]
@@ -914,6 +931,7 @@ def _goi_chatgpt(taikhoan: int, cau: str, mohinh: str | None, cli: str | None = 
     if mohinh:
         lenh += ["-m", mohinh]
     lenh.append("-")   # đọc câu hỏi từ đầu vào chuẩn
+    cau = loidan.cau_codex(_LOIDAN.get() if cli is None else None, cau)   # PD11 (exec + app-server), PD12 (`cli`: không)
     env = dangnhap_goi._env("chatgpt", taikhoan)
     n = _NGHE.get() if cli is None else None   # N0: chỉ lượt trò chuyện có người nghe đọc dần
     if n is not None:   # QĐ351: lượt có người nghe đi app-server (chữ hiện dần từng mẩu)
@@ -1113,17 +1131,27 @@ def _chay_bang(d: dict, ds: list, nghi: dict, thumuc=None, nghi_mh: dict | None 
     return {"chay_tk": tk, "du_phong": {"tk": _tk(truoc), "den": _den_luc(truoc["id"], thumuc)}}
 
 
+def _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc) -> dict:
+    """PD10, PD11: lời dặn của 01 lượt + đường tệp lời dặn Claude `<dữ liệu>/tam_luot/_loidan/<mã lượt>.md`."""
+    ld = loidan.ghep(loai_viec, nguoi_id, thumuc)
+    ld["tep"] = loidan.duong_tep(ma_luot or maso.tao(), thumuc) if ld["codinh"] else None
+    return ld
+
+
 def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_id=None, thumuc=None,
-        client=None) -> dict:
+        client=None, nguoi_id=None, ma_luot=None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
-    không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định."""
+    không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
+    0.11.0 PD10–PD12: `nguoi_id` (mã A18, lớp hồ sơ), `ma_luot` (tên tệp lời dặn); Gọi thử không mang lời dặn."""
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
     tra_web = _TRA_WEB.set(loai_viec == "trochuyen" and not chi_nguon_id)   # QĐ195: chỉ trò chuyện của anh
+    ld = _LOIDAN.set(None if chi_nguon_id else _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc))   # PD12: Gọi thử
     try:
         return _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client)
     finally:
+        _LOIDAN.reset(ld)
         _TRA_WEB.reset(tra_web)
 
 
