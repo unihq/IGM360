@@ -38,9 +38,10 @@ class KiemPD13(NenDl):
         ca = {   # số ký tự phần tự do: (chữ, số ký tự gửi, số chưa gửi)
             3999: ("\n".join(["b" * 99] * 39 + ["c" * 99]), 3999, 0),
             4000: ("\n".join(["b" * 99] * 39 + ["c" * 100]), 4000, 0),
-            4001: ("đ" * 4001, 101, 3901),                                       # bậc 1: còn 100 + "…"
-            6039: ("\n".join(["e" * 150] * 40), 40 * 61 + 39, 6039 - 40 * 60 - 39),   # bậc 1 = 4.079 > 4.000 → bậc 2
-            12000: ("\n".join([dong99] * 119 + [dong99 + "ạ"]), 64 * 61 + 63, 12000 - 64 * 60 - 63),   # bậc cuối: 64 dòng đầu
+            # Đính chính Bổ sung QĐ614 (3) – B01-0110, CPO B01-0110-CHOT (cách A CDA): giữ phần đầu, cắt ở ký tự cuối còn vừa + "…"
+            4001: ("đ" * 4001, 4000, 2),                                         # CDA đo: gửi 4.000, chưa gửi 2
+            6039: ("\n".join(["e" * 150] * 40), 4000, 6039 - 3999),
+            12000: ("\n".join([dong99] * 119 + [dong99 + "ạ"]), 4000, 8001),   # CDA đo: gửi 4.000, chưa gửi 8.001
         }
         for n, (tudo, so_gui, con) in ca.items():
             with self.subTest(n=n):
@@ -64,16 +65,25 @@ class KiemPD13(NenDl):
                     self.assertTrue(ld.endswith("\n" + tudo))
                 self.assertEqual(duong.stat().st_size, co)                       # đọc / gửi không sửa tệp
                 self.assertEqual(hoso.doc(self.a18, self.dl)["tudo"], tudo)
-        self.assertEqual(hoso.phan_gui("đ" * 4001)["tudo"], "đ" * 100 + "…")
+        self.assertEqual(hoso.phan_gui("đ" * 4001)["tudo"], "đ" * 3999 + "…")
         self.assertEqual(hoso.phan_gui(None), {"tudo": "", "tong": 0, "con": 0})
 
-    def test_pd13_bac_cuoi_giu_dong_dau(self):
-        tudo = "\n".join(f"Dòng {i:03d} " + "x" * 90 for i in range(200))
-        g = hoso.phan_gui(tudo)
-        ra = g["tudo"].split("\n")
-        self.assertEqual(ra[0][:9], "Dòng 000 ")
-        self.assertTrue(all(d.endswith("…") and len(d) == 61 for d in ra))
-        self.assertEqual([d[:8] for d in ra], [f"Dòng {i:03d}" for i in range(len(ra))])   # giữ dòng đầu, đúng thứ tự
+    def test_pd13_giu_phan_dau(self):   # B01-0110 (thay test_pd13_bac_cuoi_giu_dong_dau – cách rút theo bậc đã bỏ)
+        xen = "\n".join(("g" * 260) if i % 2 == 0 else ("h" * 20) for i in range(30))   # 15 × 260 + 15 × 20 xen kẽ
+        self.assertEqual(len(xen), 4229)
+        self.assertEqual((len(hoso.phan_gui(xen)["tudo"]), hoso.phan_gui(xen)["con"]), (4000, 230))   # CDA đo
+        ca = [xen, "đ" * 4001, "\n".join(f"Dòng {i:03d} " + "x" * 90 for i in range(200)), "k" * 3997 + "  \n  " + "m" * 50]
+        for goc in ca:
+            with self.subTest(n=len(goc)):
+                g = hoso.phan_gui(goc)
+                self.assertLessEqual(len(g["tudo"]), 4000)                       # mọi ca ≤ 4.000
+                self.assertTrue(g["tudo"].endswith("…"))
+                dau = g["tudo"][:-1]
+                self.assertTrue(goc.startswith(dau))                             # bỏ "…" là phần đầu bản gốc
+                self.assertEqual(g["con"], len(goc) - len(dau))
+                self.assertEqual(dau, goc[:3999].rstrip())                       # cắt ở ký tự cuối còn vừa, bỏ khoảng trắng cuối
+                self.assertEqual(hoso.phan_gui(goc), g)                          # 02 lần gọi giống từng byte (QĐ617)
+        self.assertFalse(hasattr(hoso, "BAC_RUT"))
 
     def test_pd13_lop_hai_trong_loi_dan(self):
         self.assertEqual(loidan.nap_hoso(None, self.dl), "")                    # không rõ người: không có lớp (2)
@@ -99,7 +109,7 @@ class KiemPD13(NenDl):
     def test_pd13_khong_chan_luot(self):
         self.dat_tudo("x" * 50000)
         ld = loidan.ghep("trochuyen", self.a18, self.dl)                         # lượt vẫn có lời dặn, không lỗi
-        self.assertIn("Hồ sơ người dùng còn 49.900 ký tự chưa gửi do vượt mức 4.000.", ld["codinh"])
+        self.assertIn("Hồ sơ người dùng còn 46.001 ký tự chưa gửi do vượt mức 4.000.", ld["codinh"])   # B01-0110: 50.000 − 3.999
 
     def mo(self):
         return self.sql("Dulieu_Chinh", "SELECT trangthai, nguong, giatri, bang_nguon, dong_nguon_id FROM canhbao"
@@ -134,7 +144,7 @@ class KiemPD13(NenDl):
         self.dat_tudo("x" * 5000)
         with mock.patch.object(thongbao, "bao_hoso", side_effect=RuntimeError("hỏng")), self.assertLogs("igm360.loidan", "WARNING"):
             ld = loidan.nap_hoso(self.a18, self.dl)
-        self.assertTrue(ld.endswith("Hồ sơ người dùng còn 4.900 ký tự chưa gửi do vượt mức 4.000."))
+        self.assertTrue(ld.endswith("Hồ sơ người dùng còn 1.001 ký tự chưa gửi do vượt mức 4.000."))   # B01-0110: 5.000 − 3.999
 
 
 if __name__ == "__main__":
