@@ -69,12 +69,15 @@ class NenCongAI(unittest.TestCase):
         g = self.g = Path(self.tam.name)
         self.cu = {k: os.environ.get(k) for k in ("IGM360_THUMUC_DULIEU", "IGM360_CLAUDE_CLI", "IGM360_CODEX_CLI",
                                                   "IGM360_THUMUC_CLAUDE", "IGM360_THUMUC_CHATGPT", "GIA_MACDINH_CLAUDE",
-                                                  "GIA_MACDINH_CODEX", "GIA_HET", "CODEX_HOME")}
+                                                  "GIA_MACDINH_CODEX", "GIA_HET", "CODEX_HOME", "CLAUDE_CONFIG_DIR")}
         os.environ.update(IGM360_THUMUC_DULIEU=str(g / "dulieu"), IGM360_CLAUDE_CLI=_cli(g, "claude_gia", CLAUDE_GIA),
                           IGM360_CODEX_CLI=_cli(g, "codex_gia", CODEX_GIA), IGM360_THUMUC_CLAUDE=str(g / "claude"),
                           IGM360_THUMUC_CHATGPT=str(g / "codex"), GIA_MACDINH_CLAUDE=str(g / "claude"),
                           GIA_MACDINH_CODEX=str(g / "codex"), CODEX_HOME=str(g / "codex"))
         os.environ.pop("GIA_HET", None)
+        # L01-0110 (QA lượt A 0.11.0): ảnh sản phẩm đặt CLAUDE_CONFIG_DIR=/home/igm/.claude (Dockerfile 92, QĐ173) → CLI giả
+        # ghi vào thư mục đăng nhập thật. Bỏ biến trong bài (tearDown trả lại theo self.cu); ca chặn: ban0110/test_g14_bien_dangnhap.py
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
         khoitao.tao_het(g / "dulieu")
         dg._NHO_TRANGTHAI.clear()
 
