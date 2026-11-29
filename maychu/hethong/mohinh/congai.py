@@ -641,6 +641,8 @@ def _doc_dan_claude(nghe: "Nghe"):
     """Dòng `stream_event` (cờ `--include-partial-messages`): mẩu `text_delta` của câu chính → `chu`; công cụ → `buoc`.
     Mẩu của tác tử con (`parent_tool_use_id`) bỏ qua. Chữ lưu cuối lượt vẫn lấy từ dòng `result` như cũ."""
     def doc(dong: str) -> None:
+        if nghe.chan is not None:   # T2-07 (g) (CDA N4, CPO T2-07-N4): đã chặn công cụ lạ – mẩu chữ sau đó không lên trang
+            return
         o = json.loads(dong)
         if o.get("type") != "stream_event" or o.get("parent_tool_use_id"):
             return

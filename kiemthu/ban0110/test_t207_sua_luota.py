@@ -8,6 +8,7 @@
   mã đề xuất (08) chưa dùng sau chuẩn hóa. Khuôn chữ (14), (08) giữ nguyên.
 0 CLI thật, 0 npm, 0 mạng, dữ liệu tạm (không /dulieu).
 """
+import json
 import re
 import time
 import unittest
@@ -151,6 +152,32 @@ class KiemF_ChanCongCuThoatNhanh(NenPD35):
                 self.assertEqual(nghe.chan, "Bash")
                 self.assertEqual(len(self.f04_chan()), truoc + 1)
         self.assertEqual(len(self.chuong()), 1)                                   # 01 dòng chuông / công cụ (dòng cũ đóng)
+
+
+
+def dong_chu(chu: str) -> str:
+    """Dòng `stream_event` mẩu chữ câu chính (`text_delta`)."""
+    return json.dumps({"type": "stream_event", "event": {"type": "content_block_delta", "index": 1,
+                                                         "delta": {"type": "text_delta", "text": chu}}})
+
+
+class KiemG_ChuSauChan(NenPD35):
+    """T2-07 (g) (CDA N4 phiếu 18 mục 15.14, CPO T2-07-N4): lượt đã chặn công cụ lạ → mẩu chữ AI SAU tool_use không lên trang
+    (`phat('chu')`), không vào "phần chữ đã có" (`nghe.chu`); lượt thường không đổi."""
+    LOT = "CHU-LOT-SAU-CHAN-4N"
+
+    def test_g_chu_sau_tool_use_la_khong_len_trang(self):
+        for ngu in (0, 20):   # CLI thoát ngay (đường (f)) / CLI còn chạy (đường Dừng)
+            with self.subTest(ngu=ngu):
+                kq, nghe, _ = self.goi_nghe([dong_chu("Trước. "), dong_cong_cu("Bash"), dong_chu(self.LOT)], ngu=ngu)
+                self.assertIsInstance(kq, congai.ChanCongCu)
+                self.assertNotIn(self.LOT, nghe.chu_da_co())
+                self.assertEqual(nghe.chu_da_co(), "Trước. ")                          # chữ TRƯỚC tool_use giữ như cũ
+
+    def test_g_luot_thuong_khong_doi(self):
+        kq, nghe, _ = self.goi_nghe([dong_chu("Một. "), dong_cong_cu("Read"), dong_chu(self.LOT)], ngu=0)
+        self.assertEqual(kq["chu"], "chữ trả lời")
+        self.assertIn(self.LOT, nghe.chu_da_co())
 
 
 if __name__ == "__main__":
