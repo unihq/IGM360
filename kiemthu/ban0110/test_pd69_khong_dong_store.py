@@ -2,7 +2,7 @@
 
 QĐ642 (anh 27/11/2026: "Chọn A nhưng phải có ND ghi rõ là sẽ có ở giai đoạn 2 để k bị quên và thiếu phần này."): GĐ 1 không có
 dòng dẫn; **VIỆC BẮT BUỘC GĐ 2** – thêm 01 dòng chân khối dẫn sang IGM360 Store để cài gói kỹ năng làm sẵn khi thẻ Kỹ năng của Store
-có gói (bảng chữ 14.Kynang_Quytac_DM dòng 23; Kehoach_Giaidoan1 Phần 7 "VIỆC BẮT BUỘC GĐ 2"; Theodoi #35). Khi làm GĐ 2: sửa bài này
+có gói (việc đã ghi ở danh sách việc bắt buộc GĐ 2 của dự án). Khi làm GĐ 2: sửa bài này
 theo QĐ của GĐ 2 (chữ, icon chốt lại lúc đó), không xóa bài.
 """
 import re
