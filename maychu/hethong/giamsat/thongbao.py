@@ -46,11 +46,11 @@ LOAI = {
     # QĐ634, QĐ636 "F04 + chuông": tin sự kiện (đã xảy ra, không cần xử lý) – mức tin, mở Cài đặt › Chung; "Đọc hết" chỉ đặt mốc đọc, không đóng tin (CPO TIN-TM-MG-SUA)
     "tenmien_doi": ("tin", "globe", "chung", None, "Cài đặt › Chung"),
     "muigio_doi": ("tin", "watch", "chung", None, "Cài đặt › Chung"),   # QĐ663: icon Lucide watch
-    # PD13 (Bổ sung QĐ614 (4)): hồ sơ người dùng vượt mức gửi AI. Mức xem, icon user-round (có sẵn), màn đích 27 – TẠM – chờ anh
-    # (CPO CHU-P4-CHOT, CDO chữ P4 mục 1c (2) F05-9…F05-11); nơi mở "Kỹ năng, quy tắc" = tên màn 27 đã duyệt (QĐ638)
+    # PD13 (Bổ sung QĐ614 (4)): hồ sơ người dùng vượt mức gửi AI. Mức xem, icon user-round (có sẵn), màn đích 27 – QĐ700 (anh
+    # "Duyệt cột A"; CDO chữ P4 mục 1c (2) F05-9…F05-11); nơi mở "Kỹ năng, quy tắc" = tên màn 27 đã duyệt (QĐ638)
     "hoso_vuot": ("xem", "user-round", "27", None, "Kỹ năng, quy tắc"),
 }
-# TẠM – chờ anh (CPO CHU-P4-CHOT): tin chuông hồ sơ vượt mức (cột A F05-2); tên loại F05-8 ở app.js CHU_TBL.ten
+# QĐ700 (anh "Duyệt cột A"): tin chuông hồ sơ vượt mức (cột A F05-2); tên loại F05-8 ở app.js CHU_TBL.ten
 CHU_HOSO_VUOT = "Hồ sơ {ten} dài {n} ký tự, vượt mức gửi AI {muc}; phần vượt chưa gửi."
 SU_KIEN = ("tenmien_doi", "muigio_doi")
 KHOA_2LOP_TAT = "dangnhap_2lop_tat"

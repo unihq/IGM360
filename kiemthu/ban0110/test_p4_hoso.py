@@ -1,8 +1,8 @@
 """Bài kiểm 0.11.0 phần P4 – hồ sơ: mức gửi AI 4.000, rút gọn có báo (T25; phiếu dựng PD13; Bổ sung QĐ614 (1)–(3), QĐ617).
 
 Hồ sơ lưu đủ (không cắt lúc ghi); đầu tệp gọi / xưng / lúc đặt luôn gửi; phần tự do vượt 4.000 ký tự thì rút theo bậc
-+ 01 dòng báo trong lời dặn; không chặn lượt. Chuông hồ sơ vượt mức (Bổ sung QĐ614 (4); CPO CHU-P4-CHOT – chữ, mức, icon,
-màn đích TẠM chờ anh): khóa `hoso_vuot:<người>`, 01 dòng mở mỗi người, hết vượt thì đóng.
++ 01 dòng báo trong lời dặn; không chặn lượt. Chuông hồ sơ vượt mức (Bổ sung QĐ614 (4); QĐ700 – chữ, mức, icon,
+màn đích đã duyệt): khóa `hoso_vuot:<người>`, 01 dòng mở mỗi người, hết vượt thì đóng.
 Dữ liệu tạm, 0 CLI, 0 mạng, 0 ghi `/dulieu` thật.
 """
 import unittest

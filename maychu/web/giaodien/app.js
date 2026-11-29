@@ -1998,7 +1998,7 @@ const CHU_TBL = {dem: (n, k) => hai(n) + ' loại' + (k ? ' · ' + hai(k) + ' đ
     hanmuc_tuan: 'Sắp hết hạn mức', khoa_saphethan: 'Khóa sắp hết hạn', madaihan_saphethan: 'Mã sắp hết hạn', drive_nen: 'Bản sao Drive lỗi',
     cli_loi: 'Công cụ AI lỗi', cli_o: 'Thiếu ổ trống', cli_mang: 'Không kết nối hãng', dangnhap_2lop_tat: '02 lớp đang tắt',
     banmoi: 'Có bản mới', capnhat_xong: 'Cập nhật xong', cli_nang: 'Nâng công cụ AI', tenmien_doi: 'Đổi tên miền riêng', muigio_doi: 'Đổi múi giờ',
-    hoso_vuot: 'Hồ sơ vượt mức'}};   // hoso_vuot: TẠM – chờ anh (CPO CHU-P4-CHOT; F05-8)
+    hoso_vuot: 'Hồ sơ vượt mức'}};   // hoso_vuot: QĐ700 (F05-8)
 async function napThongBaoCd() { D.tbl = await api('/thongbao/loai'); D.tbTamTat = !!D.tbl.tamtat; veThongBaoCd(); }   // nút Mở lại / Tạm tắt dùng trạng thái mới nhất
 function veThongBaoCd() {
   const g = $('#ngan-thongbao'); if (!g || !D.tbl) return; const C = CHU_TBL, ds = D.tbl.ds;
