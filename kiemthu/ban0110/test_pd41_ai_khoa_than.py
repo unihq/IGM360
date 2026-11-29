@@ -169,7 +169,7 @@ class KiemPD41(NenPD41):
     def test_pd41_giaodien_cho_va_loi(self):
         loi = [{"dong": 5, "ma_loi": "mota_dai", "chu": "Dòng 5 · Mô tả (mota) dài 176 ký tự, tối đa 150", "sua": "ai",
                 "cach_sua": 'Rút 26 ký tự; đưa ví dụ xuống mục "Khi nào dùng".'}]
-        h = chay_kn("KN.ai = {dang: true}; const a = knKhoiLoi(" + js_json(loi) + "); KN.ai = {loi: 'AI chưa viết được: x. Thử lại hoặc"
+        h = chay_kn("KN.aiViet = {dang: true}; const a = knKhoiLoi(" + js_json(loi) + "); KN.aiViet = {loi: 'AI chưa viết được: x. Thử lại hoặc"
                     " tự sửa tệp rồi tải lại.'}; const b = knKhoiLoi(" + js_json(loi) + "); console.log(JSON.stringify({a, b}));")
         self.assertIn(MONG_SUA["09"], h["a"])
         self.assertNotIn("data-kn-ai", h["a"])                                                    # đang chạy: không bấm lần 02

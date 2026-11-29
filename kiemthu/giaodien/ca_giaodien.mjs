@@ -306,11 +306,11 @@ const SUA_DX = {ma_dx: '01KAAAAAAAAAAAAAAAAAAAAAAA', het_han: '2026-11-30T15:52:
 const SUA_TACH = [{so: 3, ten: 'Phần 3. Số liệu, kỳ, đối soát', so_kytu: 1240}, {so: 5, ten: 'Phần 5. Báo cáo, trình bày', so_kytu: 980},
   {so: 7, ten: 'Phần 7. Việc nền, lịch', so_kytu: 760}, {so: 8, ten: 'Phần 8. Mức ký tự, ngoại lệ', so_kytu: 410}];
 const SUA_THAN = `KN.ds = JSON.parse('${KN_MAU}'); KN.ma = null; KN.ct = null; KN.bao = null; KN.tep = null;
-  Object.assign(KN, {loi: null, tudong: 0, tach: null, dx: null, dxCho: null, ai: null, het: false, duyet: null, dxDung: null});
+  Object.assign(KN, {loi: null, tudong: 0, tach: null, dx: null, dxCho: null, aiViet: null, het: false, duyet: null, dxDung: null});
   const L = ${JSON.stringify(SUA_LOI)}, C = ${JSON.stringify(SUA_CHON)}, X = ${JSON.stringify(SUA_DX)}, P = ${JSON.stringify(SUA_TACH)};
   if (T === 'loi') { KN.loi = L.concat(C); KN.tudong = 1; }
-  if (T === 'ai_cho') { KN.loi = L; KN.tudong = 1; KN.ai = {dang: true}; }
-  if (T === 'ai_loi') { KN.loi = L; KN.tudong = 1; KN.ai = {loi: 'AI chưa viết được: hết hạn mức phiên 05 giờ của gói. Thử lại hoặc tự sửa tệp rồi tải lại.'}; }
+  if (T === 'ai_cho') { KN.loi = L; KN.tudong = 1; KN.aiViet = {dang: true}; }
+  if (T === 'ai_loi') { KN.loi = L; KN.tudong = 1; KN.aiViet = {loi: 'AI chưa viết được: hết hạn mức phiên 05 giờ của gói. Thử lại hoặc tự sửa tệp rồi tải lại.'}; }
   if (T === 'ts') KN.dx = X;
   if (T === 'het') KN.het = true;
   if (T === 'duyet') KN.duyet = {chu: 'Đã tải lên Phân tích dữ liệu nghiệp vụ – bản 3. AI dùng từ lượt sau.', nhac: 'Bản đang dùng khác bản gốc: tải bản đang dùng về để cập nhật bản gốc.', ma: 'phan-tich-du-lieu'};
