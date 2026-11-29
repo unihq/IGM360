@@ -22,6 +22,9 @@ Q = {   # Danhsach_Chu_Tam_0110.md mục 1h – cột A (CDO), nguyên văn
     "Q24_sua": "tách các mục dài sang phụ lục (AI đọc phụ lục khi cần), giữ lõi gọn rồi tải lại.",
     "Q25": "Cả tệp · Dài {so} ký tự, tối đa {toida}",
     "Q25_sua": "Rút {n} ký tự ở mục dài nhất: {mục} {số} ký tự.",
+    "Q24_som": "Thân · Phần gửi AI dài quá {toida} ký tự",   # Q24-SOM, Q25-SOM cột A (CPO CHU-DUNGSOM-NHAN)
+    "Q25_som": "Cả tệp · Dài quá {toida} ký tự",
+    "Q25_som_sua": "Rút gọn các mục không gửi AI (Cách dùng, Lịch sử) rồi tải lại.",
     "Q26": "Mức báo ({canh} ký tự) đang lớn hơn mức không nhận ({chan} ký tự) nên sẽ không có cảnh báo trước khi tệp bị"
            " chặn. Nên đặt mức báo nhỏ hơn.",
 }
@@ -75,7 +78,7 @@ class KiemQD717(unittest.TestCase):
             "cach_sua": Q["Q24_sua"]}])
         kq, da = doc_khoi(b.encode(), 4096)                                                # dừng sớm
         self.assertEqual(kq["loi"], [{"dong": "Thân", "ma_loi": "loi_vuot_chan",
-                                      "chu": "Thân · Phần gửi AI dài hơn 50.000 ký tự, tối đa 50.000",
+                                      "chu": "Thân · Phần gửi AI dài quá 50.000 ký tự",   # Q24-SOM (CPO CHU-DUNGSOM-NHAN)
                                       "cach_sua": Q["Q24_sua"]}])
         self.assertTrue(kq["dung_som"])
 
@@ -88,7 +91,8 @@ class KiemQD717(unittest.TestCase):
         dai_ls = len("## Lịch sử") + 2 + 120_000 + 1                                     # mục tính cả dòng tên mục
         self.assertEqual(loi[0]["cach_sua"], f"Rút {so(len(chu) - 100_000)} ký tự ở mục dài nhất: Lịch sử {so(dai_ls)} ký tự.")
         kq, _ = doc_khoi(chu.encode(), 4096)
-        self.assertEqual(kq["loi"][0]["chu"], "Cả tệp · Dài hơn 100.000 ký tự, tối đa 100.000")
+        self.assertEqual(kq["loi"][0]["chu"], "Cả tệp · Dài quá 100.000 ký tự")   # Q25-SOM
+        self.assertEqual(kq["loi"][0]["cach_sua"], "Rút gọn các mục không gửi AI (Cách dùng, Lịch sử) rồi tải lại.")
         # khối đầu tệp không đóng: cũng dừng ở trần cả tệp
         kq, _ = doc_khoi(("---\nkieu: kynang\n" + "x: y\n" * 30_000).encode(), 4096)
         self.assertEqual(kq["loi"][0]["ma_loi"], "tep_vuot_tran")
@@ -123,6 +127,22 @@ class KiemQD717(unittest.TestCase):
         self.assertEqual(quytac.DocTaiLen(0).muc_chan, 50_000)
 
 
+class KiemDungSomKhongLapSo(unittest.TestCase):
+    """CPO CHU-DUNGSOM-NHAN (CDO mục 1h Q24-SOM, Q25-SOM, K-SOM): dừng đọc sớm thì câu ghi "dài quá {toida}" – số mức chỉ
+    xuất hiện 01 lần (bản đầu 88da34a ghép "hơn <mức>" vào {so} → "dài hơn 50.000 ký tự, tối đa 50.000")."""
+
+    def test_cau_dung_som_khong_lap_so(self):
+        from maychu.hethong.mohinh import quytac
+        for d, so in ((quytac.loi_vuot_chan(None, 50000), "50.000"), (quytac.loi_vuot_tran(None, 100000), "100.000")):
+            self.assertEqual(d["chu"].count(so), 1, d["chu"])
+            self.assertNotIn("tối đa", d["chu"])
+            self.assertTrue(d["cach_sua"])
+        k = quytac.CHU_KHUON_TAM["than_dai_som"].format(toida="12.000")
+        self.assertEqual((k.count("12.000"), "tối đa" in k), (1, False))
+        d = quytac.loi_vuot_chan("51.234", 50000)   # đọc hết (có số thật) → vẫn câu Q24 cột A
+        self.assertEqual(d["chu"], "Thân · Phần gửi AI dài 51.234 ký tự, tối đa 50.000")
+
+
 class KiemQD717Thongso(NenP7):
     def doi(self, ten: str, gt: str) -> None:
         mai = (date.fromisoformat(thongso._hom_nay()) + timedelta(days=1)).isoformat()
@@ -140,7 +160,7 @@ class KiemQD717Thongso(NenP7):
         c = self.khach("chu")
         r = c.post("/api/kynang/tai_len", content=loi_gui(20_001).encode(), headers=H)
         self.assertEqual(r.status_code, 422)
-        self.assertEqual(r.json()["detail"]["loi"][0]["chu"], "Thân · Phần gửi AI dài hơn 20.000 ký tự, tối đa 20.000")
+        self.assertEqual(r.json()["detail"]["loi"][0]["chu"], "Thân · Phần gửi AI dài quá 20.000 ký tự")   # Q24-SOM
         self.assertEqual(r.json()["detail"]["loi"][0]["cach_sua"], Q["Q24_sua"])
         self.assertEqual(r.json()["detail"]["loi"][0]["ma_loi"], "loi_vuot_chan")             # giao diện gắn nút "Tách ra phụ lục"
         self.assertEqual((self.dl / "bonao" / bonao.TEP_LOI).read_text(encoding="utf-8"), chu)  # bản đang dùng giữ nguyên

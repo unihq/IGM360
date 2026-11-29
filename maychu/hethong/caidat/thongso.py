@@ -81,6 +81,10 @@ CHU_QUYTAC_TAM = {
     "Q24_sua": "tách các mục dài sang phụ lục (AI đọc phụ lục khi cần), giữ lõi gọn rồi tải lại.",
     "Q25": "Cả tệp · Dài {so} ký tự, tối đa {toida}",
     "Q25_sua": "Rút {n} ký tự ở mục dài nhất: {mục} {số} ký tự.",
+    # dừng đọc sớm (K-b, K-c2, K-c3 – chưa có số ký tự thật): CDO mục 1h Q24-SOM, Q25-SOM cột A (CPO CHU-DUNGSOM-NHAN)
+    "Q24_som": "Thân · Phần gửi AI dài quá {toida} ký tự",
+    "Q25_som": "Cả tệp · Dài quá {toida} ký tự",
+    "Q25_som_sua": "Rút gọn các mục không gửi AI (Cách dùng, Lịch sử) rồi tải lại.",
     "Q26": "Mức báo ({canh} ký tự) đang lớn hơn mức không nhận ({chan} ký tự) nên sẽ không có cảnh báo trước khi tệp bị"
            " chặn. Nên đặt mức báo nhỏ hơn.",
 }

@@ -47,7 +47,7 @@ class KiemDocKhoi(unittest.TestCase):
                     self.assertEqual(quytac.kiem_khuon(kq["chu"]), [])
                 else:
                     self.assertEqual(kq["loi"], [{"dong": "Thân", "ma_loi": "than_dai",
-                                                  "chu": "Thân · Dài hơn 12.000 ký tự, tối đa 12.000"}], co)
+                                                  "chu": "Thân · Dài quá 12.000 ký tự"}], co)   # K-SOM (CPO CHU-DUNGSOM-NHAN)
                     self.assertTrue(kq["dung_som"])
 
     def test_kb_loai_co_tran(self):
@@ -106,7 +106,7 @@ class KiemDocKhoiA13(NenP7):
         c = self.khach("chu")
         r = c.post("/api/kynang/tai_len", content=tep_kynang(than="x" * 2_000_000).encode(), headers=H)
         self.assertEqual(r.status_code, 422)
-        self.assertEqual(r.json()["detail"]["loi"][0]["chu"], "Thân · Dài hơn 12.000 ký tự, tối đa 12.000")
+        self.assertEqual(r.json()["detail"]["loi"][0]["chu"], "Thân · Dài quá 12.000 ký tự")   # K-SOM
         self.assertEqual(self.g13("phan-tich-thu"), [])                               # không ghi G13
         self.assertEqual(self.f04(), [])
         r = c.post("/api/kynang/tai_len", content=tep_kynang().encode(), headers=H)

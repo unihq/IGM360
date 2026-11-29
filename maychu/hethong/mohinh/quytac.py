@@ -66,7 +66,7 @@ CHU_KHUON_TAM = {
     "ma_phuluc_sai": 'Dòng {n} · Mã (ma) "{ma}" chỉ nhận chữ, số và dấu - _ .',
     "khong_doc_duoc": "Đầu tệp · Tệp không đọc được chữ (cần mã UTF-8)",
     # dừng đọc sớm (K-b): chưa biết đủ số ký tự thân nên không ghi được số đúng của dòng (15) "Thân · Dài {n} ký tự…"
-    "than_dai_som": "Thân · Dài hơn {toida} ký tự, tối đa {toida}",
+    "than_dai_som": "Thân · Dài quá {toida} ký tự",   # K-SOM cột A (CDO mục 1h, CPO CHU-DUNGSOM-NHAN) – không lặp số
 }
 # TẠM – chưa có ở QĐ: tên loại trong dòng (14) "{loại khác}" (bản bấm thử DM ghi "Kỹ năng")
 TEN_LOAI = {"kynang": "Kỹ năng", "quytac_chung": "Bộ quy tắc chung", "phuluc": "Phụ lục",
@@ -211,15 +211,22 @@ def _chu717(k: str) -> str:
     return thongso.CHU_QUYTAC_TAM[k]
 
 
-def loi_vuot_chan(so: str, muc: int) -> dict:
-    """Q24 (cột A TẠM): dòng lỗi + cách sửa; nút "Tách ra phụ lục" (QĐ645 (15)) giao diện gắn theo `ma_loi` (P12)."""
-    d = _loi("loi_vuot_chan", _chu717("Q24").format(so=so, toida=_so(muc)), THAN)
+def loi_vuot_chan(so: str | None, muc: int) -> dict:
+    """Q24 (cột A TẠM): dòng lỗi + cách sửa; nút "Tách ra phụ lục" (QĐ645 (15)) giao diện gắn theo `ma_loi` (P12).
+    `so` None = dừng đọc sớm (chưa có số thật) → câu Q24-SOM "dài quá {toida}" (không lặp số); cách sửa giữ như Q24."""
+    chu = _chu717("Q24_som").format(toida=_so(muc)) if so is None else _chu717("Q24").format(so=so, toida=_so(muc))
+    d = _loi("loi_vuot_chan", chu, THAN)
     d["cach_sua"] = _chu717("Q24_sua")
     return d
 
 
-def loi_vuot_tran(so: str, tran: int, chu: str | None = None) -> dict:
-    """Q25 (cột A TẠM): "Cả tệp · Dài {so}…"; cách sửa (khuôn QĐ645 (07)) chỉ khi có cả tệp để tính mục dài nhất."""
+def loi_vuot_tran(so: str | None, tran: int, chu: str | None = None) -> dict:
+    """Q25 (cột A TẠM): "Cả tệp · Dài {so}…"; cách sửa (khuôn QĐ645 (07)) chỉ khi có cả tệp để tính mục dài nhất.
+    `so` None = dừng đọc sớm → câu Q25-SOM "Dài quá {toida}" + cách sửa Q25-SOM (rút các mục không gửi AI)."""
+    if so is None:
+        d = _loi("tep_vuot_tran", _chu717("Q25_som").format(toida=_so(tran)), CA_TEP)
+        d["cach_sua"] = _chu717("Q25_som_sua")
+        return d
     d = _loi("tep_vuot_tran", _chu717("Q25").format(so=so, toida=_so(tran)), CA_TEP)
     d["cach_sua"] = None
     if chu is not None:
@@ -376,10 +383,10 @@ class DocTaiLen:
         if self._kieu in CO_TRAN_THAN:
             return self._dung(self._loi_dai()) if self._than > THAN_TOIDA else None
         if self._kieu == "quytac_chung" and self._can_duoi_gui() > self.muc_chan:   # K-c2
-            # dừng sớm: chưa đọc hết phần gửi nên {so} ghi "hơn <mức>" (Q24 chưa có dạng dừng sớm – báo CDO)
-            return self._dung({"loi": [loi_vuot_chan("hơn " + _so(self.muc_chan), self.muc_chan)], "dung_som": True})
+            # dừng sớm: chưa đọc hết phần gửi → câu Q24-SOM "dài quá {toida}" (CPO CHU-DUNGSOM-NHAN, không lặp số)
+            return self._dung({"loi": [loi_vuot_chan(None, self.muc_chan)], "dung_som": True})
         if self._tong > self.tran_tep:   # K-c3: lõi, hoặc khối đầu tệp chưa đóng
-            return self._dung({"loi": [loi_vuot_tran("hơn " + _so(self.tran_tep), self.tran_tep)], "dung_som": True})
+            return self._dung({"loi": [loi_vuot_tran(None, self.tran_tep)], "dung_som": True})   # Q25-SOM
         return None
 
     def _loi_dai(self) -> dict:
