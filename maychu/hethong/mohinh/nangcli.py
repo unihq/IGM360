@@ -205,21 +205,47 @@ def _uoc_giai_nen(goi: str, co_npm: int) -> int:
     return max(int(co_npm or 0), da_cai)
 
 
-def _kiem_dang_nhap(goi: str, duong: str, chay=subprocess.run, ghi: dict | None = None) -> bool:
-    """Kiểm thử thêm khi tài khoản 01 đã đăng nhập (PTD-14 mục 5: CLI mới đọc được tệp đăng nhập cũ không): bản mới
+def _tk_kiem(goi: str, thumuc: Path | None = None) -> int | None:
+    """PD73 (CPO DIEM04-CHOT; CDA PT-QD693c (4)): tài khoản dùng cho bước kiểm bản mới = tài khoản gói đầu tiên còn dùng
+    được (dòng G06 `trangthai = 'dung'`, theo `thu_tu`) đã đăng nhập; tài khoản 01 chưa có dòng G06 (đăng nhập lúc cài
+    máy, bước 2.04) xét đầu tiên như cũ; dòng đã gỡ (`ngung`) bỏ qua. None = không tài khoản nào đã đăng nhập (bỏ qua
+    02 bước, chỉ `--version`). Trước A' (QĐ693) mọi tài khoản gói là của Chủ; lọc theo người làm cùng F28."""
+    from maychu.hethong.mohinh import dangnhap_goi as dg
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        cot = ("ma", "loai", "uutien", "trangthai")
+        ds = [dict(zip(cot, r)) for r in cn.execute(
+            f"SELECT {', '.join(cot)} FROM nguon_ai WHERE substr(ma, 1, ?) = ?", (len(goi) + 5, f"goi_{goi}_"))]
+    finally:
+        cn.close()
+    tks = [int(m.group(1)) for d in dg.thu_tu([d for d in ds if d["trangthai"] == "dung"])
+           if (m := re.fullmatch(rf"goi_{goi}_(\d\d)", d["ma"] or ""))]
+    if dg.ma_nguon(goi, 1) not in {d["ma"] for d in ds}:
+        tks.insert(0, 1)
+    for tk in tks:
+        try:
+            if dg.trang_thai(goi, tk, bo_nho=True).get("da_noi"):
+                return tk
+        except ValueError:   # số ngoài trần SO_TAIKHOAN_TOIDA (`_kiem`) – không xét
+            continue
+    return None
+
+
+def _kiem_dang_nhap(goi: str, duong: str, chay=subprocess.run, ghi: dict | None = None, tk: int | None = 1) -> bool:
+    """Kiểm thử thêm khi tài khoản `tk` đã đăng nhập (PTD-14 mục 5: CLI mới đọc được tệp đăng nhập cũ không): bản mới
     chạy lệnh xem trạng thái đăng nhập (0 hạn mức) với đúng thư mục đăng nhập; phải còn báo đã đăng nhập.
-    Chưa đăng nhập thì bỏ qua (chỉ `--version`)."""
+    Chưa đăng nhập hoặc `tk` None thì bỏ qua (chỉ `--version`). PD73: `nang` truyền `tk` = `_tk_kiem`."""
     from maychu.hethong.mohinh import dangnhap_goi as dg
     try:
-        if not dg.trang_thai(goi, 1, bo_nho=True).get("da_noi"):
+        if tk is None or not dg.trang_thai(goi, tk, bo_nho=True).get("da_noi"):
             return True
         lenh = ["auth", "status", "--json"] if goi == "claude" else ["login", "status"]
         r = chay([duong, *lenh], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
-                 env=dg._env(goi, 1, tao=False))
+                 env=dg._env(goi, tk, tao=False))
         chu = (r.stdout or "") + (r.stderr or "")
         if goi == "claude":
             dn = json.loads((r.stdout or "").strip() or "{}").get("loggedIn") if r.returncode == 0 else None
-            dat = r.returncode == 0 and (dn is True or dg.trang_thai(goi, 1).get("ma_daihan") is True)
+            dat = r.returncode == 0 and (dn is True or dg.trang_thai(goi, tk).get("ma_daihan") is True)
             vet = f"loggedIn={dn}"
         else:
             dat = r.returncode == 0 and "logged in using chatgpt" in dg.MAU_RE.sub("", chu).lower()
@@ -233,17 +259,18 @@ def _kiem_dang_nhap(goi: str, duong: str, chay=subprocess.run, ghi: dict | None 
         return False
 
 
-def _kiem_goi_ngan(goi: str, duong: str, ghi: dict | None = None) -> str:
-    """CDA P3 (việc 2, QĐ263): khi tài khoản 01 đã đăng nhập, bản mới trả lời 01 câu rất ngắn qua đúng cách cổng AI gọi.
+def _kiem_goi_ngan(goi: str, duong: str, ghi: dict | None = None, tk: int | None = 1) -> str:
+    """CDA P3 (việc 2, QĐ263): khi tài khoản `tk` (PD73: `_tk_kiem`) đã đăng nhập, bản mới trả lời 01 câu rất ngắn qua
+    đúng cách cổng AI gọi.
     Trả "dat" | "hoan" | "loi". QĐ306 (anh chọn B): hết hạn mức thì chưa kiểm được → "hoan" (giữ bản cũ, lượt sau thử
     lại), không tính đạt, không tính hỏng. Lỗi khác → "loi" (chưa đạt)."""
     from maychu.hethong.mohinh import congai, dangnhap_goi as dg
     try:
-        if not dg.trang_thai(goi, 1).get("da_noi"):
+        if tk is None or not dg.trang_thai(goi, tk).get("da_noi"):
             return "dat"
-        (congai._goi_claude if goi == "claude" else congai._goi_chatgpt)(1, CAU_THU, None, cli=duong)
+        (congai._goi_claude if goi == "claude" else congai._goi_chatgpt)(tk, CAU_THU, None, cli=duong)
         if goi == "chatgpt":   # QĐ351, K1a–K1e: thêm 01 lượt app-server thật của bản mới (đường exec ở trên giữ như cũ)
-            congai.kiem_app_server(1, CAU_THU, duong)
+            congai.kiem_app_server(tk, CAU_THU, duong)
         return "dat"
     except congai.HetHanMuc:
         return "hoan"
@@ -384,13 +411,14 @@ def nang(goi: str, thumuc: Path | None = None, ngay: bool = False, nguoi: str | 
             shutil.rmtree(dem, ignore_errors=True)   # K1c
         duong_moi = str(_bin(goi, ban, thumuc))
         ct, buoc = {}, None   # LOI-NANGCLI-2: cai_dat | so_ban | dang_nhap | goi_ngan
+        tk_kiem = _tk_kiem(goi, thumuc)   # PD73: tài khoản gói đầu tiên còn dùng được đã đăng nhập (không gắn cứng 01)
         if not cai_dat:
             buoc = "cai_dat"
         elif (so := ban_cua(duong_moi, chay)) != ban:
             buoc, vet = "so_ban", f"--version tra {so}, can {ban}"
-        elif not _kiem_dang_nhap(goi, duong_moi, chay, ghi=ct):
+        elif not _kiem_dang_nhap(goi, duong_moi, chay, ghi=ct, tk=tk_kiem):
             buoc, vet = "dang_nhap", ct.get("chu", "")
-        thu = _kiem_goi_ngan(goi, duong_moi, ghi=ct) if buoc is None else "loi"
+        thu = _kiem_goi_ngan(goi, duong_moi, ghi=ct, tk=tk_kiem) if buoc is None else "loi"
         if thu == "loi" and buoc is None:
             buoc, vet = "goi_ngan", ct.get("chu", "")
         g["lan_cuoi"] = bay.isoformat(timespec="seconds")
