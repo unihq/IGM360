@@ -21,6 +21,9 @@ log = logging.getLogger("igm360.thongbao")
 NB = " "   # dấu cách không ngắt (bản vẽ Z7b: "Tài khoản 1", "hết hạn", "05 ngày"… không tách khi xuống dòng)
 CON_MO = ("moi", "dabao", "dagiao_task")
 MAYCHU = ("03", "o-maychu", "Bảng điều hành › Máy chủ")
+# TAM P22-CHU / P19-CHU – R21 cột A, chờ anh chốt (QĐ648): tin chuông `cli_defer_loi`, tên tính năng
+CHU_DEFER = "{cong_cu} {ban} chưa đạt bộ thử {tinh_nang}: AI tạm không {tinh_nang}, vẫn trả lời bình thường. Tự bật lại khi có bản đạt."
+TINH_NANG_DEFER = {"doc_kynang": "đọc kỹ năng", "ghi_tep": "ghi tệp"}
 # tiền tố khóa: (mức, icon, màn đích, chỗ cuộn tới, nơi mở). Mức: do = Cần xử lý ngay, xem = Sắp tới hạn, tin = Tin mới
 LOAI = {
     "goi_hetphien": ("do", "brain-circuit", "13", None, "Mô hình AI"),
@@ -41,6 +44,9 @@ LOAI = {
     "cli_loi": ("xem", "circle-alert", "capnhat", None, "Cài đặt › Cập nhật"),   # QĐ271 Z20 dòng 15: Công cụ AI lỗi (vàng)
     "cli_o": ("xem", "hard-drive", "capnhat", None, "Cài đặt › Cập nhật"),   # QĐ307 Z20 dòng 18: thiếu ổ trống (vàng)
     "cli_mang": ("xem", "wifi-off", "capnhat", None, "Cài đặt › Cập nhật"),   # QĐ307 Z20 dòng 19: không kết nối được hãng
+    # TAM P22-CHU / P19-CHU R21 cột A (CDO, CPO P22-HOI-TL 29/11): bản CLI mới vẫn dùng, tạm tắt 01 tính năng AI (đọc kỹ năng P22,
+    # ghi tệp P19); khóa "cli_defer_loi:<gói>:<tính năng>:<bản>" – mỗi tính năng 01 tin; tự đóng khi có bản đạt
+    "cli_defer_loi": ("xem", "circle-alert", "capnhat", None, "Cài đặt › Cập nhật"),
     # QĐ390, QĐ397 (bảng chữ màn 09 dòng 12, BV04): mức Xem, icon shield-alert, mở suốt lúc 02 lớp tắt
     "dangnhap_2lop_tat": ("xem", "shield-alert", "taikhoan", None, "Tài khoản"),
     # QĐ634, QĐ636 "F04 + chuông": tin sự kiện (đã xảy ra, không cần xử lý) – mức tin, mở Cài đặt › Chung; "Đọc hết" chỉ đặt mốc đọc, không đóng tin (CPO TIN-TM-MG-SUA)
@@ -282,6 +288,21 @@ def bao_cli(goi: str, loai: str, sau: str, thumuc: Path | None = None) -> None:
             if k != khoa:
                 _dong(w, k, "Đã có lượt nâng công cụ AI mới")
         _mo(w, khoa, None, None)
+
+
+def bao_cli_defer(goi: str, tinh_nang: str, ban: str, thumuc: Path | None = None) -> None:
+    """R21 (TẠM): bản CLI `ban` của `goi` chưa đạt bộ thử `tinh_nang` → 01 tin / (gói, tính năng); bản mới hơn thay tin cũ."""
+    khoa = f"cli_defer_loi:{goi}:{tinh_nang}:{ban}"
+    with _Ghi(thumuc) as w:
+        for k in _khoa_mo(w, f"cli_defer_loi:{goi}:{tinh_nang}:"):
+            if k != khoa:
+                _dong(w, k, "Đã có bản công cụ AI mới")
+        _mo(w, khoa, None, None)
+
+
+def dong_cli_defer(goi: str, tinh_nang: str, thumuc: Path | None = None) -> None:
+    """R21 "Tự bật lại khi có bản đạt": đóng tin tạm tắt của (gói, tính năng)."""
+    dong_cli(f"cli_defer_loi:{goi}:{tinh_nang}:", "Đã có bản đạt bộ thử", thumuc)
 
 
 def bao_cli_o(goi: str, ban: str, trong: int, can: int, thumuc: Path | None = None) -> None:
@@ -599,6 +620,10 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
         else:
             ve = giu[0] if giu and giu[0] not in ("", "None") else "trong gói"
         return f"{ten} {ban} chưa đạt kiểm thử, đã về bản {ve}"
+    if loai == "cli_defer_loi":   # R21 cột A (TẠM P22-CHU / P19-CHU)
+        from maychu.hethong.mohinh import nangcli
+        goi, tn, ban = (sau.split(":") + ["", ""])[:3]
+        return CHU_DEFER.format(cong_cu=nangcli.TEN_GOI.get(goi, goi), ban=ban, tinh_nang=TINH_NANG_DEFER.get(tn, tn))
     if loai == "cli_o":   # QĐ307 dòng 18 (số đo lúc kiểm, cách ghi như lớp 1 ổ trống)
         from maychu.hethong import antoan
         from maychu.hethong.mohinh import nangcli

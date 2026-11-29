@@ -705,17 +705,84 @@ class _ChoCho:
 # `_CanExec` → chạy lại bằng `codex exec` cùng nguồn, không tính lỗi nguồn (K7).
 GIAY_KHOI_DAU_AS = 120   # initialize → thread/start → turn/start
 GIAY_KIEM_AS = 300   # K1e: giờ tối đa cả bước kiểm app-server của bản CLI mới (CTO đặt, chưa đo; SUA-K1)
-LOAI_BUOC_AS = ("commandExecution", "webSearch", "mcpToolCall")
+LOAI_BUOC_AS = ("commandExecution", "webSearch", "mcpToolCall", "dynamicToolCall")   # PD123 (K5): + công cụ K23
 
 
 class _CanExec(Exception):
     """app-server chưa bắt đầu được lượt (K7): chạy lại bằng `codex exec`."""
 
 
+# ---------------- 0.11.0 P22 (QĐ720; CDA PT-QD720 mục 15; PD119–PD124) – 01 công cụ máy chủ khai cho app-server ----------------
+# Khuôn giao thức Codex rust-v0.172.0: `thread/start.dynamicTools` (app-server-protocol v2 thread.rs 154–160, trường thử
+# nghiệm → `initialize.capabilities.experimentalApi`, README 119); yêu cầu máy chủ gửi `item/tool/call` (common.rs
+# 1964–1968, params `DynamicToolCallParams`: threadId, turnId, callId, tool, namespace, arguments); trả
+# `{contentItems: [{type: "inputText", text}], success}` (app-server dynamic_tools.rs `decode_response`); vòng gọi
+# `item/started` loại `dynamicToolCall` → `item/tool/call` → trả → `item/completed` (tests/suite/v2/dynamic_tools.rs
+# 584–692). Lỗi đều trả `success: false` (không trả lỗi JSON-RPC – A4), lượt chạy tiếp.
+CC_TOIDA_MA = 2    # A5 (CPO QD720-PT): tối đa 02 mã khác nhau trả thân / lượt
+CC_TOIDA_LAN = 5   # A5: tổng tối đa 05 lần gọi / lượt (chặn vòng lặp)
+
+
+def _tra_cc(chu: str, dat: bool) -> dict:
+    return {"contentItems": [{"type": "inputText", "text": chu}], "success": bool(dat)}
+
+
+class _CongCuKn:
+    """Công cụ K23 của 01 lượt trò chuyện: bộ đếm giới hạn THEO LƯỢT (mỗi lượt 01 đối tượng – Q2, không dùng chung)."""
+
+    def __init__(self, thumuc=None):
+        from maychu.hethong.mohinh import kynang
+        self.kn, self.thumuc = kynang, thumuc
+        self.khai = kynang.khai_congcu()
+        self.lan = 0
+        self.da_tra: dict[str, int | None] = {}   # mã đã trả thân thành công (đã kiểm) → phienban, theo thứ tự
+
+    def xu_ly(self, p: dict) -> dict:
+        """A1–A5: trả lời 01 lần gọi đã khớp luồng / lượt / tên (`_chay_as` đã kiểm)."""
+        kn = self.kn
+        self.lan += 1
+        if self.lan > CC_TOIDA_LAN:
+            return _tra_cc(kn.CC_GIOI_HAN, False)   # K27
+        ma = kn.ma_cong_cu(p.get("arguments"))
+        if ma is None:
+            return _tra_cc(kn.CC_KHONG_CO, False)   # K26 – không nhắc lại mã AI gửi
+        if ma in self.da_tra:
+            return _tra_cc(kn.CC_DA_GUI, True)      # K29 – không gửi lại thân
+        doc = kn.doc_cho_congcu(ma, self.thumuc)
+        if not doc["ok"]:
+            return _tra_cc(doc["chu"], False)        # K26 / K28
+        if len(self.da_tra) >= CC_TOIDA_MA:
+            return _tra_cc(kn.CC_GIOI_HAN, False)   # K27 – mã thứ 03 khác nhau
+        self.da_tra[doc["ma"]] = doc["phienban"]
+        return _tra_cc(doc["chu"], True)            # K30 + thân
+
+    def lech(self, p: dict) -> None:
+        """`item/tool/call` sai luồng / lượt / tên / có namespace: `_chay_as` đã trả từ chối -32601."""
+
+    def chu_buoc(self, it: dict) -> str:
+        """K31 (C3): tên lấy từ G13 sau khi mã qua kiểm A3; còn lại vế dự phòng."""
+        ten = self.kn.ten_cho_buoc(it.get("arguments"), self.thumuc) if it.get("tool") == self.kn.CC_TEN else None
+        return self.kn.CC_BUOC[0].format(ten=ten) if ten else self.kn.CC_BUOC[1]
+
+    def xong(self, it: dict) -> None:
+        """`item/completed` loại `dynamicToolCall` – lượt trò chuyện không cần (đếm theo lần trả thân thành công, K4)."""
+
+    def da_dung(self) -> list[dict]:
+        return [{"ma": m, "phienban": b} for m, b in self.da_tra.items()]
+
+
+def _khop_cc(p, luong: str, luot_id: str, ten: str) -> bool:
+    """15.2 "Lớp khác": chỉ nhận khi threadId = luồng của lượt, turnId = lượt đang chạy, tool = tên đã khai, namespace rỗng."""
+    return (isinstance(p, dict) and p.get("threadId") == luong and p.get("turnId") == luot_id and p.get("tool") == ten
+            and p.get("namespace") in (None, ""))
+
+
 def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", giay: int = GIAY_TOIDA,
-             giay_khoi_dau: int = GIAY_KHOI_DAU_AS) -> dict:
+             giay_khoi_dau: int = GIAY_KHOI_DAU_AS, congcu=None) -> dict:
     """01 lượt qua app-server. Trả {chu, vao, ra, loi, hanmuc, mohinh_bao}; `loi` khác rỗng = lượt hỏng sau khi đã bắt
-    đầu (đi luồng lỗi như `exec`). Dừng → DaDung; quá `giay` → TimeoutExpired; chưa bắt đầu được → _CanExec."""
+    đầu (đi luồng lỗi như `exec`). Dừng → DaDung; quá `giay` → TimeoutExpired; chưa bắt đầu được → _CanExec.
+    0.11.0 P22 (PD119–PD123): `congcu` (`_CongCuKn` / `_CongCuThu`) = khai 01 công cụ (`experimentalApi` + `dynamicTools`)
+    và trả `item/tool/call` khớp lượt; kết quả thêm `kynang_dung` (mã đã trả thân). None = như trước (không khai)."""
     import queue
     # B01-HOI-CHOT: Windows – tiến trình app-server chưa thoát hẳn còn giữ thư mục làm việc → WinError 32
     # (ban087/test_n0_appserver chập chờn từ 0.10.1); Linux không gặp; Python ≥ 3.10 (ảnh 3.12).
@@ -777,6 +844,13 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
             except (OSError, ValueError):
                 pass
 
+        def tra(m, kq):   # PD120: trả lời 01 `item/tool/call` (đúng `id` – số hoặc chuỗi, Q5)
+            try:
+                pr.stdin.write(json.dumps({"id": m["id"], "result": kq}, ensure_ascii=False) + "\n")
+                pr.stdin.flush()
+            except (OSError, ValueError):
+                pass
+
         cho_lai: list[str] = []
 
         def goi_cho(phuongthuc, thamso, han):
@@ -800,6 +874,9 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                         raise _CanExec(phuongthuc + ": " + str((m.get("error") or {}).get("message"))[:200])
                     return m.get("result") or {}
                 if "method" in m and "id" in m:
+                    if congcu is not None and m.get("method") == "item/tool/call":
+                        cho_lai.append(dong)   # C2 (CDA CUA0-P22-KQ): tới trước trả lời `turn/start` – vòng chính xử lý
+                        continue               # sau khi biết `luot_id` (vẫn kiểm `turnId`)
                     tu_choi(m)
                     continue
                 cho_lai.append(dong)
@@ -808,11 +885,16 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
         try:
             han = time.monotonic() + giay_khoi_dau
             try:
-                goi_cho("initialize", {"clientInfo": {"name": "igm360", "version": "1"}}, han)
+                kd = {"clientInfo": {"name": "igm360", "version": "1"}}
+                if congcu is not None:
+                    kd["capabilities"] = {"experimentalApi": True}   # PD119 (K2): mở cổng trường thử nghiệm `dynamicTools`
+                goi_cho("initialize", kd, han)
                 gui("initialized", {}, thong_bao=True)
                 ts = {"cwd": cho_lam, "sandbox": "read-only", "approvalPolicy": "never"}
                 if mohinh:
                     ts["model"] = mohinh
+                if congcu is not None:
+                    ts["dynamicTools"] = congcu.khai   # PD119 (K2, K3); Codex từ chối trường → lỗi → _CanExec → exec (K7)
                 bd = goi_cho("thread/start", ts, han)
                 luong = str((bd.get("thread") or {}).get("id") or "")
                 if not luong:
@@ -837,7 +919,12 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                     continue
                 pt, p = m.get("method"), (m.get("params") or {})
                 if pt and "id" in m:
-                    tu_choi(m)
+                    if congcu is not None and pt == "item/tool/call":   # PD120
+                        if not nghe.dung.is_set() and _khop_cc(p, luong, luot_id, congcu.khai[0]["name"]):
+                            tra(m, congcu.xu_ly(p))
+                            continue
+                        congcu.lech(p)
+                    tu_choi(m)   # K3: mọi yêu cầu khác (duyệt lệnh, duyệt tệp, công cụ sai lượt / tên…) vẫn từ chối
                     continue
                 if not pt or p.get("threadId") not in (None, luong) or p.get("turnId") not in (None, luot_id):
                     continue
@@ -849,7 +936,15 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                         da_hien.add(ma_muc)
                         nghe.them_chu(d)
                 elif pt == "item/started" and (p.get("item") or {}).get("type") in LOAI_BUOC_AS:
-                    nghe.buoc(str(p["item"]["type"]))
+                    it = p["item"]
+                    if it["type"] == "dynamicToolCall":   # PD123 (K5, C3): chữ bước K31, không lấy chữ thô của AI
+                        from maychu.hethong.mohinh import kynang
+                        nghe.buoc(congcu.chu_buoc(it) if congcu is not None else kynang.CC_BUOC[1])
+                    else:
+                        nghe.buoc(str(it["type"]))
+                elif pt == "item/completed" and (p.get("item") or {}).get("type") == "dynamicToolCall":
+                    if congcu is not None:
+                        congcu.xong(p["item"])
                 elif pt == "item/completed" and (p.get("item") or {}).get("type") == "agentMessage":
                     it = p["item"]
                     if str(it.get("text") or "").strip():
@@ -882,6 +977,8 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
         raise DaDung()
     if ly_do["v"] == "quagio":
         raise subprocess.TimeoutExpired(lenh, giay)
+    if congcu is not None:
+        kq["kynang_dung"] = congcu.da_dung()   # PD122 (K4): chỉ mã AI gọi được trả thân thành công
     return kq
 
 
@@ -902,6 +999,167 @@ def kiem_app_server(taikhoan: int, cau: str, cli: str, giay: int = GIAY_KIEM_AS)
             raise HetHanMuc(loi[:300], a["hanmuc"])
         raise RuntimeError(f"app-server không trả lời được: {loi[:300]}")
     return "\n".join(a["chu"])
+
+
+# ---------------- 0.11.0 P22 PD124 (QĐ720 (4); CDA PT-QD720 K7, CUA0-P22-KQ C1) – ca kiểm công cụ của bản Codex ----------------
+# Ca THẬT của bản Codex lượt sẽ dùng: `thread/start` có `dynamicTools` được nhận + câu ngắn yêu cầu gọi công cụ với 01 mã
+# mẫu → nhận `item/tool/call` đúng khuôn → trả → `item/completed` `success`. Kết quả lưu THEO BẢN (`nangcli.KHOA_CONGCU_AS`);
+# bản chưa có kết quả → chạy 01 lần trong nền, trong lúc chờ lượt trò chuyện không khai công cụ (về chèn mức 1).
+# Đề xuất CDA (CTO áp): "từ chối trường / sai khuôn" → không đạt ngay; "mô hình không gọi công cụ" → thử lại 01 lần.
+MA_THU_CONGCU = "kiem-thu"   # mã mẫu của ca kiểm (máy chủ tự trả, không đọc G13)
+# Câu gửi AI của ca kiểm máy (không hiện trên màn) – câu kiểm nội bộ, giữ chữ CTO, không TẠM (CPO P22-HOI-TL (a), 29/11).
+CAU_THU_CONGCU = "Gọi công cụ {ten} với ma = {ma}, rồi trả lời đúng 01 chữ: OK"
+_KHOA_CC = threading.Lock()
+_CC_DA_CHAY: set[str] = set()     # bản Codex đã bắt đầu ca nền trong tiến trình này (Q3: 01 lần / bản)
+_LUONG_CC: dict = {"t": None}     # luồng ca nền gần nhất (bài kiểm chờ luồng này)
+
+
+class _CongCuThu:
+    """Công cụ K23 của ca kiểm: trả câu cố định (K30 với mã mẫu, thân rỗng); ghi lại khuôn lần gọi đã nhận."""
+
+    def __init__(self):
+        from maychu.hethong.mohinh import kynang
+        self.kn = kynang
+        self.khai = kynang.khai_congcu()
+        self.da_goi = self.sai_khuon = self.xong_dat = False
+
+    def xu_ly(self, p: dict) -> dict:
+        self.da_goi = True
+        if not isinstance(p.get("callId"), str) or not p["callId"] or self.kn.ma_cong_cu(p.get("arguments")) is None:
+            self.sai_khuon = True
+            return _tra_cc(self.kn.CC_KHONG_CO, False)
+        return _tra_cc(self.kn.CC_DAU_THAN.format(ma=MA_THU_CONGCU, ten=MA_THU_CONGCU), True)
+
+    def lech(self, p: dict) -> None:
+        self.da_goi = self.sai_khuon = True
+
+    def chu_buoc(self, it: dict) -> str:
+        return self.kn.CC_BUOC[1]
+
+    def xong(self, it: dict) -> None:
+        if it.get("success") is True and it.get("tool") == self.kn.CC_TEN:
+            self.xong_dat = True
+
+    def da_dung(self) -> list[dict]:
+        return []
+
+
+def kiem_congcu_as(taikhoan: int, cli: str, giay: int = GIAY_KIEM_AS) -> str:
+    """PD124: "dat" | "khong_dat". Hết hạn mức → HetHanMuc; app-server không chạy được / lượt lỗi / quá giờ → lỗi khác
+    (chưa kết luận – không lưu kết quả). Không ghi G02, G04 (gọi thẳng như `kiem_app_server`)."""
+    from maychu.hethong.mohinh import kynang
+    env = dangnhap_goi._env("chatgpt", taikhoan)
+    cau = CAU_THU_CONGCU.format(ten=kynang.CC_TEN, ma=MA_THU_CONGCU)
+    for _lan in range(2):   # mô hình không gọi công cụ → thử lại 01 lần rồi mới kết luận (đề xuất CDA)
+        cc = _CongCuThu()
+        try:
+            with _ngoai_luot(cli):   # PD16: thư mục tạm rỗng
+                a = _chay_as([cli, "app-server", *CODEX_TAT_LENH], env, cau, None, Nghe(), giay=giay,
+                             giay_khoi_dau=min(GIAY_KHOI_DAU_AS, giay), congcu=cc)
+        except _CanExec as e:
+            if str(e).startswith("thread/start:") and str(e) != "thread/start: không trả lời":
+                # D1 (CDA SOAT-P22-KQ, CPO SOAT-P22-TL): lỗi lúc bắt đầu luồng chưa chắc do trường `dynamicTools` – chạy 01
+                # lượt ĐỐI CHỨNG không khai công cụ: đối chứng chạy được → bản này từ chối trường (không đạt); đối chứng
+                # cũng lỗi / app-server thoát → chưa kết luận (không lưu).
+                if _doi_chung_as(cli, env, giay):
+                    return "khong_dat"
+                raise RuntimeError(f"app-server chưa chạy được (cả lượt đối chứng): {str(e)[:200]}") from None
+            raise RuntimeError(f"app-server chưa chạy được: {str(e)[:200]}") from None
+        if a["loi"]:
+            if any(x in a["loi"].lower() for x in HET_HANMUC):
+                raise HetHanMuc(a["loi"][:300], a["hanmuc"])
+            raise RuntimeError(f"app-server không trả lời được: {a['loi'][:300]}")
+        if cc.sai_khuon:
+            return "khong_dat"
+        if cc.da_goi:
+            return "dat" if cc.xong_dat else "khong_dat"
+    return "khong_dat"
+
+
+def _doi_chung_as(cli: str, env: dict, giay: int) -> bool:
+    """D1: 01 lượt app-server KHÔNG khai công cụ, cùng câu kiểm có sẵn của bản CLI (`nangcli.CAU_THU`). Chạy được, không
+    lỗi → True; bắt đầu lượt lỗi / lượt lỗi / hết hạn mức / thoát → False."""
+    from maychu.hethong.mohinh import nangcli
+    try:
+        with _ngoai_luot(cli):
+            a = _chay_as([cli, "app-server", *CODEX_TAT_LENH], env, nangcli.CAU_THU, None, Nghe(), giay=giay,
+                         giay_khoi_dau=min(GIAY_KHOI_DAU_AS, giay))
+    except Exception:  # noqa: BLE001 - _CanExec, quá giờ, lỗi chạy: chưa kết luận
+        return False
+    return not a.get("loi")
+
+
+def _ban_codex() -> str | None:
+    """Số bản Codex mà lượt mới dùng – cùng quy tắc `dangnhap_goi._cli` (biến môi trường > bản đã nâng > bản trong gói)."""
+    from maychu.hethong.mohinh import nangcli
+    try:
+        bien = dangnhap_goi.GOI["chatgpt"]["cli_bien"]
+        if bien in os.environ:
+            return nangcli.ban_cua(os.environ[bien])
+        return nangcli.ban_cli("chatgpt")[0]
+    except Exception:  # noqa: BLE001 - không rõ bản → không khai công cụ
+        return None
+
+
+def _kiem_congcu_nen(ban: str, taikhoan: int, cli: str, thumuc=None) -> None:
+    """Ca PD124 trong nền cho 01 bản: lưu kết quả theo bản; không đạt → 01 chuông `cli_defer_loi` (bản mới vẫn dùng, tạm
+    tắt đọc kỹ năng – CPO P22-HOI-TL (b), R21); đạt → đóng tin tạm tắt cũ ("Tự bật lại khi có bản đạt")."""
+    from maychu.hethong.mohinh import nangcli
+    try:
+        kq = kiem_congcu_as(taikhoan, cli)
+    except HetHanMuc:
+        # (d) CPO SOAT-P22-TL: hết hạn mức lúc kiểm = "chưa kiểm" – bỏ dấu đã chạy để lượt Codex đầu tiên sau khi hạn mức
+        # dùng lại (lượt đó đi được app-server nghĩa là tài khoản đã dùng lại được) chạy lại ca này, không chờ khởi động lại
+        with _KHOA_CC:
+            _CC_DA_CHAY.discard(ban)
+        return
+    except Exception:  # noqa: BLE001 - lỗi chạy khác: chưa kết luận, không lưu (tiến trình này không chạy lại – CDA (d))
+        import logging
+        logging.getLogger(__name__).warning("Ca kiểm công cụ đọc kỹ năng của Codex %s chưa kết luận", ban, exc_info=True)
+        return
+    nangcli.ghi_ket_qua_congcu(ban, {"dat": kq == "dat", "luc": muigio.gio_luu(), "lydo": kq}, thumuc)
+    try:
+        from maychu.hethong.giamsat import thongbao
+        if kq != "dat":
+            thongbao.bao_cli_defer("chatgpt", "doc_kynang", ban, thumuc)
+        else:
+            thongbao.dong_cli_defer("chatgpt", "doc_kynang", thumuc)
+    except Exception:  # noqa: BLE001 - lỗi chuông không làm hỏng ca kiểm (như nangcli._bao)
+        import logging
+        logging.getLogger(__name__).exception("chuông tạm tắt đọc kỹ năng lỗi")
+
+
+def _congcu_dat(taikhoan: int, thumuc=None) -> bool:
+    """C1 (CDA CUA0-P22-KQ): "bước kiểm đang ĐẠT" tính theo TỪNG bản CLI. Có kết quả → theo kết quả; chưa có → chạy ca
+    PD124 01 lần trong nền (Q3) và trả False (lượt này không khai công cụ)."""
+    from maychu.hethong.mohinh import nangcli
+    ban = _ban_codex()
+    if not ban:
+        return False
+    kq = nangcli.ket_qua_congcu(ban, thumuc)
+    if kq is not None:
+        return kq.get("dat") is True
+    with _KHOA_CC:
+        if ban in _CC_DA_CHAY:
+            return False
+        _CC_DA_CHAY.add(ban)
+        t = threading.Thread(target=_kiem_congcu_nen, args=(ban, taikhoan, dangnhap_goi._cli("chatgpt"), thumuc),
+                             name="kiem_congcu_codex", daemon=True)
+        _LUONG_CC["t"] = t
+    t.start()
+    return False
+
+
+def _congcu_luot(taikhoan: int):
+    """PD119: công cụ K23 cho lượt app-server này – chỉ khi lượt có người nghe + có ≥ 01 kỹ năng đang dùng (`_KN_CC`)
+    + bước kiểm bản CLI đang ĐẠT. Lỗi xét → không khai (về chèn mức 1)."""
+    kc = _KN_CC.get()
+    if not kc:
+        return None
+    try:
+        return _CongCuKn(kc.get("thumuc")) if _congcu_dat(taikhoan, kc.get("thumuc")) else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 # QĐ195 (Y36e, lỗi H17): trò chuyện của anh không đặt trần lượt, được tra web; vẫn cấm lệnh máy, cấm ghi/sửa tệp
@@ -986,6 +1244,9 @@ _LOIDAN: contextvars.ContextVar = contextvars.ContextVar("igm360_loidan", defaul
 # 0.11.0 P8 PD34 (QĐ616 (A)): kỹ năng máy chủ chọn cho câu này (Codex, việc nền – không có công cụ đọc tệp); chèn 01
 # lần vào câu gửi. Lượt Claude trò chuyện đi cách D (tự mở `_kynang/`), không chèn.
 _KN_A: contextvars.ContextVar = contextvars.ContextVar("igm360_kynang_a", default=None)
+# 0.11.0 P22 PD119 (QĐ720 (1)): lượt trò chuyện có người nghe + có ≥ 01 kỹ năng đang dùng → {thumuc}; đường app-server
+# xét thêm bước kiểm bản CLI (PD124) rồi mới khai công cụ K23. None = không khai (Gọi thử, việc nền, bot, 0 kỹ năng).
+_KN_CC: contextvars.ContextVar = contextvars.ContextVar("igm360_kynang_congcu", default=None)
 CO_LOIDAN_CLAUDE = "--append-system-prompt-file"
 LOI_CLAUDE = {"error_max_turns": "chạm trần số lượt", "error_during_execution": "lỗi khi chạy",
               "error_max_budget_usd": "chạm trần chi phí", "error_max_structured_output_retries": "lỗi định dạng trả lời"}
@@ -1155,16 +1416,23 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
     dk = _TEP.get()
     if dk and dk.get("chen"):
         cau = cau + "\n\n" + dk["chen"]   # PD19: máy chủ chèn chữ tệp (đã cắt 100.000 ký tự / tệp) – công cụ vẫn tắt
-    kn = _KN_A.get() if cli is None else None   # PD34 (A): thân kỹ năng máy chủ chọn, chèn 01 lần (exec và app-server dùng chung)
+    kn = _KN_A.get() if cli is None else None   # PD34 (A): thân kỹ năng máy chủ chọn, chèn 01 lần
+    cau_goc = cau
     if kn:
         cau = cau + "\n\n" + kn["chen"]
     dung_kn = [{"ma": kn["ma"], "phienban": kn["phienban"]}] if kn else []   # PD33 cách A
-    cau = loidan.cau_codex(_LOIDAN.get() if cli is None else None, cau)   # PD11 (exec + app-server), PD12 (`cli`: không)
+    ld = _LOIDAN.get() if cli is None else None
+    cau = loidan.cau_codex(ld, cau)   # PD11 (exec + app-server), PD12 (`cli`: không)
     env = dangnhap_goi._env("chatgpt", taikhoan)
     n = _NGHE.get() if cli is None else None   # N0: chỉ lượt trò chuyện có người nghe đọc dần
     if n is not None:   # QĐ351: lượt có người nghe đi app-server (chữ hiện dần từng mẩu)
+        cc = _congcu_luot(taikhoan)   # P22 PD119, PD121 (K1): khai công cụ K23 → câu KHÔNG chèn thân (AI tự đọc)
         try:
-            a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env, cau, mohinh, n)   # QĐ374 (a)
+            if cc is not None:
+                a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env,
+                             loidan.cau_codex(ld, cau_goc), mohinh, n, congcu=cc)   # QĐ374 (a)
+            else:
+                a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env, cau, mohinh, n)   # QĐ374 (a)
         except _CanExec:
             if n.dung.is_set():
                 raise DaDung() from None
@@ -1179,7 +1447,8 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
                     raise HetHanMuc(str(loi)[:300], hm)
                 raise RuntimeError(f"ChatGPT không trả lời được: {str(loi)[:300]}")
             return {"chu": "\n".join(a["chu"]), "vao": a["vao"], "ra": a["ra"], "sotien": None, "sotien_thamkhao": None,
-                    "tien_ma": "USD", "hanmuc": hm, "mohinh_bao": a["mohinh_bao"] or _mohinh_codex(tm), "kynang_dung": dung_kn}
+                    "tien_ma": "USD", "hanmuc": hm, "mohinh_bao": a["mohinh_bao"] or _mohinh_codex(tm),
+                    "kynang_dung": (a.get("kynang_dung") or []) if cc is not None else dung_kn}   # PD122 (K4)
     r = _chay_dan(lenh, env, cau, GIAY_TOIDA, n, _doc_dan_codex(n)) if n is not None else _chay(lenh, env, vao=cau)
     chu, vao, ra, loi = [], 0, 0, ""
     for dong in r.stdout.splitlines():
@@ -1407,6 +1676,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     tm = _THUMUC_LUOT.set(loidan.thumuc_luot(ma_luot, thumuc) if la_tc and ma_luot else None)   # PD16
     dk = _TEP.set(tep if la_tc else None)   # PD18, PD19
     kn = _KN_A.set(None if chi_nguon_id else _chon_kn(cau_kn or cau, thumuc))   # PD34 (A); PD12: Gọi thử không
+    cc = _KN_CC.set(_co_kn_cc(thumuc) if la_tc and _NGHE.get() is not None else None)   # P22 PD119
     ht = _HOITHOAI.set(hoithoai_id)   # PD35: nguồn chuông lượt bị chặn
     try:
         try:
@@ -1421,11 +1691,21 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
         return kq
     finally:
         _HOITHOAI.reset(ht)
+        _KN_CC.reset(cc)
         _KN_A.reset(kn)
         _TEP.reset(dk)
         _THUMUC_LUOT.reset(tm)
         _LOIDAN.reset(ld)
         _TRA_WEB.reset(tra_web)
+
+
+def _co_kn_cc(thumuc) -> dict | None:
+    """P22 PD119: có ≥ 01 kỹ năng đang dùng → {thumuc} (đường app-server xét bước kiểm rồi mới khai); lỗi đọc → None."""
+    try:
+        from maychu.hethong.mohinh import kynang
+        return {"thumuc": thumuc} if kynang.ds_dung(thumuc) else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _chon_kn(cau: str, thumuc) -> dict | None:

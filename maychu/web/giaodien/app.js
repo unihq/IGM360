@@ -2034,7 +2034,7 @@ const CHU_TBL = {dem: (n, k) => hai(n) + ' loại' + (k ? ' · ' + hai(k) + ' đ
   ten: {goi_hetphien: 'Gói AI hết phiên', khoa_hethan: 'Khóa hết hạn', madaihan_hethan: 'Mã hết hạn', saoluu_loi: 'Sao lưu lỗi',
     ocung_vuot: 'Ổ cứng quá ngưỡng', swap_vuot_nguong: 'Hoán đổi quá ngưỡng', capnhat_kiem: 'Cập nhật hỏng', quayve_loi: 'Quay về hỏng',
     hanmuc_tuan: 'Sắp hết hạn mức', khoa_saphethan: 'Khóa sắp hết hạn', madaihan_saphethan: 'Mã sắp hết hạn', drive_nen: 'Bản sao Drive lỗi',
-    cli_loi: 'Công cụ AI lỗi', cli_o: 'Thiếu ổ trống', cli_mang: 'Không kết nối hãng', dangnhap_2lop_tat: '02 lớp đang tắt',
+    cli_loi: 'Công cụ AI lỗi', cli_defer_loi: 'Tạm tắt tính năng AI' /* TAM R21 */, cli_o: 'Thiếu ổ trống', cli_mang: 'Không kết nối hãng', dangnhap_2lop_tat: '02 lớp đang tắt',
     banmoi: 'Có bản mới', capnhat_xong: 'Cập nhật xong', cli_nang: 'Nâng công cụ AI', tenmien_doi: 'Đổi tên miền riêng', muigio_doi: 'Đổi múi giờ',
     hoso_vuot: 'Hồ sơ vượt mức',   // hoso_vuot: QĐ700 (F05-8)
     quytac_chung_thieu: 'Thiếu quy tắc chung', quytac_chung_vuot: 'Quy tắc vượt mức',   // PD30: TẠM – chưa có ở QĐ (tên loại chuông (07), (08)), chờ CDO

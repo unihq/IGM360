@@ -86,6 +86,26 @@ def _sua_goi(goi: str, g: dict, thumuc: Path | None = None) -> None:
         ghi_trangthai(d, thumuc)
 
 
+# 0.11.0 P22 PD124 (QĐ720 (4); CDA PT-QD720 K7, CUA0-P22-KQ C1): kết quả ca kiểm công cụ app-server (dynamicTools)
+# THEO TỪNG BẢN Codex – khóa gốc riêng của tệp trạng thái (không nằm trong phần của gói: `nang` ghi đè cả phần gói bằng
+# bản đọc lúc bắt đầu lượt nâng, `_sua_goi`). {"<bản>": {"dat": bool, "luc", "lydo"}}; bản chưa có khóa = chưa có kết quả.
+KHOA_CONGCU_AS = "congcu_as"
+
+
+def ket_qua_congcu(ban: str, thumuc: Path | None = None) -> dict | None:
+    kq = (doc_trangthai(thumuc).get(KHOA_CONGCU_AS) or {}).get(ban)
+    return kq if isinstance(kq, dict) else None
+
+
+def ghi_ket_qua_congcu(ban: str, kq: dict, thumuc: Path | None = None) -> None:
+    """Đọc – sửa – ghi dưới `_KHOA_TT` (như `_sua_goi`), chỉ thay 01 bản của khóa `congcu_as`."""
+    with _KHOA_TT:
+        d = doc_trangthai(thumuc)
+        ds = d.get(KHOA_CONGCU_AS)
+        d[KHOA_CONGCU_AS] = {**(ds if isinstance(ds, dict) else {}), ban: kq}
+        ghi_trangthai(d, thumuc)
+
+
 def _goi_tt(d: dict, goi: str) -> dict:
     return d.setdefault(goi, {"dang": None, "truoc": None, "hong": [], "lan_cuoi": None, "ket_qua": None})
 

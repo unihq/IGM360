@@ -616,3 +616,82 @@ def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
     phan += [CHU_AI["than_dau"], d["noidung"] or ""]
     return {"ma": d["ma"], "phienban": d["phienban"], "ten": d["ten"], "than": d["noidung"] or "", "thamso": ts,
             "chen": "\n".join(phan)}
+
+
+# ================= 0.11.0 P22 – Codex lượt trò chuyện tự đọc kỹ năng qua 01 công cụ máy chủ khai (QĐ720) =================
+# CDA PT-QD720 (phiếu 18 mục 15): app-server lượt có người nghe – máy chủ khai 01 công cụ (`dynamicTools`), AI tự gọi với
+# tham số `ma`, máy chủ trả thân bản đang dùng từ G13 (`ds_dung` – chỉ đang dùng, chỉ đọc, chỉ kiểu `kynang`). Học cách
+# làm công cụ đọc kỹ năng của mã tham khảo QĐ721 (mô tả công cụ chỉ cách gọi; đếm khi thành công, đếm mã đã kiểm) –
+# không chép mã (khung giao thức khác: dynamicTools Codex rust-v0.172.0, không phải máy chủ MCP).
+# Chữ gửi AI K23–K31: CDO cột A (Danhsach_Chu_Tam_0110 mục 1g), chép nguyên văn; `{tên}` của bảng chữ viết `{ten}`
+# trong mã (như Q28). Phần cố định Q27 KHÔNG sửa (K6 – câu chỉ cách gọi nằm ở `description`).
+CC_TEN = "igm360_doc_kynang"   # K23 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_MOTA = ("Đọc thân 01 kỹ năng của IGM360 theo mã trong danh sách Kỹ năng có sẵn. Chỉ gọi khi câu hỏi khớp 01 kỹ năng;"
+           " truyền ma = mã kỹ năng, chép đúng như trong danh sách. Đọc xong thì làm theo các bước trong thân – trừ khi"
+           " người dùng nhờ tạo hoặc nâng cấp kỹ năng: khi đó chỉ đọc để soạn bản mới. Mỗi lượt đọc tối đa 02 kỹ"
+           " năng.")   # K24 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_MOTA_MA = "Mã kỹ năng, chép đúng như trong danh sách Kỹ năng có sẵn"   # K25 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_KHONG_CO = "Không có kỹ năng mã này. Chỉ dùng mã có trong danh sách Kỹ năng có sẵn."   # K26 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_GIOI_HAN = ("Đã đạt giới hạn đọc kỹ năng của lượt này (02 kỹ năng, 05 lần gọi). Trả lời tiếp bằng nội dung đã"
+               " có.")   # K27 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_LOI_DOC = ("Chưa đọc được kỹ năng này. Trả lời tiếp không theo kỹ năng và nói rõ với người dùng là kỹ năng chưa dùng"
+              " được.")   # K28 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_DA_GUI = "Kỹ năng này đã gửi ở lần gọi trước trong lượt, dùng lại nội dung đó."   # K29 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_DAU_THAN = "Kỹ năng {ma} ({ten}). Thân kỹ năng:"   # K30 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_BUOC = ("đọc kỹ năng {ten}", "đọc kỹ năng")   # K31 (có tên · không lấy được tên) – TAM P22-CHU – chờ anh chốt (QĐ648)
+# A3: tham số chỉ là mã – a–z 0–9 nối bằng 01 dấu '-', tối đa 64 ký tự (K3 `maxLength`)
+MA_CC_TOIDA = 64
+_RE_MA_CC = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def khai_congcu() -> list[dict]:
+    """K2, K3: `dynamicTools` của `thread/start` – 01 công cụ kiểu `function` (khuôn `DynamicToolFunctionSpec`
+    rust-v0.172.0: name, description, inputSchema, deferLoading)."""
+    return [{"type": "function", "name": CC_TEN, "description": CC_MOTA,
+             "inputSchema": {"type": "object",
+                             "properties": {"ma": {"type": "string", "maxLength": MA_CC_TOIDA, "description": CC_MOTA_MA}},
+                             "required": ["ma"], "additionalProperties": False},
+             "deferLoading": False}]
+
+
+def ma_cong_cu(thamso) -> str | None:
+    """A3 (1)–(2): `arguments` (JSON AI tự sinh – app-server không kiểm theo `inputSchema`) phải là object có ĐÚNG 01 khóa
+    `ma` kiểu chữ, khớp luật mã, ≤ 64 ký tự → mã; mọi lệch → None. Không đọc đĩa, không ghép đường."""
+    if not isinstance(thamso, dict) or list(thamso) != ["ma"]:
+        return None
+    ma = thamso["ma"]
+    if not isinstance(ma, str) or len(ma) > MA_CC_TOIDA or not _RE_MA_CC.fullmatch(ma):
+        return None
+    return ma
+
+
+def doc_cho_congcu(ma, thumuc: Path | None = None) -> dict:
+    """A1, A3 (3), A4: đọc thân 01 kỹ năng cho công cụ K23. `ma` đã qua `ma_cong_cu` hoặc chuỗi thô (kiểm lại luật mã).
+    So BẰNG với mã trong `ds_dung()` (bản đang dùng, `trangthai = 'dung'`, chỉ bảng `kynang`) – 0 ghép đường tệp, 0 đọc
+    tệp. Trả {ok: True, ma, phienban, ten, chu: K30 + thân} · {ok: False, loai: 'khong_co', chu: K26} (mã sai / ngừng /
+    không có – cùng 01 câu, A1) · {ok: False, loai: 'loi_doc', chu: K28} (đọc G13 lỗi – không đưa đường tệp, câu lỗi máy)."""
+    if not isinstance(ma, str) or len(ma) > MA_CC_TOIDA or not _RE_MA_CC.fullmatch(ma):
+        return {"ok": False, "loai": "khong_co", "chu": CC_KHONG_CO}
+    try:
+        d = next((x for x in ds_dung(thumuc) if x["ma"] == ma), None)
+    except Exception:  # noqa: BLE001 - A4: AI chỉ nhận câu K28, chi tiết lỗi ghi nhật ký máy chủ
+        log.warning("Chưa đọc được kỹ năng cho công cụ đọc kỹ năng", exc_info=True)
+        return {"ok": False, "loai": "loi_doc", "chu": CC_LOI_DOC}
+    if d is None:
+        return {"ok": False, "loai": "khong_co", "chu": CC_KHONG_CO}
+    return {"ok": True, "ma": d["ma"], "phienban": d["phienban"], "ten": d["ten"],
+            "chu": CC_DAU_THAN.format(ma=d["ma"], ten=d["ten"] or d["ma"]) + "\n" + (d["noidung"] or "")}
+
+
+def ten_cho_buoc(thamso, thumuc: Path | None = None) -> str | None:
+    """C3 (CDA CUA0-P22-KQ): tên hiện ở chữ bước K31 chỉ lấy từ G13 sau khi mã qua kiểm A3; không lấy chữ thô AI gửi.
+    Không qua kiểm / không có / không có tên / lỗi đọc → None (chữ bước dùng vế dự phòng)."""
+    ma = ma_cong_cu(thamso)
+    if ma is None:
+        return None
+    try:
+        d = next((x for x in ds_dung(thumuc) if x["ma"] == ma), None)
+    except Exception:  # noqa: BLE001 - chữ bước là phụ
+        return None
+    ten = " ".join(((d or {}).get("ten") or "").split())
+    return ten or None

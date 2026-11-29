@@ -33,7 +33,7 @@ class KiemLoai(unittest.TestCase):
         khoa = [k.value for k in gan.value.keys]
         self.assertEqual(len(khoa), len(set(khoa)))
         muc = [v[0] for v in thongbao.LOAI.values()]
-        self.assertEqual((len(khoa), muc.count("do"), muc.count("xem"), muc.count("tin")), (25, 9, 11, 5))   # QĐ664: 21 loại; +hoso_vuot (xem) – CPO CHU-P4-CHOT (QĐ614 (4)); +quytac_chung_thieu, quytac_chung_vuot (xem) – 0.11.0 PD30, QĐ641 (07), (08); +congcu_la (do) – 0.11.0 PD35, QĐ700, F05-13 TẠM
+        self.assertEqual((len(khoa), muc.count("do"), muc.count("xem"), muc.count("tin")), (26, 9, 12, 5))   # +cli_defer_loi (xem) – 0.11.0 PD98 / P22, R21 (CPO P22-HOI-TL (b), phiếu mục 7) · QĐ664: 21 loại; +hoso_vuot (xem) – CPO CHU-P4-CHOT (QĐ614 (4)); +quytac_chung_thieu, quytac_chung_vuot (xem) – 0.11.0 PD30, QĐ641 (07), (08); +congcu_la (do) – 0.11.0 PD35, QĐ700, F05-13 TẠM
         self.assertEqual(thongbao.LOAI["capnhat_xong"][:3], ("tin", "package-check", "capnhat"))
 
     def test_tat_theo_loai_tu_choi_loai_do(self):
