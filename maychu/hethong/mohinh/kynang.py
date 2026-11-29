@@ -368,15 +368,18 @@ def tra_ve(ma: str, ban: int, nguoi_id: str, thumuc: Path | None = None) -> dict
 # Đếm lần dùng (PD33): 01 dòng F04 `kynang` / `dung` / `<ma>@<phienban>`, `nguoi_id` trống, mỗi lượt mỗi kỹ năng 01 dòng.
 THUMUC_KN = "_kynang"
 MOTA_DS_TOIDA = quytac.MOTA_TOIDA   # 150 – PD32 "slug + mô tả ≤ 150"
-# TẠM – chưa có ở QĐ (P8): chữ cố định gửi AI (không hiện trên màn; không đại từ làm nhãn – G04)
+# TẠM – Q27–Q31 cột A, chờ anh (QĐ648) – CDO Danhsach_Chu_Tam_0110.md mục 1h; CDA SOAT-Q27-CDA ĐẠT, CPO Q27-DAT (29/11);
+# chép nguyên văn. Chữ cố định gửi AI (không hiện trên màn; không đại từ làm nhãn – G04); Q27 nằm ở phần cố định – giữ
+# từng byte giữa các lượt (PD32, QĐ560).
 CHU_AI = {
-    "ds_dau": "Kỹ năng có sẵn (01 dòng / kỹ năng: mã (tên): mô tả). Việc khớp 01 kỹ năng: nếu có công cụ đọc tệp thì đọc"
-              " `_kynang/<mã>.md` trong thư mục làm việc rồi làm theo; nếu câu gửi đã có thân kỹ năng thì làm theo thân đó.",
-    "chen_dau": "Kỹ năng máy chủ chọn cho câu này: {ma} ({ten}).",
-    "thamso": "Tham số tách từ câu hỏi: {ds}.",
-    "than_dau": "Thân kỹ năng:",
+    "ds_dau": "Kỹ năng có sẵn – mỗi dòng 01 kỹ năng: mã (tên): mô tả. Câu hỏi khớp 01 kỹ năng thì làm theo kỹ năng đó:"
+              " câu gửi đã có thân kỹ năng thì làm theo thân đó; chưa có mà đọc được tệp thì đọc _kynang/<mã>.md trong thư"
+              " mục làm việc. Chỉ dùng 01 kỹ năng khớp nhất; không khớp thì trả lời như thường.",   # Q27
+    "chen_dau": "Kỹ năng máy chủ chọn cho câu hỏi này: {ma} ({ten}). Làm theo thân kỹ năng dưới đây.",   # Q28
+    "thamso": "Tham số lấy từ câu hỏi: {ds}.",   # Q29
+    "than_dau": "Thân kỹ năng:",   # Q30
 }
-# TẠM – chưa có ở QĐ: tên tham số trong dòng "Tham số" (kỳ, so sánh, shop)
+# TẠM – Q31 cột A "kỳ · so sánh · shop": tên tham số trong dòng Q29
 TEN_THAMSO = {"ky": "kỳ", "so_sanh": "so sánh", "shop": "shop"}
 # TAM P11 (đã chốt dời 0.12.0): 02 phép tính máy chủ của kỹ năng 1 chưa làm – thân kỹ năng giữ nguyên, AI tự ghi
 # "chưa có dữ liệu" theo Phần 2 bộ quy tắc chung (chống bịa). 0.12.0 thêm phép tính vào hằng này.

@@ -37,5 +37,20 @@ class KiemPD32(NenP8):
         self.assertEqual(loidan.ghep("trochuyen", None, self.dl)["codinh"], "")
 
 
+class KiemChuQ27Q31(unittest.TestCase):
+    """CPO Q27-DAT (CDA SOAT-Q27-CDA ĐẠT): chữ gửi AI của P8 = Q27–Q31 cột A (TẠM, chờ anh – QĐ648), ghim từng ký tự."""
+
+    def test_chu_q27_q31_cot_a(self):
+        from maychu.hethong.mohinh import kynang
+        self.assertEqual(kynang.CHU_AI, {
+            "ds_dau": "Kỹ năng có sẵn – mỗi dòng 01 kỹ năng: mã (tên): mô tả. Câu hỏi khớp 01 kỹ năng thì làm theo kỹ năng"
+                      " đó: câu gửi đã có thân kỹ năng thì làm theo thân đó; chưa có mà đọc được tệp thì đọc _kynang/<mã>.md"
+                      " trong thư mục làm việc. Chỉ dùng 01 kỹ năng khớp nhất; không khớp thì trả lời như thường.",
+            "chen_dau": "Kỹ năng máy chủ chọn cho câu hỏi này: {ma} ({ten}). Làm theo thân kỹ năng dưới đây.",
+            "thamso": "Tham số lấy từ câu hỏi: {ds}.",
+            "than_dau": "Thân kỹ năng:"})
+        self.assertEqual(kynang.TEN_THAMSO, {"ky": "kỳ", "so_sanh": "so sánh", "shop": "shop"})
+
+
 if __name__ == "__main__":
     unittest.main()

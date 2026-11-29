@@ -53,7 +53,7 @@ class KiemPD34(NenP8):
         self.nap_mau()
         kq = kynang.chon_cho_codex("Phân tích lợi nhuận bếp nhà mây T10 so với T9", self.dl)
         self.assertEqual(kq["ma"], PT)
-        self.assertIn("Tham số tách từ câu hỏi: kỳ = T10, T9; so sánh = có; shop = Bếp Nhà Mây.", kq["chen"])
+        self.assertIn("Tham số lấy từ câu hỏi: kỳ = T10, T9; so sánh = có; shop = Bếp Nhà Mây.", kq["chen"])
         self.assertTrue(kq["chen"].endswith(than(PT)))
         self.assertEqual(kynang.PHEP_TINH_KN1, ())                                  # TAM P11 – dời 0.12.0
 
