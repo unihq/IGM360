@@ -37,6 +37,11 @@ DANHMUC = [
     # QĐ551, QĐ553 (4); CDA phiếu 06 mục 12: Tạm tắt thông báo tới khi tự mở lại – im mọi loại trừ mức "do"; ở bảng chuông
     ("chuong_tamtat", 2, "Tạm tắt thông báo", "codong", "", "0", {"0": "Tắt", "1": "Bật"}, ""),
     ("tyle_bao_hanmuc_tuan", 2, "Báo khi gói AI dùng quá hạn mức tuần", "so", "%", "80", None, ""),   # QĐ165, PTD-06 mục 10
+    # QĐ695 (anh "8000 (A)"): mức cảnh báo lõi bộ quy tắc chung "đặt ở Cài đặt › Thông số (đổi được)"; đọc ở
+    # `quytac.muc_canh_bao()` → A10 `muc_canhbao`, bộ đếm màn 27, chuông (08). QĐ717 (anh "B. Chặn 50.000"): mức chặn phần
+    # gửi AI của lõi, ngay dưới; trần cả tệp = 02 × mức chặn (CPO QD717-KC-CHOT, 0 dòng thêm). Nhãn: CHU_QUYTAC_TAM Q22, Q23
+    ("quytac_chung_muc_canhbao", 2, "Báo khi bộ quy tắc chung dài quá", "so", "ký tự", "8000", None, ""),
+    ("quytac_chung_muc_chan", 2, "Không nhận bộ quy tắc chung dài quá", "so", "ký tự", "50000", None, ""),
     ("nguong_tien_ai_tuapdung", 2, "Ngưỡng tự duyệt", "so", "đ", None, None,
      "GĐ 1: AI chỉ đề xuất, mọi việc chờ {gọi} bấm."),
     ("tran_tien_thang_khoa_api", 2, "Hạn mức chi tháng", "so", "USD", None, None,
@@ -66,6 +71,19 @@ KHONG_SUA = {"phuongphap_giaxuat": "Chưa cho đổi ở GĐ 1", "nhip_lay_dulie
 # gửi cho mọi việc chờ; luồng Giám đốc sản phẩm quyết 20:55 ngày 21/11/2026).
 GIAIDOAN_SAU = {"nguong_tien_ai_tuapdung"}
 THEO_TEN = {d[0]: d for d in DANHMUC}
+# TẠM – Q22…Q26 cột A, chờ anh (QĐ648) – CDO Danhsach_Chu_Tam_0110.md mục 1h (CPO QD717-CHU-NHAN); chép nguyên văn.
+# Q22, Q23 = nhãn 02 dòng DANHMUC trên (đơn vị "ký tự"); Q24, Q25 dòng lỗi + cách sửa (`quytac.kiem_khuon`,
+# `quytac.DocTaiLen`); Q26 dòng nhắc ở Thông số khi mức báo > mức không nhận (icon `triangle-alert`, không chặn lưu).
+CHU_QUYTAC_TAM = {
+    "Q22": "Báo khi bộ quy tắc chung dài quá",
+    "Q23": "Không nhận bộ quy tắc chung dài quá",
+    "Q24": "Thân · Phần gửi AI dài {so} ký tự, tối đa {toida}",
+    "Q24_sua": "tách các mục dài sang phụ lục (AI đọc phụ lục khi cần), giữ lõi gọn rồi tải lại.",
+    "Q25": "Cả tệp · Dài {so} ký tự, tối đa {toida}",
+    "Q25_sua": "Rút {n} ký tự ở mục dài nhất: {mục} {số} ký tự.",
+    "Q26": "Mức báo ({canh} ký tự) đang lớn hơn mức không nhận ({chan} ký tự) nên sẽ không có cảnh báo trước khi tệp bị"
+           " chặn. Nên đặt mức báo nhỏ hơn.",
+}
 # QĐ278 (Z21 dòng 1): thông số gạt công tắc, đổi có hiệu lực ngay trong ngày (không qua hộp "Sửa" chọn ngày áp dụng)
 CONG_TAC = {"saoluu_drive", "tunang_congcu_ai", "anh_ai_giu_dau_c2pa", "chuong_tamtat"}   # + QĐ627 (3), QĐ551
 AN_O_THONGSO = {"tunang_congcu_ai",   # công tắc đặt ở chỗ khác theo bản vẽ (Z20: khối Công cụ AI màn Cập nhật)

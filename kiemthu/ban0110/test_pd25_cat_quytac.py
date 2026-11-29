@@ -48,7 +48,7 @@ class KiemG09(NenP7):
         ds = [x for x in thongbao.danh_sach(None, self.dl)["ds"] if x["loai"] == "quytac_chung_vuot"]
         so = f"{n:,}".replace(",", ".")
         self.assertEqual([x["chu"] for x in ds], [f"Bộ quy tắc chung dài {so} ký tự, vượt mức 8.000 đã đặt."])
-        self.assertEqual(thongso.doc_mot(quytac.TEN_MUC, None, self.dl), None)   # mức mặc định từ thông số (QĐ695)
+        self.assertEqual(thongso.doc_mot(quytac.TEN_MUC, None, self.dl), "8000")   # mức khởi tạo ở thông số (QĐ695)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,12 @@ QĐ630, QĐ637, QĐ640, QĐ641, QĐ697; CDA phiếu 18 mục 9.3–9.6).
   'quytac', `thamso_tomtat` = '<ma>@<bản>'). Số lần dùng đọc F04 `lenhcon = 'dung'` (PD33 – CDA SOAT-PD-0110c-CDA).
 - Cả việc tải lên giữ `bonao.KHOA_GIT` (kiểm `ma` trùng trên 04 loại + ghi trong 01 khóa).
 """
+import json
 import logging
+import math
+import os
+import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -212,7 +217,7 @@ def tai_len(du_lieu, nguoi_id: str, thumuc: Path | None = None) -> dict:
     except ValueError:
         return {"loi": [{"dong": quytac.DAU_TEP, "ma_loi": "khong_doc_duoc", "chu": quytac.CHU_KHUON_TAM["khong_doc_duoc"]}]}
     with bonao.KHOA_GIT:
-        loi = quytac.kiem_khuon(chu, ma_dang_co(thumuc))
+        loi = quytac.kiem_khuon(chu, ma_dang_co(thumuc), quytac.muc_chan(thumuc))   # QĐ717: mức đọc mỗi lần tải
         if loi:
             return {"loi": loi}
         t = quytac.doc_dau_tep(chu)
@@ -354,3 +359,234 @@ def tra_ve(ma: str, ban: int, nguoi_id: str, thumuc: Path | None = None) -> dict
     if kieu == "quytac_chung":
         _quet_chuong(thumuc)
     return kq
+
+
+# ================= 0.11.0 P8 – F39 lõi D + A (T29; QĐ615, QĐ616 + Bổ sung; CDA phiếu 18 mục 8; PD31–PD34) =================
+# (D) Claude lượt trò chuyện: máy chủ chép kỹ năng `dung` vào `<thư mục lượt>/_kynang/<slug>.md` (thân, KHÔNG khối đầu
+#     tệp); lời dặn lớp (1) có danh sách 01 dòng / kỹ năng; Claude tự mở bằng `Read` trong khuôn PD18 / PD75 (không nới).
+# (A) Codex + việc nền (không có công cụ đọc tệp – QĐ374): máy chủ chấm BM25 / IDF, chèn thân 01 kỹ năng vào câu gửi.
+# Đếm lần dùng (PD33): 01 dòng F04 `kynang` / `dung` / `<ma>@<phienban>`, `nguoi_id` trống, mỗi lượt mỗi kỹ năng 01 dòng.
+THUMUC_KN = "_kynang"
+MOTA_DS_TOIDA = quytac.MOTA_TOIDA   # 150 – PD32 "slug + mô tả ≤ 150"
+# TẠM – chưa có ở QĐ (P8): chữ cố định gửi AI (không hiện trên màn; không đại từ làm nhãn – G04)
+CHU_AI = {
+    "ds_dau": "Kỹ năng có sẵn (01 dòng / kỹ năng: mã (tên): mô tả). Việc khớp 01 kỹ năng: nếu có công cụ đọc tệp thì đọc"
+              " `_kynang/<mã>.md` trong thư mục làm việc rồi làm theo; nếu câu gửi đã có thân kỹ năng thì làm theo thân đó.",
+    "chen_dau": "Kỹ năng máy chủ chọn cho câu này: {ma} ({ten}).",
+    "thamso": "Tham số tách từ câu hỏi: {ds}.",
+    "than_dau": "Thân kỹ năng:",
+}
+# TẠM – chưa có ở QĐ: tên tham số trong dòng "Tham số" (kỳ, so sánh, shop)
+TEN_THAMSO = {"ky": "kỳ", "so_sanh": "so sánh", "shop": "shop"}
+# TAM P11 (đã chốt dời 0.12.0): 02 phép tính máy chủ của kỹ năng 1 chưa làm – thân kỹ năng giữ nguyên, AI tự ghi
+# "chưa có dữ liệu" theo Phần 2 bộ quy tắc chung (chống bịa). 0.12.0 thêm phép tính vào hằng này.
+PHEP_TINH_KN1 = ()
+
+# BM25 (Robertson – Spärck Jones; k1, b chuẩn) + trọng số trường kiểu BM25F đơn giản
+BM25_K1, BM25_B = 1.2, 0.75
+TRONG_SO = {"ten": 2.0, "bidanh": 2.0, "mota": 1.0, "khinao": 1.0}
+NGUONG_CHON = 4.0   # ước lượng, chưa đo trên bộ câu thật – đo ở thử thật (phiếu 18 mục 8.3 "Số đo độ đúng");
+# bộ câu mẫu của bài kiểm: câu khớp ≥ 9, câu không khớp ≤ 1,9 (đo bằng `cham_bm25` trên 03 kỹ năng mẫu, 29/11)
+
+
+# ---------------- (D) PD31 chép kỹ năng vào thư mục lượt ----------------
+def ds_dung(thumuc: Path | None = None) -> list[dict]:
+    """Kỹ năng đang dùng (bản đang dùng, `trangthai = 'dung'`), xếp theo mã – thứ tự cố định giữa các lượt (QĐ617)."""
+    cn = _mo(thumuc)
+    try:
+        return [_dong(r) for r in cn.execute(f"SELECT {_sql_cot()} FROM {BANG} WHERE hieuluc_den IS NULL"
+                                             " AND trangthai = 'dung' ORDER BY ma")]
+    finally:
+        cn.close()
+
+
+def chep_vao_luot(thu_muc_luot: Path, thumuc: Path | None = None) -> dict:
+    """PD31: chép thân mọi kỹ năng `dung` ra `<thư mục lượt>/_kynang/<slug>.md` (tệp 600, thư mục 700; không liên kết
+    mềm, không `--add-dir`). Không có kỹ năng → không tạo gì. Trả {slug: phienban} để đếm lần dùng (PD33)."""
+    ds = ds_dung(thumuc)
+    if not ds:
+        return {}
+    from maychu.hethong.mohinh import loidan
+    noi = loidan.tao_thumuc(Path(thu_muc_luot) / THUMUC_KN)
+    for d in ds:
+        p = noi / f"{d['ma']}.md"
+        fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(d["noidung"] or "")
+    return {d["ma"]: d["phienban"] for d in ds}
+
+
+# ---------------- PD32 danh sách kỹ năng trong lời dặn lớp (1) ----------------
+def danh_sach_loidan(thumuc: Path | None = None) -> str:
+    """01 dòng / kỹ năng `- <slug> (<tên>): <mô tả ≤ 150>`; giữ từng byte khi G13 không đổi. Không có kỹ năng → ""."""
+    ds = ds_dung(thumuc)
+    if not ds:
+        return ""
+    dong = [CHU_AI["ds_dau"]]
+    for d in ds:
+        mota = " ".join(quytac.tach_mota_khinao(d["mota_khinao"])[0].split())[:MOTA_DS_TOIDA]
+        dong.append(f"- {d['ma']} ({' '.join((d['ten'] or '').split())}): {mota}")
+    return "\n".join(dong)
+
+
+# ---------------- PD33 đếm lần dùng ----------------
+_RE_TEP_KN = re.compile(r"(?:^|[/\\])" + THUMUC_KN + r"[/\\]([a-z0-9-]+)\.md$")
+
+
+def slug_tu_duong(duong) -> str | None:
+    """`.../_kynang/<slug>.md` (tuyệt đối hoặc tương đối, `/` hoặc `\\`) → slug; đường khác → None."""
+    m = _RE_TEP_KN.search(str(duong or ""))
+    return m.group(1) if m else None
+
+
+def doc_read_claude(dong_ra: str) -> list[str]:
+    """Cách D: từ đầu ra `stream-json` của Claude – khối `tool_use` tên `Read` có `input.file_path` là `_kynang/<slug>.md`
+    VÀ có `tool_result` cùng `tool_use_id` không lỗi (`is_error` khác true) → slug đã dùng. Read lỗi / không có kết quả
+    → không tính. Trả slug theo thứ tự lần đầu mở, mỗi slug 01 lần."""
+    mo, xong = {}, []
+    for dong in (dong_ra or "").splitlines():
+        try:
+            o = json.loads(dong)
+        except ValueError:
+            continue
+        if not isinstance(o, dict) or o.get("type") not in ("assistant", "user"):
+            continue
+        for k in ((o.get("message") or {}).get("content") or []):
+            if not isinstance(k, dict):
+                continue
+            if k.get("type") == "tool_use" and k.get("name") == "Read":
+                s = slug_tu_duong((k.get("input") or {}).get("file_path"))
+                if s:
+                    mo[k.get("id")] = s
+            elif k.get("type") == "tool_result" and k.get("tool_use_id") in mo and not k.get("is_error"):
+                s = mo.pop(k["tool_use_id"])
+                if s not in xong:
+                    xong.append(s)
+    return xong
+
+
+def ghi_dung(ds: list, thumuc: Path | None = None) -> int:
+    """01 dòng F04 / kỹ năng: `nhatky.ghi("kynang", "dung", "<ma>@<phienban>")`, `nguoi_id` trống (→ `nguoi_loai` NULL).
+    `ds` = [{ma, phienban}]; trùng mã trong 01 lượt chỉ ghi 01 dòng. Lỗi ghi không làm hỏng lượt AI. Trả số dòng ghi."""
+    da, so = set(), 0
+    for x in ds or []:
+        ma = (x or {}).get("ma")
+        if not ma or ma in da or "@" in ma:
+            continue
+        da.add(ma)
+        try:
+            nhatky.ghi("kynang", "dung", f"{ma}@{x.get('phienban') or ''}", thumuc=thumuc)
+            so += 1
+        except Exception:  # noqa: BLE001 - đếm là phụ
+            log.warning("Chưa ghi được lần dùng kỹ năng", exc_info=True)
+    return so
+
+
+# ---------------- (A) PD34 chấm BM25 / IDF + tách tham số ----------------
+def bo_dau(chu: str) -> str:
+    """Bỏ dấu như `maychu/dulieu/timchu.py` (đ → d trước – BV #10), rồi bỏ dấu thanh, dấu mũ (NFD bỏ ký tự kết hợp)."""
+    from maychu.dulieu import timchu
+    t = unicodedata.normalize("NFD", timchu.chuanhoa(chu))
+    return unicodedata.normalize("NFC", "".join(c for c in t if not unicodedata.combining(c)))
+
+
+def _tieng(chu: str) -> list[str]:
+    return re.findall(r"\w+", (chu or "").lower())
+
+
+def tu_khoa(chu: str) -> list[str]:
+    """Chỉ mục tiếng đơn + cặp tiếng liền nhau, mỗi dạng có dấu và không dấu (trùng thì giữ 01)."""
+    ra = []
+    for dang in {tuple(_tieng(chu)), tuple(_tieng(bo_dau(chu)))}:
+        ra += list(dang) + [f"{a} {b}" for a, b in zip(dang, dang[1:])]
+    return ra
+
+
+_KY = re.compile(r"\b(?:th[aá]ng\s*\d{1,2}(?:\s*/\s*\d{4})?|t\d{1,2}(?:/\d{4})?|qu[yý]\s*[1-4]|q[1-4]|n[aă]m\s*\d{4}"
+                 r"|tu[aầ]n\s*(?:n[aà]y|tr[uư][oớ]c|sau)|th[aá]ng\s*(?:n[aà]y|tr[uư][oớ]c)|h[oô]m\s*(?:nay|qua)"
+                 r"|\d{1,2}/\d{4})\b", re.IGNORECASE)
+_SO_SANH = re.compile(r"\b(?:so\s*v[oớ]i|so\s*s[aá]nh|c[uù]ng\s*k[yỳ]|vs\.?)\b", re.IGNORECASE)
+
+
+def _ten_shop(thumuc) -> list[str]:
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        return [r[0] for r in cn.execute("SELECT DISTINCT ten FROM shop WHERE hieuluc_den IS NULL AND trangthai = 'dung'"
+                                         " AND ten IS NOT NULL AND trim(ten) <> ''")]
+    finally:
+        cn.close()
+
+
+def tach_thamso(cau: str, thumuc: Path | None = None) -> tuple[dict, str]:
+    """Tách hậu tố khi nào / cách so sánh / đối tượng shop bằng quy tắc (QĐ615, QĐ616 (A)): kỳ (tháng 10, T10, quý 3,
+    năm 2026, tuần này…), có so sánh ("so với", "so sánh", "cùng kỳ"), tên shop (bảng `shop` đang dùng, so có / không
+    dấu, không phân biệt hoa thường). Trả ({ky: [...], so_sanh: bool, shop: [...]}, câu đã bỏ các phần đó – để chấm)."""
+    ts = {"ky": [m.group(0).strip() for m in _KY.finditer(cau)], "so_sanh": bool(_SO_SANH.search(cau)), "shop": []}
+    con = _SO_SANH.sub(" ", _KY.sub(" ", cau))
+    thuong = bo_dau(con).lower()
+    for ten in sorted(_ten_shop(thumuc), key=len, reverse=True):
+        k = bo_dau(ten).lower().strip()
+        i = thuong.find(k) if k else -1
+        if i >= 0 and (i == 0 or not thuong[i - 1].isalnum()) and (i + len(k) == len(thuong) or not thuong[i + len(k)].isalnum()):
+            ts["shop"].append(ten)
+            con, thuong = con[:i] + " " + con[i + len(k):], thuong[:i] + " " + thuong[i + len(k):]
+    return ts, con
+
+
+def _truong(d: dict) -> dict:
+    mota, khinao = quytac.tach_mota_khinao(d.get("mota_khinao"))
+    return {"ten": d.get("ten") or "", "bidanh": (d.get("ma") or "").replace("-", " "), "mota": mota, "khinao": khinao}
+
+
+def cham_bm25(cau: str, ds: list[dict]) -> list[tuple[float, dict]]:
+    """BM25 / IDF trên tên + bí danh (mã viết tách tiếng) + mô tả + "Khi nào dùng"; mỗi trường nhân trọng số `TRONG_SO`
+    vào tần suất (BM25F đơn giản). Trả [(điểm, dòng)] giảm dần, chỉ dòng có điểm > 0."""
+    if not ds:
+        return []
+    van = []
+    for d in ds:
+        tf, dai = {}, 0.0
+        for ten, gt in _truong(d).items():
+            for t in tu_khoa(gt):
+                tf[t] = tf.get(t, 0.0) + TRONG_SO[ten]
+                dai += TRONG_SO[ten]
+        van.append((tf, dai))
+    n = len(van)
+    tb = sum(x[1] for x in van) / n or 1.0
+    hoi = set(tu_khoa(cau))
+    ra = []
+    for d, (tf, dai) in zip(ds, van):
+        diem = 0.0
+        for t in hoi:
+            f = tf.get(t)
+            if not f:
+                continue
+            co = sum(1 for x in van if t in x[0])
+            idf = math.log((n - co + 0.5) / (co + 0.5) + 1.0)
+            diem += idf * f * (BM25_K1 + 1) / (f + BM25_K1 * (1 - BM25_B + BM25_B * dai / tb))
+        if diem > 0:
+            ra.append((diem, d))
+    ra.sort(key=lambda x: (-x[0], x[1].get("ma") or ""))
+    return ra
+
+
+def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
+    """(A) PD34: tách tham số → chấm BM25 phần còn lại → kỹ năng điểm cao nhất ≥ `NGUONG_CHON` (không khớp → None).
+    Trả {ma, phienban, ten, than, thamso, chen}: `chen` = khối chữ máy chủ chèn 01 lần vào câu gửi Codex / việc nền."""
+    ds = ds_dung(thumuc)
+    if not ds or not (cau or "").strip():
+        return None
+    ts, con = tach_thamso(cau, thumuc)
+    diem = cham_bm25(con, ds)
+    if not diem or diem[0][0] < NGUONG_CHON:
+        return None
+    d = diem[0][1]
+    phan = [CHU_AI["chen_dau"].format(ma=d["ma"], ten=d["ten"] or d["ma"])]
+    gt = [f"{TEN_THAMSO['ky']} = {', '.join(ts['ky'])}"] if ts["ky"] else []
+    gt += [f"{TEN_THAMSO['so_sanh']} = có"] if ts["so_sanh"] else []
+    gt += [f"{TEN_THAMSO['shop']} = {', '.join(ts['shop'])}"] if ts["shop"] else []
+    if gt:
+        phan.append(CHU_AI["thamso"].format(ds="; ".join(gt)))
+    phan += [CHU_AI["than_dau"], d["noidung"] or ""]
+    return {"ma": d["ma"], "phienban": d["phienban"], "ten": d["ten"], "than": d["noidung"] or "", "thamso": ts,
+            "chen": "\n".join(phan)}

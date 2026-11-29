@@ -183,7 +183,11 @@ def doc_thongso(p: dict = Depends(can_dang_nhap)):
         noi = drive.dang_noi()
     except Exception:  # noqa: BLE001
         noi = False
-    return {**thongso.doc_het(xungho=_hs(p)), "drive_noi": noi}   # QĐ278 Z21 dòng 2: bật mà chưa nối thì hiện dòng nhắc
+    kq = {**thongso.doc_het(xungho=_hs(p)), "drive_noi": noi}   # QĐ278 Z21 dòng 2: bật mà chưa nối thì hiện dòng nhắc
+    nhac = quytac.nhac_muc()   # QĐ717 – Q26: mức báo > mức không nhận → dòng nhắc dưới 02 dòng (không chặn lưu)
+    if nhac:
+        kq["nhac_quytac"] = nhac
+    return kq
 
 
 @router.get("/thongso/{ten}/lichsu")
@@ -262,6 +266,10 @@ def sua_thongso(ten: str, body: SuaThongSo, p: dict = Depends(can_dang_nhap)):
     kq = thongso.dat(ten, body.giatri, body.hieuluc_tu, body.ghichu, nguoi=p["nguoidung_id"])
     if "loi" in kq:
         raise HTTPException(400, kq)
+    if ten in (quytac.TEN_MUC, quytac.TEN_MUC_CHAN):   # QĐ717 – Q26: lưu vẫn được, kèm dòng nhắc nếu mức báo > mức chặn
+        nhac = quytac.nhac_muc()
+        if nhac:
+            kq = {**kq, "nhac_quytac": nhac}
     return kq
 
 
@@ -953,8 +961,6 @@ async def su_kien_luot(luot_id: str, request: Request, tu: int = 0, p: dict = De
 CHU_KN_SUA = "Chỉ tài khoản Chủ tải tệp lên, đổi bản"
 # TẠM – chưa có ở QĐ (P7): từ chối `xem` / `xuat` (GĐ 1 chỉ có tài khoản Chủ nên chưa ai gặp)
 CHU_KN_XEM = "Tài khoản này chưa được mở màn Kỹ năng, quy tắc"
-KN_TOIDA_BYTE = 1_000_000   # TẠM – chưa có ở QĐ: chặn tệp quá lớn trước khi đọc (thân kỹ năng ≤ 12.000 ký tự – QĐ623)
-CHU_KN_QUA_LON = "Thân · Tệp lớn hơn 1 MB"   # TẠM – chưa có ở QĐ
 
 
 def _kn_quyen(p: dict, thaotac: str) -> None:
@@ -972,7 +978,8 @@ class NgungKyNang(BaseModel):
 
 @router.get("/kynang")
 def ds_kynang(p: dict = Depends(can_dang_nhap)):
-    """A10: {quytac, kynang, muc_canhbao, quytac_chung} – quyền `xem`."""
+    """A10: {quytac, kynang, muc_canhbao} – quyền `xem`. Không có dòng lõi trong `quytac` = chưa có bộ quy tắc chung
+    (giao diện tự hiện "Chưa có" – QĐ641 (06))."""
     _kn_quyen(p, "xem")
     return kynang.danh_sach()
 
@@ -983,15 +990,19 @@ async def tai_len_kynang(request: Request, p: dict = Depends(can_dang_nhap)):
     cach_sua}]} (`cach_sua` là phần P12 – để trống ở P7). Đạt → {kieu, ma, ban, chu} · {khong_doi: true, ban, chu}.
     Quyền `sua` (chỉ Chủ – QĐ637)."""
     _kn_quyen(p, "sua")
-    du_lieu = bytearray()
+    # CDA DOC-KHOI-TIEUCHI, QĐ717: đọc theo khối; kỹ năng / phụ lục / quy tắc học dừng ở 12.000 ký tự; lõi dừng khi phần gửi
+    # vượt mức chặn hoặc cả tệp vượt 02 × mức chặn (mức đọc ở thông số MỖI lần tải)
+    doc = quytac.DocTaiLen(await asyncio.to_thread(quytac.muc_chan))
+    kq = None
     async for khoi in request.stream():
-        du_lieu += khoi
-        if len(du_lieu) > KN_TOIDA_BYTE:
-            raise HTTPException(422, {"loi": [{"dong": quytac.THAN, "ma_loi": "qua_lon", "chu": CHU_KN_QUA_LON,
-                                               "cach_sua": None}]})
-    kq = await asyncio.to_thread(kynang.tai_len, bytes(du_lieu), p["nguoidung_id"])
+        kq = doc.them(khoi)
+        if kq is not None:
+            break
+    kq = kq or doc.xong()
+    if "chu" in kq:
+        kq = await asyncio.to_thread(kynang.tai_len, kq["chu"], p["nguoidung_id"])
     if "loi" in kq:
-        raise HTTPException(422, {"loi": [{**x, "cach_sua": None} for x in kq["loi"]]})
+        raise HTTPException(422, {"loi": [{**x, "cach_sua": x.get("cach_sua")} for x in kq["loi"]]})
     if "loi_git" in kq:
         raise HTTPException(503, kq["loi_git"])
     return kq

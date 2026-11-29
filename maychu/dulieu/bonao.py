@@ -27,6 +27,8 @@ log = logging.getLogger(__name__)
 
 # PD28 C5 (a): RLock – 01 việc tải lên giữ khóa suốt lúc kiểm mã trùng + ghi tệp + commit (gọi lồng không tự khóa mình)
 KHOA_GIT = threading.RLock()
+# CDA SOAT-P7-MA N3: khóa trong 01 tiến trình là đủ vì máy chủ chạy 01 tiến trình uvicorn (`chay.py`, không `--workers`).
+# Thêm `--workers` (nhiều tiến trình) thì PHẢI đổi khóa này sang khóa tệp (vd. `fcntl.flock` trên 01 tệp cạnh `bonao/`).
 # PD28, QĐ623, QĐ697: chỗ tệp quy tắc trong kho cha (phiếu 18 mục 9.4: lõi + phụ lục; phiếu 16 mục 9.36 L6: quy tắc học)
 TEP_LOI = "Quytac_Chung_AI.md"
 TEP_HOC = "Quytac_Tuhoc_Bonao.md"
@@ -38,7 +40,10 @@ TEN_COMMIT = "IGM360"
 
 
 def _moi_truong_git() -> dict:
-    return dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+    # CDA SOAT-P7-MA N1: GIT_OPTIONAL_LOCKS=0 – lệnh chỉ đọc (status, diff, rev-parse) không ghi lại `index`, nên không làm
+    # bản nén sao lưu tưởng kho đổi (`saoluu._dau_git` vẫn giữ `index` trong dấu)
+    return dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0",
+                GIT_OPTIONAL_LOCKS="0")
 
 
 def chay_git(noi: Path, *doi_so: str, git: str | None = None) -> subprocess.CompletedProcess:
@@ -64,8 +69,7 @@ def la_kho_git(noi: Path) -> bool:
     git = _git()
     if not git or not (noi / ".git" / "HEAD").is_file():
         return False
-    r = subprocess.run([git, "-C", str(noi), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True,
-                       timeout=GIAY_GIT)
+    r = chay_git(noi, "rev-parse", "--is-inside-work-tree", git=git)   # N2: cùng môi trường git của máy chủ
     return r.returncode == 0 and r.stdout.strip() == "true"
 
 
@@ -85,7 +89,8 @@ def khoi_tao(thumuc: Path | None = None) -> dict:
     if not git:
         log.warning("chưa có git trong máy: chưa tạo kho git bộ não chung")
         return {"chung": "thieu_git"}
-    r = subprocess.run([git, "-C", str(chung), "init", "-q"], capture_output=True, text=True, timeout=GIAY_GIT)
+    with KHOA_GIT:   # N2: mọi lệnh ghi git ở `bonao/` qua 01 khóa chung với sao lưu nén (C5 (a))
+        r = chay_git(chung, "init", "-q", git=git)
     if r.returncode != 0 or not la_kho_git(chung):
         log.error("tạo kho git bộ não chung lỗi: mã thoát %s", r.returncode)
         return {"chung": "loi"}

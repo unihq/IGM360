@@ -2195,7 +2195,7 @@ const THU_TU_QT = {quytac_chung: 0, phuluc: 1, quytac_hoc: 2};
 const knIc = (ten, mau, co) => ICON[ten] ? icoMau(ICON[ten], mau, co) : '';
 const knNgay = iso => iso ? ngay(iso) : '';
 const knNgayGio = iso => iso ? ngay(iso) + ' ' + gio(iso) : '';
-const knSo = n => soVN(Number(n) || 0);
+const knSo = n => { const v = Number(n) || 0; return v === 0 ? '0' : soVN(v); };   // N2 (QA lượt A P7): 1–9 ghi 02 chữ số (hai qua soVN), 0 ghi '0', từ 10 giữ nguyên
 // Tên hiện của 01 tệp: bộ quy tắc chung / bản nền quy tắc học theo tên cố định; phụ lục "Phụ lục: {chủ đề}" (QĐ640 (22)); kỹ năng theo `ten`
 const knTen = x => x.kieu === 'quytac_chung' ? CHU_KN_TAM.qt_chung : x.kieu === 'quytac_hoc' ? CHU_KN_TAM.qt_hoc
   : x.kieu === 'phuluc' ? CHU_KN['22'].replace('{chủ đề}', String(x.chu_de || x.ten || x.ma || '')) : String(x.ten || x.ma || '');
@@ -2212,7 +2212,7 @@ function knHang(x, muc) {   // 01 dòng danh sách (bản vẽ Kynang_03): icon 
   const so = x.do_dai ?? x.so_kytu;   // lõi: số ký tự gửi AI = len(cat_phan_gui) (G09)
   if (x.kieu === 'quytac_chung' && so != null && Number.isFinite(Number(so)) && Number(muc) > 0) v = knBoDem(Number(so), Number(muc));
   else if (knNgung(x)) v = '<span class="kn-v"><span class="kn-trang kn-ngung"><span class="kn-cham"></span>' + esc(CHU_KN_NUT.ngung) + '</span></span>';
-  else if (x.so_lan_dung != null && (x.kieu === 'kynang' || x.kieu === 'phuluc')) v = '<span class="kn-v"><span>' + cum(CHU_KN['04'].replace('{n}', hai(Number(x.so_lan_dung) || 0))) + '</span></span>';
+  else if (x.so_lan_dung != null && (x.kieu === 'kynang' || x.kieu === 'phuluc')) v = '<span class="kn-v"><span>' + cum(CHU_KN['04'].replace('{n}', knSo(x.so_lan_dung))) + '</span></span>';
   const g = '<span class="kn-g">' + cum(CHU_KN['03'].replace('{n}', String(x.ban ?? '')).replace('{ngày}', knNgay(x.ngay ?? x.luc))) + '</span>';
   return '<button type="button" class="kn-hang" data-kn-ma="' + esc(x.ma) + '">' + ic + '<span class="kn-tt"><span class="kn-tn">' + esc(knTen(x)) + '</span>'
     + g + '</span>' + v + '</button>';
@@ -2237,7 +2237,7 @@ function veDsKynang(d, loi) {
   const qt = (d.quytac || []).filter(x => loiCo || x.kieu !== 'quytac_chung').slice().sort((a, b) => (THU_TU_QT[a.kieu] ?? 9) - (THU_TU_QT[b.kieu] ?? 9)), kn = d.kynang || [];
   const nhom = CHU_KN['01'].split(' · ');
   let h = '<div class="kn-kd"><span class="kn-ic">' + knIc('graduation-cap', 'var(--xanh-chu)', 18) + '</span><b class="kn-ten">' + esc(CHU_KN.ten) + '</b>'
-    + '<span class="kn-dem">' + cum(CHU_KN['02'].replace('{n}', hai(qt.length + kn.length))) + '</span></div><div class="kn-ds">';
+    + '<span class="kn-dem">' + cum(CHU_KN['02'].replace('{n}', knSo(qt.length + kn.length))) + '</span></div><div class="kn-ds">';
   if (loi && loi.length) h += knKhoiLoi(loi);
   h += '<div class="kn-nhom">' + esc(nhom[0]) + '</div>' + (qt.some(x => x.kieu === 'quytac_chung') ? '' : knHangChuaCo())
     + qt.map(x => knHang(x, d.muc_canhbao)).join('');
@@ -2262,7 +2262,7 @@ function veCtKynang(ma, x) {
     + [2, 3, 4].map((i, j) => '<dt>' + esc(nhan[i]) + '</dt><dd>' + esc(kn3[j] ?? '') + '</dd>').join('') + '</dl></div>';
   else if (typeof x.khinao === 'string' && x.khinao) h += '<div class="kn-phan"><div class="kn-nh">' + esc(nhan[1]) + '</div><p>' + esc(x.khinao) + '</p></div>';
   const ngTu = x.ngung_tu ?? x.ngung_luc;
-  if (x.so_lan_dung != null && (kieu === 'kynang' || kieu === 'phuluc')) { const dung = cum(ct[1].replace('{n}', hai(Number(x.so_lan_dung) || 0)));
+  if (x.so_lan_dung != null && (kieu === 'kynang' || kieu === 'phuluc')) { const dung = cum(ct[1].replace('{n}', knSo(x.so_lan_dung)));
     const sau = ngung ? (ngTu ? ' · ' + cum(ct[4].replace('{ngày giờ}', knNgayGio(ngTu))) : '')
       : (x.lan_gannhat ? ' · ' + cum(ct[2].replace('{ngày giờ}', knNgayGio(x.lan_gannhat))) : '');
     h += '<div class="kn-phan"><div class="kn-nh">' + esc(nhan[5]) + '</div><p>' + dung + sau + '</p></div>'; }

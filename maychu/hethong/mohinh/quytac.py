@@ -10,6 +10,7 @@
   `bonao.KHOA_GIT` (PD28 C5 (a)). Kỹ năng (G13) ở `kynang.py`.
 - Mức cảnh báo lõi 8.000 ký tự đọc ở thông số P01 (QĐ695 – TAM P02 đã chốt), không viết cứng ở chỗ dùng.
 """
+import codecs
 import logging
 import os
 import re
@@ -23,9 +24,19 @@ KIEU = ("kynang", "quytac_chung", "phuluc", "quytac_hoc")   # QĐ630
 TRUONG_DOC = ("kieu", "ma", "ten", "mota", "khinao")         # QĐ630 luật 5
 MOTA_TOIDA = 150                                             # QĐ623
 THAN_TOIDA = 12_000                                          # QĐ623 (kỹ năng; phiếu 18 dòng 106)
+# Loại có trần thân 12.000 ký tự: kỹ năng, phụ lục, bản nền quy tắc học (CPO SOAT-P7-MA-KQ-NHAN, CDA DOC-KHOI-TIEUCHI)
+CO_TRAN_THAN = ("kynang", "phuluc", "quytac_hoc")
+# QĐ717 (anh "B. Chặn 50.000"): lõi – PHẦN GỬI AI (`cat_phan_gui`) vượt mức chặn thì không nhận tệp; mức ở thông số
+# (DANHMUC `thongso`, đổi được ở Cài đặt › Thông số), cạnh mức cảnh báo 8.000 (QĐ695, giữ nguyên). Đọc MỖI lần tải;
+# giá trị lạ / ≤ 0 → mặc định (K-c4)
+TEN_MUC_CHAN = "quytac_chung_muc_chan"
+MUC_CHAN_MAC_DINH = "50000"
+# CPO QD717-KC-CHOT (CDA phiếu 18 mục 13): trần TOÀN TỆP lõi = 02 × mức chặn (mặc định 100.000 ký tự), tính từ dòng
+# mức chặn – 0 dòng thông số mới. Áp cả cho phần đầu tệp chưa đóng khối (chưa biết loại). Tệp lõi thật hiện 10.223 ký tự.
+HE_SO_TRAN_TEP = 2
 KHINAO_PHAN = ("Hành động", "Đối tượng", "Cách làm")         # QĐ623 "khinao 03 phần"; nhãn QĐ640 (20)
 THUMUC_NGUNG = ".ngung"                                      # QĐ697 (TAM P01 đã chốt)
-TEN_MUC = "quytac_chung_muc_canhbao"                         # QĐ695 (TAM P02 đã chốt) – thông số P01 ngoài DANHMUC
+TEN_MUC = "quytac_chung_muc_canhbao"                         # QĐ695 – dòng DANHMUC `thongso` (đổi ở Cài đặt › Thông số)
 MUC_MAC_DINH = "8000"
 _MA_KYNANG = re.compile(r"[a-z0-9-]+")                       # PD26: kỹ năng chỉ a–z, 0–9, `-`
 _MA_PHULUC = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")       # phụ lục: `ma` là tên tệp `<ma>.md` – không `/`, `\`, `..`
@@ -54,6 +65,8 @@ CHU_KHUON_TAM = {
     "ma_co_a_cong": 'Dòng {n} · Mã (ma) "{ma}" không nhận dấu @',
     "ma_phuluc_sai": 'Dòng {n} · Mã (ma) "{ma}" chỉ nhận chữ, số và dấu - _ .',
     "khong_doc_duoc": "Đầu tệp · Tệp không đọc được chữ (cần mã UTF-8)",
+    # dừng đọc sớm (K-b): chưa biết đủ số ký tự thân nên không ghi được số đúng của dòng (15) "Thân · Dài {n} ký tự…"
+    "than_dai_som": "Thân · Dài hơn {toida} ký tự, tối đa {toida}",
 }
 # TẠM – chưa có ở QĐ: tên loại trong dòng (14) "{loại khác}" (bản bấm thử DM ghi "Kỹ năng")
 TEN_LOAI = {"kynang": "Kỹ năng", "quytac_chung": "Bộ quy tắc chung", "phuluc": "Phụ lục",
@@ -124,7 +137,7 @@ def do_dai_gui(chu: str) -> int:
 
 
 # ---------------- Kiểm khuôn ----------------
-DAU_TEP, THAN = "Đầu tệp", "Thân"   # nhãn vị trí khi lỗi không ở 01 dòng (QĐ639 (10), (11), (12), (15))
+DAU_TEP, THAN, CA_TEP = "Đầu tệp", "Thân", "Cả tệp"   # nhãn vị trí khi lỗi không ở 01 dòng (QĐ639 (10), (11), (12), (15))
 
 
 def _loi(ma_loi: str, chu: str, dong: int | str = DAU_TEP) -> dict:
@@ -136,7 +149,7 @@ def _vt(dong: int | None) -> str:
     return f"Dòng {dong}" if dong else DAU_TEP
 
 
-def kiem_khuon(chu: str, ma_da_dung: dict | None = None) -> list[dict]:
+def kiem_khuon(chu: str, ma_da_dung: dict | None = None, muc_chan: int | None = None) -> list[dict]:
     """PD26: kiểm khuôn tệp tải lên (đã `chuan_chu`). `ma_da_dung` = {ma: kieu} đang có trên máy chủ (04 loại).
     Trả [] khi đạt; mỗi dòng lỗi {dong, ma_loi, chu} – `dong` = số dòng trong tệp, hoặc "Đầu tệp" / "Thân"."""
     d = doc_dau_tep(chu)
@@ -180,24 +193,252 @@ def kiem_khuon(chu: str, ma_da_dung: dict | None = None) -> list[dict]:
             for phan in KHINAO_PHAN:
                 if not re.search(rf"(^|·)\s*{re.escape(phan)}\b[^·]*?[–-]", khinao):
                     loi.append(_loi("khinao_thieu", CHU_KHUON["khinao_thieu"].format(n=dong_kn, phan=phan), dong_kn))
-        if len(d["than"]) > THAN_TOIDA:
-            loi.append(_loi("than_dai", CHU_KHUON["than_dai"].format(so=_so(len(d["than"])), toida=_so(THAN_TOIDA)), THAN))
-    if kieu == "quytac_chung" and not cat_phan_gui(chu):   # QĐ631: thiếu "# " hoặc "## Phần 1." → từ chối
-        loi.append(_loi("quytac_thieu_moc", CHU_KHUON["quytac_thieu_moc"], THAN))
+    if kieu in CO_TRAN_THAN and len(d["than"]) > THAN_TOIDA:
+        loi.append(_loi("than_dai", CHU_KHUON["than_dai"].format(so=_so(len(d["than"])), toida=_so(THAN_TOIDA)), THAN))
+    if kieu == "quytac_chung":
+        gui = cat_phan_gui(chu)
+        if not gui:   # QĐ631: thiếu "# " hoặc "## Phần 1." → từ chối
+            loi.append(_loi("quytac_thieu_moc", CHU_KHUON["quytac_thieu_moc"], THAN))
+        elif muc_chan is not None and len(gui) > muc_chan:   # QĐ717 (a) – Q24
+            loi.append(loi_vuot_chan(_so(len(gui)), muc_chan))
+        if muc_chan is not None and len(chu) > HE_SO_TRAN_TEP * muc_chan:   # QĐ717 (b) – Q25, trần cả tệp
+            loi.append(loi_vuot_tran(_so(len(chu)), HE_SO_TRAN_TEP * muc_chan, chu))
     return loi
+
+
+def _chu717(k: str) -> str:
+    from maychu.hethong.caidat import thongso
+    return thongso.CHU_QUYTAC_TAM[k]
+
+
+def loi_vuot_chan(so: str, muc: int) -> dict:
+    """Q24 (cột A TẠM): dòng lỗi + cách sửa; nút "Tách ra phụ lục" (QĐ645 (15)) giao diện gắn theo `ma_loi` (P12)."""
+    d = _loi("loi_vuot_chan", _chu717("Q24").format(so=so, toida=_so(muc)), THAN)
+    d["cach_sua"] = _chu717("Q24_sua")
+    return d
+
+
+def loi_vuot_tran(so: str, tran: int, chu: str | None = None) -> dict:
+    """Q25 (cột A TẠM): "Cả tệp · Dài {so}…"; cách sửa (khuôn QĐ645 (07)) chỉ khi có cả tệp để tính mục dài nhất."""
+    d = _loi("tep_vuot_tran", _chu717("Q25").format(so=so, toida=_so(tran)), CA_TEP)
+    d["cach_sua"] = None
+    if chu is not None:
+        than = doc_dau_tep(chu)["than"].split("\n")
+        muc, dau = [], None
+        for i, x in enumerate(than + ["## "]):
+            if x.startswith("## "):
+                if dau is not None:
+                    muc.append((len("\n".join(than[dau:i])), than[dau][3:].strip()))
+                dau = i
+        if muc:
+            so_muc, ten = max(muc)
+            d["cach_sua"] = (_chu717("Q25_sua").replace("{n}", _so(len(chu) - tran)).replace("{mục}", ten)
+                             .replace("{số}", _so(so_muc)))
+    return d
 
 
 def _so(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-# ---------------- Mức cảnh báo lõi (QĐ695) ----------------
-def muc_canh_bao(thumuc: Path | None = None) -> int:
+# ---------------- Đọc tệp tải lên theo khối (A13; CDA DOC-KHOI-TIEUCHI K-a, K-b) ----------------
+class DocTaiLen:
+    """Nhận thân yêu cầu A13 theo từng khối byte, không giữ cả tệp khi chưa cần (CDA DOC-KHOI-TIEUCHI; QĐ717; CPO
+    QD717-KC-CHOT).
+    K-a: giải mã UTF-8 tăng dần (`codecs.getincrementaldecoder` – ký tự nhiều byte cắt ở biên khối vẫn đúng), bỏ BOM,
+    đổi CRLF / CR → LF như `chuan_chu`; số ký tự thân đếm sau dòng `---` đóng khối đầu tệp, đúng như `kiem_khuon`.
+    K-b: kỹ năng / phụ lục / quy tắc học – thân vừa quá 12.000 ký tự thì DỪNG: trả lỗi khuôn, bỏ phần đã đọc, không ghi
+    đĩa / git.
+    K-c1: lõi – đếm DẦN phần gửi AI đúng luật `cat_phan_gui` (dòng `# ` đầu tiên + từ `## Phần 1.` tới trước mục `## `
+    đầu tiên không phải "Phần …"); hết tệp thì `dem_gui()` = đúng `len(cat_phan_gui(...))`. Trong lúc đọc dùng cận dưới
+    (đếm tới ký tự không trắng cuối cùng – `strip()` không làm số nhỏ đi; dòng chưa trọn mở đầu "#" chưa tính vì có thể
+    là mục kết thúc). K-c2: cận dưới > mức chặn → DỪNG. K-c3: cả tệp (ký tự, gồm khối đầu tệp) > 02 × mức chặn → DỪNG,
+    câu báo riêng; trần này cũng áp khi khối đầu tệp chưa đóng (chưa biết loại). Khối đầu tệp đóng mà loại thiếu / lạ →
+    dừng ngay (10), (13); không mở đầu bằng khối → dừng ngay (11).
+    `them(khoi)` → None (đọc tiếp) hoặc {loi: [...]} (dừng); `xong()` → {chu} hoặc {loi}."""
+
+    def __init__(self, muc_chan: int | None = None):
+        self.muc_chan = muc_chan if isinstance(muc_chan, int) and muc_chan > 0 else int(MUC_CHAN_MAC_DINH)
+        self.tran_tep = HE_SO_TRAN_TEP * self.muc_chan
+        self._giai = codecs.getincrementaldecoder("utf-8")("strict")
+        self._dau = True        # chưa bỏ BOM
+        self._cr = False        # khối trước kết thúc bằng "\r" (chờ xem có "\n" không)
+        self._phan: list[str] = []
+        self._tong = 0          # số ký tự cả tệp đã đọc (sau chuẩn hóa)
+        self._kieu = None       # loại tệp khi khối đầu đã đóng ("" = chắc chắn không có khối đầu)
+        self._dau_tep = None    # chữ khối đầu tệp (tới hết dòng `---` đóng) khi đã đóng
+        self._than = 0          # số ký tự thân đã đọc
+        self._cho = ""          # lõi: dòng thân chưa trọn (chờ "\n")
+        self._td = None         # lõi: độ dài dòng tiêu đề `# ` đầu tiên (đã rstrip)
+        self._pg = None         # lõi: None chưa gặp "## Phần 1." · "dang" đang đếm · "xong" đã hết Phần
+        self._dem = 0           # lõi: số ký tự đoạn "## Phần 1." … đã đếm (gồm "\n" nối dòng)
+        self._dem_nd = 0        # lõi: như `_dem` nhưng tới ký tự không trắng cuối cùng
+        self.dung: dict | None = None
+
+    def _chuan(self, s: str) -> str:
+        if self._dau and s:
+            self._dau = False
+            if s.startswith("\ufeff"):
+                s = s[1:]
+        if self._cr:
+            s = "\r" + s
+            self._cr = False
+        if s.endswith("\r"):
+            s, self._cr = s[:-1], True
+        return s.replace("\r\n", "\n").replace("\r", "\n")
+
+    def _xet_dau(self) -> str:
+        """Khối đầu tệp đã đóng chưa; đóng rồi thì biết loại, trả phần thân đã đọc (còn mở thì "")."""
+        chu = "".join(self._phan)
+        dong = chu.split("\n")
+        dau = dong[0].strip()
+        if len(dong) < 2:   # dòng đầu chưa trọn
+            if dau and not "---".startswith(dau):
+                self._kieu = ""   # chắc chắn không mở đầu bằng khối `---` → lỗi (11)
+            return ""
+        if dau != "---":
+            self._kieu = ""
+            return ""
+        for i in range(1, len(dong) - 1):   # dòng cuối chưa chắc đã trọn
+            if dong[i].strip() == "---":
+                dau = "\n".join(dong[:i + 1]) + "\n"
+                self._kieu = (doc_dau_tep(dau)["truong"].get("kieu") or ("",))[0] or "thieu"
+                self._dau_tep = dau
+                self._phan = [dau]
+                return chu[len(dau):]
+        return ""
+
+    def _dong_loi(self, dong: str) -> None:
+        """Lõi: 01 dòng thân trọn → cập nhật đếm phần gửi theo luật `cat_phan_gui`."""
+        if self._td is None and dong.startswith("# "):
+            self._td = len(dong.rstrip())
+        if self._pg is None:
+            if not dong.startswith("## Phần 1."):
+                return
+            self._pg = "dang"
+            self._dem = len(dong)
+        elif self._pg == "dang":
+            if dong.startswith("## ") and not dong.startswith("## Phần "):
+                self._pg = "xong"
+                return
+            self._dem += 1 + len(dong)
+        else:
+            return
+        if dong.strip():
+            self._dem_nd = self._dem - (len(dong) - len(dong.rstrip()))
+
+    def _can_duoi_gui(self) -> int:
+        """Cận dưới độ dài `cat_phan_gui` của phần đã đọc (tiêu đề chưa gặp tính 0)."""
+        if self._pg is None:
+            return 0
+        nd = self._dem_nd
+        if self._pg == "dang" and self._cho.strip() and not self._cho.startswith("#"):
+            nd = self._dem + 1 + len(self._cho.rstrip())
+        return (self._td + 2 if self._td is not None else 0) + nd
+
+    def dem_gui(self) -> int:
+        """Sau khi hết tệp: đúng `len(cat_phan_gui(chu))` (K-c1). Chưa có tiêu đề / mốc → 0."""
+        if self._cho:
+            self._dong_loi(self._cho)
+            self._cho = ""
+        if self._pg is None or self._td is None:
+            return 0
+        return self._td + 2 + self._dem_nd
+
+    def _them_than(self, s: str) -> None:
+        self._phan.append(s)
+        self._than += len(s)
+        if self._kieu == "quytac_chung":
+            dong = (self._cho + s).split("\n")
+            self._cho = dong.pop()
+            for x in dong:
+                self._dong_loi(x)
+
+    def them(self, khoi: bytes) -> dict | None:
+        if self.dung is not None:
+            return self.dung
+        try:
+            s = self._chuan(self._giai.decode(khoi, final=False))
+        except UnicodeDecodeError:
+            return self._dung({"loi": [_loi("khong_doc_duoc", CHU_KHUON_TAM["khong_doc_duoc"])]})
+        self._tong += len(s)
+        if self._dau_tep is None:
+            self._phan.append(s)
+            than = self._xet_dau()
+            if self._kieu == "":   # (11): không có khối đầu tệp – loại nào cũng từ chối, dừng ngay
+                return self._dung({"loi": [_loi("khong_khoi_dau", CHU_KHUON["khong_khoi_dau"])]})
+            if self._dau_tep is not None:
+                if self._kieu not in KIEU:   # (10), (13): biết ngay từ khối đầu tệp
+                    return self._dung({"loi": kiem_khuon(self._dau_tep)})
+                self._them_than(than)
+        else:
+            self._them_than(s)
+        if self._kieu in CO_TRAN_THAN:
+            return self._dung(self._loi_dai()) if self._than > THAN_TOIDA else None
+        if self._kieu == "quytac_chung" and self._can_duoi_gui() > self.muc_chan:   # K-c2
+            # dừng sớm: chưa đọc hết phần gửi nên {so} ghi "hơn <mức>" (Q24 chưa có dạng dừng sớm – báo CDO)
+            return self._dung({"loi": [loi_vuot_chan("hơn " + _so(self.muc_chan), self.muc_chan)], "dung_som": True})
+        if self._tong > self.tran_tep:   # K-c3: lõi, hoặc khối đầu tệp chưa đóng
+            return self._dung({"loi": [loi_vuot_tran("hơn " + _so(self.tran_tep), self.tran_tep)], "dung_som": True})
+        return None
+
+    def _loi_dai(self) -> dict:
+        """Lỗi khuôn khi dừng sớm: kiểm khối đầu tệp + 12.001 ký tự thân đầu (các dòng lỗi khác của khối đầu vẫn báo),
+        dòng thân dài thay bằng câu "dài hơn 12.000" (chưa đọc hết nên không có số đúng)."""
+        than = "".join(self._phan[1:])[:THAN_TOIDA + 1]
+        loi = [x if x["ma_loi"] != "than_dai" else
+               _loi("than_dai", CHU_KHUON_TAM["than_dai_som"].format(toida=_so(THAN_TOIDA)), THAN)
+               for x in kiem_khuon(self._dau_tep + than)]
+        return {"loi": loi, "dung_som": True}
+
+    def _dung(self, kq: dict) -> dict:
+        self._phan, self._cho = [], ""   # K-b, K-c2, K-c3: bỏ phần đã đọc
+        self.dung = kq
+        return kq
+
+    def xong(self) -> dict:
+        if self.dung is not None:
+            return self.dung
+        try:
+            cuoi = self._giai.decode(b"", final=True)
+        except UnicodeDecodeError:
+            return self._dung({"loi": [_loi("khong_doc_duoc", CHU_KHUON_TAM["khong_doc_duoc"])]})
+        s = self._chuan(cuoi) + ("\n" if self._cr else "")
+        self._cr = False
+        if self._dau_tep is None:
+            self._phan.append(s)
+        else:
+            self._them_than(s)
+        chu = "".join(self._phan)
+        self._phan = []
+        return {"chu": chu}
+
+
+# ---------------- Mức cảnh báo (QĐ695), mức chặn (QĐ717) của lõi – đọc MỖI lần dùng ----------------
+def _doc_so(ten: str, mac_dinh: str, thumuc: Path | None) -> int:
+    """Thông số số nguyên dương; trống / lạ / ≤ 0 → mặc định (K-c4)."""
     from maychu.hethong.caidat import thongso
     try:
-        return int(float(thongso.doc_mot(TEN_MUC, MUC_MAC_DINH, thumuc) or MUC_MAC_DINH))
-    except (TypeError, ValueError):
-        return int(MUC_MAC_DINH)
+        n = int(float(thongso.doc_mot(ten, mac_dinh, thumuc) or mac_dinh))
+    except (TypeError, ValueError, OverflowError):
+        return int(mac_dinh)
+    return n if n > 0 else int(mac_dinh)
+
+
+def muc_chan(thumuc: Path | None = None) -> int:
+    """QĐ717: mức chặn phần gửi AI của lõi (mặc định 50.000)."""
+    return _doc_so(TEN_MUC_CHAN, MUC_CHAN_MAC_DINH, thumuc)
+
+
+def muc_canh_bao(thumuc: Path | None = None) -> int:
+    """QĐ695: mức cảnh báo lõi (mặc định 8.000)."""
+    return _doc_so(TEN_MUC, MUC_MAC_DINH, thumuc)
+
+
+def nhac_muc(thumuc: Path | None = None) -> str | None:
+    """QĐ717 – Q26 (cột A TẠM): dòng nhắc ở Thông số khi mức báo > mức không nhận; không chặn lưu. Bình thường → None."""
+    canh, chan = muc_canh_bao(thumuc), muc_chan(thumuc)
+    return _chu717("Q26").format(canh=_so(canh), chan=_so(chan)) if canh > chan else None
 
 
 # ---------------- Tệp quy tắc trong `bonao/` (PD28) ----------------

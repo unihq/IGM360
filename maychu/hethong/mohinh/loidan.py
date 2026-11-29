@@ -8,7 +8,7 @@ Thứ tự lớp theo `Quytac_Chung_AI.md` mục "Cách dùng" (tài liệu thi�
   (5) ngày giờ đi RIÊNG ở đầu tin (`dong`), không nằm trong phần cố định (Phần 8 điểm 2).
 Phần cố định (`codinh`) = (1) + (2) + (4), giữ nguyên từng byte giữa các lượt khi nguồn không đổi (bộ nhớ đệm, QĐ617).
 
-Lớp (1), (4) ở 0.11.0 P3 là CHỖ CẮM: hàm nạp trả chữ rỗng; phần sau (PD25, PD32) thay hàm nạp, không đổi `ghep`.
+Lớp (1) từ P8: `nap_quytac` (lõi – PD25) + `nap_kynang` (danh sách kỹ năng – PD32). Lớp (4) còn là CHỖ CẮM (rỗng).
 Chưa có bộ quy tắc chung → `mac_dinh = True` (màn 27 hiện QĐ641 (06) "AI đang theo phần cố định").
 Lớp (2) từ P4 (PD13): `nap_hoso` đọc hồ sơ theo mã A18 – đầu tệp gọi / xưng / lúc đặt luôn gửi đủ, phần tự do qua
 `hoso.phan_gui` (mức 4.000), vượt thì thêm 01 dòng báo số ký tự chưa gửi (Bổ sung QĐ614 (2), (3)).
@@ -52,8 +52,22 @@ def _so(n: int) -> str:
 
 # ---- Chỗ cắm các lớp (phần sau thay hàm nạp; mặc định rỗng, không tự đặt nội dung)
 def nap_quytac(loai_viec: str | None, thumuc: Path | None = None) -> str:
-    """Lớp (1): bộ quy tắc chung (PD25) + danh sách kỹ năng (PD32). P3: chưa có → rỗng."""
-    return ""
+    """Lớp (1) phần lõi: bộ quy tắc chung đang dùng, đúng phần cắt gửi AI (PD25 `quytac.cat_phan_gui` – dòng tiêu đề +
+    Phần 1–8). Chưa có tệp lõi → rỗng (`mac_dinh`)."""
+    from maychu.hethong.mohinh import quytac
+    chu = quytac.doc_loi(thumuc)
+    return quytac.cat_phan_gui(chu) if chu else ""
+
+
+def nap_kynang(loai_viec: str | None, thumuc: Path | None = None) -> str:
+    """Lớp (1) phần sau lõi: danh sách kỹ năng 01 dòng / kỹ năng (PD32, Bổ sung QĐ616 – bắt buộc với cách D); giữ từng
+    byte khi G13 không đổi. Lỗi đọc G13 không làm hỏng lượt AI (danh sách là phụ)."""
+    try:
+        from maychu.hethong.mohinh import kynang
+        return kynang.danh_sach_loidan(thumuc)
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa đọc được danh sách kỹ năng cho lời dặn", exc_info=True)
+        return ""
 
 
 def nap_hoso(nguoi_id: str | None, thumuc: Path | None = None) -> str:
@@ -105,7 +119,8 @@ def ghep(loai_viec: str | None, nguoi_id: str | None = None, thumuc: Path | None
     """{codinh, dong, mac_dinh}: `codinh` = lớp (1) + (2) + (4) theo đúng thứ tự, nối bằng 01 dòng trống;
     `dong` = lớp (5); `mac_dinh` = chưa có bộ quy tắc chung (AI theo phần cố định)."""
     quytac = nap_quytac(loai_viec, thumuc) or ""
-    lop = [quytac, nap_hoso(nguoi_id, thumuc) or "", nap_rieng(loai_viec, thumuc) or ""]
+    lop1 = "\n\n".join(x for x in (quytac, nap_kynang(loai_viec, thumuc) or "") if x)   # (1) = lõi + danh sách kỹ năng
+    lop = [lop1, nap_hoso(nguoi_id, thumuc) or "", nap_rieng(loai_viec, thumuc) or ""]
     return {"codinh": "\n\n".join(x for x in lop if x), "dong": dong_ngay_gio(thumuc), "mac_dinh": not quytac}
 
 

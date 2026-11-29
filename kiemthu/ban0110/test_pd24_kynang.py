@@ -132,7 +132,7 @@ class KiemPD24(unittest.TestCase):
         self.assertIn("Khi nào dùng chỉ 01 phần", chu(b))
         # danh sách rỗng: vẫn 02 nhóm + dòng "Chưa có"
         self.assertEqual(re.findall(r'<div class="kn-nhom">([^<]*)</div>', v["danh_sach_rong"]), ["Quy tắc", "Kỹ năng"])
-        self.assertIn("00 tệp", chu(v["danh_sach_rong"]))
+        self.assertIn("quy tắc 0 tệp", chu(v["danh_sach_rong"]))   # N2 (QA lượt A P7): số 0 ghi "0", không "00"
 
     def test_pd24_trang_chi_tiet(self):   # Kynang_04
         h = self.ve["04_chitiet"]

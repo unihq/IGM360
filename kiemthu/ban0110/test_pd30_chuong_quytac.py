@@ -4,6 +4,7 @@ bản (khóa `quytac_chung_vuot:{bản}`); chữ QĐ641 (07), (08) cột A ghim 
 """
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from kiemthu.ban0110.khung_p7 import NenP7, tep_loi
 from maychu.dulieu import ketnoi
@@ -54,19 +55,20 @@ class KiemPD30(NenP7):
         self.assertEqual(self.mo(), [("quytac_chung_vuot:2", 8000, n2)])
         self.assertEqual([x["chu"] for x in self.chuong()],
                          [f"Bộ quy tắc chung dài {n2:,}".replace(",", ".") + " ký tự, vượt mức 8.000 đã đặt."])   # QĐ641 (08)
-        # đổi mức (thông số P01 ngoài DANHMUC – TAM P02 đã chốt; chưa có đường đổi riêng nên bài ghi thẳng 01 dòng
-        # thông số có ngày áp dụng) → cùng dòng chuông, chỉ cập nhật số
-        from maychu.dulieu import maso, muigio
-        cn = ketnoi.mo("Dulieu_Chinh", self.dl)
-        try:
-            cn.execute("INSERT INTO thongso (id, ten, giatri, kieu, hieuluc_tu, nguoi_dat, tao_luc) VALUES (?, ?, '8050', 'so',"
-                       " '2000-01-01', 'hethong', ?)", (maso.tao(), quytac.TEN_MUC, muigio.gio_luu()))
-        finally:
-            cn.close()
+        # đổi mức ở Cài đặt › Thông số (QĐ695 "đổi được"; đường sửa chung `thongso.dat`, thêm 01 phiên bản có ngày áp
+        # dụng – áp từ ngày mai, bài đặt "hôm nay" = ngày mai) → cùng dòng chuông, chỉ cập nhật số; A10 theo mức mới
+        from datetime import date, timedelta
+        from maychu.hethong.mohinh import kynang
+        mai = (date.fromisoformat(thongso._hom_nay()) + timedelta(days=1)).isoformat()
+        self.assertEqual(thongso.dat(quytac.TEN_MUC, "8050", mai, nguoi=self.ng, thumuc=self.dl), {"ok": True})
+        self.assertEqual(quytac.muc_canh_bao(self.dl), 8000)                       # chưa tới ngày áp dụng
+        self.enterContext(mock.patch.object(thongso, "_hom_nay", return_value=mai))
         self.assertEqual(quytac.muc_canh_bao(self.dl), 8050)
-        self.assertEqual(thongso.doc_mot(quytac.TEN_MUC, None, self.dl), "8050")
+        self.assertEqual(kynang.danh_sach(self.dl)["muc_canhbao"], 8050)
+        self.assertIn("loi", thongso.dat(quytac.TEN_MUC, "-1", "2099-01-01", nguoi=self.ng, thumuc=self.dl))   # số âm từ chối
         thongbao.quet_quytac(self.dl)
         self.assertEqual(self.mo(), [("quytac_chung_vuot:2", 8050, n2)])
+        self.assertTrue(self.chuong()[0]["chu"].endswith("vượt mức 8.050 đã đặt."))   # chuông (08) theo mức mới
         # tải bản mới vẫn vượt → đóng tin bản cũ, mở 01 tin bản mới
         self.tai(_dai(8200))
         n3 = quytac.do_dai_gui(_dai(8200))

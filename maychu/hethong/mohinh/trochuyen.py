@@ -14,6 +14,7 @@ hỏi; luồng lượt bóc chữ (`docchu`, bản chữ đặt cạnh tệp g�
 """
 import hashlib
 import json
+import logging
 import os
 import re
 import tempfile
@@ -23,7 +24,9 @@ from urllib.parse import unquote
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, timchu
-from maychu.hethong.mohinh import congai, docchu, loidan, luot
+from maychu.hethong.mohinh import congai, docchu, kynang, loidan, luot
+
+log = logging.getLogger("igm360.trochuyen")
 
 GIU_CHU = 24_000
 # Bổ sung QĐ598 lần 2 (phương án B, CDA phiếu 17 mục 11.5): nhãn vai TRUNG TÍNH, không đại từ – cách xưng chỉ do dòng
@@ -251,6 +254,10 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     try:
         if ds_tep:   # PD16: thư mục lượt tạo ở đây (trước khi lượt chạy); PD17: tệp chờ chuyển vào
             _chuyen_tep(ds_tep, loidan.tao_thumuc(loidan.thumuc_luot(lt.id, thumuc)))
+        try:   # PD31 (QĐ616 D): chép kỹ năng `dung` vào `<thư mục lượt>/_kynang/` – lỗi chép không làm hỏng lượt
+            kynang.chep_vao_luot(loidan.thumuc_luot(lt.id, thumuc), thumuc)
+        except Exception:  # noqa: BLE001
+            log.warning("Chưa chép được kỹ năng vào thư mục lượt", exc_info=True)
         cn.execute("BEGIN IMMEDIATE")   # Y40b L1: tạo cuộc (nếu mới) + tin hỏi + chỉ mục: 01 giao dịch
         if moi:
             bay = _bay_gio()
@@ -343,7 +350,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
         try:
             tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc)) if ds_tep else None   # PD18–PD20
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
-                            ma_luot=lt.id, tep=tep_goi, mohinh_id=mohinh_id)   # CDA (1): không viecnen_id; PD10, PD11
+                            ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"),   # PD34: chọn kỹ năng theo câu hỏi mới
+                            mohinh_id=mohinh_id)   # CDA (1): không viecnen_id; PD10, PD11
         except congai.DaDung:   # nền TC46: ghi phần chữ đã có
             cn = ketnoi.mo("Bot", thumuc)
             try:
