@@ -14,10 +14,10 @@ from unittest import mock
 import httpx
 
 from maychu.dulieu import ketnoi, maso
+from maychu.hethong.kekhoa import kho
 from maychu.hethong.mohinh import congai, kynang, loidan, trochuyen
 from kiemthu.ngay06 import test_congai as t06   # nhập cả mô-đun: bộ tìm bài không chạy lại bài của ngay06
 
-KHOA_BIMAT = "sk-gia-bimat-1234"   # khóa giả do `t06.NenCongAI.them_khoa` cất vào kho
 CODINH = ("# BỘ QUY TẮC THỬ\n\n## Phần 1. Chung\n\nLuật 1 của bộ thử.\n\n## Phần 2. Không bịa\n\nChưa xác minh thì nói rõ.\n\n"
           "Kỹ năng có sẵn – mỗi dòng 01 kỹ năng: mã (tên): mô tả.\n- ma-thu (Kỹ năng thử): mô tả ngắn.\n\n"
           "Hồ sơ người dùng: gọi người dùng là anh; trợ lý xưng em.")
@@ -219,6 +219,8 @@ class KiemPD8bQA(NenPD8b):
         401 / 500."""
         self.khoa()
         self.khoa("khoa_openai_01", 2)
+        bimat = kho.doc(kho.tim("khoa_anthropic_01"))   # khóa giả `t06.NenCongAI.them_khoa` đã cất – đọc từ kho, không viết lại
+        self.assertTrue(bimat)
         congai.goi("Câu", loai_viec="dexuat", client=self.client())
         self.assertEqual(len(self.gui), 1)                                           # nguồn đầu được → 01 yêu cầu
         for ma_http in (401, 500):
@@ -232,9 +234,9 @@ class KiemPD8bQA(NenPD8b):
                 kq = congai.goi("Câu", loai_viec="dexuat",
                                 client=self.client(lambda r, m=ma_http: httpx.Response(m, json={"error": "loi gia"})))
                 self.assertIn("loi", kq)
-                self.assertNotIn(KHOA_BIMAT, json.dumps(kq, ensure_ascii=False))
+                self.assertNotIn(bimat, json.dumps(kq, ensure_ascii=False))
         for dong in self.f04_khoa():
-            self.assertNotIn(KHOA_BIMAT, dong)
+            self.assertNotIn(bimat, dong)
 
 
 if __name__ == "__main__":
