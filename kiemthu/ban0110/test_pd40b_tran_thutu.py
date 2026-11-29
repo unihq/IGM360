@@ -144,6 +144,37 @@ class KiemE3ThuTuLuu(NenPD40b):
         self.assertEqual(goi, ["phuluc", "quytac_chung"])
         self.assertNotEqual(self.p_loi.read_bytes(), self.bam_cu)
 
+    def test_e3b_tai_lai_khong_sinh_phu_luc_trung(self):
+        """E3b (CDA 15.11 cách (a), CPO E3b-QD): dừng sau 01 phụ lục → tải lại lõi + tách lại cùng mục → duyệt: số phụ lục đang
+        dùng = số mục tách, 0 mã "-2" cùng thân; phụ lục đã lưu dùng lại đúng mã, không tạo bản mới."""
+        that, goi = kynang.tai_len, []
+
+        def gia(du_lieu, *a, **k):
+            goi.append(1)
+            if len(goi) == 2:
+                return {"loi": [{"dong": "Thân", "ma_loi": "gia_loi", "chu": "lỗi giả", "cach_sua": "x"}]}
+            return that(du_lieu, *a, **k)
+
+        with mock.patch.object(kynang, "tai_len", side_effect=gia):
+            r = kynang.duyet_de_xuat(self.tao_tach([3, 4]), self.ng, self.dl)
+        self.assertEqual(len(r["da_luu"]), 1)
+        ma_cu = r["da_luu"][0]["ma"]
+        self.assertEqual(self.p_loi.read_bytes(), self.bam_cu)
+        ma_dx = self.tao_tach([3, 4])                                                 # tải lại tệp lõi cũ, tách lại cùng mục
+        dx = quytac.doc_de_xuat(ma_dx, self.dl)
+        pl = [x for x in dx["tep"] if x["kieu"] == "phuluc"]
+        self.assertIn(ma_cu, [x["ma"] for x in pl])                                   # dùng lại đúng mã đã lưu
+        r = kynang.duyet_de_xuat(ma_dx, self.ng, self.dl)
+        self.assertNotIn("loi", r, r)
+        dung = [t for t in quytac.ds_tep(self.dl) if t["kieu"] == "phuluc" and not t["ngung"]]
+        self.assertEqual(len(dung), 2, [t["ma"] for t in dung])                       # = số mục tách
+        self.assertFalse([t["ma"] for t in dung if t["ma"].endswith("-2")])
+        than = [quytac.doc_dau_tep(quytac.chuan_chu(t["duong"].read_bytes()))["than"] for t in dung]
+        self.assertEqual(len(set(than)), 2)                                           # 0 phụ lục trùng thân
+        cu = next(x for x in r["tep"] if x["ma"] == ma_cu)
+        self.assertEqual(cu["ban"], r["tep"][0]["ban"] if r["tep"][0]["ma"] == ma_cu else cu["ban"])
+        self.assertEqual(len(quytac.cac_ban(next(t for t in dung if t["ma"] == ma_cu)["khoa"], self.dl)), 1)   # không tạo bản mới
+
     def test_e3_api_tra_da_luu(self):
         """A45 422 mang `da_luu` khi dừng giữa chừng."""
         ma_dx = self.tao_tach([3, 4])
@@ -163,8 +194,8 @@ class KiemE3ThuTuLuu(NenPD40b):
 
 
 PL05_DAU = "Đã tải lên {so} phụ lục trước khi dừng:"   # CDO CHU-E3-KQ cột A (mục 1j) – TẠM (QĐ648)
-PL05 = ("{ds}. Bộ quy tắc chung giữ bản đang dùng, chưa tách mục nào – AI không thiếu quy tắc. Sửa lỗi trên rồi tải tệp lên lại;"
-        " phụ lục đã tải không tạo bản mới.")
+PL05 = ("{ds}. Bộ quy tắc chung giữ bản đang dùng, chưa tách mục nào – AI không thiếu quy tắc. Sửa lỗi trên rồi tải tệp lên lại"
+        " – máy dùng lại phụ lục đã tải, không tạo thêm phụ lục trùng.")
 
 
 @unittest.skipUnless(CO_NODE, "máy không có node")

@@ -2439,9 +2439,9 @@ const CHU_SUA = {
 // TẠM – chưa có ở QĐ645 (P12-CHU, chờ CDO / CPO – QĐ648): ô Trước / Sau trống (bản vẽ Kynang_20_SuaGiup_4 "(không có)"); nhãn ẩn cho
 // trình đọc màn hình (PD40 "đã thêm" / "đã bỏ"); đơn vị số ký tự của mục tách (bản vẽ Kynang_20_SuaGiup_8).
 const CHU_SUA_TAM = {khong_co: '(không có)', them: 'đã thêm ', bo: 'đã bỏ ', ky_tu: '{n} ký tự',
-  // PL05 cột A (CDO CHU-E3-KQ, Danhsach_Chu_Tam_0110 mục 1j) – TẠM, chờ anh (QĐ648): A45 dừng giữa chừng (CDA E3)
+  // PL05 cột A (CDO CHU-E3-KQ + E3b-QD vế cuối, Danhsach_Chu_Tam_0110 mục 1j) – TẠM, chờ anh (QĐ648): A45 dừng giữa chừng (CDA E3)
   pl05_dau: 'Đã tải lên {so} phụ lục trước khi dừng:',
-  pl05: '{ds}. Bộ quy tắc chung giữ bản đang dùng, chưa tách mục nào – AI không thiếu quy tắc. Sửa lỗi trên rồi tải tệp lên lại; phụ lục đã tải không tạo bản mới.',
+  pl05: '{ds}. Bộ quy tắc chung giữ bản đang dùng, chưa tách mục nào – AI không thiếu quy tắc. Sửa lỗi trên rồi tải tệp lên lại – máy dùng lại phụ lục đã tải, không tạo thêm phụ lục trùng.',
   pl05_muc: '{ten} – bản {n}'};
 const KN = {ds: null, ct: null, ma: null, loi: null, bao: null,   // ds: A10 · ct: A11 của mã đang mở · loi: dòng lỗi A13 (422) · bao: tin (17) / (18)
   // P12: tep = tệp vừa tải (gửi lại khi bấm sửa – máy chủ không giữ tệp sai khuôn) · tudong: số dòng máy tự sửa · tach: mục tách ra phụ lục ·

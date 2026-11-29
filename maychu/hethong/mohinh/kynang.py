@@ -927,7 +927,7 @@ def tao_de_xuat(du_lieu, nguoi_id: str, kieu: str | None = None, ma: str | None 
             so = sorted({int(x) for x in tach})
             if not so or any(x not in cho for x in so):   # chỉ mục máy đã đưa ra cho Chủ chọn (CDA 15.7 (2); không Phần 1, 2, 6)
                 raise ValueError("mục không tách được")
-            tep = quytac.tach_phuluc(r["chu"], so, ma_co, ma_chuan)
+            tep = quytac.tach_phuluc(r["chu"], so, ma_co, ma_chuan, _pl_dang(thumuc))   # E3b: dùng lại phụ lục cùng thân
         except (TypeError, ValueError):
             return tu_choi
         for x in tep:
@@ -948,6 +948,18 @@ def tao_de_xuat(du_lieu, nguoi_id: str, kieu: str | None = None, ma: str | None 
         x["bam_dang"] = _bam_dang(x["kieu"], x["ma"], thumuc) if x["kieu"] in quytac.KIEU and x["ma"] else None
     ma_dx = quytac.luu_de_xuat(tep, nguoi_id, da_sua, thumuc, bay)
     return quytac.xem_truoc(quytac.doc_de_xuat(ma_dx, thumuc, bay), ma_co, ma_chuan, chan)
+
+
+def _pl_dang(thumuc) -> list:
+    """E3b: [(mã, chữ tệp)] phụ lục ĐANG DÙNG (không `.ngung/`) – để `quytac.tach_phuluc` dùng lại phụ lục cùng thân."""
+    ra = []
+    for t in quytac.ds_tep(thumuc):
+        if t["kieu"] == "phuluc" and not t["ngung"]:
+            try:
+                ra.append((t["ma"], quytac.chuan_chu(t["duong"].read_bytes())))
+            except (OSError, ValueError):
+                continue
+    return ra
 
 
 def _vuot_sau_sua(tep: list, chan: int) -> list:

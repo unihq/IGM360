@@ -943,10 +943,13 @@ def muc_tach(chu: str) -> list[dict]:
             if so not in TACH_KHONG]
 
 
-def tach_phuluc(chu: str, so: list, ma_da_dung: dict | None = None, ma_chuan: dict | None = None) -> list[dict]:
+def tach_phuluc(chu: str, so: list, ma_da_dung: dict | None = None, ma_chuan: dict | None = None, pl_co=()) -> list[dict]:
     """Tách các mục Chủ chọn ra phụ lục, CHUYỂN NGUYÊN CHỮ (QĐ645 (15)): lõi bỏ đúng các dòng của mục; mỗi mục → 01 tệp phụ lục
     (`kieu: phuluc`, mã sinh từ tên mục, tên = tên mục bỏ "Phần N."; `mota`, `khinao` để AI viết lại / Chủ viết). Mục không có
-    trong danh sách được tách (Phần 1, 2, 6, ngoài phần gửi AI) → ValueError. Trả [{kieu, ma, goc, moi}] – lõi đứng đầu."""
+    trong danh sách được tách (Phần 1, 2, 6, ngoài phần gửi AI) → ValueError. Trả [{kieu, ma, goc, moi}] – lõi đứng đầu.
+    E3b (CDA SOAT-E2E3-KQ, phiếu 18 mục 15.11 cách (a)): `pl_co` = [(mã, chữ tệp)] phụ lục ĐANG DÙNG – mục có thân trùng từng
+    ký tự với thân 01 phụ lục đang dùng → dùng lại đúng phụ lục đó (mã, khối đầu, `goc` = `moi` = chữ tệp đang dùng → lưu ra
+    "không tạo bản mới" QĐ641 (17)); không sinh mã "-2" trùng chữ (AI không nhận 02 lần cùng quy tắc)."""
     dong, c = _khoi(chu)
     if c is None or not so:
         raise ValueError("không có mục để tách")
@@ -955,15 +958,23 @@ def tach_phuluc(chu: str, so: list, ma_da_dung: dict | None = None, ma_chuan: di
     if any(s not in phan for s in so):
         raise ValueError("mục không tách được")
     bo, pl, them = set(), [], []
+    co = {}
+    for m, x in pl_co or ():
+        co.setdefault(doc_dau_tep(x)["than"], (m, x))
     for s in sorted(set(so)):
         a, b = phan[s]
         bo.update(range(a, b))
         ten = re.sub(r"^Phần \d+\.?\s*", "", than[a][3:].strip()) or than[a][3:].strip()
+        than_muc = "\n".join(than[a:b]).rstrip("\n") + "\n"
+        cu = co.get(doc_dau_tep("\n".join(["---", "kieu: phuluc", "---", ""]) + than_muc)["than"])
+        if cu is not None and cu[0] not in them:   # E3b: phụ lục đang dùng cùng thân → dùng lại, giữ nguyên tệp
+            them.append(cu[0])
+            pl.append({"kieu": "phuluc", "ma": cu[0], "goc": cu[1], "moi": cu[1]})
+            continue
         ma = ma_chua_dung(_slug(ten) or f"phan-{s}", "phuluc", ma_da_dung, ma_chuan, them)
         them.append(ma)
         pl.append({"kieu": "phuluc", "ma": ma, "goc": None,
-                   "moi": "\n".join(["---", "kieu: phuluc", f"ma: {ma}", f"ten: {ten}", "---", ""])
-                   + "\n".join(than[a:b]).rstrip("\n") + "\n"})
+                   "moi": "\n".join(["---", "kieu: phuluc", f"ma: {ma}", f"ten: {ten}", "---", ""]) + than_muc})
     ma_loi = (doc_dau_tep(chu)["truong"].get("ma") or ("",))[0]
     loi = "\n".join(dong[:c + 1] + [x for i, x in enumerate(than) if i not in bo])
     return [{"kieu": "quytac_chung", "ma": ma_loi, "goc": chu, "moi": loi}] + pl
