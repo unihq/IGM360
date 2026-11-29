@@ -1,4 +1,4 @@
-// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
+// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M15 (dòng nhắc Q26 màn Thông số) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
 // cách chèn học từ CDO sc_chatdai.mjs / sau.js (mauChat, dongMau). Mã chạy ở trang không dùng dấu gạch ngược.
 // Chọn bài: biến BAI = "M01,M02,M03" (mặc định cả 03); KHO = "1920,1440,1280,1024,390".
 const BAI = (process.env.BAI || 'M01,M02,M03').split(',');
@@ -285,6 +285,31 @@ const DO_M14 = `(async () => { ${CONG_CU}
     so_vach_trai: vach.length, vach: vach.slice(0, 5), so_tuong_phan: tuong.length, tuong_phan: tuong.slice(0, 5),
     so_hang: p.querySelectorAll('.kn-hang').length, so_dong_loi: p.querySelectorAll('.kn-dong-loi').length, co_ct: !!p.querySelector('.kn-than')}; })()`;
 
+// M15 (0.11.0 L-P8-2, QĐ717 Q26): màn Cài đặt › Thông số nhóm AI – dòng nhắc Q26 (chữ 12 + icon triangle-alert) dưới 02 dòng mức
+// bộ quy tắc chung. Chữ SỐ MẪU (khuôn CHU_QUYTAC_TAM Q26, 60.000 > 50.000) đặt vào D.thongso.nhac_quytac rồi vẽ lại bằng veThongSo() –
+// không phụ thuộc thông số máy thử. Đo: dòng nhắc hiện, nằm ngay dưới dòng "mức không nhận", trọn trong #ds-thongso; icon hiện;
+// 0 cặp nút / chữ đè dòng nhắc > 1 px; 0 chữ bị cắt; 0 cuộn ngang; 0 vạch màu mép trái (QĐ575); tương phản chữ ≥ 4,5:1.
+const Q26_MAU = 'Mức báo (60.000 ký tự) đang lớn hơn mức không nhận (50.000 ký tự) nên sẽ không có cảnh báo trước khi tệp bị chặn. Nên đặt mức báo nhỏ hơn.';
+const DAT_Q26 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  const b = document.querySelector('#cd-menu [data-tab="thongso"][data-nhom="AI"]'); if (b) { b.click(); await ngu(1500); }
+  if (D.thongso) { D.thongso = Object.assign({}, D.thongso, {nhac_quytac: '${Q26_MAU}'}); veThongSo(); } await ngu(300); })()`;
+const DO_M15 = `(() => { ${CONG_CU}
+  const ds = document.getElementById('ds-thongso'), n = ds && ds.querySelector('.q26-nhac');
+  if (!vis(n)) return {loi_man: 'chưa hiện .q26-nhac'};
+  const k = ds.getBoundingClientRect(), r = n.getBoundingClientRect(), ic = n.querySelector('svg.lucide-triangle-alert');
+  const chan = ds.querySelector('[data-sua="quytac_chung_muc_chan"]'), dongChan = chan ? chan.closest('.ts') : null, rc = dongChan ? dongChan.getBoundingClientRect() : null;
+  const bam = [...document.querySelectorAll('#p09 button, #p09 a, #p09 input')].filter(vis);
+  const de = bam.filter(e => { const x = e.getBoundingClientRect(); const w = Math.min(x.right, r.right) - Math.max(x.left, r.left), h = Math.min(x.bottom, r.bottom) - Math.max(x['top'], r['top']); return w > 1 && h > 1; }).map(ten);
+  const mau = c => { const m = c.match(/[0-9.]+/g) || [0, 0, 0, 0]; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const sang = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const nen = e => { for (let x = e; x; x = x.parentElement) { const c = mau(getComputedStyle(x).backgroundColor); if (c[3] >= 0.99) return c; } return [255, 255, 255, 1]; };
+  const s = n.querySelector('span'), l1 = sang(mau(getComputedStyle(s).color)), l2 = sang(nen(s));
+  const st = getComputedStyle(n);
+  return {hop: R(n), khoi: R(ds), dong_chan: rc ? R(dongChan) : null, ngay_duoi_dong_chan: !!rc && dongChan.nextElementSibling === n && r['top'] >= rc.bottom - 0.5,
+    tron_khoi: r.left >= k.left - 0.5 && r.right <= k.right + 0.5, icon: !!ic && vis(ic), co_chu: s.textContent.replace(/\\u00a0/g, ' ').trim() === '${Q26_MAU}',
+    so_de: de.length, de: de.slice(0, 5), chu_cat: s.scrollWidth > s.clientWidth + 1, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1,
+    vach_trai: parseFloat(st.borderLeftWidth) >= 2, tuong_phan: Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 100) / 100,
+    co_chu_px: st.fontSize}; })()`;
 const NOI = (...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -304,6 +329,7 @@ for (const kho of KHO) {
   if (BAI.includes('M11') && !kho[2]) CA.push({ten: 'M11_thanh', kho, chedo: CHEDO, cho: 2200, truoc: MO('03'), cho_sau: 400, do: DO_M11, anh: kho[0] === 1440});
   if (BAI.includes('M12') && !kho[2]) for (const n of ['thongbao', 'chung']) CA.push({ten: 'M12_' + n, kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 600, do: DO_M12(n), anh: kho[0] === 1440});
   if (BAI.includes('M14')) for (const tt of ['ds', 'ct', 'loi']) CA.push({ten: 'M14_' + tt, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('27'), DAT_KN(tt)), cho_sau: 500, do: DO_M14, anh: kho[0] === 1440 || kho[2]});
+  if (BAI.includes('M15')) CA.push({ten: 'M15_q26', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), DAT_Q26), cho_sau: 500, do: DO_M15, anh: kho[0] === 1440 || kho[2]});   // L-P8-2
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
   if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});
 }

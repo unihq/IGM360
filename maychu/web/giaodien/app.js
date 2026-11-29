@@ -293,9 +293,22 @@ const lucTb = iso => { if (!iso) return ''; const h = homNay(), q = new Date(Dat
   return d === h ? gio(iso) : d === q ? 'Hôm qua ' + gio(iso) : d.slice(8, 10) + '/' + d.slice(5, 7); };
 const icoTb = x => (ICON[x.icon] || ICON['circle-alert']).replace(/width="\d+"/, 'width="16"').replace(/height="\d+"/, 'height="16"')
   .replace(/color:[^;"]*/, 'color:' + MAU_TB[x.muc][1]);
-const dongTb = x => '<button class="tha-muc tb-dong' + (x.moi ? ' moi' : '') + '" data-di="' + esc(x.di) + '"' + (x.cuon ? ' data-cuon="' + esc(x.cuon) + '"' : '') + '><span class="tl-cham" aria-hidden="true"></span><span class="ico-tron nho '
+const thanTb = x => '<span class="tl-cham" aria-hidden="true"></span><span class="ico-tron nho '
   + MAU_TB[x.muc][0] + '">' + icoTb(x) + '</span><span class="f1 trai"><span class="b6 t13 khoi">' + cum(x.chu) + '</span>' + (dong2Tb(x) ? '<span class="t13 khoi">' + esc(dong2Tb(x)) + '</span>' : '') + '<span class="t12 phu">'
-  + esc(lucTb(x.luc)) + ' · ' + esc(x.noi) + '</span></span></button>';
+  + (x.noi ? esc(lucTb(x.luc)) + ' · ' + esc(x.noi) : esc(lucTb(x.luc))) + '</span></span>';
+// QĐ718 (F05-15): tin không có màn đích (lượt việc nền bị chặn công cụ lạ) là dòng chỉ đọc – không phải nút, 0 nút mở;
+// tin của 01 cuộc mang mã cuộc (`data-cuoc`, máy chủ đã lọc quyền) hoặc cờ cuộc đã xóa (`data-cuocxoa`)
+const dongTb = x => !x.di ? '<div class="tha-muc tb-dong tb718-chidoc' + (x.moi ? ' moi' : '') + '">' + thanTb(x) + '</div>'
+  : '<button class="tha-muc tb-dong' + (x.moi ? ' moi' : '') + '" data-di="' + esc(x.di) + '"' + (x.cuon ? ' data-cuon="' + esc(x.cuon) + '"' : '')
+  + (x.cuoc ? ' data-cuoc="' + esc(x.cuoc) + '"' : '') + (x.cuoc_xoa ? ' data-cuocxoa' : '') + '>' + thanTb(x) + '</button>';
+// QĐ718 (CDA L-P8-1-CDA): bấm tin chuông của 01 cuộc → hỏi cuộc trước (không đụng lượt đang chạy của cuộc đang mở), có thì
+// sang màn 08 mở đúng cuộc; cuộc đã xóa / không còn → hộp báo thông tin, giữ màn đang xem, không lỗi trang
+const CHU_718 = {cuocMat: 'Không có cuộc trò chuyện này.'};   // TẠM (QĐ648): dùng lại câu 404 có sẵn của đường mở cuộc, chờ CDO
+async function moCuocTb(ma) {
+  try { if (!ma) throw Object.assign(new Error(CHU_718.cuocMat), {status: 404}); await api('/trochuyen/' + encodeURIComponent(ma)); }
+  catch (e) { if (e.status === 404) bao(CHU_718.cuocMat, 'thongtin'); else if (e.status) bao(cau(e.message), 'loi'); return; }
+  S.trang = '08'; await napTroChuyen(); await moHt(ma);
+}
 // QĐ662 dòng 2 tin đổi tên miền / múi giờ: "cũ → mới"; tên múi theo QĐ652 (tên nước tiếng Việt do trình duyệt dịch từ mã nước)
 const nuocVi = cc => { try { return cc ? new Intl.DisplayNames(['vi'], {type: 'region'}).of(cc) : ''; } catch (e) { return ''; } };
 const tenMuiTb = (tz, qg) => tz === 'Asia/Ho_Chi_Minh' ? CHU_MG.vn : (nuocVi((qg || {})[tz]) ? nuocVi(qg[tz]) + ' – ' : '') + thanhPho(tz) + ' (' + lechMui(tz) + ')';
@@ -393,13 +406,19 @@ function veThongSo() {
           : t.khong_sua ? '<span class="t12 phu nw khoa-ts">' + ICON.khoats + esc(t.khong_sua) + '</span>'
           : '<button class="btn-chu" data-sua="' + t.ten + '">' + ICON.pencil + 'Sửa</button>') + '</div></div>'; };
   const sau = tat => tat.filter(giaiDoanSau).map(t => '<div class="dong t12 phu">' + ICON.khoats + '<span>' + cum(t.khong_sua + ': ' + t.nhan + '. ' + (t.khi_trong || '').replace(/^GĐ 1: /, 'GĐ 1 ')) + '</span></div>').join('');
+  // L-P8-2 (QĐ717 – Q26): mức báo > mức không nhận → dòng nhắc chữ 12 + icon triangle-alert ngay dưới 02 dòng mức (sau dòng
+  // đứng sau trong 02 dòng đang hiện); chữ nguyên văn máy chủ trả (`nhac_quytac`), không nút, không chặn lưu
+  const cuoiQ26 = ds => d.nhac_quytac ? ds.map(t => t.ten).filter(k => Q26_SAU.includes(k)).pop() : null;
+  const veDs = ds => { const c = cuoiQ26(ds); return ds.map(t => dong(t) + (t.ten === c ? veQ26(d.nhac_quytac) : '')).join(''); };
   if (S.nhom === 'gom') {   // QĐ583: trang gom "Thông số chưa đặt" – đủ mục chưa đặt của mọi nhóm, tên nhóm làm tiêu đề
     const co = NHOM_CD.map(ten => [ten, (nhom[ten] || []).filter(t => !giaiDoanSau(t) && !hienGt(t))]).filter(x => x[1].length);   // thứ tự như menu
-    $('#ds-thongso').innerHTML = co.map(([ten, ds]) => '<div class="cd-nhom">' + esc(ten) + '</div>' + ds.map(dong).join('')).join('');
+    $('#ds-thongso').innerHTML = co.map(([ten, ds]) => '<div class="cd-nhom">' + esc(ten) + '</div>' + veDs(ds)).join('');
   } else { const tat = nhom[S.nhom] || [];
-    $('#ds-thongso').innerHTML = tat.filter(t => !giaiDoanSau(t)).map(dong).join('') + sau(tat); }
+    $('#ds-thongso').innerHTML = veDs(tat.filter(t => !giaiDoanSau(t))) + sau(tat); }
   veMenuCd();
 }
+const Q26_SAU = ['quytac_chung_muc_canhbao', 'quytac_chung_muc_chan'];   // Q22, Q23: 02 dòng mức bộ quy tắc chung
+const veQ26 = chu => '<div class="q26-nhac t12" role="status">' + icoMau(ICON['triangle-alert'], 'var(--xem)', 14) + '<span>' + cum(chu) + '</span></div>';
 // QĐ278 (Z21 dòng 1–3): công tắc "Sao lưu Google Drive" gạt ngay (không qua hộp "Sửa"), chữ đúng bảng chữ màn 09.
 const CHU_Z21 = {tat: 'Tắt', bat: 'Bật', tu: n => 'Từ ' + n, macDinh: ' · Mặc định', get banDoi() { return (typeof xh === 'function' ? xh : String)(' · {Gọi} đổi'); },
   chuaNoi: 'Drive chưa nối: bản sao chỉ nằm trên máy chủ.',
@@ -445,9 +464,10 @@ async function luuSua() {
   if (!m) { bao((typeof xh === 'function' ? xh : String)('{Gọi} gõ ngày áp dụng theo dạng ngày/tháng/năm, ví dụ 22/11/2026.'), 'thongtin'); return; }
   const tu = m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
   try {
-    await api('/thongso/' + D.suaK, {giatri, hieuluc_tu: tu, ghichu: $('#h-sua input[placeholder^="Vì sao"]').value.trim()});
+    const kq = await api('/thongso/' + D.suaK, {giatri, hieuluc_tu: tu, ghichu: $('#h-sua input[placeholder^="Vì sao"]').value.trim()});
     dongHop(); bao((t.giatri ? 'Đã lưu. Giá trị mới chạy từ ' : 'Đã đặt. Chạy từ ') + ngay(tu) + (t.giatri ? ', giá trị cũ giữ trong lịch sử.' : '.'), 'xong');
     await napThongSo();
+    if (kq && kq.nhac_quytac && D.thongso && !D.thongso.nhac_quytac) { D.thongso.nhac_quytac = kq.nhac_quytac; veThongSo(); }   // L-P8-2: Q26 theo đầu ra lưu
   } catch (e) { if (e.o === 'tu') { $('#sua-loi span').textContent = cau(e.message); $('#sua-loi').hidden = false; } else bao(cau(e.message), 'loi'); }
 }
 
@@ -773,6 +793,7 @@ ICON['archive-x'] = ICON['archive-x'] || svgLucide('archive-x', ['<rect width="2
   'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8', 'm9.5 17 5-5', 'm9.5 12 5 5']);
 ICON.lock = ICON.lock || svgLucide('lock', ['<rect width="18" height="11" x="3" y="11" rx="2" ry="2" />', 'M7 11V7a5 5 0 0 1 10 0v4']);
 ICON['cloud-alert'] = ICON['cloud-alert'] || svgLucide('cloud-alert', ['M12 12v4', 'M12 20h.01', 'M17 18h.5a1 1 0 0 0 0-9h-1.79A7 7 0 1 0 7 17.708']);
+ICON['triangle-alert'] = ICON['triangle-alert'] || svgLucide('triangle-alert', ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01']);   // Lucide 0.468.0 (ISC): dòng nhắc Q26 màn Thông số (L-P8-2)
 // <CA> Y46 (QĐ263, QĐ264, QĐ271, QĐ306, QĐ307; bản vẽ Z20): khối "Công cụ AI" ở màn Cập nhật. Chữ anh duyệt nguyên văn
 // ở bảng màn 09 (Bangdulieu_Manhinh_GD1, Z20 dòng 1–13, 15b, 20), viết ở 01 chỗ này. Số bản, giờ lấy từ máy chủ.
 const CA = {tieu: 'Công cụ AI', gat: 'Tự nâng mỗi ngày',
@@ -2010,7 +2031,7 @@ const CHU_TBL = {dem: (n, k) => hai(n) + ' loại' + (k ? ' · ' + hai(k) + ' đ
     banmoi: 'Có bản mới', capnhat_xong: 'Cập nhật xong', cli_nang: 'Nâng công cụ AI', tenmien_doi: 'Đổi tên miền riêng', muigio_doi: 'Đổi múi giờ',
     hoso_vuot: 'Hồ sơ vượt mức',   // hoso_vuot: QĐ700 (F05-8)
     quytac_chung_thieu: 'Thiếu quy tắc chung', quytac_chung_vuot: 'Quy tắc vượt mức',   // PD30: TẠM – chưa có ở QĐ (tên loại chuông (07), (08)), chờ CDO
-    congcu_la: 'Chặn công cụ lạ'}};   // PD35: TẠM – F05-12 cột A CDO, chờ anh (QĐ648)
+    congcu_la: 'Chặn công cụ lạ'}};   // PD35: F05-12 cột A – QĐ718 (anh "Duyệt cột A")
 async function napThongBaoCd() { D.tbl = await api('/thongbao/loai'); D.tbTamTat = !!D.tbl.tamtat; veThongBaoCd(); }   // nút Mở lại / Tạm tắt dùng trạng thái mới nhất
 function veThongBaoCd() {
   const g = $('#ngan-thongbao'); if (!g || !D.tbl) return; const C = CHU_TBL, ds = D.tbl.ds;
@@ -2379,6 +2400,7 @@ document.addEventListener('click', async ev => {
   else if ('bat2lop' in d) await gui2Lop(false);
   else if ('dochet' in d) { try { await api('/thongbao/dochet', {}); } catch (e) { bao(cau(e.message), 'loi'); } await demSo(); return; }
   else if (d.di && D.anToan && d.di !== 'capnhat') { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
+  else if (d.di === '08' && ('cuoc' in d || 'cuocxoa' in d)) { dongTha(); await moCuocTb(d.cuoc); }   // QĐ718: tin chuông mở đúng 01 cuộc
   else if (d.di) { dongTha(); if (d.di === 'taikhoan' || d.di === 'ketkhoa' || d.di === 'capnhat' || d.di === 'chung') { S.trang = '09'; S.tab = d.di; napTab(); } else { S.trang = d.di; if (d.di === '09') napTab(); if (d.di === '13') napMoHinh(); if (d.di === '27') napKynang(); }   // T01-0110: tin chuông hoso_vuot mở màn 27
     if (d.cuon) setTimeout(() => { const e = document.getElementById(d.cuon); if (e) e.scrollIntoView({block: 'start'}); }, 0); }
   else if ('noilai' in d) { try { await api('/demso'); S.k = 'binhthuong'; bao('Đã nối lại máy chủ.', 'xong'); } catch (e) { /* vẫn mất */ } }

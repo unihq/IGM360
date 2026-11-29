@@ -123,7 +123,7 @@ class KiemPD35(NenPD35):
         self.assertEqual([x[1:] for x in g], [("loi", "congcu_la:Bash")])
         self.assertEqual(self.f04_chan(), [("congai", "chan_congcu", "bichan", "congcu_la:Bash", f"Bash@{g[0][0]}")])
         self.assertEqual([(x["chu"], x["muc"], x["icon"], x["di"]) for x in self.chuong()],
-                         [("Đã dừng 01 lượt AI: AI gọi công cụ Bash ngoài danh sách được cấp.", "do", "ban", "10")])
+                         [("Đã dừng 01 lượt AI: AI gọi công cụ Bash ngoài danh sách được cấp.", "do", "ban", "08")])   # QĐ718 F05-15: lượt trong cuộc → màn 08 (trước: TẠM "10")
         self.assertEqual(self.d03(), [(f"congcu_la:Bash:{g[0][0]}:", "moi", None, "hoithoai", "HT01")])
         # (b) không người nghe: lỗi lượt, không lấy chữ trả lời, 0 nguồn kế; nguồn chuông việc nền
         self.lenh.clear()

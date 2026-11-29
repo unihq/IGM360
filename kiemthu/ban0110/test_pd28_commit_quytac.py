@@ -42,7 +42,7 @@ class KiemPD28(NenP7):
         b = self.dl / "bonao"
         kq = self.tai(tep_loi())
         self.assertEqual((kq["kieu"], kq["ma"], kq["ban"]), ("quytac_chung", "QT-THU-01", 1))
-        self.assertEqual(kq["chu"], "Đã tải lên Bộ quy tắc thử – bản 1. AI dùng từ lượt sau.")   # QĐ641 (18)
+        self.assertEqual(kq["chu"], "Đã tải lên Bộ quy tắc chung – bản 1. AI dùng từ lượt sau.")   # QĐ641 (18); N1: tên hiện = tên loại (như knTen)
         self.assertEqual((b / "Quytac_Chung_AI.md").read_text(encoding="utf-8"), tep_loi())
         self.assertEqual(self.so_commit(), 1)
         self.assertTrue(self.git("log", "-1", "--format=%s").startswith("quytac:"))
@@ -50,7 +50,7 @@ class KiemPD28(NenP7):
         # tải trùng → 0 commit mới, chữ QĐ641 (17)
         kq = self.tai(tep_loi())
         self.assertEqual((kq.get("khong_doi"), kq["ban"], self.so_commit()), (True, 1, 1))
-        self.assertEqual(kq["chu"], "Bộ quy tắc thử: nội dung giống bản 1 đang dùng, không tạo bản mới.")
+        self.assertEqual(kq["chu"], "Bộ quy tắc chung: nội dung giống bản 1 đang dùng, không tạo bản mới.")   # N1
         # bản 2, rồi Trả về bản 1 = commit mới (không xóa lịch sử)
         self.assertEqual(self.tai(tep_loi().replace("Luật 3", "Luật 3 sửa"))["ban"], 2)
         from maychu.hethong.mohinh import kynang
@@ -72,7 +72,9 @@ class KiemPD28(NenP7):
         self.can_git()
         from maychu.hethong.mohinh import kynang
         b = self.dl / "bonao" / "Quytac_Chung_AI"
-        self.tai(tep_phuluc())
+        kq = self.tai(tep_phuluc())
+        # N1 (QA lượt A P7/P8, CDO L-P7-1-KL): câu (18) phụ lục ghi "Phụ lục: {chủ đề}" (QĐ640 (22)) như knTen giao diện
+        self.assertEqual(kq["chu"], "Đã tải lên Phụ lục: Phụ lục thử – bản 1. AI dùng từ lượt sau.")
         self.assertTrue((b / "PL-THU-01.md").is_file())
         so = self.so_commit()
         self.assertEqual(kynang.ngung("PL-THU-01", self.ng, self.dl), {"trangthai": "ngung"})

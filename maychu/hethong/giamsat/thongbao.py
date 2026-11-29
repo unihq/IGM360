@@ -53,10 +53,11 @@ LOAI = {
     # Icon TẠM – chưa có ở QĐ (dùng `scroll-text` = icon dòng bộ quy tắc chung đã duyệt QĐ643)
     "quytac_chung_thieu": ("xem", "scroll-text", "27", None, "Kỹ năng, quy tắc"),
     "quytac_chung_vuot": ("xem", "scroll-text", "27", None, "Kỹ năng, quy tắc"),
-    # 0.11.0 P9 PD35 (QĐ700 câu tin; QĐ708): TẠM – F05-13 A mức `do` (luôn báo), F05-14 A icon `ban`, F05-15 A màn đích 10
-    # Giám sát AI (cột A CDO, chờ anh – QĐ648); tên loại F05-12 A ở `app.js` CHU_TBL.ten. Khóa `congcu_la:<tên>:<mã G04>:`
-    # (CDA HOI-PD35-KQ cách C – `bao_su_kien`)
-    "congcu_la": ("do", "ban", "10", None, "Giám sát AI"),
+    # 0.11.0 P9 PD35 (QĐ700 câu tin; QĐ708). QĐ718 (anh "Duyệt cột A"): F05-13 mức `do` "Cần xử lý ngay" (luôn báo, không
+    # tắt được), F05-14 icon `ban`, F05-15 màn đích theo nguồn (`_dich_congcu_la`): lượt trong cuộc → màn 08 mở đúng cuộc;
+    # lượt việc nền → tin chỉ đọc, 0 nút mở (0.13.0 có màn 10 thì chuyển). Tên loại F05-12 ở `app.js` CHU_TBL.ten.
+    # Khóa `congcu_la:<tên>:<mã G04>:` (CDA HOI-PD35-KQ cách C – `bao_su_kien`)
+    "congcu_la": ("do", "ban", "08", None, "Trò chuyện AI"),
 }
 # QĐ641 cột A (anh "Duyệt cột A"): (07) chưa có bộ quy tắc chung, (08) vượt mức – {n}, {mức} hiện số chấm ngăn nghìn
 CHU_QUYTAC = {
@@ -459,8 +460,43 @@ def quet(thumuc: Path | None = None) -> dict:
 # ---------------- Đọc ----------------
 def loc_quyen(nguoi_id: str | None, ds: list[dict]) -> list[dict]:
     """01 hàm lọc quyền duy nhất của chuông (dùng cho cả số và danh sách). GĐ 1 chỉ có Chủ: trả hết (QĐ141).
-    Khi làm phân quyền: áp PTD-04 lối 03 tại đây (`bang_nguon` → nhóm Dữ liệu mật, `congty_id`, `shop_id` → F08)."""
-    return ds
+    Khi làm phân quyền: áp PTD-04 lối 03 tại đây (`bang_nguon` → nhóm Dữ liệu mật, `congty_id`, `shop_id` → F08).
+    QĐ718 (CDA L-P8-1-CDA): dòng nguồn 'hoithoai' của cuộc người khác (`cuoc_chu` – chủ cuộc H07 do `danh_sach` đọc sẵn)
+    → bỏ nguồn (không lộ mã cuộc, không nút mở); tin vẫn hiện. `nguoi_id` None (lịch, hệ thống) → trả hết."""
+    def la(d):
+        return d.get("bang_nguon") == "hoithoai" and d.get("cuoc_chu") not in (None, nguoi_id)
+    if nguoi_id is None or not any(la(d) for d in ds):
+        return ds
+    return [{**d, "bang_nguon": None, "dong_nguon_id": None, "cuoc_chu": None} if la(d) else d for d in ds]
+
+
+def _cuoc(ids: list[str], thumuc) -> dict:
+    """QĐ718: chủ + trạng thái cuộc (H07 `hoithoai`) cho tin `congcu_la` nguồn hội thoại – đọc lúc vẽ chuông, 0 cột mới.
+    Đọc lỗi thì coi như không còn cuộc (bấm báo nhẹ, không lộ mã) – không làm hỏng cả chuông."""
+    if not ids:
+        return {}
+    try:
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            return {i: (ng, tt) for i, ng, tt in cn.execute(
+                f"SELECT id, nguoidung_id, trangthai FROM hoithoai WHERE id IN ({','.join('?' * len(ids))})", ids)}
+        finally:
+            cn.close()
+    except Exception:  # noqa: BLE001
+        log.warning("Không đọc được cuộc trò chuyện cho tin chuông", exc_info=True)
+        return {}
+
+
+def _dich_congcu_la(d: dict) -> tuple[str | None, str | None, dict]:
+    """QĐ718 cột A F05-15: (màn đích, nơi mở, khóa thêm). Nguồn 'hoithoai' còn cuộc → màn 08 + `cuoc` (mã cuộc);
+    cuộc đã xóa (`daxoa`) hoặc không còn dòng H07 → màn 08 + `cuoc_xoa` (giao diện báo nhẹ, không mã); nguồn khác (việc
+    nền, đã bỏ nguồn ở `loc_quyen`) → chỉ đọc (None, None)."""
+    if d.get("bang_nguon") != "hoithoai":
+        return None, None, {}
+    _, _, _, _, noi = LOAI["congcu_la"]
+    if not d.get("cuoc_co") or d.get("cuoc_tt") == "daxoa" or not d.get("dong_nguon_id"):
+        return "08", noi, {"cuoc_xoa": True}
+    return "08", noi, {"cuoc": d["dong_nguon_id"]}
 
 
 def _nb(s: str) -> str:
@@ -641,6 +677,13 @@ def danh_sach(nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
             f"SELECT {', '.join(cot)} FROM canhbao WHERE loai = 'sukien' AND trangthai IN {CON_MO}")]
     finally:
         cn.close()
+    # QĐ718: chủ, trạng thái cuộc của tin công cụ lạ đọc TRƯỚC `loc_quyen` để mã cuộc chỉ ra danh sách qua lọc quyền
+    cuoc = _cuoc([d["dong_nguon_id"] for d in dong if (d["khoa_chongtrung"] or "").startswith("congcu_la:")
+                  and d["bang_nguon"] == "hoithoai" and d["dong_nguon_id"]], thumuc)
+    for d in dong:
+        if d["bang_nguon"] == "hoithoai" and d["dong_nguon_id"] in cuoc:
+            d["cuoc_chu"], d["cuoc_tt"] = cuoc[d["dong_nguon_id"]]
+            d["cuoc_co"] = True
     dong = loc_quyen(nguoi_id, dong)
     ten_khoa = _ten_khoa(thumuc) if any((d["khoa_chongtrung"] or "").startswith("khoa_") for d in dong) else {}
     gio_sl = _gio_saoluu([d["dong_nguon_id"] for d in dong if d["khoa_chongtrung"] == "saoluu_loi" and d["dong_nguon_id"]], thumuc)
@@ -658,6 +701,9 @@ def danh_sach(nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
                 _DA_GHI_HONG.add(khoa)
                 log.warning("Bỏ qua tin chuông sai định dạng khóa: %s", khoa, exc_info=True)
             continue
+        if loai == "congcu_la":   # QĐ718 F05-15: màn đích theo nguồn
+            di, noi, them = _dich_congcu_la(d)
+            d2 = {**d2, **them}
         ds.append({"id": d["id"], "loai": loai, "muc": muc, "icon": icon, "di": di, "cuon": cuon, "noi": noi,
                    "chu": chu, **d2, "luc": d["tao_luc"], "moi": _moi(d, moc, moc_ma), "tat": loai in tat and muc != "do"})
     ds.sort(key=lambda x: x["luc"] or "", reverse=True)

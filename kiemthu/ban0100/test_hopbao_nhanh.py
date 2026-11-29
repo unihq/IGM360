@@ -46,7 +46,7 @@ class KiemHopBao(unittest.TestCase):
         thieu = [a.strip()[:70] for a in ds if not re.search(r",\s*'(loi|xong|thongtin)'\s*$", a.strip())]
         self.assertEqual(thieu, [])
         dem = {k: sum(1 for a in ds if a.strip().endswith(f"'{k}'")) for k in ("loi", "xong", "thongtin")}
-        self.assertEqual(dem["thongtin"], 10)   # danh sách gửi DM vẽ icon (HOPBAO-TAM)
+        self.assertEqual(dem["thongtin"], 11)   # danh sách gửi DM vẽ icon (HOPBAO-TAM); +01 QĐ718 (CDA L-P8-1-CDA (3)): moCuocTb – cuộc đã xóa báo nhẹ
 
     def test_hinh_theo_quychuan(self):
         i = self.js.index("function bao(t, loai) {")

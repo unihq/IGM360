@@ -32,9 +32,10 @@ NGUON_TAI_LEN = "chuyen"
 # QĐ641 cột A (anh "Duyệt cột A") – bảng chữ Bangdulieu_Manhinh_GD2.md dòng 105; ghim từng ký tự
 CHU = {
     "khong_doi": "{ten}: nội dung giống bản {n} đang dùng, không tạo bản mới.",   # (17)
-    "tai_xong": "Đã tải lên {ten} – bản {n}. AI dùng từ lượt sau.",              # (18)
+    "tai_xong": "Đã tải lên {ten} – bản {n}. AI dùng từ lượt sau.",              # (18)  – {ten} = `ten_hien` (N1)
 }
 # TẠM – chưa có ở QĐ (P7): câu báo của đường gọi màn 27
+CHU_PHULUC = "Phụ lục: {chu_de}"   # QĐ640 (22) – trùng `CHU_KN['22']` của giao diện (N1)
 CHU_TAM = {
     "khong_co": "Không có kỹ năng, quy tắc này",
     "khong_co_ban": "Không có bản này",
@@ -236,10 +237,21 @@ def tai_len(du_lieu, nguoi_id: str, thumuc: Path | None = None) -> dict:
     if kieu == "quytac_chung":
         _quet_chuong(thumuc)
     mau = CHU["khong_doi"] if kq["khong_doi"] else CHU["tai_xong"]
-    ra = {"kieu": kieu, "ma": ma, "ban": kq["ban"], "chu": mau.format(ten=ten, n=kq["ban"])}
+    ra = {"kieu": kieu, "ma": ma, "ban": kq["ban"], "chu": mau.format(ten=ten_hien(kieu, ten, ma), n=kq["ban"])}
     if kq["khong_doi"]:
         ra["khong_doi"] = True
     return ra
+
+
+def ten_hien(kieu: str, ten: str | None, ma: str | None) -> str:
+    """N1 (QA lượt A P7 / P8, CDO L-P7-1-KL): tên hiện trong câu (17), (18) dùng CÙNG luật với `knTen` của giao diện –
+    phụ lục "Phụ lục: {chủ đề}" (QĐ640 (22)), lõi / bản nền quy tắc học tên loại (TẠM như `CHU_KN_TAM` giao diện), kỹ năng
+    tên tệp."""
+    if kieu == "phuluc":
+        return CHU_PHULUC.format(chu_de=ten or ma or "")
+    if kieu in ("quytac_chung", "quytac_hoc"):
+        return quytac.TEN_LOAI[kieu]
+    return ten or ma or ""
 
 
 def _tai_kynang(ma: str, ten: str, t: dict, nguoi_id: str, thumuc) -> dict:
@@ -388,8 +400,8 @@ PHEP_TINH_KN1 = ()
 # BM25 (Robertson – Spärck Jones; k1, b chuẩn) + trọng số trường kiểu BM25F đơn giản
 BM25_K1, BM25_B = 1.2, 0.75
 TRONG_SO = {"ten": 2.0, "bidanh": 2.0, "mota": 1.0, "khinao": 1.0}
-NGUONG_CHON = 4.0   # ước lượng, chưa đo trên bộ câu thật – đo ở thử thật (phiếu 18 mục 8.3 "Số đo độ đúng");
-# bộ câu mẫu của bài kiểm: câu khớp ≥ 9, câu không khớp ≤ 1,9 (đo bằng `cham_bm25` trên 03 kỹ năng mẫu, 29/11)
+NGUONG_CHON = 2.0   # L-P8-1 (CPO NGUONG-CHON 29/11): ước lượng trên bộ mẫu 03 kỹ năng, 15 câu – đo lại trên câu thật ở P10 / lượt B; khớp ngắn ≥ 2,33, không khớp ≤ 1,02 (+ luật cặp tiếng `_co_cap_tieng` cho câu dài)
+# đo bằng `cham_bm25` trên 03 kỹ năng mẫu của bài kiểm, 29/11; bản 4,0 cũ đo trên điểm bị cộng đôi 02 dạng chữ
 
 
 # ---------------- (D) PD31 chép kỹ năng vào thư mục lượt ----------------
@@ -498,11 +510,11 @@ def _tieng(chu: str) -> list[str]:
 
 
 def tu_khoa(chu: str) -> list[str]:
-    """Chỉ mục tiếng đơn + cặp tiếng liền nhau, mỗi dạng có dấu và không dấu (trùng thì giữ 01)."""
-    ra = []
-    for dang in {tuple(_tieng(chu)), tuple(_tieng(bo_dau(chu)))}:
-        ra += list(dang) + [f"{a} {b}" for a, b in zip(dang, dang[1:])]
-    return ra
+    """Chỉ mục tiếng đơn + cặp tiếng liền nhau trên 01 DẠNG ĐÃ BỎ DẤU (đ → d, `bo_dau`) – câu có dấu và câu không dấu cùng
+    nghĩa ra đúng cùng từ khóa, cùng điểm. L-P8-1 (QA lượt A P8): bản đầu giữ 02 dạng (có dấu + không dấu) nên câu có dấu
+    khớp cả 02, được cộng đôi ("dòng tiền" 6,75 – chọn; "dong tien" 2,82 – không chọn)."""
+    dang = _tieng(bo_dau(chu))
+    return dang + [f"{a} {b}" for a, b in zip(dang, dang[1:])]
 
 
 _KY = re.compile(r"\b(?:th[aá]ng\s*\d{1,2}(?:\s*/\s*\d{4})?|t\d{1,2}(?:/\d{4})?|qu[yý]\s*[1-4]|q[1-4]|n[aă]m\s*\d{4}"
@@ -573,6 +585,15 @@ def cham_bm25(cau: str, ds: list[dict]) -> list[tuple[float, dict]]:
     return ra
 
 
+def _co_cap_tieng(cau: str, d: dict) -> bool:
+    """Câu khớp ít nhất 01 cặp tiếng liền nhau (dạng bỏ dấu) với tên / bí danh / mô tả / khi nào dùng của kỹ năng. Bộ mẫu
+    29/11: 13 câu khớp đều ≥ 01 cặp, 10 câu không khớp (gồm 04 câu dài điểm tới 2,77) đều 0 cặp."""
+    hoi = {x for x in tu_khoa(cau) if " " in x}
+    if not hoi:
+        return False
+    return any(hoi & {x for x in tu_khoa(gt) if " " in x} for gt in _truong(d).values())
+
+
 def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
     """(A) PD34: tách tham số → chấm BM25 phần còn lại → kỹ năng điểm cao nhất ≥ `NGUONG_CHON` (không khớp → None).
     Trả {ma, phienban, ten, than, thamso, chen}: `chen` = khối chữ máy chủ chèn 01 lần vào câu gửi Codex / việc nền."""
@@ -584,6 +605,8 @@ def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
     if not diem or diem[0][0] < NGUONG_CHON:
         return None
     d = diem[0][1]
+    if not _co_cap_tieng(con, d):   # CDA NGUONG-CAU-DAI-KQ chốt (a) 29/11: câu dài lạ chỉ khớp tiếng rời ("đồng nghiệp" ~ "nghiệp vụ")
+        return None
     phan = [CHU_AI["chen_dau"].format(ma=d["ma"], ten=d["ten"] or d["ma"])]
     gt = [f"{TEN_THAMSO['ky']} = {', '.join(ts['ky'])}"] if ts["ky"] else []
     gt += [f"{TEN_THAMSO['so_sanh']} = có"] if ts["so_sanh"] else []

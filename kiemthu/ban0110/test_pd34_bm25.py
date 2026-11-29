@@ -35,8 +35,46 @@ class KiemPD34(NenP8):
     def test_pd34_chi_muc_va_bo_dau(self):
         self.assertEqual(kynang.bo_dau("Đơn hàng hoàn hủy"), "Don hang hoan huy")    # đ → d trước (BV #10)
         t = kynang.tu_khoa("Lợi nhuận shop")
-        for x in ("lợi", "nhuận", "lợi nhuận", "loi", "loi nhuan", "nhuận shop", "nhuan shop"):
-            self.assertIn(x, t)
+        # L-P8-1 (QA lượt A P8): chỉ mục 01 dạng ĐÃ BỎ DẤU – có dấu / không dấu ra đúng cùng từ khóa (bản đầu giữ 02 dạng → cộng đôi)
+        self.assertEqual(t, ["loi", "nhuan", "shop", "loi nhuan", "nhuan shop"])
+        self.assertEqual(kynang.tu_khoa("loi nhuan shop"), t)
+
+    def test_l_p8_1_co_dau_khong_dau_cung_diem(self):
+        """L-P8-1: cặp câu có dấu / không dấu của QA (kichban/thu_p8_bm25.py) chênh ≤ 1%; câu ngắn không dấu chọn được kỹ năng."""
+        self.nap_mau()
+        ds = kynang.ds_dung(self.dl)
+        cap = (("dòng tiền quý 3 giảm vì sao", "dong tien quy 3 giam vi sao"), ("dòng tiền", "dong tien"),
+               ("đơn hàng hoàn hủy viết quy trình", "don hang hoan huy viet quy trinh"), ("lợi nhuận", "loi nhuan"),
+               ("phân tích doanh thu", "phan tich doanh thu"))
+        for a, b in cap:
+            da = kynang.cham_bm25(kynang.tach_thamso(a, self.dl)[1], ds)
+            db = kynang.cham_bm25(kynang.tach_thamso(b, self.dl)[1], ds)
+            self.assertTrue(da and db, (a, b))
+            self.assertEqual(da[0][1]["ma"], db[0][1]["ma"], (a, b))
+            self.assertEqual(da[0][0], db[0][0], (a, b))                              # CDA K1: bằng nhau tuyệt đối
+        # CDA L-P8-1-CDA: cham_bm25(câu) == cham_bm25(bo_dau(câu)) ĐÚNG TUYỆT ĐỐI ở mọi câu mẫu (khớp + không khớp)
+        for cau in [x for x, _ in CAU] + list(KHONG_KHOP) + [a for a, _ in cap] + ["lỗi đăng nhập", "kho"]:
+            self.assertEqual(kynang.cham_bm25(cau, ds), kynang.cham_bm25(kynang.bo_dau(cau), ds), cau)
+        self.assertIsNone(kynang.chon_cho_codex("lỗi đăng nhập", self.dl))   # đồng âm "loi" (lợi / lỗi) không chọn nhầm
+        # CDA K2 + CPO NGUONG-CHON (02 phía ngưỡng): câu không khớp (ngắn + dài) → None
+        dai = ("giúp tôi viết một email chúc mừng sinh nhật đồng nghiệp thật vui và ý nghĩa nhé",
+               "kể một câu chuyện cười về con mèo và con chó", "lỗi đăng nhập tài khoản ngân hàng thì làm sao",
+               "thời tiết Hà Nội hôm nay thế nào, có mưa không, tôi có nên mang áo khoác khi ra ngoài buổi chiều")
+        for cau in ("chào bạn", "tỷ giá MYR tuần này", "giúp tôi một việc", "thời tiết hôm nay thế nào", "kho") + dai:
+            self.assertIsNone(kynang.chon_cho_codex(cau, self.dl), cau)
+        diem_khong = [x[0][0] for x in (kynang.cham_bm25(kynang.tach_thamso(c, self.dl)[1], ds)
+                                         for c in ("chào bạn", "tỷ giá MYR tuần này", "giúp tôi một việc", "kho")) if x]
+        self.assertLess(max(diem_khong), kynang.NGUONG_CHON)                    # phía dưới ngưỡng (câu ngắn không khớp)
+        diem_khop = [kynang.cham_bm25(kynang.tach_thamso(c, self.dl)[1], ds)[0][0] for c in ("dong tien", "loi nhuan", "don hang", "quang cao")]
+        self.assertGreaterEqual(min(diem_khop), kynang.NGUONG_CHON)             # phía trên ngưỡng (câu ngắn khớp)
+        # CDA NGUONG-CAU-DAI-KQ (a): điểm ≥ ngưỡng nhưng 0 cặp tiếng khớp → None (câu email 2,77)
+        email = dai[0]
+        de = kynang.cham_bm25(kynang.tach_thamso(email, self.dl)[1], ds)
+        self.assertGreaterEqual(de[0][0], kynang.NGUONG_CHON)
+        self.assertFalse(kynang._co_cap_tieng(kynang.tach_thamso(email, self.dl)[1], de[0][1]))
+        self.assertIsNone(kynang.chon_cho_codex(email, self.dl))
+        for cau in ("dong tien", "loi nhuan", "don hang", "quang cao"):
+            self.assertEqual((kynang.chon_cho_codex(cau, self.dl) or {}).get("ma") is not None, True, cau)
 
     def test_pd34_tach_thamso(self):
         """Hậu tố thành tham số: kỳ, so sánh, tên shop (bảng `shop` đang dùng, có / không dấu)."""

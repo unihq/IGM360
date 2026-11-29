@@ -43,6 +43,8 @@ LUOT = [
     ("M12", {"BAI": "M12", "KHO": "1440"}),
     ("M14", {"BAI": "M14", "KHO": "1440,1024,390"}),   # 0.11.0 P7: màn 27 Kỹ năng, quy tắc (Kynang_03, 04, 06)
     ("M14", {"BAI": "M14", "KHO": "1440,1024,390", "CHEDO": "toi"}),
+    ("M15", {"BAI": "M15", "KHO": "1440,390"}),   # 0.11.0 L-P8-2 (QA lượt A P8): dòng nhắc Q26 màn Thông số
+    ("M15", {"BAI": "M15", "KHO": "1440,390", "CHEDO": "toi"}),
 ]
 
 
@@ -186,6 +188,22 @@ def cham(bai, d):
                 kq.append(f"đáy khối {kh} ≠ đáy chân thanh trái {ct and ct['hop']}")
             if not (ct and ch and gan(ch["hop"][1], ct["hop"][1])):
                 kq.append(f"dải chân khối {ch and ch['hop']} ≠ hàng chân thanh trái {ct and ct['hop']}")
+    elif bai == "M15":   # 0.11.0 L-P8-2: dòng nhắc Q26 dưới 02 dòng mức bộ quy tắc chung (chữ 12 + icon, 0 vạch trái – QĐ575)
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        for k, nhan in (("ngay_duoi_dong_chan", "không nằm ngay dưới dòng mức không nhận"), ("tron_khoi", "vượt khối"),
+                        ("icon", "thiếu icon triangle-alert"), ("co_chu", "chữ khác Q26")):
+            if g.get(k) is not True:
+                kq.append(nhan)
+        if g.get("so_de"):
+            kq.append(f"đè {g['so_de']}: {(g.get('de') or [])[:2]}")
+        for k, nhan in (("chu_cat", "chữ bị cắt"), ("cuon_ngang", "trang cuộn ngang"), ("vach_trai", "vạch màu mép trái")):
+            if g.get(k):
+                kq.append(nhan)
+        if not (g.get("tuong_phan") or 0) >= 4.5:
+            kq.append(f"tương phản {g.get('tuong_phan')} dưới 4,5")
+        if g.get("co_chu_px") != "12px":
+            kq.append(f"cỡ chữ {g.get('co_chu_px')} khác 12px")
     return kq
 
 
