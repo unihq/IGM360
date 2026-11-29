@@ -43,12 +43,17 @@ class KiemChuQ27Q31(unittest.TestCase):
     def test_chu_q27_q31_cot_a(self):
         from maychu.hethong.mohinh import kynang
         self.assertEqual(kynang.CHU_AI, {
-            "ds_dau": "Kỹ năng có sẵn – mỗi dòng 01 kỹ năng: mã (tên): mô tả. Câu hỏi khớp 01 kỹ năng thì làm theo kỹ năng"
-                      " đó: câu gửi đã có thân kỹ năng thì làm theo thân đó; chưa có mà đọc được tệp thì đọc _kynang/<mã>.md"
-                      " trong thư mục làm việc. Chỉ dùng 01 kỹ năng khớp nhất; không khớp thì trả lời như thường.",
+            # Q27 mới + PL02: CDO CHU-T202 mục 1j cột A (CDA SOAT-Q27b ĐẠT nghĩa; T2-02 phụ lục tới AI) – thay Q27 mục 1h
+            "ds_dau": "Kỹ năng và phụ lục có sẵn – mỗi dòng 01 mục: mã (tên): mô tả; phụ lục có tên \"Phụ lục: …\"; dòng chỉ"
+                      " có mã vẫn mở được. Mỗi câu hỏi dùng tối đa 01 kỹ năng và 01 phụ lục, mỗi mục chỉ khi chắc chắn khớp;"
+                      " không chắc thì không dùng, trả lời như thường. Câu gửi đã có thân mục thì theo thân đó; chưa có mà"
+                      " đọc được tệp thì đọc _kynang/<mã>.md trong thư mục làm việc. Kỹ năng: làm theo các bước trong thân."
+                      " Phụ lục: phần thêm của bộ quy tắc chung, áp như quy tắc.",
             "chen_dau": "Kỹ năng máy chủ chọn cho câu hỏi này: {ma} ({ten}). Làm theo thân kỹ năng dưới đây.",
             "thamso": "Tham số lấy từ câu hỏi: {ds}.",
-            "than_dau": "Thân kỹ năng:"})
+            "than_dau": "Thân kỹ năng:",
+            "chen_dau_pl": "Phụ lục máy chủ chọn cho câu hỏi này: {ma} ({ten}). Áp như quy tắc chung.",
+            "than_dau_pl": "Nội dung phụ lục:"})
         self.assertEqual(kynang.TEN_THAMSO, {"ky": "kỳ", "so_sanh": "so sánh", "shop": "shop"})
 
 

@@ -34,15 +34,18 @@ BAN = "0.172.0"
 LAP = 20   # Q2, Q3: chạy lặp ≥ 20 lần (mốc giờ / luồng song song)
 # Chữ K23–K31 ghim nguyên văn cột A của CDO (Danhsach_Chu_Tam_0110 mục 1g, dòng 188–196) – TẠM P22-CHU (QĐ648)
 K23 = "igm360_doc_kynang"
-K24 = ("Đọc thân 01 kỹ năng của IGM360 theo mã trong danh sách Kỹ năng có sẵn. Chỉ gọi khi câu hỏi khớp 01 kỹ năng; truyền"
-       " ma = mã kỹ năng, chép đúng như trong danh sách. Đọc xong thì làm theo các bước trong thân – trừ khi người dùng nhờ"
-       " tạo hoặc nâng cấp kỹ năng: khi đó chỉ đọc để soạn bản mới. Mỗi lượt đọc tối đa 02 kỹ năng.")
+# K24, K26, K27, K30 phụ lục: CDO CHU-T202 mục 1j PL03 / PL04 (thay chữ P22-CHU cũ – T2-02 phụ lục tới AI; TẠM QĐ648)
+K24 = ("Đọc thân 01 kỹ năng hoặc 01 phụ lục của IGM360 theo mã trong danh sách Kỹ năng và phụ lục có sẵn. Chỉ gọi khi câu"
+       " hỏi chắc chắn khớp; truyền ma = mã, chép đúng như trong danh sách. Kỹ năng: đọc xong làm theo các bước trong thân –"
+       " trừ khi người dùng nhờ tạo hoặc nâng cấp kỹ năng: khi đó chỉ đọc để soạn bản mới. Phụ lục: áp như quy tắc chung. Mỗi"
+       " lượt đọc tối đa 01 kỹ năng và 01 phụ lục.")
 K25 = "Mã kỹ năng, chép đúng như trong danh sách Kỹ năng có sẵn"
-K26 = "Không có kỹ năng mã này. Chỉ dùng mã có trong danh sách Kỹ năng có sẵn."
-K27 = "Đã đạt giới hạn đọc kỹ năng của lượt này (02 kỹ năng, 05 lần gọi). Trả lời tiếp bằng nội dung đã có."
+K26 = "Không có mục mã này. Chỉ dùng mã có trong danh sách Kỹ năng và phụ lục có sẵn."
+K27 = "Đã đạt giới hạn đọc kỹ năng của lượt này (02 mục, 05 lần gọi). Trả lời tiếp bằng nội dung đã có."
 K28 = "Chưa đọc được kỹ năng này. Trả lời tiếp không theo kỹ năng và nói rõ với người dùng là kỹ năng chưa dùng được."
 K29 = "Kỹ năng này đã gửi ở lần gọi trước trong lượt, dùng lại nội dung đó."
 K30 = "Kỹ năng {ma} ({ten}). Thân kỹ năng:"
+K30_PL = "Phụ lục {ma} ({ten}). Nội dung phụ lục:"
 K31 = ("đọc kỹ năng {ten}", "đọc kỹ năng")
 KHAI = [{"type": "function", "name": K23, "description": K24,
          "inputSchema": {"type": "object", "properties": {"ma": {"type": "string", "maxLength": 64, "description": K25}},
@@ -225,7 +228,7 @@ class KiemPD120(NenP22):
         self.assertEqual(self.tra(g, 11), {"id": 11, "result": {
             "contentItems": [{"type": "inputText", "text": than_tra(0)}], "success": True}})
         self.assertEqual(self.f04_dung(), [(f"{M0}@1", None, None)])                # PD122
-        self.assertEqual(kq["kynang_dung"], [{"ma": M0, "phienban": 1}])
+        self.assertEqual(kq["kynang_dung"], [{"ma": M0, "phienban": 1, "kieu": "kynang", "goc": None}])   # E1: kèm loại
         self.assertIn(("buoc", {"ten": K31[0].format(ten=MAU[0][1])}), n.su_kien)     # PD123
         self.assertNotIn(kynang.CHU_AI["chen_dau"].split("{")[0], g["cau"])          # ca 8: 0 Q28
         self.assertNotIn(than(M0), g["cau"])
@@ -509,14 +512,20 @@ class KiemQA(NenP22):
         ds = [ma["phuluc"], ma["phuluc_ngung"], ma["quytac_chung"], "quytac-chung", "quytac-hoc"]
         self.luot("Câu hỏi", {"buoc": [goi(70 + i, m) for i, m in enumerate(ds)] + XONG})
         g = self.da_ghi()
-        self.assertEqual(self.tra(g, 70)["result"], {"contentItems": [{"type": "inputText", "text": K30.format(
+        self.assertEqual(self.tra(g, 70)["result"], {"contentItems": [{"type": "inputText", "text": K30_PL.format(
             ma="pl-thu-01", ten="Phụ lục: Phụ lục thử") + "\nNội dung phụ lục đang dùng.\n"}], "success": True})
         for i, m in enumerate(ds[1:], 1):
             r = self.tra(g, 70 + i)["result"]
             self.assertEqual(r, {"contentItems": [{"type": "inputText", "text": K26}], "success": False}, m)
         self.assertNotIn("bí mật", json.dumps(g["tra"], ensure_ascii=False))
         self.assertNotIn("Luật 1 của bộ thử", json.dumps(g["tra"], ensure_ascii=False))
-        self.assertEqual([x[0].split("@")[0] for x in self.f04_dung()], ["pl-thu-01"])   # chỉ phụ lục đang dùng
+        self.assertEqual(self.f04_dung(), [])   # E1 (CDA 15.8): lần dùng phụ lục KHÔNG ghi dưới kynang
+        cn = ketnoi.mo("Nhatky", self.dl)
+        try:
+            pl = [r[0] for r in cn.execute("SELECT thamso_tomtat FROM nhatky_thaotac WHERE congcu = 'quytac' AND lenhcon = 'dung'")]
+        finally:
+            cn.close()
+        self.assertEqual(pl, ["pl-thu-01@"])   # chỉ phụ lục đang dùng – quytac + stem gốc
 
     def test_q2_hai_luot_song_song(self):
         """Q2: 02 lượt song song, mỗi lượt 02 mã → không K27 lẫn giữa lượt; F04 đúng theo lượt (lặp 20 lần)."""
@@ -604,7 +613,7 @@ class KiemQA(NenP22):
         nguon = (GOC / "maychu/hethong/mohinh/kynang.py").read_text(encoding="utf-8")
         dong = nguon.splitlines()
         ten = {"CC_TEN": "K23", "CC_MOTA": "K24", "CC_MOTA_MA": "K25", "CC_KHONG_CO": "K26", "CC_GIOI_HAN": "K27",
-               "CC_LOI_DOC": "K28", "CC_DA_GUI": "K29", "CC_DAU_THAN": "K30", "CC_BUOC": "K31"}
+               "CC_LOI_DOC": "K28", "CC_DA_GUI": "K29", "CC_DAU_THAN": "K30", "CC_DAU_THAN_PL": "K30", "CC_BUOC": "K31"}
         thay = {}
         for nut in ast.parse(nguon).body:
             if isinstance(nut, ast.Assign) and isinstance(nut.targets[0], ast.Name) and nut.targets[0].id in ten:

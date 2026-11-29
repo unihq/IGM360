@@ -735,7 +735,7 @@ class _CongCuKn:
         self.kn, self.thumuc = kynang, thumuc
         self.khai = kynang.khai_congcu()
         self.lan = 0
-        self.da_tra: dict[str, int | None] = {}   # mã đã trả thân thành công (đã kiểm) → phienban, theo thứ tự
+        self.da_tra: dict[str, dict] = {}   # mã đã trả thân thành công (đã kiểm) → {phienban, kieu, goc}, theo thứ tự
 
     def xu_ly(self, p: dict) -> dict:
         """A1–A5: trả lời 01 lần gọi đã khớp luồng / lượt / tên (`_chay_as` đã kiểm)."""
@@ -753,7 +753,7 @@ class _CongCuKn:
             return _tra_cc(doc["chu"], False)        # K26 / K28
         if len(self.da_tra) >= CC_TOIDA_MA:
             return _tra_cc(kn.CC_GIOI_HAN, False)   # K27 – mã thứ 03 khác nhau
-        self.da_tra[doc["ma"]] = doc["phienban"]
+        self.da_tra[doc["ma"]] = {"phienban": doc["phienban"], "kieu": doc.get("kieu"), "goc": doc.get("goc")}   # E1
         return _tra_cc(doc["chu"], True)            # K30 + thân
 
     def lech(self, p: dict) -> None:
@@ -768,7 +768,7 @@ class _CongCuKn:
         """`item/completed` loại `dynamicToolCall` – lượt trò chuyện không cần (đếm theo lần trả thân thành công, K4)."""
 
     def da_dung(self) -> list[dict]:
-        return [{"ma": m, "phienban": b} for m, b in self.da_tra.items()]
+        return [{"ma": m, **b} for m, b in self.da_tra.items()]
 
 
 def _khop_cc(p, luong: str, luot_id: str, ten: str) -> bool:
@@ -1373,7 +1373,7 @@ def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None)
     try:
         kq = _goi_claude_chay(lenh, taikhoan, cau, mohinh, cli, ghi_tep)
         if kn:
-            kq["kynang_dung"] = [{"ma": kn["ma"], "phienban": kn["phienban"]}]   # PD33 cách A
+            kq["kynang_dung"] = _dung_a(kn)   # PD33 cách A; C1: 01 kỹ năng + 01 phụ lục, E1: kèm kieu / goc
         return kq
     finally:
         loidan.xoa_tep(tep)   # tệp sót (bị giữ trên Windows) để `loidan.don_tam_luot` dọn
@@ -1501,15 +1501,21 @@ def _ket_cuc_hoan(kq: dict | None, phien: str | None) -> dict | None:
             "ma_phien": ma}
 
 
+def _dung_a(kn: dict) -> list[dict]:
+    """PD33 cách A: mục đếm lần dùng của khối máy chủ chèn – `dung` (C1: 01 kỹ năng + 01 phụ lục, E1: kieu / goc); kết quả
+    chọn không có `dung` (bản cũ) → 01 kỹ năng như trước."""
+    return kn.get("dung") or [{"ma": kn["ma"], "phienban": kn.get("phienban")}]
+
+
 def _kynang_d(dong_ra: str) -> list[dict]:
-    """PD33 cách D: kỹ năng Claude đã `Read` có kết quả trong lượt này → [{ma, phienban}] (bản đang dùng lúc đếm)."""
+    """PD33 cách D: kỹ năng Claude đã `Read` có kết quả trong lượt này → [{ma, phienban, kieu, goc}] (bản đang dùng lúc
+    đếm). E1 (CDA 15.8): tra slug trong bảng tra chung (`kynang.gan_loai`) – phụ lục mang kieu "phuluc" + stem gốc."""
     from maychu.hethong.mohinh import kynang
     try:
         slug = kynang.doc_read_claude(dong_ra)
         if not slug:
             return []
-        ban = {d["ma"]: d["phienban"] for d in kynang.ds_dung()}
-        return [{"ma": s, "phienban": ban.get(s)} for s in slug]
+        return kynang.gan_loai(slug)
     except Exception:  # noqa: BLE001 - đếm là phụ, lượt AI vẫn trả lời
         return []
 
@@ -1532,7 +1538,7 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
     cau_goc = cau
     if kn:
         cau = cau + "\n\n" + kn["chen"]
-    dung_kn = [{"ma": kn["ma"], "phienban": kn["phienban"]}] if kn else []   # PD33 cách A
+    dung_kn = _dung_a(kn) if kn else []   # PD33 cách A; C1: 01 kỹ năng + 01 phụ lục, E1: kèm kieu / goc
     ld = _LOIDAN.get() if cli is None else None
     cau = loidan.cau_codex(ld, cau)   # PD11 (exec + app-server), PD12 (`cli`: không)
     env = dangnhap_goi._env("chatgpt", taikhoan)
@@ -1605,7 +1611,7 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
         cau = cau + "\n\n" + kn["chen"]   # PD34 (A): chèn 01 lần
     cau = loidan.cau_claude(ld, cau)
     he = (ld or {}).get("codinh") or None
-    dung_kn = [{"ma": kn["ma"], "phienban": kn["phienban"]}] if kn else []   # PD33 cách A
+    dung_kn = _dung_a(kn) if kn else []   # PD33 cách A; C1: 01 kỹ năng + 01 phụ lục, E1: kèm kieu / goc
     if d["ma"].startswith("khoa_anthropic"):
         than = {"model": m["ma"], "max_tokens": 4096, "messages": [{"role": "user", "content": cau}]}
         if he:

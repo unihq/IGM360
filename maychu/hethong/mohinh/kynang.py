@@ -101,14 +101,15 @@ def ma_dang_co(thumuc: Path | None = None) -> dict:
     return ra
 
 
-def dem_dung(thumuc: Path | None = None) -> dict:
-    """PD33 (CDA SOAT-PD-0110c-CDA, câu đã xác nhận): {ma: (lan_gannhat, so_lan)} từ F04 – nguồn duy nhất."""
+def dem_dung(thumuc: Path | None = None, congcu: str = "kynang") -> dict:
+    """PD33 (CDA SOAT-PD-0110c-CDA, câu đã xác nhận): {ma: (lan_gannhat, so_lan)} từ F04 – nguồn duy nhất.
+    E1 (CDA 15.8): `congcu` "kynang" → theo mã kỹ năng; "quytac" → phụ lục theo stem tệp."""
     cn = ketnoi.mo("Nhatky", thumuc)
     try:
         return {r[0]: (r[1], r[2]) for r in cn.execute(
             "SELECT substr(thamso_tomtat, 1, instr(thamso_tomtat, '@') - 1) AS ma, MAX(luc) AS lan_gannhat,"
-            " COUNT(*) AS so_lan FROM nhatky_thaotac WHERE congcu = 'kynang' AND lenhcon = 'dung'"
-            " AND instr(thamso_tomtat, '@') > 1 GROUP BY ma")}
+            " COUNT(*) AS so_lan FROM nhatky_thaotac WHERE congcu = ? AND lenhcon = 'dung'"
+            " AND instr(thamso_tomtat, '@') > 1 GROUP BY ma", (congcu,))}
     finally:
         cn.close()
 
@@ -138,13 +139,14 @@ def danh_sach(thumuc: Path | None = None) -> dict:
     """A10: {quytac: [...], kynang: [...], muc_canhbao}. Mỗi dòng {kieu, ma, ten, ban, luc, trangthai, so_lan_dung,
     lan_gannhat}; nhóm Quy tắc: lõi → phụ lục → bản nền quy tắc học; lõi có `so_kytu` = len(cat_phan_gui(lõi)) (G09).
     Số lần dùng / lần gần nhất từ F04 (PD33). Tên khóa khớp giao diện màn 27 (`app.js` veDsKynang)."""
-    dung = dem_dung(thumuc)
+    dung, dung_qt = dem_dung(thumuc), dem_dung(thumuc, "quytac")
     qt = []
     for t in quytac.ds_tep(thumuc):
         ds = quytac.cac_ban(t["khoa"], thumuc)
+        dq = dung_qt.get(t["ma"], (None, 0)) if t["kieu"] == "phuluc" else (None, 0)   # E1: phụ lục theo quytac + stem
         dong = {"kieu": t["kieu"], "ma": t["ma"], "ten": t["ten"], "ban": ds[-1]["ban"] if ds else None,
                 "luc": _gio(ds[-1]["luc"]) if ds else None, "trangthai": "ngung" if t["ngung"] else "dung",
-                "so_lan_dung": dung.get(t["ma"], (None, 0))[1], "lan_gannhat": dung.get(t["ma"], (None, 0))[0]}
+                "so_lan_dung": dq[1], "lan_gannhat": dq[0]}
         if t["kieu"] == "quytac_chung":
             dong["so_kytu"] = quytac.do_dai_gui(quytac.doc_loi(thumuc) or "")
         qt.append(dong)
@@ -170,7 +172,8 @@ def chi_tiet(ma: str, thumuc: Path | None = None) -> dict | None:
     if not tim:
         return None
     kieu, d = tim
-    lan, so = dem_dung(thumuc).get(ma, (None, 0))
+    dem = dem_dung(thumuc) if kieu == "kynang" else dem_dung(thumuc, "quytac") if kieu == "phuluc" else {}
+    lan, so = dem.get(ma, (None, 0))   # E1: phụ lục theo quytac + stem; lõi, quy tắc học không có lần dùng
     if kieu == "kynang":
         mota, khinao = quytac.tach_mota_khinao(d["mota_khinao"])
         ds = _cac_ban_kynang(ma, thumuc)
@@ -392,12 +395,18 @@ MOTA_DS_TOIDA = quytac.MOTA_TOIDA   # 150 – PD32 "slug + mô tả ≤ 150"
 # chép nguyên văn. Chữ cố định gửi AI (không hiện trên màn; không đại từ làm nhãn – G04); Q27 nằm ở phần cố định – giữ
 # từng byte giữa các lượt (PD32, QĐ560).
 CHU_AI = {
-    "ds_dau": "Kỹ năng có sẵn – mỗi dòng 01 kỹ năng: mã (tên): mô tả. Câu hỏi khớp 01 kỹ năng thì làm theo kỹ năng đó:"
-              " câu gửi đã có thân kỹ năng thì làm theo thân đó; chưa có mà đọc được tệp thì đọc _kynang/<mã>.md trong thư"
-              " mục làm việc. Chỉ dùng 01 kỹ năng khớp nhất; không khớp thì trả lời như thường.",   # Q27
+    # Q27 mới – CDO CHU-T202 mục 1j cột A (thay Q27 mục 1h; CDA SOAT-Q27b ĐẠT nghĩa) – TẠM, chờ anh (QĐ648)
+    "ds_dau": "Kỹ năng và phụ lục có sẵn – mỗi dòng 01 mục: mã (tên): mô tả; phụ lục có tên \"Phụ lục: …\"; dòng chỉ có"
+              " mã vẫn mở được. Mỗi câu hỏi dùng tối đa 01 kỹ năng và 01 phụ lục, mỗi mục chỉ khi chắc chắn khớp; không"
+              " chắc thì không dùng, trả lời như thường. Câu gửi đã có thân mục thì theo thân đó; chưa có mà đọc được tệp"
+              " thì đọc _kynang/<mã>.md trong thư mục làm việc. Kỹ năng: làm theo các bước trong thân. Phụ lục: phần thêm"
+              " của bộ quy tắc chung, áp như quy tắc.",   # Q27 (mục 1j)
     "chen_dau": "Kỹ năng máy chủ chọn cho câu hỏi này: {ma} ({ten}). Làm theo thân kỹ năng dưới đây.",   # Q28
     "thamso": "Tham số lấy từ câu hỏi: {ds}.",   # Q29
     "than_dau": "Thân kỹ năng:",   # Q30
+    # PL02 – CDO mục 1j cột A – TẠM (QĐ648): khối phụ lục máy chủ chèn (đứng SAU khối kỹ năng – CDA 15.9 C1)
+    "chen_dau_pl": "Phụ lục máy chủ chọn cho câu hỏi này: {ma} ({ten}). Áp như quy tắc chung.",
+    "than_dau_pl": "Nội dung phụ lục:",
 }
 # TẠM – Q31 cột A "kỳ · so sánh · shop": tên tham số trong dòng Q29
 TEN_THAMSO = {"ky": "kỳ", "so_sanh": "so sánh", "shop": "shop"}
@@ -522,15 +531,20 @@ def doc_read_claude(dong_ra: str) -> list[str]:
 
 def ghi_dung(ds: list, thumuc: Path | None = None) -> int:
     """01 dòng F04 / kỹ năng: `nhatky.ghi("kynang", "dung", "<ma>@<phienban>")`, `nguoi_id` trống (→ `nguoi_loai` NULL).
-    `ds` = [{ma, phienban}]; trùng mã trong 01 lượt chỉ ghi 01 dòng. Lỗi ghi không làm hỏng lượt AI. Trả số dòng ghi."""
+    `ds` = [{ma, phienban, kieu?, goc?}]; trùng mã trong 01 lượt chỉ ghi 01 dòng. Lỗi ghi không làm hỏng lượt AI. Trả số
+    dòng ghi. E1 (CDA 15.8): mục `kieu` "phuluc" ghi `nhatky.ghi("quytac", "dung", "<stem gốc>@")` – cùng `congcu` các
+    dòng F04 khác của phụ lục; màn 27 đếm phụ lục theo `quytac` + stem (không lẫn với kỹ năng trùng mã chuẩn hóa)."""
     da, so = set(), 0
     for x in ds or []:
-        ma = (x or {}).get("ma")
-        if not ma or ma in da or "@" in ma:
+        x = x or {}
+        pl = x.get("kieu") == "phuluc"
+        ma = x.get("goc") if pl else x.get("ma")
+        if not ma or (pl, ma) in da or "@" in ma:
             continue
-        da.add(ma)
+        da.add((pl, ma))
         try:
-            nhatky.ghi("kynang", "dung", f"{ma}@{x.get('phienban') or ''}", thumuc=thumuc)
+            nhatky.ghi("quytac" if pl else "kynang", "dung", f"{ma}@{'' if pl else (x.get('phienban') or '')}",
+                       thumuc=thumuc)
             so += 1
         except Exception:  # noqa: BLE001 - đếm là phụ
             log.warning("Chưa ghi được lần dùng kỹ năng", exc_info=True)
@@ -634,30 +648,58 @@ def _co_cap_tieng(cau: str, d: dict) -> bool:
     return any(hoi & {x for x in tu_khoa(gt) if " " in x} for gt in _truong(d).values())
 
 
+def _qua_nguong(diem: list, kieu: str, con: str) -> dict | None:
+    """Mục cao nhất của 01 loại trong danh sách điểm đã chấm 01 lần trên bảng chung; phải qua `NGUONG_CHON` + cặp tiếng."""
+    x = next((x for x in diem if x[1].get("kieu", "kynang") == kieu), None)
+    if x is None or x[0] < NGUONG_CHON or not _co_cap_tieng(con, x[1]):
+        return None
+    return x[1]
+
+
 def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
     """(A) PD34: tách tham số → chấm BM25 phần còn lại → kỹ năng điểm cao nhất ≥ `NGUONG_CHON` (không khớp → None).
-    Trả {ma, phienban, ten, than, thamso, chen}: `chen` = khối chữ máy chủ chèn 01 lần vào câu gửi Codex / việc nền.
-    T2-02 (PD37; QĐ617 "phụ lục chọn như kỹ năng", QĐ720 (2)): chấm trên bảng tra chung (phụ lục đang dùng + kỹ năng) –
-    01 mục khớp nhất, cùng luật chắc chắn (≥ `NGUONG_CHON` + cặp tiếng); phụ lục được chọn → tên "Phụ lục: {chủ đề}"."""
+    T2-02 (PD37; QĐ617, QĐ720 (2)) + CPO T2-02-HOI-TL cách B + CDA 15.9 C1: chấm BM25 01 lần trên bảng tra chung (giữ IDF
+    như lúc đo ngưỡng), lấy mục cao nhất của TỪNG loại – tối đa 01 kỹ năng + 01 phụ lục, mỗi mục tự qua `NGUONG_CHON` +
+    `_co_cap_tieng` (CDA NGUONG-CAU-DAI-KQ (a): câu dài lạ chỉ khớp tiếng rời). Khối phụ lục (PL02) đứng SAU khối kỹ năng;
+    dòng tham số Q29 chỉ đi với khối kỹ năng. Trả {ma, phienban, ten, than, thamso, chen, dung}: `ma`… của mục đầu
+    (kỹ năng nếu có, không thì phụ lục); `dung` = 01–02 mục {ma, phienban, kieu, goc} để đếm lần dùng (E1)."""
     ds = bang_tra(thumuc)
     if not ds or not (cau or "").strip():
         return None
     ts, con = tach_thamso(cau, thumuc)
     diem = cham_bm25(con, ds)
-    if not diem or diem[0][0] < NGUONG_CHON:
+    chon = [d for d in (_qua_nguong(diem, "kynang", con), _qua_nguong(diem, "phuluc", con)) if d is not None]
+    if not chon:
         return None
-    d = diem[0][1]
-    if not _co_cap_tieng(con, d):   # CDA NGUONG-CAU-DAI-KQ chốt (a) 29/11: câu dài lạ chỉ khớp tiếng rời ("đồng nghiệp" ~ "nghiệp vụ")
-        return None
-    phan = [CHU_AI["chen_dau"].format(ma=d["ma"], ten=_ten_ai(d))]
-    gt = [f"{TEN_THAMSO['ky']} = {', '.join(ts['ky'])}"] if ts["ky"] else []
-    gt += [f"{TEN_THAMSO['so_sanh']} = có"] if ts["so_sanh"] else []
-    gt += [f"{TEN_THAMSO['shop']} = {', '.join(ts['shop'])}"] if ts["shop"] else []
-    if gt:
-        phan.append(CHU_AI["thamso"].format(ds="; ".join(gt)))
-    phan += [CHU_AI["than_dau"], d["noidung"] or ""]
+    phan = []
+    for d in chon:
+        if phan:
+            phan.append("")
+        if d.get("kieu") == "phuluc":
+            phan += [CHU_AI["chen_dau_pl"].format(ma=d["ma"], ten=_ten_ai(d)), CHU_AI["than_dau_pl"], d["noidung"] or ""]
+            continue
+        phan.append(CHU_AI["chen_dau"].format(ma=d["ma"], ten=_ten_ai(d)))
+        gt = [f"{TEN_THAMSO['ky']} = {', '.join(ts['ky'])}"] if ts["ky"] else []
+        gt += [f"{TEN_THAMSO['so_sanh']} = có"] if ts["so_sanh"] else []
+        gt += [f"{TEN_THAMSO['shop']} = {', '.join(ts['shop'])}"] if ts["shop"] else []
+        if gt:
+            phan.append(CHU_AI["thamso"].format(ds="; ".join(gt)))
+        phan += [CHU_AI["than_dau"], d["noidung"] or ""]
+    d = chon[0]
     return {"ma": d["ma"], "phienban": d["phienban"], "ten": d["ten"], "than": d["noidung"] or "", "thamso": ts,
-            "chen": "\n".join(phan)}
+            "chen": "\n".join(phan), "dung": [muc_dung(x) for x in chon]}
+
+
+def muc_dung(d: dict) -> dict:
+    """01 mục `kynang_dung` (E1, CDA 15.8): {ma, phienban, kieu, goc} – `goc` = stem tệp phụ lục (None với kỹ năng)."""
+    return {"ma": d["ma"], "phienban": d.get("phienban"), "kieu": d.get("kieu") or "kynang", "goc": d.get("goc")}
+
+
+def gan_loai(slug: list, thumuc: Path | None = None) -> list[dict]:
+    """E1 cách D (CDA 15.8): slug Claude đã `Read` → [{ma, phienban, kieu, goc}] tra trong bảng tra chung (thay `ds_dung` –
+    slug phụ lục không có ở G13). Slug không còn trong bảng → giữ như kỹ năng, phienban None (như cũ)."""
+    bang = {d["ma"]: d for d in bang_tra(thumuc, doc_than=False)} if slug else {}
+    return [muc_dung(bang.get(x) or {"ma": x}) for x in slug]
 
 
 # ================= 0.11.0 P22 – Codex lượt trò chuyện tự đọc kỹ năng qua 01 công cụ máy chủ khai (QĐ720) =================
@@ -669,18 +711,19 @@ def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
 # Chữ gửi AI K23–K31: CDO cột A (Danhsach_Chu_Tam_0110 mục 1g), chép nguyên văn; `{tên}` của bảng chữ viết `{ten}`
 # trong mã (như Q28). Phần cố định Q27 KHÔNG sửa (K6 – câu chỉ cách gọi nằm ở `description`).
 CC_TEN = "igm360_doc_kynang"   # K23 – TAM P22-CHU – chờ anh chốt (QĐ648)
-CC_MOTA = ("Đọc thân 01 kỹ năng của IGM360 theo mã trong danh sách Kỹ năng có sẵn. Chỉ gọi khi câu hỏi khớp 01 kỹ năng;"
-           " truyền ma = mã kỹ năng, chép đúng như trong danh sách. Đọc xong thì làm theo các bước trong thân – trừ khi"
-           " người dùng nhờ tạo hoặc nâng cấp kỹ năng: khi đó chỉ đọc để soạn bản mới. Mỗi lượt đọc tối đa 02 kỹ"
-           " năng.")   # K24 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_MOTA = ("Đọc thân 01 kỹ năng hoặc 01 phụ lục của IGM360 theo mã trong danh sách Kỹ năng và phụ lục có sẵn. Chỉ gọi khi"
+           " câu hỏi chắc chắn khớp; truyền ma = mã, chép đúng như trong danh sách. Kỹ năng: đọc xong làm theo các bước"
+           " trong thân – trừ khi người dùng nhờ tạo hoặc nâng cấp kỹ năng: khi đó chỉ đọc để soạn bản mới. Phụ lục: áp như"
+           " quy tắc chung. Mỗi lượt đọc tối đa 01 kỹ năng và 01 phụ lục.")   # K24 = PL03 (CDO mục 1j cột A) – TAM P22-CHU – chờ anh chốt (QĐ648)
 CC_MOTA_MA = "Mã kỹ năng, chép đúng như trong danh sách Kỹ năng có sẵn"   # K25 – TAM P22-CHU – chờ anh chốt (QĐ648)
-CC_KHONG_CO = "Không có kỹ năng mã này. Chỉ dùng mã có trong danh sách Kỹ năng có sẵn."   # K26 – TAM P22-CHU – chờ anh chốt (QĐ648)
-CC_GIOI_HAN = ("Đã đạt giới hạn đọc kỹ năng của lượt này (02 kỹ năng, 05 lần gọi). Trả lời tiếp bằng nội dung đã"
-               " có.")   # K27 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_KHONG_CO = "Không có mục mã này. Chỉ dùng mã có trong danh sách Kỹ năng và phụ lục có sẵn."   # K26 = PL04 (mục 1j) – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_GIOI_HAN = ("Đã đạt giới hạn đọc kỹ năng của lượt này (02 mục, 05 lần gọi). Trả lời tiếp bằng nội dung đã"
+               " có.")   # K27 – PL03 ghi chú mục 1j ("02 mục") – TAM P22-CHU – chờ anh chốt (QĐ648)
 CC_LOI_DOC = ("Chưa đọc được kỹ năng này. Trả lời tiếp không theo kỹ năng và nói rõ với người dùng là kỹ năng chưa dùng"
               " được.")   # K28 – TAM P22-CHU – chờ anh chốt (QĐ648)
 CC_DA_GUI = "Kỹ năng này đã gửi ở lần gọi trước trong lượt, dùng lại nội dung đó."   # K29 – TAM P22-CHU – chờ anh chốt (QĐ648)
 CC_DAU_THAN = "Kỹ năng {ma} ({ten}). Thân kỹ năng:"   # K30 – TAM P22-CHU – chờ anh chốt (QĐ648)
+CC_DAU_THAN_PL = "Phụ lục {ma} ({ten}). Nội dung phụ lục:"   # K30 phụ lục = PL04 (mục 1j cột A) – TAM P22-CHU – chờ anh chốt (QĐ648)
 CC_BUOC = ("đọc kỹ năng {ten}", "đọc kỹ năng")   # K31 (có tên · không lấy được tên) – TAM P22-CHU – chờ anh chốt (QĐ648)
 # A3: tham số chỉ là mã – a–z 0–9 nối bằng 01 dấu '-', tối đa 64 ký tự (K3 `maxLength`)
 MA_CC_TOIDA = 64
@@ -729,8 +772,9 @@ def doc_cho_congcu(ma, thumuc: Path | None = None) -> dict:
         return {"ok": False, "loai": "loi_doc", "chu": CC_LOI_DOC}
     if d is None:
         return {"ok": False, "loai": "khong_co", "chu": CC_KHONG_CO}
-    return {"ok": True, "ma": d["ma"], "phienban": d["phienban"], "ten": d["ten"],
-            "chu": CC_DAU_THAN.format(ma=d["ma"], ten=_ten_ai(d)) + "\n" + (d["noidung"] or "")}
+    dau = CC_DAU_THAN_PL if d["kieu"] == "phuluc" else CC_DAU_THAN
+    return {"ok": True, "ma": d["ma"], "phienban": d["phienban"], "ten": d["ten"], "kieu": d["kieu"], "goc": d.get("goc"),
+            "chu": dau.format(ma=d["ma"], ten=_ten_ai(d)) + "\n" + (d["noidung"] or "")}
 
 
 # ================= 0.11.0 P11 – PD37 phụ lục tới AI như kỹ năng (T2-02 [DL]; QĐ617, QĐ640 (22), QĐ720 (1), (2);
@@ -808,10 +852,14 @@ def ten_cho_buoc(thamso, thumuc: Path | None = None) -> str | None:
     if ma is None:
         return None
     try:
-        d = next((x for x in ds_dung(thumuc) if x["ma"] == ma), None)
+        d = next((x for x in bang_tra(thumuc, doc_than=False) if x["ma"] == ma), None)   # CDA 15.8 (2): qua bảng tra chung
+        if d is not None and d["kieu"] == "phuluc":
+            d = {**d, "ten": quytac.doc_phuluc(d["duong"])["ten"]}
     except Exception:  # noqa: BLE001 - chữ bước là phụ
         return None
     ten = " ".join(((d or {}).get("ten") or "").split())
+    if ten and d["kieu"] == "phuluc":
+        return _ten_ai(d)   # TẠM: K31 chưa có vế phụ lục (CDO) – tên "Phụ lục: {chủ đề}" (QĐ640 (22))
     return ten or None
 
 

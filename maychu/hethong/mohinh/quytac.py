@@ -72,9 +72,9 @@ CHU_KHUON_TAM = {
     "khong_doc_duoc": "Đầu tệp · Tệp không đọc được chữ (cần mã UTF-8)",
     # dừng đọc sớm (K-b): chưa biết đủ số ký tự thân nên không ghi được số đúng của dòng (15) "Thân · Dài {n} ký tự…"
     "than_dai_som": "Thân · Dài quá {toida} ký tự",   # K-SOM cột A (CDO mục 1h, CPO CHU-DUNGSOM-NHAN) – không lặp số
-    # T2-02 (PD37, QĐ617 "Phần 2, Phần 6 LUÔN ở lõi"): phụ lục có mục Phần 2 / Phần 6 → từ chối. TẠM – CHƯA CÓ CỘT A
-    # (Danhsach_Chu_Tam_0110 chưa có dòng này): CTO-phụ viết theo luật (15), chờ CDO soạn / CPO trình (QĐ648)
-    "phuluc_phan_loi": 'Dòng {n} · Phụ lục không được chứa mục "{muc}" – mục này luôn ở bộ quy tắc chung',
+    # T2-02 (PD37, QĐ617 "Phần 2, Phần 6 LUÔN ở lõi"): phụ lục có mục Phần 2 / Phần 6 → từ chối. PL01 cột A (CDO
+    # CHU-T202, Danhsach_Chu_Tam_0110 mục 1j) – TẠM, CPO hỏi khi tới việc (QĐ648)
+    "phuluc_phan_loi": 'Dòng {n} · Mục "{muc}" không nhận ở phụ lục – chỉ ở bộ quy tắc chung',
 }
 # QĐ617: Phần 2 (số liệu – chống bịa), Phần 6 (an toàn) luôn ở lõi → dòng tiêu đề mục `## Phần 2` / `## Phần 6` trong thân
 # phụ lục bị từ chối (cho phép tới 03 dấu cách đầu dòng như tiêu đề markdown; "## Phần 20", "### Phần 2" không tính)
@@ -781,7 +781,8 @@ CHU_SUA_TAM = {
     "khong_khoi_dau": "Thêm khối đầu tệp: dòng ---, các dòng kieu, ma, ten, mota, khinao, rồi dòng ---.",
     "thieu_mota": "Thêm dòng mota, tối đa 150 ký tự.",
     "khinao": "Viết đủ 03 phần: Hành động – … · Đối tượng – … · Cách làm – ….",
-    "phuluc_phan_loi": "Chuyển mục này về bộ quy tắc chung rồi tải lại phụ lục.",
+    "phuluc_phan_loi": ("Xóa mục này và phần chữ dưới nó khỏi phụ lục rồi tải lại. Phần 2, Phần 6 luôn ở bộ quy tắc chung"
+                        " – cần đổi thì sửa ở đó."),   # PL01 "Cách sửa:" cột A (CDO mục 1j) – TẠM (QĐ648)
     "khong_doc_duoc": "Lưu tệp theo mã UTF-8 rồi tải lại.",
     "than_dai_som": "Rút thân xuống dưới {toida} ký tự. Thân là cách làm của Chủ – người sửa, AI không rút.",
     "ly_do_than": "bản AI viết đổi cả phần ngoài ten, mota, khinao",

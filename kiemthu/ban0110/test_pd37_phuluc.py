@@ -15,7 +15,7 @@ from unittest import mock
 
 from kiemthu.ban0110.khung_p7 import CO_GIT, tep_kynang, tep_loi
 from kiemthu.ban0110.khung_p8 import MAU, NenP8, than
-from kiemthu.ban0110.test_p22_congcu_kynang import K26, K30, XONG, NenP22, goi
+from kiemthu.ban0110.test_p22_congcu_kynang import K26, K30, K30_PL, XONG, NenP22, goi
 from maychu.dulieu import bonao
 from maychu.hethong.mohinh import congai, kynang, loidan, quytac
 
@@ -205,8 +205,8 @@ class KiemPD37Ma(NenP8):
         kq = kynang.chon_cho_codex(CAU_LQ, self.dl)
         self.assertEqual(kq["ma"], "quy-dinh-ban-2")
         self.assertEqual(kq["than"], THAN_PL)
-        self.assertTrue(kq["chen"].startswith(kynang.CHU_AI["chen_dau"].format(ma="quy-dinh-ban-2", ten=f"Phụ lục: {TEN_PL}")))
-        self.assertTrue(kq["chen"].endswith(kynang.CHU_AI["than_dau"] + "\n" + THAN_PL))
+        self.assertTrue(kq["chen"].startswith(kynang.CHU_AI["chen_dau_pl"].format(ma="quy-dinh-ban-2", ten=f"Phụ lục: {TEN_PL}")))
+        self.assertTrue(kq["chen"].endswith(kynang.CHU_AI["than_dau_pl"] + "\n" + THAN_PL))
         self.assertIsNone(kynang.chon_cho_codex(CAU_KLQ, self.dl))
         self.assertEqual(kynang.chon_cho_codex("Phân tích dòng tiền tháng này", self.dl)["ma"], MAU[0][0])   # kỹ năng như cũ
         kynang.ngung("Quy_Dinh.Ban-2", self.ng, self.dl)
@@ -235,7 +235,7 @@ class KiemPD37Codex(NenP22):
         self.assertIn(dong_pl(ma), g["cau"])
         self.assertTrue(g["cau"].startswith(codinh + "\n\n"))
         self.assertEqual(self.tra(g, 11)["result"], {"contentItems": [
-            {"type": "inputText", "text": K30.format(ma=ma, ten=f"Phụ lục: {TEN_PL}") + "\n" + THAN_PL}], "success": True})
+            {"type": "inputText", "text": K30_PL.format(ma=ma, ten=f"Phụ lục: {TEN_PL}") + "\n" + THAN_PL}], "success": True})
         self.assertNotIn(THAN_PL.strip(), g["cau"])                                            # AI tự đọc, máy chủ không chèn
         self.luot(CAU_LQ, {"buoc": XONG})
         self.assertTrue(self.da_ghi()["cau"].startswith(codinh + "\n\n"))                      # lượt 02: cùng phần cố định
@@ -258,8 +258,8 @@ class KiemPD37Codex(NenP22):
         """Việc nền (Codex exec): câu liên quan → câu gửi có Q28 + thân phụ lục; câu không liên quan → không có."""
         with mock.patch.object(congai, "_chay", side_effect=self.chay):
             congai.goi(CAU_LQ, loai_viec="dexuat")
-            self.assertIn(kynang.CHU_AI["chen_dau"].format(ma="quy-dinh-ban-2", ten=f"Phụ lục: {TEN_PL}"), self.vao[-1])
-            self.assertIn(kynang.CHU_AI["than_dau"] + "\n" + THAN_PL, self.vao[-1])
+            self.assertIn(kynang.CHU_AI["chen_dau_pl"].format(ma="quy-dinh-ban-2", ten=f"Phụ lục: {TEN_PL}"), self.vao[-1])
+            self.assertIn(kynang.CHU_AI["than_dau_pl"] + "\n" + THAN_PL, self.vao[-1])
             congai.goi(CAU_KLQ, loai_viec="dexuat")
             self.assertNotIn(THAN_PL.strip(), self.vao[-1])
             self.assertNotIn(kynang.CHU_AI["than_dau"], self.vao[-1])
