@@ -130,11 +130,17 @@ def _chup_tep(goc: str) -> set[str]:
 
 
 THUMUC_CANH: dict[str, tuple[str, set[str]]] = {}   # tên biến → (thư mục, tệp có lúc nạp)
+# RAC-TAM (CPO 29/11): thư mục igm360_* có trong thư mục tạm lúc nạp – bài test_zz so lại, phải 0 thư mục mới còn sót
+import tempfile as _tf
+TAM_IGM_LUC_NAP: set[str] = {t for t in os.listdir(_tf.gettempdir()) if t.startswith("igm360_")}
+THUMUC_CANH_TU_TAO: str | None = None   # thư mục canh do chính bộ bài tạo → tự xóa khi tiến trình thoát (atexit)
 if not getattr(sys, "_igm360_canh", False):
     sys._igm360_canh = True
     if not os.environ.get("CLAUDE_CONFIG_DIR"):
-        import tempfile
-        os.environ["CLAUDE_CONFIG_DIR"] = tempfile.mkdtemp(prefix="igm360_canh_claude_")
+        import atexit
+        import shutil as _sh
+        os.environ["CLAUDE_CONFIG_DIR"] = THUMUC_CANH_TU_TAO = _tf.mkdtemp(prefix="igm360_canh_claude_")
+        atexit.register(_sh.rmtree, THUMUC_CANH_TU_TAO, True)   # RAC-TAM: trước đây mỗi lần nạp bỏ lại 01 thư mục rỗng
     for _b in ("CLAUDE_CONFIG_DIR", "CODEX_HOME"):
         if os.environ.get(_b):
             THUMUC_CANH[_b] = (os.environ[_b], _chup_tep(os.environ[_b]))

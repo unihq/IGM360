@@ -81,5 +81,28 @@ class G14KhongGhiThumucCanh(unittest.TestCase):
             os.remove(tep)
 
 
+class RacTamKhongSot(unittest.TestCase):
+    """RAC-TAM (CPO 29/11): bộ bài không để lại thư mục igm360_* mới trong thư mục tạm (ổ C của anh đầy nhanh)."""
+
+    def test_rac_tam_thumuc_canh_tu_don(self):
+        """01 tiến trình con nạp `kiemthu` (không đặt CLAUDE_CONFIG_DIR) → tạo thư mục canh; thoát xong thư mục đó phải mất."""
+        import subprocess
+        import sys
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        goc = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        r = subprocess.run([sys.executable, "-c", "import kiemthu, os; print(os.environ['CLAUDE_CONFIG_DIR'])"],
+                           cwd=goc, env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        d = r.stdout.strip().splitlines()[-1]
+        self.assertTrue(os.path.basename(d).startswith("igm360_canh_claude_"), d)
+        self.assertFalse(os.path.exists(d), f"thư mục canh còn sót: {d}")
+
+    def test_rac_tam_khong_thumuc_igm360_moi(self):
+        con = {t for t in os.listdir(tempfile.gettempdir()) if t.startswith("igm360_")}
+        canh = os.path.basename(kiemthu.THUMUC_CANH_TU_TAO or "")
+        moi = sorted(con - kiemthu.TAM_IGM_LUC_NAP - {canh})
+        self.assertEqual(moi, [], f"bài kiểm để lại thư mục tạm: {moi[:5]}")
+
+
 if __name__ == "__main__":
     unittest.main()
