@@ -325,11 +325,11 @@ const DAT_SUA = tt => `(async () => { const ngu = ms => new Promise(r => setTime
 // (cắt theo khối cha cuộn) – giao nhau > 1 × 1 px là đè. bao_hien = hộp có hiện.
 const BAO_DE = `const baoDe = p => { const b = [...p.querySelectorAll('.kn-bao')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
     if (!b) return {bao_hien: false, so_bao_de: 0, bao_de: []}; const y = b.getBoundingClientRect();
-    const thay = e => { const r = e.getBoundingClientRect(); let x = {l: r.left, t: r.top, r: r.right, b: r.bottom};
+    const thay = e => { const r = e.getBoundingClientRect(); let x = {l: r.left, t: r['top'], r: r.right, b: r.bottom};
       for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
-        const q = a.getBoundingClientRect(); x = {l: Math.max(x.l, q.left), t: Math.max(x.t, q.top), r: Math.min(x.r, q.right), b: Math.min(x.b, q.bottom)}; } return x; };
+        const q = a.getBoundingClientRect(); x = {l: Math.max(x.l, q.left), t: Math.max(x.t, q['top']), r: Math.min(x.r, q.right), b: Math.min(x.b, q.bottom)}; } return x; };
     const ds = [...p.querySelectorAll('#kn-khoi .kn-hang, #kn-khoi .kn-tn, #kn-khoi .kn-dem8, #kn-khoi .kn-ds-tach li, #kn-khoi button')].filter(e => !b.contains(e) && !e.contains(b)).filter(e => {
-      const x = thay(e); const w = Math.min(x.r, y.right) - Math.max(x.l, y.left), h = Math.min(x.b, y.bottom) - Math.max(x.t, y.top); return w > 1 && h > 1; });
+      const x = thay(e); const w = Math.min(x.r, y.right) - Math.max(x.l, y.left), h = Math.min(x.b, y.bottom) - Math.max(x.t, y['top']); return w > 1 && h > 1; });
     const c = [...p.querySelectorAll('#kn-khoi .kn-chan')].find(e => e.getBoundingClientRect().height > 0);
     return {bao_hien: true, so_bao_de: ds.length, bao_de: ds.slice(0, 5).map(e => e.className || e.tagName), bao_chan: c ? Math.round(c.getBoundingClientRect().top - y.bottom) : null}; };
   // CPO T2-07-D-TL: đo ở ĐẦU và CUỐI danh sách (cuộn .kn-ds xuống đáy) – cộng số chỗ đè của 02 lần
