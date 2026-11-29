@@ -424,6 +424,38 @@ class KiemPD21(unittest.TestCase):
         lich = (Path(congai.__file__).parents[1] / "giamsat" / "lich.py").read_text(encoding="utf-8")
         self.assertIn("await asyncio.to_thread(loidan.don_tam_luot)", lich)         # gọi từ lịch, không chặn vòng lịch
 
+    def test_l03_giu_01_tep_lan_sau_xoa_not(self):
+        """L03-0110 (QA lượt A P6): 01 tệp bị giữ, tệp khác xóa được → giờ sửa thư mục KHÔNG được đổi thành lúc dọn;
+        lần dọn sau (không đặt lại giờ bằng tay) xóa nốt khi hết giữ. Cùng ca cho thư mục chờ gắn `_cho/<người>/`."""
+        tl = self.dl / "tam_luot"
+        luot = tl / "LUOTGIU"
+        (luot / "_kynang").mkdir(parents=True)
+        giu, khac, sau = luot / "giu.pdf", luot / "khac.txt", luot / "_kynang" / "k.md"
+        for t in (giu, khac, sau):
+            t.write_bytes(b"x")
+        cho = tl / "_cho" / "0000002"
+        cho.mkdir(parents=True)
+        cho_giu, cho_khac = cho / ("f" * 64), cho / ("a" * 64)
+        for t in (cho_giu, cho_khac):
+            t.write_bytes(b"1")
+        for p in (sau, luot / "_kynang", giu, khac, luot, cho_giu, cho_khac, cho):
+            self.cu(p, 73)
+        goc_unlink = Path.unlink
+
+        def unlink_giu(p, *a, **kw):
+            if p.name in (giu.name, cho_giu.name):
+                raise PermissionError(13, "đang bị giữ")
+            return goc_unlink(p, *a, **kw)
+
+        with mock.patch.object(Path, "unlink", autospec=True, side_effect=unlink_giu):
+            loidan.don_tam_luot(self.dl, self.bay)
+        self.assertEqual((giu.exists(), khac.exists(), sau.exists()), (True, False, False))   # tệp khác đã xóa
+        self.assertEqual((cho_giu.exists(), cho_khac.exists()), (True, False))
+        self.assertLess(luot.lstat().st_mtime, self.bay - 72 * 3600)                    # giờ thư mục giữ như cũ
+        self.assertLess(cho.lstat().st_mtime, self.bay - 72 * 3600)
+        loidan.don_tam_luot(self.dl, self.bay + 60)                                     # lần sau, hết bị giữ
+        self.assertEqual((luot.exists(), cho_giu.exists(), cho.exists()), (False, False, False))
+
 
 # ---------------- PD71 (B01-HOI-CHOT) ----------------
 @unittest.skipIf(os.name == "nt", "Windows là chỗ có thể sót thư mục (WinError 32) – chuẩn là máy GitHub Linux")

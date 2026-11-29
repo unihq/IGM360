@@ -223,6 +223,16 @@ def _xoa_cay(p: Path) -> bool:
         return False
 
 
+def _giu_gio(p: Path, st) -> None:
+    """L03-0110: xóa dở (01 tệp bị giữ) làm hệ điều hành đổi giờ sửa thư mục thành lúc dọn → lượt sau coi là mới, giữ
+    thêm trọn 72 giờ. Trả lại giờ sửa cũ của thư mục để lượt dọn sau xóa nốt khi hết bị giữ (G03)."""
+    try:
+        if p.is_dir() and not p.is_symlink():
+            os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+    except OSError:
+        pass
+
+
 def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
     """PD21 (QĐ458: giữ tệp tạm 03 ngày): dọn dưới `tam_luot/` mọi thứ quá 03 ngày – tệp lời dặn sót (`_loidan/`), tệp chờ
     gắn (`_cho/<mã A18>/`), thư mục lượt (theo giờ sửa của thư mục). Lỗi xóa (Windows khóa tệp) bỏ qua, không ném lỗi, lượt
@@ -240,12 +250,18 @@ def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
                 continue
         except OSError:
             continue
+        try:
+            st = d.lstat()
+        except OSError:
+            continue
         so += _don_tep(d, moc)
         try:
-            if d.lstat().st_mtime < moc:
+            if st.st_mtime < moc:
                 d.rmdir()   # chỉ xóa được khi đã rỗng
+                continue
         except OSError:
             pass
+        _giu_gio(d, st)   # L03-0110: còn tệp (mới hoặc bị giữ) – xóa tệp cũ không làm thư mục thành mới
     try:
         ds = list(goc.iterdir())
     except OSError:
@@ -254,9 +270,12 @@ def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
         if p.name in (LOIDAN, CHO):
             continue
         try:
-            cu = p.lstat().st_mtime < moc
+            st = p.lstat()
         except OSError:
             continue
-        if cu and _xoa_cay(p):
-            so += 1
+        if st.st_mtime < moc:
+            if _xoa_cay(p):
+                so += 1
+            else:
+                _giu_gio(p, st)   # L03-0110
     return so
