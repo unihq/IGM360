@@ -2601,9 +2601,13 @@ function veCtKynang(ma, x) {
   return h + '</div>';
 }
 // Tin trong khối (bản vẽ Kynang_07 "không đổi" – icon info; Kynang_08 "tải xong" – icon circle-check): góc dưới phải, trên dải chân
+// T2-07 (h) (QĐ667, Quychuan 5.10): loại thông tin – icon badge-info màu Thông tin, nút ✕ "Đóng", giữ tới khi bấm; loại xong giữ như cũ
 function knTinBao(b) { if (!b) return ''; const xong = b.loai === 'xong';
-  return '<div class="kn-bao" role="status">' + knIc(xong ? 'circle-check' : 'info', xong ? 'var(--dat)' : 'var(--xanh-chu)', 20) + '<span>' + cum(b.chu) + '</span></div>'; }
-function veKn() { const k = $('#kn-khoi'); if (k) k.innerHTML = (KN.ma ? veCtKynang(KN.ma, KN.ct) : veDsKynang(KN.ds, KN.loi)) + knTinBao(KN.bao); }
+  return '<div class="kn-bao" role="status">' + knIc(xong ? 'circle-check' : 'badge-info', xong ? 'var(--dat)' : 'var(--tin)', 20) + '<span>' + cum(b.chu) + '</span>'
+    + (xong ? '' : '<button type="button" class="nut-ico hb-dong" data-kn-dongbao aria-label="Đóng">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button>') + '</div>'; }
+// T2-07 (d) (CDO T2-07d-KQ, Quychuan 5.10 "màn có dải nút dính đáy thì hộp nằm trên dải"): hộp trong dòng chảy ngay TRƯỚC dải chân
+function veKn() { const k = $('#kn-khoi'); if (!k) return; const h = KN.ma ? veCtKynang(KN.ma, KN.ct) : veDsKynang(KN.ds, KN.loi), i = h.lastIndexOf('<div class="kn-chan">');
+  k.innerHTML = i < 0 ? h + knTinBao(KN.bao) : h.slice(0, i) + knTinBao(KN.bao) + h.slice(i); }
 // Lỗi đường gọi (có mã HTTP): 403 → ẩn mục (không có quyền xem); khác → hộp báo lỗi câu máy chủ. Mất kết nối: api() đã hiện dải báo.
 const knLoi = e => { if (e.status === 403) anMucKn(); else if (e.status) bao(cau(String(e.message)), 'loi'); };
 // Không có quyền xem (A10 403 – QĐ637, PD22): ẩn mục thanh trái + ô lưới điện thoại, về Bảng điều hành
@@ -2678,6 +2682,7 @@ async function nutKynang(t, d) {   // trả true khi nút thuộc màn 27
   if (Object.keys(d).some(k => k.startsWith('kn'))) KN.bao = null;   // bấm thao tác mới thì tắt tin cũ
   if (d.knMa !== undefined) { await moCtKn(d.knMa); return true; }
   if ('knLui' in d) { KN.ma = null; KN.ct = null; veKn(); return true; }
+  if ('knDongbao' in d) { veKn(); return true; }   // T2-07 (h): ✕ "Đóng" hộp thông tin (dòng đầu hàm đã tắt KN.bao)
   if ('knDong' in d) { KN.loi = null; KN.tach = null; KN.aiViet = null; KN.dxCho = null; veKn(); return true; }
   // P12 (PD39–PD41): Sửa tự động · chọn loại · Dùng mã này · Tách ra phụ lục → A43; AI viết lại mô tả → A43 (nếu chưa có bản đề xuất) + A47
   if ('knSua' in d) { await knTaoDx({}); return true; }

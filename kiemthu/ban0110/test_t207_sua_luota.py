@@ -180,5 +180,54 @@ class KiemG_ChuSauChan(NenPD35):
         self.assertIn(self.LOT, nghe.chu_da_co())
 
 
+
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemH_HopThongTin(unittest.TestCase):
+    """T2-07 (h) (QĐ667, Quychuan 5.10; CPO T2-07-D-TL): hộp loại thông tin màn 27 – icon badge-info màu Thông tin, nút ✕ nhãn
+    "Đóng", giữ tới khi bấm (không tự tắt); hộp "xong" giữ circle-check, tự tắt 3,2 giây, không ✕. (d) bản CDO: hộp nằm trong
+    dòng chảy ngay TRƯỚC dải chân (máy tính; điện thoại giữ khuôn .mb)."""
+
+    def test_h_hop_thong_tin_co_dong(self):
+        # ICON['badge-info'] được gán ở mã đầu trang (app.js, ngoài khối KYNANG) – bài node gán giả cùng tên lớp lucide
+        h = chay_kn("ICON['badge-info'] = ICON['badge-info'] || '<svg class=\"lucide lucide-badge-info\"></svg>';"
+                    " console.log(JSON.stringify({t: knTinBao({loai: 'tin', chu: 'A giống bản 3.'}), x: knTinBao({loai: 'xong', chu: 'Đã tải.'})}));")
+        self.assertIn("lucide-badge-info", h["t"])
+        js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
+        self.assertIn("knIc(xong ? 'circle-check' : 'badge-info', xong ? 'var(--dat)' : 'var(--tin)', 20)", js)   # màu Thông tin QĐ562
+        self.assertRegex(h["t"], r'<button[^>]*data-kn-dongbao[^>]*aria-label="Đóng"|<button[^>]*aria-label="Đóng"[^>]*data-kn-dongbao')
+        self.assertIn("lucide-circle-check", h["x"])
+        self.assertNotIn("data-kn-dongbao", h["x"])
+        self.assertNotIn("lucide-info\"", h["t"])
+
+    def test_h_bam_dong_tat_hop(self):
+        h = chay_kn("(async () => { KN.bao = {loai: 'tin', chu: 'A'}; const xu = await nutKynang({}, {knDongbao: ''});"
+                    " console.log(JSON.stringify({xu, bao: KN.bao})); process.exit(0); })();")
+        self.assertEqual(h, {"xu": True, "bao": None})                                   # bấm ✕ → tắt hộp, nút thuộc màn 27
+
+    def test_h_thong_tin_khong_tu_tat_xong_tu_tat(self):
+        ra = {}
+        for ten, du in (("tin", "{kieu: 'kynang', ma: 'a', ban: 3, khong_doi: true, chu: 'A: giống bản 3.'}"),
+                        ("xong", "{kieu: 'kynang', ma: 'a', ban: 4, chu: 'Đã tải lên A – bản 4.'}")):
+            ra[ten] = chay_kn("(async () => { globalThis.setTimeout = f => { f(); return 0; }; KN.ds = {quytac: [], kynang: [], muc_canhbao: 8000};"
+                              " TRA = [{status: 200, du: " + du + "}, {status: 200, du: {quytac: [], kynang: [], muc_canhbao: 8000}}];"
+                              " await taiTepKn({name: 'a.md'}); console.log(JSON.stringify({bao: KN.bao})); process.exit(0); })();")
+        self.assertEqual((ra["tin"]["bao"] or {}).get("loai"), "tin")                     # giữ tới khi bấm ✕
+        self.assertIsNone(ra["xong"]["bao"])                                              # xong tự tắt
+
+    def test_d_hop_truoc_dai_chan_trong_dong_chay(self):
+        js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
+        goc = "function veKn() { const k = $('#kn-khoi');"
+        self.assertIn(goc, js)
+        h = chay_kn("globalThis.KHOI_GIA = {set innerHTML(x) { globalThis.RA = x; }}; KN.bao = {loai: 'tin', chu: 'A'}; KN.ma = null;"
+                    " KN.ds = {quytac: [], kynang: [], muc_canhbao: 8000}; veKn(); console.log(JSON.stringify({h: globalThis.RA}));",
+                    js=js.replace(goc, "function veKn() { const k = globalThis.KHOI_GIA;"))["h"]
+        self.assertLess(h.index('class="kn-bao"'), h.index('class="kn-chan"'))          # hộp ngay trước dải chân
+        self.assertNotIn('class="kn-bao"', h[h.index('class="kn-chan"'):])
+        html = (GOC / "maychu/web/giaodien/index.html").read_text(encoding="utf-8")
+        self.assertIn("#app:not(.mb) #p27 .kn-bao{position:static;flex:none;align-self:flex-end;margin:8px 16px 16px", html)
+        self.assertIn(".mb #p27 .kn-bao{position:static;flex:none;margin:8px 12px 12px;max-width:none}", html)   # CDO T2-07-D-390-KQ
+        self.assertIn("knTinBao", js)
+
+
 if __name__ == "__main__":
     unittest.main()

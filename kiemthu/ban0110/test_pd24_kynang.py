@@ -114,11 +114,13 @@ class KiemPD24(unittest.TestCase):
         self.assertIn("lucide-circle-alert", h[h.index("kn-v kn-canh"):h.index("ký tự")])
         self.assertIn("8.412 / 8.000 ký tự", chu(h))
         self.assertNotIn("kn-canh", v["03_danhsach"])
-        # tin (17) không đổi – icon info; (18) tải xong – icon circle-check: trong khối (bản vẽ Kynang_07, 08), role status
-        b = chay("console.log(JSON.stringify([knTinBao({loai: 'tin', chu: CHU_KN['17'].replace('{Tên}', 'Phân tích dữ liệu nghiệp vụ').replace('{n}', '2')}),"
+        # tin (17) không đổi – icon badge-info + ✕ "Đóng" (T2-07 (h), QĐ667 – trước: icon info theo bản vẽ Kynang_07); (18) tải xong –
+        # icon circle-check (bản vẽ Kynang_08), role status. ICON['badge-info'] gán ở mã đầu trang (ngoài khối KYNANG) → gán giả cùng lớp lucide
+        b = chay("ICON['badge-info'] = ICON['badge-info'] || '<svg class=\"lucide lucide-badge-info\"></svg>'; console.log(JSON.stringify([knTinBao({loai: 'tin', chu: CHU_KN['17'].replace('{Tên}', 'Phân tích dữ liệu nghiệp vụ').replace('{n}', '2')}),"
                  " knTinBao({loai: 'xong', chu: CHU_KN['18'].replace('{Tên}', 'Phân tích dữ liệu nghiệp vụ').replace('{n}', '3')}), knTinBao(null)]));", self.js)
         self.assertIn('<div class="kn-bao" role="status">', b[0])
-        self.assertIn("lucide-info", b[0])
+        self.assertIn("lucide-badge-info", b[0])
+        self.assertIn('aria-label="Đóng"', b[0])
         self.assertEqual(chu(b[0]), "Phân tích dữ liệu nghiệp vụ: nội dung giống bản 2 đang dùng, không tạo bản mới.")
         self.assertIn("lucide-circle-check", b[1])
         self.assertEqual(chu(b[1]), "Đã tải lên Phân tích dữ liệu nghiệp vụ – bản 3. AI dùng từ lượt sau.")

@@ -19,6 +19,7 @@ DUNG_CHUNG = {
     "phu": "màu chữ phụ chung", "t13": "cỡ chữ dòng phụ chung",
     "the": "khối thẻ chung (viền, bo, bóng tĩnh – AGENTS giaodien 0.9.0)",
     "btn": "nút chung", "btn-chinh": "nút chính chung", "btn-phu": "nút phụ chung",
+    "nut-ico": "nút icon chung", "hb-dong": "nút ✕ \"Đóng\" chung của hộp báo nhanh (QĐ667, Quychuan 5.10; T2-07 (h))",
     "lucide": "icon Lucide (icon.js)",
     # 0.11.0 P12 (PD40, PD107 – CDO 5.428, phiếu dựng P21 "trừ lớp dùng chung có chủ ý .so-truoc-sau"): thêm ở phần chuẩn bị
     "so-truoc-sau": "mẫu so trước / sau dùng chung mọi màn (QĐ646, Quychuan 5.21; P21 PD107 dùng lại)",

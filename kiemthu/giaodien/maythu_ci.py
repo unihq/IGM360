@@ -203,17 +203,22 @@ def cham(bai, d):
         tt = d["ten"].replace("M28_", "")
         if tt == "doi":
             if not g.get("co_dau") or (g.get("lech_dau") or 0) > 0 or g.get("cuon_ngang"):
-                kq.append(f"đổi 08 trạng thái: đầu màn / khối lệch {g.get('lech_dau')} px, có đầu màn {g.get('co_dau')}, cuộn ngang {g.get('cuon_ngang')}")
+                kq.append(f"đổi 09 trạng thái: đầu màn / khối lệch {g.get('lech_dau')} px, có đầu màn {g.get('co_dau')}, cuộn ngang {g.get('cuon_ngang')}")
             return kq
         if g.get("loi_man"):
             kq.append(g["loi_man"])
-        mong = {"loi": ("so_cach_sua", 5), "ai_cho": ("so_cach_sua", 4), "ai_loi": ("so_cach_sua", 4), "ts": ("so_ins", 1), "tach": ("so_o", 4), "dung": ("so_pl05", 1)}.get(tt)
+        mong = {"loi": ("so_cach_sua", 5), "ai_cho": ("so_cach_sua", 4), "ai_loi": ("so_cach_sua", 4), "ts": ("so_ins", 1), "tach": ("so_o", 4), "dung": ("so_pl05", 1), "bao": ("bao_hien", True)}.get(tt)
         if not g.get("khoi_sua") or (mong and g.get(mong[0]) != mong[1]) or (tt == "ts" and g.get("so_del") != 1):
             kq.append(f"khối P12 chưa vẽ đúng: khối {g.get('khoi_sua')}, {mong and mong[0]} = {mong and g.get(mong[0])}, del {g.get('so_del')}")
         for k, ds, nhan in (("so_de", "de", "đè"), ("so_vuot", "vuot", "vượt mép khối"), ("so_vach_trai", "vach", "vạch màu mép trái"),
                             ("so_tuong_phan", "tuong_phan", "tương phản dưới 4,5")):
             if g.get(k):
                 kq.append(f"{nhan} {g[k]}: {(g.get(ds) or [])[:2]}")
+        if g.get("so_bao_de"):   # T2-07 (d) (QA KQ-T207-QA, QĐ678, CPO T2-07-D-TL, CDO T2-07-D-390-KQ): hộp báo không đè dòng / bộ đếm (đầu + cuối danh sách), 04 khổ
+            kq.append(f"hộp báo đè {g['so_bao_de']}: {(g.get('bao_de') or [])[:3]}")
+        cach = 12 if dt else 16   # bản vẽ 14: điện thoại 12, máy tính 16 (CDO T2-07d-KQ, T2-07-D-390-KQ)
+        if tt == "bao" and not all(v is not None and abs(v - cach) <= 1 for v in (g.get("bao_chan"), g.get("bao_chan_cuoi"))):
+            kq.append(f"hộp báo cách dải chân {g.get('bao_chan')} / {g.get('bao_chan_cuoi')} px ≠ {cach} (CDO T2-07d-KQ)")
         if g.get("cuon_ngang"):
             kq.append("trang cuộn ngang")
         if g.get("o_ngoai"):

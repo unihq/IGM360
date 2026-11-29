@@ -306,7 +306,7 @@ const SUA_DX = {ma_dx: '01KAAAAAAAAAAAAAAAAAAAAAAA', het_han: '2026-11-30T15:52:
 const SUA_TACH = [{so: 3, ten: 'Phần 3. Số liệu, kỳ, đối soát', so_kytu: 1240}, {so: 5, ten: 'Phần 5. Báo cáo, trình bày', so_kytu: 980},
   {so: 7, ten: 'Phần 7. Việc nền, lịch', so_kytu: 760}, {so: 8, ten: 'Phần 8. Mức ký tự, ngoại lệ', so_kytu: 410}];
 const SUA_THAN = `KN.ds = JSON.parse('${KN_MAU}'); KN.ma = null; KN.ct = null; KN.bao = null; KN.tep = null;
-  Object.assign(KN, {loi: null, tudong: 0, tach: null, dx: null, dxCho: null, aiViet: null, het: false, duyet: null, dxDung: null});
+  Object.assign(KN, {loi: null, tudong: 0, tach: null, dx: null, dxCho: null, aiViet: null, het: false, duyet: null, dxDung: null, bao: null});
   const L = ${JSON.stringify(SUA_LOI)}, C = ${JSON.stringify(SUA_CHON)}, X = ${JSON.stringify(SUA_DX)}, P = ${JSON.stringify(SUA_TACH)};
   if (T === 'loi') { KN.loi = L.concat(C); KN.tudong = 1; }
   if (T === 'ai_cho') { KN.loi = L; KN.tudong = 1; KN.aiViet = {dang: true}; }
@@ -315,12 +315,28 @@ const SUA_THAN = `KN.ds = JSON.parse('${KN_MAU}'); KN.ma = null; KN.ct = null; K
   if (T === 'het') KN.het = true;
   if (T === 'duyet') KN.duyet = {chu: 'Đã tải lên Phân tích dữ liệu nghiệp vụ – bản 3. AI dùng từ lượt sau.', nhac: 'Bản đang dùng khác bản gốc: tải bản đang dùng về để cập nhật bản gốc.', ma: 'phan-tich-du-lieu'};
   if (T === 'tach') { KN.tach = P; KN.ds.quytac[0].do_dai = 8412; }
+  if (T === 'bao') { KN.tach = P; KN.ds.quytac[0].do_dai = 9113; KN.bao = {loai: 'tin', chu: 'Bộ quy tắc chung: nội dung giống bản 3 đang dùng, không tạo bản mới.'}; }   // T2-07 (d) QA KQ-T207-QA: hộp báo (17) đang hiện + danh sách dài
   if (T === 'dung') { KN.dx = {...X, duyet_duoc: false}; KN.dxDung = {ma_dx: X.ma_dx, loi: [L[0]], da_luu: [   // E3 (CDA SOAT-P12-KQ): A45 dừng giữa chừng – PL05
     {kieu: 'phuluc', ma: 'so-lieu-ky-doi-soat', ten: 'Số liệu, kỳ, đối soát', ban: 1}, {kieu: 'phuluc', ma: 'bao-cao-trinh-bay', ten: 'Báo cáo, trình bày', ban: 2}]}; }
   veKn(); ve();`;
 const DAT_SUA = tt => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); const T = '${tt}'; ${SUA_THAN} await ngu(300); })()`;
 // .chu-an: chữ ẩn cho trình đọc màn hình (khuôn sr-only 1 × 1 px, PD40) – không phải chữ nhìn thấy: ẩn hẳn trong lúc đo M14 rồi trả lại
-const DO_M28 = `(async () => { const an = [...document.querySelectorAll('#p27 .chu-an')]; an.forEach(e => { e.style.display = 'none'; });
+// T2-07 (d) (QA KQ-T207-QA, QĐ678): hộp báo .kn-bao đang hiện × phần NHÌN THẤY của dòng danh sách / bộ đếm / chữ trong #kn-khoi
+// (cắt theo khối cha cuộn) – giao nhau > 1 × 1 px là đè. bao_hien = hộp có hiện.
+const BAO_DE = `const baoDe = p => { const b = [...p.querySelectorAll('.kn-bao')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+    if (!b) return {bao_hien: false, so_bao_de: 0, bao_de: []}; const y = b.getBoundingClientRect();
+    const thay = e => { const r = e.getBoundingClientRect(); let x = {l: r.left, t: r.top, r: r.right, b: r.bottom};
+      for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+        const q = a.getBoundingClientRect(); x = {l: Math.max(x.l, q.left), t: Math.max(x.t, q.top), r: Math.min(x.r, q.right), b: Math.min(x.b, q.bottom)}; } return x; };
+    const ds = [...p.querySelectorAll('#kn-khoi .kn-hang, #kn-khoi .kn-tn, #kn-khoi .kn-dem8, #kn-khoi .kn-ds-tach li, #kn-khoi button')].filter(e => !b.contains(e) && !e.contains(b)).filter(e => {
+      const x = thay(e); const w = Math.min(x.r, y.right) - Math.max(x.l, y.left), h = Math.min(x.b, y.bottom) - Math.max(x.t, y.top); return w > 1 && h > 1; });
+    const c = [...p.querySelectorAll('#kn-khoi .kn-chan')].find(e => e.getBoundingClientRect().height > 0);
+    return {bao_hien: true, so_bao_de: ds.length, bao_de: ds.slice(0, 5).map(e => e.className || e.tagName), bao_chan: c ? Math.round(c.getBoundingClientRect().top - y.bottom) : null}; };
+  // CPO T2-07-D-TL: đo ở ĐẦU và CUỐI danh sách (cuộn .kn-ds xuống đáy) – cộng số chỗ đè của 02 lần
+  const baoDe2 = async p => { const a = baoDe(p), l = p.querySelector('#kn-khoi .kn-ds'); if (!a.bao_hien || !l) return a;
+    l.scrollTop = l.scrollHeight; await new Promise(r => setTimeout(r, 120)); const b = baoDe(p); l.scrollTop = 0; await new Promise(r => setTimeout(r, 60));
+    return {...a, so_bao_de: a.so_bao_de + b.so_bao_de, bao_de: a.bao_de.concat(b.bao_de).slice(0, 5), bao_chan_cuoi: b.bao_chan}; };`;
+const DO_M28 = `(async () => { ${BAO_DE} const an = [...document.querySelectorAll('#p27 .chu-an')]; an.forEach(e => { e.style.display = 'none'; });
   const g = await ${DO_M14}; an.forEach(e => { e.style.display = ''; }); ${CONG_CU}
   const p = document.getElementById('p27'), k = document.getElementById('kn-khoi'); if (!p || !k) return g;
   const kb = k.getBoundingClientRect();
@@ -328,11 +344,11 @@ const DO_M28 = `(async () => { const an = [...document.querySelectorAll('#p27 .c
   const o = [...p.querySelectorAll('.kn-ds-tach input')].filter(vis), dong = [...p.querySelectorAll('.kn-ds-tach li')].filter(vis);
   const o_ngoai = o.filter(e => { const r = e.getBoundingClientRect(); return r.left < kb.left - 0.5 || r.right > kb.right + 0.5; }).length;
   return {...g, khoi_sua: !!p.querySelector('.kn-loi'), so_cach_sua: (p.innerText.match(/Cách sửa:/g) || []).length, so_ins: p.querySelectorAll('.so-truoc-sau ins').length,
-    so_del: p.querySelectorAll('.so-truoc-sau del').length, nut_sua: nut, so_o: o.length, o_ngoai, so_pl05: p.querySelectorAll('.kn-pl05').length, dong_o: dong.map(e => Math.round(e.getBoundingClientRect().height))}; })()`;
-// M28_doi: đổi lần lượt 08 trạng thái (thêm 'dung' – E3 PL05) trong 01 trang – đầu màn (#dau-man) và khối (#kn-khoi) đứng yên (lệch 0 px)
+    so_del: p.querySelectorAll('.so-truoc-sau del').length, nut_sua: nut, so_o: o.length, o_ngoai, so_pl05: p.querySelectorAll('.kn-pl05').length, ...(await baoDe2(p)), dong_o: dong.map(e => Math.round(e.getBoundingClientRect().height))}; })()`;
+// M28_doi: đổi lần lượt 09 trạng thái (thêm 'dung' – E3 PL05, 'bao' – T2-07 (d)) trong 01 trang – đầu màn (#dau-man) và khối (#kn-khoi) đứng yên (lệch 0 px)
 const DO_M28_DOI = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); ${CONG_CU}
   const dat = async T => { ${SUA_THAN} };
-  const ds = []; for (const t of ['loi', 'ai_cho', 'ai_loi', 'ts', 'het', 'duyet', 'tach', 'dung']) { await dat(t); await ngu(150);
+  const ds = []; for (const t of ['loi', 'ai_cho', 'ai_loi', 'ts', 'het', 'duyet', 'tach', 'dung', 'bao']) { await dat(t); await ngu(150);
     window.scrollTo(0, 0); await ngu(100);
     const mb = document.getElementById('app').classList.contains('mb');
     const d = mb ? document.querySelector('.thanh-tren') : (document.querySelector('#dau-man .dau-trang') || document.getElementById('dau-man')), k = document.getElementById('kn-khoi');
@@ -587,7 +603,7 @@ for (const kho of KHO) {
   if (BAI.includes('M11') && !kho[2]) CA.push({ten: 'M11_thanh', kho, chedo: CHEDO, cho: 2200, truoc: MO('03'), cho_sau: 400, do: DO_M11, anh: kho[0] === 1440});
   if (BAI.includes('M12') && !kho[2]) for (const n of ['thongbao', 'chung']) CA.push({ten: 'M12_' + n, kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 600, do: DO_M12(n), anh: kho[0] === 1440});
   if (BAI.includes('M14')) for (const tt of ['ds', 'ct', 'loi']) CA.push({ten: 'M14_' + tt, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('27'), DAT_KN(tt)), cho_sau: 500, do: DO_M14, anh: kho[0] === 1440 || kho[2]});
-  if (BAI.includes('M28')) { for (const tt of ['loi', 'ai_cho', 'ai_loi', 'ts', 'het', 'duyet', 'tach', 'dung']) CA.push({ten: 'M28_' + tt, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('27'), DAT_SUA(tt)), cho_sau: 500, do: DO_M28, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 P12 PD39–PD41
+  if (BAI.includes('M28')) { for (const tt of ['loi', 'ai_cho', 'ai_loi', 'ts', 'het', 'duyet', 'tach', 'dung', 'bao']) CA.push({ten: 'M28_' + tt, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('27'), DAT_SUA(tt)), cho_sau: 500, do: DO_M28, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 P12 PD39–PD41
     CA.push({ten: 'M28_doi', kho, chedo: CHEDO, cho: 2200, truoc: MO('27'), cho_sau: 500, do: DO_M28_DOI, anh: false}); }
   if (BAI.includes('M15')) CA.push({ten: 'M15_q26', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), DAT_Q26), cho_sau: 500, do: DO_M15, anh: kho[0] === 1440 || kho[2]});   // L-P8-2
   if (BAI.includes('M23')) for (const tt of ['truoc', 'sau']) CA.push({ten: 'M23_' + tt, kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: NOI(MO('13'), DAT_TTD(tt)), cho_sau: 500, do: DO_M23, anh: kho[0] === 1440 || kho[2]});
