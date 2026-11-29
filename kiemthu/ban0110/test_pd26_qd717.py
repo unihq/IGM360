@@ -179,6 +179,23 @@ class KiemQD717Thongso(NenP7):
         ds = {x["ten"]: x for x in c.get("/api/thongso").json()["thongso"]}
         self.assertEqual((ds[quytac.TEN_MUC]["nhan"], ds[quytac.TEN_MUC_CHAN]["nhan"]), (Q["Q22"], Q["Q23"]))
 
+    def test_q26_nhac_ngay_khi_luu_gia_tri_sap_ap_dung(self):
+        """L-P8-2 phần sau (CPO SUALOI-P8-HOI-TL chọn A, 29/11): hộp Sửa mặc định ngày áp dụng là ngày mai – dòng nhắc Q26
+        phải hiện NGAY sau khi lưu (mục đích Q26 là báo lúc người dùng đặt mức), số trong câu là số sắp áp dụng."""
+        c = self.khach("chu")
+        mai = (date.fromisoformat(thongso._hom_nay()) + timedelta(days=1)).isoformat()
+        r = c.post(f"/api/thongso/{quytac.TEN_MUC_CHAN}", json={"giatri": "6000", "hieuluc_tu": mai}, headers=H)
+        nhac = "Mức báo (8.000 ký tự) đang lớn hơn mức không nhận (6.000 ký tự) nên sẽ không có cảnh báo trước khi tệp bị chặn. Nên đặt mức báo nhỏ hơn."
+        self.assertEqual((r.status_code, r.json().get("nhac_quytac")), (200, nhac))           # đầu ra POST – chưa tới ngày áp dụng
+        self.assertEqual(c.get("/api/thongso").json().get("nhac_quytac"), nhac)                # tải lại màn hôm nay vẫn hiện
+        self.assertEqual(quytac.nhac_muc(self.dl), nhac)
+        # đặt tiếp mức chặn từ ngày kia lớn hơn mức báo (luật P01: ngày áp dụng sau dòng mới nhất) → hết nhắc
+        kia = (date.fromisoformat(mai) + timedelta(days=1)).isoformat()
+        r = c.post(f"/api/thongso/{quytac.TEN_MUC_CHAN}", json={"giatri": "60000", "hieuluc_tu": kia}, headers=H)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("nhac_quytac", r.json())
+        self.assertIsNone(quytac.nhac_muc(self.dl))
+
     def test_doi_muc_bao_chuong_theo_muc_moi(self):
         self.can_git()
         from maychu.hethong.giamsat import thongbao

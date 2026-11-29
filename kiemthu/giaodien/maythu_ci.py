@@ -45,6 +45,9 @@ LUOT = [
     ("M14", {"BAI": "M14", "KHO": "1440,1024,390", "CHEDO": "toi"}),
     ("M15", {"BAI": "M15", "KHO": "1440,390"}),   # 0.11.0 L-P8-2 (QA lượt A P8): dòng nhắc Q26 màn Thông số
     ("M15", {"BAI": "M15", "KHO": "1440,390", "CHEDO": "toi"}),
+    ("M23", {"BAI": "M23", "KHO": "1440,1024,390"}),   # 0.11.0 P20 (PD94): màn 13 Thứ tự dùng – trước / sau đổi
+    ("M23", {"BAI": "M23", "KHO": "1440,1024,390", "CHEDO": "toi"}),
+    ("M24", {"BAI": "M24", "KHO": "1440"}),   # 0.11.0 P20 (PD95): kéo thả chuột + ca cảm ứng 844 × 390 (S5)
 ]
 
 
@@ -204,6 +207,44 @@ def cham(bai, d):
             kq.append(f"tương phản {g.get('tuong_phan')} dưới 4,5")
         if g.get("co_chu_px") != "12px":
             kq.append(f"cỡ chữ {g.get('co_chu_px')} khác 12px")
+    elif bai == "M23":   # 0.11.0 P20 (phiếu mục 5, PD94): 03 thẻ cùng hàng / cùng cỡ, 0 đè, 0 tràn, tương phản, ổ khóa, 390 chỉ nút ≥ 44
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        if g.get("so_the") != 3:
+            kq.append(f"số thẻ {g.get('so_the')} (cần 03)")
+        for k, ds, nhan in (("so_de", "de", "đè"), ("so_vuot", "vuot", "vượt mép thẻ"), ("so_tuong_phan", "tuong_phan", "tương phản dưới 4,5")):
+            if g.get(k):
+                kq.append(f"{nhan} {g[k]}: {(g.get(ds) or [])[:2]}")
+        if g.get("cuon_ngang"):
+            kq.append("trang cuộn ngang")
+        if not g.get("co_khoa"):
+            kq.append("thẻ Khóa API thiếu ổ khóa")
+        t = g.get("the") or []
+        if len(t) == 3 and not dt and (max(x[1] for x in t) - min(x[1] for x in t) > 1 or max(x[2] for x in t) - min(x[2] for x in t) > 1
+                                      or max(x[3] for x in t) - min(x[3] for x in t) > 1):
+            kq.append(f"03 thẻ lệch hàng / cỡ: {t}")
+        if len(t) == 3 and dt and max(x[2] for x in t) - min(x[2] for x in t) > 1:
+            kq.append(f"03 thẻ khác rộng: {t}")
+        if dt and (g.get("nam_hien") or any(min(n) < 44 for n in g.get("nut") or [])):
+            kq.append(f"điện thoại: tay nắm hiện {g.get('nam_hien')}, nút {g.get('nut')} (cần ≥ 44, cảm ứng {g.get('cam')})")
+        if d["ten"] == "M23_sau" and (g.get("dau") != "chatgpt" or not (g.get("bao") or {}).get("trong")):
+            kq.append(f"sau đổi: thẻ đầu {g.get('dau')}, hộp báo {g.get('bao')}")
+    elif bai == "M24":   # 0.11.0 P20 (phiếu mục 5, PD95): kéo chuột → 01 lần A38; đầu màn 0 lệch; 0 cuộn ngang / trôi; 0 đè thanh trái; cảm ứng 0 kéo
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        if d["ten"] == "M24_cam":
+            if not g.get("cam") or g.get("nam_hien") or g.get("a38") or any(n < 44 for n in g.get("nut") or []) or not g.get("nut"):
+                kq.append(f"cảm ứng: (pointer: coarse) {g.get('cam')}, tay nắm hiện {g.get('nam_hien')}, A38 {g.get('a38')}, nút {g.get('nut')}")
+        else:
+            th = g.get("theo") or {}
+            if g.get("a38") != 1:
+                kq.append(f"số lần gửi A38 {g.get('a38')} (cần 01)")
+            if d["ten"] == "M24_the" and g.get("dau") != "chatgpt":
+                kq.append(f"thẻ đầu sau kéo {g.get('dau')} (cần chatgpt)")
+            if d["ten"] == "M24_tk" and not g.get("tk02_truoc_01"):
+                kq.append("tài khoản 02 chưa lên trước 01")
+            if (th.get("dau_lech") or 0) > 0 or (th.get("troi") or 0) > 0 or (th.get("de_nav") or 0) > 0 or g.get("cuon_ngang"):
+                kq.append(f"khi kéo: đầu màn lệch {th.get('dau_lech')}, trôi {th.get('troi')}, đè thanh trái {th.get('de_nav')}, cuộn ngang {g.get('cuon_ngang')}")
     return kq
 
 

@@ -371,6 +371,37 @@ def mot(mohinh_id: str, thumuc=None) -> dict | None:
     return dict(zip(("id", "nguon_ai_id", "ma", "gia_vao", "gia_ra", "tien_ma"), r)) if r else None
 
 
+def bo_macdinh_trochuyen(thumuc=None) -> list[str]:
+    """0.11.0 PD89 (QĐ705-DL (b)): bước nâng 01 lần khi khởi động – bỏ `trochuyen` khỏi mọi G08 `macdinh_cho_json` (cách
+    lặp như `dat_macdinh`, 01 giao dịch `BEGIN IMMEDIATE`). Có bỏ thì 01 dòng F04 `mohinh` / `bo_macdinh_trochuyen`
+    (`thamso_tomtat` = mã G08 cũ). Chạy lại: 0 đổi, 0 F04. Trả mã G08 đã bỏ."""
+    cn = ketnoi.mo("Viecnen", thumuc)
+    bo = []
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        for i, j in cn.execute("SELECT id, macdinh_cho_json FROM mohinh_ai WHERE macdinh_cho_json IS NOT NULL").fetchall():
+            try:
+                cu = json.loads(j) or []
+            except (ValueError, TypeError):
+                continue   # giá trị lạ: không đụng (không phải việc của bước này)
+            if not isinstance(cu, list) or "trochuyen" not in cu:
+                continue
+            ds = [x for x in cu if x != "trochuyen"]
+            cn.execute("UPDATE mohinh_ai SET macdinh_cho_json = ? WHERE id = ?", (json.dumps(ds) if ds else None, i))
+            bo.append(i)
+        cn.execute("COMMIT")
+    except Exception:
+        if cn.in_transaction:
+            cn.execute("ROLLBACK")
+        raise
+    finally:
+        cn.close()
+    if bo:
+        from maychu.hethong import nhatky
+        nhatky.ghi("mohinh", "bo_macdinh_trochuyen", ", ".join(bo), thumuc=thumuc)
+    return bo
+
+
 def dat_macdinh(loai_viec: str, mohinh_id: str | None = None, thumuc=None, nguon_id: str | None = None,
                 khoa: str | None = None) -> dict:
     """Màn 13 nút "Đổi": 01 loại việc chỉ có 01 mô hình mặc định. `khoa` "loại|mã" (0.7.6): dấu đặt lên dòng G08 của

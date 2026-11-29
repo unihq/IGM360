@@ -358,7 +358,7 @@ class KiemY36c(Nen):
                     "' (dự phòng, ' + (dp.rieng ? chuHetMh(dp, timNguon(x.nguon_id), dp.tk)",
                     "const g = x.ghim_hong || x.md_hong,",
                     "+ (x.ghim_hong || x.md_hong ? '<div class=\"tn-meta mh-vang\"'",
-                    "theo dòng \"' + nbsp(LV.viecnen_chung) + '\"'",
+                    "$('#md-ghichu').textContent = CHU_TTD.M04.replace('{viecnen_chung}', nbsp(LV.viecnen_chung || ''));",   # QĐ705 (1), (2): M04 (TAM P20-CHU) thay câu "Trò chuyện AI chưa đặt thì …"
                     "'Chọn mô hình · ' + nbsp(D.dsmh.loai_viec[d.doimd])"):
             self.assertIn(chu, js, chu)
         tc = (GOC / "maychu/hethong/mohinh/trochuyen.py").read_text(encoding="utf-8")
@@ -606,11 +606,11 @@ class KiemY36g(KiemY36e):
         self.nguon("goi_claude_02", "goi", 1, "anthropic")
         c3 = self.nguon("goi_chatgpt_01", "goi", 2, "openai")
         dm.danh_sach()
-        dm.dat_macdinh("trochuyen", khoa="goi_claude|sonnet")   # QĐ190: chọn ở chat làm luôn mặc định Trò chuyện AI
+        dm.dat_macdinh("trochuyen", khoa="goi_claude|sonnet")   # QĐ705: mặc định Trò chuyện AI không còn tác dụng (giữ để chứng minh bị bỏ qua)
         with mock.patch.object(congai, "_chay", side_effect=self.chay_loi),                 mock.patch.object(congai, "_goi_chatgpt", return_value=dict(TRA)):
             kq = congai.goi("x", loai_viec="trochuyen", mohinh_id="goi_claude|sonnet")
-        self.assertEqual(self.mo_hinh_goi(), ["sonnet", "sonnet"])   # mỗi tài khoản 01 lần, không gọi lại ở vòng mặc định
-        self.assertEqual(kq["nguon_id"], c3)                          # QĐ193: sang hãng khác
+        self.assertEqual(self.mo_hinh_goi(), ["sonnet", "sonnet", None])   # QĐ705 + QĐ183, N9: về mặc định CLI tài khoản đầu
+        self.assertEqual(kq["nguon_id"], self.c1)                           # CDA PTD-22 6.1: không còn sang ChatGPT c3
 
     def test_khac_mo_hinh_van_goi(self):
         self.nguon("goi_claude_02", "goi", 1, "anthropic")
@@ -618,7 +618,7 @@ class KiemY36g(KiemY36e):
         dm.dat_macdinh("trochuyen", khoa="goi_claude|opus")
         with mock.patch.object(congai, "_chay", side_effect=self.chay_loi):
             kq = congai.goi("x", loai_viec="trochuyen", mohinh_id="goi_claude|sonnet")
-        self.assertEqual(self.mo_hinh_goi(), ["sonnet", "sonnet", "opus"])   # mặc định Opus khác Sonnet: vẫn gọi
+        self.assertEqual(self.mo_hinh_goi(), ["sonnet", "sonnet", None])   # QĐ705: lần 03 là mặc định CLI (CDA PTD-22 6.1)
         self.assertEqual((kq["nguon_id"], kq["chu"]), (self.c1, "ok"))
 
 
@@ -634,7 +634,7 @@ class KiemZ12(unittest.TestCase):
         for chu in ("const CHU_VN = 'Việc nền chưa đặt riêng và bot nền sau này dùng dòng này. Trò chuyện AI không theo.';",
                     "k === 'viecnen_chung' ? ' <button class=\"nut-ico nho\" data-ivn title=\"' + CHU_VN",
                     "if ('ivn' in d) { ev.stopImmediatePropagation(); bao(CHU_VN, 'thongtin'); return; }",
-                    "'Trò chuyện AI chưa đặt thì dùng mặc định của nguồn ưu tiên 1; việc nền chưa đặt riêng theo dòng \"' + nbsp(LV.viecnen_chung) + '\"'",
+                    "$('#md-ghichu').textContent = CHU_TTD.M04.replace('{viecnen_chung}', nbsp(LV.viecnen_chung || ''));",   # QĐ705 (1), (2): M04 (TAM P20-CHU)
                     "bao('Đã đổi mô hình cho \"' + D.dsmh.loai_viec[lv] + '\": ' + ten + ' · ' + tn + '.', 'xong');"):
             self.assertIn(chu, self.js, chu)
         self.assertIn('id="md-ghichu"', self.html)

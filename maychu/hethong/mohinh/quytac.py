@@ -422,11 +422,12 @@ class DocTaiLen:
 
 
 # ---------------- Mức cảnh báo (QĐ695), mức chặn (QĐ717) của lõi – đọc MỖI lần dùng ----------------
-def _doc_so(ten: str, mac_dinh: str, thumuc: Path | None) -> int:
-    """Thông số số nguyên dương; trống / lạ / ≤ 0 → mặc định (K-c4)."""
+def _doc_so(ten: str, mac_dinh: str, thumuc: Path | None, sap: bool = False) -> int:
+    """Thông số số nguyên dương; trống / lạ / ≤ 0 → mặc định (K-c4). `sap` = giá trị sắp áp dụng (`thongso.doc_sap`)."""
     from maychu.hethong.caidat import thongso
+    doc = thongso.doc_sap if sap else thongso.doc_mot
     try:
-        n = int(float(thongso.doc_mot(ten, mac_dinh, thumuc) or mac_dinh))
+        n = int(float(doc(ten, mac_dinh, thumuc) or mac_dinh))
     except (TypeError, ValueError, OverflowError):
         return int(mac_dinh)
     return n if n > 0 else int(mac_dinh)
@@ -443,9 +444,15 @@ def muc_canh_bao(thumuc: Path | None = None) -> int:
 
 
 def nhac_muc(thumuc: Path | None = None) -> str | None:
-    """QĐ717 – Q26 (cột A TẠM): dòng nhắc ở Thông số khi mức báo > mức không nhận; không chặn lưu. Bình thường → None."""
-    canh, chan = muc_canh_bao(thumuc), muc_chan(thumuc)
-    return _chu717("Q26").format(canh=_so(canh), chan=_so(chan)) if canh > chan else None
+    """QĐ717 – Q26 (cột A TẠM): dòng nhắc ở Thông số khi mức báo > mức không nhận; không chặn lưu. Bình thường → None.
+    L-P8-2 (CPO SUALOI-P8-HOI-TL chọn A, 29/11): xét cặp SẮP áp dụng trước (hộp Sửa mặc định ngày mai – báo ngay lúc đặt,
+    số trong câu là số sắp áp dụng), rồi cặp đang áp dụng hôm nay."""
+    for sap in (True, False):
+        canh = _doc_so(TEN_MUC, MUC_MAC_DINH, thumuc, sap)
+        chan = _doc_so(TEN_MUC_CHAN, MUC_CHAN_MAC_DINH, thumuc, sap)
+        if canh > chan:
+            return _chu717("Q26").format(canh=_so(canh), chan=_so(chan))
+    return None
 
 
 # ---------------- Tệp quy tắc trong `bonao/` (PD28) ----------------

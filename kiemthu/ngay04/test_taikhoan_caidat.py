@@ -3,6 +3,7 @@ import os
 import stat
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from maychu.dulieu import ketnoi
@@ -61,6 +62,10 @@ class KiemMayChu(unittest.TestCase):
         self.assertEqual(self.c.get("/docs").status_code, 404)
 
     def test_dang_nhap_02_lop(self):
+        # L19 (CTO 29/11, CPO SUALOI-P8-NHAN): cố định bước mã 30 giây trong bài – bài chạy qua mốc đổi bước thì "mã của bước đã
+        # dùng" thành mã bước mới chưa dùng → 200 thay 400 (chập chờn, bộ đủ 2ec1285). Máy chủ và bài dùng cùng 01 bước.
+        co_dinh = totp.buoc()
+        self.enterContext(mock.patch.object(totp, "buoc", lambda luc=None: co_dinh))
         r = self.c.post("/api/dangnhap", json={"ten": "chu", "matkhau": "sai-mat-khau"}, headers=self.h)
         self.assertEqual(r.status_code, 400)
         khoa = self.dang_nhap_lan_dau()

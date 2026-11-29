@@ -1,4 +1,4 @@
-// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M15 (dòng nhắc Q26 màn Thông số) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
+// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M15 (dòng nhắc Q26 màn Thông số), M23, M24 (màn 13 Thứ tự dùng) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
 // cách chèn học từ CDO sc_chatdai.mjs / sau.js (mauChat, dongMau). Mã chạy ở trang không dùng dấu gạch ngược.
 // Chọn bài: biến BAI = "M01,M02,M03" (mặc định cả 03); KHO = "1920,1440,1280,1024,390".
 const BAI = (process.env.BAI || 'M01,M02,M03').split(',');
@@ -310,6 +310,64 @@ const DO_M15 = `(() => { ${CONG_CU}
     so_de: de.length, de: de.slice(0, 5), chu_cat: s.scrollWidth > s.clientWidth + 1, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1,
     vach_trai: parseFloat(st.borderLeftWidth) >= 2, tuong_phan: Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 100) / 100,
     co_chu_px: st.fontSize}; })()`;
+// M23, M24 (0.11.0 P20: PD94, PD95; QĐ706 hướng A, QĐ160, QĐ678; S5): màn 13 "Thứ tự dùng". Dữ liệu giả (SỐ MẪU: 02 gói × 02 tài khoản
+// + 01 khóa API, cùng khuôn GET /api/mohinh với bài kiemthu/ban0110/test_p20_thutu_nguon.py) đặt vào D.md rồi vẽ lại bằng veMoHinh();
+// A38 POST /api/mohinh/thutu được chặn trong trang (fetch giả trả {nguon} theo thân gửi) để ĐẾM số lần gửi – không phụ thuộc máy thử.
+const TTD_MAU = (() => { const tk = (g, n, u, t5, tt) => ({id: g[0] + n, ma: 'goi_' + g + '_0' + n, loai: 'goi', goi: g, taikhoan: n, trangthai: 'dung', uutien: u, tyle_5gio: t5, tyle_tuan: tt, do_luc: null});
+  const g = (ma, n) => ({taikhoan: n, ma, da_noi: true, mota_goi: n === 1 ? 'Max' : 'Pro', goi_ten: null, ten_hien: null, ma_daihan: null});
+  return JSON.stringify({so_viec_ai_songsong: 3, ty_gia_usd: null, thang: {thang: 11, tien_that_usd: 2.28},
+    nguon: [tk('claude', 1, 1, 38, 62), tk('claude', 2, 2, 0, 0), tk('chatgpt', 1, 3, 12, 88), tk('chatgpt', 2, 4, 0, 0),
+      {id: 'k1', ma: 'khoa_anthropic_01', loai: 'khoa_api', hang: 'anthropic', ten: 'Anthropic', trangthai: 'dung', uutien: 5}],
+    goi: {claude: [g('goi_claude_01', 1), g('goi_claude_02', 2)], chatgpt: [g('goi_chatgpt_01', 1), g('goi_chatgpt_02', 2)]}}); })();
+const DAT_TTD = tt => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  window.DEM_A38 = 0; const f0 = window.fetch; window.fetch = async (u, o) => { if (String(u).endsWith('/api/mohinh/thutu')) { window.DEM_A38++;
+    const t = JSON.parse(o.body).thutu, ng = D.md.nguon; return new Response(JSON.stringify({nguon: t.map(m => ng.find(n => n.ma === m))}), {status: 200, headers: {'Content-Type': 'application/json'}}); }
+    return f0(u, o); };
+  D.md = JSON.parse('${TTD_MAU}'); D.dn = {}; D.mdh = {}; veMoHinh(); await ngu(300);
+  if ('${tt}' === 'sau') { await ttdLuu(ttdDoiThe(ttdDs(D.md.nguon))); await ngu(400); } })()`;
+const DO_M23 = `(async () => { ${CONG_CU}
+  const p = document.getElementById('p13'), l = document.getElementById('ds-nguonai'); if (!p || !vis(l)) return {loi_man: 'chưa hiện #ds-nguonai'};
+  const the = [...l.querySelectorAll(':scope > .o-goi')].filter(vis), rt = the.map(e => R(e));
+  const hop = e => { const r = e.getBoundingClientRect(); let x = {left: r.left, 'top': r['top'], right: r.right, bottom: r.bottom};
+    for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const q = a.getBoundingClientRect(); x = {left: Math.max(x.left, q.left), 'top': Math.max(x['top'], q['top']), right: Math.min(x.right, q.right), bottom: Math.min(x.bottom, q.bottom)}; }
+    return x; };
+  const bam = [...l.querySelectorAll('button, a, input, [role=button]')].filter(vis), de = [];
+  for (let i = 0; i < bam.length; i++) for (let j = i + 1; j < bam.length; j++) { const a = bam[i], b = bam[j]; if (a.contains(b) || b.contains(a)) continue;
+    const x = hop(a), y = hop(b); const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x['top'], y['top']);
+    if (w > 1 && h > 1) de.push(ten(a) + ' × ' + ten(b)); }
+  const vuot = the.flatMap(t => { const k = t.getBoundingClientRect(); return [...t.querySelectorAll('*')].filter(vis).filter(e => !e.closest('svg')).filter(e => { const r = e.getBoundingClientRect(); return r.right > k.right + 0.5 || r.left < k.left - 0.5; }).map(ten); });
+  const mau = c => { const m = c.match(/[0-9.]+/g) || [0, 0, 0, 0]; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const sang = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const nen = e => { for (let x = e; x; x = x.parentElement) { const c = mau(getComputedStyle(x).backgroundColor); if (c[3] >= 0.99) return c; } return [255, 255, 255, 1]; };
+  const tp = [...l.querySelectorAll('*')].filter(vis).filter(e => !e.closest('[disabled]') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => {
+    const l1 = sang(mau(getComputedStyle(e).color)), l2 = sang(nen(e)); return {e: ten(e), tl: Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 100) / 100}; }).filter(x => x.tl < 4.5);
+  const nut = [...l.querySelectorAll('.ttd-nut, .ttd-doi')].filter(vis).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+  const tb = document.getElementById('tb-msg'), rb = tb && !tb.hidden && vis(tb) ? tb.getBoundingClientRect() : null;
+  return {so_the: the.length, the: rt, so_de: de.length, de: de.slice(0, 5), so_vuot: vuot.length, vuot: vuot.slice(0, 5), cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1,
+    so_tuong_phan: tp.length, tuong_phan: tp.slice(0, 5), co_khoa: !!(the[the.length - 1] && the[the.length - 1].querySelector('.ttd-khoa .lucide-lock')),
+    nam_hien: [...l.querySelectorAll('.ttd-nam')].filter(vis).length, nut, doi_hien: vis(l.querySelector('.ttd-doi')), cam: matchMedia('(pointer: coarse)').matches,
+    dau: ttdThe(D.md.nguon)[0], bao: rb ? {chu: tb.innerText.trim(), trong: rb.left >= 0 && rb['top'] >= 0 && rb.right <= innerWidth && rb.bottom <= innerHeight} : null}; })()`;
+// M24 kéo bằng chuột thật (CDP Input.dispatchMouseEvent): tọa độ tính trong trang lúc chạy (chuot_tinh) – tay nắm thẻ ChatGPT → giữa thẻ
+// Claude; rồi tay nắm tài khoản 02 thẻ Claude → dòng tài khoản 01. Theo dõi trong lúc kéo: thẻ đè thanh trái, đầu màn, cuộn.
+const THEO_M24 = `const dau = document.getElementById('dau-man'), cuon = document.querySelector('#app .cuon-trong'), nav = document.querySelector('nav.menu').getBoundingClientRect();
+  window.THEO = {dau0: dau ? dau.getBoundingClientRect()['top'] : null, cuon0: cuon ? cuon.scrollTop : 0, de_nav: 0, dau_lech: 0, troi: 0};
+  document.addEventListener('pointermove', () => { const k = document.querySelector('#p13 .ttd-keo'); if (k) { const r = k.getBoundingClientRect(); THEO.de_nav = Math.max(THEO.de_nav, Math.round((nav.right - r.left) * 100) / 100); }
+    if (dau) THEO.dau_lech = Math.max(THEO.dau_lech, Math.abs(Math.round((dau.getBoundingClientRect()['top'] - THEO.dau0) * 100) / 100)); if (cuon) THEO.troi = Math.max(THEO.troi, Math.abs(cuon.scrollTop - THEO.cuon0)); });`;
+const KEO_M24 = `(() => { ${THEO_M24} const t = [...document.querySelectorAll('#ds-nguonai > .o-goi')], c = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r['top'] + r.height / 2)]; };
+  const nC = document.querySelector('#ds-nguonai [data-ttd-the="chatgpt"]'), tC = t.find(e => e.querySelector('[data-ttd-the="claude"]'));
+  const [x0, y0] = c(nC), [x1, y1] = c(tC), d = [['mousePressed', x0, y0]];
+  for (let i = 1; i <= 8; i++) d.push(['mouseMoved', Math.round(x0 + (x1 - x0) * i / 8), Math.round(y0 + (y1 - y0) * i / 8)]);
+  d.push(['mouseReleased', x1, y1]); return d; })()`;
+const KEO_M24_TK = `(() => { ${THEO_M24} const g = document.querySelector('#ds-nguonai [data-ttd-tk="goi_claude_02"]'), r1 = document.querySelector('#ds-nguonai [data-ttd-tk="goi_claude_01"]').closest('.tk-dong').getBoundingClientRect();
+  const a = g.getBoundingClientRect(), x0 = Math.round(a.left + a.width / 2), y0 = Math.round(a['top'] + a.height / 2), y1 = Math.round(r1['top'] + r1.height / 2), d = [['mousePressed', x0, y0]];
+  for (let i = 1; i <= 6; i++) d.push(['mouseMoved', x0, Math.round(y0 + (y1 - y0) * i / 6)]); d.push(['mouseReleased', x0, y1]); return d; })()`;
+const DO_M24 = `(async () => { await new Promise(r => setTimeout(r, 300)); const l = document.getElementById('ds-nguonai'); const ds = ttdDs(D.md.nguon);
+  const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  return {a38: window.DEM_A38, dau: ttdThe(D.md.nguon)[0], tk02_truoc_01: ds.indexOf('goi_claude_02') < ds.indexOf('goi_claude_01'), theo: window.THEO || null,
+    cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1, cam: matchMedia('(pointer: coarse)').matches,
+    nam_hien: [...l.querySelectorAll('.ttd-nam')].filter(vis).length, nut: [...l.querySelectorAll('.ttd-nut, .ttd-doi')].filter(vis).map(e => Math.round(Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height)))}; })()`;
+
 const NOI = (...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -330,6 +388,10 @@ for (const kho of KHO) {
   if (BAI.includes('M12') && !kho[2]) for (const n of ['thongbao', 'chung']) CA.push({ten: 'M12_' + n, kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 600, do: DO_M12(n), anh: kho[0] === 1440});
   if (BAI.includes('M14')) for (const tt of ['ds', 'ct', 'loi']) CA.push({ten: 'M14_' + tt, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('27'), DAT_KN(tt)), cho_sau: 500, do: DO_M14, anh: kho[0] === 1440 || kho[2]});
   if (BAI.includes('M15')) CA.push({ten: 'M15_q26', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), DAT_Q26), cho_sau: 500, do: DO_M15, anh: kho[0] === 1440 || kho[2]});   // L-P8-2
+  if (BAI.includes('M23')) for (const tt of ['truoc', 'sau']) CA.push({ten: 'M23_' + tt, kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: NOI(MO('13'), DAT_TTD(tt)), cho_sau: 500, do: DO_M23, anh: kho[0] === 1440 || kho[2]});
+  if (BAI.includes('M24') && kho[0] === 1440) { CA.push({ten: 'M24_the', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, chuot_tinh: KEO_M24, do: DO_M24, anh: true});
+    CA.push({ten: 'M24_tk', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, chuot_tinh: KEO_M24_TK, do: DO_M24, anh: false});
+    CA.push({ten: 'M24_cam', kho: [844, 390, true], chedo: CHEDO, cam: true, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, do: DO_M24, anh: true}); }   // S5: điện thoại xoay ngang, cảm ứng, không .mb
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
   if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});
 }

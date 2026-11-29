@@ -194,6 +194,19 @@ def doc_mot(ten: str, macdinh: str | None = None, thumuc: Path | None = None) ->
     return d[1] if d and d[1] not in (None, "") else macdinh
 
 
+def doc_sap(ten: str, macdinh: str | None = None, thumuc: Path | None = None) -> str | None:
+    """Giá trị SẮP áp dụng (dòng hiệu lực xa nhất đã đặt, kể cả ngày mai trở đi; bỏ dòng đã hủy hieuluc_tu = hieuluc_den);
+    chưa đặt ngày sau hôm nay thì = giá trị hôm nay. L-P8-2 (CPO SUALOI-P8-HOI-TL chọn A): Q26 báo ngay lúc đặt mức."""
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        d = cn.execute("SELECT giatri FROM thongso WHERE ten = ? AND congty_id IS NULL AND hieuluc_tu > ?"
+                       " AND (hieuluc_den IS NULL OR hieuluc_den > hieuluc_tu) ORDER BY hieuluc_tu DESC, tao_luc DESC, rowid DESC"
+                       " LIMIT 1", (ten, _hom_nay())).fetchone()
+    finally:
+        cn.close()
+    return d[0] if d and d[0] not in (None, "") else doc_mot(ten, macdinh, thumuc)
+
+
 def doc_het(thumuc: Path | None = None, xungho: dict | None = None) -> dict:
     from maychu.dulieu import hoso   # QĐ598: "khi_trong" là chữ cố định có mẫu; mặc định "bạn"
     ngay = _hom_nay()

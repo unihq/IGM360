@@ -1110,6 +1110,22 @@ body.dien-thoai #app.mb{overflow:visible}
  #p13 .tk-dong>.f1>:not(b){grid-column:1/-1}
  #p13 .tk-dong>.nhan,#p13 .tk-dong>.ttag{grid-column:1/-1;justify-self:start;margin-top:2px}
 }
+/* 0.11.0 P20 – sửa tràn khổ 1024 (M23 so_vuot 12; thẻ rộng 222, thân 184): (1) cột lưới của thẻ minmax(0,1fr) – cột không nở theo
+   chữ không ngắt (min-content của nhãn "Chưa đặt hạn mức", "Luôn dùng sau gói") nên thẻ Khóa API không vượt mép. (2) Đầu thẻ khi
+   lưới 03 thẻ hẹp hơn 1060 (đo 1440: cần 1010 để "ChatGPT · Codex" 139 + nhãn "Ưu tiên n" 71 + logo, tay nắm cùng 01 hàng; dư 50
+   cho phông khác): cả 03 thẻ cùng kiểu – hàng 1 logo + nhãn "Ưu tiên n" / "Luôn dùng sau gói" ở mép phải (như 1440), hàng 2 tên + phí
+   rộng hết thẻ; đầu thẻ cùng cao (lưới con), không đè tên. Lưới đặt container tên ttd (không đặt ở thẻ: thẻ có container-type thì mất
+   lưới con). Dự phòng ngoài truy vấn: khối tên flex-basis:auto, nhãn tự xuống hàng thay vì đè tên. (3) Nút "Chuyển sang mã dài hạn"
+   rộng 207 > 144 ở thân hẹp: chữ nút xuống 02 dòng, chỉ ngắt ở chỗ cách thường ("mã dài hạn" giữ &nbsp;), text-wrap:balance →
+   "Chuyển sang / mã dài hạn". Điện thoại (.mb) giữ nguyên. */
+#p13 #ds-nguonai{container:ttd / inline-size}
+#p13 .goi3>.the.o-goi{grid-template-columns:minmax(0,1fr)}
+#app:not(.mb) #p13 .o-goi>.dong:has(>.ttd-uu,>.ttd-khoa){flex-wrap:wrap;row-gap:6px}
+#app:not(.mb) #p13 .o-goi>.dong:has(>.ttd-uu,>.ttd-khoa)>.f1{flex-basis:auto}
+#app:not(.mb) #p13 .o-goi>.dong>.ttd-uu{margin-left:auto}
+@container ttd (width < 1060px){#app:not(.mb) #p13 .o-goi>.dong:has(>.ttd-uu,>.ttd-khoa){row-gap:8px}
+ #app:not(.mb) #p13 .o-goi>.dong:has(>.ttd-uu,>.ttd-khoa)>.f1{order:3;flex:1 0 100%}}
+@container (width < 392px){#app:not(.mb) #p13 .md-khoi .btn{max-width:100%;height:auto;min-height:32px;padding-top:6px;padding-bottom:6px;white-space:normal;text-wrap:balance;text-align:left;line-height:1.3}}
 .tc-dai-dau{flex:none;width:100%;height:56px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--ke);margin-bottom:6px}
 /* 0.11.0 P7 – màn 27 "Kỹ năng, quy tắc" (PD23, PD24; QĐ629 hướng B, QĐ635, QĐ640–QĐ643, QĐ678; bản vẽ 14.Kynang_Quytac_DM
    Kynang_03, 04, 06–10, 12): 01 khối thẻ – đầu khối 56 · danh sách / trang chi tiết cuộn trong khối · dải chân nút. Mọi lớp riêng mang
@@ -1191,6 +1207,32 @@ body.dien-thoai #app.mb{overflow:visible}
 .mb #p27 .kn-lk{min-height:44px}
 .mb #p27 .kn-x{width:44px;height:44px;margin:-12px -12px -12px 0}
 .mb #p27 .kn-bao{left:12px;right:12px;bottom:76px;max-width:none}
+/* 0.11.0 P20 – Thứ tự dùng nguồn AI màn 13 (PD94, PD95; QĐ706 hướng A, QĐ160; bản phác CDO 69.Banve_Duyet_Congcu_Thutu Q704_m13a_*):
+   tay nắm 6 chấm (chỉ chuột – cảm ứng ẩn, S5: xét pointer, không xét bề rộng), nút lên / xuống, ⇅ giữa 02 thẻ gói, ổ khóa thẻ Khóa API.
+   Lớp mới tiền tố ttd- (C9, G12). Tay nắm / nút của dòng tài khoản đặt tuyệt đối trong dòng (dòng là lưới con ở thẻ hẹp – @container
+   #p13 .tk-dong) để không chen ô lưới. 0 bóng mới (BONG 0.9.0), 0 vạch trái (QĐ575), nền chỉ --khoi, --xam có sẵn. */
+#p13 #ds-nguonai{position:relative}
+#p13 .ttd-nam{display:inline-flex;align-items:center;justify-content:center;width:16px;height:32px;margin-left:-8px;color:var(--phu);cursor:grab;flex:none;touch-action:none}
+#p13 .ttd-keo .ttd-nam{cursor:grabbing}
+#p13 .o-goi>.dong:has(>.ttd-uu){flex-wrap:wrap;row-gap:6px}   /* thẻ hẹp (1024): nhãn "Ưu tiên n" xuống dòng, không tràn thẻ (M23) */
+#p13 .ttd-uu{flex:none;align-self:flex-start;font-weight:600;font-size:12px;line-height:20px;padding:0 8px;border:1px solid var(--xanh-chu);color:var(--xanh-chu);border-radius:999px;background:var(--khoi);white-space:nowrap}
+#p13 .tk-dong{position:relative}
+#p13 .tk-dong:has(>.ttd-ln){padding-right:86px}
+#p13 .tk-dong>.ttd-nam{position:absolute;left:-19px;top:50%;transform:translateY(-50%);margin:0}
+#p13 .tk-dong>.ttd-ln{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+#p13 .ttd-ln{display:inline-flex;gap:4px;flex:none}
+#p13 .ttd-nut{width:32px;height:32px;border:1px solid var(--ke);border-radius:8px;background:var(--khoi);display:inline-flex;align-items:center;justify-content:center;color:var(--chu)}
+#p13 .ttd-nut:hover:not([disabled]),#p13 .ttd-doi:hover{background:var(--xam)}
+#p13 .ttd-nut[disabled]{opacity:.4;cursor:default}
+#p13 .ttd-doi{position:absolute;z-index:3;width:32px;height:32px;transform:translate(-50%,-50%);border-radius:999px;border:1px solid var(--ke);background:var(--khoi);display:flex;align-items:center;justify-content:center;color:var(--chu)}
+#p13 .ttd-doi:not(.ttd-doc) svg{transform:rotate(90deg)}
+#p13 .ttd-khoa{order:2;margin-left:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--phu);white-space:nowrap}
+#p13 .ttd-md{display:inline-flex;align-items:center;gap:6px}
+#p13 .ttd-keo{position:relative;z-index:5;outline:2px solid var(--xanh-chu);outline-offset:2px}
+#p13 .ttd-dich{outline:2px dashed var(--vien);outline-offset:2px}
+@media (pointer:coarse){#p13 .ttd-nam{display:none}#p13 .ttd-nut{width:44px;height:44px}#p13 .ttd-doi{width:44px;height:44px}#p13 .tk-dong:has(>.ttd-ln){padding-right:110px}}
+.mb #p13 .ttd-doi,.mb #p13 .ttd-nut{width:44px;height:44px}
+.mb #p13 .tk-dong:has(>.ttd-ln){padding-right:110px}
 </style><link rel="icon" href="/tainguyen/logo/favicon.ico"><link rel="apple-touch-icon" href="/tainguyen/logo/igm360_180.png"><link rel="stylesheet" href="/tainguyen/dangnhap3d.css"></head><body>
 <!-- 0.9.0 (QĐ375): lớp phông nền Mẫu 1, chép nguyên của DM; aria-hidden, không nhận bấm, không chữ -->
 <div class="pn pn1" aria-hidden="true"><i class="pn-dom a"></i><i class="pn-dom b"></i><i class="pn-dom c"></i>
@@ -1910,7 +1952,7 @@ body.dien-thoai #app.mb{overflow:visible}
   <path d="M11 4h10" />
   <path d="M11 8h7" />
   <path d="M11 12h4" />
-</svg><span>Thứ tự dùng: ưu&nbsp;tiên&nbsp;1 hết hạn&nbsp;mức thì sang ưu&nbsp;tiên&nbsp;2, rồi 3. Số việc AI chạy cùng lúc: <b class="chu-den" id="md-songsong"></b> (đổi ở Cài&nbsp;đặt&nbsp;›&nbsp;Thông&nbsp;số).</span></div>
+</svg><span><span id="ttd-dong1">Thứ tự dùng: kéo thẻ hoặc bấm ⇅ để đổi; ưu&nbsp;tiên&nbsp;1&nbsp;hết hạn&nbsp;mức thì sang ưu&nbsp;tiên&nbsp;2, rồi khóa&nbsp;API. </span>Số việc AI chạy cùng lúc: <b class="chu-den" id="md-songsong"></b> (đổi ở Cài&nbsp;đặt&nbsp;›&nbsp;Thông&nbsp;số).</span></div>
       <div class="luoi3 goi3" id="ds-nguonai"></div>
       <div class="dau-muc"><span class="t16 b7">Mô hình mặc định theo loại việc</span><span class="phu t13" id="md-ghichu">Việc nào chưa đặt thì dùng mô hình mặc định của nguồn ưu tiên 1</span></div>
       <div class="bang" id="ds-mohinh"></div>

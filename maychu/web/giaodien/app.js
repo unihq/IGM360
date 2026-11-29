@@ -188,7 +188,8 @@ function viTriBao() {
   const tr = $('#p' + S.trang), cd = S.trang === '09' && tr && [...tr.querySelectorAll('.cd-ct')].find(x => x.offsetParent);
   if (cd) return (innerHeight - cd.getBoundingClientRect().bottom + 8) + 'px';
   if (!tr || !tr.offsetParent) return '';
-  const r = tr.getBoundingClientRect(); return (innerHeight - (r.bottom - parseFloat(getComputedStyle(tr).paddingBottom || 0)) + 8) + 'px';
+  const r = tr.getBoundingClientRect();   // 0.11.0 M23: trang dài hơn cửa sổ (màn 13) – đáy khối dưới mép màn thì hộp vẫn trọn trong cửa sổ (≥ 08 px)
+  return Math.max(8, innerHeight - (r.bottom - parseFloat(getComputedStyle(tr).paddingBottom || 0)) + 8) + 'px';
 }
 function bao(t, loai) {
   const e = $('#tb-msg'), loi = loai === 'loi', giu = loai !== 'xong', [ic, mau] = MAU_BAO[loai] || MAU_BAO.loi;
@@ -1284,11 +1285,12 @@ async function mdXong(tk, kq) { D.mdh[tk] = null;
   await napMoHinh(); }
 function theGoi(g, ds, nguon, uu) {
   const dn = D.dn[g] || {}, ten = GOI_NGAN[g].replace('Gói ', '');
+  const tt = (typeof TTD_VE === 'object' && TTD_VE && TTD_VE[g]) || null;   // 0.11.0 PD94: tay nắm, nhãn "Ưu tiên n", nút lên / xuống (khối THUTU)
   const coTk = ds.some(x => x.da_noi), coDong = x => nguon.some(y => y.ma === x.ma && y.trangthai === 'dung');
   // QĐ164 (Z6-TK): mới cài hoặc đã gỡ hết thì thẻ hiện 01 dòng "Chưa có tài khoản" (N10)
   const rong = !ds.length || (ds.length === 1 && !ds[0].da_noi && !ds[0].khong_ro && !coDong(ds[0]));
-  let h = '<div class="the o-goi"><div class="dong">' + logoGoi(g) + '<div class="f1"><div class="t16 b7">' + esc(GOI_TEN[g]) + '</div><div class="t12 phu">Phí cố định tháng'
-    + (uu ? ' · <span class="nw">ưu&nbsp;tiên&nbsp;' + uu + '</span>' : '') + '</div></div></div>' + '<div class="than-goi">';   // 0.10.1 PD21: lưới con – 03 con
+  let h = '<div class="the o-goi"><div class="dong">' + (tt ? tt.nam : '') + logoGoi(g) + '<div class="f1"><div class="t16 b7">' + esc(GOI_TEN[g]) + '</div><div class="t12 phu">Phí cố định tháng'
+    + (uu && !tt ? ' · <span class="nw">ưu&nbsp;tiên&nbsp;' + uu + '</span>' : '') + '</div></div>' + (tt ? tt.uu : '') + '</div>' + '<div class="than-goi">';   // 0.10.1 PD21: lưới con – 03 con
   const mdMo = g === 'claude' ? Object.keys(D.mdh).filter(k => D.mdh[k]).map(Number) : [];   // hộp Đang kết nối đang mở
   if (rong && !dn.url && !mdMo.length) h += '<div class="tk-dong"><span class="anh-dd mini xam">1</span><div class="f1"><b>Chưa có tài&nbsp;khoản</b><div class="t12 phu">'
     + (g === 'claude' ? 'Kết nối bằng ' + CHU_MDH.toLowerCase() + ' 365&nbsp;ngày để dùng làm nguồn ưu&nbsp;tiên&nbsp;' + uu : 'Kết nối bằng tài khoản gói ChatGPT để dùng làm nguồn dự&nbsp;phòng') + '</div></div>'
@@ -1298,12 +1300,12 @@ function theGoi(g, ds, nguon, uu) {
     const go = (x.da_noi || coDong(x) || x.ma_daihan) && !(dn.url && dn.tk === x.taikhoan);
     const nutGo = go ? '<button class="btn-chu go-tk" data-go-goi="' + g + '" data-go-tk="' + x.taikhoan + '">' + ICON['user-minus'] + 'Gỡ tài&nbsp;khoản</button>' : '';
     const mdHet = g === 'claude' && x.ma_daihan && x.ma_daihan.het, cl = g === 'claude';
-    h += '<div class="tk-dong"' + tieuHetMh(n, x.taikhoan) + '><span class="anh-dd mini' + (x.da_noi || mdHet ? '' : ' xam') + '">' + x.taikhoan + '</span><div class="f1"><b>' + tenTk(x) + '</b>'
+    h += '<div class="tk-dong"' + tieuHetMh(n, x.taikhoan) + '>' + ((tt && tt.trai[x.taikhoan]) || '') + '<span class="anh-dd mini' + (x.da_noi || mdHet ? '' : ' xam') + '">' + x.taikhoan + '</span><div class="f1"><b>' + tenTk(x) + '</b>'
       + (x.da_noi && x.mota_goi ? '<div class="t12 phu">' + esc(x.mota_goi) + '</div>' : '')
       + (cl && x.ma_daihan ? '' : '<div class="t12 phu">' + (x.da_noi ? dnLuc(x) : x.khong_ro ? 'Chưa kiểm được trạng thái' : 'Chưa kết nối') + '</div>')
       + (cl ? '' : nutGo) + '</div>'
-      + (mdHet ? '<span class="nhan n-canh"><i></i>Mã hết hạn</span>' : x.da_noi ? '<span class="nhan n-dat"><i></i>Đã kết nối</span>'
-        : '<span class="nhan n-xem"><i></i>Chưa kết nối</span>') + '</div>'
+      + (mdHet ? '<span class="nhan n-canh"><i></i>Mã hết hạn</span>' : (tt && tt.nhan[x.taikhoan]) || (x.da_noi ? '<span class="nhan n-dat"><i></i>Đã kết nối</span>'
+        : '<span class="nhan n-xem"><i></i>Chưa kết nối</span>')) + ((tt && tt.phai[x.taikhoan]) || '') + '</div>'   // R24: nhãn vàng khi nguồn không chạy (khối THUTU)
       + (cl ? '<div class="md-khoi">' + theMd(x, nutGo) + '</div>' : '')   // 0.7.8 (Z13, N11b): hàng riêng rộng hết thẻ; "Gỡ tài khoản" xóa cả mã
       + (cl && coBaoLayLai(g, x.taikhoan) ? baoLayLai(D.trungChu[g], x.taikhoan) : '');   // Y38f L3: A8
     if (x.da_noi) h += '<div class="cot-doc g8">' + thanhHm('Cửa sổ 05 giờ', n.tyle_5gio, n.ma + '|5') + thanhHm('Tuần này', n.tyle_tuan, n.ma + '|t')
@@ -1356,28 +1358,39 @@ async function themTk(g) {
 }
 function veMoHinh() {
   const d = D.md; $('#md-songsong').textContent = hai(Number(d.so_viec_ai_songsong || 3));
+  const t1 = $('#ttd-dong1'); if (t1) t1.innerHTML = cum(CHU_TTD.T01) + ' ';   // 0.11.0 PD94: dòng đầu T01
   const khoa = d.nguon.filter(n => n.loai === 'khoa_api');
   // N10 b, QĐ160: số ưu tiên = thứ tự dùng thật (máy chủ đã xếp gói trước Khóa API). Gói chưa đăng nhập (chưa có dòng
   // G06) hiện số sẽ nhận: ngay sau các gói đã có, vẫn trước mọi Khóa API.
   let k = 0; const uu = {};
   d.nguon.filter(n => n.loai !== 'khoa_api' && n.trangthai === 'dung').forEach(n => { ++k; if (n.goi && !(n.goi in uu)) uu[n.goi] = k; });
   ['claude', 'chatgpt'].forEach(g => { if (!(g in uu)) uu[g] = ++k; });
-  $('#ds-nguonai').innerHTML = theGoi('claude', d.goi.claude, d.nguon, uu.claude) + theGoi('chatgpt', d.goi.chatgpt, d.nguon, uu.chatgpt)
-    + '<div class="the o-goi"><div class="dong"><div class="ico-tron">' + ICON['key-round'] + '</div><div class="f1"><div class="t16 b7">Khóa API</div><div class="t12 phu">Phí theo lượt</div></div></div><div class="than-goi">'
-    + (khoa.length ? khoa.map((n, i) => '<div class="tk-dong"><span class="anh-dd mini">K</span><div class="f1"><b>' + esc(tenNguon(n)) + '</b><div class="t12 phu">Cất ở mục&nbsp;Két&nbsp;khóa</div><div class="t12 phu">Ưu&nbsp;tiên&nbsp;' + (k + i + 1) + '</div></div>'
-        + (n.tran_tien_thang ? '<span class="nhan n-dat"><i></i>Đang dùng</span>' : '<span class="ttag xem">Chưa đặt hạn mức</span>') + '</div>').join('')
+  // 0.11.0 PD94 (QĐ706): thẻ gói theo thứ tự máy chủ đã xếp (thu_tu), tài khoản theo uutien; Khóa API luôn sau (QĐ160)
+  const thu = ttdThe(d.nguon), dsMa = ttdDs(d.nguon), xep = {}; TTD_VE = {};
+  thu.forEach(g => { xep[g] = ttdTkXep(d.goi[g], d.nguon); TTD_VE[g] = ttdPhanGoi(g, xep[g], d, uu[g]); });
+  const coDoi = thu.filter(g => (d.goi[g] || []).some(x => dsMa.includes(x.ma))).length >= 2;
+  $('#ds-nguonai').innerHTML = thu.map(g => theGoi(g, xep[g], d.nguon, uu[g])).join('')
+    + '<div class="the o-goi"><div class="dong"><div class="ico-tron">' + ICON['key-round'] + '</div><span class="ttd-khoa">' + ttdIc('lock', 'var(--phu)', 14) + esc(CHU_TTD.T03)
+    + '</span><div class="f1"><div class="t16 b7">Khóa API</div><div class="t12 phu">Phí theo lượt</div></div></div><div class="than-goi">'
+    + (khoa.length ? khoa.map((n, i) => '<div class="tk-dong">' + (dsMa.includes(n.ma) ? ttdNam('tk', n.ma) : '') + '<span class="anh-dd mini">K</span><div class="f1"><b>' + esc(tenNguon(n)) + '</b><div class="t12 phu">Cất ở mục&nbsp;Két&nbsp;khóa</div><div class="t12 phu">Ưu&nbsp;tiên&nbsp;' + (k + i + 1) + '</div></div>'
+        + (n.tran_tien_thang ? '<span class="nhan n-dat"><i></i>Đang dùng</span>' : '<span class="ttag xem">Chưa đặt hạn mức</span>') + ttdLn(dsMa, n.ma) + '</div>').join('')
       : '<div class="t13 phu">Chưa có khóa API. Chưa có khóa thì phần mềm chỉ dùng gói.</div><div class="t12 xem-chu">Thêm khóa ở mục Két khóa (có ở bản sau).</div>')
     + '</div><div class="kv"><span>Chi phí AI tháng&nbsp;' + d.thang.thang + '</span><span class="trai-so"><b class="so">' + usd(d.thang.tien_that_usd)
       + '</b><span class="so-tk">' + vnd(d.thang.tien_that_usd, d.ty_gia_usd) + '</span></span></div>'
-    + '</div>';
+    + '</div>' + (coDoi ? ttdNutDoi() : '');
+  TTD_VE = null; requestAnimationFrame(() => ttdDatDoi());   // ⇅ đặt theo vị trí thẻ thật
   requestAnimationFrame(() => document.querySelectorAll('#ds-nguonai .tdf[data-w]').forEach(e => { e.style.width = e.dataset.w + '%'; }));   // Z12: trượt tới số mới
   const dau = d.nguon.find(n => n.trangthai === 'dung');
   // QĐ178 (Z10): nút "Đổi" mở hộp chọn dùng chung danh sách với màn 08; mặc định lưu ở G08 theo loại việc
   const LV = (D.dsmh && D.dsmh.loai_viec) || {trochuyen: 'Trò chuyện AI', trichvanban: 'Trích văn bản (đường D)', dexuat: 'Đề xuất ở mục Chờ duyệt', baocaosang: 'Viết báo cáo sáng'};
   const cot = 'grid-template-columns:1.4fr 1fr 1fr 70px';
-  if (LV.viecnen_chung) $('#md-ghichu').textContent = 'Trò chuyện AI chưa đặt thì dùng mặc định của nguồn ưu tiên 1; việc nền chưa đặt riêng theo dòng "' + nbsp(LV.viecnen_chung) + '"';
+  $('#md-ghichu').textContent = CHU_TTD.M04.replace('{viecnen_chung}', nbsp(LV.viecnen_chung || ''));   // 0.11.0 PD94 (QĐ705 (1), (2)): M04 thay câu cũ
   $('#ds-mohinh').innerHTML = '<div class="hang tieu-de" style="' + cot + '"><span>Loại việc</span><span>Mô hình</span><span>Nguồn</span><span></span></div>'
     + Object.entries(LV).map(([k, v]) => { const x = mdLoai(k);   // Z10c: x.m trống = "Mặc định của nguồn" x.g
+      if (k === 'trochuyen') return '<div class="hang" style="' + cot + '"><b class="rong-mb">' + esc(v) + '</b><span data-l="Mô hình" class="ttd-md">'   // M01–M03 (QĐ705 (1))
+        + ttdIc('arrow-down-wide-narrow', 'var(--xanh-chu)', 16) + esc(CHU_TTD.M01) + '</span><span data-l="Nguồn">'
+        + (dau ? cum(CHU_TTD.M02.replace('{nguồn thẻ đầu}', tenNguon(dau.goi ? {goi: dau.goi} : dau).replace(/\u00a0/g, ' '))) : 'Chưa có nguồn')
+        + '</span><button class="btn-chu" data-ttd-cuon>' + ICON.pencil + 'Đổi</button></div>';
       const mat = ((D.dsmh && D.dsmh.macdinh_ct) || {})[k] && D.dsmh.macdinh_ct[k].mat;   // Đ6: nhóm đã đặt không còn tài khoản
       const iVn = k === 'viecnen_chung' ? ' <button class="nut-ico nho" data-ivn title="' + CHU_VN + '">' + icoMau(ICON['info'], 'var(--phu)', 14) + '</button>' : '';
       return '<div class="hang" style="' + cot + '"><b class="rong-mb' + (iVn ? ' ten-i' : '') + '">' + (iVn ? '<span>' + cum(v) + '</span>' : esc(v)) + iVn + '</b><span data-l="Mô hình"' + (x && x.m ? ' title="Bản cụ thể: ' + esc(x.m.ma) + '"'
@@ -1507,7 +1520,7 @@ function dsMhHtml(noi) { const q = MH.tim.trim().toLowerCase(), nh = D.dsmh ? D.
     if (coMd) {   // N2: khung chat chưa ghim thì ✓ ở đây (kể cả khi loại việc đặt 01 mô hình); hộp "Đổi": khi đặt về mặc định của nguồn
       const onMd = !dang.m && dang.g && dang.g.nhom === g.nhom;   // U10b F1 (QĐ190)
       h += '<button type="button" class="mh-dong' + (onMd ? ' on' : '') + '" data-mhmd="' + esc(g.nhom) + '"'
-        + (noi === 'chat' ? ' title="Bỏ ghim · cuộc này và các cuộc mới dùng mô hình mặc định của nguồn"' : '') + '><span class="f1">' + CHU_MD + '</span>'
+        + (noi === 'chat' ? ' title="' + esc(CHU_TTD.R16_re) + '"' : '') + '><span class="f1">' + CHU_MD + '</span>'
         + (onMd ? icoMau(ICON.check, 'var(--xanh-chu)', 16) : '') + '</button>'; }
     if (g.dang_tai) { h += '<div class="mh-tai">' + icoMau(ICON.loader, 'var(--xanh-chu)', 14) + 'Đang tải danh sách mô hình…</div>'; continue; }
     if (!hien.length) { h += '<div class="mh-tai">Chưa có danh sách: dùng mô hình mặc định của nguồn</div>'; continue; }
@@ -1526,7 +1539,7 @@ function dsMhHtml(noi) { const q = MH.tim.trim().toLowerCase(), nh = D.dsmh ? D.
 const bangMhHtml = noi => '<div class="mh-bang" data-mhbang="' + noi + '"><label class="mh-tim">' + icoMau(ICON.search, 'var(--phu)', 15)
   + '<input data-mhtim placeholder="Tìm nguồn, mô hình…" value="' + esc(MH.tim) + '"></label><div class="mh-ghi" title="'
   + 'Nhiều tài khoản cùng loại: dùng tài khoản đang chạy, hết hạn mức mới sang tài khoản dự phòng">'
-  + (noi === 'chat' ? 'Dùng ngay cho cuộc này và các cuộc mới' : 'Mô hình mặc định cho loại việc này · chỉ hiện nguồn đã kết nối') + '</div>'
+  + (noi === 'chat' ? CHU_TTD.R16 : 'Mô hình mặc định cho loại việc này · chỉ hiện nguồn đã kết nối') + '</div>'
   + '<div class="mh-ds">' + dsMhHtml(noi) + '</div><div class="mh-chan"><button type="button" class="mh-nhom" data-trang="13" data-mhdong>'
   + icoMau(ICON.plus, 'var(--xanh-chu)', 16) + '<span style="color:var(--xanh-chu)">Thêm nguồn AI ở mục Mô hình AI</span></button></div></div>';
 function veNutMh() { const e = $('#mh-chat'); if (e) e.innerHTML = nutMh() + (MH.noi === 'chat' ? bangMhHtml('chat') : ''); }
@@ -1550,23 +1563,17 @@ document.addEventListener('click', async ev => {
       try { await api('/mohinh/macdinh', {loai_viec: lv, khoa: x.m.khoa}); } catch (e) { bao(cau(e.message), 'loi'); return; }
       MH.noi = null; MH.dich = null; MH.tim = ''; MH.mo = null; dongHop(); await napDsMh(); if (D.md) veMoHinh(); veNutMh();
       bao('Đã đổi mô hình cho "' + D.dsmh.loai_viec[lv] + '": ' + ten + ' · ' + tn + '.', 'xong'); return; }
-    // QĐ190: chọn ở khung chat = cuộc đang mở dùng ngay (ghim) + đổi luôn mặc định "Trò chuyện AI"
-    datGhim(x.m.khoa); delete D.hong[D.htId]; dongMh();
-    try { await api('/mohinh/macdinh', {loai_viec: 'trochuyen', khoa: x.m.khoa}); }
-    catch (e) { bao('Đã chọn ' + ten + ' (' + tn + ') cho cuộc trò chuyện này; chưa đổi được mặc định: ' + cau(e.message), 'loi'); return; }
-    await napDsMh(); if (D.md) veMoHinh(); veNutMh();
-    bao('Đã chọn ' + ten + ' (' + tn + ') cho cuộc này và các cuộc mới.', 'xong'); return; }
+    // QĐ705 (2) (sửa 01 ý QĐ190; PD90): chọn ở khung chat = CHỈ ghim cuộc đang mở; Trò chuyện AI chạy theo Thứ tự dùng
+    datGhim(x.m.khoa); delete D.hong[D.htId]; dongMh(); veNutMh();
+    bao(CHU_TTD.R14.replace('{mô hình}', ten).replace('{nguồn}', tn), 'xong'); return; }
   if (d.mhmd) { const g = nhomMh(d.mhmd); if (!g) return; const tn = tenNguon(g).replace(/\u00a0/g, ' ');
     if (MH.noi === 'md') { const lv = MH.dich;   // S6: loại việc về "mặc định của nguồn" này
       try { await api('/mohinh/macdinh', {loai_viec: lv, khoa: g.khoa_md}); } catch (e) { bao(cau(e.message), 'loi'); return; }
       MH.noi = null; MH.dich = null; MH.tim = ''; MH.mo = null; dongHop(); await napDsMh(); if (D.md) veMoHinh(); veNutMh();
       bao('Đã đặt "' + D.dsmh.loai_viec[lv] + '" về mặc định của nguồn ' + tn + '.', 'xong'); return; }
-    // QĐ190: khung chat chọn dòng này = bỏ ghim cuộc này + mặc định "Trò chuyện AI" về mặc định của nguồn đó
-    datGhim(null); delete D.hong[D.htId]; dongMh();
-    try { await api('/mohinh/macdinh', {loai_viec: 'trochuyen', khoa: g.khoa_md}); }
-    catch (e) { bao('Đã bỏ ghim cuộc trò chuyện này; chưa đổi được mặc định: ' + cau(e.message), 'loi'); return; }
-    await napDsMh(); if (D.md) veMoHinh(); veNutMh();
-    bao('Đã bỏ ghim: cuộc này và các cuộc mới theo mặc định của nguồn ' + tn + '.', 'xong'); return; }
+    // QĐ705 (2) (PD90): khung chat chọn dòng này = bỏ ghim cuộc này – cuộc chạy theo Thứ tự dùng
+    datGhim(null); delete D.hong[D.htId]; dongMh(); veNutMh();
+    bao(CHU_TTD.R15, 'xong'); return; }
   if (d.doimd) { await napDsMh(); if (!D.dsmh) { bao((typeof xh === 'function' ? xh : String)('Chưa tải được danh sách mô hình, {gọi} thử lại.'), 'loi'); return; }
     MH.dich = d.doimd; MH.noi = 'md'; MH.tim = ''; MH.mo = null;
     $('#mh-tieu').textContent = 'Chọn mô hình · ' + nbsp(D.dsmh.loai_viec[d.doimd]); $('#mh-than13').innerHTML = bangMhHtml('md'); mo('h-chonmh'); }
@@ -2362,6 +2369,150 @@ async function nutKynang(t, d) {   // trả true khi nút thuộc màn 27
 document.addEventListener('change', ev => { const i = ev.target; if (i && i.id === 'kn-tep' && i.files && i.files[0]) taiTepKn(i.files[0]); });
 // </KYNANG>
 
+// <THUTU> 0.11.0 P20 – Thứ tự dùng nguồn AI ở màn 13 (phiếu PD94, PD95; QĐ705, QĐ706 hướng A, QĐ160; PTD-22 4.2 S4, S5, S7).
+// Thẻ vẽ theo thứ tự máy chủ đã xếp (`d.nguon` – dangnhap_goi.thu_tu); đổi bằng ⇅ (đổi chỗ 02 thẻ gói), nút lên / xuống (tài khoản
+// trong thẻ), kéo tay nắm (chỉ chuột – cảm ứng chỉ có nút, xét `(pointer: coarse)` / pointerType 'touch', KHÔNG theo bề rộng – S5).
+// Lưu: A38 POST /api/mohinh/thutu {thutu: [mã dòng G06 đang dùng theo thứ tự mới]} → {nguon}; lỗi → vẽ lại thứ tự cũ + hộp báo.
+// Thẻ Khóa API luôn sau gói (QĐ160): không tay nắm, không ⇅; khóa chỉ đổi chỗ với khóa cùng hãng. Lớp mới tiền tố ttd- (C9, G12).
+// Hàm thuần (ttdDs, ttdThe, ttdTkXep, ttdDoiThe, ttdDoiTk, ttdKeoTk, ttdKeoThe) – bài kiểm chạy bằng node với dữ liệu giả.
+// <THUTU_CHU> 0.11.0 P20 (phiếu PD90, PD94, PD95): chữ "Thứ tự dùng". SINH BẰNG CÔNG CỤ CHÉP CHỮ từ Danhsach_Chu_Tam_0110
+// (mục 1e T01–T05, M01, M02, M04; mục 1f R14–R18) cột A – không sửa tay. TAM P20-CHU – chờ anh chốt cuối bản (QĐ648, QĐ690).
+const CHU_TTD = {   // TAM P20-CHU
+  T01: "Thứ tự dùng: kéo thẻ hoặc bấm ⇅ để đổi; ưu tiên 1 hết hạn mức thì sang ưu tiên 2, rồi khóa API.",
+  T02: "Ưu tiên {n}",
+  T03: "Luôn dùng sau gói",
+  T04: ["Kéo đổi chỗ", "Lên", "Xuống", "Đổi chỗ"],
+  T05: "Đã đổi thứ tự dùng. Áp dụng từ lượt AI sau.",
+  M01: "Theo Thứ tự dùng ở trên",
+  M02: "Ưu tiên 1: {nguồn thẻ đầu}",
+  M04: "Trò chuyện AI chạy theo Thứ tự dùng ở trên; chọn mô hình ở khung chat chỉ áp cho cuộc đang mở. Việc nền chưa đặt riêng theo dòng \"{viecnen_chung}\"",
+  R14: "Đã chọn {mô hình} ({nguồn}) cho cuộc này.",
+  R15: "Đã bỏ ghim: cuộc này chạy theo Thứ tự dùng.",
+  R16: "Chỉ áp cho cuộc này",
+  R16_re: "Bỏ ghim · cuộc này chạy theo Thứ tự dùng",
+  get R17() { return (typeof xh === 'function' ? xh : String)("Thứ tự vừa đổi ở nơi khác. Đã tải lại thứ tự mới, {gọi} đổi lại nếu cần."); },
+  R18: "Chưa lưu được: gói luôn dùng trước khóa API.",
+  R22: "Chưa lưu được: danh sách gửi lên không khớp các nguồn đang dùng. Đã tải lại thứ tự hiện có.",
+  R23: "Chưa lưu được: các tài khoản cùng loại phải đứng liền nhau (vd Tài khoản 1, Tài khoản 2 của Claude).",
+  R24: ["Hết hạn mức đến {giờ}", "Tạm nghỉ đến {giờ}"]};
+// </THUTU_CHU>
+// Mã loại nguồn – cùng luật dangnhap_goi.loai_nguon: mọi tài khoản cùng gói / mọi khóa cùng hãng chung 01 mã
+const ttdLoai = ma => { const m = /^(goi_(?:claude|chatgpt)|khoa_[a-z0-9]+?)_\d\d$/.exec(String(ma || '')); return m ? m[1] : String(ma || ''); };
+const ttdLaGoi = l => l.startsWith('goi_');
+const ttdDs = nguon => (nguon || []).filter(n => n.trangthai === 'dung').map(n => n.ma);   // thân A38: mã dòng G06 đang dùng
+const ttdBang = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+// Thứ tự thẻ gói: theo dòng gói đang dùng đầu tiên của mỗi gói; gói chưa có dòng xếp sau (Claude, ChatGPT)
+const ttdThe = nguon => { const r = []; (nguon || []).forEach(n => { if (n.loai === 'goi' && n.trangthai === 'dung' && n.goi && !r.includes(n.goi)) r.push(n.goi); });
+  ['claude', 'chatgpt'].forEach(g => { if (!r.includes(g)) r.push(g); }); return r; };
+// Tài khoản trong thẻ theo `uutien` dòng G06 (thứ tự máy chủ); tài khoản chưa có dòng đang dùng đứng sau, giữ số tài khoản
+const ttdTkXep = (ds, nguon) => { const vt = ma => { const i = (nguon || []).findIndex(n => n.ma === ma && n.trangthai === 'dung'); return i < 0 ? 1e6 : i; };
+  return (ds || []).map((x, i) => [x, i]).sort((a, b) => (vt(a[0].ma) - vt(b[0].ma)) || (a[1] - b[1])).map(p => p[0]); };
+const ttdKhoi = ds => { const k = []; ds.forEach(ma => { const l = ttdLoai(ma); if (k.length && k[k.length - 1][0] === l) k[k.length - 1][1].push(ma); else k.push([l, [ma]]); }); return k; };
+// ⇅: đổi chỗ 02 khối gói đầu; khóa API giữ sau (QĐ160)
+function ttdDoiThe(ds) { const k = ttdKhoi(ds), i = k.findIndex(x => ttdLaGoi(x[0])), j = i < 0 ? -1 : k.findIndex((x, n) => n > i && ttdLaGoi(x[0]));
+  if (i < 0 || j < 0) return ds.slice(); [k[i], k[j]] = [k[j], k[i]]; return k.flatMap(x => x[1]); }
+// Kéo thẻ gói `a` thả lên thẻ gói `b`: khối `a` vào chỗ khối `b` (chỉ giữa các khối gói)
+function ttdKeoThe(ds, a, b) { const k = ttdKhoi(ds), i = k.findIndex(x => x[0] === a), j = k.findIndex(x => x[0] === b);
+  if (i < 0 || j < 0 || i === j || !ttdLaGoi(a) || !ttdLaGoi(b)) return ds.slice(); const [x] = k.splice(i, 1); k.splice(j, 0, x); return k.flatMap(y => y[1]); }
+// Lên (-1) / xuống (+1) 01 bậc trong cùng loại (S4: không sang thẻ khác)
+function ttdDoiTk(ds, ma, buoc) { const i = ds.indexOf(ma), j = i + buoc;
+  if (i < 0 || j < 0 || j >= ds.length || ttdLoai(ds[j]) !== ttdLoai(ma)) return ds.slice(); const r = ds.slice(); [r[i], r[j]] = [r[j], r[i]]; return r; }
+// Kéo tài khoản `ma` thả lên tài khoản `toi` cùng loại; khác loại (thẻ khác) → không đổi (S4)
+function ttdKeoTk(ds, ma, toi) { if (!toi || ma === toi || ttdLoai(ma) !== ttdLoai(toi) || !ds.includes(ma) || !ds.includes(toi)) return ds.slice();
+  const i = ds.indexOf(ma), j = ds.indexOf(toi), r = ds.filter(x => x !== ma); r.splice(r.indexOf(toi) + (i < j ? 1 : 0), 0, ma); return r; }
+// Xếp lại d.nguon theo danh sách mới (dòng đang dùng theo `moi`, dòng khác giữ sau) – vẽ ngay trước khi máy chủ trả lời
+const ttdXepNguon = (nguon, moi) => [...moi.map(m => nguon.find(n => n.ma === m && n.trangthai === 'dung')).filter(Boolean), ...nguon.filter(n => !(n.trangthai === 'dung' && moi.includes(n.ma)))];
+// ---- Phần vẽ (theGoi / veMoHinh đọc TTD_VE trong lúc vẽ)
+let TTD_VE = null;
+const ttdCam = () => !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // S5
+const ttdIc = (t, mau, co) => ICON[t] ? icoMau(ICON[t], mau, co) : '';
+const ttdNam = (k, v) => '<span class="ttd-nam" data-ttd-' + k + '="' + esc(v) + '" title="' + esc(CHU_TTD.T04[0]) + '" aria-hidden="true">' + ttdIc('grip-vertical', 'var(--phu)', 18) + '</span>';
+const ttdNut = (k, ma, nhan, ic, duoc) => '<button type="button" class="ttd-nut" data-ttd-' + k + '="' + esc(ma) + '" aria-label="' + esc(nhan) + '"' + (duoc ? '' : ' disabled') + '>' + ttdIc(ic, 'var(--chu)', 16) + '</button>';
+// Nút lên / xuống của 01 dòng (tài khoản gói hoặc khóa API) đang dùng; dòng chưa có G06 đang dùng: không nút
+function ttdLn(ds, ma) { const i = ds.indexOf(ma); if (i < 0) return '';
+  const len = i > 0 && ttdLoai(ds[i - 1]) === ttdLoai(ma), xuong = i < ds.length - 1 && ttdLoai(ds[i + 1]) === ttdLoai(ma);
+  return '<span class="ttd-ln">' + ttdNut('len', ma, CHU_TTD.T04[1], 'chevron-up', len) + ttdNut('xuong', ma, CHU_TTD.T04[2], 'chevron-down', xuong) + '</span>'; }
+// R24 (TAM): nguồn không chạy được → nhãn chấm vàng thay "Đã kết nối" (như nút mô hình khung chat); rê chuột = câu đầy đủ đang chạy
+// (tieuHetMh: "{Mô hình} của tài khoản {n} hết hạn mức đến {giờ}" / "Tài khoản {n} đang tạm nghỉ đến {giờ}"); {giờ} theo denLuc.
+// Tạm nghỉ (tk_nghi_den) đứng trước hết hạn mức mô hình; nhiều mô hình hết thì {giờ} = giờ sớm nhất.
+function ttdNhan(n, tk) { if (!n) return ''; const het = n.het_mh || [], nghi = !!n.tk_nghi_den; if (!nghi && !het.length) return '';
+  const den = nghi ? n.tk_nghi_den : het.map(m => m.den).filter(Boolean).sort()[0] || '';
+  const chu = den ? CHU_TTD.R24[nghi ? 1 : 0].replace('{giờ}', denLuc(den)) : CHU_TTD.R24[nghi ? 1 : 0].replace(' đến {giờ}', '');
+  return '<span class="nhan n-xem"' + tieuHetMh(n, tk) + '><i></i>' + esc(chu) + '</span>'; }
+// Phần thêm vào thẻ gói `g`: tay nắm đầu thẻ + nhãn "Ưu tiên n" (T02) + tay nắm / nút / nhãn R24 từng tài khoản
+function ttdPhanGoi(g, ds, d, uu) { const dsMa = ttdDs(d.nguon), co = (ds || []).some(x => dsMa.includes(x.ma)), trai = {}, phai = {}, nhan = {};
+  (ds || []).forEach(x => { if (dsMa.includes(x.ma)) { trai[x.taikhoan] = ttdNam('tk', x.ma); phai[x.taikhoan] = ttdLn(dsMa, x.ma);
+    nhan[x.taikhoan] = ttdNhan((d.nguon || []).find(n => n.ma === x.ma && n.trangthai === 'dung'), x.taikhoan); } });
+  return {nam: co ? ttdNam('the', g) : '', uu: '<span class="ttd-uu">' + esc(CHU_TTD.T02.replace('{n}', uu)) + '</span>', trai, phai, nhan}; }
+const ttdNutDoi = () => '<button type="button" class="ttd-doi" data-ttd-doi aria-label="' + esc(CHU_TTD.T04[3]) + '" title="' + esc(CHU_TTD.T04[3]) + '">' + ttdIc('arrow-up-down', 'var(--chu)', 16) + '</button>';
+// ⇅ nằm giữa 02 thẻ gói (máy tính: khe giữa 02 cột, icon xoay ngang; điện thoại: khe giữa 02 thẻ xếp dọc) – đặt theo thẻ thật
+function ttdDatDoi() { const l = document.getElementById('ds-nguonai'), n = l && l.querySelector('.ttd-doi'); if (!n) return;
+  const t = [...l.querySelectorAll(':scope > .o-goi')], a = t[0] && t[0].getBoundingClientRect(), b = t[1] && t[1].getBoundingClientRect(), g = l.getBoundingClientRect();
+  if (!a || !b) return; const doc = b['top'] >= a.bottom - 1;
+  n.classList.toggle('ttd-doc', doc);
+  n.style.left = Math.round((doc ? (a.left + a.right) / 2 : (a.right + b.left) / 2) - g.left) + 'px';
+  n.style['top'] = Math.round((doc ? (a.bottom + b['top']) / 2 : a['top']) - g['top']) + 'px'; }   // máy tính: tâm ở mép trên thẻ (M23 1024: giữa thẻ đè nút trong thẻ)
+// Lưu thứ tự (A38) – vẽ ngay thứ tự mới; lỗi → vẽ lại thứ tự cũ + hộp báo (R17 409 danh sách cũ – tải lại; R18 400)
+async function ttdLuu(moi) {
+  const d = D.md; if (!d) return; const goc = d.nguon; if (ttdBang(ttdDs(goc), moi)) return;
+  d.nguon = ttdXepNguon(goc, moi); veMoHinh();
+  try { const kq = await api('/mohinh/thutu', {thutu: moi});
+    if (kq && Array.isArray(kq.nguon)) d.nguon = kq.nguon;   // A38 trả {nguon} qua api._ds_nguon như GET /mohinh (đủ het_mh, tk_nghi_den)
+    veMoHinh(); bao(CHU_TTD.T05, 'xong'); }
+  catch (e) { d.nguon = goc; veMoHinh(); const ct = e.ct && typeof e.ct === 'object' ? e.ct : {}, chu = typeof ct.chu === 'string' ? ct.chu : '';
+    if (e.status === 409 || (e.status === 400 && ct.loi === 'tap_sai')) { bao(chu || (e.status === 409 ? CHU_TTD.R17 : CHU_TTD.R22), 'loi'); await napMoHinh(); }   // R17, R22: tải lại
+    else if (e.status === 400) bao(chu || (ct.loi === 'tach_loai' ? CHU_TTD.R23 : CHU_TTD.R18), 'loi');   // R23 tách loại · R18 gói sau khóa API
+    else if (e.status) bao(cau(String(e.message)), 'loi'); }
+}
+async function nutTtd(t, d) {   // trả true khi nút thuộc khối Thứ tự dùng (Enter / Space bấm được – thẻ <button>)
+  const ds = D.md ? ttdDs(D.md.nguon) : [];
+  if ('ttdDoi' in d) { await ttdLuu(ttdDoiThe(ds)); return true; }
+  if (d.ttdLen) { await ttdLuu(ttdDoiTk(ds, d.ttdLen, -1)); return true; }
+  if (d.ttdXuong) { await ttdLuu(ttdDoiTk(ds, d.ttdXuong, 1)); return true; }
+  if ('ttdCuon' in d) { const e = document.getElementById('ds-nguonai'); if (e) e.scrollIntoView({block: 'start', behavior: 'smooth'}); return true; }   // M03
+  return false;
+}
+// ---- Kéo bằng chuột (pointer, setPointerCapture như kéo cột hội thoại; 0 thư viện)
+const KEO_TTD = {el: null};
+function ttdBatDau(ev) {
+  const n = ev.target && ev.target.closest && ev.target.closest('#p13 .ttd-nam'); if (!n || ev.button !== 0) return;
+  if (ev.pointerType === 'touch' || ttdCam()) return;   // S5: cảm ứng chỉ dùng nút
+  const the = n.dataset.ttdThe, el = n.closest(the ? '.o-goi' : '.tk-dong'); if (!el) return;
+  Object.assign(KEO_TTD, {loai: the ? 'the' : 'tk', ma: the || n.dataset.ttdTk, el, x0: ev.clientX, y0: ev.clientY, pid: ev.pointerId, dich: null});
+  try { n.setPointerCapture(ev.pointerId); } catch (e) { /* trình duyệt cũ */ }
+  el.classList.add('ttd-keo'); ev.preventDefault();
+}
+function ttdDi(ev) {
+  const k = KEO_TTD; if (!k.el || ev.pointerId !== k.pid) return;
+  const l = document.getElementById('ds-nguonai'); if (!l) return;
+  const g = l.getBoundingClientRect(), r0 = k.el.getBoundingClientRect(), tx = parseFloat(k.el.dataset.ttdX || 0), ty = parseFloat(k.el.dataset.ttdY || 0);
+  let dx = k.loai === 'the' ? ev.clientX - k.x0 : 0, dy = ev.clientY - k.y0;
+  const tr = r0.left - tx, tp = r0['top'] - ty;   // vị trí gốc; giữ thẻ trong khối thẻ (không đè thanh trái)
+  dx = Math.max(g.left - tr, Math.min(g.right - (tr + r0.width), dx)); dy = Math.max(g['top'] - tp, Math.min(g.bottom - tp - r0.height, dy));
+  k.el.dataset.ttdX = dx; k.el.dataset.ttdY = dy; k.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  const chon = k.loai === 'the' ? [...l.querySelectorAll(':scope > .o-goi')].filter(e => e !== k.el && e.querySelector('[data-ttd-the]'))
+    : [...k.el.parentElement.querySelectorAll(':scope > .tk-dong')].filter(e => e !== k.el && e.querySelector('[data-ttd-tk]'));
+  // thẻ: con trỏ trong thẻ đích; tài khoản: chỉ xét chiều dọc (tay nắm nằm ngoài mép trái dòng – M24), chỉ trong cùng thẻ (S4)
+  const t = chon.find(e => { const r = e.getBoundingClientRect(); return (k.loai === 'tk' || (ev.clientX >= r.left && ev.clientX <= r.right)) && ev.clientY >= r['top'] && ev.clientY <= r.bottom; });
+  chon.forEach(e => e.classList.toggle('ttd-dich', e === t));
+  k.dich = t ? (k.loai === 'the' ? t.querySelector('[data-ttd-the]').dataset.ttdThe : t.querySelector('[data-ttd-tk]').dataset.ttdTk) : null;
+}
+function ttdTha(ev) {
+  const k = KEO_TTD; if (!k.el) return;
+  k.el.classList.remove('ttd-keo'); k.el.style.transform = ''; const dd = k.el.dataset || {}; delete dd.ttdX; delete dd.ttdY;
+  if (typeof document.querySelectorAll === 'function') document.querySelectorAll('#p13 .ttd-dich').forEach(e => e.classList.remove('ttd-dich'));
+  const loai = k.loai, ma = k.ma, dich = k.dich; k.el = null; k.dich = null;
+  if (!dich || !D.md) return;
+  const ds = ttdDs(D.md.nguon), moi = loai === 'the' ? ttdKeoThe(ds, 'goi_' + ma, 'goi_' + dich) : ttdKeoTk(ds, ma, dich);
+  if (!ttdBang(ds, moi)) ttdLuu(moi);   // thả → 01 lần A38; cùng chỗ / sang thẻ khác → 0 lần
+}
+document.addEventListener('pointerdown', ttdBatDau);
+document.addEventListener('pointermove', ttdDi);
+document.addEventListener('pointerup', ttdTha);
+document.addEventListener('pointercancel', ttdTha);
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => ttdDatDoi());
+// </THUTU>
+
 // ---- Bấm
 document.addEventListener('click', async ev => {
   if (ev.target.classList && ev.target.classList.contains('lop')) { dongHop(); return; }
@@ -2372,6 +2523,7 @@ document.addEventListener('click', async ev => {
   else if (D.anToan && ((d.trang && d.trang !== '09') || (d.tab && d.tab !== 'capnhat'))) { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
   else if (d.trang) { if (S.g !== '01') { S.trang = d.trang; dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); if (d.trang === '09') napTab(); if (d.trang === '13') napMoHinh(); if (d.trang === '08') napTroChuyen(); if (d.trang === '27') napKynang(); } }   // KH-090 2.2 (a): khổ máy tính cuộn ở .cuon-trong
   else if (S.trang === '27' && await nutKynang(t, d)) { /* 0.11.0 PD24: màn 27 Kỹ năng, quy tắc */ }
+  else if (S.trang === '13' && await nutTtd(t, d)) { /* 0.11.0 PD94, PD95: Thứ tự dùng màn 13 */ }
   else if ('thu' in d) S.thu = S.thu ? 0 : 1;
   else if (S.trang === '09' && S.tab === 'chung' && await nutChung(t, d)) { /* ngăn Chung */ }
   else if (await nutKetKhoa(t, d)) { /* ngăn Két khóa */ }

@@ -223,11 +223,14 @@ class KiemCongAI(Nen):
         self.assertEqual(kq["mohinh_bao"], "claude-macdinh-gia")   # Y31c S4: mô hình công cụ báo về
 
     def test_mac_dinh_loai_viec(self):
-        dm.dat_macdinh("trochuyen", self.ids["sonnet"])
-        kq = congai.goi("hỏi", loai_viec="trochuyen")
+        # PD88 (QĐ705 (1), (3); CDA PTD-22 6.1): mặc định giữ cho loại việc khác; Trò chuyện AI theo Thứ tự dùng
+        dm.dat_macdinh("baocaosang", self.ids["sonnet"])
+        kq = congai.goi("hỏi", loai_viec="baocaosang")
         self.assertEqual((self.goi, kq["mohinh"], kq["mohinh_id"]), ([("claude", "sonnet")], "sonnet", self.ids["sonnet"]))
-        congai.goi("hỏi", loai_viec="baocaosang")   # loại việc khác chưa đặt: mặc định của nguồn
+        congai.goi("hỏi", loai_viec="dexuat")   # loại việc khác chưa đặt: mặc định của nguồn
         self.assertEqual(self.goi[-1], ("claude", None))
+        kq = congai.goi("hỏi", loai_viec="trochuyen")   # QĐ705 (1): không xét mặc định
+        self.assertEqual((self.goi[-1:], kq["mohinh"], kq["mohinh_id"]), ([("claude", None)], None, None))
 
     def test_ghim_dung_mo_hinh_ghim_ghi_g04(self):
         kq = congai.goi("hỏi", loai_viec="trochuyen", mohinh_id=self.ids["opus"])
@@ -238,8 +241,8 @@ class KiemCongAI(Nen):
         dm.dat_macdinh("trochuyen", self.ids["sonnet"])
         self.het_opus = True
         kq = congai.goi("hỏi", loai_viec="trochuyen", mohinh_id=self.ids["opus"])
-        self.assertEqual(self.goi, [("claude", "opus"), ("claude", "sonnet")])   # không chuyển sang khóa API
-        self.assertEqual((kq["mohinh"], kq["nguon_id"]), ("sonnet", self.claude))
+        self.assertEqual(self.goi, [("claude", "opus"), ("claude", None)])   # không chuyển sang khóa API; QĐ705: mặc định CLI
+        self.assertEqual((kq["mohinh"], kq["nguon_id"]), (None, self.claude))
         self.assertEqual(kq["ghim_hong"], {"khoa": "goi_claude|opus", "ma": "opus", "het_hanmuc": True, "lydo": "hết hạn mức"})   # 0.7.6: khóa loại|mã
         self.assertEqual([r[2] for r in self.g04()], ["het_hanmuc", "xong"])
 
@@ -316,9 +319,9 @@ class KiemGiaoDien(unittest.TestCase):
     def test_o_chon_theo_ban_ve(self):
         self.assertNotIn('id="tc-nguon"', self.html)                       # bỏ ô chọn nguồn đầu cuộc
         self.assertIn('<div class="tc-duoi"><div class="mh-chon" id="mh-chat"></div></div>', self.html)
-        for chu in ("Tìm nguồn, mô hình…", "Dùng ngay cho cuộc này và các cuộc mới", "Thêm nguồn AI ở mục Mô hình AI",
+        for chu in ("Tìm nguồn, mô hình…", "(noi === 'chat' ? CHU_TTD.R16 :", "Thêm nguồn AI ở mục Mô hình AI",   # QĐ705 (2): R16 (TAM P20-CHU)
                     "Đang tải danh sách mô hình…", "Mô hình mặc định cho loại việc này · chỉ hiện nguồn đã kết nối",
-                    ") cho cuộc này và các cuộc mới.'", "Nguồn chính · ưu tiên 1", 'title="Bản cụ thể: ',
+                    "bao(CHU_TTD.R14.replace('{mô hình}', ten).replace('{nguồn}', tn), 'xong');", "Nguồn chính · ưu tiên 1",   # QĐ705 (2): R14 'title="Bản cụ thể: ',
                     "' (mặc định)' + (hong.het ? ' cho tới khi đặt lại' : '')", "'Chọn mô hình · '", "data-doimd", "api('/mohinh/macdinh'"):
             self.assertIn(chu, self.js, chu)
         self.assertIn("var(--xem)", self.js)                                # chữ vàng tương phản 5,5:1
@@ -371,7 +374,7 @@ class KiemGiaoDien(unittest.TestCase):
 
     def test_y31c_s6(self):
         for chu in ("const CHU_MD = 'Mặc định của nguồn';", "data-mhmd=", "CHU_MD.toLowerCase().includes(q)",
-                    "'Đã bỏ ghim: cuộc này và các cuộc mới theo mặc định của nguồn '",
+                    "bao(CHU_TTD.R15, 'xong');",   # QĐ705 (2): R15 (TAM P20-CHU) thay "… các cuộc mới theo mặc định của nguồn"
                     "'\" về mặc định của nguồn ' + tn + '.'", "{loai_viec: lv, khoa: g.khoa_md}",
                     "const onMd = !dang.m && dang.g && dang.g.nhom === g.nhom;",
                     "const on = !!dang.m && dang.m.khoa === m.khoa;", "(x && x.m ? esc(tenMh(x.m.ma, x.g.nhom, x.g)) : 'Mặc định của nguồn')"):

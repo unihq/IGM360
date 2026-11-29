@@ -199,7 +199,9 @@ class KiemPD24(unittest.TestCase):
     def test_pd24_css_khong_vach_trai_khong_nen_do(self):   # QĐ575, AGENTS giaodien (không nền đỏ, hồng; tối đa 04 màu nền)
         html = doc("index.html")
         i = html.index("/* 0.11.0 P7 – màn 27")
-        css = html[i:html.index("</style>", i)]
+        het = html.index("</style>", i)
+        sau = html.find("\n/* ", i + 10)   # tới khối chú thích kế (khối CSS P20 màn 13 đứng sau)
+        css = html[i:sau if 0 < sau < het else het]
         luat = re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S))
         self.assertGreater(len(luat), 40)
         for bc, than in luat:

@@ -683,13 +683,20 @@ def _goi(goi: str, taikhoan: int):
         raise HTTPException(400, str(e))
 
 
-@router.get("/mohinh")
-def xem_mohinh(p: dict = Depends(can_dang_nhap)):
-    goi = dangnhap_goi.tinh_hinh_goi()
+def _ds_nguon() -> list[dict]:
+    """01 chỗ ghép khóa `nguon` cho `GET /mohinh` và A38 (CDA P20-MAYCHU-HOI-KQ (2)): thiếu nhãn hết hạn mức / tạm nghỉ
+    thì thẻ vẽ lại trông như dùng được."""
     nguon = dangnhap_goi.danh_sach()
     for n in nguon:
         n["het_mh"] = congai.ds_het_mo_hinh(n["id"])   # Y36b: "Opus của tài khoản 1 hết hạn mức đến …"
         n["tk_nghi_den"] = congai.tk_nghi_den(n)       # N5: "Tài khoản 1 đang tạm nghỉ đến …"
+    return nguon
+
+
+@router.get("/mohinh")
+def xem_mohinh(p: dict = Depends(can_dang_nhap)):
+    goi = dangnhap_goi.tinh_hinh_goi()
+    nguon = _ds_nguon()
     return {"goi": goi, "nguon": nguon, "so_viec_ai_songsong": thongso.doc_mot("so_viec_ai_songsong"),
             "tuan": congai.tom_tat_tuan(), "thang": congai.tom_tat_thang(),
             "ty_gia_usd": None}   # QĐ122: lấy tỷ giá USD làm ở ngày 18; tới đó giao diện ghi "chưa có tỷ giá"
@@ -837,8 +844,43 @@ class MacDinh(BaseModel):
     khoa: str | None = None       # 0.7.6 (QĐ187): "loại nguồn|mã mô hình"; "loại|" = mặc định của loại nguồn
 
 
+# TAM P20-CHU – R17, R18, R19 cột A (CDO Danhsach_Chu_Tam_0110.md mục 1f), chờ anh (QĐ648)
+CHU_TTD = {
+    "R17": "Thứ tự vừa đổi ở nơi khác. Đã tải lại thứ tự mới, {gọi} đổi lại nếu cần.",   # 409 danh sách cũ
+    "R18": "Chưa lưu được: gói luôn dùng trước khóa API.",                                  # 400 gói sau khóa API (C8)
+    "R19": "Trò chuyện AI chạy theo Thứ tự dùng, không đặt mô hình mặc định riêng.",          # 400 A39 `trochuyen` (C7)
+}
+# R22, R23 cột A – CDO Danhsach_Chu_Tam_0110 mục 1f (nhật ký CDO 5.438, CPO CHU-P20-NHAN 29/11), TẠM P20-CHU – chép nguyên văn
+CHU_TTD_TAM = {"tap_sai": "Chưa lưu được: danh sách gửi lên không khớp các nguồn đang dùng. Đã tải lại thứ tự hiện có.",   # R22
+               "tach_loai": "Chưa lưu được: các tài khoản cùng loại phải đứng liền nhau (vd Tài khoản 1, Tài khoản 2 của"
+                            " Claude)."}   # R23
+
+
+class ThuTu(BaseModel):
+    thutu: list[str]
+
+
+@router.post("/mohinh/thutu")
+def dat_thutu(body: ThuTu, p: dict = Depends(can_dang_nhap)):
+    """A38 (PD93; QĐ706): {thutu: [mã dòng G06 'dung' theo thứ tự mới]} → {nguon} (cùng `_ds_nguon` với `GET /mohinh`).
+    Chỉ Chủ (S6 – kiểm tại đường tới F08). 400 tập sai / tách loại / gói sau khóa API (C8); 409 danh sách cũ."""
+    if p.get("vaitro") != "chu":
+        raise HTTPException(403, "Chỉ tài khoản Chủ đổi thứ tự dùng")
+    try:
+        kq = dangnhap_goi.dat_thu_tu(body.thutu, p["nguoidung_id"])
+    except dangnhap_goi.LoiThuTu as e:
+        if e.ma_loi == "cu":
+            raise HTTPException(409, {"loi": "cu", "chu": hoso.ghep_xungho(CHU_TTD["R17"], _hs(p))}) from None
+        chu = CHU_TTD["R18"] if e.ma_loi == "goi_sau_khoa" else CHU_TTD_TAM[e.ma_loi]
+        raise HTTPException(400, {"loi": e.ma_loi, "chu": chu}) from None
+    ghi_f04("mohinh", "doi_thutu", f"{', '.join(kq['cu'])} → {', '.join(kq['moi'])}", nguoi_id=p["nguoidung_id"])
+    return {"nguon": _ds_nguon()}
+
+
 @router.post("/mohinh/macdinh")
 def dat_macdinh(body: MacDinh, p: dict = Depends(can_dang_nhap)):
+    if body.loai_viec == "trochuyen":   # A39 (C7, QĐ705 (2)): 01 nguồn sự thật – Trò chuyện AI theo Thứ tự dùng
+        raise HTTPException(400, CHU_TTD["R19"])
     try:
         kq = danhmuc_mohinh.dat_macdinh(body.loai_viec, body.mohinh_id, nguon_id=body.nguon_id, khoa=body.khoa)
     except ValueError as e:

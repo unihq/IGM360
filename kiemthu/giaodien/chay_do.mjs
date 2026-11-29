@@ -36,9 +36,11 @@ try {
   for (const c of CA) {
     const [w, h, dt] = c.kho || [1440, 900, false];
     await goi('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dt ? 3 : 1, mobile: !!dt });
+    await goi('Emulation.setTouchEmulationEnabled', { enabled: !!c.cam, maxTouchPoints: c.cam ? 5 : 1 });   // 0.11.0 M23, M24 (S5): ca cảm ứng → (pointer: coarse)
     await goi('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: c.chedo === 'toi' ? 'dark' : 'light' }] });
     await goi('Page.navigate', { url: `http://127.0.0.1:${CONG}${c.duong || '/'}` }); await ngu(c.cho || 2500);
     if (c.truoc) { await goi('Runtime.evaluate', { expression: c.truoc, awaitPromise: true }); await ngu(c.cho_sau || 800); }
+    if (c.chuot_tinh) { const t = await goi('Runtime.evaluate', { expression: c.chuot_tinh, returnByValue: true }); c.chuot = (t.result && t.result.value) || []; }   // 0.11.0 M24: tọa độ kéo tính trong trang
     for (const [loai, x, y, lan] of c.chuot || []) { await chuot(loai, x, y, lan); await ngu(60); }
     for (const k of c.phim || []) { await goi('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k }); await goi('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k }); await ngu(60); }
     if (c.tai_lai) { await goi('Page.reload', {}); await ngu(c.cho || 2500); if (c.truoc_sau_tai) { await goi('Runtime.evaluate', { expression: c.truoc_sau_tai, awaitPromise: true }); await ngu(600); } }

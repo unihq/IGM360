@@ -351,10 +351,12 @@ _COT_MH = ("id", "ma", "gia_vao", "gia_ra", "tien_ma")
 
 def _nguon(thumuc=None, loai_viec=None) -> list[dict]:
     """Nguồn đang dùng theo ưu tiên, mỗi nguồn kèm mô hình sẽ gọi:
-    - loại việc có mô hình mặc định (màn 13) → nguồn của mô hình đó đứng đầu, gọi đúng mô hình đó;
+    - loại việc có mô hình mặc định (màn 13) → nguồn của mô hình đó đứng đầu, gọi đúng mô hình đó; Trò chuyện AI KHÔNG
+      xét mặc định (0.11.0 PD88, QĐ705 (1)) – chạy theo "Thứ tự dùng" (`thu_tu`), ghim cuộc vẫn trước (`_goi_trong`);
     - gói khác: mô hình mặc định của CLI (không truyền --model);
     - khóa API khác: dòng G08 đầu tiên đã có giá (cũ: dòng đầu tiên)."""
-    md = danhmuc_mohinh.macdinh_khoa(loai_viec, thumuc) if loai_viec else None   # Đ6: (loại nguồn, mã) hoặc None
+    # Đ6: (loại nguồn, mã) hoặc None. PD88 (QĐ705-DL (a)): 01 chỗ quyết – `trochuyen` không có mặc định
+    md = danhmuc_mohinh.macdinh_khoa(loai_viec, thumuc) if loai_viec and loai_viec != "trochuyen" else None
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
         cot = ["id", "ma", "ten", "loai", "uutien", "tran_tien_thang", "tyle_5gio", "tyle_tuan", "datlai_5gio_luc",

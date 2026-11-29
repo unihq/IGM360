@@ -577,9 +577,12 @@ def ghi_nguon(goi: str, taikhoan: int, thumuc: Path | None = None, nguoi: str = 
     bay = muigio.gio_luu()
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
-        d = cn.execute("SELECT id FROM nguon_ai WHERE ma = ?", (ma,)).fetchone()
+        d = cn.execute("SELECT id, trangthai FROM nguon_ai WHERE ma = ?", (ma,)).fetchone()
         if d:
-            cn.execute("UPDATE nguon_ai SET trangthai = 'dung', da_het_luc = NULL WHERE id = ?", (d[0],))
+            doi = {"trangthai": "dung", "da_het_luc": None}
+            if d[1] == "ngung":   # PD92 (S3): gỡ rồi đăng nhập lại → xuống cuối; dòng đang dùng gọi lại giữ `uutien`
+                doi["uutien"] = (cn.execute("SELECT coalesce(max(uutien), 0) FROM nguon_ai").fetchone()[0] or 0) + 1
+            phienban.sua(cn, "nguon_ai", d[0], doi)
             return d[0]
         uu = (cn.execute("SELECT coalesce(max(uutien), 0) FROM nguon_ai").fetchone()[0] or 0) + 1
         return phienban.them(cn, "nguon_ai", {"ma": ma, "ten": f"{GOI[goi]['ten']} · tài khoản {taikhoan:02d}",
@@ -614,6 +617,59 @@ def thu_tu(ds: list[dict]) -> list[dict]:
         nho[k] = min(nho.get(k, 10 ** 9), d.get("uutien") or 0)
     return sorted(ds, key=lambda d: (NHOM_PHI.get(d.get("loai"), 9), nho[loai_nguon(d)], loai_nguon(d),
                                      d.get("uutien") or 0, d.get("ma") or ""))
+
+
+class LoiThuTu(ValueError):
+    """PD91: thứ tự gửi lên không ghi được. `ma_loi`: 'tap_sai' (trùng / mã không có – 400), 'cu' (danh sách cũ: thiếu
+    nguồn đang dùng hoặc có nguồn đã gỡ – 409), 'tach_loai' (tài khoản cùng loại không liền nhau – S4, 400),
+    'goi_sau_khoa' (khóa API / máy chạy trước gói – C8, 400, không tự xếp lại)."""
+    def __init__(self, ma_loi: str):
+        super().__init__(ma_loi)
+        self.ma_loi = ma_loi
+
+
+def dat_thu_tu(ds_id: list, nguoi: str, thumuc: Path | None = None) -> dict:
+    """0.11.0 PD91 (QĐ706; PTD-22 4.2 S2, S4; QĐ160): ghi "Thứ tự dùng" = `uutien` 1..n theo `ds_id` (mã dòng G06
+    `trangthai = 'dung'`), bằng `phienban.sua` cho từng dòng TRONG 01 giao dịch (lỗi giữa chừng → 0 dòng đổi). Kiểm:
+    đúng tập dòng đang dùng, không trùng; tài khoản cùng loại liền nhau; nhóm phí không giảm (gói → chạy trên máy →
+    khóa API). Trả {cu: [mã G06], moi: [mã G06]} để ghi F04."""
+    aibam.kiem(nguoi)
+    if not isinstance(ds_id, list) or len(set(ds_id)) != len(ds_id) or not all(isinstance(x, str) for x in ds_id):
+        raise LoiThuTu("tap_sai")
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        cot = ["id", "ma", "loai", "uutien", "trangthai"]
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            tat = {r[0]: dict(zip(cot, r)) for r in cn.execute(f"SELECT {', '.join(cot)} FROM nguon_ai")}
+            if any(x not in tat for x in ds_id):
+                raise LoiThuTu("tap_sai")
+            dung = [d for d in tat.values() if d["trangthai"] == "dung"]
+            if {d["id"] for d in dung} != set(ds_id):
+                raise LoiThuTu("cu")
+            moi = [tat[x] for x in ds_id]
+            phi = [NHOM_PHI.get(d["loai"], 9) for d in moi]
+            if phi != sorted(phi):
+                raise LoiThuTu("goi_sau_khoa")
+            da, truoc = set(), None
+            for d in moi:
+                k = loai_nguon(d)
+                if k != truoc and k in da:
+                    raise LoiThuTu("tach_loai")
+                da.add(k)
+                truoc = k
+            cu = [d["ma"] for d in thu_tu(dung)]
+            for i, d in enumerate(moi, 1):
+                if d["uutien"] != i:
+                    phienban.sua(cn, "nguon_ai", d["id"], {"uutien": i})   # dùng giao dịch người gọi (`giao_dich`)
+            cn.execute("COMMIT")
+        except BaseException:
+            if cn.in_transaction:
+                cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+    return {"cu": cu, "moi": [d["ma"] for d in moi]}
 
 
 def _mohinh_gannhat(thumuc: Path | None = None) -> dict:

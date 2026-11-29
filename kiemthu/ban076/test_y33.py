@@ -72,17 +72,18 @@ class KiemTheoMoHinh(Nen):
 
     def test_mac_dinh_theo_loai_va_ma_D6(self):
         dm.danh_sach()
-        dm.dat_macdinh("trochuyen", khoa="goi_claude|sonnet")
-        ct = dm.macdinh_chi_tiet()["trochuyen"]
+        # PD88 (QĐ705 (1)): Trò chuyện AI không còn mặc định → bài Đ6 dùng loại việc khác (baocaosang), câu kiểm giữ
+        dm.dat_macdinh("baocaosang", khoa="goi_claude|sonnet")
+        ct = dm.macdinh_chi_tiet()["baocaosang"]
         self.assertEqual((ct["khoa"], ct["nhom"], ct["ma"], ct["mat"]), ("goi_claude|sonnet", "goi_claude", "sonnet", False))
         self.ngung(self.c1)                                                 # gỡ tài khoản đang giữ dấu
-        self.assertFalse(dm.macdinh_chi_tiet()["trochuyen"]["mat"])        # tài khoản cùng loại còn: mặc định còn
-        congai.goi("hỏi", loai_viec="trochuyen")
+        self.assertFalse(dm.macdinh_chi_tiet()["baocaosang"]["mat"])        # tài khoản cùng loại còn: mặc định còn
+        congai.goi("hỏi", loai_viec="baocaosang")
         self.assertEqual(self.goi[-1], (2, "sonnet"))                       # chạy trên Claude 2
         self.ngung(self.c2)
-        self.assertTrue(dm.macdinh_chi_tiet()["trochuyen"]["mat"])         # cả nhóm mất: về nguồn ưu tiên 1, có báo
-        self.assertIsNone(dm.macdinh_khoa("trochuyen"))
-        congai.goi("hỏi", loai_viec="trochuyen")
+        self.assertTrue(dm.macdinh_chi_tiet()["baocaosang"]["mat"])         # cả nhóm mất: về nguồn ưu tiên 1, có báo
+        self.assertIsNone(dm.macdinh_khoa("baocaosang"))
+        congai.goi("hỏi", loai_viec="baocaosang")
         self.assertEqual(self.goi[-1], ("gpt", None))
         dm.dat_macdinh("dexuat", khoa="goi_chatgpt|")                       # mặc định của loại nguồn
         self.assertEqual(dm.macdinh_chi_tiet()["dexuat"]["khoa"], "goi_chatgpt|")
@@ -191,10 +192,10 @@ class KiemY34(unittest.TestCase):
         self.assertNotIn("!!md && md.m", self.js)
         khoi = self.js[self.js.index("  if (d.mhchon) {"):self.js.index("  if (d.mhmd) {")]
         self.assertNotIn("md.m", khoi)                                   # nhánh chọn mô hình không còn đọc mặc định
-        for chu in ("datGhim(x.m.khoa);", "api('/mohinh/macdinh', {loai_viec: 'trochuyen', khoa: x.m.khoa})"):   # QĐ190
-            self.assertIn(chu, khoi)
+        self.assertIn("datGhim(x.m.khoa);", khoi)
+        self.assertNotIn("loai_viec: 'trochuyen'", khoi)   # QĐ705 (2) (sửa 01 ý QĐ190; phiếu PD90): khung chat chỉ ghim cuộc, không đổi mặc định
         khoi2 = self.js[self.js.index("  if (d.mhmd) {"):self.js.index("  if (d.doimd) {")]
-        self.assertIn("api('/mohinh/macdinh', {loai_viec: 'trochuyen', khoa: g.khoa_md})", khoi2)
+        self.assertNotIn("loai_viec: 'trochuyen'", khoi2)   # QĐ705 (2) (phiếu PD90)
 
     @unittest.skipUnless(shutil.which("node"), "máy không có node")
     def test_chi_ve_lai_khi_doi_chay_that(self):
@@ -249,6 +250,7 @@ class KiemU10b(unittest.TestCase):
                                  "chonDang", "CHU_MD", "nhomDangMo")]
         phan += [ham(t) for t in ("dangChonChat", "chuGhimHong", "dsMhHtml")]
         phan += [lay(t) for t in ("CHU_D", "hoMh", "soMh", "soCao")]   # QĐ311 G2 (Y46): dsMhHtml gom bản cũ (soCao kèm tachBanCu)
+        phan += [lay("CHU_TTD")]   # QĐ705 (2) (phiếu PD90): nhãn rê dòng "Mặc định của nguồn" ở khung chat lấy chữ R16 (TAM P20-CHU)
         nhom = [{"nhom": "goi_claude", "khoa_md": "goi_claude|", "nguon_ids": ["c1"], "goi": "claude", "chinh": True, "dang_tai": False,
                  "mohinh": [{"khoa": "goi_claude|sonnet", "ma": "sonnet"}, {"khoa": "goi_claude|opus", "ma": "opus"}]},
                 {"nhom": "goi_chatgpt", "khoa_md": "goi_chatgpt|", "nguon_ids": ["g1"], "goi": "chatgpt", "chinh": False, "dang_tai": False,
@@ -283,8 +285,8 @@ class KiemU10b(unittest.TestCase):
 
     def test_z10d_chu(self):
         js = (GD / "app.js").read_text(encoding="utf-8")
-        self.assertIn("' title=\"Bỏ ghim · cuộc này và các cuộc mới dùng mô hình mặc định của nguồn\"'", js)
-        self.assertIn("'Đã bỏ ghim: cuộc này và các cuộc mới theo mặc định của nguồn ' + tn + '.'", js)
+        self.assertIn("(noi === 'chat' ? ' title=\"' + esc(CHU_TTD.R16_re) + '\"' : '')", js)   # QĐ705 (2): chữ R16 (TAM P20-CHU) thay câu "… các cuộc mới"
+        self.assertIn("bao(CHU_TTD.R15, 'xong');", js)   # QĐ705 (2): R15 (TAM P20-CHU)
 
     def test_f2_khong_bao_mo_hinh_ghi_ten_nguon(self):
         sau = ("console.log(JSON.stringify([chuGhimHong({nguon_id: 'g1', mohinh: null, mohinh_bao: null, "

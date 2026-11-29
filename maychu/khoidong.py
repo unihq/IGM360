@@ -74,6 +74,12 @@ async def vongdoi(_app: FastAPI):
         except Exception:  # noqa: BLE001
             import logging
             logging.getLogger(__name__).exception("đóng lượt trò chuyện dở lúc khởi động lỗi")
+        try:   # 0.11.0 PD89 (QĐ705-DL (b)): bỏ mặc định riêng của Trò chuyện AI 01 lần; lỗi không chặn khởi động
+            from maychu.hethong.mohinh import danhmuc_mohinh
+            danhmuc_mohinh.bo_macdinh_trochuyen()
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).exception("bỏ mặc định Trò chuyện AI lúc khởi động lỗi")
         if os.environ.get("IGM360_LICH", "bat") != "tat":
             from maychu.hethong.giamsat import lich
             viec = asyncio.create_task(lich.chay_mai())
