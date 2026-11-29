@@ -5,7 +5,8 @@
 - đẩy bản sao lưu đã mã hóa lên Google Drive theo hàng chờ M01 (ngày 05), mỗi 05 phút;
 - quét nguồn thông báo ở chuông mỗi 10 phút (QĐ165); đo máy, sao lưu xong thì quét ngay phần của mình;
 - tin "có bản mới" quét riêng theo nhịp dò bản mới (QĐ174: 05 phút, `capnhat.nhip_kiem_giay`);
-- đọc tệp phiên Codex mới nhất mỗi 10 phút để cập nhật % hạn mức gói ChatGPT, không gọi AI (QĐ192, bản 0.7.7).
+- đọc tệp phiên Codex mới nhất mỗi 10 phút để cập nhật % hạn mức gói ChatGPT, không gọi AI (QĐ192, bản 0.7.7);
+- mỗi giờ dọn thư mục lượt trò chuyện, tệp đính kèm chờ gắn, tệp lời dặn quá 03 ngày (QĐ458, bản 0.11.0 PD21).
 Việc nặng chạy ở luồng phụ để không chặn máy chủ web.
 """
 import asyncio
@@ -17,7 +18,7 @@ from maychu.hethong import capnhat
 from maychu.hethong.caidat import thongso
 from maychu.hethong.giamsat import domay, thongbao
 from maychu.hethong.mohinh import nangcli
-from maychu.hethong.mohinh import congai, luot
+from maychu.hethong.mohinh import congai, loidan, luot
 from maychu.ketnoi import drive
 
 GIO_SAOLUU = 2
@@ -57,6 +58,10 @@ async def chay_mai() -> None:
                     await asyncio.to_thread(luot.xoa_dong_cu)
                 except Exception:  # noqa: BLE001
                     log.exception("xóa dòng lượt trò chuyện cũ lỗi")
+                try:   # 0.11.0 PD21 (QĐ458): dọn thư mục lượt, tệp chờ, tệp lời dặn quá 03 ngày; tệp bị giữ thì lượt sau dọn
+                    await asyncio.to_thread(loidan.don_tam_luot)
+                except Exception:  # noqa: BLE001
+                    log.exception("dọn thư mục lượt trò chuyện lỗi")
                 gio_do_cuoi = moc
             capnhat.xu_ly_cho()
             try:   # N0 H2 (SOAT-H2 S1–S4): lượt kẹt, hàm riêng, không chặn vòng lịch; lỗi không làm bỏ các việc khác

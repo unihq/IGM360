@@ -126,7 +126,7 @@ class KiemClaude(Nen):
         finally:
             congai._TRA_WEB.reset(tok)
         l = self.lenh[-1]
-        self.assertEqual(l[l.index("--tools") + 1], "WebSearch,WebFetch")
+        self.assertEqual(l[l.index("--tools") + 1], "Read,Grep,Glob,WebSearch,WebFetch")   # QĐ440, QĐ616 (0.11.0 PD18): + Read,Grep,Glob
         self.assertNotIn("--max-turns", l)
         self.sach(self.env[-1], "claude")
 

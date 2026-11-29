@@ -17,7 +17,7 @@ from maychu.hethong import capnhat
 from maychu.hethong.caidat import tenmien, thongso
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.giamsat import thongbao
-from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, luot, madaihan, trochuyen
+from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, docchu, luot, madaihan, trochuyen
 from maychu.hethong.nhatky import ghi as ghi_f04
 from maychu.hethong.taikhoan import nguoidung, phien
 from maychu.ketnoi import drive
@@ -854,6 +854,35 @@ class TinMoi(BaseModel):
     noidung: str
     mohinh_id: str | None = None   # QĐ180: mô hình ghim cho cuộc này (trình duyệt nhớ)
     nen: bool = False   # N0: giao diện gửi true → lượt chạy nền, trả ngay luot_id; không gửi → trả lời đồng bộ như trước
+    tep: list[str] = []   # 0.11.0 PD17 (A31): mã tệp đã tải lên qua A04, chuyển vào thư mục lượt
+
+
+@router.post("/trochuyen/tep")
+async def tai_tep_tc(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 PD17 (A04; QĐ440, QĐ458, QĐ429): thân yêu cầu = byte tệp (0 multipart, 0 thư viện), đầu báo `x-ten-tep` =
+    tên tệp (mã hóa kiểu địa chỉ web). Không mức tối đa dung lượng, số tệp, loại tệp; đọc từng khối ghi thẳng ra đĩa; tên
+    lưu = băm. Trả {ma_tep, ten, co}; F04 01 dòng (không ghi tên, nội dung tệp)."""
+    ten = trochuyen.ten_tep(request.headers.get("x-ten-tep"))
+    if not ten:
+        raise HTTPException(400, docchu.CHU_DINHKEM["thieu_ten"])
+    try:
+        w = await asyncio.to_thread(trochuyen.TepCho, p["nguoidung_id"])   # đọc sổ người A18: không chặn vòng sự kiện
+    except (OSError, ValueError):
+        raise HTTPException(400, hoso.ghep_xungho(docchu.CHU_DINHKEM["loi_luu"], _hs(p))) from None
+    xong = False
+    try:
+        async for khoi in request.stream():
+            w.ghi(khoi)
+        kq = w.xong(ten)
+        xong = True
+    except OSError:
+        raise HTTPException(400, hoso.ghep_xungho(docchu.CHU_DINHKEM["loi_luu"], _hs(p))) from None
+    finally:
+        if not xong:
+            w.huy()
+    co = f"{kq['co']:,}".replace(",", ".")
+    ghi_f04(luot.LOAI, "tai_tep", f"tải lên 01 tệp đính kèm ({co} byte)", nguoi_id=p["nguoidung_id"])
+    return kq
 
 
 @router.get("/trochuyen")
@@ -875,8 +904,9 @@ def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
     Không có `nen` → đường đồng bộ cũ, trả {hoithoai_id, hoi, tra_loi} như trước N0 (giữ người gọi cũ)."""
     try:
         if body.nen:
-            return trochuyen.bat_luot(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id)
-        return trochuyen.gui(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id)
+            return trochuyen.bat_luot(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id,
+                                      tep=body.tep)
+        return trochuyen.gui(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id, tep=body.tep)
     except trochuyen.ChoCapNhat as e:   # QĐ347 H1, QĐ352: giao diện hiện câu báo trong khung chat, giữ câu hỏi ở ô nhập
         return JSONResponse({"detail": str(e), "ma": "cho_capnhat"}, status_code=409)
     except trochuyen.DangTraLoi as e:   # N2: gửi trùng lượt là 409, không phải 404

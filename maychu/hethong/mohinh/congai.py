@@ -19,6 +19,7 @@ ghim vẫn qua đủ kiểm (đã kết nối, hạn mức, trần tiền, có g
 Tiền ghi số nguyên theo phần triệu đơn vị tiền ở `tien_ma` (1 USD = 1.000.000); giá G08 là phần triệu USD
 cho 1.000.000 chữ (token).
 """
+import contextlib
 import contextvars
 import json
 import os
@@ -438,8 +439,39 @@ def dung_duoc(d: dict, thumuc=None) -> tuple[bool, str]:
 
 
 # ---------------- 03 cách gọi ----------------
+# 0.11.0 PD16 (QĐ440; F06 CDA ĐÃ CHỐT cách 1): lượt trò chuyện có 01 thư mục làm việc riêng `<dữ liệu>/tam_luot/<mã lượt>/`
+# (tệp đính kèm, bản chữ) do `goi` đặt vào `_THUMUC_LUOT`; mọi lượt khác (Gọi thử, việc nền, bot, kiểm bản CLI mới) giữ thư
+# mục tạm rỗng như cũ (QĐ374). `_cho_lam` là 01 chỗ quyết định cho cả `_chay`, `_chay_dan`, `_chay_as`.
+_THUMUC_LUOT: contextvars.ContextVar = contextvars.ContextVar("igm360_thumuc_luot", default=None)
+
+
+@contextlib.contextmanager
+def _cho_lam(bo_loi_don: bool = False):
+    """`bo_loi_don`: chỉ `_chay_as` truyền True (B01-HOI-CHOT, PD71)."""
+    tm = _THUMUC_LUOT.get()
+    if tm is None:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=bo_loi_don) as d:   # không cho đụng tệp
+            yield d
+        return
+    yield str(loidan.tao_thumuc(Path(tm)))
+
+
+@contextlib.contextmanager
+def _ngoai_luot(cli: str | None):
+    """Lượt kiểm bản CLI mới (`cli`) không bao giờ chạy trong thư mục lượt, không mang tệp đính kèm (PD16, PD12)."""
+    if cli is None:
+        yield
+        return
+    a, b = _THUMUC_LUOT.set(None), _TEP.set(None)
+    try:
+        yield
+    finally:
+        _TEP.reset(b)
+        _THUMUC_LUOT.reset(a)
+
+
 def _chay(lenh: list, env: dict, vao: str | None = None, giay: int = GIAY_TOIDA) -> subprocess.CompletedProcess:
-    with tempfile.TemporaryDirectory() as cho_lam:   # việc trò chuyện không cần thư mục mã, không cho đụng tệp
+    with _cho_lam() as cho_lam:   # PD16: thư mục lượt (trò chuyện) hoặc thư mục tạm rỗng
         return subprocess.run(lenh, input=vao, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=giay, env=env, cwd=cho_lam)
 
@@ -512,7 +544,7 @@ def dung_nhom(pr) -> None:
 def _chay_dan(lenh: list, env: dict, vao: str | None, giay: int, nghe: "Nghe", moi_dong) -> subprocess.CompletedProcess:
     """Như `_chay` nhưng đọc stdout từng dòng (gọi `moi_dong`), có cờ dừng và giờ tối đa; trả `CompletedProcess`.
     Tiến trình chạy trong nhóm riêng (`start_new_session`); Dừng → `DaDung`, quá giờ → `subprocess.TimeoutExpired`."""
-    with tempfile.TemporaryDirectory() as cho_lam:   # như `_chay`: không cho đụng tệp
+    with _cho_lam() as cho_lam:   # như `_chay` (PD16)
         pr = subprocess.Popen(lenh, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                               encoding="utf-8", errors="replace", env=env, cwd=cho_lam, start_new_session=os.name != "nt")
         loi_ra: list[str] = []
@@ -645,7 +677,9 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
     """01 lượt qua app-server. Trả {chu, vao, ra, loi, hanmuc, mohinh_bao}; `loi` khác rỗng = lượt hỏng sau khi đã bắt
     đầu (đi luồng lỗi như `exec`). Dừng → DaDung; quá `giay` → TimeoutExpired; chưa bắt đầu được → _CanExec."""
     import queue
-    with tempfile.TemporaryDirectory() as cho_lam:
+    # B01-HOI-CHOT: Windows – tiến trình app-server chưa thoát hẳn còn giữ thư mục làm việc → WinError 32
+    # (ban087/test_n0_appserver chập chờn từ 0.10.1); Linux không gặp; Python ≥ 3.10 (ảnh 3.12).
+    with _cho_lam(bo_loi_don=True) as cho_lam:   # PD16; PD71: thư mục tạm dọn với ignore_cleanup_errors=True
         try:
             pr = subprocess.Popen(lenh, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                   encoding="utf-8", errors="replace", env=env, cwd=cho_lam,
@@ -817,8 +851,9 @@ def kiem_app_server(taikhoan: int, cau: str, cli: str, giay: int = GIAY_KIEM_AS)
     Không ghi G02, không ghi G04 (gọi thẳng, như đường kiểm `exec`). Hết hạn mức → HetHanMuc; lỗi khác → RuntimeError."""
     env = dangnhap_goi._env("chatgpt", taikhoan)
     try:
-        a = _chay_as([cli, "app-server", *CODEX_TAT_LENH], env, cau, None, Nghe(), giay=giay,
-                     giay_khoi_dau=min(GIAY_KHOI_DAU_AS, giay))
+        with _ngoai_luot(cli):   # PD16: thư mục tạm rỗng
+            a = _chay_as([cli, "app-server", *CODEX_TAT_LENH], env, cau, None, Nghe(), giay=giay,
+                         giay_khoi_dau=min(GIAY_KHOI_DAU_AS, giay))
     except _CanExec as e:
         raise RuntimeError(f"app-server chưa chạy được: {str(e)[:200]}") from None
     if a["loi"] or not a["chu"]:
@@ -842,6 +877,57 @@ CONGCU_CAM = "Bash,PowerShell,Write,Edit,MultiEdit,NotebookEdit"   # chặn thê
 # (c) Claude, lượt không phải trò chuyện: không công cụ nào (`--tools ""`), không MCP (`--strict-mcp-config`).
 CODEX_TAT_LENH = ["--disable", "shell_tool", "--disable", "view_image"]
 CLAUDE_KHONG_CONGCU = ["--tools", "", "--strict-mcp-config"]
+# 0.11.0 PD18 (QĐ440, QĐ616; BV mục 7.2, 16 "Đường Claude"; thử thật bước 1 – 1a–1h ĐẠT): lượt trò chuyện Claude tự mở tệp
+# trong thư mục lượt bằng `Read`, `Grep`, `Glob` (+ `WebSearch`, `WebFetch` khi tra mạng), `--strict-mcp-config`, 01 JSON
+# `--settings` (F10 CDA ĐÃ CHỐT – `_caidat_claude` là hàm duy nhất dựng, PD64 gộp `fastMode` vào cùng JSON): bật
+# `permissions.blockReadsOutsideWorkingDirectories` + luật `deny` từng mục khác `tam_luot` của thư mục dữ liệu và các thư mục
+# đăng nhập (F06 cách 1: đọc thư mục lúc mở lượt). Giữ `CONGCU_CAM` ở `--disallowedTools`.
+CONGCU_LUOT = "Read,Grep,Glob"
+# 0.11.0 PD18, PD19 (BV mục 16): tệp của lượt {ds, chen} do `trochuyen` ghép trước khi gọi `goi`: Claude nhận danh sách tệp
+# (tự mở), Codex nhận chữ tệp chèn vào câu (công cụ vẫn tắt – QĐ374 (a)).
+_TEP: contextvars.ContextVar = contextvars.ContextVar("igm360_tep_luot", default=None)
+
+
+def _luat_doc(p: Path) -> str:
+    """Luật `Read(//đường tuyệt đối)`: thư mục chặn cả cây (`/**`), tệp chặn đúng tệp."""
+    s = Path(p).as_posix()
+    m = re.match(r"([A-Za-z]):/(.*)", s)
+    if m:   # máy làm mã Windows: //c/… (máy chủ Linux không qua nhánh này)
+        s = "/" + m.group(1).lower() + "/" + m.group(2)
+    try:
+        la_tep = Path(p).is_file()
+    except OSError:
+        la_tep = False
+    return f"Read(/{s})" if la_tep else "Read(/" + s.rstrip("/") + "/**)"
+
+
+def _thumuc_dangnhap() -> list[Path]:
+    """Thư mục đăng nhập 02 gói (tài khoản 01 và gốc chứa `taikhoan_NN`) – luật `deny` (BV mục 16)."""
+    ds = []
+    for goi, g in dangnhap_goi.GOI.items():
+        for v in (os.environ.get(f"IGM360_THUMUC_{goi.upper()}") or g["thumuc"], os.environ.get(g["bien_thumuc"])):
+            if v and Path(v) not in ds:
+                ds.append(Path(v))
+    return ds
+
+
+def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None) -> str:
+    """01 JSON cho `--settings` của lượt trò chuyện Claude (F10). `them`: khóa khác gộp vào cùng JSON (PD64 `fastMode`)."""
+    goc = Path(thumuc_luot).parent.parent if thumuc_luot is not None else ketnoi.thumuc_dulieu()
+    try:
+        muc = sorted((x for x in goc.iterdir() if x.name != loidan.TAM_LUOT), key=lambda x: x.name)
+    except OSError:
+        muc = []
+    cam = []
+    for p in [*muc, *_thumuc_dangnhap()]:
+        luat = _luat_doc(p)
+        if luat not in cam:
+            cam.append(luat)
+    cd = {"permissions": {"blockReadsOutsideWorkingDirectories": True, "deny": cam}}
+    for k, v in (them or {}).items():
+        cd[k] = v
+    return json.dumps(cd, ensure_ascii=False, separators=(",", ":"))
+
 # 0.11.0 PD10–PD12 (T23): lời dặn của lượt {codinh, dong, tep} do `goi` đặt; lượt kiểm (Gọi thử `chi_nguon_id`, kiểm bản
 # CLI mới `cli`, `kiem_app_server`) không mang lời dặn. Claude: phần cố định qua `--append-system-prompt-file` (tệp ngoài
 # thư mục lượt – CDA-S4), ngày giờ ở đầu câu; Codex `exec` / `app-server`: ghép phần cố định + ngày giờ lên đầu câu.
@@ -872,11 +958,19 @@ def _loi_claude(kq: dict | None, r) -> tuple[str, str]:
 
 
 def _goi_claude(taikhoan: int, cau: str, mohinh: str | None, cli: str | None = None) -> dict:
+    with _ngoai_luot(cli):
+        return _goi_claude_ld(taikhoan, cau, mohinh, cli)
+
+
+def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None) -> dict:
     lenh = [cli or dangnhap_goi._cli("claude"), "-p", "--output-format", "stream-json", "--verbose"]   # cli: Y46 kiểm thử bản mới
     ld = _LOIDAN.get() if cli is None else None   # PD12: kiểm bản CLI mới không mang lời dặn
     tep = loidan.ghi_tep(ld["tep"], ld["codinh"]) if ld and ld.get("codinh") and ld.get("tep") else None
     if tep is not None:
         lenh += [CO_LOIDAN_CLAUDE, str(tep)]   # PD11: phần cố định giữ từng byte (bộ nhớ đệm, QĐ617)
+    dk = _TEP.get()
+    if dk and dk.get("ds"):
+        cau = cau + "\n\n" + dk["ds"]   # PD18: câu gửi kèm danh sách tệp, Claude tự mở trong thư mục lượt
     cau = loidan.cau_claude(ld, cau)
     try:
         return _goi_claude_chay(lenh, taikhoan, cau, mohinh, cli)
@@ -885,9 +979,11 @@ def _goi_claude(taikhoan: int, cau: str, mohinh: str | None, cli: str | None = N
 
 
 def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cli: str | None) -> dict:
-    if _TRA_WEB.get():
-        lenh += ["--tools", CONGCU_TRA_WEB, "--allowedTools", CONGCU_TRA_WEB, "--disallowedTools", CONGCU_CAM,
-                 "--strict-mcp-config"]
+    luot_tc = _THUMUC_LUOT.get()
+    if _TRA_WEB.get() or luot_tc is not None:   # lượt trò chuyện (QĐ195; PD18 – QĐ440, QĐ616)
+        cc = CONGCU_LUOT + ("," + CONGCU_TRA_WEB if _TRA_WEB.get() else "")
+        lenh += ["--tools", cc, "--allowedTools", cc, "--disallowedTools", CONGCU_CAM, "--strict-mcp-config",
+                 "--settings", _caidat_claude(luot_tc)]
     else:
         lenh += ["--max-turns", "1", *CLAUDE_KHONG_CONGCU]   # QĐ374 (c)
     if mohinh:
@@ -926,11 +1022,19 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
 
 
 def _goi_chatgpt(taikhoan: int, cau: str, mohinh: str | None, cli: str | None = None) -> dict:
+    with _ngoai_luot(cli):
+        return _goi_chatgpt_ld(taikhoan, cau, mohinh, cli)
+
+
+def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None) -> dict:
     lenh = [cli or dangnhap_goi._cli("chatgpt"), "exec", *CODEX_TAT_LENH, "--json", "--skip-git-repo-check", "--sandbox",
             "read-only"]   # QĐ374 (a)
     if mohinh:
         lenh += ["-m", mohinh]
     lenh.append("-")   # đọc câu hỏi từ đầu vào chuẩn
+    dk = _TEP.get()
+    if dk and dk.get("chen"):
+        cau = cau + "\n\n" + dk["chen"]   # PD19: máy chủ chèn chữ tệp (đã cắt 100.000 ký tự / tệp) – công cụ vẫn tắt
     cau = loidan.cau_codex(_LOIDAN.get() if cli is None else None, cau)   # PD11 (exec + app-server), PD12 (`cli`: không)
     env = dangnhap_goi._env("chatgpt", taikhoan)
     n = _NGHE.get() if cli is None else None   # N0: chỉ lượt trò chuyện có người nghe đọc dần
@@ -1139,18 +1243,25 @@ def _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc) -> dict:
 
 
 def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_id=None, thumuc=None,
-        client=None, nguoi_id=None, ma_luot=None) -> dict:
+        client=None, nguoi_id=None, ma_luot=None, tep=None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
-    0.11.0 PD10–PD12: `nguoi_id` (mã A18, lớp hồ sơ), `ma_luot` (tên tệp lời dặn); Gọi thử không mang lời dặn."""
+    0.11.0 PD10–PD12: `nguoi_id` (mã A18, lớp hồ sơ), `ma_luot` (tên tệp lời dặn); Gọi thử không mang lời dặn.
+    0.11.0 PD16, PD18, PD19: lượt trò chuyện có `ma_luot` chạy CLI trong thư mục lượt `tam_luot/<ma_luot>/`; `tep` =
+    {ds, chen} (danh sách tệp cho Claude, chữ tệp chèn cho Codex) do `trochuyen` ghép. Gọi thử, việc nền: không có cả 02."""
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
     tra_web = _TRA_WEB.set(loai_viec == "trochuyen" and not chi_nguon_id)   # QĐ195: chỉ trò chuyện của anh
     ld = _LOIDAN.set(None if chi_nguon_id else _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc))   # PD12: Gọi thử
+    la_tc = loai_viec == "trochuyen" and not chi_nguon_id
+    tm = _THUMUC_LUOT.set(loidan.thumuc_luot(ma_luot, thumuc) if la_tc and ma_luot else None)   # PD16
+    dk = _TEP.set(tep if la_tc else None)   # PD18, PD19
     try:
         return _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client)
     finally:
+        _TEP.reset(dk)
+        _THUMUC_LUOT.reset(tm)
         _LOIDAN.reset(ld)
         _TRA_WEB.reset(tra_web)
 

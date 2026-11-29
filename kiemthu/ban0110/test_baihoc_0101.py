@@ -457,5 +457,31 @@ class G13LuiLe(unittest.TestCase):
         self.assertEqual(lui_khong_auto(tot), [])
 
 
+# ---------- G03 ----------
+# Lỗi đã gặp: WinError 32 khi dọn thư mục tạm trên Windows (ban087/test_n0_appserver; nhật ký CTO). 0.11.0 thêm thư mục lượt
+# + dọn 03 ngày (PD21): tệp đang bị giữ không được làm vỡ hàm dọn, thư mục còn lại để lượt sau xóa.
+class G03DonKhongVo(unittest.TestCase):
+    def test_g03_don_khong_vo(self):
+        import os
+        import tempfile
+        import time
+        from maychu.hethong.mohinh import loidan
+        with tempfile.TemporaryDirectory() as d:
+            dl, bay = Path(d), time.time()
+            luot = dl / "tam_luot" / "01LUOTCU"
+            (luot / "_kynang").mkdir(parents=True)
+            for t in (luot / "dinhkem.pdf", luot / "_kynang" / "k.md"):
+                t.write_bytes(b"x")
+            cu = bay - 72 * 3600 - 60
+            for loi in (PermissionError(13, "đang bị giữ"), OSError(32, "tệp đang được tiến trình khác dùng")):
+                os.utime(luot, (cu, cu))
+                with mock.patch.object(Path, "unlink", side_effect=loi):
+                    loidan.don_tam_luot(dl, bay)                                    # không ném lỗi
+                self.assertTrue(luot.exists(), loi)                                  # thư mục còn
+            os.utime(luot, (cu, cu))
+            loidan.don_tam_luot(dl, bay)                                            # lượt sau: hết bị giữ → xóa được
+            self.assertFalse(luot.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

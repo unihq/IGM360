@@ -6,14 +6,24 @@ Mỗi lượt gửi kèm các tin trước của cùng cuộc trò chuyện (t�
 N0 (QĐ344, QĐ347, QĐ350; kế hoạch Kehoach_Luot_Chaynen mục 2, 8): `bat_luot` ghi tin hỏi rồi trả ngay, lượt chạy nền
 (`luot.py`, 01 dòng G02); `gui` (đường đồng bộ cũ, không người nghe) mở lượt rồi chờ xong, trả như trước.
 Tin trả lời ghi `trangthai` (`xong`, `dung`) và `tra_loi_cho` = mã tin hỏi; tin hệ thống lỗi cũng ghi `tra_loi_cho` (C1).
+
+0.11.0 P6 (T04; QĐ440, QĐ458, QĐ459, QĐ460; phiếu dựng PD16–PD20): tệp tải lên (`TepCho`, đường A04) nằm chờ ở
+`tam_luot/_cho/<mã A18>/<băm>`; `bat_luot` tạo thư mục lượt `tam_luot/<mã lượt>/`, chuyển tệp vào, ghi H08 `tep_json` của tin
+hỏi; luồng lượt bóc chữ (`docchu`, bản chữ đặt cạnh tệp gốc) rồi ghép danh sách tệp (Claude tự mở) và chữ chèn (Codex, cắt
+100.000 ký tự / tệp) trước khi gọi `congai.goi`.
 """
+import hashlib
 import json
+import os
 import re
+import tempfile
 import threading
+from pathlib import Path
+from urllib.parse import unquote
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, timchu
-from maychu.hethong.mohinh import congai, luot
+from maychu.hethong.mohinh import congai, docchu, loidan, luot
 
 GIU_CHU = 24_000
 # Bổ sung QĐ598 lần 2 (phương án B, CDA phiếu 17 mục 11.5): nhãn vai TRUNG TÍNH, không đại từ – cách xưng chỉ do dòng
@@ -24,6 +34,9 @@ NOI_HOI_TIEP = "Câu hỏi tiếp:"
 # trước khi lưu tin (0 lượt AI thêm, không dò mẫu chữ ở máy chủ). Khối thiếu dấu đóng (câu bị cắt) cũng bỏ tới hết chữ.
 KHOI_XUNGHO = re.compile(r"[ \t]*<!--IGM360_XUNGHO(.*?)(?:-->|\Z)\n?", re.S)
 TRUONG_XUNGHO = {"goi", "xung"}
+CAT_CODEX = 100_000   # QĐ460 (M1): chữ 01 tệp chèn cho Codex cắt đúng 100.000 ký tự + câu báo cắt (PD19)
+_MA_TEP = re.compile(r"[0-9a-f]{64}")   # PD17: tên lưu = băm SHA-256 của thân tệp
+_DUOI = re.compile(r"\.[0-9a-z]{1,10}")
 
 
 class DangTraLoi(Exception):
@@ -39,20 +52,25 @@ def _bay_gio() -> str:
 
 
 def _ghi_tin(cn, hoithoai_id: str, vai: str, noidung: str, nhatky_ai_id=None, *, ma: str | None = None,
-             trangthai: str | None = None, tra_loi_cho: str | None = None, phu: dict | None = None) -> dict:
+             trangthai: str | None = None, tra_loi_cho: str | None = None, phu: dict | None = None,
+             tep: list | None = None) -> dict:
     """Hàm ghi H08 duy nhất (thiết kế 0.8 Q5). Y40b L1: tin + bảng nối + bảng ảo + `cap_nhat_luc` trong 01 giao dịch; người gọi
     chưa mở giao dịch thì hàm tự mở `BEGIN IMMEDIATE`, lỗi ở bước nào thì `ROLLBACK` (không còn tin thiếu chỉ mục).
-    N0: `ma` (mã tin định sẵn, để G02 ghi trước tin hỏi), `trangthai`, `tra_loi_cho`, `phu` (H08 `phu_json`, QĐ350)."""
+    N0: `ma` (mã tin định sẵn, để G02 ghi trước tin hỏi), `trangthai`, `tra_loi_cho`, `phu` (H08 `phu_json`, QĐ350).
+    0.11.0 PD17: `tep` = tệp đính kèm của tin hỏi [{ma_tep, ten, co}] → H08 `tep_json` (cột có sẵn, 0 cột mới)."""
     t = {"id": ma or maso.tao(), "hoithoai_id": hoithoai_id, "vai": vai, "noidung": noidung, "nhatky_ai_id": nhatky_ai_id,
          "luc": _bay_gio(), "trangthai": trangthai, "tra_loi_cho": tra_loi_cho, "phu": phu}
+    if tep:
+        t["tep"] = tep
     tu_mo = not cn.in_transaction
     if tu_mo:
         cn.execute("BEGIN IMMEDIATE")
     try:
-        cn.execute("INSERT INTO tinnhan (id, hoithoai_id, vai, noidung, nhatky_ai_id, luc, trangthai, tra_loi_cho, phu_json)"
-                   " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        cn.execute("INSERT INTO tinnhan (id, hoithoai_id, vai, noidung, nhatky_ai_id, luc, trangthai, tra_loi_cho, phu_json,"
+                   " tep_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                    (t["id"], hoithoai_id, vai, noidung, nhatky_ai_id, t["luc"], trangthai, tra_loi_cho,
-                    json.dumps(phu, ensure_ascii=False) if phu else None))
+                    json.dumps(phu, ensure_ascii=False) if phu else None,
+                    json.dumps(tep, ensure_ascii=False) if tep else None))
         timchu.ghi_tin(cn, t["id"], noidung)   # 0.8.0 (QĐ229): chỉ mục tìm chữ cùng giao dịch
         cn.execute("UPDATE hoithoai SET cap_nhat_luc = ? WHERE id = ?", (t["luc"], hoithoai_id))
         if tu_mo:
@@ -68,16 +86,144 @@ def _cua(cn, hoithoai_id: str, nguoidung_id: str) -> bool:
     return bool(cn.execute("SELECT 1 FROM hoithoai WHERE id = ? AND nguoidung_id = ?", (hoithoai_id, nguoidung_id)).fetchone())
 
 
+# ---------------- 0.11.0 P6: tệp đính kèm (PD17–PD20) ----------------
+def ten_tep(v: str | None) -> str:
+    """Tên tệp gửi ở đầu báo `x-ten-tep` (giao diện mã hóa kiểu địa chỉ web): giải mã, bỏ phần thư mục (`../`, `\\`), bỏ ký
+    tự điều khiển, tối đa 255 ký tự. Chỉ để hiện và ghi `tep_json` – tên lưu trên đĩa luôn là băm."""
+    if not v:
+        return ""
+    try:
+        v = v.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    v = re.split(r"[\\/]", unquote(v))[-1]
+    v = "".join(c for c in v if c >= " " and c != "\x7f").strip()
+    return "" if v in (".", "..") else v[:255]
+
+
+def _ma_cho(nguoidung_id: str, thumuc=None) -> str:
+    return hoso.ma_a18(nguoidung_id, thumuc) or nguoidung_id   # chưa nối sổ người A18 (máy cũ): theo mã người dùng F01
+
+
+class TepCho:
+    """PD17: nhận 01 tệp tải lên (thân yêu cầu gửi thẳng – QĐ429, 0 multipart, 0 thư viện; không mức tối đa dung lượng,
+    số tệp, loại tệp – QĐ458). Đọc từng khối ghi thẳng ra đĩa, băm cùng lúc; xong thì đổi tên thành `<băm>` trong
+    `tam_luot/_cho/<mã A18>/` (theo người – 02 lượt cùng tệp không giành nhau) + tệp `<băm>.json` giữ tên gốc, cỡ."""
+
+    def __init__(self, nguoidung_id: str, thumuc=None):
+        self.thumuc = loidan.tao_thumuc(loidan.thumuc_cho(_ma_cho(nguoidung_id, thumuc), thumuc))
+        fd, ten = tempfile.mkstemp(prefix=".tai_", dir=self.thumuc)
+        self.f, self.tam, self.bam, self.co = os.fdopen(fd, "wb"), Path(ten), hashlib.sha256(), 0
+
+    def ghi(self, khoi: bytes) -> None:
+        if khoi:
+            self.f.write(khoi)
+            self.bam.update(khoi)
+            self.co += len(khoi)
+
+    def xong(self, ten: str) -> dict:
+        self.f.close()
+        ma = self.bam.hexdigest()
+        os.replace(self.tam, self.thumuc / ma)
+        fd, tam = tempfile.mkstemp(prefix=".tai_", dir=self.thumuc)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"ten": ten, "co": self.co}, f, ensure_ascii=False)
+        os.replace(tam, self.thumuc / f"{ma}.json")
+        return {"ma_tep": ma, "ten": ten, "co": self.co}
+
+    def huy(self) -> None:
+        try:
+            self.f.close()
+        finally:
+            try:
+                self.tam.unlink()
+            except OSError:
+                pass   # tệp bị giữ (Windows): `loidan.don_tam_luot` dọn sau 03 ngày (G03)
+
+
+def _tep_cho(nguoidung_id: str, ds: list | None, thumuc=None) -> list[dict]:
+    """Kiểm các mã tệp gửi kèm tin (A31) còn ở chỗ chờ của đúng người; thiếu 01 tệp → ValueError (400), 0 tệp bị chuyển."""
+    if not ds:
+        return []
+    goc, ra, da = loidan.thumuc_cho(_ma_cho(nguoidung_id, thumuc), thumuc), [], set()
+    hs = hoso.cua_nguoidung(nguoidung_id, thumuc)
+    for ma in ds:
+        if not isinstance(ma, str) or not _MA_TEP.fullmatch(ma):
+            raise ValueError(hoso.ghep_xungho(docchu.CHU_DINHKEM["mat_tep"], hs))
+        if ma in da:
+            continue
+        try:
+            tt = json.loads((goc / f"{ma}.json").read_text(encoding="utf-8"))
+            if not (goc / ma).is_file():
+                raise OSError(ma)
+        except (OSError, ValueError):
+            raise ValueError(hoso.ghep_xungho(docchu.CHU_DINHKEM["mat_tep"], hs)) from None
+        da.add(ma)
+        ten = str(tt.get("ten") or ma)
+        duoi = Path(ten).suffix.lower()
+        ra.append({"ma_tep": ma, "ten": ten, "co": int(tt.get("co") or 0),
+                   "tep": ma + (duoi if _DUOI.fullmatch(duoi) else ""), "_tu": goc / ma, "_tt": goc / f"{ma}.json"})
+    return ra
+
+
+def _chuyen_tep(ds: list[dict], thu_muc_luot: Path) -> None:
+    """Chuyển tệp chờ vào thư mục lượt (tên = băm + đuôi tệp gốc đã lọc – PD16, PD17)."""
+    for t in ds:
+        os.replace(t["_tu"], thu_muc_luot / t["tep"])
+        try:
+            t["_tt"].unlink()
+        except OSError:
+            pass
+
+
+def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
+    """PD18–PD20: bóc chữ Word / Excel / PDF (bản chữ `<băm>.chu.txt` đặt cạnh tệp gốc), ghép {ds, chen}:
+    `ds` – danh sách tệp cho Claude (tự mở trong thư mục lượt); `chen` – chữ tệp chèn vào câu cho Codex, mỗi tệp cắt đúng
+    100.000 ký tự + câu báo cắt. Lỗi 01 tệp không làm hỏng lượt (docchu luôn trả câu báo)."""
+    if not ds:
+        return None
+    C = docchu.CHU_DINHKEM
+    dong, chen = [C["ds_dau"]], []
+    for t in ds:
+        p = thu_muc_luot / t["tep"]
+        kq = docchu.boc(p, t["ten"]) if docchu.la_tep_boc(p) else None
+        ban_chu = None
+        if kq is not None:
+            chu, bao = kq["chu"], kq["bao"]
+            if chu:
+                ban_chu = t["ma_tep"] + ".chu.txt"
+                try:
+                    (thu_muc_luot / ban_chu).write_text(chu, encoding="utf-8")
+                except OSError:
+                    ban_chu = None
+        else:
+            chu, bao = docchu.doc_chu_thuong(p, CAT_CODEX + 1), []
+        dong.append(C["ds_dong"].format(ten=t["ten"], tep=t["tep"]) + (C["ds_ban_chu"].format(tep=ban_chu) if ban_chu else ""))
+        dong += ["  " + b for b in bao]
+        khoi = [C["chen_dau"].format(ten=t["ten"])]
+        if chu:
+            khoi.append(chu[:CAT_CODEX])
+            if len(chu) > CAT_CODEX:
+                khoi.append(C["cat_codex"].format(ten=t["ten"]))
+        elif not bao:
+            khoi.append(C["chen_khong_chu"])
+        khoi += bao
+        chen.append("\n".join(khoi))
+    return {"ds": "\n".join(dong), "chen": "\n\n".join(chen)}
+
+
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
-             nghe: bool = True) -> dict:
+             nghe: bool = True, tep: list | None = None) -> dict:
     """Mở 01 lượt: ghi G02 `dangchay` → tin hỏi (thứ tự CDA (4)) rồi chạy nền, trả ngay {hoithoai_id, hoi, luot_id}.
-    `nghe`: lượt có người nghe (trang mở luồng sự kiện) thì đọc dần đầu ra CLI. Cuộc đang có lượt chạy thì trả lượt đó."""
+    `nghe`: lượt có người nghe (trang mở luồng sự kiện) thì đọc dần đầu ra CLI. Cuộc đang có lượt chạy thì trả lượt đó.
+    0.11.0 PD16, PD17: `tep` = mã tệp đã tải lên (A04) → tạo thư mục lượt, chuyển tệp vào, ghi `tep_json` của tin hỏi."""
     from maychu.hethong import capnhat
     noidung = (noidung or "").strip()
     if not noidung:
         raise ValueError("Chưa có nội dung")
     if capnhat.dang_cho():   # QĐ347 H1: 0 dòng G02, 0 tin
         raise ChoCapNhat(hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT, hoso.cua_nguoidung(nguoidung_id, thumuc)))   # QĐ598 mẫu
+    ds_tep = _tep_cho(nguoidung_id, tep, thumuc)   # PD17: thiếu tệp → 400 trước khi mở lượt
     if hoithoai_id is not None:
         cn = ketnoi.mo("Bot", thumuc)
         try:
@@ -103,6 +249,8 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         return {"hoithoai_id": hoithoai_id, "hoi": None, "luot_id": cu, "trung": True}
     cn = ketnoi.mo("Bot", thumuc)
     try:
+        if ds_tep:   # PD16: thư mục lượt tạo ở đây (trước khi lượt chạy); PD17: tệp chờ chuyển vào
+            _chuyen_tep(ds_tep, loidan.tao_thumuc(loidan.thumuc_luot(lt.id, thumuc)))
         cn.execute("BEGIN IMMEDIATE")   # Y40b L1: tạo cuộc (nếu mới) + tin hỏi + chỉ mục: 01 giao dịch
         if moi:
             bay = _bay_gio()
@@ -110,7 +258,8 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
                        " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", (hoithoai_id, nguoidung_id, noidung[:80], bay, bay))
         truoc = cn.execute("SELECT vai, noidung FROM tinnhan WHERE hoithoai_id = ? AND vai IN ('nguoi', 'ai') ORDER BY luc, rowid",
                            (hoithoai_id,)).fetchall()
-        hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id)
+        hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
+                       tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
         cn.execute("COMMIT")
     except BaseException:
         if cn.in_transaction:
@@ -125,7 +274,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     if nghe:
         lt.nghe = congai.Nghe(lt.phat)
     lt.phat("bat_dau", luot_id=lt.id, hoithoai_id=hoithoai_id)
-    lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc), daemon=True,
+    lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc, ds_tep), daemon=True,
                                 name="igm360-luot-" + lt.id)
     lt.luong.start()
     return {"hoithoai_id": hoithoai_id, "hoi": hoi, "luot_id": lt.id}
@@ -187,13 +336,14 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
         cn.close()
 
 
-def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc) -> None:
+def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None = None) -> None:
     """Luồng nền của 01 lượt. Ghi tin đúng 01 lần (CDA (3)), rồi mới đóng G02 (CDA (4)), rồi rời sổ (S1)."""
     tok = congai._NGHE.set(lt.nghe) if lt.nghe is not None else None
     try:
         try:
+            tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc)) if ds_tep else None   # PD18–PD20
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
-                            ma_luot=lt.id, mohinh_id=mohinh_id)   # CDA (1): không viecnen_id; PD10, PD11: lời dặn của lượt
+                            ma_luot=lt.id, tep=tep_goi, mohinh_id=mohinh_id)   # CDA (1): không viecnen_id; PD10, PD11
         except congai.DaDung:   # nền TC46: ghi phần chữ đã có
             cn = ketnoi.mo("Bot", thumuc)
             try:
@@ -224,10 +374,11 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc) -> None:
         luot.roi_so(lt)   # S1: rời sổ SAU khi đã đóng G02
 
 
-def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None) -> dict:
+def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
+        tep: list | None = None) -> dict:
     """Đường đồng bộ (không người nghe): mở lượt rồi chờ xong, trả {hoithoai_id, hoi, tra_loi} như trước N0.
-    `mohinh_id`: mô hình anh ghim cho cuộc này (GĐ 1 trình duyệt nhớ, gửi kèm mỗi tin; QĐ180)."""
-    kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False)
+    `mohinh_id`: mô hình anh ghim cho cuộc này (GĐ 1 trình duyệt nhớ, gửi kèm mỗi tin; QĐ180). `tep`: PD17."""
+    kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False, tep=tep)
     lt = luot.lay(kq["luot_id"], nguoidung_id)
     if lt is None or kq.get("trung"):
         raise DangTraLoi(hoso.ghep_xungho("AI đang trả lời câu hỏi trước. {Gọi} gửi câu mới khi câu trả lời xong",   # QĐ358 (N2 câu 1)

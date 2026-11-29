@@ -480,8 +480,8 @@ class KiemY36e(Nen):
 
     def kiem_tra_web(self, l):
         self.assertNotIn("--max-turns", l)
-        self.assertEqual(l[l.index("--tools") + 1], "WebSearch,WebFetch")
-        self.assertEqual(l[l.index("--allowedTools") + 1], "WebSearch,WebFetch")
+        self.assertEqual(l[l.index("--tools") + 1], "Read,Grep,Glob,WebSearch,WebFetch")   # QĐ440, QĐ616 (0.11.0 PD18): + Read,Grep,Glob
+        self.assertEqual(l[l.index("--allowedTools") + 1], "Read,Grep,Glob,WebSearch,WebFetch")   # QĐ440, QĐ616 (PD18)
         cam = l[l.index("--disallowedTools") + 1].split(",")
         for x in ("Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"):
             self.assertIn(x, cam)

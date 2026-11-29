@@ -14,8 +14,9 @@ Lớp (2) từ P4 (PD13): `nap_hoso` đọc hồ sơ theo mã A18 – đầu t�
 `hoso.phan_gui` (mức 4.000), vượt thì thêm 01 dòng báo số ký tự chưa gửi (Bổ sung QĐ614 (2), (3)).
 
 Tệp lời dặn của Claude (CDA-S4): `<dữ liệu>/tam_luot/_loidan/<mã lượt>.md`, cạnh thư mục lượt, KHÔNG nằm trong thư mục
-lượt; quyền 600; xóa ngay khi lượt gọi xong, `don_tam_luot` dọn tệp sót quá 03 ngày (PD21 – P6 mở rộng cho thư mục lượt
-và gắn vào lịch).
+lượt; quyền 600; xóa ngay khi lượt gọi xong, `don_tam_luot` dọn tệp sót quá 03 ngày.
+P6 (PD16, PD17, PD21): bố cục `tam_luot/` – `<mã lượt>/` (thư mục làm việc của lượt trò chuyện: tệp đính kèm + bản chữ),
+`_loidan/` (tệp lời dặn), `_cho/<mã A18>/` (tệp tải lên chờ gắn); `don_tam_luot` dọn cả 03 loại sau 03 ngày, lịch gọi mỗi giờ.
 """
 import logging
 import os
@@ -28,6 +29,7 @@ from maychu.dulieu import hoso, ketnoi, muigio
 log = logging.getLogger("igm360.loidan")
 TAM_LUOT = "tam_luot"
 LOIDAN = "_loidan"
+CHO = "_cho"   # PD17: tệp tải lên chờ gắn vào lượt
 GIU_GIAY = 3 * 86400   # QĐ458: giữ tệp tạm 03 ngày
 _MA_LUOT = re.compile(r"[0-9A-Za-z_-]{1,64}")
 # Lớp (2) – chữ gửi AI (không hiện trên màn; không đại từ làm nhãn – G04).
@@ -121,8 +123,40 @@ def cau_claude(ld: dict | None, cau: str) -> str:
     return ld["dong"] + "\n\n" + cau
 
 
+def thumuc_tam(thumuc: Path | None = None) -> Path:
+    """`<dữ liệu>/tam_luot/` (F06 CDA ĐÃ CHỐT cách 1): thư mục lượt, `_loidan/`, `_cho/` nằm dưới đây."""
+    return (thumuc or ketnoi.thumuc_dulieu()) / TAM_LUOT
+
+
 def thumuc_loidan(thumuc: Path | None = None) -> Path:
-    return (thumuc or ketnoi.thumuc_dulieu()) / TAM_LUOT / LOIDAN
+    return thumuc_tam(thumuc) / LOIDAN
+
+
+def _kiem_ma(ma: str) -> str:
+    if not isinstance(ma, str) or not _MA_LUOT.fullmatch(ma) or ma.startswith("_"):
+        raise ValueError("mã không hợp lệ")
+    return ma
+
+
+def thumuc_luot(ma_luot: str, thumuc: Path | None = None) -> Path:
+    """PD16: thư mục làm việc riêng của 01 lượt trò chuyện `<dữ liệu>/tam_luot/<mã lượt>/` (tệp đính kèm, bản chữ)."""
+    return thumuc_tam(thumuc) / _kiem_ma(ma_luot)
+
+
+def thumuc_cho(ma_nguoi: str, thumuc: Path | None = None) -> Path:
+    """PD17 (góp ý CDA SOAT-PD-0110): tệp tải lên chờ gắn vào lượt `<dữ liệu>/tam_luot/_cho/<mã A18>/<băm>`."""
+    return thumuc_tam(thumuc) / CHO / _kiem_ma(ma_nguoi)
+
+
+def tao_thumuc(p: Path) -> Path:
+    """Tạo thư mục quyền 700 (cả `tam_luot/` và thư mục cha trực tiếp)."""
+    p.mkdir(parents=True, exist_ok=True)
+    for x in (p.parent, p):
+        try:
+            os.chmod(x, 0o700)
+        except OSError:
+            pass
+    return p
 
 
 def duong_tep(ma_luot: str, thumuc: Path | None = None) -> Path:
@@ -153,11 +187,8 @@ def xoa_tep(duong: Path | None) -> None:
         pass
 
 
-def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
-    """Dọn tệp lời dặn sót quá 03 ngày; lỗi xóa (tệp đang bị giữ) bỏ qua, lượt sau dọn tiếp. Trả số tệp đã xóa.
-    P3 chỉ dọn `_loidan/`; PD21 (P6) thêm thư mục lượt, tệp chờ gắn và gọi từ lịch."""
-    goc = thumuc_loidan(thumuc)
-    moc = (bay if bay is not None else time.time()) - GIU_GIAY
+def _don_tep(goc: Path, moc: float) -> int:
+    """Xóa các tệp quá mốc trong 01 thư mục (không xuống thư mục con); tệp đang bị giữ thì bỏ qua (G03)."""
     so = 0
     try:
         ds = list(goc.iterdir())
@@ -165,9 +196,67 @@ def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
         return 0
     for p in ds:
         try:
-            if p.is_file() and p.stat().st_mtime < moc:
+            if (p.is_file() or p.is_symlink()) and p.lstat().st_mtime < moc:
                 p.unlink()
                 so += 1
         except OSError:
             continue
+    return so
+
+
+def _xoa_cay(p: Path) -> bool:
+    """Xóa cả cây thư mục; mục nào lỗi (Windows khóa tệp – WinError 32, `PermissionError`) thì bỏ qua, phần còn lại để
+    lượt dọn sau (G03). Liên kết mềm chỉ xóa liên kết, không đi theo. Trả True khi đã xóa hết."""
+    try:
+        if p.is_symlink() or not p.is_dir():
+            p.unlink()
+            return True
+        con = list(p.iterdir())
+    except OSError:
+        return False
+    for x in con:
+        _xoa_cay(x)
+    try:
+        p.rmdir()
+        return True
+    except OSError:
+        return False
+
+
+def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
+    """PD21 (QĐ458: giữ tệp tạm 03 ngày): dọn dưới `tam_luot/` mọi thứ quá 03 ngày – tệp lời dặn sót (`_loidan/`), tệp chờ
+    gắn (`_cho/<mã A18>/`), thư mục lượt (theo giờ sửa của thư mục). Lỗi xóa (Windows khóa tệp) bỏ qua, không ném lỗi, lượt
+    sau dọn tiếp (G03). Lịch gọi mỗi giờ qua `asyncio.to_thread` (giamsat/lich.py). Trả số mục đã xóa hết."""
+    goc = thumuc_tam(thumuc)
+    moc = (bay if bay is not None else time.time()) - GIU_GIAY
+    so = _don_tep(goc / LOIDAN, moc) + _don_tep(goc / CHO, moc)
+    try:
+        nguoi = list((goc / CHO).iterdir())
+    except OSError:
+        nguoi = []
+    for d in nguoi:
+        try:
+            if not d.is_dir() or d.is_symlink():
+                continue
+        except OSError:
+            continue
+        so += _don_tep(d, moc)
+        try:
+            if d.lstat().st_mtime < moc:
+                d.rmdir()   # chỉ xóa được khi đã rỗng
+        except OSError:
+            pass
+    try:
+        ds = list(goc.iterdir())
+    except OSError:
+        return so
+    for p in ds:
+        if p.name in (LOIDAN, CHO):
+            continue
+        try:
+            cu = p.lstat().st_mtime < moc
+        except OSError:
+            continue
+        if cu and _xoa_cay(p):
+            so += 1
     return so
