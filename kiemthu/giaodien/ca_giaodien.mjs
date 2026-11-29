@@ -313,17 +313,18 @@ const DO_M15 = `(() => { ${CONG_CU}
 // M23, M24 (0.11.0 P20: PD94, PD95; QĐ706 hướng A, QĐ160, QĐ678; S5): màn 13 "Thứ tự dùng". Dữ liệu giả (SỐ MẪU: 02 gói × 02 tài khoản
 // + 01 khóa API, cùng khuôn GET /api/mohinh với bài kiemthu/ban0110/test_p20_thutu_nguon.py) đặt vào D.md rồi vẽ lại bằng veMoHinh();
 // A38 POST /api/mohinh/thutu được chặn trong trang (fetch giả trả {nguon} theo thân gửi) để ĐẾM số lần gửi – không phụ thuộc máy thử.
-const TTD_MAU = (() => { const tk = (g, n, u, t5, tt) => ({id: g[0] + n, ma: 'goi_' + g + '_0' + n, loai: 'goi', goi: g, taikhoan: n, trangthai: 'dung', uutien: u, tyle_5gio: t5, tyle_tuan: tt, do_luc: null});
+const TTD_MAU = (() => { const tk = (g, n, u, t5, tt) => ({id: 'g' + (g === 'claude' ? 1 : 2) + n, ma: 'goi_' + g + '_0' + n, loai: 'goi', goi: g, taikhoan: n, trangthai: 'dung', uutien: u, tyle_5gio: t5, tyle_tuan: tt, do_luc: null});
   const g = (ma, n) => ({taikhoan: n, ma, da_noi: true, mota_goi: n === 1 ? 'Max' : 'Pro', goi_ten: null, ten_hien: null, ma_daihan: null});
   return JSON.stringify({so_viec_ai_songsong: 3, ty_gia_usd: null, thang: {thang: 11, tien_that_usd: 2.28},
     nguon: [tk('claude', 1, 1, 38, 62), tk('claude', 2, 2, 0, 0), tk('chatgpt', 1, 3, 12, 88), tk('chatgpt', 2, 4, 0, 0),
-      {id: 'k1', ma: 'khoa_anthropic_01', loai: 'khoa_api', hang: 'anthropic', ten: 'Anthropic', trangthai: 'dung', uutien: 5}],
+      {id: 'k31', ma: 'khoa_anthropic_01', loai: 'khoa_api', hang: 'anthropic', ten: 'Anthropic', trangthai: 'dung', uutien: 5}],
     goi: {claude: [g('goi_claude_01', 1), g('goi_claude_02', 2)], chatgpt: [g('goi_chatgpt_01', 1), g('goi_chatgpt_02', 2)]}}); })();
 const DAT_TTD = tt => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
   window.DEM_A38 = 0; const f0 = window.fetch; window.fetch = async (u, o) => { if (String(u).endsWith('/api/mohinh/thutu')) { window.DEM_A38++;
-    const t = JSON.parse(o.body).thutu, ng = D.md.nguon; return new Response(JSON.stringify({nguon: t.map(m => ng.find(n => n.ma === m))}), {status: 200, headers: {'Content-Type': 'application/json'}}); }
+    const t = JSON.parse(o.body).thutu, ng = D.md.nguon; return new Response(JSON.stringify({nguon: t.map(m => ng.find(n => n.id === m))}), {status: 200, headers: {'Content-Type': 'application/json'}}); }
     return f0(u, o); };
-  D.md = JSON.parse('${TTD_MAU}'); D.dn = {}; D.mdh = {}; veMoHinh(); await ngu(300);
+  D.md = JSON.parse('${TTD_MAU}'); if (new Set(D.md.nguon.map(n => n.id)).size !== D.md.nguon.length) throw new Error('TTD_MAU: id dòng mẫu trùng');   // CDA SOAT-LC11B-KQ E1: id mẫu duy nhất như khóa chính thật
+  D.dn = {}; D.mdh = {}; veMoHinh(); await ngu(300);
   if ('${tt}' === 'sau') { await ttdLuu(ttdDoiThe(ttdDs(D.md.nguon))); await ngu(400); } })()`;
 const DO_M23 = `(async () => { ${CONG_CU}
   const p = document.getElementById('p13'), l = document.getElementById('ds-nguonai'); if (!p || !vis(l)) return {loi_man: 'chưa hiện #ds-nguonai'};
