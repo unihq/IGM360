@@ -16,15 +16,17 @@ from kiemthu.ban084 import test_y46 as y46   # nhập cả mô-đun: bộ tìm b
 class KiemTaiKhoanKiem(y46.Nen):
     def setUp(self):
         super().setUp()
-        self.enterContext(mock.patch.dict(os.environ, {"IGM360_THUMUC_CLAUDE": str(self.dl / "claude_goc")}))
+        self.enterContext(mock.patch.dict(os.environ, {"IGM360_THUMUC_CLAUDE": str(self.dl / "claude_goc"),
+                                                       "IGM360_THUMUC_CHATGPT": str(self.dl / "codex_goc")}))
 
-    def g06(self, tk, trangthai, uutien):
+    def g06(self, tk, trangthai, uutien, goi="claude"):
         cn = ketnoi.mo("Viecnen", self.dl)
         try:
-            ma = dangnhap_goi.ma_nguon("claude", tk)
+            ma = dangnhap_goi.ma_nguon(goi, tk)
             cn.execute("INSERT INTO nguon_ai (id, ma, ten, loai, hang, uutien, trangthai, cach_goi, hieuluc_tu, phienban,"
-                       " nguoi_khai, tao_luc, dungchung) VALUES (?, ?, ?, 'goi', 'anthropic', ?, ?, 'cli', '2026-11-29', 1,"
-                       " 'hethong', '2026-11-29T00:00:00+07:00', 1)", (f"g06_{tk}", ma, ma, uutien, trangthai))
+                       " nguoi_khai, tao_luc, dungchung) VALUES (?, ?, ?, 'goi', ?, ?, ?, 'cli', '2026-11-29', 1,"
+                       " 'hethong', '2026-11-29T00:00:00+07:00', 1)",
+                       (f"g06_{goi}_{tk}", ma, ma, dangnhap_goi.GOI[goi]["hang"], uutien, trangthai))
             cn.commit()
         finally:
             cn.close()
@@ -73,6 +75,22 @@ class KiemTaiKhoanKiem(y46.Nen):
         self.assertEqual(kq["kq"], "dat")
         self.assertEqual(self.lenh_auth(chay), [])                             # chỉ --version như cũ
         self.assertIsNone(nangcli._tk_kiem("claude", self.dl))
+
+    def test_pd73_chatgpt_02_kiem_app_server(self):
+        """CDA SOAT-PD73-74-KQ N3: ChatGPT gỡ 01, còn 02 → `login status` với CODEX_HOME tài khoản 02, gọi ngắn exec +
+        `kiem_app_server` đều nhận số 2."""
+        self.g06(1, "ngung", 1, "chatgpt")
+        self.g06(2, "dung", 2, "chatgpt")
+        self.da_noi(1, 2)
+        with mock.patch.object(congai, "_goi_chatgpt", return_value={}) as g,                 mock.patch.object(congai, "kiem_app_server", return_value="ok") as a:
+            kq, chay = self.nang(goi="chatgpt", npm={"ban": "0.173.0"}, ngay=True)
+        self.assertEqual(kq["kq"], "dat", kq)
+        dn = [(l, e) for l, e in zip(chay.lenh, chay.env) if l[1:] == ["login", "status"]]
+        self.assertEqual(len(dn), 1)
+        self.assertTrue(dn[0][1]["CODEX_HOME"].endswith("taikhoan_02"), dn[0][1].get("CODEX_HOME"))
+        self.assertEqual(g.call_args.args[0], 2)
+        a.assert_called_once()
+        self.assertEqual(a.call_args.args[0], 2)
 
     def test_pd73_goi_khac_khong_lan(self):
         self.g06(1, "ngung", 1)
