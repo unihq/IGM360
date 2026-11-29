@@ -351,19 +351,21 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc)) if ds_tep else None   # PD18–PD20
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
                             ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"),   # PD34: chọn kỹ năng theo câu hỏi mới
-                            mohinh_id=mohinh_id)   # CDA (1): không viecnen_id; PD10, PD11
-        except congai.DaDung:   # nền TC46: ghi phần chữ đã có
+                            hoithoai_id=lt.hoithoai_id, mohinh_id=mohinh_id)   # PD35: nguồn chuông   # CDA (1): không viecnen_id; PD10, PD11
+        except congai.DaDung as e:   # nền TC46: ghi phần chữ đã có
             cn = ketnoi.mo("Bot", thumuc)
             try:
                 tl = _ghi_tin(cn, lt.hoithoai_id, "ai", _tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe else "")[0],
                               trangthai="dung", tra_loi_cho=hoi["id"])   # PD08: lượt dừng giữa chừng không ghi hồ sơ
             finally:
                 cn.close()
-            luot.dong_g02(lt.id, "huy", thumuc=thumuc)
-            from maychu.hethong import nhatky
-            nhatky.ghi(luot.LOAI, "dung_luot", "dừng 01 lượt trò chuyện", nguoi_id=lt.nguoidung_id, thumuc=thumuc)
+            chan = isinstance(e, congai.ChanCongCu)   # PD35: máy chủ dừng vì công cụ lạ – F04 chặn đã ghi ở `congai`
+            luot.dong_g02(lt.id, "huy", str(e) if chan else None, thumuc=thumuc)
+            if not chan:
+                from maychu.hethong import nhatky
+                nhatky.ghi(luot.LOAI, "dung_luot", "dừng 01 lượt trò chuyện", nguoi_id=lt.nguoidung_id, thumuc=thumuc)
             lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl}
-            lt.phat("dung", tra_loi=tl)
+            lt.phat("dung", tra_loi=tl, **({"ly_do": str(e)} if chan else {}))
             return
         tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id)
         luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", "không nguồn AI nào trả lời" if "loi" in kq else None, thumuc)

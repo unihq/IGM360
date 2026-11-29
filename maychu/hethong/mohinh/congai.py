@@ -488,12 +488,45 @@ class DaDung(Exception):
     """Lượt trò chuyện bị dừng (nền cho TC46): không thử nguồn sau, không tính là lỗi nguồn."""
 
 
+# ---------------- 0.11.0 P9 PD35, PD86 (QĐ700, QĐ707, QĐ708): chặn công cụ ngoài danh sách được cấp ----------------
+# Danh sách được cấp (PD86): Write, Edit KHÔNG "lạ" (P19 mới nạp, QĐ707). Mọi tên khác (Bash, PowerShell, mcp__…,
+# DeferredToolPlaceholder…) → dừng lượt + 01 dòng F04 + chuông. Cờ `--tools` là lớp 1; đây là lớp 2 ở máy chủ (CDA phiếu 18
+# mục 8.5): công cụ không nạp thì CLI tự trả "No such tool available" và chạy tiếp (Ketqua_Thuthat 1f) – nên vẫn cần.
+CONGCU_DUOC_CAP = ("Read", "Grep", "Glob", "WebSearch", "WebFetch", "Write", "Edit")
+# QĐ700 (anh "Duyệt cột A") – nguyên văn
+CHU_CHAN_CONGCU = "Đã dừng 01 lượt AI: AI gọi công cụ {ten} ngoài danh sách được cấp."
+# CDA HOI-PD35-KQ (phiếu 22 mục 7, 0 cột): G04 `ketqua` 'loi' + `lydo` 'congcu_la:<tên>' (màn 10 lọc `lydo LIKE
+# 'congcu_la:%'`); F04 `congai` / `chan_congcu` / 'bichan', `lydo_chan` cùng chuỗi, `thamso_tomtat` '<tên>@<mã G04>';
+# KHÔNG ghi tham số công cụ. Tên công cụ chỉ giữ [A-Za-z0-9_.-], tối đa 64 ký tự (không có ':' → khóa chuông tách đúng).
+KETQUA_G04_CHAN = "loi"
+TIEN_TO_LYDO = "congcu_la:"
+F04_CHAN = {"congcu": "congai", "lenhcon": "chan_congcu", "ketqua": "bichan"}
+TEN_TOIDA = 64
+
+
+def congcu_la(ten) -> bool:
+    return str(ten or "") not in CONGCU_DUOC_CAP
+
+
+def ten_sach(ten) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]", "", str(ten or ""))[:TEN_TOIDA] or "khong_ro"
+
+
+class ChanCongCu(DaDung):
+    """AI gọi công cụ lạ → máy chủ dừng CẢ lượt (không thử nguồn kế – CDA (1b)), cả có / không người nghe. Lớp con của
+    `DaDung` để lượt có người nghe đi đúng đường Dừng; `_thu` bắt lỗi này TRƯỚC `DaDung` (bấm Dừng → 'huy')."""
+    def __init__(self, ten: str):
+        self.ten = ten_sach(ten)
+        super().__init__(CHU_CHAN_CONGCU.format(ten=self.ten))
+
+
 class Nghe:
     """Người nghe 01 lượt: nhận mẩu chữ, bước đang chạy; giữ cờ dừng. `phat(loai, **du)` do sổ lượt cung cấp."""
 
     def __init__(self, phat=None):
         self.phat = phat or (lambda loai, **du: None)
         self.dung = threading.Event()
+        self.chan: str | None = None   # PD35: tên công cụ lạ làm máy chủ dừng lượt (None = Dừng do người bấm)
         self.chu: list[str] = []   # chữ đã phát của nguồn đang trả lời (bỏ khi sang nguồn kế; phần đã có khi Dừng)
 
     def them_chu(self, them: str) -> None:
@@ -612,6 +645,11 @@ def _doc_dan_claude(nghe: "Nghe"):
         ev = o.get("event") or {}
         if ev.get("type") == "content_block_start":
             khoi = ev.get("content_block") or {}
+            if khoi.get("type") == "tool_use" and congcu_la(khoi.get("name")):   # PD35: dừng như Dừng, kèm lý do
+                if nghe.chan is None:
+                    nghe.chan = str(khoi.get("name") or "")
+                nghe.dung.set()
+                return
             if khoi.get("type") in ("tool_use", "server_tool_use"):
                 nghe.buoc(str(khoi.get("name") or ""))
             elif khoi.get("type") == "text" and nghe.chu:
@@ -958,6 +996,44 @@ class LoiAI(RuntimeError):
         self.ngan, self.ct = ngan, ct
 
 
+def _congcu_la_trong(dong_ra: str) -> str | None:
+    """Tên công cụ lạ đầu tiên trong đầu ra stream-json (khối `tool_use` của dòng `assistant`); không có → None."""
+    for dong in (dong_ra or "").splitlines():
+        try:
+            o = json.loads(dong)
+        except ValueError:
+            continue
+        if not isinstance(o, dict) or o.get("type") != "assistant":
+            continue
+        for k in ((o.get("message") or {}).get("content") or []):
+            if isinstance(k, dict) and k.get("type") == "tool_use" and congcu_la(k.get("name")):
+                return str(k.get("name") or "")
+    return None
+
+
+# 0.11.0 PD35 (CDA HOI-PD35-KQ (2)): mã cuộc trò chuyện của lượt đang chạy – nguồn chuông 'hoithoai' + mã cuộc
+_HOITHOAI: contextvars.ContextVar = contextvars.ContextVar("igm360_hoithoai", default=None)
+
+
+def bao_chan_congcu(ten: str, ma_g04: str, viecnen_id=None, thumuc=None) -> None:
+    """PD35: 01 dòng F04 + chuông cách C (`bao_su_kien`, khóa `congcu_la:<tên>:<mã G04>:` – dòng cũ cùng công cụ đóng
+    "lần chặn mới", mở 01 dòng mới). Nguồn chuông: lượt trò chuyện 'hoithoai' + mã cuộc; việc nền 'viecnen' + mã G02.
+    Lỗi ghi không làm hỏng việc dừng."""
+    try:
+        from maychu.hethong import nhatky
+        nhatky.ghi(F04_CHAN["congcu"], F04_CHAN["lenhcon"], f"{ten}@{ma_g04}", ketqua=F04_CHAN["ketqua"],
+                   lydo=TIEN_TO_LYDO + ten, thumuc=thumuc)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from maychu.hethong.giamsat import thongbao
+        ht = _HOITHOAI.get()
+        bang, dong = ("hoithoai", ht) if ht else ("viecnen", viecnen_id) if viecnen_id else (None, None)
+        thongbao.bao_su_kien("congcu_la", ma_g04, thumuc, nhom=ten, bang=bang, dong_id=dong, lydo_dong="lần chặn mới")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _loi_claude(kq: dict | None, r) -> tuple[str, str]:
     """Y36e: đọc đúng loại lỗi Claude từ dòng `result` (`subtype` + `errors`), không lấy đuôi chữ JSON."""
     if kq:
@@ -1011,9 +1087,17 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
     n = _NGHE.get() if cli is None else None   # N0: chỉ lượt trò chuyện có người nghe đọc dần
     if n is not None:
         lenh.append("--include-partial-messages")
-        r = _chay_dan(lenh, dangnhap_goi._env("claude", taikhoan), cau, GIAY_TOIDA, n, _doc_dan_claude(n))
+        try:
+            r = _chay_dan(lenh, dangnhap_goi._env("claude", taikhoan), cau, GIAY_TOIDA, n, _doc_dan_claude(n))
+        except DaDung:
+            if n.chan is not None:   # PD35: máy chủ dừng vì công cụ lạ (không phải người bấm Dừng)
+                raise ChanCongCu(n.chan) from None
+            raise
     else:
         r = _chay(lenh, dangnhap_goi._env("claude", taikhoan), vao=cau)
+        la = _congcu_la_trong(r.stdout)   # PD35: lượt không người nghe – đọc sau khi xong, không lấy chữ trả lời
+        if la is not None:
+            raise ChanCongCu(la)
     kq, hm, bao = None, {}, None
     for dong in r.stdout.splitlines():
         try:
@@ -1168,15 +1252,16 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
 
 
 # ---------------- Gọi ----------------
-def _ghi_g04(d: dict, kq: dict | None, ketqua: str, ms: int, viecnen_id=None, thumuc=None) -> str:
+def _ghi_g04(d: dict, kq: dict | None, ketqua: str, ms: int, viecnen_id=None, thumuc=None, lydo: str | None = None) -> str:
+    """`lydo` (cột có sẵn của G04): PD35 ghi 'congcu_la:<tên>' cho lượt bị chặn (CDA HOI-PD35-KQ (1))."""
     ma = maso.tao()
     kq = kq or {}
     cn = ketnoi.mo("Nhatky", thumuc)
     try:
         cn.execute("INSERT INTO nhatky_ai (id, luc, nguon_ai_id, mohinh_id, viecnen_id, luong_vao, luong_ra, sotien,"
-                   " sotien_thamkhao, tien_ma, ketqua, thoigian_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   " sotien_thamkhao, tien_ma, ketqua, thoigian_ms, lydo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                    (ma, _bay_gio(), d["id"], (d.get("mohinh") or {}).get("id"), viecnen_id, kq.get("vao"), kq.get("ra"),
-                    kq.get("sotien"), kq.get("sotien_thamkhao"), kq.get("tien_ma"), ketqua, ms))
+                    kq.get("sotien"), kq.get("sotien_thamkhao"), kq.get("tien_ma"), ketqua, ms, lydo))
     finally:
         cn.close()
     return ma
@@ -1206,6 +1291,12 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
             kq = _goi_chatgpt(int(m.group(2)), cau, (d["mohinh"] or {}).get("ma"))
         else:
             kq = _goi_khoa(d, cau, thumuc, client)
+    except ChanCongCu as e:   # PD35 (CDA (1b)): G04 01 lần ('loi' + lydo), F04, chuông rồi DỪNG cả lượt – không nguồn kế
+        ma = _ghi_g04(d, None, KETQUA_G04_CHAN, int((time.monotonic() - t0) * 1000), viecnen_id, thumuc,
+                      lydo=TIEN_TO_LYDO + e.ten)
+        bao_chan_congcu(e.ten, ma, viecnen_id, thumuc)
+        bo_qua.append({"nguon": ten, "lydo": str(e)})
+        raise
     except DaDung:   # N0: bấm Dừng – không thử nguồn sau; G04 ghi `huy`
         _ghi_g04(d, None, "huy", int((time.monotonic() - t0) * 1000), viecnen_id, thumuc)
         raise
@@ -1297,7 +1388,7 @@ def _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc) -> dict:
 
 
 def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_id=None, thumuc=None,
-        client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None) -> dict:
+        client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -1314,13 +1405,20 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     tm = _THUMUC_LUOT.set(loidan.thumuc_luot(ma_luot, thumuc) if la_tc and ma_luot else None)   # PD16
     dk = _TEP.set(tep if la_tc else None)   # PD18, PD19
     kn = _KN_A.set(None if chi_nguon_id else _chon_kn(cau_kn or cau, thumuc))   # PD34 (A); PD12: Gọi thử không
+    ht = _HOITHOAI.set(hoithoai_id)   # PD35: nguồn chuông lượt bị chặn
     try:
-        kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client)
+        try:
+            kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client)
+        except ChanCongCu as e:
+            if _NGHE.get() is not None:   # có người nghe: đi đường Dừng (trang nhận phần chữ đã có)
+                raise
+            return {"loi": str(e), "bo_qua": bo_qua, "ghim_hong": None, "chan_congcu": e.ten}   # lỗi lượt, 0 chữ AI
         if "loi" not in kq and kq.get("kynang_dung"):
             from maychu.hethong.mohinh import kynang
             kynang.ghi_dung(kq["kynang_dung"], thumuc)   # PD33: nguồn duy nhất F04
         return kq
     finally:
+        _HOITHOAI.reset(ht)
         _KN_A.reset(kn)
         _TEP.reset(dk)
         _THUMUC_LUOT.reset(tm)

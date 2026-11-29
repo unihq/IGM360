@@ -2009,7 +2009,8 @@ const CHU_TBL = {dem: (n, k) => hai(n) + ' loại' + (k ? ' · ' + hai(k) + ' đ
     cli_loi: 'Công cụ AI lỗi', cli_o: 'Thiếu ổ trống', cli_mang: 'Không kết nối hãng', dangnhap_2lop_tat: '02 lớp đang tắt',
     banmoi: 'Có bản mới', capnhat_xong: 'Cập nhật xong', cli_nang: 'Nâng công cụ AI', tenmien_doi: 'Đổi tên miền riêng', muigio_doi: 'Đổi múi giờ',
     hoso_vuot: 'Hồ sơ vượt mức',   // hoso_vuot: QĐ700 (F05-8)
-    quytac_chung_thieu: 'Thiếu quy tắc chung', quytac_chung_vuot: 'Quy tắc vượt mức'}};   // PD30: TẠM – chưa có ở QĐ (tên loại chuông (07), (08)), chờ CDO
+    quytac_chung_thieu: 'Thiếu quy tắc chung', quytac_chung_vuot: 'Quy tắc vượt mức',   // PD30: TẠM – chưa có ở QĐ (tên loại chuông (07), (08)), chờ CDO
+    congcu_la: 'Chặn công cụ lạ'}};   // PD35: TẠM – F05-12 cột A CDO, chờ anh (QĐ648)
 async function napThongBaoCd() { D.tbl = await api('/thongbao/loai'); D.tbTamTat = !!D.tbl.tamtat; veThongBaoCd(); }   // nút Mở lại / Tạm tắt dùng trạng thái mới nhất
 function veThongBaoCd() {
   const g = $('#ngan-thongbao'); if (!g || !D.tbl) return; const C = CHU_TBL, ds = D.tbl.ds;

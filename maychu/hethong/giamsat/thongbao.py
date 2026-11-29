@@ -53,6 +53,10 @@ LOAI = {
     # Icon TẠM – chưa có ở QĐ (dùng `scroll-text` = icon dòng bộ quy tắc chung đã duyệt QĐ643)
     "quytac_chung_thieu": ("xem", "scroll-text", "27", None, "Kỹ năng, quy tắc"),
     "quytac_chung_vuot": ("xem", "scroll-text", "27", None, "Kỹ năng, quy tắc"),
+    # 0.11.0 P9 PD35 (QĐ700 câu tin; QĐ708): TẠM – F05-13 A mức `do` (luôn báo), F05-14 A icon `ban`, F05-15 A màn đích 10
+    # Giám sát AI (cột A CDO, chờ anh – QĐ648); tên loại F05-12 A ở `app.js` CHU_TBL.ten. Khóa `congcu_la:<tên>:<mã G04>:`
+    # (CDA HOI-PD35-KQ cách C – `bao_su_kien`)
+    "congcu_la": ("do", "ban", "10", None, "Giám sát AI"),
 }
 # QĐ641 cột A (anh "Duyệt cột A"): (07) chưa có bộ quy tắc chung, (08) vượt mức – {n}, {mức} hiện số chấm ngăn nghìn
 CHU_QUYTAC = {
@@ -307,15 +311,18 @@ def dong_2lop_tat(lydo: str, thumuc: Path | None = None) -> None:
         _dong(w, KHOA_2LOP_TAT, lydo)
 
 
-def bao_su_kien(loai: str, sau: str, thumuc: Path | None = None, nhom: str | None = None, truoc: str = "") -> None:
+def bao_su_kien(loai: str, sau: str, thumuc: Path | None = None, nhom: str | None = None, truoc: str = "",
+                bang: str | None = None, dong_id: str | None = None, lydo_dong: str = "đổi lại") -> None:
     """QĐ634, QĐ636: 01 tin chuông khi đổi tên miền / múi giờ. Khóa `loai:giá trị mới:giá trị cũ`, hoặc
     `loai:nhom:giá trị mới:giá trị cũ` khi có `nhom` (múi giờ: tên thông số – `muigio`, `muigio_doisoat` giữ tin riêng);
-    giá trị cũ để dòng 2 của tin ghi "cũ → mới" (QĐ662) – 0 bảng, 0 cột mới. Trùng thì không mở thêm."""
+    giá trị cũ để dòng 2 của tin ghi "cũ → mới" (QĐ662) – 0 bảng, 0 cột mới. Trùng thì không mở thêm.
+    0.11.0 PD35 (CDA HOI-PD35-KQ (2) cách C): `congcu_la` – `sau` = mã G04, `nhom` = tên công cụ, `bang` / `dong_id` =
+    nguồn ('hoithoai' + mã cuộc / 'viecnen' + mã G02), `lydo_dong` "lần chặn mới"."""
     tien_to = f"{loai}:{nhom}:" if nhom else f"{loai}:"
     with _Ghi(thumuc) as w:
         for k in _khoa_mo(w, tien_to):   # tin cũ cùng loại, cùng nhóm (giá trị trước) đóng, chỉ giữ lần đổi gần nhất
-            _dong(w, k, "đổi lại")
-        _mo(w, f"{tien_to}{sau}:{truoc or ''}", None, None)
+            _dong(w, k, lydo_dong)
+        _mo(w, f"{tien_to}{sau}:{truoc or ''}", bang, dong_id)
 
 
 def quet_2lop(thumuc: Path | None = None) -> None:
@@ -507,6 +514,9 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
     gt, ng = d["giatri"], d["nguong"]
     if loai == "hoso_vuot":   # PD13: tên người đọc lúc vẽ; không thấy dòng A18 thì ghi mã người
         return CHU_HOSO_VUOT.format(ten=(ten_nguoi or {}).get(sau) or sau, n=_so_cham(gt), muc=_so_cham(ng))
+    if loai == "congcu_la":   # PD35 – QĐ700 nguyên văn; khóa `congcu_la:<tên>:<mã G04>:` – tên là phần đầu
+        from maychu.hethong.mohinh import congai
+        return congai.CHU_CHAN_CONGCU.format(ten=sau.split(":", 1)[0])
     if loai == "quytac_chung_thieu":   # PD30 – QĐ641 (07)
         return CHU_QUYTAC[loai]
     if loai == "quytac_chung_vuot":    # PD30 – QĐ641 (08); số lưu lúc quét = len(cat_phan_gui(lõi)) (G09)
