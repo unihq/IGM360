@@ -1122,12 +1122,28 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
 
 
 def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
+    """0.11.0 PD8b (CDA SOAT-P8-MA-KQ (5), SOAT-PD8b-CDA; QĐ617 "lõi luôn gửi đủ mỗi lượt"): đường khóa API mang đủ lời
+    dặn như các đường CLI – phần cố định `codinh` (lõi + danh sách kỹ năng + hồ sơ, giống từng byte) vào trường `system`
+    (Anthropic, dạng CHUỖI – 0 `cache_control`, đệm dời P13) / 01 tin `system` (OpenAI); câu = câu + chữ tệp đính kèm
+    (PD19, như `_goi_chatgpt_ld`) + thân kỹ năng đường A (PD34) + ngày giờ ở đầu (`loidan.cau_claude`). Gọi thử: không mang."""
     khoa = kho.doc(kho.tim(d["ma"], thumuc), thumuc)
     m = d["mohinh"]
     c = client or httpx.Client(timeout=GIAY_TOIDA)
+    ld = _LOIDAN.get()
+    dk = _TEP.get()
+    if dk and dk.get("chen"):
+        cau = cau + "\n\n" + dk["chen"]   # PD8b (i): chữ tệp đã cắt 100.000 ký tự / tệp (PD19, câu F05-5)
+    kn = _KN_A.get()
+    if kn:
+        cau = cau + "\n\n" + kn["chen"]   # PD34 (A): chèn 01 lần
+    cau = loidan.cau_claude(ld, cau)
+    he = (ld or {}).get("codinh") or None
+    dung_kn = [{"ma": kn["ma"], "phienban": kn["phienban"]}] if kn else []   # PD33 cách A
     if d["ma"].startswith("khoa_anthropic"):
-        r = c.post(URL_ANTHROPIC, headers={"x-api-key": khoa, "anthropic-version": "2023-06-01"},
-                   json={"model": m["ma"], "max_tokens": 4096, "messages": [{"role": "user", "content": cau}]})
+        than = {"model": m["ma"], "max_tokens": 4096, "messages": [{"role": "user", "content": cau}]}
+        if he:
+            than["system"] = he
+        r = c.post(URL_ANTHROPIC, headers={"x-api-key": khoa, "anthropic-version": "2023-06-01"}, json=than)
         if r.status_code == 429:
             raise HetHanMuc("Anthropic báo vượt hạn mức (429)")
         r.raise_for_status()
@@ -1135,8 +1151,8 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
         chu = "".join(x.get("text", "") for x in o.get("content", []) if x.get("type") == "text")
         vao, ra = int(o["usage"]["input_tokens"]), int(o["usage"]["output_tokens"])
     elif d["ma"].startswith("khoa_openai"):
-        r = c.post(URL_OPENAI, headers={"Authorization": f"Bearer {khoa}"},
-                   json={"model": m["ma"], "messages": [{"role": "user", "content": cau}]})
+        tin = ([{"role": "system", "content": he}] if he else []) + [{"role": "user", "content": cau}]
+        r = c.post(URL_OPENAI, headers={"Authorization": f"Bearer {khoa}"}, json={"model": m["ma"], "messages": tin})
         if r.status_code == 429:
             raise HetHanMuc("OpenAI báo vượt hạn mức (429)")
         r.raise_for_status()
@@ -1148,7 +1164,7 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
     tien = round((vao * m["gia_vao"] + ra * m["gia_ra"]) / TRIEU)
     bao = o.get("model") if isinstance(o.get("model"), str) else None   # Y31c S4: hãng trả mô hình thực dùng
     return {"chu": chu, "vao": vao, "ra": ra, "sotien": tien, "sotien_thamkhao": None, "tien_ma": m["tien_ma"] or "USD",
-            "hanmuc": {}, "mohinh_bao": bao}
+            "hanmuc": {}, "mohinh_bao": bao, "kynang_dung": dung_kn}
 
 
 # ---------------- Gọi ----------------
