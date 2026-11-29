@@ -324,6 +324,8 @@ def _hoc_xungho(chu: str, nguoidung_id: str | None, thumuc=None) -> tuple[str, d
 def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung_id: str | None = None) -> dict:
     cn = ketnoi.mo("Bot", thumuc)
     try:
+        if kq.get("chan_congcu"):   # PD35 (CDA SOAT-P9-MA-KQ C1): đúng câu QĐ700, không lý do nguồn / gợi ý Mô hình AI
+            return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"], trangthai="loi", tra_loi_cho=tin_hoi_id)
         if "loi" in kq:
             ly = "; ".join(f"{b['nguon']}: {b['lydo']}" for b in kq["bo_qua"])
             return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"] + (f" ({ly})" if ly else "") + ". Mở mục Mô hình AI để kiểm nguồn AI.",
@@ -360,7 +362,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             finally:
                 cn.close()
             chan = isinstance(e, congai.ChanCongCu)   # PD35: máy chủ dừng vì công cụ lạ – F04 chặn đã ghi ở `congai`
-            luot.dong_g02(lt.id, "huy", str(e) if chan else None, thumuc=thumuc)
+            # CDA SOAT-P9-MA-KQ C2: máy chủ dừng vì an toàn → G02 'hong' + câu QĐ700 ('huy' chỉ khi người dùng bấm Dừng)
+            luot.dong_g02(lt.id, "hong" if chan else "huy", str(e) if chan else None, thumuc=thumuc)
             if not chan:
                 from maychu.hethong import nhatky
                 nhatky.ghi(luot.LOAI, "dung_luot", "dừng 01 lượt trò chuyện", nguoi_id=lt.nguoidung_id, thumuc=thumuc)
@@ -368,7 +371,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             lt.phat("dung", tra_loi=tl, **({"ly_do": str(e)} if chan else {}))
             return
         tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id)
-        luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", "không nguồn AI nào trả lời" if "loi" in kq else None, thumuc)
+        ly_g02 = (kq["loi"] if kq.get("chan_congcu") else "không nguồn AI nào trả lời") if "loi" in kq else None   # C1
+        luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", ly_g02, thumuc)
         lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl}
         lt.phat("xong", tra_loi=tl)
     except BaseException as e:  # noqa: BLE001 - lỗi không lường trước: đóng G02, báo trang tải lại cuộc

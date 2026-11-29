@@ -183,7 +183,8 @@ class KiemPD35(NenPD35):
         self.assertEqual({x[1] for x in self.g04()}, {"xong"})
 
     def test_pd35_tro_chuyen_dung_kem_ly_do(self):
-        """Lượt trò chuyện có người nghe bị chặn: đi đường Dừng (tin `dung`), G02 'huy' kèm câu QĐ700, KHÔNG ghi F04
+        """Lượt trò chuyện có người nghe bị chặn: đi đường Dừng (tin `dung`), G02 'hong' kèm câu QĐ700 (CDA SOAT-P9-MA-KQ
+        C2: 'huy' chỉ khi người dùng bấm Dừng), KHÔNG ghi F04
         "dừng lượt" của người dùng; trang nhận `ly_do`."""
         from maychu.hethong import capnhat
         from maychu.hethong.mohinh import luot, trochuyen
@@ -194,9 +195,26 @@ class KiemPD35(NenPD35):
             lt = luot.lay(kq["luot_id"], ng)
             lt.luong.join(30)
         self.assertEqual(self.sql("Viecnen", "SELECT trangthai, loi FROM viecnen WHERE id = ?", (kq["luot_id"],)),
-                         [("huy", CAU.format(ten="Bash"))])
+                         [("hong", CAU.format(ten="Bash"))])
         self.assertEqual(self.sql("Nhatky", "SELECT count(*) FROM nhatky_thaotac WHERE lenhcon = 'dung_luot'")[0][0], 0)
         self.assertEqual(lt.ket_qua["tra_loi"]["trangthai"], "dung")
+
+    def test_pd35_duong_gui_dong_bo(self):
+        """CDA SOAT-P9-MA-KQ C1: đường đồng bộ `trochuyen.gui` (POST /trochuyen không `nen`, không người nghe) → `goi` trả
+        {loi, chan_congcu}: G02 'hong' + câu QĐ700 (không "không nguồn AI nào trả lời"); tin hệ thống CHỈ câu QĐ700 (không
+        lặp "(Claude: …)", không "Mở mục Mô hình AI…")."""
+        from maychu.hethong import capnhat
+        from maychu.hethong.mohinh import trochuyen
+        ng = maso.tao()
+        cau = CAU.format(ten="Bash")
+        tra = {"loi": cau, "bo_qua": [{"nguon": "Gói Claude · tài khoản 01", "lydo": cau}], "ghim_hong": None,
+               "chan_congcu": "Bash"}
+        with mock.patch.object(trochuyen.congai, "goi", return_value=tra),                 mock.patch.object(capnhat, "dang_cho", return_value=False):
+            kq = trochuyen.gui(None, ng, "Câu hỏi", self.dl)
+        self.assertEqual(self.sql("Viecnen", "SELECT trangthai, loi FROM viecnen WHERE loai = 'trochuyen'"),
+                         [("hong", cau)])
+        self.assertEqual((kq["tra_loi"]["vai"], kq["tra_loi"]["noidung"], kq["tra_loi"]["trangthai"]),
+                         ("hethong", cau, "loi"))
 
     def test_pd35_dung_cua_nguoi_khong_bao(self):
         """Người bấm Dừng (không phải công cụ lạ) → DaDung thường, G04 `huy`, 0 F04 chặn, 0 chuông."""
