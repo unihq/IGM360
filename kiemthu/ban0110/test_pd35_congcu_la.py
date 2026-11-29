@@ -147,6 +147,7 @@ class KiemPD35(NenPD35):
         self.ra = [dong_assistant("Bash")]
         with mock.patch.object(congai, "_chay", side_effect=self.chay):
             congai.goi("Câu hỏi", loai_viec="dexuat")
+            time.sleep(0.02)   # tin tạo CÙNG mili giây với mốc "Đọc hết" tính là mới (`thongbao._moi`, QA lượt 04 (b)) – tách mili giây
             thongso.dat_moc_doc("hethong", self.dl)                            # bấm "Đọc hết"
             self.assertEqual(thongbao.danh_sach(None, self.dl)["so_moi"], 0)
             time.sleep(1.1)
