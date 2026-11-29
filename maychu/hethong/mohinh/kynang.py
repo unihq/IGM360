@@ -218,9 +218,13 @@ def tai_len(du_lieu, nguoi_id: str, thumuc: Path | None = None) -> dict:
     except ValueError:
         return {"loi": [{"dong": quytac.DAU_TEP, "ma_loi": "khong_doc_duoc", "chu": quytac.CHU_KHUON_TAM["khong_doc_duoc"]}]}
     with bonao.KHOA_GIT:
-        loi = quytac.kiem_khuon(chu, ma_dang_co(thumuc), quytac.muc_chan(thumuc))   # QĐ717: mức đọc mỗi lần tải
-        if loi:
-            return {"loi": loi}
+        ma_co, ma_chuan, chan = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc)   # QĐ717: mức đọc mỗi lần tải
+        loi = quytac.kiem_khuon(chu, ma_co, chan, ma_chuan)   # P12 D1: chặn trùng mã sau chuẩn hóa ngay lúc tải
+        if loi:   # P12 PD39 (QĐ644 (1), (2)): mỗi dòng lỗi kèm "Cách sửa:" + cách máy sửa; lõi trong trần → mục tách được
+            gy = quytac.goi_y_sua(chu, loi, ma_co, ma_chuan, quytac.muc_canh_bao(thumuc), chan)
+            ra = {"loi": [{k: v for k, v in x.items() if v is not None or k == "cach_sua"} for x in gy["loi"]]}
+            ra.update({k: gy[k] for k in ("tach", "tu_dong") if gy[k]})
+            return ra
         t = quytac.doc_dau_tep(chu)
         kieu, ma, ten = t["truong"]["kieu"][0], t["truong"]["ma"][0], t["truong"]["ten"][0]
         if kieu == "kynang":
@@ -240,6 +244,10 @@ def tai_len(du_lieu, nguoi_id: str, thumuc: Path | None = None) -> dict:
     ra = {"kieu": kieu, "ma": ma, "ban": kq["ban"], "chu": mau.format(ten=ten_hien(kieu, ten, ma), n=kq["ban"])}
     if kq["khong_doi"]:
         ra["khong_doi"] = True
+    if kieu == "quytac_chung":   # P12 PD39 (CDA 15.7 (2)): lõi trong khoảng cảnh báo – có mục tách ra phụ lục (Chủ chọn)
+        tach = quytac.goi_y_sua(chu, [], ma_co, ma_chuan, quytac.muc_canh_bao(thumuc), chan)["tach"]
+        if tach:
+            ra["tach"] = tach
     return ra
 
 
@@ -805,3 +813,175 @@ def ten_cho_buoc(thamso, thumuc: Path | None = None) -> str | None:
         return None
     ten = " ".join(((d or {}).get("ten") or "").split())
     return ten or None
+
+
+# ================= 0.11.0 P12 – gợi ý sửa, bản đề xuất 30 phút, AI viết lại mô tả (T2-04 PD39, T2-05 PD40, T2-06 PD41) =========
+# Phần khuôn / tệp tạm / so trước – sau ở `quytac.py` (P12); đây là phần cần G13, bảng mã, lượt AI, lưu bản qua `tai_len`.
+def ma_chuan_dang_co(thumuc: Path | None = None) -> dict:
+    """P12 D1 (CDA 15.8, CPO T2-04-D1): {kynang: {mã G13 – mọi bản, mọi trạng thái}, phuluc: {mã chuẩn hóa: tên tệp}} – phụ lục
+    gồm cả `.ngung/` (bật lại thì không bị trùng giữa chừng)."""
+    cn = _mo(thumuc)
+    try:
+        kn = {r[0] for r in cn.execute(f"SELECT DISTINCT ma FROM {BANG}")}
+    finally:
+        cn.close()
+    pl = {}
+    for t in quytac.ds_tep(thumuc):
+        if t["kieu"] == "phuluc":
+            c = ma_chuan_hoa(t["ma"])
+            if c:
+                pl.setdefault(c, t["ma"])
+    return {"kynang": kn, "phuluc": pl}
+
+
+def _bam_dang(kieu: str, ma: str, thumuc) -> str | None:
+    """Băm bản đang dùng (so lúc duyệt – QĐ645 (14), cùng ý "so bản gốc" của CDA QD712-DL): kỹ năng = tên + mô tả + thân + bản
+    G13; quy tắc = byte tệp đang lưu. Chưa có → None."""
+    import hashlib
+    if kieu == "kynang":
+        d = ban_dang_dung(ma, thumuc)
+        if not d:
+            return None
+        goc = json.dumps([d["phienban"], d["ten"], d["mota_khinao"], d["noidung"]], ensure_ascii=False)
+        return hashlib.sha256(goc.encode("utf-8")).hexdigest()
+    try:
+        p = quytac.duong_hien(kieu, ma, thumuc)
+    except ValueError:
+        return None
+    return hashlib.sha256(p.read_bytes()).hexdigest() if p else None
+
+
+def _bo_none(loi: list) -> list:
+    return [{k: v for k, v in x.items() if v is not None or k == "cach_sua"} for x in loi]
+
+
+def tao_de_xuat(du_lieu, nguoi_id: str, kieu: str | None = None, ma: str | None = None, tach=None, thumuc: Path | None = None,
+                bay: float | None = None) -> dict:
+    """A43 (PD39, PD40): byte tệp sai khuôn (đã đọc TRỌN trong trần – A13 / A43 đọc theo khối, QĐ717) → bản đề xuất máy sửa (06
+    loại + lựa chọn của Chủ: `kieu` loại tệp khi `ma` mới, `ma` "Dùng mã này", `tach` các mục tách ra phụ lục) ghi tệp tạm 30 phút.
+    Trả dữ liệu xem trước (`quytac.xem_truoc` + `ma_dx`) · {loi, tach?, tu_dong?} khi không có gì để máy sửa / AI viết lại."""
+    aibam.kiem(nguoi_id)
+    try:
+        chu = quytac.chuan_chu(du_lieu)
+    except ValueError:
+        return {"loi": quytac.cach_sua_som([{"dong": quytac.DAU_TEP, "ma_loi": "khong_doc_duoc",
+                                             "chu": quytac.CHU_KHUON_TAM["khong_doc_duoc"]}])}
+    ma_co, ma_chuan, chan, canh = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc), quytac.muc_canh_bao(thumuc)
+    loi = quytac.kiem_khuon(chu, ma_co, chan, ma_chuan)
+    gy = quytac.goi_y_sua(chu, loi, ma_co, ma_chuan, canh, chan)
+    tu_choi = {"loi": _bo_none(gy["loi"]), **{k: gy[k] for k in ("tach", "tu_dong") if gy[k]}}
+    if any(x["ma_loi"] in ("loi_vuot_chan", "tep_vuot_tran") for x in loi):
+        return tu_choi   # QĐ717: vượt trần – không sửa, không tách
+    r = quytac.ap_sua(chu, ma_co, ma_chuan, kieu, ma, chan)
+    if tach:
+        cho = {x["so"] for x in gy["tach"]} | {x["so"] for x in quytac.goi_y_sua(r["chu"], [], ma_co, ma_chuan, canh, chan)["tach"]}
+        try:
+            so = sorted({int(x) for x in tach})
+            if not so or any(x not in cho for x in so):   # chỉ mục máy đã đưa ra cho Chủ chọn (CDA 15.7 (2); không Phần 1, 2, 6)
+                raise ValueError("mục không tách được")
+            tep = quytac.tach_phuluc(r["chu"], so, ma_co, ma_chuan)
+        except (TypeError, ValueError):
+            return tu_choi
+        for x in tep:
+            if x["goc"] is not None:
+                x["goc"] = chu
+        da_sua = r["da_sua"] + ["tach"]
+    else:
+        con = quytac.kiem_khuon(r["chu"], ma_co, chan, ma_chuan)
+        if not r["da_sua"] and not any(x["ma_loi"] in quytac.LOI_AI for x in con):
+            return tu_choi
+        t = quytac.doc_dau_tep(r["chu"])["truong"]
+        tep = [{"kieu": (t.get("kieu") or ("",))[0], "ma": (t.get("ma") or ("",))[0], "goc": chu, "moi": r["chu"]}]
+        da_sua = r["da_sua"]
+    for x in tep:
+        x["bam_dang"] = _bam_dang(x["kieu"], x["ma"], thumuc) if x["kieu"] in quytac.KIEU and x["ma"] else None
+    ma_dx = quytac.luu_de_xuat(tep, nguoi_id, da_sua, thumuc, bay)
+    return quytac.xem_truoc(quytac.doc_de_xuat(ma_dx, thumuc, bay), ma_co, ma_chuan, chan)
+
+
+def _doc_cua(ma_dx, nguoi_id: str, thumuc, bay) -> dict:
+    d = quytac.doc_de_xuat(ma_dx, thumuc, bay)
+    if d is None or (not d.get("qua_han") and d.get("nguoi_id") != nguoi_id):
+        return {"khong_co": True}
+    return d
+
+
+def xem_de_xuat(ma_dx, nguoi_id: str, thumuc: Path | None = None, bay: float | None = None) -> dict:
+    """A44: dữ liệu xem trước · {khong_co} (404) · {qua_han} (410)."""
+    d = _doc_cua(ma_dx, nguoi_id, thumuc, bay)
+    if d.get("khong_co") or d.get("qua_han"):
+        return d
+    return quytac.xem_truoc(d, ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc))
+
+
+def bo_de_xuat(ma_dx, nguoi_id: str, thumuc: Path | None = None) -> dict:
+    """A46 "Bỏ bản sửa": xóa tệp đề xuất. Không có / đã hết hạn → {khong_co}."""
+    d = _doc_cua(ma_dx, nguoi_id, thumuc, None)
+    if d.get("khong_co") or d.get("qua_han"):
+        return {"khong_co": True}
+    quytac.bo_de_xuat(ma_dx, thumuc)
+    return {"bo": True}
+
+
+def duyet_de_xuat(ma_dx, nguoi_id: str, thumuc: Path | None = None, bay: float | None = None) -> dict:
+    """A45 "Duyệt và tải lên" (PD40): hạn theo `het_han` trong tệp (410); bản còn lỗi khuôn → {loi, dx} (422); bản đang dùng đổi
+    sau lúc tạo đề xuất → {xung_dot} (409, câu (14)); chống bấm 02 lần (đổi tên tệp trước khi lưu); lưu từng tệp qua `tai_len`
+    (G13 bản mới / tệp quy tắc + commit; F04 01 dòng / tệp, không có thân). Trả {ma, chu (18), nhac (14), tep: [{kieu, ma, ban,
+    chu}]}."""
+    aibam.kiem(nguoi_id)
+    d = _doc_cua(ma_dx, nguoi_id, thumuc, bay)
+    if d.get("khong_co") or d.get("qua_han"):
+        return d
+    ma_co, ma_chuan, chan = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc)
+    xt = quytac.xem_truoc(d, ma_co, ma_chuan, chan)
+    if not xt["duyet_duoc"]:
+        return {"loi": next((x["loi"] for x in xt["tep"] if x["loi"]), []), "dx": xt}
+    if any(_bam_dang(x["kieu"], x["ma"], thumuc) != x.get("bam_dang") for x in d["tep"]):
+        return {"xung_dot": True}
+    giu = quytac.giu_de_duyet(ma_dx, thumuc)
+    if giu is None:
+        return {"khong_co": True}
+    ra = []
+    try:
+        for x in d["tep"]:
+            kq = tai_len(x["moi"].encode("utf-8"), nguoi_id, thumuc)
+            if "loi" in kq or "loi_git" in kq:
+                return {**kq, "tep": ra}
+            ra.append({k: kq[k] for k in ("kieu", "ma", "ban", "chu")})
+    finally:
+        giu.unlink(missing_ok=True)
+    return {"ma": ra[0]["ma"], "chu": ra[0]["chu"], "nhac": quytac.CHU_SUA["14"], "tep": ra}
+
+
+def ai_viet_lai(ma_dx, nguoi_id: str, so: int = 0, thumuc: Path | None = None, bay: float | None = None) -> dict:
+    """A47 "AI viết lại mô tả" (PD41; QĐ644 (3); CDA 15.7 (3)): 01 lượt `congai.goi(loai_viec="viecnen_chung", bo_kynang=True)`
+    – không chọn / không chèn thân kỹ năng, không khai công cụ đọc kỹ năng, không chép `_kynang/`; phần cố định giữ nguyên. AI
+    chỉ viết `ten`, `mota`, `khinao`; máy ghép + so băm vùng khóa (`quytac.ghep_ai`) – khác / sai khuôn → bỏ kết quả AI, giữ bản
+    đề xuất cũ, `loi_ai` = câu QĐ645 (10). Trả {dx, loi_ai} · {khong_co} · {qua_han}."""
+    aibam.kiem(nguoi_id)
+    d = _doc_cua(ma_dx, nguoi_id, thumuc, bay)
+    if d.get("khong_co") or d.get("qua_han"):
+        return d
+    if not isinstance(so, int) or not 0 <= so < len(d["tep"]):
+        return {"khong_co": True}
+    from maychu.hethong.mohinh import congai
+    goc = d["tep"][so]["moi"]
+    kq = congai.goi(quytac.cau_ai_viet(goc), loai_viec="viecnen_chung", nguoi_id=nguoi_id, thumuc=thumuc, bo_kynang=True)
+    d = _doc_cua(ma_dx, nguoi_id, thumuc, bay)   # lượt AI có thể lâu: đọc lại (hết hạn / đã bỏ giữa chừng)
+    if d.get("khong_co") or d.get("qua_han"):
+        return d
+    ma_co, ma_chuan, chan = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc)
+    mdd = {**ma_co, **{y["ma"]: y["kieu"] for j, y in enumerate(d["tep"]) if j != so and y.get("ma")}}
+    loi_ai = None
+    if "loi" in kq:
+        loi_ai = quytac.CHU_SUA["10"].replace("{lý do}", str(kq["loi"]))
+    elif d["tep"][so]["moi"] != goc:
+        loi_ai = quytac.CHU_SUA["10"].replace("{lý do}", quytac.CHU_SUA_TAM["ly_do_khuon"])
+    else:
+        try:
+            d["tep"][so]["moi"] = quytac.ghep_ai(goc, kq.get("chu"), mdd, chan, ma_chuan)
+            d["da_sua"] = list(d.get("da_sua") or []) + ["ai_viet_lai"]
+            quytac.ghi_de_xuat(d, thumuc)
+        except quytac.LoiDeXuat as e:
+            loi_ai = quytac.CHU_SUA["10"].replace("{lý do}", str(e))
+    return {"dx": quytac.xem_truoc(d, ma_co, ma_chuan, chan), "loi_ai": loi_ai}

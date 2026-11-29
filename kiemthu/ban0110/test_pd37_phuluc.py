@@ -81,7 +81,9 @@ class KiemPD37Ma(NenP8):
         goc = {}
         for stem in ("Quy_Dinh", "Ab.c", "ab_c", "a" * 65, "pl-tot"):
             chu = tep_pl(stem, than_pl=f"# {stem}\n\nThân phụ lục {stem}.\n")
-            self.tai(chu)
+            # 0.11.0 P12 D1 (CDA 15.8, CPO T2-04-D1): tải lên nay CHẶN trùng mã sau chuẩn hóa → tệp trùng "đã có từ trước" ghi thẳng
+            # bằng `quytac.ghi` (lớp loại lúc chạy `bang_tra` là lớp phòng cho đúng trường hợp này)
+            self.assertFalse(quytac.ghi("phuluc", stem, chu, self.dl)["khong_doi"])
             goc[stem] = chu
         with self.assertLogs("igm360.kynang", logging.WARNING) as nk:
             bang = kynang.bang_tra(self.dl)

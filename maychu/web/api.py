@@ -1119,6 +1119,19 @@ async def tai_len_kynang(request: Request, p: dict = Depends(can_dang_nhap)):
     _kn_quyen(p, "sua")
     # CDA DOC-KHOI-TIEUCHI, QĐ717: đọc theo khối; kỹ năng / phụ lục / quy tắc học dừng ở 12.000 ký tự; lõi dừng khi phần gửi
     # vượt mức chặn hoặc cả tệp vượt 02 × mức chặn (mức đọc ở thông số MỖI lần tải)
+    kq = await _doc_tai_len(request)
+    if "chu" in kq:
+        kq = await asyncio.to_thread(kynang.tai_len, kq["chu"], p["nguoidung_id"])
+    _loi_khuon(kq)
+    if "loi_git" in kq:
+        raise HTTPException(503, kq["loi_git"])
+    return kq
+
+
+async def _doc_tai_len(request: Request) -> dict:
+    """Thân yêu cầu A13 / A43 đọc theo khối (CDA DOC-KHOI-TIEUCHI, QĐ717): kỹ năng / phụ lục / quy tắc học dừng ở 12.000 ký tự;
+    lõi dừng khi phần gửi vượt mức chặn hoặc cả tệp vượt 02 × mức chặn (mức đọc ở thông số MỖI lần tải). Dừng sớm → {loi,
+    dung_som} – P12: chỉ thêm chữ "Cách sửa:", 0 nút sửa / tách (không có cả tệp – `quytac.cach_sua_som`)."""
     doc = quytac.DocTaiLen(await asyncio.to_thread(quytac.muc_chan))
     kq = None
     async for khoi in request.stream():
@@ -1126,13 +1139,76 @@ async def tai_len_kynang(request: Request, p: dict = Depends(can_dang_nhap)):
         if kq is not None:
             break
     kq = kq or doc.xong()
-    if "chu" in kq:
-        kq = await asyncio.to_thread(kynang.tai_len, kq["chu"], p["nguoidung_id"])
     if "loi" in kq:
-        raise HTTPException(422, {"loi": [{**x, "cach_sua": x.get("cach_sua")} for x in kq["loi"]]})
+        kq = {**kq, "loi": quytac.cach_sua_som(kq["loi"])}
+    return kq
+
+
+def _loi_khuon(kq: dict) -> None:
+    """422 `detail` = {loi: [{dong, ma_loi, chu, cach_sua, sua?, chon?, ma_de_xuat?}], tach?, tu_dong?} (P12 PD39)."""
+    if "loi" in kq:
+        raise HTTPException(422, {"loi": [{**x, "cach_sua": x.get("cach_sua")} for x in kq["loi"]],
+                                  **{k: kq[k] for k in ("tach", "tu_dong") if kq.get(k)}})
+
+
+# ---- 0.11.0 P12 – bản đề xuất "AI sửa giúp" màn 27 (A43–A47; PD39–PD41; QĐ644 B, QĐ645, QĐ646; quyền `sua` – QĐ637) ----
+class AiVietLai(BaseModel):
+    so: int = 0   # tệp thứ mấy trong bản đề xuất (tách phụ lục có nhiều tệp)
+
+
+def _dx_ket_qua(kq: dict) -> dict:
+    if kq.get("khong_co"):
+        raise HTTPException(404, kynang.CHU_TAM["khong_co"])
+    if kq.get("qua_han"):
+        raise HTTPException(410, quytac.CHU_SUA["11"])   # QĐ645 (11), bản vẽ Kynang_20_SuaGiup_6
+    if kq.get("xung_dot"):
+        raise HTTPException(409, quytac.CHU_SUA["14"])   # QĐ645 (14)
+    _loi_khuon(kq)
     if "loi_git" in kq:
         raise HTTPException(503, kq["loi_git"])
     return kq
+
+
+@router.post("/kynang/de_xuat")
+async def tao_de_xuat_kynang(request: Request, kieu: str | None = None, ma: str | None = None, tach: str | None = None,
+                             p: dict = Depends(can_dang_nhap)):
+    """A43: thân = byte tệp (như A13, đọc theo khối – không đọc trọn tệp vượt trần, QĐ717); `kieu` = loại Chủ chọn khi `ma` mới
+    (QĐ645 (05)); `ma` = "Dùng mã này" (QĐ645 (08)); `tach` = số Phần tách ra phụ lục, phẩy ngăn (QĐ645 (15)). Đạt → dữ liệu xem
+    trước {ma_dx, het_han, than_giu, duyet_duoc, da_sua, tep}; không sửa được → 422 như A13."""
+    _kn_quyen(p, "sua")
+    kq = await _doc_tai_len(request)
+    if "chu" in kq:
+        ds = [x for x in (tach or "").split(",") if x.strip()] or None
+        kq = await asyncio.to_thread(kynang.tao_de_xuat, kq["chu"], p["nguoidung_id"], kieu, ma, ds)
+    return _dx_ket_qua(kq)
+
+
+@router.get("/kynang/de_xuat/{ma_dx}")
+def xem_de_xuat_kynang(ma_dx: str, p: dict = Depends(can_dang_nhap)):
+    """A44: xem lại bản đề xuất (404 không có, 410 hết hạn)."""
+    _kn_quyen(p, "sua")
+    return _dx_ket_qua(kynang.xem_de_xuat(ma_dx, p["nguoidung_id"]))
+
+
+@router.post("/kynang/de_xuat/{ma_dx}/duyet")
+def duyet_de_xuat_kynang(ma_dx: str, p: dict = Depends(can_dang_nhap)):
+    """A45 "Duyệt và tải lên": 200 {ma, chu (QĐ641 (18)), nhac (QĐ645 (14)), tep} · 404 · 409 (bản đang dùng đã đổi) · 410 · 422."""
+    _kn_quyen(p, "sua")
+    return _dx_ket_qua(kynang.duyet_de_xuat(ma_dx, p["nguoidung_id"]))
+
+
+@router.post("/kynang/de_xuat/{ma_dx}/bo")
+def bo_de_xuat_kynang(ma_dx: str, p: dict = Depends(can_dang_nhap)):
+    """A46 "Bỏ bản sửa": xóa tệp đề xuất – {bo: true} · 404."""
+    _kn_quyen(p, "sua")
+    return _dx_ket_qua(kynang.bo_de_xuat(ma_dx, p["nguoidung_id"]))
+
+
+@router.post("/kynang/de_xuat/{ma_dx}/ai_viet_lai")
+async def ai_viet_lai_kynang(ma_dx: str, body: AiVietLai | None = None, p: dict = Depends(can_dang_nhap)):
+    """A47 "AI viết lại mô tả" (PD41): 01 lượt AI, chỉ 03 trường ten / mota / khinao, thân khóa → {dx, loi_ai} · 404 · 410."""
+    _kn_quyen(p, "sua")
+    return _dx_ket_qua(await asyncio.to_thread(kynang.ai_viet_lai, ma_dx, p["nguoidung_id"], (body.so if body else 0)))
 
 
 @router.get("/kynang/{ma}")

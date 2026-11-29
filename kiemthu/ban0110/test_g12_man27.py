@@ -20,6 +20,9 @@ DUNG_CHUNG = {
     "the": "khối thẻ chung (viền, bo, bóng tĩnh – AGENTS giaodien 0.9.0)",
     "btn": "nút chung", "btn-chinh": "nút chính chung", "btn-phu": "nút phụ chung",
     "lucide": "icon Lucide (icon.js)",
+    # 0.11.0 P12 (PD40, PD107 – CDO 5.428, phiếu dựng P21 "trừ lớp dùng chung có chủ ý .so-truoc-sau"): thêm ở phần chuẩn bị
+    "so-truoc-sau": "mẫu so trước / sau dùng chung mọi màn (QĐ646, Quychuan 5.21; P21 PD107 dùng lại)",
+    "chu-an": "chữ ẩn cho trình đọc màn hình (WCAG 1.4.1 – nhãn \"đã thêm\" / \"đã bỏ\", PD40), dùng chung",
 }
 
 

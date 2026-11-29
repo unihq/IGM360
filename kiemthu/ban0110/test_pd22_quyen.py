@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from kiemthu.ban0110.khung_p7 import CO_GIT, NenP7, tep_kynang
+from maychu.hethong.mohinh import quytac
 from maychu.hethong.taikhoan import quyen
 
 GOC = Path(__file__).resolve().parents[2]
@@ -64,7 +65,7 @@ class KiemPD22(NenP7):
             than = ast.get_source_segment(nguon, n)
             self.assertNotIn("vaitro", than, duong)
             self.assertIn("_kn_quyen(p, ", than, duong)
-        self.assertEqual(dem, 6)                                                                  # A10–A15
+        self.assertEqual(dem, 11)   # A10–A15 + 0.11.0 P12 A43–A47 (đường đề xuất sửa – PD39–PD41, cũng gọi `_kn_quyen`)
         ham = next(n for n in cay.body if isinstance(n, ast.FunctionDef) and n.name == "_kn_quyen")
         self.assertIn('quyen.duoc_phep(p, "man", "27", thaotac)', ast.get_source_segment(nguon, ham))
 
@@ -74,7 +75,8 @@ class KiemDuongA10A15(NenP7):
         c = self.khach("chu")
         r = c.post("/api/kynang/tai_len", content="---\nkieu: skill\nma: a\n---\nthân".encode(), headers=H)
         self.assertEqual(r.status_code, 422)
-        self.assertEqual(r.json()["detail"]["loi"], [{"dong": 2, "ma_loi": "kieu_la", "cach_sua": None,
+        # 0.11.0 P12 PD39 (QĐ644 (1) "mỗi dòng lỗi kèm gợi ý cách sửa"): `cach_sua` hết để trống (P7 ghi None) – chữ TẠM P12-CHU
+        self.assertEqual(r.json()["detail"]["loi"], [{"dong": 2, "ma_loi": "kieu_la", "cach_sua": quytac.CHU_SUA_TAM["kieu_la"],
                                             "chu": 'Dòng 2 · Loại tệp (kieu) "skill" không nhận – chỉ nhận kynang, quytac_chung, phuluc, quytac_hoc'}])
         r = c.post("/api/kynang/tai_len", content=b"\xff\xfe", headers=H)
         self.assertEqual((r.status_code, r.json()["detail"]["loi"][0]["ma_loi"]), (422, "khong_doc_duoc"))

@@ -1,4 +1,4 @@
-// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M15 (dòng nhắc Q26 màn Thông số), M22 (tin xin duyệt, chip tệp AI tạo), M23, M24 (màn 13 Thứ tự dùng), M27 (khung xem + đường ngăn) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
+// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M28 (màn 27 gợi ý sửa P12), M15 (dòng nhắc Q26 màn Thông số), M22 (tin xin duyệt, chip tệp AI tạo), M23, M24 (màn 13 Thứ tự dùng), M27 (khung xem + đường ngăn) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
 // cách chèn học từ CDO sc_chatdai.mjs / sau.js (mauChat, dongMau). Mã chạy ở trang không dùng dấu gạch ngược.
 // Chọn bài: biến BAI = "M01,M02,M03" (mặc định cả 03); KHO = "1920,1440,1280,1024,390".
 const BAI = (process.env.BAI || 'M01,M02,M03').split(',');
@@ -285,6 +285,60 @@ const DO_M14 = `(async () => { ${CONG_CU}
     so_vach_trai: vach.length, vach: vach.slice(0, 5), so_tuong_phan: tuong.length, tuong_phan: tuong.slice(0, 5),
     so_hang: p.querySelectorAll('.kn-hang').length, so_dong_loi: p.querySelectorAll('.kn-dong-loi').length, co_ct: !!p.querySelector('.kn-than')}; })()`;
 
+// M28 (0.11.0 P12: PD39–PD41; QĐ644 B, QĐ645, QĐ646, QĐ575, QĐ678; bản vẽ Kynang_20_SuaGiup_1–8): màn 27 – khối lỗi kèm "Cách sửa:" +
+// nút (Sửa tự động, chọn loại, Dùng mã này, AI viết lại mô tả), AI đang chạy / lỗi, xem trước / sau, hết hạn, đã duyệt, tách phụ lục.
+// Dữ liệu giả (SỐ MẪU bản vẽ, khuôn A13 422 / A43 của bài kiemthu/ban0110/test_p12_duong_that.py) đặt vào biến trang KN rồi vẽ lại bằng
+// veKn() – không phụ thuộc dữ liệu máy thử. Đo như M14 (đè, vượt mép khối, cuộn ngang, vạch mép trái, tương phản chữ ≥ 4,5:1, thanh trái +
+// đáy khối thẳng hàng; điện thoại: mọi nút ≥ 44) + 03 bài đo Cửa 0: đè · đầu màn đứng yên khi đổi 07 trạng thái (M28_doi) · ô nhập
+// (ô chọn mục tách nằm trọn trong khối, dòng ≥ 44 ở điện thoại).
+const SUA_LOI = [
+  {dong: 'Đầu tệp', ma_loi: 'thieu_kieu', chu: 'Đầu tệp · Thiếu loại tệp (kieu)', sua: 'tu_dong', cach_sua: 'Mã "phan-tich-du-lieu" đã có ở Kỹ năng → máy thêm dòng "kieu: kynang" vào đầu tệp.'},
+  {dong: 4, ma_loi: 'mota_dai', chu: 'Dòng 4 · Mô tả (mota) dài 176 ký tự, tối đa 150', sua: 'ai', cach_sua: 'Rút 26 ký tự; đưa ví dụ xuống mục "Khi nào dùng".'},
+  {dong: 3, ma_loi: 'ma_trung', chu: 'Dòng 3 · Mã (ma) "pt_dulieu" đã dùng cho Kỹ năng', sua: 'dung_ma', ma_de_xuat: 'pt_dulieu-2', cach_sua: 'Đề xuất mã chưa dùng: "pt_dulieu-2".'},
+  {dong: 'Thân', ma_loi: 'than_dai', chu: 'Thân · Dài 12.480 ký tự, tối đa 12.000', cach_sua: 'Rút 480 ký tự ở mục dài nhất: "## Cách làm" 4.120 ký tự · "## Ví dụ" 2.860 ký tự. Thân là cách làm của Chủ – người sửa, AI không rút.'}];
+const SUA_CHON = [{dong: 'Đầu tệp', ma_loi: 'thieu_kieu', chu: 'Đầu tệp · Thiếu loại tệp (kieu)', sua: 'chon_kieu', cach_sua: 'Mã "ke-hoach-quang-cao" chưa có ở loại nào – chọn loại để máy thêm dòng kieu vào đầu tệp:',
+  chon: [{kieu: 'kynang', ten: 'Kỹ năng'}, {kieu: 'quytac_chung', ten: 'Bộ quy tắc chung'}, {kieu: 'phuluc', ten: 'Phụ lục'}, {kieu: 'quytac_hoc', ten: 'Bản nền quy tắc học'}]}];
+const SUA_DX = {ma_dx: '01KAAAAAAAAAAAAAAAAAAAAAAA', het_han: '2026-11-30T15:52:00+07:00', than_giu: true, duyet_duoc: true, da_sua: ['thieu_kieu'],
+  tep: [{so: 0, kieu: 'kynang', ma: 'phan-tich-du-lieu', ten: 'Phân tích dữ liệu nghiệp vụ', moi_tao: false, loi: [], hang: [
+    {truong: 'kieu', truoc: [], sau: [['+', 'kynang']]},
+    {truong: 'mota', truoc: [['=', 'Phân tích số liệu bán hàng, chi phí, dòng tiền của công ty bán trên sàn; tách nguyên nhân chênh lệch, nêu việc cần làm có người, có hạn.'], ['-', ' Ví dụ: doanh thu Shopee tháng 10 giảm 12% so với tháng 9.']],
+     sau: [['=', 'Phân tích số liệu bán hàng, chi phí, dòng tiền của công ty bán trên sàn; tách nguyên nhân chênh lệch, nêu việc cần làm có người, có hạn.']]}]}]};
+const SUA_TACH = [{so: 3, ten: 'Phần 3. Số liệu, kỳ, đối soát', so_kytu: 1240}, {so: 5, ten: 'Phần 5. Báo cáo, trình bày', so_kytu: 980},
+  {so: 7, ten: 'Phần 7. Việc nền, lịch', so_kytu: 760}, {so: 8, ten: 'Phần 8. Mức ký tự, ngoại lệ', so_kytu: 410}];
+const SUA_THAN = `KN.ds = JSON.parse('${KN_MAU}'); KN.ma = null; KN.ct = null; KN.bao = null; KN.tep = null;
+  Object.assign(KN, {loi: null, tudong: 0, tach: null, dx: null, dxCho: null, ai: null, het: false, duyet: null});
+  const L = ${JSON.stringify(SUA_LOI)}, C = ${JSON.stringify(SUA_CHON)}, X = ${JSON.stringify(SUA_DX)}, P = ${JSON.stringify(SUA_TACH)};
+  if (T === 'loi') { KN.loi = L.concat(C); KN.tudong = 1; }
+  if (T === 'ai_cho') { KN.loi = L; KN.tudong = 1; KN.ai = {dang: true}; }
+  if (T === 'ai_loi') { KN.loi = L; KN.tudong = 1; KN.ai = {loi: 'AI chưa viết được: hết hạn mức phiên 05 giờ của gói. Thử lại hoặc tự sửa tệp rồi tải lại.'}; }
+  if (T === 'ts') KN.dx = X;
+  if (T === 'het') KN.het = true;
+  if (T === 'duyet') KN.duyet = {chu: 'Đã tải lên Phân tích dữ liệu nghiệp vụ – bản 3. AI dùng từ lượt sau.', nhac: 'Bản đang dùng khác bản gốc: tải bản đang dùng về để cập nhật bản gốc.', ma: 'phan-tich-du-lieu'};
+  if (T === 'tach') { KN.tach = P; KN.ds.quytac[0].do_dai = 8412; }
+  veKn(); ve();`;
+const DAT_SUA = tt => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); const T = '${tt}'; ${SUA_THAN} await ngu(300); })()`;
+// .chu-an: chữ ẩn cho trình đọc màn hình (khuôn sr-only 1 × 1 px, PD40) – không phải chữ nhìn thấy: ẩn hẳn trong lúc đo M14 rồi trả lại
+const DO_M28 = `(async () => { const an = [...document.querySelectorAll('#p27 .chu-an')]; an.forEach(e => { e.style.display = 'none'; });
+  const g = await ${DO_M14}; an.forEach(e => { e.style.display = ''; }); ${CONG_CU}
+  const p = document.getElementById('p27'), k = document.getElementById('kn-khoi'); if (!p || !k) return g;
+  const kb = k.getBoundingClientRect();
+  const nut = [...p.querySelectorAll('.kn-loi button')].filter(vis).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+  const o = [...p.querySelectorAll('.kn-ds-tach input')].filter(vis), dong = [...p.querySelectorAll('.kn-ds-tach li')].filter(vis);
+  const o_ngoai = o.filter(e => { const r = e.getBoundingClientRect(); return r.left < kb.left - 0.5 || r.right > kb.right + 0.5; }).length;
+  return {...g, khoi_sua: !!p.querySelector('.kn-loi'), so_cach_sua: (p.innerText.match(/Cách sửa:/g) || []).length, so_ins: p.querySelectorAll('.so-truoc-sau ins').length,
+    so_del: p.querySelectorAll('.so-truoc-sau del').length, nut_sua: nut, so_o: o.length, o_ngoai, dong_o: dong.map(e => Math.round(e.getBoundingClientRect().height))}; })()`;
+// M28_doi: đổi lần lượt 07 trạng thái trong 01 trang – đầu màn (#dau-man) và khối (#kn-khoi) đứng yên (lệch 0 px)
+const DO_M28_DOI = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); ${CONG_CU}
+  const dat = async T => { ${SUA_THAN} };
+  const ds = []; for (const t of ['loi', 'ai_cho', 'ai_loi', 'ts', 'het', 'duyet', 'tach']) { await dat(t); await ngu(150);
+    window.scrollTo(0, 0); await ngu(100);
+    const mb = document.getElementById('app').classList.contains('mb');
+    const d = mb ? document.querySelector('.thanh-tren') : (document.querySelector('#dau-man .dau-trang') || document.getElementById('dau-man')), k = document.getElementById('kn-khoi');
+    ds.push([d && vis(d) ? R(d) : [0, 0, 0, 0], k && vis(k) ? R(k) : [0, 0, 0, 0], mb]); }
+  // máy tính: đầu màn + khối đứng yên cả 04 số; điện thoại: khối cao theo nội dung (trang cuộn) – so mép trái, mép trên, bề rộng
+  const lech = ds.map(x => Math.max(...[0, 1].flatMap(j => (j === 1 && x[2] ? [0, 1, 2] : [0, 1, 2, 3]).map(i => Math.abs(x[j][i] - ds[0][j][i])))));
+  return {lech_dau: Math.max(...lech), cac: ds, co_dau: ds[0][0][2] > 0, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;
+
 // M15 (0.11.0 L-P8-2, QĐ717 Q26): màn Cài đặt › Thông số nhóm AI – dòng nhắc Q26 (chữ 12 + icon triangle-alert) dưới 02 dòng mức
 // bộ quy tắc chung. Chữ SỐ MẪU (khuôn CHU_QUYTAC_TAM Q26, 60.000 > 50.000) đặt vào D.thongso.nhac_quytac rồi vẽ lại bằng veThongSo() –
 // không phụ thuộc thông số máy thử. Đo: dòng nhắc hiện, nằm ngay dưới dòng "mức không nhận", trọn trong #ds-thongso; icon hiện;
@@ -531,6 +585,8 @@ for (const kho of KHO) {
   if (BAI.includes('M11') && !kho[2]) CA.push({ten: 'M11_thanh', kho, chedo: CHEDO, cho: 2200, truoc: MO('03'), cho_sau: 400, do: DO_M11, anh: kho[0] === 1440});
   if (BAI.includes('M12') && !kho[2]) for (const n of ['thongbao', 'chung']) CA.push({ten: 'M12_' + n, kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 600, do: DO_M12(n), anh: kho[0] === 1440});
   if (BAI.includes('M14')) for (const tt of ['ds', 'ct', 'loi']) CA.push({ten: 'M14_' + tt, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('27'), DAT_KN(tt)), cho_sau: 500, do: DO_M14, anh: kho[0] === 1440 || kho[2]});
+  if (BAI.includes('M28')) { for (const tt of ['loi', 'ai_cho', 'ai_loi', 'ts', 'het', 'duyet', 'tach']) CA.push({ten: 'M28_' + tt, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('27'), DAT_SUA(tt)), cho_sau: 500, do: DO_M28, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 P12 PD39–PD41
+    CA.push({ten: 'M28_doi', kho, chedo: CHEDO, cho: 2200, truoc: MO('27'), cho_sau: 500, do: DO_M28_DOI, anh: false}); }
   if (BAI.includes('M15')) CA.push({ten: 'M15_q26', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), DAT_Q26), cho_sau: 500, do: DO_M15, anh: kho[0] === 1440 || kho[2]});   // L-P8-2
   if (BAI.includes('M23')) for (const tt of ['truoc', 'sau']) CA.push({ten: 'M23_' + tt, kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: NOI(MO('13'), DAT_TTD(tt)), cho_sau: 500, do: DO_M23, anh: kho[0] === 1440 || kho[2]});
   if (BAI.includes('M24') && kho[0] === 1440) { CA.push({ten: 'M24_the', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, chuot_tinh: KEO_M24, do: DO_M24, anh: true});

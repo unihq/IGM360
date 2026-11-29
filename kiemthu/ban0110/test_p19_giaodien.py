@@ -13,12 +13,16 @@ PD118 (QĐ715): kéo hẹp hơn 340 (400 − 60) rồi thả → đóng bằng C
   → bỏ lớp, không đóng; mở lại → bề rộng đã lưu trước lúc đóng; phím / nhấp đúp không đóng; chỉ khung xem.
 Chạy mã thật của app.js bằng node (khung_p19.py) – 0 máy chủ, 0 trình duyệt; đo bằng trình duyệt ở M22, M25, M27 (kiemthu/giaodien).
 """
+import datetime
 import json
 import re
 import unittest
 
 from kiemthu.ban0101.test_baihoc_0100 import KHONG_TRAN_CO_SAN, luat_tran, quy_tac
 from kiemthu.ban0110.khung_p19 import CO_NODE, chay, doc, khoi
+
+# Ngày hôm nay theo múi giờ +07 của giao diện: giờ của hôm nay hiện không kèm ngày (denLuc); bài cũ ghi cứng 29/11 nên đỏ từ 30/11.
+HOM_NAY = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)).strftime("%Y-%m-%d")
 
 MO = "moXem('t9', 0, 'Baocao_Doanhthu_T11.html');"
 # kéo đường ngăn khung xem bằng con trỏ giả: bề rộng thô = bề rộng lúc nhấn − (x − x0) (kéo sang phải thì khung xem hẹp lại)
@@ -111,7 +115,7 @@ class KiemTinXinDuyet(unittest.TestCase):   # PD85
         for kq, chu in trang.items():
             with self.subTest(kq=kq):
                 h = self.ve("[...TIN.cho, " + json.dumps({"id": "t4", "vai": "hethong", "noidung": "", "trangthai": "dung",
-                            "luc": "2026-11-29T14:05:00+07:00", "phu": {"loai": "ket_duyet", "dau": "d1", "kq": kq}}) + "]")
+                            "luc": HOM_NAY + "T14:05:00+07:00", "phu": {"loai": "ket_duyet", "dau": "d1", "kq": kq}}) + "]")
                 self.assertIn(chu, thuan(h))
                 self.assertNotIn("data-xd-duyet", h)   # đã kết thúc → 0 nút
                 self.assertEqual(h.count("xd-gon"), 1)   # 01 khối / dấu (R8)

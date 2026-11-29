@@ -1278,6 +1278,43 @@ body.dien-thoai #app.mb{overflow:visible}
 .mb #p27 .kn-lk{min-height:44px}
 .mb #p27 .kn-x{width:44px;height:44px;margin:-12px -12px -12px 0}
 .mb #p27 .kn-bao{left:12px;right:12px;bottom:76px;max-width:none}
+/* 0.11.0 P12 – màn 27 gợi ý sửa khi tải tệp sai khuôn (PD39–PD41; QĐ644 phương án B, QĐ645, QĐ646; bản vẽ 14.Kynang_Quytac_DM
+   Kynang_20_SuaGiup_1–8): "Cách sửa:" + nút nhỏ trong khối lỗi; khối xem trước / sau, hết hạn, đã duyệt, tách phụ lục cùng khung khối lỗi.
+   Lớp riêng tiền tố kn-; 02 lớp dùng chung có chủ ý: .so-truoc-sau (mẫu so trước / sau dùng chung mọi màn – QĐ646, Quychuan 5.21; P21
+   PD107 dùng lại) và .chu-an (chữ ẩn cho trình đọc màn hình – WCAG 1.4.1, PD40). Chữ thêm: màu thường + gạch dưới 2 px --dat; chữ bỏ:
+   --phu + gạch ngang. 0 nền mới (chỉ --khoi, --xam có sẵn), 0 vạch trái (QĐ575). 0 chuyển động (QĐ375) – icon loader đứng yên. */
+.so-truoc-sau{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1fr);border:1px solid var(--ke);border-radius:8px;overflow:hidden;font-size:13px;line-height:1.55}
+.so-truoc-sau ins{text-decoration-line:underline;text-decoration-thickness:2px;text-decoration-color:var(--dat);text-underline-offset:3px;color:var(--chu);background:none}
+.so-truoc-sau del{text-decoration-line:line-through;text-decoration-color:var(--phu);color:var(--phu);background:none}
+.chu-an{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#p27 .kn-ts-dau,#p27 .kn-ts-hang{display:contents}
+#p27 .kn-ts-dau>span{background:var(--xam);font-weight:600;color:var(--phu);padding:8px 10px}
+#p27 .kn-ts-hang>span{padding:8px 10px;border-top:1px solid var(--ke);overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
+#p27 .kn-ts-ten{color:var(--phu)}
+#p27 .kn-ts-nhan{display:none}
+#p27 .kn-ts-khong{color:var(--phu)}
+#p27 .kn-dl-nd{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+#p27 .kn-ds-loi .kn-dl-nd{padding-bottom:8px}
+#p27 .kn-cs{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;color:var(--phu)}
+#p27 .kn-nut-nho{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid var(--ke);border-radius:8px;background:var(--khoi);color:var(--chu);font-weight:600;font-size:13px;white-space:nowrap}
+#p27 .kn-nut-nho:hover{background:var(--xam)}
+#p27 .kn-ai-cho,#p27 .kn-ai-loi{display:inline-flex;align-items:center;gap:6px;color:var(--chu)}
+#p27 .kn-loi-chan{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#p27 .kn-hang-nut{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--ke)}
+#p27 .kn-hang-nut.kn-trai{justify-content:flex-start;border-top:0;padding-top:4px}
+#p27 .kn-ds-tach{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+#p27 .kn-ds-tach li{display:flex;align-items:center;gap:12px;min-height:32px}
+#p27 .kn-tach-o{display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer}
+#p27 .kn-tach-o input{width:16px;height:16px;flex:none;accent-color:var(--h-chinh)}
+#p27 .kn-tach-so{color:var(--phu);font-size:13px;white-space:nowrap}
+.mb #p27 .so-truoc-sau{grid-template-columns:minmax(0,1fr)}
+.mb #p27 .kn-ts-dau{display:none}
+.mb #p27 .kn-ts-nhan{display:block;font-size:12px;font-weight:600;color:var(--phu)}
+.mb #p27 .kn-ts-ten{background:var(--xam);font-weight:600}
+.mb #p27 .kn-nut-nho{min-height:44px}
+.mb #p27 .kn-hang-nut .btn{height:44px;flex:1 1 auto}
+.mb #p27 .kn-ds-tach li{min-height:44px}
+.mb #p27 .kn-tach-o input{width:20px;height:20px}
 /* 0.11.0 P20 – Thứ tự dùng nguồn AI màn 13 (PD94, PD95; QĐ706 hướng A, QĐ160; bản phác CDO 69.Banve_Duyet_Congcu_Thutu Q704_m13a_*):
    tay nắm 6 chấm (chỉ chuột – cảm ứng ẩn, S5: xét pointer, không xét bề rộng), nút lên / xuống, ⇅ giữa 02 thẻ gói, ổ khóa thẻ Khóa API.
    Lớp mới tiền tố ttd- (C9, G12). Tay nắm / nút của dòng tài khoản đặt tuyệt đối trong dòng (dòng là lưới con ở thẻ hẹp – @container

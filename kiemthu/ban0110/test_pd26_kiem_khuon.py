@@ -92,7 +92,9 @@ class KiemPD26MaTrungTrenMay(NenP7):
         from maychu.hethong.mohinh import kynang
         self.assertNotIn("loi", kynang.tai_len(tep_kynang(ma="pl-thu").encode(), self.ng, self.dl))
         kq = kynang.tai_len(tep_phuluc(ma="pl-thu").encode(), self.ng, self.dl)
-        self.assertEqual(kq["loi"], [{"dong": 3, "ma_loi": "ma_trung", "chu": 'Dòng 3 · Mã (ma) "pl-thu" đã dùng cho Kỹ năng'}])
+        # 0.11.0 P12 PD39 (QĐ644 (2) "máy đề xuất ma khi trùng", QĐ645 (08) + nút "Dùng mã này"): dòng lỗi thêm cách sửa
+        self.assertEqual(kq["loi"], [{"dong": 3, "ma_loi": "ma_trung", "chu": 'Dòng 3 · Mã (ma) "pl-thu" đã dùng cho Kỹ năng',
+                                      "cach_sua": 'Đề xuất mã chưa dùng: "pl-thu-2".', "sua": "dung_ma", "ma_de_xuat": "pl-thu-2"}])
         self.assertFalse((self.dl / "bonao" / "Quytac_Chung_AI" / "pl-thu.md").exists())
 
 

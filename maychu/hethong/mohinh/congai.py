@@ -1774,7 +1774,7 @@ def _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc) -> dict:
 
 def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_id=None, thumuc=None,
         client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None,
-        luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None) -> dict:
+        luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -1785,7 +1785,9 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     dùng `cau`); Gọi thử không chọn. Lượt được → 01 dòng F04 / kỹ năng đã dùng (cách D: Claude Read; cách A: máy chủ chèn).
     0.11.0 P19 PD81: lượt chạy tiếp sau khi bấm duyệt – `luot_goc` (thư mục lượt GỐC, R2, K2), `nguon_tiep` (CHỈ nguồn H14,
     bỏ qua thứ tự / ghim / chuyển nguồn – R3, R4), `ma_phien` (`--resume`, câu rỗng – D2). Lượt hoãn chờ duyệt trả thêm
-    `cho_duyet` {tool_use_id, ten, thamso, ma_phien} (PD79) – `ma_phien` chỉ để `trochuyen` ghi H14, không ra API."""
+    `cho_duyet` {tool_use_id, ten, thamso, ma_phien} (PD79) – `ma_phien` chỉ để `trochuyen` ghi H14, không ra API.
+    0.11.0 P12 PD41 (CDA phiếu 18 mục 15.7 (3)): `bo_kynang` = cờ của lượt "AI viết lại mô tả" – không chọn / không chèn thân kỹ
+    năng (`_chon_kn`), không khai công cụ đọc kỹ năng (`_co_kn_cc`); phần cố định (lõi + danh sách + hồ sơ) giữ nguyên (QĐ617)."""
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
     tra_web = _TRA_WEB.set(loai_viec == "trochuyen" and not chi_nguon_id)   # QĐ195: chỉ trò chuyện của anh
@@ -1794,8 +1796,8 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     tm = _THUMUC_LUOT.set(loidan.thumuc_luot(luot_goc or ma_luot, thumuc) if la_tc and (luot_goc or ma_luot) else None)   # PD16; PD81 R2
     tiep = _TIEP.set({"ma_phien": ma_phien} if la_tc and ma_phien else None)   # PD81 D2
     dk = _TEP.set(tep if la_tc else None)   # PD18, PD19
-    kn = _KN_A.set(None if chi_nguon_id else _chon_kn(cau_kn or cau, thumuc))   # PD34 (A); PD12: Gọi thử không
-    cc = _KN_CC.set(_co_kn_cc(thumuc) if la_tc and _NGHE.get() is not None else None)   # P22 PD119
+    kn = _KN_A.set(None if chi_nguon_id or bo_kynang else _chon_kn(cau_kn or cau, thumuc))   # PD34 (A); PD12: Gọi thử không; PD41
+    cc = _KN_CC.set(_co_kn_cc(thumuc) if la_tc and not bo_kynang and _NGHE.get() is not None else None)   # P22 PD119; PD41
     ht = _HOITHOAI.set(hoithoai_id)   # PD35: nguồn chuông lượt bị chặn
     try:
         try:

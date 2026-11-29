@@ -31,6 +31,13 @@ TAM_LUOT = "tam_luot"
 LOIDAN = "_loidan"
 CHO = "_cho"   # PD17: tệp tải lên chờ gắn vào lượt
 DUYET = "_duyet"   # 0.11.0 P19 PD77: thư mục dấu duyệt ghi tệp `tam_luot/_duyet/<mã lượt gốc>/` (700, tệp 600)
+# 0.11.0 P12 PD40 (CPO N-C2-3 tách 02 thư mục đề xuất, CDA QD712-DL): bản đề xuất "AI sửa giúp" màn 27 – tệp tạm hạn 30 phút
+# (`quytac.HAN_DE_XUAT`), vòng dọn 30 phút riêng `quytac.don_de_xuat`; vòng 03 ngày `don_tam_luot` CHỪA thư mục này
+DEXUAT_SUA = "_dexuat_sua"
+# P21 (QĐ711, QĐ712 – chưa làm ở P12, chỉ chừa sẵn tên): đề xuất kỹ năng từ Trò chuyện, hạn 03 ngày, vòng dọn riêng của P21;
+# tới lúc đó `don_tam_luot` chừa nguyên thư mục này (không xóa, không dọn)
+DEXUAT_KYNANG = "_dexuat_kynang"
+CHUA_DON = (LOIDAN, CHO, DUYET, DEXUAT_SUA, DEXUAT_KYNANG)   # mục dưới `tam_luot/` không phải thư mục lượt
 GIU_GIAY = 3 * 86400   # QĐ458: giữ tệp tạm 03 ngày
 # 0.11.0 P19 PD86, PD84 (H2) – lớp (4) lời dặn riêng của Trò chuyện AI khi lượt được ghi / sửa tệp (PD99). Chữ gửi AI, phần cố
 # định giữ từng byte (QĐ617).
@@ -375,7 +382,7 @@ def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
     except OSError:
         return so
     for p in ds:
-        if p.name in (LOIDAN, CHO, DUYET):
+        if p.name in CHUA_DON:   # P12 PD40 (N-C2-3): 02 thư mục đề xuất có vòng dọn riêng – vòng 03 ngày không xóa
             continue
         try:
             st = p.lstat()
