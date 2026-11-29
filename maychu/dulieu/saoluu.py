@@ -12,22 +12,39 @@ Không bao giờ chép thẳng file đang chạy. Mỗi file 05 bước:
       chờ chỉ tồn tại khi tệp còn trên máy; QĐ283: tắt hoặc bật mà chưa nối Drive thì dọn tệp theo luật 03 ngày / 02 lượt,
       không giữ tệp đang chờ.
 Bản chụp chưa mã hóa giữ trên máy 03 ngày để khôi phục nhanh (thư mục quyền 700, tệp quyền 600).
+
+0.11.0 PD72 (QĐ696; CDA DS-SOAT-696 S01–S12, SOAT-PD72-KQ C1–C4): lượt hằng ngày thêm 02 bản nén thư mục `bonao/`, `hoso/`
+(`CAC_THUMUC`), chạy SAU 07 tệp, cùng thư mục ngày, cùng mã hóa, cùng hàng chờ Drive, cùng luật dọn 03 ngày. Lượt trước cập
+nhật (`truoc_ban`) KHÔNG nén thư mục (S04). Xem `_nen_thumuc`, `khoi_phuc_thumuc`.
 """
 import hashlib
+import io
 import json
 import os
 import shutil
 import sqlite3
+import tempfile
+import time
+import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from maychu.dulieu import muigio
-from maychu.dulieu import ketnoi, maso
+from maychu.dulieu import bonao, hoso, ketnoi, maso
 
 DUOI_MAHOA = ".mahoa"
 
 MUIGIO_VN = muigio.MUIGIO_LUU   # tên cũ giữ cho bài kiểm cũ; mã mới dùng `muigio` (QĐ636)
 GIU_SO_NGAY = 3  # giữ bản trên máy của 03 ngày gần nhất; bản lâu dài nằm ở Drive
+
+# PD72 S01: 02 thư mục nén mỗi lượt hằng ngày. Chỉ nén đúng cây con `<dữ liệu>/bonao/` và `<dữ liệu>/hoso/`, nên
+# `tam_luot/` và `saoluu/` (thư mục ngang hàng) không bao giờ vào bản nén; liên kết mềm bị bỏ qua (C2) nên cũng không
+# trỏ được sang 02 thư mục đó.
+CAC_THUMUC = (bonao.TEN_THUMUC, hoso.TEN_THUMUC)
+DUOI_NEN = ".zip"            # S12: zipfile thư viện chuẩn, 0 thư viện mới
+CHO_KHOA_GIAY = 2.0          # S05: nghỉ giữa 02 lần dò `.git/index.lock`
+SO_LAN_THU_KHOA = 15         # S05: tối đa 15 lần (≈ 30 giây) rồi ghi 'loi' – lượt sau (lịch mỗi phút) chạy lại
+KHOA_CU_GIAY = 600           # S05: khóa quá 10 phút là khóa sót (git đã dừng, kho không đổi) – nén được, ghi vào bước
 
 
 def thumuc_saoluu(thumuc: Path | None = None) -> Path:
@@ -45,6 +62,11 @@ def _mabam(duong: Path) -> str:
 def da_co_hom_nay(thumuc: Path | None = None, bay_gio: datetime | None = None) -> bool:
     ngay = (bay_gio or muigio.bay()).astimezone(muigio.MUIGIO_LUU).strftime("%Y-%m-%d")   # ① tên tệp theo giờ lưu
     noi = thumuc_saoluu(thumuc) / ngay
+    # PD72 S03, C1: xét cả 02 bản nén thư mục – thiếu (thư mục lỗi) thì lượt sau chạy lại
+    return _du_07_tep(noi) and all((noi / f"{t}{DUOI_NEN}").exists() for t in CAC_THUMUC)
+
+
+def _du_07_tep(noi: Path) -> bool:
     return all((noi / f"{t}.sqlite3").exists() for t in ketnoi.CAC_FILE)
 
 
@@ -153,7 +175,8 @@ def _don_truoc_capnhat(goc: Path, thumuc: Path, giu: bool = True) -> None:
 def chay(thumuc: Path | None = None, bay_gio: datetime | None = None, truoc_ban: str | None = None, bao=None) -> dict:
     """Sao lưu lần lượt 07 file. Trả về {'ketqua': 'xong_tren_may' | 'loi', 'file': [...], 'noi': thư mục}.
     `truoc_ban` (0.7.9 lớp 5, QĐ213): lượt chụp ngay trước khi gửi lệnh cập nhật lên bản đó, vào thư mục riêng
-    (không đè bản hằng ngày, không làm `da_co_hom_nay` đúng). `bao(i, n)`: 0.8.1 (QĐ251) báo đã chụp xong tệp i/n."""
+    (không đè bản hằng ngày, không làm `da_co_hom_nay` đúng). `bao(i, n)`: 0.8.1 (QĐ251) báo đã chụp xong tệp i/n.
+    0.11.0 PD72: lượt hằng ngày nén thêm `CAC_THUMUC` sau 07 tệp (thêm 02 dòng N01); lượt `truoc_ban` giữ 07 tệp."""
     thumuc = thumuc or ketnoi.thumuc_dulieu()
     luc = (bay_gio or muigio.bay()).astimezone(muigio.MUIGIO_LUU)   # ① tên tệp theo giờ lưu
     goc = thumuc_saoluu(thumuc)
@@ -165,7 +188,11 @@ def chay(thumuc: Path | None = None, bay_gio: datetime | None = None, truoc_ban:
     loai = _loai_n01(thumuc, truoc_ban)
     from maychu.hethong.caidat import thongso
     drive_bat = thongso.drive_bat(thumuc)
-    for ten in ketnoi.CAC_FILE:
+    # PD72 C1: lượt trước hỏng ở bản nén thư mục thì lịch chạy lại; 07 tệp hôm nay đã chụp đủ thì KHÔNG chụp lại (chụp
+    # lại sẽ thêm dòng M01 thứ 02 cho cùng 01 tệp `.mahoa` → 01 tệp bị đẩy Drive 02 lần – AGENTS ketnoi), chỉ nén lại
+    # thư mục còn thiếu. Trước 0.11.0 đủ 07 tệp nghĩa là `da_co_hom_nay` đúng, lịch không gọi lại – nên 07 tệp không đổi.
+    bo_07 = not truoc_ban and _du_07_tep(noi)
+    for ten in (() if bo_07 else ketnoi.CAC_FILE):
         # Dịp ghi ở `ketqua_tungbuoc_json` khóa "dip" = "truoc_capnhat" (CDA C1, Y38). Từ lược đồ bản 4 (QĐ227) cột `loai`
         # = 'truoc_capnhat'; Nhatky còn lược đồ 3 (chế độ an toàn sau lần nâng hỏng) thì vẫn 'hangngay' + `dip` (V1b).
         buoc = {"dip": "truoc_capnhat", "ban": truoc_ban} if truoc_ban else {}
@@ -216,6 +243,14 @@ def chay(thumuc: Path | None = None, bay_gio: datetime | None = None, truoc_ban:
                 pass
         if ketqua == "loi":
             break
+    if not truoc_ban and ketqua_chung != "loi":   # PD72 S04: lượt trước cập nhật không nén thư mục, `bao(i, n)` giữ n = 07
+        for ten in CAC_THUMUC:   # S09: SAU 07 tệp; 07 tệp lỗi thì cả lượt đã dừng (như cũ), không nén thư mục
+            if (noi / f"{ten}{DUOI_NEN}").exists():
+                continue   # C1: lượt chạy lại chỉ nén thư mục còn thiếu
+            d = _nen_thumuc(thumuc, ten, noi, loai, luc, drive_bat)
+            dong_n01.append(d)
+            if d["ketqua"] == "loi":
+                ketqua_chung = "loi"   # C1: thư mục lỗi → CẢ LƯỢT 'loi': giữ bản cũ, không dọn; thư mục kia vẫn nén
     _ghi_n01(thumuc, dong_n01)
     if drive_bat:   # QĐ283: bật mà chưa nối vẫn xếp hàng chờ (nối Drive trong 03 ngày thì bản còn trên máy vẫn lên)
         _xep_cho_drive(thumuc, dong_n01, noi, luc)
@@ -261,8 +296,9 @@ def _xep_cho_drive(thumuc: Path, dong_n01: list, noi: Path, luc: datetime) -> No
     try:
         cn.execute("BEGIN IMMEDIATE")
         for d in dong_n01:
-            tep = noi / f"{d['file_dulieu']}.sqlite3{DUOI_MAHOA}"
-            if d["ketqua"] == "loi" or not tep.exists():
+            # PD72 S03: đường tệp mã hóa lấy từ `noi_luu` (07 tệp `.sqlite3` và 02 bản nén `.zip`), không dựng đuôi cứng
+            tep = Path(d["noi_luu"] + DUOI_MAHOA) if d.get("noi_luu") else None
+            if d["ketqua"] == "loi" or tep is None or not tep.exists():
                 continue
             cn.execute("INSERT INTO cho_day_drive (id, loai, saoluu_id, duongdan_tam, dungluong_byte, trangthai, so_lan_thu, tao_luc)"
                        " VALUES (?, 'saoluu', ?, ?, ?, 'cho', 0, ?)",
@@ -270,6 +306,234 @@ def _xep_cho_drive(thumuc: Path, dong_n01: list, noi: Path, luc: datetime) -> No
         cn.execute("COMMIT")
     finally:
         cn.close()
+
+
+# ---------------- 0.11.0 PD72 (QĐ696): bản nén thư mục `bonao/`, `hoso/` ----------------
+def _la_lienket(p: Path) -> bool:
+    """C2: liên kết mềm (và điểm nối thư mục Windows) – bỏ qua MỌI liên kết, trỏ trong hay ngoài thư mục đều vậy."""
+    try:
+        return p.is_symlink() or bool(getattr(p, "is_junction", lambda: False)())
+    except OSError:
+        return True
+
+
+def _ds_muc(goc: Path) -> tuple[list[Path], list[Path], int, int]:
+    """Duyệt cây `goc` không theo liên kết (S06, C2). Trả (thư mục, tệp, số liên kết bỏ qua, số mục khác bỏ qua).
+    Bỏ thêm tệp ghi dở của hồ sơ (`.<tên>.<pid>.tam` – `hoso._ghi_nguyen_tu`) và mục không phải tệp thường."""
+    ds_thumuc, ds_tep, bo_lk, bo_khac = [], [], 0, 0
+    for duong, con, tep in os.walk(goc, followlinks=False):
+        d = Path(duong)
+        giu = []
+        for c in sorted(con):
+            if _la_lienket(d / c):
+                bo_lk += 1
+                continue
+            giu.append(c)
+            ds_thumuc.append(d / c)
+        con[:] = giu
+        for t in sorted(tep):
+            p = d / t
+            if _la_lienket(p):
+                bo_lk += 1
+            elif (t.startswith(".") and t.endswith(".tam")) or not p.is_file():
+                bo_khac += 1
+            else:
+                ds_tep.append(p)
+    return ds_thumuc, ds_tep, bo_lk, bo_khac
+
+
+def _dau_git(goc: Path) -> tuple:
+    """S05: dấu trạng thái mọi kho git trong cây (kho cha `bonao/.git` + từng bộ não con): `index`, `HEAD`,
+    `packed-refs`, `index.lock` (đường, giờ sửa, cỡ). Trước và sau khi nén phải như nhau – khác là git vừa ghi."""
+    dau = []
+    for duong, con, _t in os.walk(goc, followlinks=False):
+        con[:] = [c for c in con if not _la_lienket(Path(duong) / c)]
+        if Path(duong).name != ".git":
+            continue
+        con[:] = []   # không duyệt `objects/` – kho con không nằm trong `.git`
+        for ten in ("index", "HEAD", "packed-refs", "index.lock"):
+            p = Path(duong) / ten
+            try:
+                st = p.lstat()
+            except OSError:
+                continue
+            dau.append((p.relative_to(goc).as_posix(), st.st_mtime_ns, st.st_size))
+    return tuple(sorted(dau))
+
+
+def _khoa_moi(dau: tuple) -> list[str]:
+    """Các `.git/index.lock` còn mới (git đang ghi). Khóa quá `KHOA_CU_GIAY` là khóa sót – không chờ."""
+    bay = time.time_ns()
+    return [d[0] for d in dau if d[0].endswith("/index.lock") and bay - d[1] < KHOA_CU_GIAY * 1_000_000_000]
+
+
+def _ghi_nen(goc: Path, tam: Path) -> dict:
+    """Nén cây `goc` vào `tam` (quyền 600). Tên mục là đường tương đối kiểu `/`, không có đường tuyệt đối (S06)."""
+    ds_thumuc, ds_tep, bo_lk, bo_khac = _ds_muc(goc) if goc.is_dir() else ([], [], 0, 0)
+    so_tep = 0
+    fd = os.open(tam, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f, zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
+        for p in ds_thumuc:   # giữ thư mục rỗng (git cần `refs/`, `objects/` dù rỗng)
+            z.writestr(zipfile.ZipInfo(p.relative_to(goc).as_posix() + "/"), b"")
+        for p in ds_tep:
+            try:
+                z.write(p, p.relative_to(goc).as_posix())
+            except FileNotFoundError:   # tệp vừa bị xóa giữa lúc duyệt và lúc đọc: không đưa vào, không đếm
+                bo_khac += 1
+                continue
+            so_tep += 1
+    os.chmod(tam, 0o600)
+    return {"so_tep": so_tep, "so_thumuc": len(ds_thumuc), "bo_lienket": bo_lk, "bo_khac": bo_khac,
+            "khong_co_thumuc": not goc.is_dir()}
+
+
+def _kiem_nen(tam: Path, so_tep: int, so_thumuc: int) -> str:
+    """S02: mở lại bản nén, kiểm CRC từng tệp, đếm đúng số tệp / thư mục đã đưa vào và đường từng mục. 'ok' hoặc lý do."""
+    with zipfile.ZipFile(tam) as z:
+        ds = z.infolist()
+        hong = z.testzip()
+    if hong:
+        return f"hỏng tệp {hong}"[:200]
+    sai = next((m.filename for m in ds if _duong_sai(m)), None)
+    if sai:
+        return f"đường không hợp lệ {sai}"[:200]
+    tep = sum(1 for m in ds if not m.is_dir())
+    thumuc = sum(1 for m in ds if m.is_dir())
+    if (tep, thumuc) != (so_tep, so_thumuc):
+        return f"lệch số mục: tệp {tep}/{so_tep}, thư mục {thumuc}/{so_thumuc}"
+    return "ok"
+
+
+def _nen_thumuc(thumuc: Path, ten: str, noi: Path, loai: str, luc: datetime, drive_bat: bool) -> dict:
+    """PD72: 01 thư mục → `<ngày>/<ten>.zip` (600) → `.zip.mahoa` (`ma_hoa_tep`, 0 khóa mới). Trả 01 dòng N01 (S02):
+    `cach_chup` NULL, `file_dulieu` = tên thư mục, `kiemtra` = kết quả đọc lại bản nén."""
+    goc = thumuc / ten
+    tam = noi / f"{ten}{DUOI_NEN}.tam"
+    chinh = noi / f"{ten}{DUOI_NEN}"
+    buoc, kiemtra, ketqua = {}, None, "xong_tren_may"
+    try:
+        for lan in range(1, SO_LAN_THU_KHOA + 1):   # S05: chụp nhất quán
+            dau = _dau_git(goc)
+            if _khoa_moi(dau):
+                buoc["cho_khoa"] = lan
+                if lan == SO_LAN_THU_KHOA:
+                    raise RuntimeError("kho git đang ghi (index.lock), lượt sau thử lại")
+                time.sleep(CHO_KHOA_GIAY)
+                continue
+            dem = _ghi_nen(goc, tam)
+            if _dau_git(goc) == dau:
+                break
+            buoc["cho_khoa"] = lan   # git ghi trong lúc nén: nén lại
+            if lan == SO_LAN_THU_KHOA:
+                raise RuntimeError("kho git đổi trong lúc nén, lượt sau thử lại")
+            time.sleep(CHO_KHOA_GIAY)
+        if any(d[0].endswith("/index.lock") for d in dau):
+            buoc["khoa_cu"] = sum(1 for d in dau if d[0].endswith("/index.lock"))
+        buoc.update(dem)   # C2: số liên kết mềm đã bỏ qua ở `bo_lienket`
+        buoc["1_nen"] = "dat"
+        kiemtra = _kiem_nen(tam, dem["so_tep"], dem["so_thumuc"])
+        if kiemtra != "ok":
+            buoc["2_kiemtra"] = "loi"
+            raise RuntimeError(f"kiểm bản nén: {kiemtra}")
+        buoc["2_kiemtra"] = "dat"
+        os.replace(tam, chinh)
+        buoc["3_doiten"] = "dat"
+        ma_hoa_tep(chinh, thumuc)
+        buoc["4_mahoa"] = "dat"
+        buoc["5_day_drive"] = "cho_day" if drive_bat else "bo_qua_drive_tat"
+    except Exception as loi:  # noqa: BLE001 - ghi 'loi' cho thư mục này; lượt thành 'loi' ở `chay` (C1)
+        tam.unlink(missing_ok=True)
+        buoc["loi"] = str(loi)[:300]
+        ketqua = "loi"
+    return {
+        "id": maso.tao(), "loai": loai, "file_dulieu": ten,
+        "chup_luc": luc.isoformat(timespec="seconds"), "cach_chup": None,
+        "kiemtra": kiemtra, "mabam": _mabam(chinh) if ketqua != "loi" else None,
+        "dungluong_byte": chinh.stat().st_size if ketqua != "loi" else None,
+        "noi_luu": str(chinh) if ketqua != "loi" else None,
+        "ketqua_tungbuoc_json": json.dumps(buoc, ensure_ascii=False), "ketqua": ketqua,
+    }
+
+
+def _duong_sai(m: zipfile.ZipInfo) -> bool:
+    """S08: chặn đường tuyệt đối, ổ đĩa, `\\`, `..`, mục rỗng và liên kết mềm (bit kiểu tệp Unix 0o120000)."""
+    ten = m.filename
+    if not ten or ten.startswith("/") or "\\" in ten or ":" in ten:
+        return True
+    phan = ten.rstrip("/").split("/")
+    if any(x in ("..", ".", "") for x in phan):
+        return True
+    return (m.external_attr >> 16) & 0o170000 == 0o120000
+
+
+def khoi_phuc_thumuc(tep: Path, ten: str, nguoi: dict, thumuc: Path | None = None) -> dict:
+    """PD72 S08: khôi phục 01 thư mục (`bonao` / `hoso`) từ bản `.zip.mahoa` (hoặc `.zip` trên máy).
+    Giải mã → giải nén vào thư mục tạm CÙNG ổ (cạnh thư mục đích) → kiểm đường từng mục (chặn `..`, đường tuyệt đối,
+    liên kết mềm) → đổi tên 01 lần; thư mục 700, tệp 600. Hồ sơ là dữ liệu cá nhân (QĐ598): chỉ Chủ (`nguoi` là phiên
+    có `vaitro` = 'chu'), mỗi lần ghi 01 dòng F04. C3: chỉ hàm máy chủ – chưa có đường API, chưa có nút.
+    C4: khôi phục `bonao/` xong thì đánh dấu chỉ mục bộ não là cũ (`bonao.danh_dau_chimuc_cu`)."""
+    from maychu.hethong import nhatky
+    thumuc = thumuc or ketnoi.thumuc_dulieu()
+    if ten not in CAC_THUMUC:
+        raise ValueError(f"không có thư mục sao lưu tên {ten}")
+    nguoi = nguoi or {}
+    if nguoi.get("vaitro") != "chu":
+        raise PermissionError("chỉ Chủ được khôi phục thư mục")
+    nguoi_id = nguoi.get("nguoidung_id")
+    tep = Path(tep)
+    dich = thumuc / ten
+    tam = Path(tempfile.mkdtemp(prefix=f".{ten}_khoiphuc_", dir=thumuc))
+    try:
+        du_lieu = tep.read_bytes()
+        if tep.name.endswith(DUOI_MAHOA):
+            du_lieu = _khoa_saoluu(thumuc).decrypt(du_lieu)
+        so_tep = 0
+        with zipfile.ZipFile(io.BytesIO(du_lieu)) as z:
+            ds = z.infolist()
+            sai = next((m.filename for m in ds if _duong_sai(m)), None)
+            if sai is not None:   # kiểm HẾT trước khi ghi tệp nào
+                raise ValueError(f"bản nén có đường không hợp lệ: {sai[:120]}")
+            goc_tam = tam.resolve()
+            for m in ds:
+                ra = (tam / m.filename.rstrip("/")).resolve()
+                if goc_tam not in ra.parents:
+                    raise ValueError(f"bản nén có đường không hợp lệ: {m.filename[:120]}")
+                if m.is_dir():
+                    ra.mkdir(parents=True, exist_ok=True)
+                    os.chmod(ra, 0o700)
+                    continue
+                ra.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(ra, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "wb") as f, z.open(m) as nguon:
+                    shutil.copyfileobj(nguon, f)
+                os.chmod(ra, 0o600)
+                so_tep += 1
+        for duong, con, _t in os.walk(tam):   # thư mục cha tạo ngầm cũng 700
+            for c in con:
+                os.chmod(Path(duong) / c, 0o700)
+        os.chmod(tam, 0o700)
+        cu = None
+        if dich.exists():   # thư mục cũ đổi tên ra chỗ khác trước (đổi tên lên thư mục không rỗng không được)
+            cu = thumuc / f".{ten}_truockhoiphuc{DUOI_DANG_XOA}"
+            shutil.rmtree(cu, ignore_errors=True)
+            os.replace(dich, cu)
+        try:
+            os.replace(tam, dich)   # đổi tên 01 lần
+        except OSError:
+            if cu is not None:
+                os.replace(cu, dich)   # trả thư mục cũ về nguyên chỗ
+            raise
+        if cu is not None:
+            shutil.rmtree(cu, ignore_errors=True)
+    except Exception as loi:
+        shutil.rmtree(tam, ignore_errors=True)
+        nhatky.ghi("saoluu", "khoi_phuc_thumuc", f"{ten} · từ {tep.name}", "loi", nguoi_id=nguoi_id,
+                   lydo=str(loi)[:200], thumuc=thumuc)
+        raise
+    if ten == bonao.TEN_THUMUC:
+        bonao.danh_dau_chimuc_cu(thumuc)   # C4
+    nhatky.ghi("saoluu", "khoi_phuc_thumuc", f"{ten} · {so_tep:02d} tệp · từ {tep.name}", nguoi_id=nguoi_id, thumuc=thumuc)
+    return {"thumuc": str(dich), "so_tep": so_tep}
 
 
 def _dem_tep(goc: Path) -> tuple[int, int]:

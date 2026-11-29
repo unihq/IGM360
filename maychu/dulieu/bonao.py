@@ -60,3 +60,26 @@ def khoi_tao(thumuc: Path | None = None) -> dict:
 def hop_le(thumuc: Path | None = None) -> bool:
     """Kiểm sau cập nhật (bản 5): `bonao/chung/` là kho git hợp lệ."""
     return la_kho_git(thumuc_bonao(thumuc) / CHUNG)
+
+
+# 0.11.0 PD72 C4 (CDA SOAT-PD72-KQ): mã 0.11.0 (f379479) chưa có chỉ mục nào dựng từ `bonao/` (dò mã 29/11),
+# nên khôi phục `bonao/` chỉ cần chỗ đánh dấu tối thiểu: 01 tệp dấu NGOÀI `bonao/` (không lọt vào kho git,
+# không vào bản nén). Bản có chỉ mục (0.12.0) đọc `chimuc_cu` để dựng lại rồi gọi `xoa_dau_chimuc`.
+TEP_CHIMUC_CU = ".bonao_chimuc_cu"
+
+
+def danh_dau_chimuc_cu(thumuc: Path | None = None) -> Path:
+    from maychu.dulieu import muigio
+    p = (thumuc or ketnoi.thumuc_dulieu()) / TEP_CHIMUC_CU
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(muigio.gio_luu())
+    return p
+
+
+def chimuc_cu(thumuc: Path | None = None) -> bool:
+    return ((thumuc or ketnoi.thumuc_dulieu()) / TEP_CHIMUC_CU).exists()
+
+
+def xoa_dau_chimuc(thumuc: Path | None = None) -> None:
+    ((thumuc or ketnoi.thumuc_dulieu()) / TEP_CHIMUC_CU).unlink(missing_ok=True)

@@ -111,6 +111,7 @@ class KiemSaoLuuDoMay(unittest.TestCase):
         self.thumuc = Path(self.tam.name)
         khoitao.tao_het(self.thumuc)
         self.enterContext(mock.patch("maychu.hethong.caidat.thongso.drive_bat", return_value=True))   # 0.8.3 (QĐ277): bài cũ giả Drive bật
+        self.enterContext(mock.patch.object(saoluu, "CAC_THUMUC", ()))   # QĐ696 (PD72): bài cũ kiểm 07 tệp; 02 bản nén thư mục kiểm ở ban0110/test_p6b
 
     def tearDown(self):
         self.tam.cleanup()

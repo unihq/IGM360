@@ -30,6 +30,7 @@ class Nen(unittest.TestCase):
         os.environ["IGM360_THUMUC_DULIEU"] = str(self.thumuc)
         khoitao.tao_het(self.thumuc)
         self.goc = saoluu.thumuc_saoluu(self.thumuc)
+        self.enterContext(mock.patch.object(saoluu, "CAC_THUMUC", ()))   # QĐ696 (PD72): bài cũ kiểm 07 tệp; 02 bản nén thư mục kiểm ở ban0110/test_p6b
 
     def tearDown(self):
         if self.env is None:

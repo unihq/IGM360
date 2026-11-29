@@ -157,7 +157,8 @@ def _thu_muc(c, h) -> str:
 
 
 def _ten_tren_drive(tep: Path) -> str:
-    return f"{tep.parent.name}_{tep.name}"   # ví dụ 2026-11-22_Dulieu_Chinh.sqlite3.mahoa
+    # PD72 S03: ghép tên thư mục ngày + tên tệp, không gắn đuôi `.sqlite3` – nhận cả 07 tệp và 02 bản nén thư mục
+    return f"{tep.parent.name}_{tep.name}"   # ví dụ 2026-11-22_Dulieu_Chinh.sqlite3.mahoa, 2026-11-22_bonao.zip.mahoa
 
 
 def dang_noi(thumuc: Path | None = None) -> bool:

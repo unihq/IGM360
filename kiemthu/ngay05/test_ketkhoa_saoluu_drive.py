@@ -66,6 +66,7 @@ class KiemNgay05(unittest.TestCase):
         drive._TRANGTHAI.clear()
         drive._MA_TRUYCAP.clear()
         self.enterContext(mock.patch("maychu.hethong.caidat.thongso.drive_bat", return_value=True))   # 0.8.3 (QĐ277): bài cũ giả Drive bật
+        self.enterContext(mock.patch.object(saoluu, "CAC_THUMUC", ()))   # QĐ696 (PD72): bài cũ kiểm 07 tệp; 02 bản nén thư mục kiểm ở ban0110/test_p6b
 
     def tearDown(self):
         for k, v in self.env.items():
