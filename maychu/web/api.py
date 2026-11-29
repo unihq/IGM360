@@ -1148,7 +1148,7 @@ def _loi_khuon(kq: dict) -> None:
     """422 `detail` = {loi: [{dong, ma_loi, chu, cach_sua, sua?, chon?, ma_de_xuat?}], tach?, tu_dong?} (P12 PD39)."""
     if "loi" in kq:
         raise HTTPException(422, {"loi": [{**x, "cach_sua": x.get("cach_sua")} for x in kq["loi"]],
-                                  **{k: kq[k] for k in ("tach", "tu_dong") if kq.get(k)}})
+                                  **{k: kq[k] for k in ("tach", "tu_dong", "da_luu") if kq.get(k)}})   # E3: da_luu (A45)
 
 
 # ---- 0.11.0 P12 – bản đề xuất "AI sửa giúp" màn 27 (A43–A47; PD39–PD41; QĐ644 B, QĐ645, QĐ646; quyền `sua` – QĐ637) ----

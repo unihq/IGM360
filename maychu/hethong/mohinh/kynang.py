@@ -918,7 +918,7 @@ def tao_de_xuat(du_lieu, nguoi_id: str, kieu: str | None = None, ma: str | None 
     loi = quytac.kiem_khuon(chu, ma_co, chan, ma_chuan)
     gy = quytac.goi_y_sua(chu, loi, ma_co, ma_chuan, canh, chan)
     tu_choi = {"loi": _bo_none(gy["loi"]), **{k: gy[k] for k in ("tach", "tu_dong") if gy[k]}}
-    if any(x["ma_loi"] in ("loi_vuot_chan", "tep_vuot_tran") for x in loi):
+    if any(x["ma_loi"] in ("loi_vuot_chan", "tep_vuot_tran") for x in gy["loi"]):   # E2: gồm lỗi lộ ra sau khi máy đặt kieu
         return tu_choi   # QĐ717: vượt trần – không sửa, không tách
     r = quytac.ap_sua(chu, ma_co, ma_chuan, kieu, ma, chan)
     if tach:
@@ -941,10 +941,27 @@ def tao_de_xuat(du_lieu, nguoi_id: str, kieu: str | None = None, ma: str | None 
         t = quytac.doc_dau_tep(r["chu"])["truong"]
         tep = [{"kieu": (t.get("kieu") or ("",))[0], "ma": (t.get("ma") or ("",))[0], "goc": chu, "moi": r["chu"]}]
         da_sua = r["da_sua"]
+    vuot = _vuot_sau_sua(tep, chan)
+    if vuot:   # E2 (CDA SOAT-P12-KQ, phiếu 18 mục 15.10): bản đã sửa vượt trần theo LOẠI → như dừng sớm, 0 nút, KHÔNG ghi tệp
+        return {"loi": _bo_none(quytac.cach_sua_som(vuot))}
     for x in tep:
         x["bam_dang"] = _bam_dang(x["kieu"], x["ma"], thumuc) if x["kieu"] in quytac.KIEU and x["ma"] else None
     ma_dx = quytac.luu_de_xuat(tep, nguoi_id, da_sua, thumuc, bay)
     return quytac.xem_truoc(quytac.doc_de_xuat(ma_dx, thumuc, bay), ma_co, ma_chuan, chan)
+
+
+def _vuot_sau_sua(tep: list, chan: int) -> list:
+    """E2: trần xét theo LOẠI của bản đã sửa (kieu máy đặt / Chủ chọn / tách): thân kỹ năng, phụ lục, quy tắc học >
+    `THAN_TOIDA` · lõi phần gửi > mức chặn · cả tệp > 02 × mức chặn (mọi loại – như trần đọc của A13 / A43, QĐ717). Trả các
+    dòng lỗi vượt (rỗng = đạt)."""
+    ra = []
+    tran = quytac.HE_SO_TRAN_TEP * chan
+    for x in tep:
+        ds = [y for y in quytac.kiem_khuon(x["moi"], None, chan) if y["ma_loi"] in ("than_dai", "loi_vuot_chan", "tep_vuot_tran")]
+        if len(x["moi"]) > tran and not any(y["ma_loi"] == "tep_vuot_tran" for y in ds):
+            ds.append(quytac.loi_vuot_tran(quytac._so(len(x["moi"])), tran, x["moi"]))
+        ra += ds
+    return ra
 
 
 def _doc_cua(ma_dx, nguoi_id: str, thumuc, bay) -> dict:
@@ -989,13 +1006,16 @@ def duyet_de_xuat(ma_dx, nguoi_id: str, thumuc: Path | None = None, bay: float |
     giu = quytac.giu_de_duyet(ma_dx, thumuc)
     if giu is None:
         return {"khong_co": True}
-    ra = []
+    ra, ten = [], []
     try:
-        for x in d["tep"]:
+        # E3 (CDA SOAT-P12-KQ, phiếu 18 mục 15.10): phụ lục trước, bộ quy tắc chung CUỐI – 01 tệp lưu lỗi thì dừng, lõi giữ bản
+        # cũ (không cắt mục khỏi AI khi phụ lục chưa lưu được); trả các tệp đã lưu (`da_luu`)
+        for x in sorted(d["tep"], key=lambda y: y["kieu"] == "quytac_chung"):
             kq = tai_len(x["moi"].encode("utf-8"), nguoi_id, thumuc)
             if "loi" in kq or "loi_git" in kq:
-                return {**kq, "tep": ra}
+                return {**kq, "tep": ra, "da_luu": [{**y, "ten": t} for y, t in zip(ra, ten)]}   # PL05: tên để hiện "Phụ lục: {chủ đề}"
             ra.append({k: kq[k] for k in ("kieu", "ma", "ban", "chu")})
+            ten.append((quytac.doc_dau_tep(x["moi"])["truong"].get("ten") or ("",))[0])
     finally:
         giu.unlink(missing_ok=True)
     return {"ma": ra[0]["ma"], "chu": ra[0]["chu"], "nhac": quytac.CHU_SUA["14"], "tep": ra}

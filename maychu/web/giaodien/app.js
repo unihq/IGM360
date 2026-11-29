@@ -2438,7 +2438,11 @@ const CHU_SUA = {
 // </KYNANG_SUA>
 // TẠM – chưa có ở QĐ645 (P12-CHU, chờ CDO / CPO – QĐ648): ô Trước / Sau trống (bản vẽ Kynang_20_SuaGiup_4 "(không có)"); nhãn ẩn cho
 // trình đọc màn hình (PD40 "đã thêm" / "đã bỏ"); đơn vị số ký tự của mục tách (bản vẽ Kynang_20_SuaGiup_8).
-const CHU_SUA_TAM = {khong_co: '(không có)', them: 'đã thêm ', bo: 'đã bỏ ', ky_tu: '{n} ký tự'};
+const CHU_SUA_TAM = {khong_co: '(không có)', them: 'đã thêm ', bo: 'đã bỏ ', ky_tu: '{n} ký tự',
+  // PL05 cột A (CDO CHU-E3-KQ, Danhsach_Chu_Tam_0110 mục 1j) – TẠM, chờ anh (QĐ648): A45 dừng giữa chừng (CDA E3)
+  pl05_dau: 'Đã tải lên {so} phụ lục trước khi dừng:',
+  pl05: '{ds}. Bộ quy tắc chung giữ bản đang dùng, chưa tách mục nào – AI không thiếu quy tắc. Sửa lỗi trên rồi tải tệp lên lại; phụ lục đã tải không tạo bản mới.',
+  pl05_muc: '{ten} – bản {n}'};
 const KN = {ds: null, ct: null, ma: null, loi: null, bao: null,   // ds: A10 · ct: A11 của mã đang mở · loi: dòng lỗi A13 (422) · bao: tin (17) / (18)
   // P12: tep = tệp vừa tải (gửi lại khi bấm sửa – máy chủ không giữ tệp sai khuôn) · tudong: số dòng máy tự sửa · tach: mục tách ra phụ lục ·
   // dx: bản đề xuất đang xem (A43) · dxCho: bản đề xuất tạo để AI viết lại (chưa xem) · ai: {dang} / {loi} · het: hết hạn · duyet: đã duyệt
@@ -2516,6 +2520,13 @@ function knKhoiTruocSau(dx) {   // Kynang_20_SuaGiup_4: "Xem trước bản sử
         + '<span class="kn-ts-o" role="cell"><span class="kn-ts-nhan">' + esc(CHU_SUA['d12b']) + '</span>' + knSeg(r.truoc) + '</span>'
         + '<span class="kn-ts-o" role="cell"><span class="kn-ts-nhan">' + esc(CHU_SUA['d12c']) + '</span>' + knSeg(r.sau) + '</span></div>').join('') + '</div>';
     if (t.loi && t.loi.length) h += '<ul class="kn-ds-loi">' + t.loi.map(knDongLoi).join('') + '</ul>';
+  }
+  const dd = KN.dxDung && KN.dxDung.ma_dx === dx.ma_dx ? KN.dxDung : null;   // E3: A45 dừng giữa chừng – dòng lỗi tệp hỏng + PL05 (các phụ lục đã lưu), trên hàng nút
+  if (dd) {
+    if (dd.loi.length) h += '<ul class="kn-ds-loi">' + dd.loi.map(knDongLoi).join('') + '</ul>';
+    const pl = dd.da_luu.filter(x => x.kieu === 'phuluc');
+    if (pl.length) h += '<div class="t13 kn-pl05">' + knIc('info', 'var(--xanh-chu)', 16) + '<span><b>' + esc(CHU_SUA_TAM.pl05_dau.replace('{so}', knSo(pl.length)))
+      + '</b> ' + esc(CHU_SUA_TAM.pl05.replace('{ds}', pl.map(x => CHU_SUA_TAM.pl05_muc.replace('{ten}', knTen({kieu: 'phuluc', ten: x.ten, ma: x.ma})).replace('{n}', knSo(x.ban))).join(', '))) + '</span></div>';
   }
   const ghi = (dx.than_giu ? CHU_SUA['d12d'] + ' ' : '') + CHU_SUA['d12e'].replace('{giờ}', gio(dx.het_han));
   return h + '<span class="kn-ghi">' + esc(ghi) + '</span><div class="kn-hang-nut"><button type="button" class="btn btn-phu" data-kn-bo>' + esc(CHU_SUA['d13'])
@@ -2680,7 +2691,10 @@ async function nutKynang(t, d) {   // trả true khi nút thuộc màn 27
     try { const r = await api('/kynang/de_xuat/' + encodeURIComponent(dx.ma_dx) + '/duyet', {});
       KN.dx = null; KN.dxCho = null; KN.loi = null; KN.tach = null; KN.ai = null; KN.duyet = {chu: r.chu, nhac: r.nhac, ma: r.ma};
       try { KN.ds = await api('/kynang'); } catch (e) { /* giữ danh sách cũ */ } }
-    catch (e) { if (e.status === 410) knHetHan(); else knLoi(e); }
+    catch (e) { if (e.status === 410) knHetHan();
+      else if (e.status === 422 && e.ct && Array.isArray(e.ct.loi)) {   // E3: dừng giữa chừng – bản đề xuất đã xóa ở máy chủ, tắt Duyệt
+        KN.dx = {...dx, duyet_duoc: false}; KN.dxDung = {ma_dx: dx.ma_dx, loi: e.ct.loi, da_luu: Array.isArray(e.ct.da_luu) ? e.ct.da_luu : []}; }
+      else knLoi(e); }
     t.disabled = false; veKn(); return true; }
   if (d.knTepma) { const a = document.createElement('a'); a.href = '/api/kynang/' + encodeURIComponent(d.knTepma) + '/tep'; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); return true; }
   if ('knTai' in d) { const i = $('#kn-tep'); if (i) { i.value = ''; i.click(); } return true; }

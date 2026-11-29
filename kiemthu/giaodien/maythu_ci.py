@@ -203,11 +203,11 @@ def cham(bai, d):
         tt = d["ten"].replace("M28_", "")
         if tt == "doi":
             if not g.get("co_dau") or (g.get("lech_dau") or 0) > 0 or g.get("cuon_ngang"):
-                kq.append(f"đổi 07 trạng thái: đầu màn / khối lệch {g.get('lech_dau')} px, có đầu màn {g.get('co_dau')}, cuộn ngang {g.get('cuon_ngang')}")
+                kq.append(f"đổi 08 trạng thái: đầu màn / khối lệch {g.get('lech_dau')} px, có đầu màn {g.get('co_dau')}, cuộn ngang {g.get('cuon_ngang')}")
             return kq
         if g.get("loi_man"):
             kq.append(g["loi_man"])
-        mong = {"loi": ("so_cach_sua", 5), "ai_cho": ("so_cach_sua", 4), "ai_loi": ("so_cach_sua", 4), "ts": ("so_ins", 1), "tach": ("so_o", 4)}.get(tt)
+        mong = {"loi": ("so_cach_sua", 5), "ai_cho": ("so_cach_sua", 4), "ai_loi": ("so_cach_sua", 4), "ts": ("so_ins", 1), "tach": ("so_o", 4), "dung": ("so_pl05", 1)}.get(tt)
         if not g.get("khoi_sua") or (mong and g.get(mong[0]) != mong[1]) or (tt == "ts" and g.get("so_del") != 1):
             kq.append(f"khối P12 chưa vẽ đúng: khối {g.get('khoi_sua')}, {mong and mong[0]} = {mong and g.get(mong[0])}, del {g.get('so_del')}")
         for k, ds, nhan in (("so_de", "de", "đè"), ("so_vuot", "vuot", "vượt mép khối"), ("so_vach_trai", "vach", "vạch màu mép trái"),
