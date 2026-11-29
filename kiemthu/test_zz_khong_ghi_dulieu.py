@@ -63,5 +63,23 @@ class KiemKhongGhiDulieuThat(unittest.TestCase):
                          + "\n".join(f"  {b} · {s} · {p}" for b, s, p in ds))
 
 
+class G14KhongGhiThumucCanh(unittest.TestCase):
+    """G14 dò chung (L01-0110, L02-0110): sau toàn bộ bài, thư mục CLAUDE_CONFIG_DIR / CODEX_HOME có lúc nạp bộ bài"""
+    """không có tệp mới (CLI giả của bài nào đó đã ghi vào thư mục đăng nhập – sửa setUp bài đó bỏ biến)."""
+    def test_g14_khong_ghi_thumuc_canh(self):
+        moi = {b: sorted(kiemthu._chup_tep(d) - truoc) for b, (d, truoc) in kiemthu.THUMUC_CANH.items()}
+        self.assertEqual({b: v for b, v in moi.items() if v}, {}, "tệp mới trong thư mục đăng nhập (tên biến: tệp)")
+
+    def test_g14_bat_duoc_tep_moi(self):   # bài tự chứng minh: tạo 01 tệp trong thư mục canh → so ra 01 tệp mới
+        d = kiemthu.THUMUC_CANH["CLAUDE_CONFIG_DIR"][0]
+        truoc = kiemthu._chup_tep(d)   # so với lúc này, không với lúc nạp (bài khác rò thì bài trên đã báo)
+        tep = os.path.join(d, "g14_thu.txt")
+        open(tep, "w", encoding="utf-8").close()
+        try:
+            self.assertEqual(sorted(kiemthu._chup_tep(d) - truoc), ["g14_thu.txt"])
+        finally:
+            os.remove(tep)
+
+
 if __name__ == "__main__":
     unittest.main()

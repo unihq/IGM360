@@ -60,11 +60,14 @@ class KiemDangNhapGoi(unittest.TestCase):
         g = Path(self.tam.name)
         self.cu = {k: os.environ.get(k) for k in ("IGM360_THUMUC_DULIEU", "IGM360_CLAUDE_CLI", "IGM360_CODEX_CLI",
                                                   "IGM360_THUMUC_CLAUDE", "IGM360_THUMUC_CHATGPT", "GIA_MACDINH_CLAUDE",
-                                                  "GIA_MACDINH_CODEX")}
+                                                  "GIA_MACDINH_CODEX", "CLAUDE_CONFIG_DIR")}
         os.environ.update(IGM360_THUMUC_DULIEU=str(g / "dulieu"), IGM360_CLAUDE_CLI=_tao_cli(g, "claude_gia", CLAUDE_GIA),
                           IGM360_CODEX_CLI=_tao_cli(g, "codex_gia", CODEX_GIA), IGM360_THUMUC_CLAUDE=str(g / "claude"),
                           IGM360_THUMUC_CHATGPT=str(g / "codex"), GIA_MACDINH_CLAUDE=str(g / "claude"),
                           GIA_MACDINH_CODEX=str(g / "codex"))
+        # L02-0110 (QA lượt A P3): như L01-0110 – ảnh đặt CLAUDE_CONFIG_DIR (Dockerfile 92); CLI giả dòng 17 đọc biến này trước
+        # → ghi da_noi vào thư mục đăng nhập thật. Bỏ biến trong bài (tearDown trả lại theo self.cu); bài dò chung: test_zz G14
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
         khoitao.tao_het(g / "dulieu")
         dg._PHIEN.clear()
         dg._NHO_TRANGTHAI.clear()

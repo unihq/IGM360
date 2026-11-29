@@ -116,3 +116,25 @@ if not getattr(sys, "_igm360_moc_dulieu", False):
     sys.addaudithook(_moc)
     sys._igm360_moc_dulieu = True
     _boc_run()
+
+# G14 dò chung (L01-0110, L02-0110 – QA lượt A 0.11.0; QĐ681 (4)): ảnh sản phẩm đặt CLAUDE_CONFIG_DIR, CODEX_HOME (Dockerfile
+# 92, QĐ173). Bài nào không bỏ biến thì CLI giả (tiến trình con – móc kiểm ở trên không thấy) ghi vào thư mục đăng nhập thật.
+# Chụp danh sách tệp 02 thư mục "canh" lúc nạp bộ bài; bài cuối test_zz so lại → phải 0 tệp mới.
+# CLAUDE_CONFIG_DIR chưa đặt (máy GitHub, máy anh) → trỏ vào 01 thư mục tạm để máy GitHub cũng bắt được (mã sản phẩm không
+# đọc biến này); CODEX_HOME chỉ canh khi đã đặt sẵn (mã sản phẩm đọc biến này – congai.py – nên không tự đặt).
+def _chup_tep(goc: str) -> set[str]:
+    try:
+        return {os.path.relpath(os.path.join(d, t), goc) for d, _c, ds in os.walk(goc) for t in ds}
+    except OSError:
+        return set()
+
+
+THUMUC_CANH: dict[str, tuple[str, set[str]]] = {}   # tên biến → (thư mục, tệp có lúc nạp)
+if not getattr(sys, "_igm360_canh", False):
+    sys._igm360_canh = True
+    if not os.environ.get("CLAUDE_CONFIG_DIR"):
+        import tempfile
+        os.environ["CLAUDE_CONFIG_DIR"] = tempfile.mkdtemp(prefix="igm360_canh_claude_")
+    for _b in ("CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+        if os.environ.get(_b):
+            THUMUC_CANH[_b] = (os.environ[_b], _chup_tep(os.environ[_b]))
