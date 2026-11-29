@@ -232,7 +232,7 @@ class KiemBonao(Nen):
         khoitao.tao_het(self.dl)
         chung = self.dl / "bonao" / "chung"
         self.assertTrue(bonao.la_kho_git(chung))
-        self.assertFalse((self.dl / "bonao" / ".git").exists())                        # L03: chưa có kho thư mục cha
+        self.assertTrue((self.dl / "bonao" / ".git").exists())                         # L03: kho thư mục cha tạo ở 0.11.0 (PD29, T28)
         self.assertEqual(bonao.khoi_tao(self.dl), {"chung": "co_san"})                 # chạy lại không sao
         self.assertTrue(bonao.hop_le(self.dl))
 

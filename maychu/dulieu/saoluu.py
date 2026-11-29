@@ -343,28 +343,35 @@ def _ds_muc(goc: Path) -> tuple[list[Path], list[Path], int, int]:
 
 
 def _dau_git(goc: Path) -> tuple:
-    """S05: dấu trạng thái mọi kho git trong cây (kho cha `bonao/.git` + từng bộ não con): `index`, `HEAD`,
-    `packed-refs`, `index.lock` (đường, giờ sửa, cỡ). Trước và sau khi nén phải như nhau – khác là git vừa ghi."""
+    """S05: dấu trạng thái mọi kho git trong cây (kho cha `bonao/.git` + từng bộ não con) – (đường, giờ sửa, cỡ) của MỌI
+    tệp dưới `.git/` trừ `objects/` (PD28 C5 (b), CDA SOAT-PD72-MA-KQ): `index`, `HEAD`, `packed-refs`, `refs/**`,
+    `logs/**`, mọi `*.lock`. Commit đổi `refs/heads/<nhánh>` qua `<ref>.lock` mà KHÔNG đổi `HEAD` – nay vẫn nhận ra.
+    Trước và sau khi nén phải như nhau – khác là git vừa ghi."""
     dau = []
     for duong, con, _t in os.walk(goc, followlinks=False):
         con[:] = [c for c in con if not _la_lienket(Path(duong) / c)]
         if Path(duong).name != ".git":
             continue
-        con[:] = []   # không duyệt `objects/` – kho con không nằm trong `.git`
-        for ten in ("index", "HEAD", "packed-refs", "index.lock"):
-            p = Path(duong) / ten
-            try:
-                st = p.lstat()
-            except OSError:
-                continue
-            dau.append((p.relative_to(goc).as_posix(), st.st_mtime_ns, st.st_size))
+        con[:] = []   # kho con không nằm trong `.git`; phần trong `.git` duyệt riêng dưới đây
+        for d2, con2, tep2 in os.walk(duong, followlinks=False):
+            if Path(d2) == Path(duong):
+                con2[:] = [c for c in con2 if c != "objects"]   # đối tượng chỉ thêm, ref trỏ tới mới là trạng thái
+            con2[:] = [c for c in con2 if not _la_lienket(Path(d2) / c)]
+            for ten in tep2:
+                p = Path(d2) / ten
+                try:
+                    st = p.lstat()
+                except OSError:
+                    continue
+                dau.append((p.relative_to(goc).as_posix(), st.st_mtime_ns, st.st_size))
     return tuple(sorted(dau))
 
 
 def _khoa_moi(dau: tuple) -> list[str]:
-    """Các `.git/index.lock` còn mới (git đang ghi). Khóa quá `KHOA_CU_GIAY` là khóa sót – không chờ."""
+    """Các tệp khóa `*.lock` trong `.git/` còn mới (git đang ghi – `index.lock`, `<ref>.lock`, `packed-refs.lock`…).
+    Khóa quá `KHOA_CU_GIAY` là khóa sót – không chờ."""
     bay = time.time_ns()
-    return [d[0] for d in dau if d[0].endswith("/index.lock") and bay - d[1] < KHOA_CU_GIAY * 1_000_000_000]
+    return [d[0] for d in dau if d[0].endswith(".lock") and bay - d[1] < KHOA_CU_GIAY * 1_000_000_000]
 
 
 def _ghi_nen(goc: Path, tam: Path) -> dict:
@@ -413,22 +420,22 @@ def _nen_thumuc(thumuc: Path, ten: str, noi: Path, loai: str, luc: datetime, dri
     buoc, kiemtra, ketqua = {}, None, "xong_tren_may"
     try:
         for lan in range(1, SO_LAN_THU_KHOA + 1):   # S05: chụp nhất quán
-            dau = _dau_git(goc)
-            if _khoa_moi(dau):
-                buoc["cho_khoa"] = lan
-                if lan == SO_LAN_THU_KHOA:
-                    raise RuntimeError("kho git đang ghi (index.lock), lượt sau thử lại")
-                time.sleep(CHO_KHOA_GIAY)
-                continue
-            dem = _ghi_nen(goc, tam)
-            if _dau_git(goc) == dau:
-                break
-            buoc["cho_khoa"] = lan   # git ghi trong lúc nén: nén lại
+            # PD28 C5 (a): giữ khóa chung với mọi lần ghi git của máy chủ ở `bonao/` suốt lúc dò dấu + nén + dò lại;
+            # nghỉ chờ khóa git (`time.sleep`) ở NGOÀI khóa để việc tải quy tắc không phải chờ cả lượt thử
+            with bonao.KHOA_GIT:
+                dau = _dau_git(goc)
+                dang_ghi = bool(_khoa_moi(dau))
+                if not dang_ghi:
+                    dem = _ghi_nen(goc, tam)
+                    if _dau_git(goc) == dau:
+                        break
+            buoc["cho_khoa"] = lan   # git đang ghi, hoặc git ghi trong lúc nén: nén lại
             if lan == SO_LAN_THU_KHOA:
-                raise RuntimeError("kho git đổi trong lúc nén, lượt sau thử lại")
+                raise RuntimeError("kho git đang ghi (index.lock), lượt sau thử lại" if dang_ghi
+                                   else "kho git đổi trong lúc nén, lượt sau thử lại")
             time.sleep(CHO_KHOA_GIAY)
-        if any(d[0].endswith("/index.lock") for d in dau):
-            buoc["khoa_cu"] = sum(1 for d in dau if d[0].endswith("/index.lock"))
+        if any(d[0].endswith(".lock") for d in dau):
+            buoc["khoa_cu"] = sum(1 for d in dau if d[0].endswith(".lock"))
         buoc.update(dem)   # C2: số liên kết mềm đã bỏ qua ở `bo_lienket`
         buoc["1_nen"] = "dat"
         kiemtra = _kiem_nen(tam, dem["so_tep"], dem["so_thumuc"])

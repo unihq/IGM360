@@ -1,4 +1,4 @@
-// Tệp ca đo giao diện 0.10.1 (M01–M12) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
+// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
 // cách chèn học từ CDO sc_chatdai.mjs / sau.js (mauChat, dongMau). Mã chạy ở trang không dùng dấu gạch ngược.
 // Chọn bài: biến BAI = "M01,M02,M03" (mặc định cả 03); KHO = "1920,1440,1280,1024,390".
 const BAI = (process.env.BAI || 'M01,M02,M03').split(',');
@@ -235,6 +235,56 @@ const DO_M08 = `(() => { ${CONG_CU}
     ten: the.map(e => dong(e.querySelector('.tk-dong b'))), mo_ta: the.map(e => dong(e.querySelector('.tk-dong .f1 > .t12.phu'))),
     nhan: the.map(e => { const n = e.querySelector('.tk-dong > .nhan, .tk-dong > .ttag'); return n ? so(n.getBoundingClientRect()) : null; })}; })()`;
 
+// M14 (0.11.0 P7: PD23, PD24; QĐ629, QĐ635, QĐ678): màn 27 "Kỹ năng, quy tắc" – danh sách (Kynang_03), trang chi tiết (Kynang_04),
+// lỗi khuôn (Kynang_06). Dữ liệu giả (SỐ MẪU bản vẽ, cùng khuôn A10 / A11 với bài kiemthu/ban0110/kn_node.py) đặt vào biến trang KN rồi
+// vẽ lại bằng veKn() – không phụ thuộc dữ liệu máy thử. Đo: thanh trái căn hàng như M11 (logo, mục ghim, chân 52) + mục 27 đang chọn
+// nằm trọn trong khối giữa; máy tính: đáy khối = đáy chân thanh trái, dải chân khối cùng hàng chân thanh trái; 0 cặp phần tử bấm giao
+// > 1 px; 0 phần tử vượt mép khối; 0 cuộn ngang; 0 vạch màu mép trái (QĐ575); tương phản chữ ≥ 4,5:1; điện thoại: nút chân ≥ 44 px.
+const KN_MAU = '{"quytac":[{"ma":"UNI-QT-AI-10","kieu":"quytac_chung","ten":"Quy tắc chung AI","ban":2,"ngay":"2026-11-27T10:52:00+07:00","do_dai":7226,"trangthai":"dung"},'
+  + '{"ma":"UNI-QT-PL-QC","kieu":"phuluc","ten":"Quảng cáo trên sàn","chu_de":"Quảng cáo trên sàn","ban":1,"ngay":"2026-11-27T10:17:00+07:00","so_lan_dung":4,"trangthai":"dung"},'
+  + '{"ma":"UNI-QT-HOC-10","kieu":"quytac_hoc","ten":"Quy tắc tự học","ban":1,"ngay":"2026-11-27T09:00:00+07:00","trangthai":"dung"}],'
+  + '"kynang":[{"ma":"phan-tich-du-lieu-nghiep-vu","ten":"Phân tích dữ liệu nghiệp vụ","ban":2,"ngay":"2026-11-27T10:52:00+07:00","so_lan_dung":12,"trangthai":"dung"},'
+  + '{"ma":"viet-quy-trinh-cong-viec","ten":"Viết quy trình thực hiện công việc","ban":1,"ngay":"2026-11-27T10:17:00+07:00","so_lan_dung":5,"trangthai":"dung"},'
+  + '{"ma":"bao-cao-tu-duy-ceo","ten":"Báo cáo theo tư duy CEO","ban":1,"ngay":"2026-11-27T10:17:00+07:00","so_lan_dung":3,"trangthai":"ngung"}],"muc_canhbao":8000}';
+const KN_CT = '{"ten":"Phân tích dữ liệu nghiệp vụ","mota":"Phân tích số liệu bán hàng, chi phí, dòng tiền của công ty bán trên sàn; tách nguyên nhân chênh lệch, nêu việc cần làm có người, có hạn.",'
+  + '"khinao":"Hành động – Phân tích, so sánh, tìm nguyên nhân · Đối tượng – Doanh thu, lãi góp, chi phí, dòng tiền, quảng cáo · Cách làm – Số kỳ này so kỳ trước và kế hoạch; tách lượng – giá – cơ cấu",'
+  + '"so_lan_dung":12,"lan_gannhat":"2026-11-27T14:05:00+07:00","trangthai":"dung","cac_ban":[{"ban":2,"ngay":"2026-11-27T10:52:00+07:00","dang_dung":true},{"ban":1,"ngay":"2026-11-27T10:17:00+07:00","dang_dung":false}]}';
+const KN_LOI = '[{"dong":"Đầu tệp","chu":"Thiếu loại tệp (kieu)"},{"dong":4,"chu":"Mô tả (mota) dài 176 ký tự, tối đa 150"},{"dong":"Thân","chu":"Dài 12.480 ký tự, tối đa 12.000"}]';
+const DAT_KN = tt => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  KN.ds = JSON.parse('${KN_MAU}'); KN.loi = '${tt}' === 'loi' ? JSON.parse('${KN_LOI}') : null;
+  if ('${tt}' === 'ct') { KN.ma = 'phan-tich-du-lieu-nghiep-vu'; KN.ct = JSON.parse('${KN_CT}'); } else { KN.ma = null; KN.ct = null; }
+  veKn(); ve(); await ngu(300); })()`;
+const DO_M14 = `(async () => { ${CONG_CU}
+  const H = q => { const e = [...document.querySelectorAll(q)].find(vis); if (!e) return null; const r = e.getBoundingClientRect(); return {hop: R(e), tam: Math.round((r['top'] + r.height / 2) * 2) / 2}; };
+  const p = document.getElementById('p27'), k = document.getElementById('kn-khoi');
+  if (!p || !vis(k)) return {loi_man: 'chưa hiện #p27 / #kn-khoi'};
+  const kb = k.getBoundingClientRect();
+  const bam = [...p.querySelectorAll('button, a, input, [role=button]')].filter(vis);
+  // hộp NHÌN THẤY: cắt theo mọi khối cha có overflow khác visible (dòng cuộn khuất dưới dải chân không tính là đè)
+  const hop = e => { const r = e.getBoundingClientRect(); let x = {left: r.left, 'top': r['top'], right: r.right, bottom: r.bottom};
+    for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const q = a.getBoundingClientRect(); x = {left: Math.max(x.left, q.left), 'top': Math.max(x['top'], q['top']), right: Math.min(x.right, q.right), bottom: Math.min(x.bottom, q.bottom)}; }
+    return x; };
+  const de = []; for (let i = 0; i < bam.length; i++) for (let j = i + 1; j < bam.length; j++) { const a = bam[i], b = bam[j]; if (a.contains(b) || b.contains(a)) continue;
+    const x = hop(a), y = hop(b); const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x['top'], y['top']);
+    if (w > 1 && h > 1) de.push(ten(a) + ' × ' + ten(b)); }
+  const vuot = [...k.querySelectorAll('*')].filter(vis).filter(e => !e.closest('svg')).filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return r.right > kb.right + 0.5 || r.left < kb.left - 0.5 || (e.scrollWidth > e.clientWidth + 1 && s.overflowX !== 'auto' && s.overflowX !== 'scroll' && s.textOverflow !== 'ellipsis' && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())); }).map(ten);
+  const vach = [...p.querySelectorAll('*')].filter(vis).filter(e => { const s = getComputedStyle(e); const bl = parseFloat(s.borderLeftWidth), br = parseFloat(s.borderRightWidth), bt = parseFloat(s.borderTopWidth);
+    return bl >= 2 && bl > br && bl > bt; }).map(ten);
+  const mau = c => { const m = c.match(/[0-9.]+/g) || [0, 0, 0, 0]; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const sang = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const nen = e => { for (let x = e; x; x = x.parentElement) { const c = mau(getComputedStyle(x).backgroundColor); if (c[3] >= 0.99) return c; } return [255, 255, 255, 1]; };
+  const tuong = [...p.querySelectorAll('*')].filter(vis).filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => {
+    const c = mau(getComputedStyle(e).color), b = nen(e), l1 = sang(c), l2 = sang(b); return {e: ten(e), tl: Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 100) / 100}; }).filter(x => x.tl < 4.5);
+  const m27 = document.querySelector('nav.menu [data-trang="27"]'), mg = document.querySelector('nav.menu .menu-giua');
+  const tron = m27 && mg && vis(m27) ? (() => { const a = mg.getBoundingClientRect(), b = m27.getBoundingClientRect(); return b['top'] >= a['top'] - 0.5 && b.bottom <= a.bottom + 0.5; })() : null;
+  return {khoi: R(k), chan: H('#p27 .kn-chan'), chan_trai: H('nav.menu .chan-menu'), logo: H('nav.menu .logo'), ghim: H('nav.menu [data-trang="08"]'),
+    muc27_on: !!(m27 && m27.classList.contains('on')), muc27_tron: tron, nut_chan: [...p.querySelectorAll('.kn-chan .btn')].filter(vis).map(e => Math.round(e.getBoundingClientRect().height)),
+    so_de: de.length, de: de.slice(0, 5), so_vuot: vuot.length, vuot: vuot.slice(0, 5), cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1,
+    so_vach_trai: vach.length, vach: vach.slice(0, 5), so_tuong_phan: tuong.length, tuong_phan: tuong.slice(0, 5),
+    so_hang: p.querySelectorAll('.kn-hang').length, so_dong_loi: p.querySelectorAll('.kn-dong-loi').length, co_ct: !!p.querySelector('.kn-than')}; })()`;
+
 const NOI = (...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -253,6 +303,7 @@ for (const kho of KHO) {
   if (BAI.includes('M10') && !kho[2]) CA.push({ten: 'M10_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN_100), cho_sau: 400, do: DO_M10, anh: true});
   if (BAI.includes('M11') && !kho[2]) CA.push({ten: 'M11_thanh', kho, chedo: CHEDO, cho: 2200, truoc: MO('03'), cho_sau: 400, do: DO_M11, anh: kho[0] === 1440});
   if (BAI.includes('M12') && !kho[2]) for (const n of ['thongbao', 'chung']) CA.push({ten: 'M12_' + n, kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 600, do: DO_M12(n), anh: kho[0] === 1440});
+  if (BAI.includes('M14')) for (const tt of ['ds', 'ct', 'loi']) CA.push({ten: 'M14_' + tt, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('27'), DAT_KN(tt)), cho_sau: 500, do: DO_M14, anh: kho[0] === 1440 || kho[2]});
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
   if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});
 }

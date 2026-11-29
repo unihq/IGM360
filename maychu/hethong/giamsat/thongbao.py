@@ -49,6 +49,15 @@ LOAI = {
     # PD13 (Bổ sung QĐ614 (4)): hồ sơ người dùng vượt mức gửi AI. Mức xem, icon user-round (có sẵn), màn đích 27 – QĐ700 (anh
     # "Duyệt cột A"; CDO chữ P4 mục 1c (2) F05-9…F05-11); nơi mở "Kỹ năng, quy tắc" = tên màn 27 đã duyệt (QĐ638)
     "hoso_vuot": ("xem", "user-round", "27", None, "Kỹ năng, quy tắc"),
+    # 0.11.0 PD30 (T29b; QĐ641 (07), (08) chữ đã duyệt; QĐ695 không chặn lưu, không chặn lượt): mức xem, màn đích 27.
+    # Icon TẠM – chưa có ở QĐ (dùng `scroll-text` = icon dòng bộ quy tắc chung đã duyệt QĐ643)
+    "quytac_chung_thieu": ("xem", "scroll-text", "27", None, "Kỹ năng, quy tắc"),
+    "quytac_chung_vuot": ("xem", "scroll-text", "27", None, "Kỹ năng, quy tắc"),
+}
+# QĐ641 cột A (anh "Duyệt cột A"): (07) chưa có bộ quy tắc chung, (08) vượt mức – {n}, {mức} hiện số chấm ngăn nghìn
+CHU_QUYTAC = {
+    "quytac_chung_thieu": "Chưa có bộ quy tắc chung. AI đang trả lời theo phần cố định.",
+    "quytac_chung_vuot": "Bộ quy tắc chung dài {n} ký tự, vượt mức {muc} đã đặt.",
 }
 # QĐ700 (anh "Duyệt cột A"): tin chuông hồ sơ vượt mức (cột A F05-2); tên loại F05-8 ở app.js CHU_TBL.ten
 CHU_HOSO_VUOT = "Hồ sơ {ten} dài {n} ký tự, vượt mức gửi AI {muc}; phần vượt chưa gửi."
@@ -336,6 +345,26 @@ def bao_hoso(nguoi_id: str, tong: int, muc: int, thumuc: Path | None = None) -> 
             _dong(w, khoa, "Hồ sơ đã dưới mức gửi AI")
 
 
+def quet_quytac(thumuc: Path | None = None) -> None:
+    """PD30: (07) chưa có bộ quy tắc chung → 01 dòng `quytac_chung_thieu`; có lõi thì đóng. (08) lõi gửi AI dài hơn mức
+    (QĐ695, thông số) → 01 dòng `quytac_chung_vuot:{bản}` (đã mở thì chỉ cập nhật số dài / mức); bản mới vẫn vượt → đóng
+    tin bản cũ, mở tin bản mới; hết vượt → đóng. Số dài = `quytac.do_dai_gui` (G09). Gọi sau tải lên lõi + lịch 10 phút
+    (`lich.py`, ngoài `NGUON` để `quet()` giữ đúng các nguồn cũ). Lượt AI không tạo tin này."""
+    from maychu.hethong.mohinh import quytac
+    tt = quytac.trang_thai_loi(thumuc)
+    khoa_vuot = f"quytac_chung_vuot:{tt['ban']}" if tt["co"] and tt["vuot"] else None
+    with _Ghi(thumuc) as w:
+        if tt["co"]:
+            _dong(w, "quytac_chung_thieu", "Đã có bộ quy tắc chung")
+        else:
+            _mo(w, "quytac_chung_thieu", None)
+        for k in _khoa_mo(w, "quytac_chung_vuot:"):
+            if k != khoa_vuot:
+                _dong(w, k, "Bộ quy tắc chung đã đổi bản" if tt["co"] and tt["vuot"] else "Bộ quy tắc chung đã dưới mức")
+        if khoa_vuot:
+            _mo(w, khoa_vuot, None, None, nguong=int(tt["muc"]), giatri=int(tt["do_dai"]))
+
+
 def dong_cli(tien_to: str, lydo: str, thumuc: Path | None = None) -> None:
     with _Ghi(thumuc) as w:
         for k in _khoa_mo(w, tien_to):
@@ -478,6 +507,10 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
     gt, ng = d["giatri"], d["nguong"]
     if loai == "hoso_vuot":   # PD13: tên người đọc lúc vẽ; không thấy dòng A18 thì ghi mã người
         return CHU_HOSO_VUOT.format(ten=(ten_nguoi or {}).get(sau) or sau, n=_so_cham(gt), muc=_so_cham(ng))
+    if loai == "quytac_chung_thieu":   # PD30 – QĐ641 (07)
+        return CHU_QUYTAC[loai]
+    if loai == "quytac_chung_vuot":    # PD30 – QĐ641 (08); số lưu lúc quét = len(cat_phan_gui(lõi)) (G09)
+        return CHU_QUYTAC[loai].format(n=_so_cham(gt), muc=_so_cham(ng))
     if loai == "goi_hetphien":
         return f"{_ten_goi(sau)} hết phiên {_nb('đăng nhập')}"
     if loai == "hanmuc_tuan":

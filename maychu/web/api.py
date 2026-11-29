@@ -17,9 +17,9 @@ from maychu.hethong import capnhat
 from maychu.hethong.caidat import tenmien, thongso
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.giamsat import thongbao
-from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, docchu, luot, madaihan, trochuyen
+from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, docchu, kynang, luot, madaihan, quytac, trochuyen
 from maychu.hethong.nhatky import ghi as ghi_f04
-from maychu.hethong.taikhoan import nguoidung, phien
+from maychu.hethong.taikhoan import nguoidung, phien, quyen
 from maychu.ketnoi import drive
 
 COOKIE = "igm360_phien"
@@ -946,3 +946,102 @@ async def su_kien_luot(luot_id: str, request: Request, tu: int = 0, p: dict = De
 
     return StreamingResponse(phat(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ---------------- 0.11.0 P7 – màn 27 "Kỹ năng, quy tắc" (A10–A15; PD22: mọi đường kiểm `quyen.duoc_phep`) ----------------
+# QĐ641 (19) (chữ đã duyệt, dùng từ GĐ 2 khi có tài khoản không phải Chủ): câu từ chối thao tác `sua`
+CHU_KN_SUA = "Chỉ tài khoản Chủ tải tệp lên, đổi bản"
+# TẠM – chưa có ở QĐ (P7): từ chối `xem` / `xuat` (GĐ 1 chỉ có tài khoản Chủ nên chưa ai gặp)
+CHU_KN_XEM = "Tài khoản này chưa được mở màn Kỹ năng, quy tắc"
+KN_TOIDA_BYTE = 1_000_000   # TẠM – chưa có ở QĐ: chặn tệp quá lớn trước khi đọc (thân kỹ năng ≤ 12.000 ký tự – QĐ623)
+CHU_KN_QUA_LON = "Thân · Tệp lớn hơn 1 MB"   # TẠM – chưa có ở QĐ
+
+
+def _kn_quyen(p: dict, thaotac: str) -> None:
+    if not quyen.duoc_phep(p, "man", "27", thaotac):
+        raise HTTPException(403, CHU_KN_SUA if thaotac == "sua" else CHU_KN_XEM)
+
+
+class TraVeBan(BaseModel):
+    ban: int
+
+
+class NgungKyNang(BaseModel):
+    ngung: bool = True   # QĐ697 "Ngừng / Bật lại": false = Bật lại (cùng đường A14; khớp giao diện `app.js`)
+
+
+@router.get("/kynang")
+def ds_kynang(p: dict = Depends(can_dang_nhap)):
+    """A10: {quytac, kynang, muc_canhbao, quytac_chung} – quyền `xem`."""
+    _kn_quyen(p, "xem")
+    return kynang.danh_sach()
+
+
+@router.post("/kynang/tai_len")
+async def tai_len_kynang(request: Request, p: dict = Depends(can_dang_nhap)):
+    """A13 (PD26–PD28): thân yêu cầu = byte tệp `.md`. Sai khuôn → 422, `detail` = {loi: [{dong, ma_loi, chu,
+    cach_sua}]} (`cach_sua` là phần P12 – để trống ở P7). Đạt → {kieu, ma, ban, chu} · {khong_doi: true, ban, chu}.
+    Quyền `sua` (chỉ Chủ – QĐ637)."""
+    _kn_quyen(p, "sua")
+    du_lieu = bytearray()
+    async for khoi in request.stream():
+        du_lieu += khoi
+        if len(du_lieu) > KN_TOIDA_BYTE:
+            raise HTTPException(422, {"loi": [{"dong": quytac.THAN, "ma_loi": "qua_lon", "chu": CHU_KN_QUA_LON,
+                                               "cach_sua": None}]})
+    kq = await asyncio.to_thread(kynang.tai_len, bytes(du_lieu), p["nguoidung_id"])
+    if "loi" in kq:
+        raise HTTPException(422, {"loi": [{**x, "cach_sua": None} for x in kq["loi"]]})
+    if "loi_git" in kq:
+        raise HTTPException(503, kq["loi_git"])
+    return kq
+
+
+@router.get("/kynang/{ma}")
+def xem_kynang(ma: str, p: dict = Depends(can_dang_nhap)):
+    """A11: chi tiết 01 kỹ năng / quy tắc – quyền `xem`."""
+    _kn_quyen(p, "xem")
+    kq = kynang.chi_tiet(ma)
+    if kq is None:
+        raise HTTPException(404, kynang.CHU_TAM["khong_co"])
+    return kq
+
+
+@router.get("/kynang/{ma}/tep")
+def tep_kynang(ma: str, p: dict = Depends(can_dang_nhap)):
+    """A12 "Tải bản đang dùng": tệp `.md` – quyền `xuat` (thân kỹ năng là bí quyết – QĐ618, QĐ637)."""
+    _kn_quyen(p, "xuat")
+    kq = kynang.tep_dang_dung(ma)
+    if kq is None:
+        raise HTTPException(404, kynang.CHU_TAM["khong_co"])
+    ten, du_lieu = kq
+    return Response(du_lieu, media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{ten}"'})
+
+
+@router.post("/kynang/{ma}/ngung")
+def ngung_kynang(ma: str, body: NgungKyNang | None = None, p: dict = Depends(can_dang_nhap)):
+    """A14: Ngừng (`{ngung: true}`, mặc định) / Bật lại (`{ngung: false}`) kỹ năng, phụ lục (QĐ697) – quyền `sua`."""
+    _kn_quyen(p, "sua")
+    kq = kynang.ngung(ma, p["nguoidung_id"], bat_lai=bool(body and not body.ngung))
+    if kq.get("khong_co"):
+        raise HTTPException(404, kynang.CHU_TAM["khong_co"])
+    if kq.get("khong_ngung"):
+        raise HTTPException(409, kynang.CHU_TAM["khong_ngung"])
+    if "loi_git" in kq:
+        raise HTTPException(503, kq["loi_git"])
+    return kq
+
+
+@router.post("/kynang/{ma}/tra_ve")
+def tra_ve_kynang(ma: str, body: TraVeBan, p: dict = Depends(can_dang_nhap)):
+    """A15: Trả về bản N = bản mới chép nội dung bản N – quyền `sua`. 404 mã / bản không có; 409 bản đang dùng."""
+    _kn_quyen(p, "sua")
+    kq = kynang.tra_ve(ma, body.ban, p["nguoidung_id"])
+    if kq.get("khong_co"):
+        raise HTTPException(404, kynang.CHU_TAM["khong_co_ban"])
+    if kq.get("trung"):
+        raise HTTPException(409, kynang.CHU_TAM["ban_dang_dung"])
+    if "loi_git" in kq:
+        raise HTTPException(503, kq["loi_git"])
+    return kq

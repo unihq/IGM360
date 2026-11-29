@@ -41,6 +41,8 @@ LUOT = [
     ("M10", {"BAI": "M10", "KHO": "1440"}),
     ("M11", {"BAI": "M11", "KHO": "1440,1024"}),
     ("M12", {"BAI": "M12", "KHO": "1440"}),
+    ("M14", {"BAI": "M14", "KHO": "1440,1024,390"}),   # 0.11.0 P7: màn 27 Kỹ năng, quy tắc (Kynang_03, 04, 06)
+    ("M14", {"BAI": "M14", "KHO": "1440,1024,390", "CHEDO": "toi"}),
 ]
 
 
@@ -157,6 +159,33 @@ def cham(bai, d):
         for k in ("khoi_menu", "khoi_ct"):
             if g.get(k) and g.get("chan_trai") and not gan(g[k][1] + g[k][3], g["chan_trai"][1] + g["chan_trai"][3]):
                 kq.append(f"đáy {k} ≠ đáy chân thanh trái")
+    elif bai == "M14":   # 0.11.0 P7 (phiếu mục 5): màn 27 – danh sách, chi tiết, lỗi khuôn
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        tt = d["ten"].replace("M14_", "")
+        if (tt == "ds" and g.get("so_hang") != 6) or (tt == "loi" and g.get("so_dong_loi") != 3) or (tt == "ct" and not g.get("co_ct")):
+            kq.append(f"dữ liệu giả chưa vẽ: {g.get('so_hang')} dòng, {g.get('so_dong_loi')} dòng lỗi, chi tiết {g.get('co_ct')}")
+        for k, ds, nhan in (("so_de", "de", "đè"), ("so_vuot", "vuot", "vượt mép khối"), ("so_vach_trai", "vach", "vạch màu mép trái"),
+                            ("so_tuong_phan", "tuong_phan", "tương phản dưới 4,5")):
+            if g.get(k):
+                kq.append(f"{nhan} {g[k]}: {(g.get(ds) or [])[:2]}")
+        if g.get("cuon_ngang"):
+            kq.append("trang cuộn ngang")
+        if dt:
+            if any(h < 44 for h in g.get("nut_chan") or []):
+                kq.append(f"nút chân khối thấp hơn 44: {g.get('nut_chan')}")
+        else:
+            if not g.get("muc27_on") or g.get("muc27_tron") is False:
+                kq.append(f"mục 27 chọn {g.get('muc27_on')}, trọn trong khối giữa {g.get('muc27_tron')}")
+            if not (g.get("logo") and gan(g["logo"]["tam"], 37)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], 74)):
+                kq.append(f"thanh trái lệch: logo {g.get('logo')}, ghim {g.get('ghim')}")
+            ct, ch, kh = g.get("chan_trai"), g.get("chan"), g.get("khoi")
+            if not (ct and gan(ct["hop"][3], 52)):
+                kq.append(f"chân thanh trái {ct}")
+            if not (ct and kh and gan(kh[1] + kh[3], ct["hop"][1] + ct["hop"][3])):
+                kq.append(f"đáy khối {kh} ≠ đáy chân thanh trái {ct and ct['hop']}")
+            if not (ct and ch and gan(ch["hop"][1], ct["hop"][1])):
+                kq.append(f"dải chân khối {ch and ch['hop']} ≠ hàng chân thanh trái {ct and ct['hop']}")
     return kq
 
 

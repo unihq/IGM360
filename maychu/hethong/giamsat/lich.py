@@ -3,7 +3,8 @@
 - sao lưu hằng ngày từ 02:00 giờ Việt Nam, ghi N01;
 - cập nhật đang chờ việc AI chạy xong (tối đa 30 phút);
 - đẩy bản sao lưu đã mã hóa lên Google Drive theo hàng chờ M01 (ngày 05), mỗi 05 phút;
-- quét nguồn thông báo ở chuông mỗi 10 phút (QĐ165); đo máy, sao lưu xong thì quét ngay phần của mình;
+- quét nguồn thông báo ở chuông mỗi 10 phút (QĐ165); đo máy, sao lưu xong thì quét ngay phần của mình; chuông bộ quy
+  tắc chung (07), (08) quét cùng nhịp 10 phút và ngay sau khi tải lên (bản 0.11.0 PD30);
 - tin "có bản mới" quét riêng theo nhịp dò bản mới (QĐ174: 05 phút, `capnhat.nhip_kiem_giay`);
 - đọc tệp phiên Codex mới nhất mỗi 10 phút để cập nhật % hạn mức gói ChatGPT, không gọi AI (QĐ192, bản 0.7.7);
 - mỗi giờ dọn thư mục lượt trò chuyện, tệp đính kèm chờ gắn, tệp lời dặn quá 03 ngày (QĐ458, bản 0.11.0 PD21).
@@ -83,6 +84,10 @@ async def chay_mai() -> None:
                 kq = await asyncio.to_thread(thongbao.quet)
                 if any(v != "dat" for v in kq.values()):
                     log.info("quét thông báo: %s", kq)
+                try:   # 0.11.0 PD30: chuông (07), (08) bộ quy tắc chung mỗi 10 phút; lỗi không làm bỏ các việc khác
+                    await asyncio.to_thread(thongbao.quet_quytac)
+                except Exception:  # noqa: BLE001
+                    log.exception("quét chuông bộ quy tắc chung lỗi")
             if lan_bm_cuoi is None or asyncio.get_running_loop().time() - lan_bm_cuoi >= capnhat.nhip_kiem_giay():
                 lan_bm_cuoi = asyncio.get_running_loop().time()
                 await asyncio.to_thread(thongbao.quet_banmoi, None, True)

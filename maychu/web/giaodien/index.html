@@ -1108,6 +1108,86 @@ body.dien-thoai #app.mb{overflow:visible}
  #p13 .tk-dong>.nhan,#p13 .tk-dong>.ttag{grid-column:1/-1;justify-self:start;margin-top:2px}
 }
 .tc-dai-dau{flex:none;width:100%;height:56px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--ke);margin-bottom:6px}
+/* 0.11.0 P7 – màn 27 "Kỹ năng, quy tắc" (PD23, PD24; QĐ629 hướng B, QĐ635, QĐ640–QĐ643, QĐ678; bản vẽ 14.Kynang_Quytac_DM
+   Kynang_03, 04, 06–10, 12): 01 khối thẻ – đầu khối 56 · danh sách / trang chi tiết cuộn trong khối · dải chân nút. Mọi lớp riêng mang
+   tiền tố kn- (G12, CDO 5.401); lớp dùng chung có chủ ý: trang, dau-trang, ico-tron, f1, t20, b7, phu, t13 (đầu trang như mọi màn),
+   the (khối thẻ), btn, btn-chinh, btn-phu (nút chung). 0 vạch màu mép trái (QĐ575); nền chỉ dùng --khoi, --xam có sẵn.
+   Máy tính: như #p09 (QĐ684) – đệm đáy 42 → đáy khối = đáy chân thanh trái; dải chân 51 cùng hàng chân thanh trái (QĐ678). */
+#app:not(.mb) .cuon-trong:has(#p27:not([hidden])){display:flex;flex-direction:column}
+#app:not(.mb) #p27{flex:1;min-height:0;padding-bottom:42px}
+#app:not(.mb) #p27 .kn-khoi{flex:1;min-height:320px}
+#p27 .kn-khoi{padding:0;display:flex;flex-direction:column;min-width:0;overflow:hidden;position:relative}
+#p27 .kn-kd{flex:none;display:flex;align-items:center;gap:12px;height:56px;padding:0 20px 0 16px;border-bottom:1px solid var(--ke)}
+#p27 .kn-ic{width:32px;height:32px;border-radius:8px;border:1px solid var(--ke);display:flex;align-items:center;justify-content:center;flex:none}
+#p27 .kn-lui{width:32px;height:32px;margin-left:-4px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+#p27 .kn-lui:hover,#p27 .kn-x:hover{background:var(--xam)}
+#p27 .kn-ten{font-weight:600;font-size:16px;line-height:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#p27 .kn-dem{margin-left:auto;font-size:12px;color:var(--phu);white-space:nowrap}
+#p27 .kn-ds{flex:1;min-height:0;overflow-y:auto;padding:4px 8px 8px}
+#p27 .kn-nhom{font-size:13px;font-weight:700;color:var(--phu);padding:12px 12px 4px}
+#p27 .kn-hang{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;border-radius:8px;text-align:left;color:var(--chu)}
+#p27 .kn-hang+.kn-hang{border-top:1px solid var(--ke)}
+#p27 button.kn-hang:hover{background:var(--xam)}
+#p27 .kn-ic30{width:30px;height:30px;border-radius:8px;border:1px solid var(--ke);display:flex;align-items:center;justify-content:center;flex:none}
+#p27 .kn-tt{flex:1;min-width:0}
+#p27 .kn-tn{display:block;font-weight:600;line-height:20px;overflow-wrap:anywhere}
+#p27 .kn-g{display:block;font-size:12px;line-height:18px;color:var(--phu)}
+#p27 .kn-g.kn-xem{color:var(--xem);font-weight:600}
+#p27 .kn-v{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px;color:var(--phu);white-space:nowrap;text-align:right}
+#p27 .kn-v.kn-canh{color:var(--canh);font-weight:600}
+#p27 .kn-dem8{display:flex;align-items:center;gap:4px}
+#p27 .kn-mini{display:block;width:96px;height:6px;border-radius:3px;background:var(--xam);overflow:hidden}
+#p27 .kn-mini i{display:block;height:100%;border-radius:3px;background:var(--h-chinh)}
+#p27 .kn-mini.kn-vuot i{background:var(--canh)}
+#p27 .kn-chip{display:inline-flex;align-items:center;font-weight:600;font-size:12px;line-height:20px;padding:0 8px;border-radius:6px;border:1px solid var(--xem);color:var(--xem);background:var(--khoi);white-space:nowrap}
+#p27 .kn-trang{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap}
+#p27 .kn-cham{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+#p27 .kn-trang.kn-dung{color:var(--dat)}
+#p27 .kn-trang.kn-ngung{color:var(--phu)}
+#p27 .kn-than{flex:1;min-height:0;overflow-y:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:20px}
+#p27 .kn-than>*{flex:none}
+#p27 .kn-nh{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--phu);margin-bottom:6px}
+#p27 .kn-nh .kn-dem8{margin-left:auto;font-weight:400}
+#p27 .kn-phan p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+#p27 .kn-dl{display:grid;grid-template-columns:132px minmax(0,1fr);gap:6px 16px;margin:0}
+#p27 .kn-dl dt{font-size:13px;color:var(--phu)}
+#p27 .kn-dl dd{margin:0;overflow-wrap:anywhere}
+#p27 .kn-ban{border:1px solid var(--ke);border-radius:10px;overflow:hidden}
+#p27 .kn-h{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:48px}
+#p27 .kn-h+.kn-h{border-top:1px solid var(--ke)}
+#p27 .kn-h b{font-weight:600;min-width:52px}
+#p27 .kn-ng{color:var(--phu);font-size:13px;flex:1}
+#p27 .kn-lk{color:var(--xanh-chu);font-weight:600;white-space:nowrap;min-height:32px;padding:0 4px;border-radius:6px}
+#p27 .kn-chan{flex:none;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;min-height:51px;padding:5px 20px;border-top:1px solid var(--ke)}
+#app:not(.mb) #p27 .kn-chan{height:51px;padding:0 20px}
+#p27 .kn-loi{margin:8px 4px;border:1px solid var(--ke);border-radius:12px;padding:12px 14px;display:flex;align-items:flex-start;gap:10px}
+#p27 .kn-loi>svg{margin-top:1px}
+#p27 .kn-loi-nd{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#p27 .kn-loi-nd b{font-weight:600}
+#p27 .kn-ds-loi{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+#p27 .kn-dong-loi{display:flex;gap:8px}
+#p27 .kn-nhan-loi{color:var(--phu);white-space:nowrap;min-width:56px}
+#p27 .kn-ghi{font-size:12px;color:var(--phu)}
+#p27 .kn-x{width:24px;height:24px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:6px}
+#p27 .kn-bao{position:absolute;z-index:6;right:16px;bottom:67px;max-width:min(420px,calc(100% - 32px));display:flex;align-items:flex-start;gap:10px;padding:12px 14px;background:var(--khoi);border:1px solid var(--ke);border-radius:12px}
+#p27 .kn-bao>svg{margin-top:1px}
+@media (max-width:1199px){
+ #p27 .kn-hang{flex-wrap:wrap;row-gap:6px}
+ #p27 .kn-tt{flex-basis:calc(100% - 90px)}
+ #p27 .kn-v{flex-direction:row;align-items:center;margin-left:42px;flex:1;justify-content:flex-start}
+ #p27 .kn-dl{grid-template-columns:minmax(0,1fr);gap:0}
+ #p27 .kn-dl dd{margin-bottom:8px}
+}
+.mb #p27 .kn-kd{padding:0 12px}
+.mb #p27 .kn-lui{width:44px;height:44px;margin-left:-10px}
+.mb #p27 .kn-ds{padding:4px 4px 8px}
+.mb #p27 .kn-than{padding:14px 16px 20px}
+.mb #p27 .kn-chan{padding:10px 12px}
+.mb #p27 .kn-chan .btn{height:44px;flex:1 1 auto}
+.mb #p27 .kn-h{flex-wrap:wrap;row-gap:4px}
+.mb #p27 .kn-lk{min-height:44px}
+.mb #p27 .kn-x{width:44px;height:44px;margin:-12px -12px -12px 0}
+.mb #p27 .kn-bao{left:12px;right:12px;bottom:76px;max-width:none}
 </style><link rel="icon" href="/tainguyen/logo/favicon.ico"><link rel="apple-touch-icon" href="/tainguyen/logo/igm360_180.png"><link rel="stylesheet" href="/tainguyen/dangnhap3d.css"></head><body>
 <!-- 0.9.0 (QĐ375): lớp phông nền Mẫu 1, chép nguyên của DM; aria-hidden, không nhận bấm, không chữ -->
 <div class="pn pn1" aria-hidden="true"><i class="pn-dom a"></i><i class="pn-dom b"></i><i class="pn-dom c"></i>
@@ -1378,7 +1458,22 @@ body.dien-thoai #app.mb{overflow:visible}
 >
   <path d="m12 14 4-4" />
   <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-</svg><span>Giám sát AI</span><span class="bao do" data-s="k:binhthuong matketnoi saphethan"></span></button><button class="muc" data-trang="14" title="Công cụ"><svg
+</svg><span>Giám sát AI</span><span class="bao do" data-s="k:binhthuong matketnoi saphethan"></span></button><button class="muc" data-trang="27" title="Kỹ năng, quy tắc"><svg
+  style="flex:none;vertical-align:middle;color:var(--phu)" class="lucide lucide-graduation-cap"
+  xmlns="http://www.w3.org/2000/svg"
+  width="18"
+  height="18"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+  <path d="M22 10v6" />
+  <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+</svg><span>Kỹ năng, quy tắc</span></button><button class="muc" data-trang="14" title="Công cụ"><svg
   style="flex:none;vertical-align:middle;color:var(--phu)" class="lucide lucide-wrench"
   xmlns="http://www.w3.org/2000/svg"
   width="18"
@@ -1639,7 +1734,22 @@ body.dien-thoai #app.mb{overflow:visible}
 >
   <path d="m12 14 4-4" />
   <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-</svg></div><div class="f1"><div class="t20 b7">Giám sát AI</div><div class="phu t13">Xem AI đang dùng bao nhiêu, chạy nhanh hay chậm, làm đúng hay sai · chỉ để xem</div></div></div><div class="the cho-dung"><div class="phu">Màn này có từ ngày 13&nbsp;của giai đoạn 1.</div></div></div><div class="trang" id="p15" hidden><div class="dau-trang"><div class="ico-tron"><svg
+</svg></div><div class="f1"><div class="t20 b7">Giám sát AI</div><div class="phu t13">Xem AI đang dùng bao nhiêu, chạy nhanh hay chậm, làm đúng hay sai · chỉ để xem</div></div></div><div class="the cho-dung"><div class="phu">Màn này có từ ngày 13&nbsp;của giai đoạn 1.</div></div></div><div class="trang" id="p27" hidden><div class="dau-trang"><div class="ico-tron"><svg
+  style="flex:none;vertical-align:middle;color:var(--xanh-chu)" class="lucide lucide-graduation-cap"
+  xmlns="http://www.w3.org/2000/svg"
+  width="22"
+  height="22"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+  <path d="M22 10v6" />
+  <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+</svg></div><div class="f1"><div class="t20 b7">Kỹ năng, quy tắc</div><div class="phu t13">Cách làm viết sẵn và quy tắc chung cho AI</div></div></div><section class="the kn-khoi" id="kn-khoi" aria-label="Kỹ năng, quy tắc"></section><input type="file" id="kn-tep" accept=".md,text/markdown,text/plain" hidden></div><div class="trang" id="p15" hidden><div class="dau-trang"><div class="ico-tron"><svg
   style="flex:none;vertical-align:middle;color:var(--xanh-chu)" class="lucide lucide-blocks"
   xmlns="http://www.w3.org/2000/svg"
   width="22"
@@ -2556,7 +2666,22 @@ body.dien-thoai #app.mb{overflow:visible}
 >
   <path d="m12 14 4-4" />
   <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-</svg><span>Giám sát AI</span><span class="bao do">01</span></button><button class="o-mb" data-trang="14"><svg
+</svg><span>Giám sát AI</span><span class="bao do">01</span></button><button class="o-mb" data-trang="27"><svg
+  style="flex:none;vertical-align:middle;color:var(--xanh-chu)" class="lucide lucide-graduation-cap"
+  xmlns="http://www.w3.org/2000/svg"
+  width="22"
+  height="22"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+  <path d="M22 10v6" />
+  <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+</svg><span>Kỹ năng, quy tắc</span></button><button class="o-mb" data-trang="14"><svg
   style="flex:none;vertical-align:middle;color:var(--xanh-chu)" class="lucide lucide-wrench"
   xmlns="http://www.w3.org/2000/svg"
   width="22"
