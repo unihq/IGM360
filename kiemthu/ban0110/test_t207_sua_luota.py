@@ -15,7 +15,9 @@ from pathlib import Path
 
 from kiemthu.ban0110.khung_p7 import CO_GIT
 from kiemthu.ban0110.khung_p12 import CO_NODE, H, MONG_SUA, NenP12, bo_kieu, chay_kn, tep_kynang
+from kiemthu.ban0110.test_pd35_congcu_la import CAU, NenPD35, dong_cong_cu
 from kiemthu.ban0110.test_pd37_phuluc import tep_pl
+from maychu.hethong.mohinh import congai
 from maychu.hethong.mohinh import kynang, quytac
 
 GOC = Path(__file__).resolve().parents[2]
@@ -131,6 +133,24 @@ class KiemE_MaTrung(unittest.TestCase):
                 self.assertNotIn(c, self.MC["kynang"])
                 self.assertNotIn(c, self.MC["phuluc"])
                 self.assertIsNone(quytac.trung_chuan(kieu, de, self.MC))
+
+
+
+class KiemF_ChanCongCuThoatNhanh(NenPD35):
+    """Lỗi đã gặp khi chạy lại T2-01 trên e75ef86 (P19d 01 / 02 lần CHƯA ĐẠT): CLI tự từ chối Bash rồi thoát TRONG 0,2 giây
+    (chu kỳ luồng canh của `_chay_dan`) → `_chay_dan` trả về bình thường, máy chủ không dừng lượt, 0 F04, 0 chuông. Lượt có
+    người nghe đã thấy `tool_use` công cụ lạ (nghe.chan) thì PHẢI đi đường chặn PD35 dù tiến trình đã thoát."""
+
+    def test_f_tool_use_la_roi_thoat_ngay_van_chan(self):
+        for lan in range(5):   # thoát ngay (ngu=0): trước sửa đỏ gần như mọi lần
+            with self.subTest(lan=lan):
+                truoc = len(self.f04_chan())
+                kq, nghe, _ = self.goi_nghe([dong_cong_cu("Bash")], ngu=0, hoithoai_id="HT01")
+                self.assertIsInstance(kq, congai.ChanCongCu)
+                self.assertEqual(str(kq), CAU.format(ten="Bash"))
+                self.assertEqual(nghe.chan, "Bash")
+                self.assertEqual(len(self.f04_chan()), truoc + 1)
+        self.assertEqual(len(self.chuong()), 1)                                   # 01 dòng chuông / công cụ (dòng cũ đóng)
 
 
 if __name__ == "__main__":

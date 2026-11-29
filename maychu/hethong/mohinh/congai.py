@@ -1440,6 +1440,8 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
             if n.chan is not None:   # PD35: máy chủ dừng vì công cụ lạ (không phải người bấm Dừng)
                 raise ChanCongCu(n.chan) from None
             raise
+        if n.chan is not None:   # T2-07 (f): CLI thoát trong chu kỳ canh 0,2 giây của `_chay_dan` sau khi đã có tool_use công cụ lạ
+            raise ChanCongCu(n.chan)   # – vẫn chặn như PD35 (lỗi P19d chập chờn khi chạy lại T2-01 trên e75ef86)
     else:
         r = _chay(lenh, dangnhap_goi._env("claude", taikhoan), vao=cau)
         la = _congcu_la_trong(r.stdout)   # PD35: lượt không người nghe – đọc sau khi xong, không lấy chữ trả lời
