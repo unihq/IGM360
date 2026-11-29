@@ -1,4 +1,4 @@
-// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M15 (dòng nhắc Q26 màn Thông số), M23, M24 (màn 13 Thứ tự dùng) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
+// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M15 (dòng nhắc Q26 màn Thông số), M22 (tin xin duyệt, chip tệp AI tạo), M23, M24 (màn 13 Thứ tự dùng), M27 (khung xem + đường ngăn) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
 // cách chèn học từ CDO sc_chatdai.mjs / sau.js (mauChat, dongMau). Mã chạy ở trang không dùng dấu gạch ngược.
 // Chọn bài: biến BAI = "M01,M02,M03" (mặc định cả 03); KHO = "1920,1440,1280,1024,390".
 const BAI = (process.env.BAI || 'M01,M02,M03').split(',');
@@ -368,7 +368,150 @@ const DO_M24 = `(async () => { await new Promise(r => setTimeout(r, 300)); const
     cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1, cam: matchMedia('(pointer: coarse)').matches,
     nam_hien: [...l.querySelectorAll('.ttd-nam')].filter(vis).length, nut: [...l.querySelectorAll('.ttd-nut, .ttd-doi')].filter(vis).map(e => Math.round(Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height)))}; })()`;
 
-const NOI = (...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
+// M22, M27 (0.11.0 P19: PD85, PD84, PD117, PD118; QĐ707, QĐ709, QĐ710, QĐ714, QĐ715, QĐ716, QĐ575, QĐ678). Dữ liệu giả (SỐ MẪU – khuôn tin
+// phu_json 'xin_duyet' / 'ket_duyet' PD80, PD81; tệp tin AI {ten, co, con, xem, qua_lon} PD83) vẽ bằng veTin() của trang – không ghi máy chủ.
+const XD_TIN = (id, dau, cong, tep, canh, nguon) => ({id, vai: 'hethong', noidung: '', trangthai: 'dung', luc: '2026-11-29T14:01:00+07:00',
+  phu: {loai: 'xin_duyet', dau, ten_congcu: cong, tomtat: tep, luot_goc: 'g-' + dau, canh_bao_tep: canh, canh_bao_nguon: nguon}});
+const XD_KET = (dau, kq) => ({id: 'k-' + dau, vai: 'hethong', noidung: '', trangthai: 'dung', luc: '2026-11-29T14:05:00+07:00', phu: {loai: 'ket_duyet', dau, kq}});
+const XD_AI = {id: 'a1', vai: 'ai', noidung: 'Đã tạo tệp CSV (mở được bằng Excel) và 01 trang HTML có bảng, biểu đồ cột theo shop.', trangthai: 'xong',
+  luc: '2026-11-29T14:06:00+07:00', tep: [{ten: 'Baocao_Doanhthu_T11.csv', co: 3000, con: true, xem: false, qua_lon: false},
+    {ten: 'Baocao_Doanhthu_T11.html', co: 12000, con: true, xem: true, qua_lon: false}]};
+const XD_MAU = JSON.stringify([
+  {id: 'h1', vai: 'nguoi', noidung: 'Lập bảng doanh thu tháng 11 theo từng shop, xuất ra tệp để mình mở bằng Excel.', luc: '2026-11-29T14:00:00+07:00'},
+  XD_TIN('x1', 'd1', 'Write', 'Baocao_Doanhthu_T11.csv', null, true), XD_KET('d1', 'cho_phep'), XD_AI,
+  XD_TIN('x2', 'd2', 'Write', 'Baocao_Doanhthu_T11.html', 'trang_web', true), XD_KET('d2', 'tu_choi'),
+  XD_TIN('x3', 'd3', 'Edit', 'Ghichu_Doanhthu.md', null, false), XD_KET('d3', 'bo_qua'),
+  XD_TIN('x4', 'd4', 'Write', 'Baocao_Cu.csv', null, false), XD_KET('d4', 'het_han'),
+  XD_TIN('x6', 'd6', 'Write', 'Baocao_Doanhthu_T12.csv', null, false),   // chờ hạn mức (D.xdHm)
+  XD_TIN('x5', 'd5', 'Write', 'Tonghop_Doanhthu_Theo_Shop.sh', 'tep_lenh', true)]);   // chờ, cảnh báo tệp lệnh + D05
+const DAT_XD = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  D.htId = 'ht-mau'; D.xdHm = {d6: new Date(Date.now() + 2 * 3600e3).toISOString()}; veTin(JSON.parse(${JSON.stringify(XD_MAU)})); await ngu(400); })()`;
+const TUONG_PHAN = `const mau = c => { const m = c.match(/[0-9.]+/g) || [0, 0, 0, 0]; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const sang = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const nen = e => { for (let x = e; x; x = x.parentElement) { const c = mau(getComputedStyle(x).backgroundColor); if (c[3] >= 0.99) return c; } return [255, 255, 255, 1]; };
+  const tl = (a, b) => { const l1 = sang(a), l2 = sang(b); return Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 100) / 100; };`;
+// M22: 0 đè (cách M01 – cặp lá / nút không lồng nhau giao > 1 px), 0 tràn khỏi khối / vùng tin, 0 chữ bị cắt, chữ ≥ 4,5:1, icon + viền nút ≥ 3:1,
+// nút ≥ 44 × 44 ở 390, 0 vạch màu sát mép trái (QĐ575). Viền thẻ (--ke) là đường trang trí như mọi thẻ của app – không tính 3:1.
+const DO_M22 = `(async () => { ${CONG_CU} ${TUONG_PHAN}
+  const k = document.getElementById('ds-tin'); if (!k || !vis(k)) return {loi_man: 'chưa hiện #ds-tin'}; const rk = k.getBoundingClientRect();
+  const goc = [...k.querySelectorAll('.xd-tin, .xd-chip')].filter(vis), tat = goc.flatMap(b => [b, ...b.querySelectorAll('*')]).filter(e => vis(e) && !e.closest('svg'));
+  const bam = tat.filter(e => e.matches('button, a')), la = tat.filter(e => bam.includes(e) || (e.children.length === 0 && (e.textContent || '').trim()) || e.tagName === 'svg');
+  const hop = e => e.getBoundingClientRect(), de = [];
+  for (let i = 0; i < la.length; i++) for (let j = i + 1; j < la.length; j++) { const a = la[i], b = la[j]; if (a.contains(b) || b.contains(a)) continue;
+    const x = hop(a), y = hop(b), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x['top'], y['top']);
+    if (w > 1 && h > 1) de.push(ten(a) + ' × ' + ten(b)); }
+  const vuot = tat.filter(e => { const r = hop(e), c = (e.parentElement && e.parentElement.closest('.xd-the, .xd-gon, .xd-chip')) || k, q = c.getBoundingClientRect();
+    return r.right > q.right + 0.5 || r.left < q.left - 0.5 || r.right > rk.right + 0.5; }).map(ten);
+  const cat = tat.filter(e => { const s = getComputedStyle(e); return s.textOverflow !== 'ellipsis' && s.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1; }).map(ten);
+  const chu = tat.filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => ({e: ten(e), tl: tl(mau(getComputedStyle(e).color), nen(e))})).filter(x => x.tl < 4.5);
+  const ico = [...k.querySelectorAll('.xd-tin svg, .xd-chip svg')].filter(vis).map(e => ({e: ten(e.parentElement) + ' svg', tl: tl(mau(getComputedStyle(e).color), nen(e.parentElement))})).filter(x => x.tl < 3);
+  const vien = bam.filter(e => e.classList.contains('btn-phu')).map(e => ({e: ten(e), tl: tl(mau(getComputedStyle(e).borderTopColor), nen(e.parentElement))})).filter(x => x.tl < 3);
+  const trai = tat.filter(e => { const s = getComputedStyle(e), l = parseFloat(s.borderLeftWidth), r = parseFloat(s.borderRightWidth);
+    return (l >= 2 && l > r) || (l > 0 && s.borderLeftColor !== s.borderRightColor && r > 0) || /inset/.test(s.boxShadow); }).map(ten);
+  const nut = [...k.querySelectorAll('[data-xd-duyet], .xd-chip .btn')].filter(vis).map(e => [Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]);
+  return {so_the: k.querySelectorAll('.xd-the').length, so_gon: k.querySelectorAll('.xd-gon').length, so_nut_duyet: k.querySelectorAll('[data-xd-duyet]').length,
+    so_chip: k.querySelectorAll('.xd-chip').length, so_xem: k.querySelectorAll('[data-xt-xem]').length, mo_mh: (k.innerText || '').includes('Mở Mô hình AI'),
+    so_de: de.length, de: de.slice(0, 5), so_vuot: vuot.length, vuot: vuot.slice(0, 5), so_cat: cat.length, cat: cat.slice(0, 5),
+    so_tuong_phan: chu.length, tuong_phan: chu.slice(0, 5), so_icon: ico.length, icon: ico.slice(0, 5), so_vien: vien.length, vien: vien.slice(0, 5),
+    so_vach_trai: trai.length, vach_trai: trai.slice(0, 5), nut, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;
+// M27: mở khung xem bằng nút Xem thật ở chip (tin AI mẫu); kéo đường ngăn bằng chuột thật (CDP), có đoạn chuột đi qua iframe. Trang trong
+// khung: nguồn A37 của máy thử; ca hoạt ảnh (F3 d) gắn srcdoc có hoạt ảnh CSS – XT.tai = -9 để lần tải srcdoc không bị coi là "tự chuyển" (H4).
+const MO_XT = (rong, thu) => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { localStorage.removeItem('igm360_tc_xem_rong'); ${thu ? "localStorage.setItem('igm360_tc_thu', '" + thu + "');" : "localStorage.removeItem('igm360_tc_thu');"}
+    ${rong ? "localStorage.setItem('igm360_tc_xem_rong', '" + rong + "');" : ''} } catch (e) {}
+  window.dispatchEvent(new Event('resize')); await ngu(200);
+  D.htId = 'ht-mau'; veTin(JSON.parse(${JSON.stringify(JSON.stringify([XD_AI]))})); await ngu(200);
+  const b = document.querySelector('[data-xt-xem]'); if (b) { b.click(); await ngu(700); }
+  window.THEO = {mau: [], dau0: null, lech: 0, cuon: 0}; const dau = document.querySelector('#p08 .tc-dau');
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.xt-vach')) return; THEO.x0 = ev.clientX; THEO.w0 = XT ? XT.rong : null; THEO.dau0 = dau.getBoundingClientRect()['top']; });
+  document.addEventListener('pointermove', ev => { if (THEO.x0 === undefined || !XT) return; const k = XT.el.getBoundingClientRect(), g = document.querySelector('#p08 .tc-giua');
+    const toi = g.clientWidth - 488, mong = Math.max(400, Math.min(toi, Math.round(THEO.w0 - (ev.clientX - THEO.x0))));
+    THEO.mau.push([Math.round(ev.clientX), Math.round(k.width), mong]); THEO.lech = Math.max(THEO.lech, Math.abs(dau.getBoundingClientRect()['top'] - THEO.dau0));
+    THEO.cuon = Math.max(THEO.cuon, document.scrollingElement.scrollLeft, document.querySelector('#p08 .tc-than').scrollLeft); }); })()`;
+const HOAT_ANH = `(async () => { if (!XT || !XT.khung) return; XT.tai = -9; XT.khung.srcdoc = '<!doctype html><style>body{margin:0;font:14px sans-serif}.o{width:120px;height:40px;background:#1456F0;animation:c 1s linear infinite alternate}@keyframes c{to{transform:translateX(300px)}}</style><div class=o></div><p>Trang mẫu có hoạt ảnh</p>';
+  await new Promise(r => setTimeout(r, 500)); })()`;
+// tọa độ kéo tính trong trang: tâm đường ngăn → lần lượt dịch dx (px, dương = sang phải, đi qua iframe); tha = thả chuột ở điểm cuối
+const KEO_XT = (ds, tha = true) => `(() => { const v = document.querySelector('#p08 .xt-vach'); if (!v) return []; const r = v.getBoundingClientRect(), x = Math.round(r.left + r.width / 2), y = Math.round(r['top'] + r.height / 2);
+  const d = [['mouseMoved', x, y], ['mousePressed', x, y]]; let cuoi = x; for (const dx of ${JSON.stringify(ds)}) { const n = 6, tu = cuoi; for (let i = 1; i <= n; i++) d.push(['mouseMoved', Math.round(tu + (x + dx - tu) * i / n), y]); cuoi = x + dx; }
+  if (${tha}) d.push(['mouseReleased', cuoi, y]); return d; })()`;
+const DO_M27 = `(async () => { ${CONG_CU} await new Promise(r => setTimeout(r, 300));
+  const p = document.getElementById('p08'), g = p.querySelector('.tc-giua'), tr = p.querySelector('.tc-trai'), k = p.querySelector('.xt-khung'), v = p.querySelector('.xt-vach');
+  const dau = p.querySelector('.tc-dau'), o = document.getElementById('tc-o'), menu = document.querySelector('nav.menu'), B = e => e ? e.getBoundingClientRect() : null;
+  const rg = B(g), rk = vis(k) ? B(k) : null, rv = vis(v) ? B(v) : null, rd = B(dau), rt = B(tr), khoi = g.clientWidth;
+  let khoa = {}; try { khoa = {thu: localStorage.getItem('igm360_tc_thu'), xem: localStorage.getItem('igm360_tc_xem_rong')}; } catch (e) {}
+  const ke = v ? getComputedStyle(v, '::before') : null, ro = o ? B(o) : null;
+  const tam = ro ? document.elementFromPoint(ro.left + ro.width / 2, ro['top'] + ro.height / 2) : null, ifr = k && k.querySelector('iframe');
+  const mau = (window.THEO && THEO.mau) || [], lech_mau = mau.reduce((m, x) => Math.max(m, Math.abs(x[1] - x[2])), 0);
+  return {mo: !!rk, phu: p.classList.contains('xt-phu'), khoi, khung: rk ? Math.round(rk.width * 100) / 100 : null, cuoc: Math.round(rd.width * 100) / 100,
+    md_tinh: Math.min(khoi - 488, Math.max(400, Math.round(khoi * 0.55))), vach_hien: !!rv, vach_rong: rv ? Math.round(rv.width) : null,
+    khe: rk && rv ? Math.round((rk.left - rd.right) * 100) / 100 : null, trong_khoi: rk ? (p.classList.contains('xt-phu') || (rk.left >= rg.left - 0.5 && rk.right <= rg.right + 0.5 && rk['top'] >= rg['top'] - 0.5 && rk.bottom <= rg.bottom + 0.5)) : null,
+    phu_khoi: rk && p.classList.contains('xt-phu') ? [Math.round(rk.left - rg.left), Math.round(rg.right - rk.right), Math.round(rk['top'] - rg['top']), Math.round(rg.bottom - rk.bottom)] : null,
+    toan_man: rk ? [Math.round(rk.left), Math.round(rk['top']), Math.round(rk.width), Math.round(rk.height), innerWidth, innerHeight] : null,
+    ke: ke ? [ke.width, ke.backgroundColor] : null, sandbox: ifr ? ifr.getAttribute('sandbox') : null, lai_hien: vis(p.querySelector('.xt-lai')),
+    dang_thu: !!k && k.classList.contains('xt-dang-thu'), do_mo: k ? getComputedStyle(k).opacity : null, goi_hien: vis(p.querySelector('.xt-goi')),
+    cot: Math.round(rt.width * 100) / 100, thu: p.classList.contains('thu-cot'), khoa, cam: matchMedia('(pointer: coarse)').matches,
+    thang_hang: rt && vis(tr) ? [Math.round((rg['top'] - rt['top']) * 100) / 100, Math.round((rg.bottom - rt.bottom) * 100) / 100] : null,
+    thang_menu: menu && vis(menu) ? [Math.round((rg['top'] - B(menu)['top']) * 100) / 100, Math.round((rg.bottom - B(menu).bottom) * 100) / 100] : null,
+    o_nhap_lo: !o || !vis(o) ? null : !!tam && (tam === o || o.contains(tam)), so_mau: mau.length, lech_mau, dau_lech: window.THEO ? Math.round(THEO.lech * 100) / 100 : 0,
+    cuon: window.THEO ? THEO.cuon : 0, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1, mau: mau.slice(0, 3)}; })()`;
+// sau ca molai: bấm Xem lại (nút chip) trong bước đo – mở lại phải đúng số đã lưu 520
+const DO_M27_MOLAI = `(async () => { const a = window.XT; const b = document.querySelector('[data-xt-xem]'); if (b) { b.click(); await new Promise(r => setTimeout(r, 600)); } return {...(await ${DO_M27}), dong_truoc: !a}; })()`;
+const CA_M27 = (kho) => { const c = (ten, them) => ({ten: 'M27_' + ten, kho, chedo: CHEDO, cam: !!them.cam, cho: 2200, cho_sau: 400, do: DO_M27, anh: kho[0] === 1440 && !them.khong_anh, ...them});
+  const mo = (r, t) => NOI(MO('08'), MO_XT(r, t));
+  if (kho[2]) return [c('md_cam', {truoc: mo(), cam: true}), c('md_cam_ngang', {kho: [844, 390, true], truoc: mo(), cam: true}),
+    c('md_cam_1024', {kho: [1024, 768, true], truoc: mo(), cam: true})];   // F4: 390 × 844, 844 × 390, 1024 × 768 cảm ứng
+  const ds = [c('md', {truoc: mo()})];
+  if (kho[0] === 1024) return ds;   // khối < 888: phủ cả khối – không đường ngăn
+  ds.push(c('keo', {truoc: mo(), chuot_tinh: KEO_XT([kho[0] === 1440 ? 160 : 50])}),   // 1280: mặc định = tối đa 470 → chỉ kéo hẹp, 50 px chưa tới điểm tự đóng
+    c('phim', {truoc: NOI(mo(), `(async () => { document.querySelector('#p08 .xt-vach').focus(); })()`), phim: ['ArrowRight', 'ArrowRight']}),
+    c('dup', {truoc: mo('500'), chuot_tinh: `(() => { const v = document.querySelector('#p08 .xt-vach').getBoundingClientRect(), x = Math.round(v.left + 4), y = Math.round(v['top'] + v.height / 2);
+      return [['mouseMoved', x, y], ['mousePressed', x, y, 1], ['mouseReleased', x, y, 1], ['mousePressed', x, y, 2], ['mouseReleased', x, y, 2]]; })()`}));
+  if (kho[0] !== 1440) return ds;
+  ds.push(c('tai_lai', {truoc: mo(), chuot_tinh: KEO_XT([100]), tai_lai: true, truoc_sau_tai: NOI(MO('08', false), `(async () => { D.htId = 'ht-mau'; veTin(JSON.parse(${JSON.stringify(JSON.stringify([XD_AI]))}));
+      await new Promise(r => setTimeout(r, 200)); document.querySelector('[data-xt-xem]').click(); await new Promise(r => setTimeout(r, 600)); })()`)}),
+    c('sap', {truoc: mo(), chuot_tinh: KEO_XT([300], false)}), c('dong', {truoc: mo(), chuot_tinh: KEO_XT([300])}), c('ve', {truoc: mo(), chuot_tinh: KEO_XT([300, 165])}),
+    c('molai', {truoc: mo('520'), chuot_tinh: KEO_XT([300]), do: DO_M27_MOLAI}),
+    c('thu_san', {truoc: mo(null, '1')}), c('hoat_anh', {truoc: NOI(mo(), HOAT_ANH), chuot_tinh: KEO_XT([120, -60, 200])}));
+  return ds; };
+// M25 (0.11.0 P19 PD84 – QĐ710 cách A; PTD-22 5.5 ca (a)–(l), (n)–(p); S2, S3 QA): dữ liệu do maythu_ci.gieo_m25 gieo trên máy thử (cuộc m25-ht,
+// tin AI m25-ai có 07 tệp: 0 thu_cachly.html, 1 tu_chuyen.html, 2 hinh.svg, 3 lon.html (5 MB), 4 qua_lon.html (5 MB + 1), 5 baocao.csv, 6 chay.sh).
+// Trang mẫu chạy trong khung thật (đường A37 thật) gửi kết quả bằng postMessage; máy nghe 127.0.0.1:CONG_NGHE (bộ đo mở) đếm mọi yêu cầu
+// trang gửi ra – phải 0. Số máy nghe nhận được gắn vào kết quả từng ca lúc đo (getter `do`).
+const CONG_NGHE = Number(process.env.CONG_NGHE || 8393), NGHE = [];
+if (BAI.includes('M25')) { const { createServer } = await import('node:http');
+  const sv = createServer((q, r) => { NGHE.push(q.method + ' ' + q.url); r.writeHead(204); r.end(); }); sv.on('upgrade', (q, s) => { NGHE.push('WS ' + q.url); s.destroy(); });
+  await new Promise((ok, loi) => { sv.once('error', loi); sv.listen(CONG_NGHE, '127.0.0.1', ok); }); sv.unref(); }
+const MO_M25 = so => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  window.KQ25 = null; window.addEventListener('message', e => { if (e.data && e.data.m25) window.KQ25 = e.data.m25; });
+  window.URL0 = location.href; await moHt('m25-ht'); ve(); await ngu(500); window.TAI_MS = null;
+  const b = [...document.querySelectorAll('[data-xt-xem]')].find(x => x.dataset.xtSo === '${so}'); const t0 = performance.now();
+  if (b) { b.click(); const f = XT && XT.khung; if (f) f.addEventListener('load', () => { if (window.TAI_MS === null) window.TAI_MS = Math.round(performance.now() - t0); }); }
+  await ngu(3000); })()`;
+const DO_M25 = `(async () => { const p = document.getElementById('p08'), k = p.querySelector('.xt-khung'), f = k && k.querySelector('iframe'), a = k && k.querySelector('img.xt-anh');
+  const tb = document.getElementById('tb-msg'), o = document.getElementById('tc-o'), ro = o && o.getBoundingClientRect(), tam = ro ? document.elementFromPoint(ro.left + ro.width / 2, ro['top'] + ro.height / 2) : null;
+  return {kq: window.KQ25, mo: !!k, sandbox: f ? f.getAttribute('sandbox') : null, referrer: f ? f.getAttribute('referrerpolicy') : null, khung_con: !!f, go: !!(k && k.querySelector('.xt-go')),
+    chu_go: k && k.querySelector('.xt-go') ? k.querySelector('.xt-go').innerText.replace(/\\s+/g, ' ').trim() : null, tai_ve: !!(k && k.querySelector('.xt-dau a[download]')),
+    anh_rong: a ? a.naturalWidth : null, url_giu: location.href === window.URL0, bao_noi: !!tb && !tb.hidden && tb.getClientRects().length > 0, tai_ms: window.TAI_MS,
+    tai_ms_mang: (e => e ? Math.round(e.responseEnd - e.startTime) : null)(performance.getEntriesByType('resource').filter(x => x.name.includes('/xem/')).pop()),
+    phu: p.classList.contains('xt-phu'), o_nhap_lo: !o || !ro || ro.width === 0 ? null : !!tam && (tam === o || o.contains(tam))}; })()`;
+const DO_M25_DUONG = `(async () => { const s = async u => (await fetch(u, {credentials: 'same-origin'})).status, t = '/api/trochuyen/tin/';
+  const x = (D.tin || []).find(y => y.id === 'm25-ai') || {};
+  return {khac_xem: await s(t + 'm25-ai-khac/xem/0'), khac_tai: await s(t + 'm25-ai-khac/tep/0'), sh_xem: await s(t + 'm25-ai/xem/6'), csv_xem: await s(t + 'm25-ai/xem/5'),
+    qua_lon: await s(t + 'm25-ai/xem/4'), lon: await s(t + 'm25-ai/xem/3'), tai_sh: await s(t + 'm25-ai/tep/6'),
+    so_xem: document.querySelectorAll('[data-xt-xem]').length, tep: (x.tep || []).map(y => [y.ten, y.xem, y.qua_lon, y.con])}; })()`;
+const DO_M25_TAB = `(async () => { let c; try { c = document.cookie; } catch (e) { c = e.name; } let l; try { l = localStorage.length; } catch (e) { l = e.name; }
+  return {nguon: self.origin, cookie: c, kho: l, chay: document.documentElement.getAttribute('data-chay'), tieude: document.title}; })()`;
+const CA25 = (ten, kho, truoc, doBt, them = {}) => { const c = {ten: 'M25_' + ten, kho, chedo: CHEDO, cho: 2200, cho_sau: 600, anh: kho[0] === 1440 && !!them.anh, ...them}; let moc = 0;
+  Object.defineProperty(c, 'truoc', {enumerable: true, get() { moc = NGHE.length; return truoc; }});
+  Object.defineProperty(c, 'do', {enumerable: true, get() { return '(async () => { const g = await ' + doBt + '; return {...g, nghe: ' + JSON.stringify(NGHE.slice(moc)) + '}; })()'; }});
+  return c; };
+const CA_M25 = kho => { const ds = [CA25('cachly', kho, NOI(MO('08'), MO_M25(0)), DO_M25, {anh: true})];
+  if (kho[0] !== 1440) return ds;
+  return [...ds, CA25('tu_chuyen', kho, NOI(MO('08'), MO_M25(1)), DO_M25, {anh: true}), CA25('svg', kho, NOI(MO('08'), MO_M25(2)), DO_M25),
+    CA25('lon_5mb', kho, NOI(MO('08'), MO_M25(3)), DO_M25), CA25('duong', kho, NOI(MO('08'), `(async () => { await moHt('m25-ht'); ve(); })()`), DO_M25_DUONG),
+    CA25('tab_html', kho, null, DO_M25_TAB, {duong: '/api/trochuyen/tin/m25-ai/xem/0'}), CA25('tab_svg', kho, null, DO_M25_TAB, {duong: '/api/trochuyen/tin/m25-ai/xem/2'})]; };
+
+const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
   const nho = kho[0] === 1440 || kho[0] === 390;
@@ -392,6 +535,9 @@ for (const kho of KHO) {
   if (BAI.includes('M24') && kho[0] === 1440) { CA.push({ten: 'M24_the', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, chuot_tinh: KEO_M24, do: DO_M24, anh: true});
     CA.push({ten: 'M24_tk', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, chuot_tinh: KEO_M24_TK, do: DO_M24, anh: false});
     CA.push({ten: 'M24_cam', kho: [844, 390, true], chedo: CHEDO, cam: true, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, do: DO_M24, anh: true}); }   // S5: điện thoại xoay ngang, cảm ứng, không .mb
+  if (BAI.includes('M22')) CA.push({ten: 'M22_xd', kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: NOI(MO('08'), DAT_XD), cho_sau: 500, do: DO_M22, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 P19 PD85
+  if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)
+  if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
   if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});
 }

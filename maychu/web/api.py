@@ -998,6 +998,91 @@ async def su_kien_luot(luot_id: str, request: Request, tu: int = 0, p: dict = De
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+# ---------------- 0.11.0 P19 – cổng duyệt AI ghi tệp (A35–A37; QĐ707, QĐ709 (3), QĐ710 cách A; PTD-22 4.7b, 5.3) ----------------
+# TAM P19-CHU – R13 cột A, chờ anh chốt (QĐ648): câu lỗi 409 A35 (tin đã xử lý / cuộc đang trả lời)
+CHU_DUYET_409 = "Yêu cầu này đã được xử lý hoặc cuộc đang trả lời. Tải lại cuộc để xem trạng thái mới."
+# TAM P19-CHU – R10 cột A, chờ anh chốt (QĐ648): tệp AI tạo đã bị dọn sau 03 ngày (T7)
+CHU_TEP_DA_DON = "Tệp đã được dọn sau 03 ngày"
+# TAM P19-CHU – R12 cột A, chờ anh chốt (QĐ648): trang web lớn hơn 5 MB chỉ tải về (`{n}` = số MB)
+CHU_TEP_QUA_LON = "Trang web · {n} MB · lớn hơn 5 MB, chỉ tải về"
+CHU_KHONG_CO = "Không có cuộc trò chuyện này"   # câu 404 đã có của F35 (dùng lại, không đặt chữ mới)
+# PTD-22 5.3 (nguyên văn) – trang .html / .htm trong khung cách ly; K3 (CDA) – .svg (không `allow-scripts`)
+CSP_XEM_TRANG = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                 "img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; "
+                 "frame-src 'none'; worker-src 'none'; base-uri 'none'; frame-ancestors 'self'")
+CSP_XEM_SVG = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+
+
+class DuyetTin(BaseModel):
+    cho_phep: bool
+
+
+@router.post("/trochuyen/tin/{tin_id}/duyet")
+def duyet_tin(tin_id: str, body: DuyetTin, p: dict = Depends(can_dang_nhap)):
+    """A35 (PD82): người của lượt (= chủ cuộc; GĐ 1 = Chủ) bấm Cho phép / Từ chối 01 tin xin duyệt. Chỉ đường này duyệt được
+    (POST cần đầu báo `x-igm360` – chữ trong chat không duyệt được). Trả {luot_id, hoithoai_id, kq, tin} – lượt chạy tiếp
+    nền, nghe `/trochuyen/luot/{luot_id}/sukien`; `kq` 'het_han' thì `luot_id` null. 0 khóa `ma_phien` / `session_id`."""
+    try:
+        return trochuyen.duyet(tin_id, p["nguoidung_id"], body.cho_phep)
+    except trochuyen.LoiDuyet as e:
+        if e.http == 404:
+            raise HTTPException(404, CHU_KHONG_CO) from None
+        if e.ma == "cho_hanmuc":   # R3: tin giữ "chờ", giao diện hiện R02 + giờ dùng lại
+            raise HTTPException(409, {"ma": "cho_hanmuc", "den": e.den}) from None
+        raise HTTPException(409, {"ma": e.ma, "chu": CHU_DUYET_409}) from None
+
+
+def _so_mb(co: int) -> str:
+    s = f"{co / (1024 * 1024):.1f}".rstrip("0").rstrip(".")
+    return s.replace(".", ",")
+
+
+def _tep_ai(tin_id: str, so: int, p: dict, xem: bool) -> dict:
+    try:
+        return trochuyen.tep_ai(tin_id, so, p["nguoidung_id"], xem=xem)
+    except trochuyen.LoiDuyet as e:
+        if e.ma == "da_don":
+            raise HTTPException(404, {"ma": "da_don", "chu": CHU_TEP_DA_DON}) from None
+        if e.ma == "qua_lon":
+            raise HTTPException(413, {"ma": "qua_lon", "chu": CHU_TEP_QUA_LON.replace("{n}", _so_mb(e.co or 0))}) from None
+        raise HTTPException(404, CHU_KHONG_CO) from None
+
+
+def ten_tai_ve(ten: str) -> str:
+    """T1: `attachment; filename*=UTF-8''<tên mã hóa>` – bỏ ký tự điều khiển, `"`, `\\`, xuống dòng (RFC 6266 / 5987)."""
+    from urllib.parse import quote
+    sach = "".join(c for c in str(ten or "") if c >= " " and c not in ('"', "\\", "\x7f")).strip() or "tep"
+    return "attachment; filename*=UTF-8''" + quote(sach, safe="")
+
+
+@router.get("/trochuyen/tin/{tin_id}/tep/{so}")
+def tai_tep_ai(tin_id: str, so: int, p: dict = Depends(can_dang_nhap)):
+    """A36 (PD83; QĐ709 (3), PTD-22 4.7b T1–T9): tải tệp số `so` AI tạo – luôn `application/octet-stream`, `attachment`,
+    `nosniff`, CSP `sandbox`, `no-store`. F04 `trochuyen` / `tai_ve` '<tên tệp qua `che`>@<mã cuộc>' (Đ3 CDA SOAT-P19-MAYCHU)."""
+    from fastapi.responses import FileResponse
+    from maychu.hethong.kekhoa.che import che
+    t = _tep_ai(tin_id, so, p, False)
+    ghi_f04(luot.LOAI, trochuyen.F04_DUYET["tai"], f"{che(t['ten'])}@{t['hoithoai_id']}", nguoi_id=p["nguoidung_id"])
+    return FileResponse(t["duong"], media_type="application/octet-stream", headers={
+        "Content-Disposition": ten_tai_ve(t["ten"]), "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox", "Cache-Control": "no-store"})
+
+
+@router.get("/trochuyen/tin/{tin_id}/xem/{so}")
+def xem_tep_ai(tin_id: str, so: int, p: dict = Depends(can_dang_nhap)):
+    """A37 (PD84; QĐ710 cách A): xem `.html` / `.htm` (khung cách ly) và `.svg` (thẻ `<img>`) ≤ 5 MB; tệp khác → 404 (chỉ
+    tải qua A36), > 5 MB → 413. Đầu phản hồi theo PTD-22 5.3 / K3; `khoidong.dau_bao_ve` không đè CSP, `X-Frame-Options` của
+    đường này. F04 `trochuyen` / `xem_tep` 01 dòng / lần mở."""
+    t = _tep_ai(tin_id, so, p, True)
+    than = t["duong"].read_bytes()
+    ghi_f04(luot.LOAI, trochuyen.F04_DUYET["xem"], f"{t['ten']}@{t['hoithoai_id']}", nguoi_id=p["nguoidung_id"])
+    dau = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
+    if t["loai"] == "anh":
+        return Response(than, media_type="image/svg+xml", headers={**dau, "Content-Security-Policy": CSP_XEM_SVG})
+    return Response(than, media_type="text/html; charset=utf-8", headers={
+        **dau, "Content-Security-Policy": CSP_XEM_TRANG, "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "no-referrer"})
+
+
 # ---------------- 0.11.0 P7 – màn 27 "Kỹ năng, quy tắc" (A10–A15; PD22: mọi đường kiểm `quyen.duoc_phep`) ----------------
 # QĐ641 (19) (chữ đã duyệt, dùng từ GĐ 2 khi có tài khoản không phải Chủ): câu từ chối thao tác `sua`
 CHU_KN_SUA = "Chỉ tài khoản Chủ tải tệp lên, đổi bản"

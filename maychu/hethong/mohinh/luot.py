@@ -104,8 +104,9 @@ def dang_trong_so(luot_id: str) -> bool:
 
 
 # ---------------- G02 ----------------
-def mo_g02(luot_id: str, hoithoai_id: str, tin_hoi_id: str, thumuc=None) -> str | None:
-    """Ghi 01 dòng G02 `dangchay`. Cuộc đang có lượt chạy (cùng `khoa_chongtrung`) thì không ghi, trả mã lượt đó."""
+def mo_g02(luot_id: str, hoithoai_id: str, tin_hoi_id: str, thumuc=None, them: dict | None = None) -> str | None:
+    """Ghi 01 dòng G02 `dangchay`. Cuộc đang có lượt chạy (cùng `khoa_chongtrung`) thì không ghi, trả mã lượt đó.
+    `them` (0.11.0 P19 PD81): khóa thêm vào `ketqua_json` (lượt chạy tiếp: `luot_goc`)."""
     bd = muigio.bay()
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
@@ -119,7 +120,7 @@ def mo_g02(luot_id: str, hoithoai_id: str, tin_hoi_id: str, thumuc=None) -> str 
                    " tao_luc, batdau_luc) VALUES (?, ?, 1, 'dangchay', ?, ?, ?, ?, ?, ?)",
                    (luot_id, LOAI, LOAI + ":" + hoithoai_id, BOOT_ID,
                     (bd + timedelta(seconds=GIAY_TOIDA_XEM)).isoformat(timespec="seconds"),
-                    json.dumps({"hoithoai_id": hoithoai_id, "tin_hoi_id": tin_hoi_id}),
+                    json.dumps({"hoithoai_id": hoithoai_id, "tin_hoi_id": tin_hoi_id, **(them or {})}),
                     bd.isoformat(timespec="seconds"), bd.isoformat(timespec="seconds")))
         cn.execute("COMMIT")
         return None

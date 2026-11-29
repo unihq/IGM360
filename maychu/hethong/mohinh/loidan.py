@@ -30,7 +30,15 @@ log = logging.getLogger("igm360.loidan")
 TAM_LUOT = "tam_luot"
 LOIDAN = "_loidan"
 CHO = "_cho"   # PD17: tệp tải lên chờ gắn vào lượt
+DUYET = "_duyet"   # 0.11.0 P19 PD77: thư mục dấu duyệt ghi tệp `tam_luot/_duyet/<mã lượt gốc>/` (700, tệp 600)
 GIU_GIAY = 3 * 86400   # QĐ458: giữ tệp tạm 03 ngày
+# 0.11.0 P19 PD86, PD84 (H2) – lớp (4) lời dặn riêng của Trò chuyện AI khi lượt được ghi / sửa tệp (PD99). Chữ gửi AI, phần cố
+# định giữ từng byte (QĐ617).
+# TAM P19-CHU – R07 cột A, chờ anh chốt (QĐ648)
+CHU_DAN_DUYET = ("Ghi tệp, sửa tệp cần người dùng duyệt từng lần: mỗi lượt chỉ gọi 01 lần, chờ duyệt rồi mới gọi tiếp; chỉ"
+                 " ghi trong thư mục của lượt.")
+# TAM P19-CHU – R08 cột A, chờ anh chốt (QĐ648)
+CHU_DAN_HTML = "Trang HTML phải tự chứa mã, kiểu và ảnh (ảnh dạng data:); không tải gì từ mạng."
 _MA_LUOT = re.compile(r"[0-9A-Za-z_-]{1,64}")
 # Lớp (2) – chữ gửi AI (không hiện trên màn; không đại từ làm nhãn – G04).
 CHU_HOSO = {
@@ -104,6 +112,13 @@ def nap_rieng(loai_viec: str | None, thumuc: Path | None = None) -> str:
     return ""
 
 
+def them_dan_duyet(codinh: str | None) -> str:
+    """P19 PD86, PD84 H2 (CDA SOAT-P19-MAYCHU Đ1): lượt Claude được ghi / sửa tệp → nối R07 + R08 vào CUỐI phần cố định (chỗ
+    lớp (4), cách 01 dòng trống). Chỉ `congai._goi_claude_ld` gọi, theo ĐÚNG quyết định `ghi_tep` dùng cho cờ – lượt Codex,
+    lượt không thư mục lượt không nhận. Phần cố định giữ từng byte theo từng trạng thái (QĐ617)."""
+    return "\n\n".join(x for x in (codinh or "", CHU_DAN_DUYET + "\n" + CHU_DAN_HTML) if x)
+
+
 def dong_ngay_gio(thumuc: Path | None = None) -> str:
     """Lớp (5): ngày giờ theo múi đã chọn (QĐ636), đi riêng ở đầu tin."""
     try:
@@ -161,6 +176,82 @@ def thumuc_luot(ma_luot: str, thumuc: Path | None = None) -> Path:
 def thumuc_cho(ma_nguoi: str, thumuc: Path | None = None) -> Path:
     """PD17 (góp ý CDA SOAT-PD-0110): tệp tải lên chờ gắn vào lượt `<dữ liệu>/tam_luot/_cho/<mã A18>/<băm>`."""
     return thumuc_tam(thumuc) / CHO / _kiem_ma(ma_nguoi)
+
+
+def thumuc_duyet(ma_luot: str, thumuc: Path | None = None) -> Path:
+    """P19 PD77: thư mục dấu duyệt ghi tệp của 01 lượt gốc `<dữ liệu>/tam_luot/_duyet/<mã lượt gốc>/` – NGOÀI thư mục lượt
+    (luật `deny` cố định `Read(//…/tam_luot/_duyet/**)` – AI không đọc, không ghi được)."""
+    return thumuc_tam(thumuc) / DUYET / _kiem_ma(ma_luot)
+
+
+def _ghi_600(p: Path, chu: str) -> Path:
+    tao_thumuc(p.parent)
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+        f.write(chu)
+    try:
+        os.chmod(p, 0o600)
+    except OSError:
+        pass
+    return p
+
+
+def doc_dang_cho(thumuc_dau: Path) -> str | None:
+    """`tool_use_id` của lần gọi đang chờ duyệt (móc ghi `.dang_cho` tạo-độc-quyền – PD78)."""
+    from maychu.hethong.mohinh import moc_duyet
+    try:
+        tid = (thumuc_dau / moc_duyet.DANG_CHO).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return tid if moc_duyet.MA_LAN.fullmatch(tid) else None
+
+
+def xoa_dang_cho(thumuc_dau: Path) -> None:
+    """PTD-22 4.4 (3): máy chủ xóa tệp đánh dấu khi tin xin duyệt kết thúc (từ chối / hết hạn / gửi tin mới)."""
+    from maychu.hethong.mohinh import moc_duyet
+    try:
+        (thumuc_dau / moc_duyet.DANG_CHO).unlink()
+    except OSError:
+        pass
+
+
+def ghi_dau(thumuc_dau: Path, tool_use_id: str, dau: str) -> Path:
+    """R11 (PD81 Cho phép): tệp dấu `<tool_use_id>` = băm, quyền 600; móc `allow` đúng 01 lần rồi xóa."""
+    from maychu.hethong.mohinh import moc_duyet
+    if not moc_duyet.MA_LAN.fullmatch(tool_use_id or ""):
+        raise ValueError("mã lần gọi không hợp lệ")
+    return _ghi_600(thumuc_dau / tool_use_id, dau)
+
+
+def ghi_tuchoi(thumuc_dau: Path, tool_use_id: str, loi: str) -> Path:
+    """PD81 Từ chối: `<tool_use_id>.tuchoi` = lời từ chối gửi AI (PD78 nhánh 3)."""
+    from maychu.hethong.mohinh import moc_duyet
+    if not moc_duyet.MA_LAN.fullmatch(tool_use_id or ""):
+        raise ValueError("mã lần gọi không hợp lệ")
+    return _ghi_600(thumuc_dau / (tool_use_id + moc_duyet.DUOI_TUCHOI), loi)
+
+
+DA_CHO = "da_cho.jsonl"   # tệp AI đã được cho phép ghi / sửa trong chuỗi lượt (PD83: `tep_json` tin AI của lượt chạy tiếp)
+
+
+def ghi_da_cho(thumuc_dau: Path, ten_tuongdoi: str) -> None:
+    tao_thumuc(thumuc_dau)
+    p = thumuc_dau / DA_CHO
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8", newline="") as f:
+        f.write(ten_tuongdoi.replace("\n", " ") + "\n")
+
+
+def doc_da_cho(thumuc_dau: Path) -> list[str]:
+    try:
+        ds = (thumuc_dau / DA_CHO).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    ra = []
+    for x in ds:
+        if x and x not in ra:
+            ra.append(x)
+    return ra
 
 
 def tao_thumuc(p: Path) -> Path:
@@ -254,11 +345,13 @@ def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
     sau dọn tiếp (G03). Lịch gọi mỗi giờ qua `asyncio.to_thread` (giamsat/lich.py). Trả số mục đã xóa hết."""
     goc = thumuc_tam(thumuc)
     moc = (bay if bay is not None else time.time()) - GIU_GIAY
-    so = _don_tep(goc / LOIDAN, moc) + _don_tep(goc / CHO, moc)
-    try:
-        nguoi = list((goc / CHO).iterdir())
-    except OSError:
-        nguoi = []
+    so = _don_tep(goc / LOIDAN, moc) + _don_tep(goc / CHO, moc) + _don_tep(goc / DUYET, moc)
+    nguoi = []
+    for con in (CHO, DUYET):   # P19 PD77: `_duyet/<lượt gốc>/` dọn như `_cho/<người>/`
+        try:
+            nguoi += list((goc / con).iterdir())
+        except OSError:
+            pass
     for d in nguoi:
         try:
             if not d.is_dir() or d.is_symlink():
@@ -282,7 +375,7 @@ def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
     except OSError:
         return so
     for p in ds:
-        if p.name in (LOIDAN, CHO):
+        if p.name in (LOIDAN, CHO, DUYET):
             continue
         try:
             st = p.lstat()

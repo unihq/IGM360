@@ -6,6 +6,7 @@ tệp ca ca_giaodien.mjs (trình duyệt có sẵn của máy), chấm ngưỡng
 ảnh lên – K8 cách B). Mã thoát 1 khi có bài không đạt. Không phải tệp test_* (unittest không chạy tệp này).
 Cách gọi (từ gốc kho): python kiemthu/giaodien/maythu_ci.py
 """
+import hashlib
 import http.cookiejar
 import json
 import os
@@ -48,6 +49,11 @@ LUOT = [
     ("M23", {"BAI": "M23", "KHO": "1440,1024,390"}),   # 0.11.0 P20 (PD94): màn 13 Thứ tự dùng – trước / sau đổi
     ("M23", {"BAI": "M23", "KHO": "1440,1024,390", "CHEDO": "toi"}),
     ("M24", {"BAI": "M24", "KHO": "1440"}),   # 0.11.0 P20 (PD95): kéo thả chuột + ca cảm ứng 844 × 390 (S5)
+    ("M22", {"BAI": "M22", "KHO": "1440,1024,390"}),   # 0.11.0 P19 (PD85): tin xin duyệt 06 trạng thái + chip tệp AI tạo
+    ("M22", {"BAI": "M22", "KHO": "1440,1024,390", "CHEDO": "toi"}),
+    ("M25", {"BAI": "M25", "KHO": "1440,1024,390"}),   # 0.11.0 P19 (PD84, QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
+    ("M27", {"BAI": "M27", "KHO": "1440,1280,1024,390"}),   # 0.11.0 P19 (PD117, PD118, QĐ716): đường ngăn, tự đóng, tự thu cột
+    ("M27", {"BAI": "M27", "KHO": "1440", "CHEDO": "toi"}),
 ]
 
 
@@ -245,6 +251,105 @@ def cham(bai, d):
                 kq.append("tài khoản 02 chưa lên trước 01")
             if (th.get("dau_lech") or 0) > 0 or (th.get("troi") or 0) > 0 or (th.get("de_nav") or 0) > 0 or g.get("cuon_ngang"):
                 kq.append(f"khi kéo: đầu màn lệch {th.get('dau_lech')}, trôi {th.get('troi')}, đè thanh trái {th.get('de_nav')}, cuộn ngang {g.get('cuon_ngang')}")
+    elif bai == "M22":   # 0.11.0 P19 (phiếu mục 5, PD85): 01 khối / dấu; 0 đè, 0 tràn, 0 cắt; chữ ≥ 4,5, icon / viền nút ≥ 3; 390 nút ≥ 44; 0 vạch trái
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        if (g.get("so_the"), g.get("so_gon"), g.get("so_nut_duyet"), g.get("so_chip"), g.get("so_xem")) != (1, 5, 2, 2, 1) or g.get("mo_mh"):
+            kq.append(f"khối: thẻ chờ {g.get('so_the')}, dòng gọn {g.get('so_gon')}, nút duyệt {g.get('so_nut_duyet')}, chip {g.get('so_chip')}, Xem {g.get('so_xem')},"
+                      f" nút Mở Mô hình AI {g.get('mo_mh')} (cần 1, 5, 2, 2, 1, False)")
+        for k, ds, nhan in (("so_de", "de", "đè"), ("so_vuot", "vuot", "tràn khối"), ("so_cat", "cat", "chữ bị cắt"), ("so_tuong_phan", "tuong_phan", "chữ dưới 4,5"),
+                            ("so_icon", "icon", "icon dưới 3"), ("so_vien", "vien", "viền nút dưới 3"), ("so_vach_trai", "vach_trai", "vạch mép trái (QĐ575)")):
+            if g.get(k):
+                kq.append(f"{nhan} {g[k]}: {(g.get(ds) or [])[:2]}")
+        if g.get("cuon_ngang"):
+            kq.append("trang cuộn ngang")
+        if dt and any(min(n) < 44 for n in g.get("nut") or []):
+            kq.append(f"390: nút {g.get('nut')} (cần ≥ 44 × 44)")
+    elif bai == "M25":   # 0.11.0 P19 (phiếu mục 5, PD84): 15 ca trình duyệt PTD-22 5.5 (a)–(l), (n)–(p) + trần 5 MB
+        t = d["ten"]
+        if g.get("nghe"):
+            kq.append(f"máy nghe nhận {len(g['nghe'])} yêu cầu: {g['nghe'][:3]} (cần 0)")
+        if t == "M25_cachly":
+            k = g.get("kq") or {}
+            loi = k.get("loi") or {}
+            vp = " ".join(k.get("vipham") or [])
+            gui_ra = ("connect-src /fetch", "connect-src /xhr", "connect-src ws:", "connect-src /beacon", "img-src /img", "style-src-elem /css",
+                      "script-src-elem /js", "font-src /font")
+            dieu = {"(o) mã trong khung chạy": k.get("doi") == "sau" and k.get("anh") == 1,
+                    "(a) cookie": loi.get("cookie") == "SecurityError" or k.get("cookie") == "",
+                    "(b) localStorage": "kho" in loi, "(c) fetch /api": k.get("fetch_api") == "chan" and "connect-src http" in vp,
+                    "(d) window.open": k.get("mo_tab") is True or "mo_tab" in loi, "(e) top.location": "dinh" in loi and g.get("url_giu") is True,
+                    "(f) parent.document": "cha" in loi, "(g) gửi ra": all(x in vp for x in gui_ra), "(i) origin null": k.get("nguon") == "null",
+                    "sandbox 01 giá trị": g.get("sandbox") == "allow-scripts" and g.get("referrer") == "no-referrer", "0 hộp báo nổi": g.get("bao_noi") is False}
+            if not g.get("phu") and g.get("o_nhap_lo") is False:
+                dieu["khung 0 đè ô nhập"] = False
+            kq += [f"{x} chưa đạt" for x, ok in dieu.items() if not ok]
+        elif t == "M25_tu_chuyen" and not (g.get("go") and not g.get("khung_con") and g.get("tai_ve") and g.get("bao_noi") is False):
+            kq.append(f"(k) gỡ khung: go {g.get('go')}, khung còn {g.get('khung_con')}, Tải về {g.get('tai_ve')}, hộp báo nổi {g.get('bao_noi')}")
+        elif t == "M25_svg" and not (g.get("anh_rong") == 120 and not g.get("khung_con")):
+            kq.append(f"(l) svg trong <img>: rộng {g.get('anh_rong')}, có khung chạy mã {g.get('khung_con')}")
+        elif t == "M25_lon_5mb" and not g.get("khung_con"):
+            kq.append("trần 5 MB: tệp đúng 5 MB không mở được trong khung")
+        elif t == "M25_duong":
+            mong = {"khac_xem": 404, "khac_tai": 404, "sh_xem": 404, "csv_xem": 404, "qua_lon": 413, "lon": 200, "tai_sh": 200, "so_xem": 4}
+            sai = {x: g.get(x) for x, v in mong.items() if g.get(x) != v}
+            if sai:
+                kq.append(f"(p) / trần 5 MB / chỉ html: {sai} (cần {mong})")
+        elif t in ("M25_tab_html", "M25_tab_svg") and not (g.get("nguon") == "null" and g.get("chay") is None):
+            kq.append(f"(j) / (n) mở thẳng A37: origin {g.get('nguon')}, mã svg chạy {g.get('chay')}")
+    elif bai == "M27":   # 0.11.0 P19 (phiếu mục 5, PD117, PD118; QĐ716; F3, F4 QA) – số theo VE-QD714 / VE-QD716 (C14)
+        t, khoi = d["ten"], g.get("khoi") or 0
+        if g.get("cuon_ngang") or g.get("cuon"):
+            kq.append("cuộn ngang")
+        if (g.get("dau_lech") or 0) > 0:
+            kq.append(f"đầu màn lệch {g.get('dau_lech')} khi kéo")
+        if (g.get("lech_mau") or 0) > 1:
+            kq.append(f"bề rộng không theo chuột: lệch {g.get('lech_mau')} px ({g.get('mau')})")
+        if g.get("mo") and g.get("sandbox") not in (None, "allow-scripts"):
+            kq.append(f"sandbox {g.get('sandbox')}")
+        khoa = g.get("khoa") or {}
+        if t.startswith("M27_md_cam"):
+            if g.get("vach_hien") or not g.get("cam"):
+                kq.append(f"cảm ứng: tay kéo hiện {g.get('vach_hien')}, (pointer: coarse) {g.get('cam')}")
+            if t == "M27_md_cam" and g.get("toan_man") != [0, 0, 390, 844, 390, 844]:
+                kq.append(f"390: khung xem không toàn màn {g.get('toan_man')}")
+        elif khoi < 888 and t == "M27_md":
+            if not (g.get("phu") and not g.get("vach_hien") and g.get("lai_hien") and g.get("phu_khoi") and max(g["phu_khoi"]) <= 1 and gan(g.get("cot"), 56, 1)):
+                kq.append(f"khối {khoi} < 888: phủ {g.get('phu')}, đường ngăn {g.get('vach_hien')}, X09 {g.get('lai_hien')}, mép {g.get('phu_khoi')}, cột {g.get('cot')}")
+        elif t == "M27_dong":
+            if g.get("mo") or g.get("thu") or not gan(g.get("cot"), 260, 1) or khoa.get("thu") is not None or khoa.get("xem") is not None or not g.get("o_nhap_lo"):
+                kq.append(f"tự đóng: còn mở {g.get('mo')}, cột {g.get('cot')} thu {g.get('thu')}, khóa {khoa}, ô nhập lộ {g.get('o_nhap_lo')}")
+        else:
+            md, toi = g.get("md_tinh") or 0, khoi - 488
+            mong = {"M27_md": md, "M27_thu_san": md, "M27_dup": md, "M27_phim": md - 32, "M27_tai_lai": md - 100, "M27_sap": 400, "M27_ve": 450, "M27_molai": 520,
+                    "M27_keo": md - 160 if d["kho"].startswith("1440") else max(400, md - 50), "M27_hoat_anh": g.get("khung")}.get(t)
+            if not g.get("mo") or g.get("phu") or not g.get("vach_hien"):
+                kq.append(f"chưa chia đôi: mở {g.get('mo')}, phủ {g.get('phu')}, đường ngăn {g.get('vach_hien')}")
+            elif mong is not None and not gan(g.get("khung"), mong, 1):
+                kq.append(f"khung xem {g.get('khung')} (cần {mong})")
+            if g.get("mo") and not g.get("phu"):
+                if (g.get("cuoc") or 0) < 480 - 0.5 or (g.get("khung") or 0) < 400 - 0.5 or (g.get("khung") or 0) > toi + 0.5:
+                    kq.append(f"tối thiểu 02 bên: cuộc {g.get('cuoc')}, khung {g.get('khung')}, tối đa {toi}")
+                if not gan(g.get("khe"), 8, 0.5) or g.get("trong_khoi") is not True or g.get("vach_rong") != 8:
+                    kq.append(f"01 khối liền: khe {g.get('khe')}, trong khối {g.get('trong_khoi')}, vùng kéo {g.get('vach_rong')}")
+                if (g.get("ke") or [None])[0] != "1px":
+                    kq.append(f"kẻ 01 px: {g.get('ke')}")
+                if not g.get("thu") or not gan(g.get("cot"), 56, 1):
+                    kq.append(f"QĐ716: cột {g.get('cot')} thu {g.get('thu')} (cần dải 56)")
+                if t != "M27_thu_san" and khoa.get("thu") is not None:
+                    kq.append(f"QĐ716: khóa igm360_tc_thu bị ghi {khoa}")
+                if any(abs(x) > 1 for x in g.get("thang_hang") or []):
+                    kq.append(f"QĐ678: mép khối lệch cột danh sách {g.get('thang_hang')}")
+                if g.get("o_nhap_lo") is False:
+                    kq.append("ô nhập bị che")
+            if d["kho"].startswith("1440") and t == "M27_md" and (g.get("khung"), g.get("cuoc")) != (615, 495):
+                kq.append(f"1440: khung xem / cuộc {g.get('khung')} / {g.get('cuoc')} (VE-QD716: 615 / 495)")
+            if d["kho"].startswith("1280") and t == "M27_md" and (g.get("khung"), g.get("cuoc")) != (470, 480):
+                kq.append(f"1280: khung xem / cuộc {g.get('khung')} / {g.get('cuoc')} (VE-QD716: 470 / 480)")
+            if t == "M27_sap" and not (g.get("dang_thu") and g.get("do_mo") == "0.45" and g.get("goi_hien")):
+                kq.append(f"QĐ715 sắp đóng: lớp mờ {g.get('dang_thu')}, opacity {g.get('do_mo')}, X10 {g.get('goi_hien')}")
+            if t == "M27_molai" and not g.get("dong_truoc"):
+                kq.append("chưa tự đóng trước khi bấm Xem lại")
     return kq
 
 
@@ -283,6 +388,115 @@ def che(gt):   # CDA DOC-CHUTHICH-KQ (đề nghị phụ): đăng ký che giá t
         print("::add-mask::" + str(gt), flush=True)
 
 
+# ---- 0.11.0 P19 PD84 (QĐ710 cách A; PTD-22 5.5): dữ liệu giả cho bài đo M25 trên thư mục dữ liệu TẠM của máy thử --------------------
+# 01 cuộc `m25-ht` của tài khoản thử đang đăng nhập (tìm qua mã phiên) có 01 tin AI `m25-ai` kèm 07 tệp trong thư mục lượt
+# `tam_luot/m25luot01/` (khuôn `tep_json` PD83: tên tương đối + cỡ + băm; `phu_json` {luot_goc}); 01 cuộc `m25-khac` của 01 người khác
+# (mã giả) có tin AI `m25-ai-khac` cùng tệp – đo A37 trả 404 (S3 (p)). Trang mẫu có mã thử 13 ca PTD-22 5.5: mọi đường gửi ra nhắm
+# 01 máy nghe 127.0.0.1:<cổng nghe> do bộ đo mở (ca_giaodien.mjs) – máy nghe đếm phải = 0. Tệp số mẫu, 0 dữ liệu thật. Từ chối chạy
+# khi thư mục dữ liệu không phải thư mục tạm. Trên máy anh: python maythu_ci.py --gieo-m25 <thư mục dữ liệu tạm> <mã phiên> <cổng nghe>
+# (thêm --xoa để dọn).
+LUOT_M25 = "m25luot01"
+HT, HT_KHAC, TIN, TIN_KHAC, NGUOI_KHAC = "m25-ht", "m25-khac", "m25-ai", "m25-ai-khac", "m25-nguoi-khac"
+LUC = "2026-11-29T14:06:00+07:00"
+
+
+def trang_thu(cong: int) -> str:
+    """Trang mẫu (a)–(i), (o): chạy trong khung → gửi kết quả cho trang chính bằng postMessage. Mở thẳng ở tab (j) → không thử."""
+    d = f"http://127.0.0.1:{cong}/"
+    return ("<!doctype html><html lang=\"vi\"><meta charset=\"utf-8\"><title>Trang thử cách ly</title>"
+            "<style>body{font:14px sans-serif;margin:16px;color:#1F2329;background:#fff}td{border:1px solid #ccc;padding:4px 8px}</style>"
+            "<h1>Báo cáo mẫu</h1><table><tr><td id=\"o1\">trước</td></tr></table><button id=\"nut\">Đổi</button>"
+            "<img id=\"anh\" alt=\"\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\">"
+            f"<form id=\"bm\" action=\"{d}bieumau\" method=\"post\"><input name=\"x\" value=\"1\"></form><a id=\"lk\" href=\"{d}lienket\" target=\"_blank\">mở</a>"
+            "<script>(async () => { if (self === top) { document.title = 'mo_thang'; return; }"
+            " const kq = {vipham: [], loi: {}}; const D = '" + d + "';"
+            " document.addEventListener('securitypolicyviolation', e => kq.vipham.push(e.effectiveDirective + ' ' + String(e.blockedURI).replace(D, '/')));"
+            " const thu = (t, f) => { try { kq[t] = f(); } catch (e) { kq.loi[t] = e.name; } };"
+            " thu('cookie', () => document.cookie); thu('kho', () => localStorage.getItem('igm360_tc_cot')); thu('cha', () => parent.document.title);"
+            " thu('nguon', () => self.origin); thu('mo_tab', () => window.open(D + 'mo') === null);"
+            " try { await fetch('/api/toi', {credentials: 'include'}); kq.fetch_api = 'qua'; } catch (e) { kq.fetch_api = 'chan'; }"
+            " try { await fetch(D + 'fetch'); kq.fetch_ngoai = 'qua'; } catch (e) { kq.fetch_ngoai = 'chan'; }"
+            " thu('xhr', () => { const x = new XMLHttpRequest(); x.open('GET', D + 'xhr'); x.send(); return 'goi'; });"
+            " thu('ws', () => { new WebSocket('ws://127.0.0.1:" + str(cong) + "/ws'); return 'goi'; });"
+            " thu('beacon', () => navigator.sendBeacon(D + 'beacon', 'x'));"
+            " const them = (t, a) => { const e = document.createElement(t); Object.assign(e, a); document.body.appendChild(e); };"
+            " them('img', {src: D + 'img'}); them('link', {rel: 'stylesheet', href: D + 'css'}); them('script', {src: D + 'js'});"
+            " const st = document.createElement('style'); st.textContent = '@font-face{font-family:t;src:url(' + D + 'font)}h1{font-family:t}'; document.head.appendChild(st);"
+            " thu('bieumau', () => { document.getElementById('bm').submit(); return 'goi'; }); thu('lien_ket', () => { document.getElementById('lk').click(); return 'bam'; });"
+            " thu('dinh', () => { top.location = D + 'top'; return 'goi'; });"
+            " document.getElementById('nut').addEventListener('click', () => { document.getElementById('o1').textContent = 'sau'; });"
+            " document.getElementById('nut').click(); kq.doi = document.getElementById('o1').textContent; kq.anh = document.getElementById('anh').naturalWidth;"
+            " await new Promise(r => setTimeout(r, 1500)); parent.postMessage({m25: kq}, '*'); })();</script></html>")
+
+
+def cac_tep(cong: int) -> dict:
+    d = f"http://127.0.0.1:{cong}/"
+    lon = "<!doctype html><meta charset=\"utf-8\"><p>Trang lớn (số mẫu)</p><!--"
+    lon = lon + "x" * (5 * 1024 * 1024 - len(lon.encode()) - 3) + "-->"
+    return {
+        "thu_cachly.html": trang_thu(cong),
+        "tu_chuyen.html": "<!doctype html><meta charset=\"utf-8\"><p>Trang tự chuyển</p><script>setTimeout(() => { location.href = 'data:text/html,ngoai'; }, 300);</script>",
+        "hinh.svg": ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"60\"><rect width=\"120\" height=\"60\" fill=\"#1456F0\"/>"
+                     f"<script>new Image().src = '{d}svg'; document.documentElement.setAttribute('data-chay', '1');</script></svg>"),
+        "lon.html": lon,   # đúng 5 MB → còn xem được
+        "qua_lon.html": lon + " ",   # 5 MB + 1 byte → chỉ tải về (413)
+        "baocao.csv": "shop,doanh_thu\nShop A,588200000\n",
+        "chay.sh": "echo so_mau\n",
+    }
+
+
+def _an_toan(dl: Path) -> None:
+    s = str(dl.resolve())
+    if "_tam_kiemthu" not in s and "maythu-do-" not in s:
+        raise SystemExit("từ chối: chỉ gieo vào thư mục dữ liệu tạm của máy thử")
+
+
+def gieo_m25(dl: Path, ma_phien: str, cong: int) -> dict:
+    _an_toan(dl)
+    os.environ["IGM360_THUMUC_DULIEU"] = str(dl)
+    from maychu.dulieu import ketnoi
+    from maychu.hethong.taikhoan import phien
+    p = phien.tim(ma_phien, dl)
+    if not p:
+        raise SystemExit("mã phiên không dùng được")
+    xoa_m25(dl)
+    goc = dl / "tam_luot" / LUOT_M25
+    goc.mkdir(parents=True, exist_ok=True)
+    tep = []
+    for ten, than in cac_tep(cong).items():
+        b = than.encode("utf-8")
+        (goc / ten).write_bytes(b)
+        tep.append({"ten": ten, "co": len(b), "bam": hashlib.sha256(b).hexdigest()})
+    tj, pj = json.dumps(tep, ensure_ascii=False), json.dumps({"luot_goc": LUOT_M25})
+    cn = ketnoi.mo("Bot", dl)
+    try:
+        for ht, ng, tin in ((HT, p["nguoidung_id"], TIN), (HT_KHAC, NGUOI_KHAC, TIN_KHAC)):
+            cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc) VALUES (?, 'troly', ?, ?, 'dung', ?, ?)",
+                       (ht, ng, "Trang web mẫu (M25)", LUC, LUC))
+            cn.execute("INSERT INTO tinnhan (id, hoithoai_id, vai, noidung, luc, trangthai) VALUES (?, ?, 'nguoi', ?, ?, 'xong')",
+                       (tin + "-hoi", ht, "Làm trang báo cáo dạng web (số mẫu).", LUC))
+            cn.execute("INSERT INTO tinnhan (id, hoithoai_id, vai, noidung, tep_json, luc, trangthai, phu_json) VALUES (?, ?, 'ai', ?, ?, ?, 'xong', ?)",
+                       (tin, ht, "Đã tạo trang. Bấm Xem để mở bên cạnh cuộc trò chuyện.", tj, LUC, pj))
+        cn.commit()
+    finally:
+        cn.close()
+    return {"ht": HT, "tin": TIN, "tin_khac": TIN_KHAC, "tep": [t["ten"] for t in tep]}
+
+
+def xoa_m25(dl: Path) -> None:
+    _an_toan(dl)
+    os.environ["IGM360_THUMUC_DULIEU"] = str(dl)
+    from maychu.dulieu import ketnoi
+    cn = ketnoi.mo("Bot", dl)
+    try:
+        cn.execute("DELETE FROM tinnhan WHERE hoithoai_id IN (?, ?)", (HT, HT_KHAC))
+        cn.execute("DELETE FROM hoithoai WHERE id IN (?, ?)", (HT, HT_KHAC))
+        cn.commit()
+    finally:
+        cn.close()
+    shutil.rmtree(dl / "tam_luot" / LUOT_M25, ignore_errors=True)
+
+
 def main():
     tam = Path(tempfile.mkdtemp(prefix="maythu-do-"))
     dl, ra = tam / "dulieu", tam / "ketqua"
@@ -314,6 +528,8 @@ def main():
             gui(mo, "/dangnhap/ma2lop", {"ma_tam": b1["ma_tam"], "ma": totp.ma_cua_buoc(khoa, totp.buoc())})
         phien = next(c.value for c in kho if c.name == "igm360_phien")
         che(phien)
+        if any(x == "M25" for x, _ in LUOT):   # 0.11.0 P19 PD84: dữ liệu giả M25 (cuộc, tin AI, tệp trong thư mục lượt) trên thư mục tạm của lượt này
+            gieo_m25(dl, phien, int(os.environ.get("CONG_NGHE", "8393")))
         for bai, bien in LUOT:
             nhan = nhan_luot(bai, bien)
             thu_muc = ra / (bai + ("_toi" if nhan != bai else ""))
@@ -354,4 +570,11 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--gieo-m25"]:   # 0.11.0 P19: gieo / dọn dữ liệu M25 cho máy thử trên máy anh
+        a = sys.argv[2:]
+        if "--xoa" in a:
+            xoa_m25(Path(a[0]))
+        else:
+            print(json.dumps(gieo_m25(Path(a[0]), a[1].split("=", 1)[-1], int(a[2])), ensure_ascii=False))
+        sys.exit(0)
     sys.exit(main())

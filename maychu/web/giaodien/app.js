@@ -57,7 +57,7 @@ async function api(duong, than) {
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
   if (!r.ok) { const ct = d.detail; const e = new Error(typeof ct === 'string' ? ct : (ct && ct.loi) || 'Có lỗi');
-    e.o = ct && ct.o; e.status = r.status; e.ct = ct; e.ma = d.ma; throw e; }   // N0: mã lỗi riêng (cho_capnhat)
+    e.o = ct && ct.o; e.status = r.status; e.ct = ct; e.ma = d.ma; e.d = d; throw e; }   // N0: mã lỗi riêng (cho_capnhat); 0.11.0 PD85: e.d – A35 409 cho_hanmuc + giờ
   return d;
 }
 
@@ -86,7 +86,7 @@ function ve() {
   datDauMan();   // 0.10.1 (QĐ671 (4)): đầu màn ngoài vùng cuộn
   if (S.xem === 'mb') { const t = $('nav.tab-duoi'); if (t) document.documentElement.style.setProperty('--cao-tab', t.getBoundingClientRect().height + 'px'); }   // 0.10.1 PD08 (QĐ677): ô nhập bám trên thanh tab; cao thật, không làm tròn (SOAT-GD-0101 (02))
   doiViTri();   // 0.10.1: cụm chuông · âm thanh · chế độ màu cuối hàng đầu màn
-  if (S.trang === '08') veCot();   // 0.10.1 PD10, PD11: độ rộng / thu gọn cột hội thoại đã nhớ
+  if (S.trang === '08') { veCot(); if (XT) veXem(XT.muon); }   // 0.10.1 PD10, PD11: độ rộng / thu gọn cột hội thoại đã nhớ; 0.11.0 PD117 khung xem
   const nt = $('.chan-menu [data-thu]'); if (nt) { const c = S.thu ? 'Mở rộng menu' : 'Thu gọn menu'; nt.setAttribute('aria-label', c); nt.title = c; }   // QĐ676, chữ đã duyệt
   datChanCd();   // 0.10.1 PD27: dải chân màn Cài đặt
   veNhom();   // Y52: thu gọn nhóm thanh trái
@@ -1642,6 +1642,119 @@ const CHU_G3 = {
   '7': ["Tải ảnh lên", "Về linh vật gốc", "Chỉ nhận ảnh PNG, JPEG, WEBP, GIF, tối đa 2 MB."],
   '8': ["Tên miền đang dùng", "Múi giờ: Việt Nam (UTC+7), cố định"]};
 // </TROCHUYEN>
+// <XD> 0.11.0 P19 – tin xin duyệt công cụ + tệp AI tạo (PD85; QĐ707 (2), QĐ709 (2), (3), QĐ710; PTD-22 1.5, 1.7, 4.1 R8; bản phác CDO
+// VE-QD704 ảnh Q704_xd_*, chip tệp Q704_xd_ghi_xong_1440 / Q704_xd_ghi_cho_phep_1440). Máy chủ ghi tin hệ thống phu.loai 'xin_duyet'
+// {dau, ten_congcu, tomtat (chỉ tên tệp), luot_goc, canh_bao_tep, canh_bao_nguon} và khi kết thúc ghi tin MỚI 'ket_duyet' {dau, kq}
+// (H08 chỉ ghi thêm – R8): vẽ 01 khối / dấu ở chỗ tin đầu tiên của dấu, theo tin SAU CÙNG cùng dấu. Tin AI có `tep` [{ten, co, da_don?}]
+// (PD83) → chip tệp: mọi tệp Tải về (A36), trang web .html .htm .svg thêm Xem đứng trước (A37, khung <XT>).
+// Chữ: cột A của CDO (Danhsach_Chu_Tam_0110 mục 1e, 1f) chép nguyên văn – mỗi chữ 01 dòng; **…** = chữ đậm theo ảnh bản phác. Chữ có
+// mẫu xưng hô là hàm (thay TẠI CHỖ lúc vẽ – QĐ598, PD09: hồ sơ đổi "anh" thì chữ đổi theo).
+const CHU_XD = {
+  tieude: 'AI xin dùng công cụ',   // D01 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  nhan_congcu: 'Công cụ',   // D02 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  nhan_viec: 'Việc định làm',   // D02 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  ten_ghi: 'Ghi tệp',   // D03 (chữ có sẵn 5.17, QĐ571) – TAM P19-CHU – chờ anh chốt (QĐ648)
+  ten_sua: 'Sửa tệp',   // D03 (chữ có sẵn 5.17, QĐ571) – TAM P19-CHU – chờ anh chốt (QĐ648)
+  viec_ghi: 'Tạo tệp {tên tệp} trong thư mục của cuộc này',   // D04 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  viec_sua: 'Sửa tệp {tên tệp} trong thư mục của cuộc này',   // D04 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  canh_nguon: () => (typeof xh === 'function' ? xh : String)('Yêu cầu này có thể đến từ nội dung tệp hoặc trang web AI vừa đọc. Chỉ cho phép khi đúng việc {gọi} cần.'),   // D05 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  cho_phep: 'Cho phép 01 lần',   // D06 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  tu_choi: 'Từ chối',   // D06 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  cho: () => (typeof xh === 'function' ? xh : String)('Chờ {gọi} duyệt'),   // D07 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  cho_dong: () => (typeof xh === 'function' ? xh : String)('Lượt trả lời đang dừng chờ {gọi}'),   // D07 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  da_cho_phep: '**Đã cho phép 01 lần** lúc {giờ} · {công cụ}: {việc}',   // D08 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  da_tu_choi: '**Đã từ chối** lúc {giờ} · {công cụ}: {việc}',   // D09 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  bo_qua: () => (typeof xh === 'function' ? xh : String)('**Đã bỏ qua**: {gọi} đã gửi tin mới · {công cụ}: {việc}'),   // D10 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  trang_web: '**Trang web có thể chạy mã khi mở.** IGM360 mở trong khung cách ly, mã không đọc được phiên đăng nhập.',   // D11a = R03 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  tep_lenh: '**Tệp {.đuôi} có thể chạy lệnh khi mở.** IGM360 chỉ cho tải về.',   // D11b = R03 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  het_han: () => (typeof xh === 'function' ? xh : String)('**Đã hết hạn** · {công cụ}: {việc} – tệp của lượt đã được dọn, {gọi} gửi lại yêu cầu nếu vẫn cần.'),   // R01 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  cho_hm: '**Đã cho phép 01 lần** · chờ hạn mức, chạy tiếp lúc {giờ}',   // R02 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  duoi_viec: ' · {công cụ}: {việc}',   // đuôi dòng R02 theo ảnh Q704_xd_ghi_cho_hm_1440 (cùng khuôn D08) – TAM P19-CHU – chờ anh chốt (QĐ648)
+  loai_web: 'Trang web',   // R09 / X02 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  tep_phu: '{loại} · {dung lượng}',   // R09 dòng phụ thẻ tệp – TAM P19-CHU – chờ anh chốt (QĐ648)
+  xem: 'Xem',   // X01 (icon eye) – TAM P19-CHU – chờ anh chốt (QĐ648)
+  tai: 'Tải về',   // X01 / X04 (icon download) – TAM P19-CHU – chờ anh chốt (QĐ648)
+  da_don: 'Tệp đã được dọn sau 03 ngày',   // R10 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  lon: 'Trang web · {n} MB · lớn hơn 5 MB, chỉ tải về',   // R12 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  loi_409: 'Yêu cầu này đã được xử lý hoặc cuộc đang trả lời. Tải lại cuộc để xem trạng thái mới.',   // R13 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  ghi_xem: 'Xem trong khung cách ly: mã trong trang không đọc được phiên đăng nhập.',   // X03 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  dong: 'Đóng',   // X04 (✕) – TAM P19-CHU – chờ anh chốt (QĐ648)
+  quay_lai: 'Quay lại',   // X04 điện thoại (chevron-left) – TAM P19-CHU – chờ anh chốt (QĐ648)
+  go_tieude: 'Đã đóng trang này',   // X06 = R11 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  go_dong: () => (typeof xh === 'function' ? xh : String)('Trang tự chuyển sang trang ngoài nên IGM360 đã gỡ khung xem. {Gọi} bấm Tải về để xem tệp bằng trình duyệt.'),   // X06 = R11 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  keo: 'Kéo đổi độ rộng khung xem',   // X07 nhãn đọc đường ngăn – TAM P19-CHU – chờ anh chốt (QĐ648)
+  keo_re: 'Kéo để đổi độ rộng · nhấp đúp để về mặc định',   // X08 chữ khi rê – TAM P19-CHU – chờ anh chốt (QĐ648)
+  ve_cuoc: 'Quay lại cuộc trò chuyện',   // X09 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  tha_dong: 'Thả để đóng khung xem'};   // X10 – TAM P19-CHU – chờ anh chốt (QĐ648)
+// Icon Lucide 0.468.0 (ISC): shield-question (I3 TẠM), circle-slash (I4 TẠM); file-plus, file-pen (Ghi tệp, Sửa tệp – 5.17 dòng 320, QĐ571)
+ICON['shield-question'] = ICON['shield-question'] || svgLucide('shield-question', ['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
+  'M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3', 'M12 17h.01']);
+ICON['circle-slash'] = ICON['circle-slash'] || svgLucide('circle-slash', ['<circle cx="12" cy="12" r="10" />', '<line x1="9" x2="15" y1="15" y2="9" />']);
+ICON['file-plus'] = ICON['file-plus'] || svgLucide('file-plus', ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M9 15h6', 'M12 18v-6']);
+ICON['file-pen'] = ICON['file-pen'] || svgLucide('file-pen', ['M12.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v9.5', 'M14 2v4a2 2 0 0 0 2 2h4',
+  'M13.378 15.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z']);
+// Điền chữ cố định: xh() trước (xưng hô), **…** → <b>, phần chữ qua cum() (thoát chữ + cụm không ngắt); `o` = {'{khóa}': HTML đã thoát}
+const xdDien = (t, o) => { let i = 0; const s = xh(typeof t === 'function' ? t() : t).replace(/\*\*/g, () => (i++ % 2 ? '\u0003' : '\u0002'));
+  return s.split(/(\{[^{}]+\})/).map(p => (o && p in o) ? o[p] : cum(p)).join('').replace(/\u0002/g, '<b>').replace(/\u0003/g, '</b>'); };
+const xdGon = (ic, mau, h) => '<div class="xd-tin"><div class="xd-gon" role="status">' + icoMau(ICON[ic], mau, 16) + '<span>' + h + '</span></div></div>';
+const xdCo = b => { const n = Number(b) || 0, so = v => String(v).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return n < 1048576 ? so(Math.max(1, Math.round(n / 1024))) + ' KB' : so(Math.round(n / 104857.6) / 10) + ' MB'; };   // đơn vị sau số, bỏ số 0 thừa
+const xdGio = v => /^\d\d:\d\d$/.test(String(v || '')) ? String(v) : (typeof denLuc === 'function' ? denLuc(v) : gio(v));
+function xdHtml(x, ds) {   // R8: x là tin xin_duyet / ket_duyet; ds = danh sách tin của cuộc (tinHtml nhận từ map)
+  const C = CHU_XD, dau = x.phu.dau, l = ds || [x], cung = y => !!(y && y.phu && y.phu.dau === dau && (y.phu.loai === 'xin_duyet' || y.phu.loai === 'ket_duyet'));
+  if (l.find(cung) !== x && l.includes(x)) return '';   // 01 khối / dấu: vẽ ở tin đầu tiên của dấu
+  const g = (l.find(y => cung(y) && y.phu.loai === 'xin_duyet') || x).phu, cuoi = [...l].reverse().find(cung) || x;
+  const ten = g.ten_congcu === 'Edit' ? C.ten_sua : g.ten_congcu === 'Write' ? C.ten_ghi : String(g.ten_congcu || ''), tep = String(g.tomtat || '');
+  const o = {'{giờ}': esc(xdGio(cuoi.luc)), '{công cụ}': esc(ten), '{việc}': esc(tep)}, bo = t => ten ? t : t.replace(/ · \{công cụ\}: \{việc\}/, '');
+  if (cuoi.phu.loai === 'ket_duyet') { const kq = cuoi.phu.kq;
+    const [ic, mau, chu] = kq === 'cho_phep' ? ['circle-check', 'var(--dat)', C.da_cho_phep] : kq === 'tu_choi' ? ['circle-x', 'var(--phu)', C.da_tu_choi]
+      : kq === 'bo_qua' ? ['circle-slash', 'var(--phu)', C.bo_qua] : ['clock-alert', 'var(--phu)', C.het_han];
+    return xdGon(ic, mau, xdDien(bo(typeof chu === 'function' ? chu() : chu), o)); }
+  const hm = D.xdHm && dau in D.xdHm ? D.xdHm[dau] : undefined;   // R3: 409 'cho_hanmuc' – chỉ trong bộ nhớ trang, tin vẫn "chờ" ở máy chủ
+  if (hm !== undefined) return xdGon('hourglass', 'var(--xem)', xdDien(C.cho_hm, {'{giờ}': esc(xdGio(hm))}) + (ten ? xdDien(C.duoi_viec, o) : ''));
+  const duoi = (/\.[^./\\]+$/.exec(tep) || [''])[0].toLowerCase(), vb = (t, ic) => '<span class="xd-canh-dong">' + icoMau(ICON[ic], 'var(--xem)', 16) + '<span>' + t + '</span></span>';
+  const canh = (g.canh_bao_tep === 'trang_web' ? vb(xdDien(C.trang_web), 'triangle-alert') : g.canh_bao_tep === 'tep_lenh' ? vb(xdDien(C.tep_lenh, {'{.đuôi}': esc(duoi)}), 'triangle-alert') : '')
+    + (g.canh_bao_nguon ? vb(xdDien(C.canh_nguon), 'triangle-alert') : '');
+  return '<div class="xd-tin"><div class="xd-the" role="group" aria-label="' + esc(xh(C.tieude)) + '">'
+    + '<div class="xd-dau">' + icoMau(ICON['shield-question'], 'var(--xem)', 20) + '<span>' + xdDien(C.tieude) + '</span><span class="xd-pill">' + xdDien(C.cho) + '</span></div>'
+    + '<dl class="xd-bang"><dt>' + xdDien(C.nhan_congcu) + '</dt><dd>' + icoMau(ICON[g.ten_congcu === 'Edit' ? 'file-pen' : 'file-plus'], 'var(--phu)', 16) + esc(ten) + '</dd>'
+    + '<dt>' + xdDien(C.nhan_viec) + '</dt><dd><span>' + xdDien(g.ten_congcu === 'Edit' ? C.viec_sua : C.viec_ghi, {'{tên tệp}': '<b>' + esc(tep) + '</b>'}) + '</span></dd></dl>'
+    + (canh ? '<div class="xd-canh">' + canh + '</div>' : '')
+    + '<div class="xd-nut"><button class="btn btn-chinh" data-xd-duyet="' + esc(x.id) + '" data-xd-cho="1">' + xdDien(C.cho_phep) + '</button>'
+    + '<button class="btn btn-phu" data-xd-duyet="' + esc(x.id) + '" data-xd-cho="0">' + xdDien(C.tu_choi) + '</button>'
+    + '<span class="xd-dong">' + xdDien(C.cho_dong) + '</span></div></div></div>';
+}
+function xdChip(x) {   // chip tệp AI tạo trong tin AI (PD85, PD83, PD84): `so` = số thứ tự trong danh sách tệp của tin (không gửi đường dẫn)
+  const ds = Array.isArray(x.tep) ? x.tep : []; if (!ds.length || x.vai === 'nguoi') return ''; const C = CHU_XD;
+  return '<div class="xd-tep">' + ds.map((t, i) => { const so = t.so ?? i, ten = String(t.ten || ''), web = typeof t.xem === 'boolean' ? t.xem : laTrangWeb(ten), don = t.da_don === true || t.con === false;
+    const lon = web && (typeof t.qua_lon === 'boolean' ? t.qua_lon : Number(t.co) > XT_TRAN), duoi = duoiTep(ten), bang = /^\.(csv|tsv|xlsx?)$/.test(duoi);
+    const loai = web ? C.loai_web : duoi.slice(1).toUpperCase();
+    const phu = don ? xdDien(C.da_don) : lon ? xdDien(C.lon, {'{n}': esc(xdCo(t.co).replace(' MB', ''))})
+      : loai ? xdDien(C.tep_phu, {'{loại}': esc(loai), '{dung lượng}': esc(xdCo(t.co))}) : esc(xdCo(t.co));
+    return '<div class="xd-chip">' + icoMau(ICON[web ? 'globe' : bang ? 'file-spreadsheet' : 'file-text'], web ? 'var(--xanh-chu)' : bang ? 'var(--dat)' : 'var(--phu)', 18)
+      + '<span class="xd-chip-ten"><b>' + esc(ten) + '</b><span class="xd-chip-phu">' + phu + '</span></span>'
+      + (don ? '' : (web && !lon ? '<button class="btn btn-phu nho" data-xt-xem="' + esc(x.id) + '" data-xt-so="' + esc(so) + '" data-xt-ten="' + esc(ten) + '">'
+          + icoMau(ICON.eye, 'var(--chu)', 16) + xdDien(C.xem) + '</button>' : '')
+        + '<a class="btn btn-phu nho" href="' + esc(duongXt('tep', x.id, so)) + '" download>' + icoMau(ICON.download, 'var(--chu)', 16) + xdDien(C.tai) + '</a>')
+      + '</div>'; }).join('') + '</div>';
+}
+const xdCho = ds => (ds || []).some(y => y.phu && y.phu.loai === 'xin_duyet' && ![...ds].reverse().find(z => z.phu && z.phu.dau === y.phu.dau && z.phu.loai === 'ket_duyet'));
+async function duyetTin(id, cho, nut) {   // A35 POST /api/trochuyen/tin/{id}/duyet {cho_phep} → {luot_id, hoithoai_id}; lượt chạy tiếp nghe như <LUOT>
+  if (S.tc === 'dang') return; const x = (D.tin || []).find(y => y.id === id); if (!x || !x.phu) return;
+  if (nut) nut.disabled = true;
+  try { const kq = await api('/trochuyen/tin/' + encodeURIComponent(id) + '/duyet', {cho_phep: !!cho});
+    if (D.xdHm) delete D.xdHm[x.phu.dau];
+    if (!kq.luot_id) { if (D.htId) await moHt(D.htId); return; }   // 'het_han' (R2, R3): máy chủ đã ghi tin kết quả, không chạy tiếp → vẽ lại cuộc đã lưu
+    const ket = kq.tin && kq.tin.phu ? kq.tin : {id: 'xd-' + x.phu.dau, vai: 'hethong', noidung: '', trangthai: 'dung', luc: new Date().toISOString(),
+      phu: {loai: 'ket_duyet', dau: x.phu.dau, kq: kq.kq || (cho ? 'cho_phep' : 'tu_choi')}};   // máy chủ đã ghi tin kết quả trước khi chạy tiếp (K1)
+    const ds = [...D.tin, ket];
+    veTin(ds); const b = $('#ds-tin'); if (b && typeof htmlChay === 'function') b.insertAdjacentHTML('beforeend', htmlChay()); S.tc = 'dang'; ve();
+    theoLuot(kq.luot_id, ds, ghimKhoa()); }
+  catch (e) { if (nut) nut.disabled = false;
+    const ct = e.ct && typeof e.ct === 'object' ? e.ct : {};
+    if (e.ma === 'cho_hanmuc' || ct.ma === 'cho_hanmuc') { D.xdHm = {...(D.xdHm || {}), [x.phu.dau]: ct.den || ct.den_luc || (e.d && (e.d.den || e.d.den_luc)) || ''}; veTin(D.tin, true); return; }
+    bao(e.status === 409 ? xh(CHU_XD.loi_409) : cau(e.message), 'loi'); } }
+// </XD>
 // ---- Màn 08 Trò chuyện AI
 function nhomNgay(iso) { const d = hien(iso || '').slice(0, 10), h = homNay(), q = new Date(Date.parse(h) - 86400e3).toISOString().slice(0, 10), t = new Date(Date.parse(h) - 6 * 86400e3).toISOString().slice(0, 10);
   const N = CHU_TC['1']; return d === h ? N[1] : d === q ? N[2] : d >= t ? N[3] : N[4]; }   // PD14: nhãn QĐ455 dòng 1 + "CŨ HƠN" QĐ546 (14); 07 ngày = hôm nay lùi 06 ngày
@@ -1652,11 +1765,13 @@ function veDsHt() {
     h += '<button class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">' + ICON['message-square'] + '<span>' + esc(x.tieude) + '</span></button>'; });
   $('#ds-ht').innerHTML = h || '<div class="t12 phu">Chưa có cuộc trò chuyện nào.</div>';
 }
-function tinHtml(x) {
+function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
   if (x.vai === 'nguoi') return '<div class="tn toi"><div class="tn-noi">' + esc(x.noidung).replace(/\n/g, '<br>') + '</div></div>';
+  if (x.phu && (x.phu.loai === 'xin_duyet' || x.phu.loai === 'ket_duyet')) return xdHtml(x, arguments[2]);   // 0.11.0 PD85: trước nhánh hethong – 0 nút "Mở Mô hình AI" (QĐ350)
   if (x.vai === 'hethong') return '<div class="tn-bao do">' + ICON['circle-alert'] + '<span class="f1">' + cum(x.noidung) + '</span>'
     + (x.phu && x.phu.loai === 'luot_cat' ? '' : '<button class="btn btn-phu nho" data-trang="13">Mở Mô hình AI</button>') + '</div>';   // QĐ350
   return '<div class="tn ai"><div class="tn-ico">' + (ICON.tn_ai || ICON.sparkles) + '</div><div class="tn-noi">' + cum(x.noidung).split(/\n{2,}/).map(o => '<p>' + o.replace(/\n/g, '<br>') + '</p>').join('')
+    + (typeof xdChip === 'function' ? xdChip(x) : '')   // 0.11.0 PD85: chip tệp AI tạo (Tải về; trang web thêm Xem)
     + (x.ghim_hong || x.md_hong ? '<div class="tn-meta mh-vang"' + ((x.ghim_hong || x.md_hong || {}).loi_ct ? ' title="' + esc((x.ghim_hong || x.md_hong).loi_ct) + '"' : '') + '>' + icoMau(ICON['circle-alert'], 'var(--xem)', 13) + '<span>' + chuGhimHong(x) + '</span></div>' : '')
     + '<div class="tn-meta"' + (tieuTraLoi(x) ? ' title="' + esc(tieuTraLoi(x)) + '"' : '') + '>' + cum(nhanTraLoi(x)) + '<button class="nut-ico nho" title="Chép" data-chep-tin="' + esc(x.id) + '">' + ICON.copy + '</button></div></div></div>';
 }
@@ -1693,6 +1808,8 @@ const henVe = () => { if (!LUOT.hen) LUOT.hen = requestAnimationFrame(veChay); }
 async function xongLuot(ds, tl, gh) {   // T1, T2: thay toàn bộ phần đang chạy bằng câu đã lưu (giữ dòng vàng, nhãn như nay)
   const v = vungCuon(), day = !v || v.scrollHeight - v.scrollTop - v.clientHeight <= 40;   // SUA-P3: đo trước khi vẽ lại
   if (tl && tl.xungho && typeof datXh === 'function') datXh(tl.xungho);   // PD08: AI vừa học cách xưng mới → chữ đổi ngay
+  // 0.11.0 PD85: lượt dừng chờ duyệt (tin xin duyệt + tin AI 'dung') hoặc còn tin chờ bị bỏ qua khi gửi tin mới → tải lại cuộc đã lưu
+  if (D.htId && ((tl && tl.phu && tl.phu.loai === 'xin_duyet') || (typeof xdCho === 'function' && xdCho(ds)))) { ghiHong(tl, gh); await moHt(D.htId); veNutMh(); return; }
   ghiHong(tl, gh); veTin([...ds, tl], !day); veNutMh();
   try { D.ht = (await api('/trochuyen')).hoithoai; veDsHt(); } catch (e) { /* danh sách cuộc cập nhật ở lần sau */ } }
 function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id;
@@ -1709,7 +1826,8 @@ function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id;
 // vẽ lại khung chat thì mất), câu hỏi trở lại ô nhập. Chữ đúng chữ máy chủ trả (đã duyệt), không thêm dấu.
 const htmlChoCn = t => '<div class="tn-bao">' + icoMau(ICON['cloud-download'], 'var(--xem)', 16) + '<span class="f1">' + cum(t) + '</span></div>';
 // </LUOT>
-async function moHt(id) { boLuot(); const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id;
+async function moHt(id) { boLuot(); if (XT && XT.ht !== id) dongXem();   // 0.11.0 PD84: sang cuộc khác thì đóng khung xem
+  const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id;
   $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh();
   if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay()); S.tc = 'dang'; ve();   // nối lại lượt đang chạy
     theoLuot(d.luot_dang, d.tinnhan, ghimKhoa()); } }
@@ -1941,25 +2059,100 @@ const kepCot = (w, khung) => { const t = tranCot(khung), s = w === null || w ===
 const docCot = () => { try { return localStorage.getItem(KHOA_COT); } catch (e) { return null; } };
 const luuCot = w => { try { localStorage.setItem(KHOA_COT, String(w)); } catch (e) { /* máy chặn lưu: lần sau dùng mặc định */ } };
 const docThu = () => { try { return localStorage.getItem(KHOA_THU) === '1'; } catch (e) { return false; } };   // giá trị lạ: coi là mở
-function datThu(thu, p) { try { localStorage.setItem(KHOA_THU, thu ? '1' : '0'); } catch (e) { /* máy chặn lưu */ } if (p) p.classList.toggle('thu-cot', thu); }
+// QĐ716 (0.11.0 PD117 (10); CDA QD716-DL): người dùng tự bấm thu / mở = lựa chọn mới → ghi khóa như cũ + bỏ cờ trang S.thuTam
+function datThu(thu, p) { S.thuTam = false; try { localStorage.setItem(KHOA_THU, thu ? '1' : '0'); } catch (e) { /* máy chặn lưu */ } if (p) p.classList.toggle('thu-cot', thu); }
 function veCot(w) {   // áp độ rộng (đã kẹp) + trạng thái thu gọn lên #p08; điện thoại không áp
   const p = $('#p08'), tc = p && p.querySelector('.tc'); if (!tc || S.xem === 'mb') return null;
   const k = kepCot(w === undefined ? docCot() : w, tc.clientWidth); p.style.setProperty('--tc-cot', k + 'px');
   const v = p.querySelector('.tc-vach'); if (v) { v.setAttribute('aria-valuenow', k); v.setAttribute('aria-valuemax', tranCot(tc.clientWidth)); }
-  p.classList.toggle('thu-cot', docThu()); return k; }
+  p.classList.toggle('thu-cot', docThu() || !!S.thuTam); return k; }   // QĐ716: khung xem đang mở → cột tự thu (cờ trang, KHÔNG ghi khóa)
 function ganChuCot() {
   [['[data-tc-thu]', CHU_COT.thu], ['[data-tc-mo]', CHU_COT.mo], ['[data-tc-timdai]', CHU_COT.tim], ['#p08 .tc-vach', CHU_COT.keo]].forEach(([q, c]) => {
     const e = $(q); if (e) { e.setAttribute('aria-label', c); e.setAttribute('title', c); } }); }
-let keoCot = null;
-document.addEventListener('pointerdown', ev => { const v = ev.target.closest && ev.target.closest('#p08 .tc-vach'); if (!v || S.xem === 'mb') return;
-  keoCot = {x: ev.clientX, w: $('#p08 .tc-trai').getBoundingClientRect().width, v}; v.classList.add('keo'); v.setPointerCapture(ev.pointerId); ev.preventDefault(); });
-document.addEventListener('pointermove', ev => { if (keoCot) veCot(keoCot.w + ev.clientX - keoCot.x); });
-document.addEventListener('pointerup', ev => { if (!keoCot) return; const w = veCot(keoCot.w + ev.clientX - keoCot.x); keoCot.v.classList.remove('keo'); keoCot = null; if (w) luuCot(w); });
-document.addEventListener('dblclick', ev => { if (!(ev.target.closest && ev.target.closest('#p08 .tc-vach'))) return; const w = veCot(COT_MD); if (w) luuCot(w); });
-document.addEventListener('keydown', ev => { if (!(ev.target.closest && ev.target.closest('#p08 .tc-vach')) || !/^Arrow(Left|Right)$/.test(ev.key)) return;
-  ev.preventDefault(); const w = veCot($('#p08 .tc-trai').getBoundingClientRect().width + (ev.key === 'ArrowLeft' ? -16 : 16)); if (w) luuCot(w); });
+// 0.11.0 PD117 (QĐ714, C13 cách A – CPO CUA0-P19P20-DONGY): mã kéo 0.10.1 tách thành 01 hàm dùng chung, gọi 02 lần (cột hội thoại ở
+// đây, khung xem ở khối <XT>). o = {chon, dau: +1 kéo phải thì rộng thêm / −1 kéo phải thì hẹp lại, rong() bề rộng lúc bắt đầu,
+// ap(w) áp + trả bề rộng đã kẹp (null = không áp), luu(w), md() bề rộng nhấp đúp, thu (chỉ khung xem – QĐ715, PD118):
+// {duoi, mo(bat), chay()} – thả khi bề rộng thô dưới `duoi` thì gọi chay() thay vì lưu}. Pointer + setPointerCapture: chuột đi qua
+// iframe không mất sự kiện; lớp xt-keo trên body tắt nhận chuột của iframe trong lúc kéo. Phím ← / → 16 px, nhấp đúp KHÔNG gọi thu.
+function ganVach(o) { let k = null; const trung = ev => ev.target && ev.target.closest && ev.target.closest(o.chon), tho = ev => k.w + o.dau * (ev.clientX - k.x);
+  document.addEventListener('pointerdown', ev => { const v = trung(ev); if (!v || S.xem === 'mb') return;
+    k = {x: ev.clientX, w: o.rong(), v, sap: false}; v.classList.add('keo'); document.body.classList.add('xt-keo'); v.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+  document.addEventListener('pointermove', ev => { if (!k) return; const r = tho(ev);
+    if (o.thu && (r < o.thu.duoi) !== k.sap) { k.sap = !k.sap; o.thu.mo(k.sap); } o.ap(r); });
+  document.addEventListener('pointerup', ev => { if (!k) return; const r = tho(ev), v = k.v, sap = !!o.thu && r < o.thu.duoi; k = null;
+    v.classList.remove('keo'); document.body.classList.remove('xt-keo'); if (sap) { o.thu.mo(false); o.thu.chay(); return; }
+    const w = o.ap(r); if (w) o.luu(w); });
+  document.addEventListener('dblclick', ev => { if (!trung(ev)) return; const w = o.ap(o.md()); if (w) o.luu(w); });
+  document.addEventListener('keydown', ev => { if (!trung(ev) || !/^Arrow(Left|Right)$/.test(ev.key)) return;
+    ev.preventDefault(); const w = o.ap(o.rong() + o.dau * (ev.key === 'ArrowLeft' ? -16 : 16)); if (w) o.luu(w); }); }
+ganVach({chon: '#p08 .tc-vach', dau: 1, rong: () => $('#p08 .tc-trai').getBoundingClientRect().width, ap: veCot, luu: luuCot, md: () => COT_MD});
 window.addEventListener('resize', () => { if (S.trang === '08') veCot(); });
 // </COTHT>
+// <XT> 0.11.0 P19 – khung xem trang web AI tạo, cách ly (PD84 – QĐ710 cách A; CDA PTD-22 5.2–5.5; CPO PT-QD710-CHOT) trong 01 khối liền
+// với vùng tin, đường ngăn kéo được (PD117 – QĐ714, dùng chung ganVach của <COTHT>, C13 cách A), tự đóng khi kéo quá hẹp (PD118 –
+// QĐ715), cột hội thoại tự thu khi mở (QĐ716). Số theo VE-QD714 / VE-QD716 (CDO 5.427–5.432; C14): cuộc tối thiểu 480 (KHUNG_MIN),
+// khung xem tối thiểu 400, vùng kéo 8, mặc định 55% khối (không quá tối đa = khối − 8 − 480); khối < 888 → khung xem phủ cả khối +
+// X09, 0 đường ngăn (xét bề rộng khối thật – CPO QD716-PHIEU-NHAN); điện thoại mở toàn màn; cảm ứng 0 tay kéo.
+// Khung: iframe sandbox ĐÚNG 01 giá trị "allow-scripts" (không cùng nguồn: trang không đọc được phiên, khóa trình duyệt), nguồn A37;
+// .svg hiện bằng <img> (ảnh SVG trong thẻ ảnh không chạy mã – H1). H4: khung tải lần 02 trở đi (trang tự chuyển) → gỡ khung, X06
+// hiện TRONG khung (giữ đầu khung + Tải về), không hộp báo nổi. Khóa `igm360_tc_xem_rong`: 01 số px, chỉ ghi khi khung đang mở và
+// bề rộng ≥ 400 (CDA QD715-DL); tự đóng không ghi đè. Cờ trang S.thuTam: KHÔNG ghi `igm360_tc_thu` (CDA QD716-DL).
+const XT_MIN = 400, XT_VACH = 8, XT_TL = 0.55, XT_THU = XT_MIN - 60, XT_CHIA = KHUNG_MIN + XT_VACH + XT_MIN, KHOA_XT = 'igm360_tc_xem_rong';
+const XT_TRAN = 5 * 1024 * 1024, XT_DUOI = ['.html', '.htm', '.svg'];   // H6: 5 MB / tệp xem (số đề xuất PTD-22 5.4) – lớn hơn chỉ tải về
+var XT = null;   // var: ve() (đầu tệp) đọc được trước dòng này khi khởi động – khung đang mở: {ht, tin, so, ten, el, than, khung (iframe), vach, rong, muon, tai}
+const duoiTep = t => ((/\.[^./\\]+$/.exec(String(t || '')) || [''])[0]).toLowerCase();   // đuôi cuối, chữ thường (DUOI-HOA)
+const laTrangWeb = t => XT_DUOI.includes(duoiTep(t));
+const duongXt = (loai, tin, so) => '/api/trochuyen/tin/' + encodeURIComponent(tin) + '/' + loai + '/' + encodeURIComponent(so);   // A36 'tep', A37 'xem'
+const xtToiDa = khoi => khoi - XT_VACH - KHUNG_MIN;
+const xtMd = khoi => Math.min(xtToiDa(khoi), Math.max(XT_MIN, Math.round(khoi * XT_TL)));
+const xtKep = (w, khoi) => Math.round(Math.max(XT_MIN, Math.min(xtToiDa(khoi), Number(w))));
+const docXem = () => { try { const s = String(localStorage.getItem(KHOA_XT) ?? '').trim(); return /^\d+$/.test(s) && Number(s) >= XT_MIN ? Number(s) : null; }
+  catch (e) { return null; } };   // giá trị lạ / < 400 / máy chặn lưu → mặc định
+const luuXem = w => { try { localStorage.setItem(KHOA_XT, String(Math.round(w))); } catch (e) { /* máy chặn lưu: lần sau dùng mặc định */ } };
+function veXem(w) {   // chia đôi (--xt-rong đã kẹp) hay phủ cả khối; trả bề rộng đã áp, null khi phủ
+  const p = $('#p08'), g = p && p.querySelector('.tc-giua'); if (!XT || !g) return null;
+  const khoi = g.clientWidth, phu = S.xem === 'mb' || khoi < XT_CHIA; p.classList.toggle('xt-phu', phu); p.classList.toggle('xt-chia', !phu);
+  if (phu) return null;
+  const r = w === undefined || w === null || !Number.isFinite(Number(w)) ? xtMd(khoi) : xtKep(w, khoi); p.style.setProperty('--xt-rong', r + 'px'); XT.rong = r;
+  if (XT.vach) { XT.vach.setAttribute('aria-valuenow', r); XT.vach.setAttribute('aria-valuemax', xtToiDa(khoi)); }
+  return r; }
+function moXem(tin, so, ten) {   // nút Xem ở chip tệp (X01)
+  const p = $('#p08'), g = p && p.querySelector('.tc-giua'); if (!g) return; if (XT) dongXem(true);
+  const C = CHU_XD, mb = S.xem === 'mb', cam = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, svg = duoiTep(ten) === '.svg';
+  const tai = '<a class="' + (mb ? 'xt-tron' : 'btn btn-phu xt-tai') + '" href="' + esc(duongXt('tep', tin, so)) + '" download' + (mb ? ' aria-label="' + esc(xh(C.tai)) + '" title="' + esc(xh(C.tai)) + '"' : '') + '>'
+    + icoMau(ICON.download, 'var(--chu)', mb ? 20 : 16) + (mb ? '' : xdDien(C.tai)) + '</a>';
+  const nut = (nhan, ic, lop) => '<button class="xt-tron' + (lop ? ' ' + lop : '') + '" data-xt-dong aria-label="' + esc(xh(nhan)) + '" title="' + esc(xh(nhan)) + '">' + icoMau(ICON[ic], 'var(--chu)', 20) + '</button>';
+  const k = document.createElement('section'); k.className = 'xt-khung'; k.setAttribute('aria-label', ten);
+  k.innerHTML = '<div class="xt-dau">' + (mb ? nut(C.quay_lai, 'chevron-left') : nut(C.ve_cuoc, 'chevron-left', 'xt-lai')) + icoMau(ICON.globe, 'var(--xanh-chu)', 18)
+    + '<span class="xt-ten">' + esc(ten) + '</span>' + (mb ? '' : '<span class="xt-loai">' + xdDien(C.loai_web) + '</span>') + '<span class="xt-cach"></span>'
+    + tai + (mb ? '' : nut(C.dong, 'x')) + '</div><div class="xt-ghi">' + xdDien(C.ghi_xem) + '</div>';
+  const than = document.createElement('div'); than.className = 'xt-than'; k.appendChild(than);
+  const f = document.createElement(svg ? 'img' : 'iframe');
+  if (svg) { f.className = 'xt-anh'; f.setAttribute('alt', ten); }
+  else { f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.setAttribute('title', ten);   // PTD-22 5.3 – đặt trước nguồn
+    f.addEventListener('load', () => { if (XT && XT.khung === f && ++XT.tai >= 2) goKhung(); }); }   // H4
+  f.setAttribute('src', duongXt('xem', tin, so)); than.appendChild(f);
+  let v = null;
+  if (!mb && !cam) { v = document.createElement('div'); v.className = 'xt-vach'; v.setAttribute('role', 'separator'); v.setAttribute('aria-orientation', 'vertical');
+    v.setAttribute('tabindex', '0'); v.setAttribute('aria-label', xh(C.keo)); v.setAttribute('title', xh(C.keo_re)); v.setAttribute('aria-valuemin', XT_MIN);
+    v.innerHTML = '<span class="xt-goi">' + xdDien(C.tha_dong) + '</span>'; g.appendChild(v); }
+  g.appendChild(k);
+  XT = {ht: D.htId, tin, so, ten, el: k, than, khung: svg ? null : f, vach: v, rong: null, muon: docXem(), tai: 0};
+  p.classList.add('xt-mo'); if (!mb) { S.thuTam = true; veCot(); }   // QĐ716: cột tự thu (cờ trang), khối rộng ra trước khi tính
+  veXem(XT.muon); }
+function goKhung() {   // H4: trang tự chuyển → gỡ khung, X06 trong thân khung (icon circle-slash – I4 TẠM)
+  if (!XT || !XT.than) return; XT.khung = null; const C = CHU_XD;
+  XT.than.innerHTML = '<div class="xt-go">' + icoMau(ICON['circle-slash'], 'var(--phu)', 32) + '<div class="xt-go-tieude">' + xdDien(C.go_tieude) + '</div>'
+    + '<div class="xt-go-dong">' + xdDien(C.go_dong) + '</div></div>'; }
+function dongXem(thay) {   // 01 hàm đóng: nút ✕ / ‹ (X04, X09) và tự đóng QĐ715; `thay` = mở tệp khác ngay sau (giữ cột thu)
+  if (!XT) return; const p = $('#p08'); XT.el.remove(); if (XT.vach) XT.vach.remove(); XT = null;
+  if (p) { p.classList.remove('xt-mo', 'xt-phu', 'xt-chia'); p.style.removeProperty('--xt-rong'); }
+  if (!thay) { S.thuTam = false; veCot(); } }   // QĐ716: bỏ cờ, ĐỌC LẠI igm360_tc_thu
+ganVach({chon: '#p08 .xt-vach', dau: -1, rong: () => (XT && XT.rong) || XT_MIN, ap: w => veXem(w), md: () => null,
+  luu: w => { if (XT && w >= XT_MIN) { XT.muon = w; luuXem(w); } },
+  thu: {duoi: XT_THU, mo: b => { if (XT) { XT.el.classList.toggle('xt-dang-thu', b); if (XT.vach) XT.vach.classList.toggle('xt-sap', b); } }, chay: () => dongXem()}});
+window.addEventListener('resize', () => { if (XT) veXem(XT.muon); });
+// </XT>
 // 0.10.1 PD27 (QĐ684; QĐ579 + bổ sung; bản vẽ F10): máy tính – dòng ghi chú chân khối (dòng giai đoạn .gd-dong cuối ngăn) lên dải 52 ở đáy
 // khối chi tiết, khối menu dải trống (CSS); ngăn không có ghi chú (Chung, Cập nhật, Két khóa) không dải. Điện thoại giữ như cũ.
 function datChanCd() {
@@ -2621,10 +2814,13 @@ document.addEventListener('click', async ev => {
     catch (e) { bao('Gọi thử chưa đạt: ' + cau(e.message), 'loi'); } t.disabled = false; await napMoHinh(); return; }
   else if (d.chep) { try { await navigator.clipboard.writeText(d.chep); bao('Đã chép mã thiết bị.', 'xong'); } catch (e) { bao((typeof xh === 'function' ? xh : String)('{Gọi} chép tay mã ') + d.chep + '.', 'thongtin'); } }
   else if (d.chepTin) { const x = (D.tin || []).find(y => y.id === d.chepTin); if (x) { try { await navigator.clipboard.writeText(x.noidung); bao('Đã chép câu trả lời.', 'xong'); } catch (e) { /* */ } } }
-  else if ('tcThu' in d) datThu(true, $('#p08'));   // 0.10.1 PD11 (QĐ427): thu cột hội thoại thành dải 56 px
-  else if ('tcMo' in d) { datThu(false, $('#p08')); veCot(); }
-  else if ('tcTimdai' in d) { datThu(false, $('#p08')); veCot(); const i = $('#tc-tim input'); if (i) i.focus(); }   // CDO F7: mở cột + con trỏ vào ô tìm
-  else if ('tcMoi' in d) { boLuot(); D.htId = null; D.ghimMoi = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; veDsHt(); $('#tc-o').focus(); }
+  else if ('tcThu' in d) { datThu(true, $('#p08')); if (XT) veXem(XT.muon); }   // 0.10.1 PD11 (QĐ427): thu cột hội thoại thành dải 56 px
+  else if ('tcMo' in d) { datThu(false, $('#p08')); veCot(); if (XT) veXem(XT.muon); }   // QĐ716: khung xem đang mở → tính lại chia đôi / phủ
+  else if ('tcTimdai' in d) { datThu(false, $('#p08')); veCot(); if (XT) veXem(XT.muon); const i = $('#tc-tim input'); if (i) i.focus(); }   // CDO F7: mở cột + con trỏ vào ô tìm
+  else if (d.xdDuyet) { await duyetTin(d.xdDuyet, d.xdCho === '1', t); return; }   // 0.11.0 PD85: Cho phép 01 lần / Từ chối → A35
+  else if (d.xtXem) moXem(d.xtXem, d.xtSo, d.xtTen);   // 0.11.0 PD84: Xem trang web AI tạo (A37)
+  else if ('xtDong' in d) dongXem();   // ✕ / ‹ (X04, X09)
+  else if ('tcMoi' in d) { boLuot(); dongXem(); D.htId = null; D.ghimMoi = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; veDsHt(); $('#tc-o').focus(); }
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { await guiTin(); return; }

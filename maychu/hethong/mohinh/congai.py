@@ -1162,11 +1162,20 @@ def _congcu_luot(taikhoan: int):
         return None
 
 
-# QĐ195 (Y36e, lỗi H17): trò chuyện của anh không đặt trần lượt, được tra web; vẫn cấm lệnh máy, cấm ghi/sửa tệp
-# (giống Codex `--sandbox read-only`). Phanh kẹt vòng: 600 giây/câu (GIAY_TOIDA). Việc khác (Gọi thử, việc nền) giữ 01 lượt.
+# QĐ195 (Y36e, lỗi H17): trò chuyện của anh không đặt trần lượt, được tra web; vẫn cấm lệnh máy. QĐ707 (0.11.0 P19 PD76, R6):
+# ghi / sửa tệp TRONG thư mục lượt khi người của lượt cho phép từng lần (cổng duyệt – móc `moc_duyet.py`); lượt chưa đủ
+# điều kiện (không thư mục lượt – C6; bản Claude Code chưa đạt bộ thử E1–E8 – PD99) vẫn cấm ghi / sửa tệp như cũ.
+# Phanh kẹt vòng: 600 giây/câu (GIAY_TOIDA). Việc khác (Gọi thử, việc nền) giữ 01 lượt.
 _TRA_WEB: contextvars.ContextVar = contextvars.ContextVar("igm360_tra_web", default=False)
 CONGCU_TRA_WEB = "WebSearch,WebFetch"                      # công cụ duy nhất có mặt và được phép
 CONGCU_CAM = "Bash,PowerShell,Write,Edit,MultiEdit,NotebookEdit"   # chặn thêm 01 lớp, phòng cài đặt máy bật lại
+# 0.11.0 P19 PD76 (QĐ707 (2), (3); PTD-22 4.1 R1): nhóm "hỏi" có trong `--tools` nhưng KHÔNG có trong `--allowedTools`;
+# `--permission-prompts none` → lần gọi móc không trả `defer` (vd nhiều lần cùng lượt) đi luồng duyệt thường và bị từ chối.
+CONGCU_HOI = "Write,Edit"
+CONGCU_CAM_GHI = "Bash,PowerShell,MultiEdit,NotebookEdit"   # `--disallowedTools` của lượt có Write / Edit
+CO_KHONG_HOI = ["--permission-prompts", "none"]
+# PD81 (D2): lượt chạy tiếp sau khi bấm duyệt – {ma_phien} của H14; `--resume`, KHÔNG gửi câu.
+_TIEP: contextvars.ContextVar = contextvars.ContextVar("igm360_chay_tiep", default=None)
 # QĐ374 (KIEM-BM-16d): mô hình không có công cụ chạy lệnh máy.
 # (a) Codex: tắt shell_tool (Codex 0.172.0 spec_plan.rs 1289–1296: không đăng ký công cụ chạy lệnh) và view_image
 #     (spec_plan.rs 1497–1499: không có công cụ đọc tệp ảnh) – CDA KT-QĐ374. Cờ `--disable` khai báo global, đặt sau
@@ -1209,12 +1218,26 @@ def _thumuc_dangnhap() -> list[Path]:
     return ds
 
 
-def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None) -> str:
+MOC_DUYET = Path(__file__).resolve().parent / "moc_duyet.py"   # P19 PD77: mã máy chủ, ngoài thư mục lượt (AI không đọc)
+
+
+def _lenh_moc(thumuc_dau: Path, thumuc_luot: Path) -> str:
+    """C1 (CDA SOAT-PD0110e-CDA): chuỗi `command` của móc – mỗi phần ghép bằng `shlex.quote` (đường có dấu cách, `'`, `"`)."""
+    import shlex
+    import sys
+    return " ".join(shlex.quote(str(x)) for x in (sys.executable, "-I", MOC_DUYET, thumuc_dau, thumuc_luot))
+
+
+def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None, ghi_tep: bool = False) -> str:
     """01 JSON cho `--settings` của lượt trò chuyện Claude (F10). `them`: khóa khác gộp vào cùng JSON (PD64 `fastMode`).
     PD75 (CDA phiếu 18 mục 11 – lớp chặn thứ 02 cho `tam_luot/`): `deny` thêm `_loidan/`, `_cho/` và mọi thư mục lượt
     khác đang có lúc mở lượt (trừ thư mục của chính lượt). JSON LUÔN ghi ra tệp `tam_luot/_loidan/<mã lượt>.settings.json`
     (600; lượt tra mạng không có thư mục lượt: `tra_<16 hex>`) và trả ĐƯỜNG TỆP cho `--settings` – không vướng giới hạn
-    131.072 byte của 01 tham số dòng lệnh Linux; tệp dọn cùng PD21 (`_loidan/` quá 03 ngày)."""
+    131.072 byte của 01 tham số dòng lệnh Linux; tệp dọn cùng PD21 (`_loidan/` quá 03 ngày).
+    0.11.0 P19 PD77: `deny` có 01 luật CỐ ĐỊNH `Read(//…/tam_luot/_duyet/**)` (`_duyet` không tính là "thư mục lượt khác").
+    `ghi_tep` (lượt có Write / Edit – PD76, C6, PD99): + `blockWritesOutsideWorkingDirectories`, luật `Edit(...)` song song cho
+    mọi đường của `deny`, móc `PreToolUse` `Write|Edit` (thư mục dấu `_duyet/<lượt>` 700). K2: lượt chạy tiếp truyền thư mục
+    lượt GỐC nên vòng "thư mục lượt khác" không chặn chính thư mục đó."""
     goc = Path(thumuc_luot).parent.parent if thumuc_luot is not None else ketnoi.thumuc_dulieu()
     tam = goc / loidan.TAM_LUOT
     try:
@@ -1223,15 +1246,22 @@ def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None) ->
         muc = []
     chinh = Path(thumuc_luot).name if thumuc_luot is not None else None
     try:
-        khac = sorted((x for x in tam.iterdir() if x.name not in (loidan.LOIDAN, loidan.CHO, chinh)), key=lambda x: x.name)
+        khac = sorted((x for x in tam.iterdir() if x.name not in (loidan.LOIDAN, loidan.CHO, loidan.DUYET, chinh)),
+                      key=lambda x: x.name)
     except OSError:
         khac = []
     cam = []
-    for p in [*muc, tam / loidan.LOIDAN, tam / loidan.CHO, *khac, *_thumuc_dangnhap()]:
+    for p in [*muc, tam / loidan.LOIDAN, tam / loidan.CHO, tam / loidan.DUYET, *khac, *_thumuc_dangnhap()]:
         luat = _luat_doc(p)
         if luat not in cam:
             cam.append(luat)
     cd = {"permissions": {"blockReadsOutsideWorkingDirectories": True, "deny": cam}}
+    if ghi_tep and thumuc_luot is not None:
+        cd["permissions"]["blockWritesOutsideWorkingDirectories"] = True
+        cd["permissions"]["deny"] = cam + ["Edit(" + x[len("Read("):] for x in cam]
+        dau = loidan.tao_thumuc(tam / loidan.DUYET / chinh)
+        cd["hooks"] = {"PreToolUse": [{"matcher": "Write|Edit",
+                                       "hooks": [{"type": "command", "command": _lenh_moc(dau, Path(thumuc_luot))}]}]}
     for k, v in (them or {}).items():
         cd[k] = v
     ten = (chinh or "tra_" + os.urandom(8).hex()) + ".settings.json"
@@ -1318,18 +1348,30 @@ def _goi_claude(taikhoan: int, cau: str, mohinh: str | None, cli: str | None = N
 def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None) -> dict:
     lenh = [cli or dangnhap_goi._cli("claude"), "-p", "--output-format", "stream-json", "--verbose"]   # cli: Y46 kiểm thử bản mới
     ld = _LOIDAN.get() if cli is None else None   # PD12: kiểm bản CLI mới không mang lời dặn
+    luot_tc = _THUMUC_LUOT.get() if cli is None else None
+    # P19 (CDA SOAT-P19-MAYCHU Đ1): 01 quyết định `ghi_tep` / lượt – dùng cho cả cờ (PD76) và câu dặn R07, R08 (PD86, PD84 H2)
+    ghi_tep = luot_tc is not None and ghi_tep_bat(Path(luot_tc).parent.parent)   # C6, PD99
+    if ghi_tep and ld:
+        ld = {**ld, "codinh": loidan.them_dan_duyet(ld.get("codinh")),
+              "tep": ld.get("tep") or loidan.duong_tep(Path(luot_tc).name, Path(luot_tc).parent.parent)}
     tep = loidan.ghi_tep(ld["tep"], ld["codinh"]) if ld and ld.get("codinh") and ld.get("tep") else None
     if tep is not None:
         lenh += [CO_LOIDAN_CLAUDE, str(tep)]   # PD11: phần cố định giữ từng byte (bộ nhớ đệm, QĐ617)
-    dk = _TEP.get()
-    if dk and dk.get("ds"):
-        cau = cau + "\n\n" + dk["ds"]   # PD18: câu gửi kèm danh sách tệp, Claude tự mở trong thư mục lượt
-    kn = _KN_A.get() if cli is None and _THUMUC_LUOT.get() is None else None   # PD34 (A): lượt không phải trò chuyện
-    if kn:
-        cau = cau + "\n\n" + kn["chen"]
-    cau = loidan.cau_claude(ld, cau)
+    tiep = _TIEP.get() if cli is None and _THUMUC_LUOT.get() is not None else None
+    kn = None
+    if tiep:   # P19 PD81 (D2): chạy tiếp phiên cũ sau khi bấm duyệt – `--resume <mã phiên H14>`, KHÔNG gửi câu (stdin rỗng)
+        lenh += ["--resume", tiep["ma_phien"]]
+        cau = ""
+    else:
+        dk = _TEP.get()
+        if dk and dk.get("ds"):
+            cau = cau + "\n\n" + dk["ds"]   # PD18: câu gửi kèm danh sách tệp, Claude tự mở trong thư mục lượt
+        kn = _KN_A.get() if cli is None and _THUMUC_LUOT.get() is None else None   # PD34 (A): lượt không phải trò chuyện
+        if kn:
+            cau = cau + "\n\n" + kn["chen"]
+        cau = loidan.cau_claude(ld, cau)
     try:
-        kq = _goi_claude_chay(lenh, taikhoan, cau, mohinh, cli)
+        kq = _goi_claude_chay(lenh, taikhoan, cau, mohinh, cli, ghi_tep)
         if kn:
             kq["kynang_dung"] = [{"ma": kn["ma"], "phienban": kn["phienban"]}]   # PD33 cách A
         return kq
@@ -1337,12 +1379,54 @@ def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None)
         loidan.xoa_tep(tep)   # tệp sót (bị giữ trên Windows) để `loidan.don_tam_luot` dọn
 
 
-def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cli: str | None) -> dict:
+def _ban_claude() -> str | None:
+    """Số bản Claude Code mà lượt mới dùng – cùng quy tắc `dangnhap_goi._cli` (biến môi trường > bản đã nâng > bản trong gói)."""
+    from maychu.hethong.mohinh import nangcli
+    try:
+        bien = dangnhap_goi.GOI["claude"]["cli_bien"]
+        if bien in os.environ:
+            return nangcli.ban_cua(os.environ[bien])
+        return nangcli.ban_cli("claude")[0]
+    except Exception:  # noqa: BLE001 - không rõ bản → không nạp Write / Edit (an toàn mặc định)
+        return None
+
+
+def ghi_tep_bat(thumuc=None) -> bool:
+    """PD99 (C5 cách AB): lượt trò chuyện chỉ nạp Write / Edit khi bản Claude Code lượt sẽ dùng có kết quả bộ thử E1–E8
+    `dat` = true (`nangcli.ket_qua_defer`); chưa có kết quả / không đạt / lỗi đọc → False. Chưa bản nào đạt thì không hỏi
+    số bản (0 lần chạy `--version`)."""
+    from maychu.hethong.mohinh import nangcli
+    try:
+        ds = nangcli.ds_defer(thumuc)
+        if not any(isinstance(v, dict) and v.get("dat") is True for v in ds.values()):
+            return False
+        ban = _ban_claude()
+        kq = ds.get(ban) if ban else None
+        return isinstance(kq, dict) and kq.get("dat") is True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def co_claude_tc(luot_tc: Path | None, tra_web: bool, ghi_tep: bool) -> list:
+    """Cờ công cụ của lượt trò chuyện Claude (QĐ195; PD18; P19 PD76 – 03 nhóm). 01 chỗ dựng cho lượt thật và bộ thử E1–E8
+    (`thu_defer`, S1). `ghi_tep` chỉ khi có thư mục lượt (C6 bắt buộc)."""
+    web = "," + CONGCU_TRA_WEB if tra_web else ""
+    if ghi_tep and luot_tc is not None:
+        return ["--tools", CONGCU_LUOT + "," + CONGCU_HOI + web, "--allowedTools", CONGCU_LUOT + web, *CO_KHONG_HOI,
+                "--disallowedTools", CONGCU_CAM_GHI, "--strict-mcp-config",
+                "--settings", _caidat_claude(luot_tc, ghi_tep=True)]
+    cc = CONGCU_LUOT + web
+    return ["--tools", cc, "--allowedTools", cc, "--disallowedTools", CONGCU_CAM, "--strict-mcp-config",
+            "--settings", _caidat_claude(luot_tc)]
+
+
+def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cli: str | None,
+                     ghi_tep: bool = False) -> dict:
+    """`ghi_tep` (Đ1): quyết định duy nhất của lượt, tính ở `_goi_claude_ld` (cùng quyết định câu dặn R07, R08)."""
     luot_tc = _THUMUC_LUOT.get()
+    ghi_tep = bool(ghi_tep) and luot_tc is not None and cli is None   # PD76, C6
     if _TRA_WEB.get() or luot_tc is not None:   # lượt trò chuyện (QĐ195; PD18 – QĐ440, QĐ616)
-        cc = CONGCU_LUOT + ("," + CONGCU_TRA_WEB if _TRA_WEB.get() else "")
-        lenh += ["--tools", cc, "--allowedTools", cc, "--disallowedTools", CONGCU_CAM, "--strict-mcp-config",
-                 "--settings", _caidat_claude(luot_tc)]
+        lenh += co_claude_tc(luot_tc, bool(_TRA_WEB.get()), ghi_tep)
     else:
         lenh += ["--max-turns", "1", *CLAUDE_KHONG_CONGCU]   # QĐ374 (c)
     if mohinh:
@@ -1361,19 +1445,30 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
         la = _congcu_la_trong(r.stdout)   # PD35: lượt không người nghe – đọc sau khi xong, không lấy chữ trả lời
         if la is not None:
             raise ChanCongCu(la)
-    kq, hm, bao = None, {}, None
+    kq, hm, bao, phien = None, {}, None, None
     for dong in r.stdout.splitlines():
         try:
             o = json.loads(dong)
         except ValueError:
             continue
-        if o.get("type") == "system" and o.get("subtype") == "init" and isinstance(o.get("model"), str):
-            bao = o["model"].strip()[:80] or None   # Y31c S4: mô hình CLI thực dùng (dòng khởi đầu stream-json)
+        if o.get("type") == "system" and o.get("subtype") == "init":
+            if isinstance(o.get("model"), str):
+                bao = o["model"].strip()[:80] or None   # Y31c S4: mô hình CLI thực dùng (dòng khởi đầu stream-json)
+            if isinstance(o.get("session_id"), str):
+                phien = o["session_id"]   # P19 PD79 (D1): mã phiên cho `--resume`
         elif o.get("type") == "rate_limit_event":
             hm.update(han_muc_claude(o.get("rate_limit_info") or {}))
         elif o.get("type") == "result":
             kq = o
     dung_kn = _kynang_d(r.stdout) if luot_tc is not None and cli is None else []   # PD33 cách D
+    hoan = _ket_cuc_hoan(kq, phien) if ghi_tep else None
+    if hoan is not None:   # PD79: kết cục "hoãn" (`tool_deferred`) – không phải lỗi, không phải hết hạn mức
+        u = (kq or {}).get("usage") or {}
+        tk = (kq or {}).get("total_cost_usd")
+        return {"chu": (kq or {}).get("result") or "", "cho_duyet": hoan, "hanmuc": hm, "mohinh_bao": bao,
+                "vao": sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
+                "ra": int(u.get("output_tokens") or 0), "sotien": None, "tien_ma": "USD", "kynang_dung": dung_kn,
+                "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None}
     if not kq or kq.get("is_error") or kq.get("subtype") not in (None, "success"):
         ngan, ct = _loi_claude(kq, r)
         if hm.get("het") or hm.get("het_mh") or hm.get("het_khongro") or any(x in ct.lower() for x in HET_HANMUC):
@@ -1387,6 +1482,23 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
     return {"chu": kq.get("result") or "", "vao": vao, "ra": int(u.get("output_tokens") or 0), "sotien": None,
             "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None, "tien_ma": "USD", "hanmuc": hm,
             "mohinh_bao": bao, "kynang_dung": dung_kn}
+
+
+def _ket_cuc_hoan(kq: dict | None, phien: str | None) -> dict | None:
+    """PD79 (D1): dòng `result` có `stop_reason` 'tool_deferred' + `deferred_tool_use` {id, name, input} → {tool_use_id,
+    ten, thamso, ma_phien} (`session_id` lấy ở dòng `result`, thiếu thì dòng `system/init`); không phải → None.
+    Thiếu mã lần gọi / mã phiên (không chạy tiếp được) → `LoiAI` (lỗi nguồn như thường)."""
+    if not isinstance(kq, dict) or kq.get("stop_reason") != "tool_deferred":
+        return None
+    dt = kq.get("deferred_tool_use")
+    if not isinstance(dt, dict):
+        return None
+    ma = kq.get("session_id") if isinstance(kq.get("session_id"), str) else phien
+    tid, ten = dt.get("id"), dt.get("name")
+    if not (isinstance(tid, str) and tid and isinstance(ten, str) and ten and ma):
+        raise LoiAI("Claude", "không trả kết quả", "tool_deferred")
+    return {"tool_use_id": tid, "ten": ten, "thamso": dt.get("input") if isinstance(dt.get("input"), dict) else {},
+            "ma_phien": ma}
 
 
 def _kynang_d(dong_ra: str) -> list[dict]:
@@ -1604,7 +1716,9 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     ms = int((time.monotonic() - t0) * 1000)
     bo_het_mo_hinh(d["id"], ma_mh)
     ghi_han_muc(d["id"], kq.get("hanmuc") or {}, thumuc)
-    kq["nhatky_ai_id"] = _ghi_g04(d, kq, "xong", ms, viecnen_id, thumuc)
+    cd = kq.get("cho_duyet")   # P19 PD79: hoãn chờ duyệt = 'xong' + lydo 'cho_duyet:<tên>'; KHÔNG thử nguồn sau (PTD-22 1.6)
+    kq["nhatky_ai_id"] = _ghi_g04(d, kq, "xong", ms, viecnen_id, thumuc,
+                                  lydo=("cho_duyet:" + ten_sach(cd.get("ten"))) if cd else None)
     return kq
 
 
@@ -1659,7 +1773,8 @@ def _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc) -> dict:
 
 
 def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_id=None, thumuc=None,
-        client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None) -> dict:
+        client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None,
+        luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -1667,20 +1782,25 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     0.11.0 PD16, PD18, PD19: lượt trò chuyện có `ma_luot` chạy CLI trong thư mục lượt `tam_luot/<ma_luot>/`; `tep` =
     {ds, chen} (danh sách tệp cho Claude, chữ tệp chèn cho Codex) do `trochuyen` ghép. Gọi thử, việc nền: không có cả 02.
     0.11.0 P8 PD33, PD34: `cau_kn` = câu dùng để chọn kỹ năng đường A (trò chuyện: câu hỏi mới, không gồm lịch sử; trống thì
-    dùng `cau`); Gọi thử không chọn. Lượt được → 01 dòng F04 / kỹ năng đã dùng (cách D: Claude Read; cách A: máy chủ chèn)."""
+    dùng `cau`); Gọi thử không chọn. Lượt được → 01 dòng F04 / kỹ năng đã dùng (cách D: Claude Read; cách A: máy chủ chèn).
+    0.11.0 P19 PD81: lượt chạy tiếp sau khi bấm duyệt – `luot_goc` (thư mục lượt GỐC, R2, K2), `nguon_tiep` (CHỈ nguồn H14,
+    bỏ qua thứ tự / ghim / chuyển nguồn – R3, R4), `ma_phien` (`--resume`, câu rỗng – D2). Lượt hoãn chờ duyệt trả thêm
+    `cho_duyet` {tool_use_id, ten, thamso, ma_phien} (PD79) – `ma_phien` chỉ để `trochuyen` ghi H14, không ra API."""
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
     tra_web = _TRA_WEB.set(loai_viec == "trochuyen" and not chi_nguon_id)   # QĐ195: chỉ trò chuyện của anh
     ld = _LOIDAN.set(None if chi_nguon_id else _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc))   # PD12: Gọi thử
     la_tc = loai_viec == "trochuyen" and not chi_nguon_id
-    tm = _THUMUC_LUOT.set(loidan.thumuc_luot(ma_luot, thumuc) if la_tc and ma_luot else None)   # PD16
+    tm = _THUMUC_LUOT.set(loidan.thumuc_luot(luot_goc or ma_luot, thumuc) if la_tc and (luot_goc or ma_luot) else None)   # PD16; PD81 R2
+    tiep = _TIEP.set({"ma_phien": ma_phien} if la_tc and ma_phien else None)   # PD81 D2
     dk = _TEP.set(tep if la_tc else None)   # PD18, PD19
     kn = _KN_A.set(None if chi_nguon_id else _chon_kn(cau_kn or cau, thumuc))   # PD34 (A); PD12: Gọi thử không
     cc = _KN_CC.set(_co_kn_cc(thumuc) if la_tc and _NGHE.get() is not None else None)   # P22 PD119
     ht = _HOITHOAI.set(hoithoai_id)   # PD35: nguồn chuông lượt bị chặn
     try:
         try:
-            kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client)
+            kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client,
+                            nguon_tiep if la_tc else None, mohinh_tiep)
         except ChanCongCu as e:
             if _NGHE.get() is not None:   # có người nghe: đi đường Dừng (trang nhận phần chữ đã có)
                 raise
@@ -1694,6 +1814,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
         _KN_CC.reset(cc)
         _KN_A.reset(kn)
         _TEP.reset(dk)
+        _TIEP.reset(tiep)
         _THUMUC_LUOT.reset(tm)
         _LOIDAN.reset(ld)
         _TRA_WEB.reset(tra_web)
@@ -1717,10 +1838,27 @@ def _chon_kn(cau: str, thumuc) -> dict | None:
         return None
 
 
-def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client) -> dict:
+def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client, nguon_tiep=None,
+               mohinh_tiep=None) -> dict:
     ghim_hong, nghi, nghi_mh, het_dau, loi_dau, da_ghim = None, {}, {}, None, None, {}
     with _ChoCho(sem):
         ds = _nguon(thumuc, loai_viec)
+        if nguon_tiep:   # P19 PD81 (R3, R4): chạy tiếp CHỈ trên đúng nguồn H14 – không ghim, không chuyển nguồn
+            ds, mohinh_id = [d for d in ds if d["id"] == nguon_tiep], None
+            dong = danhmuc_mohinh.dong_cua(ds[0]["id"], mohinh_tiep, thumuc) if ds and mohinh_tiep else None
+            if dong:   # Đ2 (CDA SOAT-P19-MAYCHU): cùng mô hình lượt gốc (`--model`); hết hạn mức → cùng nguồn, cùng phiên,
+                # bỏ `--model` (QĐ183 – ghim không dùng được thì về mô hình mặc định), không chuyển nguồn
+                d = ds[0]
+                kq = _thu({**d, "mohinh": dong}, cau, bo_qua, viecnen_id, thumuc, client, ghim=True)
+                if isinstance(kq, dict):
+                    return {"chu": kq["chu"], "nguon": d["ten"], "nguon_id": d["id"], "nhatky_ai_id": kq["nhatky_ai_id"],
+                            "mohinh_id": dong["id"], "mohinh": dong["ma"], "mohinh_bao": kq.get("mohinh_bao"),
+                            "ghim_hong": None, "md_hong": None, "ghim_khoa": None, "bo_qua": bo_qua,
+                            "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
+                            **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
+                if not str(kq).startswith("hết hạn mức"):   # nguồn đó lỗi: báo lỗi, không thử lại
+                    return {"loi": "Mọi nguồn AI đều chưa dùng được", "bo_qua": bo_qua, "ghim_hong": None}
+                nghi[d["id"]] = kq   # HET_CA_TK (cả tài khoản) → vòng dưới không gọi lại
         if danhmuc_mohinh.la_viec_nen(loai_viec) or viecnen_id is not None:
             mohinh_id = None   # K-VN Đ2: lượt gọi từ việc nền hoặc bot không đọc ghim, chặn ở cổng (không trông vào nơi gọi)
         if mohinh_id and not chi_nguon_id:
@@ -1738,7 +1876,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                 if isinstance(kq, dict):
                     return {"chu": kq["chu"], "nguon": d["ten"], "nguon_id": d["id"], "nhatky_ai_id": kq["nhatky_ai_id"],
                             "mohinh_id": dong["id"], "mohinh": ma, "mohinh_bao": kq.get("mohinh_bao"), "ghim_hong": None,
-                            "kynang_dung": kq.get("kynang_dung"),
+                            "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
                             "ghim_khoa": khoa, "bo_qua": bo_qua, **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
                 nghi[d["id"]], nghi_mh[d["id"]], da_ghim[d["id"]] = kq, ma, ma
                 het = het or str(kq).startswith("hết hạn mức")
@@ -1774,7 +1912,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                 return {"chu": kq["chu"], "nguon": d["ten"], "nguon_id": d["id"], "nhatky_ai_id": kq["nhatky_ai_id"],
                         "mohinh_id": mh.get("id"), "mohinh": mh.get("ma"), "mohinh_bao": kq.get("mohinh_bao"),
                         "ghim_hong": ghim_hong, "md_hong": md_hong, "ghim_khoa": None, "bo_qua": bo_qua,
-                        "kynang_dung": kq.get("kynang_dung"),
+                        "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
                         **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
             if het_dau is None and str(kq).startswith("hết hạn mức"):
                 het_dau = d

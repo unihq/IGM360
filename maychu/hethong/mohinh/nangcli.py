@@ -106,6 +106,97 @@ def ghi_ket_qua_congcu(ban: str, kq: dict, thumuc: Path | None = None) -> None:
         ghi_trangthai(d, thumuc)
 
 
+# 0.11.0 P19 PD98, PD99 (C5 cách AB, C5b; QĐ707 (4)): kết quả bộ thử E1–E8 (cổng duyệt ghi tệp) THEO TỪNG BẢN Claude Code –
+# khóa gốc riêng `defer` (cùng lý do P22 `congcu_as`: `nang` ghi đè cả phần gói bằng bản đọc lúc bắt đầu, bộ thử chạy nền
+# ghi sau đó sẽ bị mất nếu nằm trong phần gói). {"<bản>": {"dat": bool, "luc", "ca": [mã ca không đạt], "giay": {ca: giây}}}.
+KHOA_DEFER = "defer"
+_LUONG_DEFER = {"t": None}   # luồng nền bộ thử của lượt nâng gần nhất (bài kiểm chờ luồng này)
+
+
+def ds_defer(thumuc: Path | None = None) -> dict:
+    ds = doc_trangthai(thumuc).get(KHOA_DEFER)
+    return ds if isinstance(ds, dict) else {}
+
+
+def ket_qua_defer(ban: str, thumuc: Path | None = None) -> dict | None:
+    kq = ds_defer(thumuc).get(ban)
+    return kq if isinstance(kq, dict) else None
+
+
+def ghi_ket_qua_defer(ban: str, kq: dict, thumuc: Path | None = None) -> None:
+    """Đọc – sửa – ghi dưới `_KHOA_TT` (như `_sua_goi`), chỉ thay 01 bản của khóa `defer`."""
+    with _KHOA_TT:
+        d = doc_trangthai(thumuc)
+        ds = d.get(KHOA_DEFER)
+        d[KHOA_DEFER] = {**(ds if isinstance(ds, dict) else {}), ban: kq}
+        ghi_trangthai(d, thumuc)
+
+
+def chay_defer(ban: str, cli: str, thumuc: Path | None = None, nguoi: str | None = None) -> dict:
+    """PD98: chạy bộ thử E1–E8 (`thu_defer.chay_bo`) cho 01 bản Claude Code rồi ghi kết quả theo bản + F04 `thu_defer` + chuông
+    `cli_defer_loi` (không đạt: mở; đạt: đóng – tự bật lại). Bộ thử ném lỗi = không đạt (lượt nâng vẫn xong)."""
+    from maychu.hethong.mohinh import thu_defer
+    try:
+        kq = thu_defer.chay_bo(cli, thumuc=thumuc)
+    except Exception as e:  # noqa: BLE001 - lỗi bộ thử = không đạt (an toàn mặc định)
+        kq = {"dat": False, "ca": ["loi"], "giay": {}, "loi": type(e).__name__}
+    luu = {"dat": kq.get("dat") is True, "luc": muigio.gio_luu(), "ca": list(kq.get("ca") or []),
+           "giay": dict(kq.get("giay") or {})}
+    ghi_ket_qua_defer(ban, luu, thumuc)
+    _LYDO.chu = None if luu["dat"] else ("ca: " + ", ".join(luu["ca"]))[:300]
+    _f04("thu_defer", f"claude {ban}: bộ thử ghi tệp " + ("đạt" if luu["dat"] else "chưa đạt"),
+         "dat" if luu["dat"] else "loi", nguoi, thumuc)
+    try:
+        from maychu.hethong.giamsat import thongbao
+        if luu["dat"]:
+            thongbao.dong_cli_defer("claude", "ghi_tep", thumuc)
+        else:
+            thongbao.bao_cli_defer("claude", "ghi_tep", ban, thumuc)
+    except Exception:  # noqa: BLE001 - lỗi chuông không làm hỏng bộ thử (như `_bao`)
+        import logging
+        logging.getLogger(__name__).exception("chuông tạm tắt ghi tệp lỗi")
+    return luu
+
+
+def thu_defer_duoc() -> bool:
+    """Bộ thử E1–E8 chạy CLI thật → chỉ chạy khi lịch chạy nền bật (máy chủ thật); bài kiểm, máy GitHub đặt `IGM360_LICH=tat`
+    nên không bao giờ chạm CLI của máy kiểm (cùng luật `khoidong` 0.7.9 lớp 4 – `antoan.kiem_sau_khi_chay`)."""
+    return os.environ.get("IGM360_LICH", "bat") != "tat"
+
+
+def chay_defer_nen(ban: str, cli: str, thumuc: Path | None = None, nguoi: str | None = None) -> threading.Thread:
+    """CDA SOAT-PD0110e-K (2d): bộ thử chạy NỀN (luồng riêng) – `nang` trả kết quả không chờ; trong lúc chạy chưa có kết
+    quả → PD99 không nạp Write / Edit."""
+    t = threading.Thread(target=chay_defer, args=(ban, cli, thumuc, nguoi), name="thu_defer_claude", daemon=True)
+    _LUONG_DEFER["t"] = t
+    t.start()
+    return t
+
+
+def chay_defer_khi_khoidong(thumuc: Path | None = None, nen: bool = True):
+    """PD99 (C5b): bản trong gói không đi qua `nang` → khởi động chạy bộ thử 01 lần trong NỀN khi bản đó chưa có kết quả
+    (kết quả theo số bản ở ổ bền – khởi động lại không chạy lại; ảnh mới ghim bản khác → tự chạy). Hỏi số bản (`--version`)
+    cũng trong luồng nền – không giữ khởi động. Lỗi không chặn khởi động. `nen=False`: chạy ngay trong luồng gọi (luồng nền,
+    bài kiểm); trả kết quả bộ thử hoặc None (không chạy)."""
+    try:
+        if not thu_defer_duoc():
+            return None
+        if nen:
+            t = threading.Thread(target=chay_defer_khi_khoidong, args=(thumuc, False), name="thu_defer_khoidong",
+                                 daemon=True)
+            _LUONG_DEFER["t"] = t
+            t.start()
+            return t
+        ban = ban_trong_goi("claude")
+        if not ban or ket_qua_defer(ban, thumuc) is not None:
+            return None
+        return chay_defer(ban, GOI_CLI["claude"]["lenh"], thumuc)
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).exception("bộ thử ghi tệp lúc khởi động lỗi")
+        return None
+
+
 def _goi_tt(d: dict, goi: str) -> dict:
     return d.setdefault(goi, {"dang": None, "truoc": None, "hong": [], "lan_cuoi": None, "ket_qua": None})
 
@@ -481,6 +572,8 @@ def nang(goi: str, thumuc: Path | None = None, ngay: bool = False, nguoi: str | 
         _don_ban_cu(goi, tuple(x for x in (ban, cu) if x), thumuc)
         _f04("nang", f"{goi} {cu or 'trong gói ' + str(dang)} → {ban}", "dat", nguoi, thumuc)
         _bao(goi, "cli_nang", ban, thumuc)
+        if goi == "claude" and thu_defer_duoc():   # P19 PD98 (C5 AB): sau khi đã đổi bản đang dùng – bộ thử E1–E8 NỀN
+            chay_defer_nen(ban, duong_moi, thumuc, nguoi)
         return {"kq": "dat", "ban": ban, "truoc": cu or dang}
     finally:
         _DANG.update(goi=None, ban=None, cu=None, cu_goi=None)

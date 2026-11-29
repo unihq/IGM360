@@ -9,6 +9,7 @@ Trang tài liệu tự sinh của FastAPI (/docs, /redoc, /openapi.json) tắt h
 import asyncio
 import contextlib
 import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -80,6 +81,13 @@ async def vongdoi(_app: FastAPI):
         except Exception:  # noqa: BLE001
             import logging
             logging.getLogger(__name__).exception("bỏ mặc định Trò chuyện AI lúc khởi động lỗi")
+        try:   # 0.11.0 P19 PD99 (C5b): bản Claude Code trong gói chưa có kết quả bộ thử E1–E8 → chạy 01 lần trong NỀN
+            # (chỉ khi lịch bật – `nangcli.thu_defer_duoc`); lỗi không chặn khởi động
+            from maychu.hethong.mohinh import nangcli
+            nangcli.chay_defer_khi_khoidong()
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).exception("bộ thử ghi tệp lúc khởi động lỗi")
         if os.environ.get("IGM360_LICH", "bat") != "tat":
             from maychu.hethong.giamsat import lich
             viec = asyncio.create_task(lich.chay_mai())
@@ -137,18 +145,26 @@ async def che_do_an_toan(request, call_next):
     return await call_next(request)
 
 
+# 0.11.0 P19 PD83, PD84 (QĐ709 (3), QĐ710 cách A; PTD-22 4.7b T4, 5.3, K3): 01 danh sách đường tự đặt CSP / X-Frame-Options
+# riêng (A36 tải tệp AI tạo: CSP `sandbox`; A37 xem trang trong khung cách ly: CSP 5.3 + SAMEORIGIN) – lớp giữa không đè.
+DUONG_DAU_RIENG = (re.compile(r"/api/trochuyen/tin/[^/]+/(?:tep|xem)/[^/]+"),)
+
+
 @app.middleware("http")
 async def dau_bao_ve(request, call_next):
     """Không cho trang khác nhúng IGM360, không đoán kiểu tệp, không gửi địa chỉ trang đi nơi khác."""
     res: Response = await call_next(request)
-    res.headers["X-Frame-Options"] = "DENY"
+    rieng = any(m.fullmatch(request.scope["path"]) for m in DUONG_DAU_RIENG)
+    if not (rieng and "x-frame-options" in res.headers):
+        res.headers["X-Frame-Options"] = "DENY"
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["Referrer-Policy"] = "no-referrer"
     if request.scope["path"].startswith("/tainguyen/"):
         # Y17 (b): trình duyệt luôn hỏi lại máy chủ (không đổi thì trả 304), không tự giữ app.js cũ sau khi cập nhật
         res.headers["Cache-Control"] = "no-cache"
-    res.headers["Content-Security-Policy"] = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                                              "img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'")
+    if not (rieng and "content-security-policy" in res.headers):
+        res.headers["Content-Security-Policy"] = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                                  "img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'")
     return res
 
 
