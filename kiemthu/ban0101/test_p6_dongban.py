@@ -11,6 +11,9 @@ from pathlib import Path
 
 GOC = Path(__file__).resolve().parents[2]
 MOC = "bd069dae0a94c8be92d0464373b82b865cc3eea1"   # main 0.10.0 (QĐ670)
+# 0.11.0 (QĐ689 0.10.1 đã gộp main = d9a2bc5; QĐ690 mở bản 0.11.0): khóa khoảng so đúng phạm vi 0.10.1 (bd069da..d9a2bc5) –
+# câu kiểm giữ nguyên; không khóa thì mọi tệp 0.11.0 đổi (requirements.txt, maychu/…) đều bị tính là đổi của 0.10.1
+MOC_HET = "d9a2bc50d8406a095076a9bc0190e24ec5c3f34a"   # main 0.10.1
 CHO_PHEP = ("maychu/web/giaodien/", "kiemthu/")
 CHO_PHEP_TEP = {"VERSION", "THAYDOI.md", ".github/workflows/dongimage.yml"}
 
@@ -22,7 +25,7 @@ class KiemDongBan(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("git"), "máy không có git")
     def test_pd22_chi_doi_tep_cho_phep(self):
-        r = subprocess.run(["git", "diff", "--name-only", MOC], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+        r = subprocess.run(["git", "diff", "--name-only", MOC, MOC_HET], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
         if r.returncode != 0:
             self.skipTest("máy chạy không có commit mốc bd069da")
         doi = [x for x in r.stdout.splitlines() if x.strip()]
