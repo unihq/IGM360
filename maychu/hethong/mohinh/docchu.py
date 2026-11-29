@@ -29,28 +29,28 @@ PDF_TRANG_IT_CHU = 15           # QĐ460: trang dưới 15 ký tự = ảnh qué
 DAU_XML = 4_096                 # QĐ460: dò `<!DOCTYPE` trong 4.096 byte đầu
 KHOI_DOC = 1 << 16
 
-# Bảng chữ đính kèm P6 – 01 chỗ duy nhất. Mọi dòng dưới đây là TẠM – F05, chờ CDO (phiếu dựng mục 6 F05, QĐ648, QĐ690):
-# dòng có ghi "F05-x cột A" lấy đúng cột A CDO đề xuất ở bảng chữ TẠM 0.11.0 (mục 1b); dòng ghi "chưa có ở F05" là chữ CTO
-# đặt tạm vì bảng TẠM chưa có dòng đó – CPO hỏi khi tới việc. Chữ gửi AI (không hiện trên màn) cũng nằm ở đây.
+# Bảng chữ đính kèm P6 – 01 chỗ duy nhất. Dòng ghi "F05-x – QĐ699" là chữ CHÍNH THỨC (anh "Duyệt cột A", 29/11: 05 câu
+# F05-6 + câu gửi AI F05-5). Dòng ghi "TẠM" là chữ CTO đặt tạm vì bảng chữ chưa có – chờ CDO, CPO hỏi khi tới việc
+# (phiếu dựng mục 6 F05, QĐ648, QĐ690). Chữ gửi AI (không hiện trên màn) cũng nằm ở đây.
 CHU_DINHKEM = {
     # Câu báo khi bóc chữ (hiện ở thẻ tệp – giao diện P17; ở P6 đi kèm chữ gửi AI)
-    "anh_quet": "{ten}: trang {trang} là ảnh quét, chưa đọc được chữ.",        # F05-6 cột A
-    "mat_khau": "{ten} có mật khẩu, chưa đọc được.",                            # F05-6 cột A
-    "cat_hang": "{ten}: chỉ đọc 5.000 hàng đầu mỗi trang tính.",                # F05-6 cột A
-    "qua_lon": "{ten} quá lớn để đọc ({n} MB khi giải nén).",                   # F05-6 cột A
-    "khong_an_toan": "{ten} có khai báo không an toàn, không đọc.",             # F05-6 cột A
-    "cat_trang": "{ten}: chỉ đọc 300 trang đầu.",                               # chưa có ở F05 – CTO đặt tạm
-    "cat_kytu": "{ten}: chỉ đọc 400.000 ký tự đầu.",                            # chưa có ở F05 – CTO đặt tạm
-    "loi_doc": "{ten}: chưa đọc được chữ của tệp này.",                         # chưa có ở F05 – CTO đặt tạm
+    "anh_quet": "{ten}: trang {trang} là ảnh quét, chưa đọc được chữ.",        # F05-6 – QĐ699
+    "mat_khau": "{ten} có mật khẩu, chưa đọc được.",                            # F05-6 – QĐ699
+    "cat_hang": "{ten}: chỉ đọc 5.000 hàng đầu mỗi trang tính.",                # F05-6 – QĐ699
+    "qua_lon": "{ten} quá lớn để đọc ({n} MB khi giải nén).",                   # F05-6 – QĐ699
+    "khong_an_toan": "{ten} có khai báo không an toàn, không đọc.",             # F05-6 – QĐ699
+    "cat_trang": "{ten}: chỉ đọc 300 trang đầu.",                               # TẠM – chưa có ở F05, chờ CDO
+    "cat_kytu": "{ten}: chỉ đọc 400.000 ký tự đầu.",                            # TẠM – chưa có ở F05, chờ CDO
+    "loi_doc": "{ten}: chưa đọc được chữ của tệp này.",                         # TẠM – chưa có ở F05, chờ CDO
     # Câu báo cắt khi chèn chữ tệp cho Codex (PD19, ghép vào câu gửi AI)
-    "cat_codex": "[Tệp {ten} dài hơn 100.000 ký tự, chỉ gửi 100.000 ký tự đầu.]",   # F05-5 cột A
-    # Chữ gửi AI (không hiện trên màn) – chưa có ở F05, CTO đặt tạm
+    "cat_codex": "[Tệp {ten} dài hơn 100.000 ký tự, chỉ gửi 100.000 ký tự đầu.]",   # F05-5 – QĐ699
+    # Chữ gửi AI (không hiện trên màn) – TẠM, chưa có ở F05, chờ CDO
     "ds_dau": "Tệp đính kèm của lượt này nằm trong thư mục làm việc; mở bằng công cụ Read khi cần:",
     "ds_dong": "- {ten}: {tep}",
     "ds_ban_chu": " (bản chữ: {tep})",
     "chen_dau": "Tệp đính kèm {ten}:",
     "chen_khong_chu": "(Tệp này không có chữ để gửi.)",
-    # Câu lỗi đường tải tệp lên (API A04, A31) – chưa có ở F05, CTO đặt tạm; mẫu xưng hô QĐ598
+    # Câu lỗi đường tải tệp lên (API A04, A31) – TẠM, chưa có ở F05, chờ CDO; mẫu xưng hô QĐ598
     "thieu_ten": "Chưa có tên tệp",
     "mat_tep": "Tệp đính kèm không còn trên máy chủ, {gọi} tải lại tệp",
     "loi_luu": "Chưa lưu được tệp, {gọi} thử lại",
