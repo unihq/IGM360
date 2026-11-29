@@ -25,7 +25,8 @@ class KiemNganThongBao(unittest.TestCase):
         ten = dict(re.findall(r"(\w+): '([^']+)'", self.js[self.js.index("ten: {", i):self.js.index("}};", i)]))
         self.assertEqual(set(ten), set(thongbao.LOAI))   # mọi loại máy chủ có đều có tên 02–04 tiếng (QĐ666 dòng 15)
         for k, v in {"capnhat_xong": "Cập nhật xong", "tenmien_doi": "Đổi tên miền riêng", "muigio_doi": "Đổi múi giờ",
-                     "dangnhap_2lop_tat": "02 lớp đang tắt"}.items():
+                     "dangnhap_2lop_tat": "02 lớp đang tắt",
+                     "hoso_vuot": "Hồ sơ vượt mức"}.items():   # CPO CHU-P4-CHOT (QĐ614 (4)): tên loại TẠM F05-8
             self.assertEqual(ten[k], v)
 
     def test_chu_qd666(self):

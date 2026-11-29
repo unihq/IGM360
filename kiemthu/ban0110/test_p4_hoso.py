@@ -1,18 +1,25 @@
 """Bài kiểm 0.11.0 phần P4 – hồ sơ: mức gửi AI 4.000, rút gọn có báo (T25; phiếu dựng PD13; Bổ sung QĐ614 (1)–(3), QĐ617).
 
 Hồ sơ lưu đủ (không cắt lúc ghi); đầu tệp gọi / xưng / lúc đặt luôn gửi; phần tự do vượt 4.000 ký tự thì rút theo bậc
-+ 01 dòng báo trong lời dặn; không chặn lượt. Chuông hồ sơ vượt mức (Bổ sung QĐ614 (4)): CHƯA làm ở phần này – xem báo cáo
-P4 (thêm 01 loại chuông đổi bài đếm loại `ban0100/test_thongbao_loai.py`, cần tên loại ở ngăn Thông báo – chưa có chữ duyệt).
++ 01 dòng báo trong lời dặn; không chặn lượt. Chuông hồ sơ vượt mức (Bổ sung QĐ614 (4); CPO CHU-P4-CHOT – chữ, mức, icon,
+màn đích TẠM chờ anh): khóa `hoso_vuot:<người>`, 01 dòng mở mỗi người, hết vượt thì đóng.
 Dữ liệu tạm, 0 CLI, 0 mạng, 0 ghi `/dulieu` thật.
 """
 import unittest
+from unittest import mock
 
 from maychu.dulieu import hoso
+from maychu.hethong.caidat import thongso
+from maychu.hethong.giamsat import thongbao
 from maychu.hethong.mohinh import loidan, trochuyen
 from kiemthu.ban0110.test_p3_xungho_loidan import NenDl
 
 XUNGHO_MD = ("Người dùng muốn được gọi là «bạn», phần mềm xưng «tôi»; người dùng đổi cách xưng hô thì xưng theo"
              " cách mới và chèn khối ẩn xưng hô")
+# CPO CHU-P4-CHOT (CDO chữ P4 mục 1c (1)) – ghim từng ký tự câu dặn khối ẩn (chữ gửi AI, QĐ617)
+KHOI = 'Chỉ khi người dùng đổi cách xưng hô (xưng khác, hoặc bảo muốn được gọi khác), đặt 01 khối ẩn ở dòng cuối câu t'
+KHOI += 'rả lời, đúng khuôn <!--IGM360_XUNGHO {"goi": "…", "xung": "…"}-->, trong đó goi là cách gọi người dùng, xung l'
+KHOI += 'à cách phần mềm tự xưng, mỗi bên 01–02 tiếng chỉ chữ cái; không nhắc tới khối này trong câu trả lời.'
 
 
 class KiemPD13(NenDl):
@@ -72,6 +79,9 @@ class KiemPD13(NenDl):
         self.assertEqual(loidan.nap_hoso(None, self.dl), "")                    # không rõ người: không có lớp (2)
         md = loidan.nap_hoso(self.a18, self.dl).split("\n")                      # chưa có tệp → mặc định bạn / tôi
         self.assertEqual(md[0], XUNGHO_MD)
+        self.assertEqual(md[1], KHOI)
+        self.assertEqual(loidan.CHU_HOSO["khoi"], KHOI)
+        self.assertEqual(len(KHOI), 320)
         self.assertEqual(md[2:], ["---", "goi: bạn", "xung: tôi", "---"])
         self.assertFalse(hoso.duong_hoso(self.a18, self.dl).exists())           # đọc không tạo tệp
         hoso.ghi_xungho(self.a18, "anh", "em", self.dl)
@@ -82,7 +92,7 @@ class KiemPD13(NenDl):
         self.assertNotIn(a["dong"], a["codinh"])
         # khuôn khối ẩn dặn AI khớp đúng bộ tách khối của máy chủ (PD08, F04)
         khoi = loidan.CHU_HOSO["khoi"]
-        mau = khoi[khoi.index("<!--"):].replace('"goi": "…"', '"goi": "chị"').replace('"xung": "…"', '"xung": "em"')
+        mau = khoi[khoi.index("<!--"):khoi.index("-->") + 3].replace('"goi": "…"', '"goi": "chị"').replace('"xung": "…"', '"xung": "em"')
         chu, moi = trochuyen._tach_khoi_xungho("Dạ.\n" + mau)
         self.assertEqual((chu, moi), ("Dạ.", {"goi": "chị", "xung": "em"}))
 
@@ -90,6 +100,41 @@ class KiemPD13(NenDl):
         self.dat_tudo("x" * 50000)
         ld = loidan.ghep("trochuyen", self.a18, self.dl)                         # lượt vẫn có lời dặn, không lỗi
         self.assertIn("Hồ sơ người dùng còn 49.900 ký tự chưa gửi do vượt mức 4.000.", ld["codinh"])
+
+    def mo(self):
+        return self.sql("Dulieu_Chinh", "SELECT trangthai, nguong, giatri, bang_nguon, dong_nguon_id FROM canhbao"
+                        " WHERE khoa_chongtrung = ? ORDER BY tao_luc, rowid", (f"hoso_vuot:{self.a18}",))
+
+    def test_pd13_chuong_vuot_muc(self):
+        thongso.khoi_tao(self.dl)
+        self.assertEqual(thongbao.LOAI["hoso_vuot"], ("xem", "user-round", "27", None, "Kỹ năng, quy tắc"))
+        self.dat_tudo("ngắn")
+        loidan.nap_hoso(self.a18, self.dl)
+        self.assertEqual(self.mo(), [])                                           # chưa vượt: không mở dòng
+        self.dat_tudo("x" * 5000)
+        loidan.nap_hoso(self.a18, self.dl)
+        self.assertEqual(self.mo(), [("moi", 4000, 5000, "nguoi", self.a18)])     # vượt: 01 dòng mở
+        self.dat_tudo("x" * 6000)
+        loidan.ghep("trochuyen", self.a18, self.dl)
+        loidan.ghep("trochuyen", self.a18, self.dl)
+        self.assertEqual(self.mo(), [("moi", 4000, 6000, "nguoi", self.a18)])     # vượt lần 02: chỉ cập nhật số
+        ds = [x for x in thongbao.danh_sach(None, self.dl)["ds"] if x["loai"] == "hoso_vuot"]
+        self.assertEqual(len(ds), 1)
+        self.assertEqual((ds[0]["muc"], ds[0]["icon"], ds[0]["di"], ds[0]["noi"]), ("xem", "user-round", "27", "Kỹ năng, quy tắc"))
+        self.assertEqual(ds[0]["chu"], "Hồ sơ Người thử dài 6.000 ký tự, vượt mức gửi AI 4.000; phần vượt chưa gửi.")
+        self.dat_tudo("y" * 4000)                                                 # đúng mức: hết vượt → đóng
+        loidan.nap_hoso(self.a18, self.dl)
+        self.assertEqual([r[0] for r in self.mo()], ["dadong"])
+        self.assertEqual([x for x in thongbao.danh_sach(None, self.dl)["ds"] if x["loai"] == "hoso_vuot"], [])
+        self.dat_tudo("x" * 4001)                                                 # vượt lại: 01 dòng mở mới
+        loidan.nap_hoso(self.a18, self.dl)
+        self.assertEqual([r[0] for r in self.mo()], ["dadong", "moi"])
+
+    def test_pd13_loi_chuong_khong_chan_luot(self):
+        self.dat_tudo("x" * 5000)
+        with mock.patch.object(thongbao, "bao_hoso", side_effect=RuntimeError("hỏng")), self.assertLogs("igm360.loidan", "WARNING"):
+            ld = loidan.nap_hoso(self.a18, self.dl)
+        self.assertTrue(ld.endswith("Hồ sơ người dùng còn 4.900 ký tự chưa gửi do vượt mức 4.000."))
 
 
 if __name__ == "__main__":

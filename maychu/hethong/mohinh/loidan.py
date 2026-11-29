@@ -17,6 +17,7 @@ Tệp lời dặn của Claude (CDA-S4): `<dữ liệu>/tam_luot/_loidan/<mã l�
 lượt; quyền 600; xóa ngay khi lượt gọi xong, `don_tam_luot` dọn tệp sót quá 03 ngày (PD21 – P6 mở rộng cho thư mục lượt
 và gắn vào lịch).
 """
+import logging
 import os
 import re
 import time
@@ -24,6 +25,7 @@ from pathlib import Path
 
 from maychu.dulieu import hoso, ketnoi, muigio
 
+log = logging.getLogger("igm360.loidan")
 TAM_LUOT = "tam_luot"
 LOIDAN = "_loidan"
 GIU_GIAY = 3 * 86400   # QĐ458: giữ tệp tạm 03 ngày
@@ -33,9 +35,10 @@ CHU_HOSO = {
     # Bổ sung QĐ598 (CPO áp 08 điểm suy thẳng CDA phiếu 17 mục 11.3, dòng "Lời dặn AI mỗi lượt") – nguyên văn
     "xungho": "Người dùng muốn được gọi là «{gọi}», phần mềm xưng «{xưng}»; người dùng đổi cách xưng hô thì xưng theo"
               " cách mới và chèn khối ẩn xưng hô",
-    # TẠM – khuôn khối F04 (CDA đã chốt tên khối, trường goi / xung – trochuyen.TRUONG_XUNGHO); câu dặn chưa có bảng chữ duyệt,
-    # chờ CDO soạn, CPO hỏi cuối bản (QĐ648, QĐ690)
-    "khoi": 'Khối ẩn xưng hô đặt cuối câu trả lời, đúng khuôn: <!--IGM360_XUNGHO {"goi": "…", "xung": "…"}-->',
+    # CPO chốt CHU-P4-CHOT (CDO chữ P4 mục 1c (1)): câu dặn khối ẩn xưng hô – khuôn F04 khớp trochuyen.KHOI_XUNGHO,
+    # TRUONG_XUNGHO; luật 01–02 tiếng như hoso.kiem_tu. Chữ gửi AI, giữ từng byte (QĐ617)
+    "khoi": 'Chỉ khi người dùng đổi cách xưng hô (xưng khác, hoặc bảo muốn được gọi khác), đặt 01 khối ẩn ở dòng cuối câu trả lời, '
+            'đúng khuôn <!--IGM360_XUNGHO {"goi": "…", "xung": "…"}-->, trong đó goi là cách gọi người dùng, xung là cách phần mềm tự xưng, mỗi bên 01–02 tiếng chỉ chữ cái; không nhắc tới khối này trong câu trả lời.',
     # TẠM – F05-1 (cột A CDO đề xuất, bảng chữ TẠM 0.11.0), chờ anh chốt cuối bản (QĐ690)
     "con": "Hồ sơ người dùng còn {n} ký tự chưa gửi do vượt mức {muc}.",
 }
@@ -59,6 +62,7 @@ def nap_hoso(nguoi_id: str | None, thumuc: Path | None = None) -> str:
         return ""
     h = hoso.doc(nguoi_id, thumuc)
     g = hoso.phan_gui(h)
+    _bao_chuong(nguoi_id, g, thumuc)
     dau = ["---", f"goi: {h['goi']}", f"xung: {h['xung']}"] + ([f"luc: {h['luc']}"] if h.get("luc") else []) + ["---"]
     dong = [hoso.ghep_xungho(CHU_HOSO["xungho"], h), CHU_HOSO["khoi"], *dau]
     if g["tudo"]:
@@ -66,6 +70,17 @@ def nap_hoso(nguoi_id: str | None, thumuc: Path | None = None) -> str:
     if g["con"]:
         dong.append(CHU_HOSO["con"].format(n=_so(g["con"]), muc=_so(hoso.MUC_GUI)))
     return "\n".join(dong)
+
+
+def _bao_chuong(nguoi_id: str, g: dict, thumuc: Path | None) -> None:
+    """PD13 (Bổ sung QĐ614 (4)): phát / đóng chuông hồ sơ vượt mức ngay lúc ghép lời dặn – đây là lúc quyết định phần
+    gửi AI và bắt được cả hồ sơ sửa ngoài `ghi_xungho` (ghi xưng hô không đổi độ dài phần tự do). Lỗi chuông không làm
+    hỏng lượt AI (không chặn lượt)."""
+    try:
+        from maychu.hethong.giamsat import thongbao
+        thongbao.bao_hoso(nguoi_id, g["tong"], hoso.MUC_GUI, thumuc)
+    except Exception:  # noqa: BLE001 - chuông là phụ, lượt AI chạy tiếp
+        log.warning("Chưa ghi được chuông hồ sơ vượt mức", exc_info=True)
 
 
 def nap_rieng(loai_viec: str | None, thumuc: Path | None = None) -> str:

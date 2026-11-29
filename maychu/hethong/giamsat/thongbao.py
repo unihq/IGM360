@@ -46,7 +46,12 @@ LOAI = {
     # QĐ634, QĐ636 "F04 + chuông": tin sự kiện (đã xảy ra, không cần xử lý) – mức tin, mở Cài đặt › Chung; "Đọc hết" chỉ đặt mốc đọc, không đóng tin (CPO TIN-TM-MG-SUA)
     "tenmien_doi": ("tin", "globe", "chung", None, "Cài đặt › Chung"),
     "muigio_doi": ("tin", "watch", "chung", None, "Cài đặt › Chung"),   # QĐ663: icon Lucide watch
+    # PD13 (Bổ sung QĐ614 (4)): hồ sơ người dùng vượt mức gửi AI. Mức xem, icon user-round (có sẵn), màn đích 27 – TẠM – chờ anh
+    # (CPO CHU-P4-CHOT, CDO chữ P4 mục 1c (2) F05-9…F05-11); nơi mở "Kỹ năng, quy tắc" = tên màn 27 đã duyệt (QĐ638)
+    "hoso_vuot": ("xem", "user-round", "27", None, "Kỹ năng, quy tắc"),
 }
+# TẠM – chờ anh (CPO CHU-P4-CHOT): tin chuông hồ sơ vượt mức (cột A F05-2); tên loại F05-8 ở app.js CHU_TBL.ten
+CHU_HOSO_VUOT = "Hồ sơ {ten} dài {n} ký tự, vượt mức gửi AI {muc}; phần vượt chưa gửi."
 SU_KIEN = ("tenmien_doi", "muigio_doi")
 KHOA_2LOP_TAT = "dangnhap_2lop_tat"
 THU_TU_MUC = {"do": 0, "xem": 1, "tin": 2}
@@ -312,6 +317,25 @@ def quet_2lop(thumuc: Path | None = None) -> None:
         bao_2lop_tat(thumuc)
 
 
+def bao_hoso(nguoi_id: str, tong: int, muc: int, thumuc: Path | None = None) -> None:
+    """PD13 (Bổ sung QĐ614 (4)): phần tự do hồ sơ (mã A18) dài hơn mức gửi AI → mở 01 dòng khóa `hoso_vuot:<người>`
+    (đã mở thì chỉ cập nhật số dài / mức); hết vượt → đóng dòng. Không vượt mà không có dòng mở → chỉ đọc, không ghi."""
+    khoa = f"hoso_vuot:{nguoi_id}"
+    if tong <= muc:
+        cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+        try:
+            mo = cn.execute(f"SELECT 1 FROM canhbao WHERE khoa_chongtrung = ? AND trangthai IN {CON_MO} LIMIT 1", (khoa,)).fetchone()
+        finally:
+            cn.close()
+        if not mo:
+            return
+    with _Ghi(thumuc) as w:
+        if tong > muc:
+            _mo(w, khoa, "nguoi", nguoi_id, nguong=int(muc), giatri=int(tong))
+        else:
+            _dong(w, khoa, "Hồ sơ đã dưới mức gửi AI")
+
+
 def dong_cli(tien_to: str, lydo: str, thumuc: Path | None = None) -> None:
     with _Ghi(thumuc) as w:
         for k in _khoa_mo(w, tien_to):
@@ -424,6 +448,21 @@ def _ten_khoa(thumuc) -> dict:
         cn.close()
 
 
+def _ten_nguoi(ids: list[str], thumuc) -> dict:
+    """Tên người (A18 `nguoi.ten`) cho tin hồ sơ vượt mức – đọc lúc vẽ chuông, không lưu sẵn chữ."""
+    if not ids:
+        return {}
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        return dict(cn.execute(f"SELECT id, ten FROM nguoi WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall())
+    finally:
+        cn.close()
+
+
+def _so_cham(v) -> str:
+    return f"{_so(v):,}".replace(",", ".")
+
+
 def _gio_saoluu(ids: list[str], thumuc) -> dict:
     if not ids:
         return {}
@@ -434,9 +473,11 @@ def _gio_saoluu(ids: list[str], thumuc) -> dict:
         cn.close()
 
 
-def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict) -> str:
+def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi: dict | None = None) -> str:
     sau = khoa.split(":", 1)[1] if ":" in khoa else ""
     gt, ng = d["giatri"], d["nguong"]
+    if loai == "hoso_vuot":   # PD13: tên người đọc lúc vẽ; không thấy dòng A18 thì ghi mã người
+        return CHU_HOSO_VUOT.format(ten=(ten_nguoi or {}).get(sau) or sau, n=_so_cham(gt), muc=_so_cham(ng))
     if loai == "goi_hetphien":
         return f"{_ten_goi(sau)} hết phiên {_nb('đăng nhập')}"
     if loai == "hanmuc_tuan":
@@ -560,13 +601,15 @@ def danh_sach(nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
     dong = loc_quyen(nguoi_id, dong)
     ten_khoa = _ten_khoa(thumuc) if any((d["khoa_chongtrung"] or "").startswith("khoa_") for d in dong) else {}
     gio_sl = _gio_saoluu([d["dong_nguon_id"] for d in dong if d["khoa_chongtrung"] == "saoluu_loi" and d["dong_nguon_id"]], thumuc)
+    ten_ng = _ten_nguoi([d["dong_nguon_id"] for d in dong if (d["khoa_chongtrung"] or "").startswith("hoso_vuot:")
+                         and d["dong_nguon_id"]], thumuc)
     ds = []
     for d in dong:
         khoa = d["khoa_chongtrung"] or ""
         loai = khoa.split(":", 1)[0]
         muc, icon, di, cuon, noi = LOAI.get(loai, ("do", "circle-alert", "03", None, "Bảng điều hành"))
         try:   # QA lượt 04 (a): 01 dòng sai định dạng khóa không làm hỏng cả chuông – bỏ qua dòng đó, ghi nhật ký máy
-            chu, d2 = _chu(loai, khoa, d, ten_khoa, gio_sl), _dong2(loai, khoa)
+            chu, d2 = _chu(loai, khoa, d, ten_khoa, gio_sl, ten_ng), _dong2(loai, khoa)
         except Exception:
             if khoa not in _DA_GHI_HONG:
                 _DA_GHI_HONG.add(khoa)
