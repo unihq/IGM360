@@ -1576,7 +1576,7 @@ const CHU_TC = {
   '19': ["Thu gọn danh sách", "Mở danh sách", "Kéo đổi độ rộng danh sách"],
   '20': ["Thêm tệp", "Ghi âm thành chữ", "Gửi", "Hạn mức gói: {nn}%", "Thao tác", "Danh sách cuộc trò chuyện", "Đóng", "Gỡ tệp"],
   chua_doc: "Chưa đọc",   // QĐ546 (14): ô lọc "Chưa đọc"
-  chua_xep: "Chưa xếp thư mục"};   // TAM P04 – chờ anh chốt cuối bản (QĐ690)
+  chua_xep: "Chưa xếp thư mục"};   // QĐ698 (anh "Duyệt cột A", 29/11): chữ chính thức (hết TẠM P04)
 // CHU_G1: gói G1 cột A (QĐ568) 14 dòng. CHU_G3: gói G3 cột A (QĐ569) dòng 1–8; dòng 9 (05 icon mới) ở icon.js,
 // dòng 10 (icon dùng lại) không có chữ.
 const CHU_G1 = {

@@ -2,7 +2,7 @@
 
 Bảng chữ trong khối `// <TROCHUYEN>` của app.js do công cụ chép chữ sinh từ bảng chữ đã duyệt (không gõ tay). Bài này ghim
 từng ký tự: CHU_TC – TK-CHAT cột A (QĐ455) 26 dòng + chữ theo QĐ mới hơn (QĐ546 (14), QĐ566 (11), QĐ568 (8), QĐ687) +
-TẠM P04; CHU_G1 – gói G1 (QĐ568) 14 dòng; CHU_G3 – gói G3 (QĐ569) dòng 1–8 (dòng 9 = 05 icon mới, dòng 10 = icon dùng
+QĐ698 (hết TẠM P04); CHU_G1 – gói G1 (QĐ568) 14 dòng; CHU_G3 – gói G3 (QĐ569) dòng 1–8 (dòng 9 = 05 icon mới, dòng 10 = icon dùng
 lại); icon `speech` (QĐ566 (11)) + 05 icon G3 trong icon.js. Chuỗi mong đợi lấy từ kết quả công cụ lúc chép (29/11/2026).
 """
 import json
@@ -169,8 +169,8 @@ class KiemPD14(unittest.TestCase):
         self.assertEqual(self.bang()["CHU_TC"]["11"][6], "Nghe đọc")                 # QĐ566 (11)
         self.assertEqual(icon_js()["speech"], MONG_ICON["speech"])                   # icon speech cho nút loa
         dong = [d for d in self.js.split("\n") if "Chưa xếp thư mục" in d]
-        self.assertEqual(len(dong), 1)                                              # TẠM ở 01 chỗ (bảng TAM P04)
-        self.assertIn("// TAM P04 – chờ anh chốt cuối bản (QĐ690)", dong[0])
+        self.assertEqual(len(dong), 1)                                              # 01 chỗ (QĐ698 – hết TẠM P04)
+        self.assertIn("// QĐ698", dong[0])
 
 
 class KiemPD15(unittest.TestCase):
