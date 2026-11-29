@@ -2,7 +2,10 @@
 
 - 01 tệp / người: `<dữ liệu>/hoso/<mã A18>.md` (mã A18 = F01 `nguoi_id`), ngoài các bộ não, dùng chung mọi bộ não;
   0 bảng, 0 cột. Đầu tệp giữa 02 dòng `---`: `goi` (phần mềm gọi người dùng), `xung` (phần mềm tự xưng), `luc` (lúc đặt).
-  Phần sau đầu tệp là phần tự do (PD13 – P4 đọc, rút gọn khi gửi AI); ghi xưng hô giữ nguyên phần tự do.
+  Phần sau đầu tệp là phần tự do; ghi xưng hô giữ nguyên phần tự do.
+- PD13 (Bổ sung QĐ614 (1)–(3), QĐ617): tệp luôn lưu đủ, không cắt lúc ghi; `MUC_GUI` 4.000 ký tự là mức GỬI AI của
+  phần tự do, không phải trần lưu. Vượt mức thì `phan_gui` rút gọn theo bậc (dòng dài còn 100 → còn 60 ký tự → cùng lắm
+  giữ các dòng đầu) và trả số ký tự chưa gửi để lời dặn có 01 dòng báo (`loidan.nap_hoso`) – không cắt im lặng.
 - Chưa có tệp → mặc định "bạn / tôi" (QĐ598 (2)). Lần mới nhất thắng; "gọi tôi là bạn" → về mặc định.
 - Ghi nguyên tử (tệp tạm cùng thư mục rồi đổi tên 01 lần), thư mục quyền 700, tệp quyền 600 (như `bonao.khoi_tao`).
 - Chữ cố định dạng mẫu `{Gọi}` / `{gọi}` / `{Xưng}` / `{xưng}` (Bổ sung QĐ598 (3)): `ghep_xungho` thay theo hồ sơ,
@@ -20,6 +23,9 @@ MAU = ("{Gọi}", "{gọi}", "{Xưng}", "{xưng}")
 TOIDA_TIENG = 2      # CDA PT-XUNGHO mục 11.3: mỗi bên tối đa 02 tiếng, chỉ chữ cái
 TOIDA_KYTU = 20
 _TEN_TEP = re.compile(r"[0-9A-Za-z_-]{1,64}")
+MUC_GUI = 4000         # Bổ sung QĐ614 (3): mức gửi AI của phần tự do – số đã chốt (phiếu PD13), không phải TẠM
+BAC_RUT = (100, 60)    # bậc rút dòng dài trước khi phải bỏ dòng (cùng cách rút theo bậc CDA phiếu 18 mục 7.3 dẫn)
+DAU_CAT = "…"          # dấu cuối dòng đã rút
 
 
 def thumuc_hoso(thumuc: Path | None = None) -> Path:
@@ -144,3 +150,44 @@ def ghep_xungho(chu: str, hoso: dict | None = None) -> str:
 
 def co_mau(chu: str) -> bool:
     return isinstance(chu, str) and any(m in chu for m in MAU)
+
+
+def phan_gui(hoso: dict | str | None, muc: int = MUC_GUI) -> dict:
+    """PD13: phần tự do gửi AI. {tudo: chữ gửi (≤ `muc` ký tự), tong: số ký tự phần tự do, con: số ký tự chưa gửi}.
+
+    Không vượt mức → gửi nguyên. Vượt → hạ dần theo bậc, dừng ở bậc đầu tiên vừa mức: (1) mỗi dòng dài hơn 100 ký tự
+    rút còn 100 + "…"; (2) còn 60 + "…"; (3) bậc cuối: giữ các dòng đầu (đã rút 60) tới khi vừa mức, bỏ dòng sau.
+    `con` = ký tự của bản gốc không tới AI (phần bị rút + dòng bị bỏ) – lời dặn báo số này. Trường gọi / xưng / lúc đặt
+    không tính ở đây: luôn gửi đủ (Bổ sung QĐ614 (2)). Hàm không đọc, không ghi tệp."""
+    goc = ((hoso.get("tudo") if isinstance(hoso, dict) else hoso) or "").strip()
+    tong = len(goc)
+    if tong <= muc:
+        return {"tudo": goc, "tong": tong, "con": 0}
+    dong = goc.split("\n")
+
+    def rut(tran):
+        ra, gui = [], []
+        for d in dong:
+            if len(d) <= tran:
+                ra.append(d)
+                gui.append(len(d))
+            else:
+                g = d[:tran].rstrip()
+                ra.append(g + DAU_CAT)
+                gui.append(len(g))
+        return ra, gui
+
+    for tran in BAC_RUT:
+        ra, gui = rut(tran)
+        chu = "\n".join(ra)
+        if len(chu) <= muc:
+            return {"tudo": chu, "tong": tong, "con": tong - sum(gui) - (len(dong) - 1)}
+    ra, gui = rut(BAC_RUT[-1])
+    giu, dai = 0, -1
+    for d in ra:
+        if dai + 1 + len(d) > muc:
+            break
+        dai += 1 + len(d)
+        giu += 1
+    chu = "\n".join(ra[:giu])
+    return {"tudo": chu, "tong": tong, "con": tong - sum(gui[:giu]) - max(giu - 1, 0)}

@@ -329,7 +329,8 @@ class KiemPD09(NenDl):
         self.assertEqual(ht["tieude"], hoi)
         self.assertEqual(c.get("/api/trochuyen").json()["hoithoai"][0]["tieude"], hoi)
         than = "# Bộ quy tắc\nViết mẫu {Gọi} có muốn… thì giữ nguyên chữ {gọi}."
-        with mock.patch.object(loidan, "nap_quytac", return_value=than):
+        with mock.patch.object(loidan, "nap_quytac", return_value=than), \
+                mock.patch.object(loidan, "nap_hoso", return_value=""):   # P4 (PD13): lớp (2) hồ sơ có chữ – bài này chỉ xét lớp (1)
             self.assertEqual(loidan.ghep("trochuyen", self.a18, self.dl)["codinh"], than)
 
     @unittest.skipUnless(NODE and Path(NODE).exists(), "chưa có node")

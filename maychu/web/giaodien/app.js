@@ -1542,9 +1542,71 @@ document.addEventListener('click', async ev => {
 }, true);
 document.addEventListener('input', ev => { if (!ev.target.matches || !ev.target.matches('[data-mhtim]')) return; MH.tim = ev.target.value; veLaiMh(); });
 
+// <TROCHUYEN> 0.11.0 P5 (phiếu PD14, PD15; T12, T35): bảng chữ màn Trò chuyện AI. SINH BẰNG CÔNG CỤ CHÉP CHỮ từ bảng chữ
+// đã duyệt – không sửa tay; đổi chữ thì sửa bảng chữ theo QĐ rồi chạy lại công cụ. Khóa = số dòng bảng chữ; mỗi mục = 01
+// chữ, tách theo " · " của ô (ngoài cặp {}). Chữ của tính năng phần sau / đợt 3 có sẵn ở đây, chưa dùng.
+// CHU_TC: TK-CHAT cột A (QĐ455) 26 dòng; theo QĐ mới hơn: dòng 1 thêm "CŨ HƠN" (QĐ546 (14), viết hoa như dòng 1);
+// dòng 2 "Tìm hội thoại cũ" (QĐ687); dòng 11 "Ghim tin" (QĐ568 (8)), "Nghe đọc" (QĐ566 (11), icon speech);
+// dòng 18 không có mức tối đa (QĐ458).
+const CHU_TC = {
+  '1': ["ĐÃ GHIM", "HÔM NAY", "HÔM QUA", "07 NGÀY QUA", "CŨ HƠN"],
+  '2': ["Tất cả hội thoại", "Tìm hội thoại cũ", "Tạo thư mục"],
+  '3': ["Ghim lên đầu", "Chuyển vào thư mục ▸", "Đổi tên", "Chia sẻ link", "Xuất ra tệp .md", "Đánh dấu chưa đọc", "Lưu trữ", "Xóa"],
+  '3b': ["Link chia sẻ hội thoại", "Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra.", "Chép link", "Mở xem", "Cập nhật tới tin mới nhất", "Thu hồi link", "Quản lý ở danh sách link chia sẻ →"],
+  '3c': ["Thu hồi link?", "Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa.", "Link đang chia sẻ", "{nn} link đang sống", "Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người.", "Tạo {giờ}", "{nn} lượt xem", "7 ngày: {nn}", "Chưa ai xem", "Thu hồi", "Hội thoại được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: {giờ · ngày}"],
+  '4': ["Xóa cuộc trò chuyện?", "\"{tên}\" chuyển vào mục Đã xóa, lấy lại được trong 30 ngày. Muốn giữ mà cho gọn thì chọn Lưu trữ."],
+  '4b': ["Đã lưu trữ", "Đã xóa", "30 ngày"],
+  '4c': ["Tua lại từ câu này?", "Xóa câu này và mọi thứ bên dưới? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại.", "Hủy", "Tua lại"],
+  '4d': ["Thêm tệp", "Gợi ý câu tiếp theo (công tắc)", "chữ gợi ý xám + dấu \">\" ngay sau chữ, gõ theo thì phần còn lại vẫn xám", "nhãn đọc: Gợi ý câu tiếp theo, bấm Tab để nhận"],
+  '5': ["Đang suy nghĩ…", "{nn} giây"],
+  '6': ["Đang chạy công cụ ({nn} bước)", "{bước mới nhất}", "Đã chạy {nn} bước", "{nn} giây"],
+  '7': ["Dừng", "Esc"],
+  '8': ["Đã dừng trả lời.", "Thử lại"],
+  '9': ["tròn, nhãn đọc \"Tin mới nhất\"; có tin mới: \"Tin mới\""],
+  '10': ["{NHÃN} {câu hỏi}", "{lựa chọn}", "Ý khác…"],
+  '11': ["{giờ}", "{thứ}", "Tua lại từ câu này", "Trích dẫn để hỏi tiếp", "Sao chép", "Ghim tin", "Nghe đọc", "Bày tỏ cảm xúc (06 cảm xúc)"],
+  '12': ["Đã ghim", "{câu trả lời mới ghim nhất}", "+{nn}"],
+  '13': ["Câu hỏi trong cuộc trò chuyện", "nút \"{nn}/{nn}\""],
+  '14': ["Nguồn", "{nn}"],
+  '15': ["Mức suy nghĩ", "Nghĩ kỹ hơn thì trả lời chậm hơn, dùng nhiều hạn mức hơn.", "Nhanh hơn ↔ Kỹ hơn", "Vừa", "Khuyên dùng", "Áp cho cuộc trò chuyện này", "{nguồn}"],
+  '15b': ["Gửi sau lượt này", "Esc vẫn dừng lượt đang chạy", "Đang chờ", "sẽ gửi sau lượt này", "Hủy (nhãn đọc: Hủy câu chờ)"],
+  '16': ["Hạn mức gói", "{nguồn}", "Phiên 05 giờ", "Tuần", "Làm mới lúc {giờ}", "Vòng tròn theo số cao hơn: dưới 50% xanh lá, 50–79% vàng, từ 80% đỏ."],
+  '17': ["Đang nghe…", "Tiếng nói được gửi tới dịch vụ nhận dạng giọng nói của trình duyệt (máy chủ của hãng) để chuyển thành chữ; phần mềm không lưu tiếng."],
+  '18': ["Nội dung tệp được gửi tới hãng AI của mô hình đang chọn để đọc.", "Đang tải lên… {nn}%", "Tải lên chưa được.", "Tải lại", "Thả tệp vào đây để thêm vào câu hỏi", "Mọi loại tệp", "có thể dán ảnh bằng Ctrl+V", "{tên ảnh} không còn xem lại được", "File tạm đã được dọn sau vài ngày. Lúc gửi thì AI vẫn đọc được ảnh, chỉ là ảnh không lưu lại lâu dài."],
+  '19': ["Thu gọn danh sách", "Mở danh sách", "Kéo đổi độ rộng danh sách"],
+  '20': ["Thêm tệp", "Ghi âm thành chữ", "Gửi", "Hạn mức gói: {nn}%", "Thao tác", "Danh sách cuộc trò chuyện", "Đóng", "Gỡ tệp"],
+  chua_doc: "Chưa đọc",   // QĐ546 (14): ô lọc "Chưa đọc"
+  chua_xep: "Chưa xếp thư mục"};   // TAM P04 – chờ anh chốt cuối bản (QĐ690)
+// CHU_G1: gói G1 cột A (QĐ568) 14 dòng. CHU_G3: gói G3 cột A (QĐ569) dòng 1–8; dòng 9 (05 icon mới) ở icon.js,
+// dòng 10 (icon dùng lại) không có chữ.
+const CHU_G1 = {
+  '1': ["Trả lời nhanh"],
+  '2': ["Tính thêm tín dụng ngoài gói"],
+  '3': ["Tốn hạn mức gói nhiều hơn"],
+  '4': ["Hãng chưa nhận Trả lời nhanh, đã chạy ở tốc độ thường."],
+  '5': ["Tiếng nói được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi; phần mềm không lưu tiếng."],
+  '6': ["Giọng nói", "Đọc câu trả lời", "Giọng đọc", "Thử mic", "Thử loa"],
+  '7': ["Chữ câu trả lời được gửi tới Microsoft để đọc thành tiếng; Microsoft không chạy thì dùng giọng của trình duyệt."],
+  '8': ["Ghim tin"],
+  '9': ["Tin nhắn", "+{n} ghim", "Danh sách ghim ({n})", "Thu gọn", "Tùy chọn ghim", "Đưa lên đầu", "Bỏ ghim", "Đi tới tin đã ghim: {chữ}", "Tin này không còn trong lịch sử đã lưu"],
+  '10': ["Cuộc này đã có 100 ghim. Bỏ bớt 01 ghim để ghim tin mới."],
+  '11': ["{Hãng} ({mô hình}) kết thúc lượt mà không viết chữ nào, kể cả khi được hỏi lại. Thử gửi lại, hoặc chọn mô hình khác: mô hình này có thể chưa dùng được với gói đang đăng nhập."],
+  '12': ["Chưa làm tin này: lượt đã bị dừng"],
+  '13': ["tra web"],
+  '14': ["Có: \"Đã tra web\""]};
+const CHU_G3 = {
+  '1': ["Bật mic / Tắt mic", "Gọi bằng giọng", "Trò chuyện mới", "Tìm hội thoại", "Trả lời nhanh", "Chế độ màu", "Tắt linh vật"],
+  '2': ["Màn này chưa có", "Chế độ an toàn: chỉ mở được Cài đặt", "Trình duyệt chưa cho dùng micro", "Mô hình đang chọn không có Trả lời nhanh", "Mở 01 cuộc trò chuyện trước"],
+  '3': ["Tạo câu hỏi mẫu", "Tạo lối tắt"],
+  '4': ["Điền vào ô nhập (mặc định)", "Gửi ngay"],
+  '5': ["Nhãn (tối đa 40 ký tự)", "Nội dung câu hỏi (tối đa 2.000 ký tự)", "Menu đã đủ 30 mục. Bỏ bớt 01 mục để thêm mục mới."],
+  '6': ["Mở màn", "Kèm bộ lọc đang chọn"],
+  '7': ["Tải ảnh lên", "Về linh vật gốc", "Chỉ nhận ảnh PNG, JPEG, WEBP, GIF, tối đa 2 MB."],
+  '8': ["Tên miền đang dùng", "Múi giờ: Việt Nam (UTC+7), cố định"]};
+// </TROCHUYEN>
 // ---- Màn 08 Trò chuyện AI
-function nhomNgay(iso) { const d = hien(iso || '').slice(0, 10), h = homNay(), q = new Date(Date.parse(h) - 86400e3).toISOString().slice(0, 10);
-  return d === h ? 'Hôm nay' : d === q ? 'Hôm qua' : 'Trước đó'; }
+function nhomNgay(iso) { const d = hien(iso || '').slice(0, 10), h = homNay(), q = new Date(Date.parse(h) - 86400e3).toISOString().slice(0, 10), t = new Date(Date.parse(h) - 6 * 86400e3).toISOString().slice(0, 10);
+  const N = CHU_TC['1']; return d === h ? N[1] : d === q ? N[2] : d >= t ? N[3] : N[4]; }   // PD14: nhãn QĐ455 dòng 1 + "CŨ HƠN" QĐ546 (14); 07 ngày = hôm nay lùi 06 ngày
 function veDsHt() {
   const tim = (($('#tc-tim input') || {}).value || '').trim().toLowerCase(); let nhom = '', h = '';
   D.ht.filter(x => !tim || (x.tieude || '').toLowerCase().includes(tim)).forEach(x => { const n = nhomNgay(x.cap_nhat_luc);

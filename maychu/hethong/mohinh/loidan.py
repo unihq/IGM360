@@ -8,8 +8,10 @@ Thứ tự lớp theo `Quytac_Chung_AI.md` mục "Cách dùng" (tài liệu thi�
   (5) ngày giờ đi RIÊNG ở đầu tin (`dong`), không nằm trong phần cố định (Phần 8 điểm 2).
 Phần cố định (`codinh`) = (1) + (2) + (4), giữ nguyên từng byte giữa các lượt khi nguồn không đổi (bộ nhớ đệm, QĐ617).
 
-Lớp (1), (2), (4) ở 0.11.0 P3 là CHỖ CẮM: hàm nạp trả chữ rỗng; phần sau (PD25, PD32, PD13) thay hàm nạp, không đổi
-`ghep`. Chưa có bộ quy tắc chung → `mac_dinh = True` (màn 27 hiện QĐ641 (06) "AI đang theo phần cố định").
+Lớp (1), (4) ở 0.11.0 P3 là CHỖ CẮM: hàm nạp trả chữ rỗng; phần sau (PD25, PD32) thay hàm nạp, không đổi `ghep`.
+Chưa có bộ quy tắc chung → `mac_dinh = True` (màn 27 hiện QĐ641 (06) "AI đang theo phần cố định").
+Lớp (2) từ P4 (PD13): `nap_hoso` đọc hồ sơ theo mã A18 – đầu tệp gọi / xưng / lúc đặt luôn gửi đủ, phần tự do qua
+`hoso.phan_gui` (mức 4.000), vượt thì thêm 01 dòng báo số ký tự chưa gửi (Bổ sung QĐ614 (2), (3)).
 
 Tệp lời dặn của Claude (CDA-S4): `<dữ liệu>/tam_luot/_loidan/<mã lượt>.md`, cạnh thư mục lượt, KHÔNG nằm trong thư mục
 lượt; quyền 600; xóa ngay khi lượt gọi xong, `don_tam_luot` dọn tệp sót quá 03 ngày (PD21 – P6 mở rộng cho thư mục lượt
@@ -20,12 +22,27 @@ import re
 import time
 from pathlib import Path
 
-from maychu.dulieu import ketnoi, muigio
+from maychu.dulieu import hoso, ketnoi, muigio
 
 TAM_LUOT = "tam_luot"
 LOIDAN = "_loidan"
 GIU_GIAY = 3 * 86400   # QĐ458: giữ tệp tạm 03 ngày
 _MA_LUOT = re.compile(r"[0-9A-Za-z_-]{1,64}")
+# Lớp (2) – chữ gửi AI (không hiện trên màn; không đại từ làm nhãn – G04).
+CHU_HOSO = {
+    # Bổ sung QĐ598 (CPO áp 08 điểm suy thẳng CDA phiếu 17 mục 11.3, dòng "Lời dặn AI mỗi lượt") – nguyên văn
+    "xungho": "Người dùng muốn được gọi là «{gọi}», phần mềm xưng «{xưng}»; người dùng đổi cách xưng hô thì xưng theo"
+              " cách mới và chèn khối ẩn xưng hô",
+    # TẠM – khuôn khối F04 (CDA đã chốt tên khối, trường goi / xung – trochuyen.TRUONG_XUNGHO); câu dặn chưa có bảng chữ duyệt,
+    # chờ CDO soạn, CPO hỏi cuối bản (QĐ648, QĐ690)
+    "khoi": 'Khối ẩn xưng hô đặt cuối câu trả lời, đúng khuôn: <!--IGM360_XUNGHO {"goi": "…", "xung": "…"}-->',
+    # TẠM – F05-1 (cột A CDO đề xuất, bảng chữ TẠM 0.11.0), chờ anh chốt cuối bản (QĐ690)
+    "con": "Hồ sơ người dùng còn {n} ký tự chưa gửi do vượt mức {muc}.",
+}
+
+
+def _so(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
 
 
 # ---- Chỗ cắm các lớp (phần sau thay hàm nạp; mặc định rỗng, không tự đặt nội dung)
@@ -35,8 +52,20 @@ def nap_quytac(loai_viec: str | None, thumuc: Path | None = None) -> str:
 
 
 def nap_hoso(nguoi_id: str | None, thumuc: Path | None = None) -> str:
-    """Lớp (2): hồ sơ người dùng (PD13). P3: chưa có → rỗng."""
-    return ""
+    """Lớp (2): hồ sơ người dùng (PD13). Không rõ người (việc nền, Gọi thử) → rỗng. Chưa có tệp → mặc định "bạn / tôi".
+    Thứ tự: dòng xưng hô · khuôn khối ẩn · đầu tệp (gọi, xưng, lúc đặt – luôn gửi) · phần tự do đã rút · dòng báo khi vượt.
+    Chữ chỉ đổi khi tệp hồ sơ đổi → phần cố định giữ từng byte giữa các lượt (QĐ617)."""
+    if not nguoi_id:
+        return ""
+    h = hoso.doc(nguoi_id, thumuc)
+    g = hoso.phan_gui(h)
+    dau = ["---", f"goi: {h['goi']}", f"xung: {h['xung']}"] + ([f"luc: {h['luc']}"] if h.get("luc") else []) + ["---"]
+    dong = [hoso.ghep_xungho(CHU_HOSO["xungho"], h), CHU_HOSO["khoi"], *dau]
+    if g["tudo"]:
+        dong.append(g["tudo"])
+    if g["con"]:
+        dong.append(CHU_HOSO["con"].format(n=_so(g["con"]), muc=_so(hoso.MUC_GUI)))
+    return "\n".join(dong)
 
 
 def nap_rieng(loai_viec: str | None, thumuc: Path | None = None) -> str:
