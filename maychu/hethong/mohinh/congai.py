@@ -912,21 +912,32 @@ def _thumuc_dangnhap() -> list[Path]:
 
 
 def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None) -> str:
-    """01 JSON cho `--settings` của lượt trò chuyện Claude (F10). `them`: khóa khác gộp vào cùng JSON (PD64 `fastMode`)."""
+    """01 JSON cho `--settings` của lượt trò chuyện Claude (F10). `them`: khóa khác gộp vào cùng JSON (PD64 `fastMode`).
+    PD75 (CDA phiếu 18 mục 11 – lớp chặn thứ 02 cho `tam_luot/`): `deny` thêm `_loidan/`, `_cho/` và mọi thư mục lượt
+    khác đang có lúc mở lượt (trừ thư mục của chính lượt). JSON LUÔN ghi ra tệp `tam_luot/_loidan/<mã lượt>.settings.json`
+    (600; lượt tra mạng không có thư mục lượt: `tra_<16 hex>`) và trả ĐƯỜNG TỆP cho `--settings` – không vướng giới hạn
+    131.072 byte của 01 tham số dòng lệnh Linux; tệp dọn cùng PD21 (`_loidan/` quá 03 ngày)."""
     goc = Path(thumuc_luot).parent.parent if thumuc_luot is not None else ketnoi.thumuc_dulieu()
+    tam = goc / loidan.TAM_LUOT
     try:
         muc = sorted((x for x in goc.iterdir() if x.name != loidan.TAM_LUOT), key=lambda x: x.name)
     except OSError:
         muc = []
+    chinh = Path(thumuc_luot).name if thumuc_luot is not None else None
+    try:
+        khac = sorted((x for x in tam.iterdir() if x.name not in (loidan.LOIDAN, loidan.CHO, chinh)), key=lambda x: x.name)
+    except OSError:
+        khac = []
     cam = []
-    for p in [*muc, *_thumuc_dangnhap()]:
+    for p in [*muc, tam / loidan.LOIDAN, tam / loidan.CHO, *khac, *_thumuc_dangnhap()]:
         luat = _luat_doc(p)
         if luat not in cam:
             cam.append(luat)
     cd = {"permissions": {"blockReadsOutsideWorkingDirectories": True, "deny": cam}}
     for k, v in (them or {}).items():
         cd[k] = v
-    return json.dumps(cd, ensure_ascii=False, separators=(",", ":"))
+    ten = (chinh or "tra_" + os.urandom(8).hex()) + ".settings.json"
+    return str(loidan.ghi_tep(tam / loidan.LOIDAN / ten, json.dumps(cd, ensure_ascii=False, separators=(",", ":"))))
 
 # 0.11.0 PD10–PD12 (T23): lời dặn của lượt {codinh, dong, tep} do `goi` đặt; lượt kiểm (Gọi thử `chi_nguon_id`, kiểm bản
 # CLI mới `cli`, `kiem_app_server`) không mang lời dặn. Claude: phần cố định qua `--append-system-prompt-file` (tệp ngoài

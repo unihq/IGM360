@@ -246,11 +246,16 @@ class KiemPD18(NenGoi):
 
     def kiem_caidat(self, l, luot_dir):
         self.assertEqual(l.count("--settings"), 1)                                 # F10: 01 JSON
-        cd = json.loads(co(l, "--settings"))
+        tep = Path(co(l, "--settings"))                                            # PD75: đường tệp, không phải chữ JSON
+        self.assertEqual(tep.parent, self.dl / "tam_luot" / "_loidan")
+        cd = json.loads(tep.read_text(encoding="utf-8"))
         self.assertIs(cd["permissions"]["blockReadsOutsideWorkingDirectories"], True)
         cam = cd["permissions"]["deny"]
         for x in cam:
-            self.assertNotIn("tam_luot", x)                                        # không chặn thư mục lượt
+            self.assertFalse(x.rstrip("*").rstrip("/").endswith("tam_luot/" + Path(luot_dir).name), x)   # chính lượt
+            self.assertFalse(x.rstrip("*").rstrip("/").endswith("tam_luot"), x)                         # cả tam_luot
+        self.assertEqual(sum(1 for x in cam if x.endswith("tam_luot/_loidan/**)")), 1, cam)          # PD75
+        self.assertEqual(sum(1 for x in cam if x.endswith("tam_luot/_cho/**)")), 1, cam)
         for p in self.dl.iterdir():
             if p.name != "tam_luot":
                 self.assertEqual(sum(1 for x in cam if Path(p).name in x and x.startswith("Read(//")), 1, p.name)
@@ -287,6 +292,36 @@ class KiemPD18(NenGoi):
             self.assertTrue(self.vao[-1].endswith("Câu hỏi\n\nDS-TEP"), self.vao[-1])
             self.assertNotIn("CHEN-CODEX", self.vao[-1])
         self.assertIsNone(congai._TEP.get())
+
+    def test_pd18_deny_tamluot(self):
+        """PD75 (CDA phiếu 18 mục 11): lớp chặn thứ 02 – `_loidan/`, `_cho/`, mọi thư mục lượt khác (trừ chính lượt);
+        JSON ghi ra tệp `_loidan/<mã lượt>.settings.json` 600, `--settings` nhận đường tệp (không vướng 131.072 byte)."""
+        tl = self.dl / "tam_luot"
+        ma = maso.tao()
+        khac = [tl / "LUOTKHAC1", tl / "LUOTKHAC2"]
+        for d in (*khac, tl / "_cho" / "0000001"):
+            d.mkdir(parents=True)
+        with mock.patch.object(congai, "_chay", side_effect=self.chay):
+            congai.goi("chào bạn", loai_viec="trochuyen", ma_luot=ma)
+        l = self.lenh[-1]
+        self.kiem_caidat(l, tl / ma)
+        tep = Path(co(l, "--settings"))
+        self.assertEqual(tep.name, ma + ".settings.json")
+        cam = json.loads(tep.read_text(encoding="utf-8"))["permissions"]["deny"]
+        for d in khac:
+            self.assertEqual(sum(1 for x in cam if x.endswith("tam_luot/" + d.name + "/**)")), 1, (d.name, cam))
+        if os.name != "nt":
+            self.assertEqual(tep.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(tep.parent.stat().st_mode & 0o777, 0o700)
+        for i in range(3000):                                                      # nhiều lượt: JSON lớn, tham số nhỏ
+            (tl / f"L{i:05d}{'x' * 40}").mkdir()
+        with mock.patch.object(congai, "_chay", side_effect=self.chay):
+            congai.goi("chào bạn", loai_viec="trochuyen", ma_luot=ma)
+        l = self.lenh[-1]
+        self.assertLess(len(co(l, "--settings").encode("utf-8")), 300)
+        tep = Path(co(l, "--settings"))
+        self.assertGreater(tep.stat().st_size, 131072)
+        self.assertEqual(len(json.loads(tep.read_text(encoding="utf-8"))["permissions"]["deny"]) >= 3002, True)
 
 
 # ---------------- PD19 ----------------
