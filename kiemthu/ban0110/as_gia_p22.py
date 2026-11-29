@@ -18,6 +18,9 @@ Khuôn JSON theo bản ghim Codex rust-v0.172.0 (bản sao chỉ đọc ngoài k
 
 Kịch bản (JSON): {"tu_choi_truong": bool, "truoc_luot": [bước], "buoc": [bước], "sau_het": [bước]}.
 Bước: {"loai": "goi", "id", "arguments", "tool"?, "namespace"?, "luong"?, "luot"?, "call"?, "cho"? (giây, mặc định 10)}
+  – thay "arguments" bằng "ma_tu_cau": "<chữ dấu hiệu>" (T2-02, bài hợp đồng đường thật L-C1-1): lấy mã từ dòng danh sách
+  "- <mã> (…" đầu tiên chứa dấu hiệu trong câu turn/start máy chủ gửi (lời dặn thật) → arguments {"ma": mã}; không thấy
+  → arguments null. Mã đã lấy ghi vào "ma_tu_cau" của tệp ghi.
 · {"loai": "goi_doi", "ds": [bước goi, bước goi]} (gửi 02 yêu cầu rồi mới chờ cả 02 – Q5) · {"loai": "duyet", "id"}
 · {"loai": "chu", "text"} · {"loai": "nghi", "giay"} · {"loai": "het"} (turn/completed).
 Tệp ghi: {initialize, thread_start, cau, tra: {"<id>": câu trả hoặc null}, so_lan_goi}.
@@ -105,6 +108,11 @@ def gui_goi(b):
     """item/started (dynamicToolCall, đang chạy) + yêu cầu item/tool/call – dynamic_tools.rs 451–471, 674–682."""
     call = b.get("call") or f"call-{b['id']}"
     tool = b.get("tool", (DA_GHI.get("ten_cong_cu") or "igm360_doc_kynang"))
+    if "ma_tu_cau" in b:   # mã lấy từ lời dặn thật, bài không tự đặt mã
+        dong = next((x for x in (DA_GHI.get("cau") or "").split("\n") if x.startswith("- ") and b["ma_tu_cau"] in x), None)
+        ma = dong[2:].split(" (", 1)[0] if dong else None
+        DA_GHI.setdefault("ma_tu_cau", []).append(ma)
+        b["arguments"] = {"ma": ma} if ma else None
     tb("item/started", {"item": {"type": "dynamicToolCall", "id": call, "namespace": b.get("namespace"), "tool": tool,
                                  "arguments": b.get("arguments"), "status": "inProgress", "contentItems": None,
                                  "success": None, "durationMs": None}})

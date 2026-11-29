@@ -1821,10 +1821,11 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
 
 
 def _co_kn_cc(thumuc) -> dict | None:
-    """P22 PD119: có ≥ 01 kỹ năng đang dùng → {thumuc} (đường app-server xét bước kiểm rồi mới khai); lỗi đọc → None."""
+    """P22 PD119: có ≥ 01 kỹ năng đang dùng → {thumuc} (đường app-server xét bước kiểm rồi mới khai); lỗi đọc → None.
+    T2-02 (PD37, CPO N-C2-1): xét bảng tra chung (kỹ năng + phụ lục đang dùng) – chỉ có phụ lục vẫn khai công cụ."""
     try:
         from maychu.hethong.mohinh import kynang
-        return {"thumuc": thumuc} if kynang.ds_dung(thumuc) else None
+        return {"thumuc": thumuc} if kynang.bang_tra(thumuc, doc_than=False) else None
     except Exception:  # noqa: BLE001
         return None
 

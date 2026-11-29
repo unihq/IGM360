@@ -67,7 +67,13 @@ CHU_KHUON_TAM = {
     "khong_doc_duoc": "Đầu tệp · Tệp không đọc được chữ (cần mã UTF-8)",
     # dừng đọc sớm (K-b): chưa biết đủ số ký tự thân nên không ghi được số đúng của dòng (15) "Thân · Dài {n} ký tự…"
     "than_dai_som": "Thân · Dài quá {toida} ký tự",   # K-SOM cột A (CDO mục 1h, CPO CHU-DUNGSOM-NHAN) – không lặp số
+    # T2-02 (PD37, QĐ617 "Phần 2, Phần 6 LUÔN ở lõi"): phụ lục có mục Phần 2 / Phần 6 → từ chối. TẠM – CHƯA CÓ CỘT A
+    # (Danhsach_Chu_Tam_0110 chưa có dòng này): CTO-phụ viết theo luật (15), chờ CDO soạn / CPO trình (QĐ648)
+    "phuluc_phan_loi": 'Dòng {n} · Phụ lục không được chứa mục "{muc}" – mục này luôn ở bộ quy tắc chung',
 }
+# QĐ617: Phần 2 (số liệu – chống bịa), Phần 6 (an toàn) luôn ở lõi → dòng tiêu đề mục `## Phần 2` / `## Phần 6` trong thân
+# phụ lục bị từ chối (cho phép tới 03 dấu cách đầu dòng như tiêu đề markdown; "## Phần 20", "### Phần 2" không tính)
+_RE_PHAN_LOI = re.compile(r"^ {0,3}##[ \t]+Phần[ \t]+[26](?!\d)")
 # TẠM – chưa có ở QĐ: tên loại trong dòng (14) "{loại khác}" (bản bấm thử DM ghi "Kỹ năng")
 TEN_LOAI = {"kynang": "Kỹ năng", "quytac_chung": "Bộ quy tắc chung", "phuluc": "Phụ lục",
             "quytac_hoc": "Bản nền quy tắc học"}
@@ -195,6 +201,11 @@ def kiem_khuon(chu: str, ma_da_dung: dict | None = None, muc_chan: int | None = 
                     loi.append(_loi("khinao_thieu", CHU_KHUON["khinao_thieu"].format(n=dong_kn, phan=phan), dong_kn))
     if kieu in CO_TRAN_THAN and len(d["than"]) > THAN_TOIDA:
         loi.append(_loi("than_dai", CHU_KHUON["than_dai"].format(so=_so(len(d["than"])), toida=_so(THAN_TOIDA)), THAN))
+    if kieu == "phuluc":   # T2-02 (PD37): Phần 2, Phần 6 luôn ở lõi (QĐ617) – báo đúng số dòng trong tệp
+        for i, x in enumerate(d["than"].split("\n")):
+            if _RE_PHAN_LOI.match(x):
+                loi.append(_loi("phuluc_phan_loi", CHU_KHUON_TAM["phuluc_phan_loi"].format(
+                    n=d["dong_than"] + i, muc=x.strip()), d["dong_than"] + i))
     if kieu == "quytac_chung":
         gui = cat_phan_gui(chu)
         if not gui:   # QĐ631: thiếu "# " hoặc "## Phần 1." → từ chối
@@ -506,6 +517,22 @@ def ds_tep(thumuc: Path | None = None) -> list[dict]:
         ra.append({"kieu": kieu, "ma": ma, "ten": (t.get("ten") or ("",))[0], "khoa": khoa_tep(kieu, ma),
                    "duong": p, "ngung": ngung})
     return ra
+
+
+def ds_phuluc_dung(thumuc: Path | None = None) -> list[tuple[str, Path]]:
+    """T2-02 (PD37): phụ lục ĐANG DÙNG [(stem, đường)] – cùng luật lọc của `ds_tep` (bỏ `.ngung/`, liên kết mềm, tên tệp không
+    do máy chủ đặt), xếp theo tên tệp. Chỉ liệt kê thư mục, KHÔNG mở tệp (bảng tra của công cụ đọc kỹ năng dựng mỗi lần gọi)."""
+    thu = goc(thumuc) / bonao.THUMUC_PHULUC
+    return [(p.stem, p) for p in sorted(thu.glob("*.md"))
+            if p.is_file() and not p.is_symlink() and _MA_PHULUC.fullmatch(p.stem)]
+
+
+def doc_phuluc(p: Path) -> dict:
+    """Khối đầu tệp + thân (đã cắt khối đầu) của 01 tệp phụ lục: {ten, mota, khinao, than}. Lỗi đọc → OSError / ValueError."""
+    d = doc_dau_tep(chuan_chu(p.read_bytes()))
+    t = d["truong"]
+    return {"ten": (t.get("ten") or ("",))[0], "mota": (t.get("mota") or ("",))[0],
+            "khinao": (t.get("khinao") or ("",))[0], "than": d["than"]}
 
 
 def doc_loi(thumuc: Path | None = None) -> str | None:

@@ -494,24 +494,29 @@ class KiemPD124(NenP22):
 # ---------------- Q1, Q2, Q4, Q5, Q6, Q8, chữ TẠM ----------------
 class KiemQA(NenP22):
     def test_q1_chi_kieu_kynang(self):
-        """Q1: mã phụ lục / bộ quy tắc chung / quy tắc học → K26, 0 chữ quy tắc trong contentItems."""
+        """Q1 (sửa theo T2-02 / PD37, CPO N-C2-1 + CDA phiếu 18 mục 15.7 (1a)): phụ lục ĐANG DÙNG → trả thân (K30 + thân);
+        phụ lục ngừng / bộ quy tắc chung / quy tắc học → K26, 0 chữ của các loại đó trong contentItems."""
         if not CO_GIT:
             self.skipTest("máy không có git – máy GitHub (ảnh có git) kiểm phần này")
         ma = {}
-        for tep, chu in ((tep_phuluc(ma="pl-thu-01", than="Nội dung phụ lục bí mật.\n"), "phuluc"),   # mã đúng luật A3
+        for tep, chu in ((tep_phuluc(ma="pl-thu-01", than="Nội dung phụ lục đang dùng.\n"), "phuluc"),   # mã đúng luật A3
+                         (tep_phuluc(ma="pl-ngung-01", than="Nội dung phụ lục bí mật.\n"), "phuluc_ngung"),
                          (tep_loi(), "quytac_chung")):
             kq = kynang.tai_len(tep.encode(), self.nguoi, self.dl)
-            self.assertEqual((kq.get("kieu"), "loi" in kq, "loi_git" in kq), (chu, False, False), kq)
+            self.assertEqual((kq.get("kieu"), "loi" in kq, "loi_git" in kq), (chu.split("_ngung")[0], False, False), kq)
             ma[chu] = kq["ma"]
-        ds = list(ma.values()) + ["quytac-chung", "quytac-hoc"]
-        self.luot("Câu hỏi", {"buoc": [goi(70 + i, m) for i, m in enumerate(ds[:5])] + XONG})
+        self.assertEqual(kynang.ngung(ma["phuluc_ngung"], self.nguoi, self.dl), {"trangthai": "ngung"})
+        ds = [ma["phuluc"], ma["phuluc_ngung"], ma["quytac_chung"], "quytac-chung", "quytac-hoc"]
+        self.luot("Câu hỏi", {"buoc": [goi(70 + i, m) for i, m in enumerate(ds)] + XONG})
         g = self.da_ghi()
-        for i, m in enumerate(ds[:5]):
+        self.assertEqual(self.tra(g, 70)["result"], {"contentItems": [{"type": "inputText", "text": K30.format(
+            ma="pl-thu-01", ten="Phụ lục: Phụ lục thử") + "\nNội dung phụ lục đang dùng.\n"}], "success": True})
+        for i, m in enumerate(ds[1:], 1):
             r = self.tra(g, 70 + i)["result"]
             self.assertEqual(r, {"contentItems": [{"type": "inputText", "text": K26}], "success": False}, m)
         self.assertNotIn("bí mật", json.dumps(g["tra"], ensure_ascii=False))
         self.assertNotIn("Luật 1 của bộ thử", json.dumps(g["tra"], ensure_ascii=False))
-        self.assertEqual(self.f04_dung(), [])
+        self.assertEqual([x[0].split("@")[0] for x in self.f04_dung()], ["pl-thu-01"])   # chỉ phụ lục đang dùng
 
     def test_q2_hai_luot_song_song(self):
         """Q2: 02 lượt song song, mỗi lượt 02 mã → không K27 lẫn giữa lượt; F04 đúng theo lượt (lặp 20 lần)."""

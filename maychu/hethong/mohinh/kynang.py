@@ -417,8 +417,10 @@ def ds_dung(thumuc: Path | None = None) -> list[dict]:
 
 def chep_vao_luot(thu_muc_luot: Path, thumuc: Path | None = None) -> dict:
     """PD31: chép thân mọi kỹ năng `dung` ra `<thư mục lượt>/_kynang/<slug>.md` (tệp 600, thư mục 700; không liên kết
-    mềm, không `--add-dir`). Không có kỹ năng → không tạo gì. Trả {slug: phienban} để đếm lần dùng (PD33)."""
-    ds = ds_dung(thumuc)
+    mềm, không `--add-dir`). Không có kỹ năng → không tạo gì. Trả {slug: phienban} để đếm lần dùng (PD33).
+    T2-02 (PD37): nguồn là bảng tra chung `bang_tra` – thêm phụ lục đang dùng, tên tệp = mã chuẩn hóa, nội dung = thân
+    phụ lục (đã cắt khối đầu tệp), `phienban` None."""
+    ds = bang_tra(thumuc)
     if not ds:
         return {}
     from maychu.hethong.mohinh import loidan
@@ -433,15 +435,45 @@ def chep_vao_luot(thu_muc_luot: Path, thumuc: Path | None = None) -> dict:
 
 # ---------------- PD32 danh sách kỹ năng trong lời dặn lớp (1) ----------------
 def danh_sach_loidan(thumuc: Path | None = None) -> str:
-    """01 dòng / kỹ năng `- <slug> (<tên>): <mô tả ≤ 150>`; giữ từng byte khi G13 không đổi. Không có kỹ năng → ""."""
-    ds = ds_dung(thumuc)
+    """01 dòng / kỹ năng `- <slug> (<tên>): <mô tả ≤ 150>`; giữ từng byte khi G13 không đổi. Không có kỹ năng → "".
+    T2-02 (PD37; CDA phiếu 18 mục 15.7 (1b)): nguồn là bảng tra chung – phụ lục đang dùng đứng TRƯỚC kỹ năng, tên phụ lục
+    "Phụ lục: {chủ đề}" (QĐ640 (22)). 01 trần chung K-a: tối đa `DS_TOIDA_MUC` dòng có tên + mô tả và cả danh sách (gồm
+    dòng đầu Q27) ≤ `DS_TOIDA_KYTU` ký tự – chừa sẵn chỗ cho các dòng chỉ mã phía sau; từ mục đầu tiên không vừa trở đi
+    (cắt đúng ranh giới mục) mỗi mục chỉ ghi `- <mã>` (vẫn mở được). Bảng không đổi → giữ từng byte."""
+    ds = bang_tra(thumuc)
     if not ds:
         return ""
-    dong = [CHU_AI["ds_dau"]]
-    for d in ds:
-        mota = " ".join(quytac.tach_mota_khinao(d["mota_khinao"])[0].split())[:MOTA_DS_TOIDA]
-        dong.append(f"- {d['ma']} ({' '.join((d['ten'] or '').split())}): {mota}")
+    dau = CHU_AI["ds_dau"]
+    du = [_dong_ds(d) for d in ds]
+    chi_ma = [f"- {d['ma']}" for d in ds]
+    con = [0] * (len(ds) + 1)   # con[i] = số ký tự các dòng chỉ mã từ mục i tới hết (mỗi dòng + 01 "\n")
+    for i in range(len(ds) - 1, -1, -1):
+        con[i] = con[i + 1] + 1 + len(chi_ma[i])
+    dong, tong, cat = [dau], len(dau), False
+    for i in range(len(ds)):
+        if not cat and i < DS_TOIDA_MUC and tong + 1 + len(du[i]) + con[i + 1] <= DS_TOIDA_KYTU:
+            dong.append(du[i])
+            tong += 1 + len(du[i])
+        else:
+            cat = True
+            dong.append(chi_ma[i])
+            tong += 1 + len(chi_ma[i])
     return "\n".join(dong)
+
+
+def _dong_ds(d: dict) -> str:
+    mota = " ".join(quytac.tach_mota_khinao(d["mota_khinao"])[0].split())[:MOTA_DS_TOIDA]
+    ten = " ".join((d["ten"] or "").split())
+    if d.get("kieu") == "phuluc":
+        ten = CHU_PHULUC.format(chu_de=ten)
+    return f"- {d['ma']} ({ten}): {mota}"
+
+
+def _ten_ai(d: dict) -> str:
+    """Tên trong câu gửi AI (Q28, K30): kỹ năng = tên G13 (trống → mã) như cũ; phụ lục = "Phụ lục: {chủ đề}" (QĐ640 (22))."""
+    if d.get("kieu") == "phuluc":
+        return CHU_PHULUC.format(chu_de=" ".join((d.get("ten") or "").split()) or d.get("goc") or d["ma"])
+    return d.get("ten") or d["ma"]
 
 
 # ---------------- PD33 đếm lần dùng ----------------
@@ -596,8 +628,10 @@ def _co_cap_tieng(cau: str, d: dict) -> bool:
 
 def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
     """(A) PD34: tách tham số → chấm BM25 phần còn lại → kỹ năng điểm cao nhất ≥ `NGUONG_CHON` (không khớp → None).
-    Trả {ma, phienban, ten, than, thamso, chen}: `chen` = khối chữ máy chủ chèn 01 lần vào câu gửi Codex / việc nền."""
-    ds = ds_dung(thumuc)
+    Trả {ma, phienban, ten, than, thamso, chen}: `chen` = khối chữ máy chủ chèn 01 lần vào câu gửi Codex / việc nền.
+    T2-02 (PD37; QĐ617 "phụ lục chọn như kỹ năng", QĐ720 (2)): chấm trên bảng tra chung (phụ lục đang dùng + kỹ năng) –
+    01 mục khớp nhất, cùng luật chắc chắn (≥ `NGUONG_CHON` + cặp tiếng); phụ lục được chọn → tên "Phụ lục: {chủ đề}"."""
+    ds = bang_tra(thumuc)
     if not ds or not (cau or "").strip():
         return None
     ts, con = tach_thamso(cau, thumuc)
@@ -607,7 +641,7 @@ def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
     d = diem[0][1]
     if not _co_cap_tieng(con, d):   # CDA NGUONG-CAU-DAI-KQ chốt (a) 29/11: câu dài lạ chỉ khớp tiếng rời ("đồng nghiệp" ~ "nghiệp vụ")
         return None
-    phan = [CHU_AI["chen_dau"].format(ma=d["ma"], ten=d["ten"] or d["ma"])]
+    phan = [CHU_AI["chen_dau"].format(ma=d["ma"], ten=_ten_ai(d))]
     gt = [f"{TEN_THAMSO['ky']} = {', '.join(ts['ky'])}"] if ts["ky"] else []
     gt += [f"{TEN_THAMSO['so_sanh']} = có"] if ts["so_sanh"] else []
     gt += [f"{TEN_THAMSO['shop']} = {', '.join(ts['shop'])}"] if ts["shop"] else []
@@ -620,7 +654,8 @@ def chon_cho_codex(cau: str, thumuc: Path | None = None) -> dict | None:
 
 # ================= 0.11.0 P22 – Codex lượt trò chuyện tự đọc kỹ năng qua 01 công cụ máy chủ khai (QĐ720) =================
 # CDA PT-QD720 (phiếu 18 mục 15): app-server lượt có người nghe – máy chủ khai 01 công cụ (`dynamicTools`), AI tự gọi với
-# tham số `ma`, máy chủ trả thân bản đang dùng từ G13 (`ds_dung` – chỉ đang dùng, chỉ đọc, chỉ kiểu `kynang`). Học cách
+# tham số `ma`, máy chủ trả thân bản đang dùng từ G13 (`ds_dung` – chỉ đang dùng, chỉ đọc; T2-02 PD37 – CPO N-C2-1: thêm
+# phụ lục đang dùng qua bảng tra chung `bang_tra`, lõi / quy tắc học vẫn KHÔNG trả). Học cách
 # làm công cụ đọc kỹ năng của mã tham khảo QĐ721 (mô tả công cụ chỉ cách gọi; đếm khi thành công, đếm mã đã kiểm) –
 # không chép mã (khung giao thức khác: dynamicTools Codex rust-v0.172.0, không phải máy chủ MCP).
 # Chữ gửi AI K23–K31: CDO cột A (Danhsach_Chu_Tam_0110 mục 1g), chép nguyên văn; `{tên}` của bảng chữ viết `{ten}`
@@ -667,20 +702,95 @@ def ma_cong_cu(thamso) -> str | None:
 
 def doc_cho_congcu(ma, thumuc: Path | None = None) -> dict:
     """A1, A3 (3), A4: đọc thân 01 kỹ năng cho công cụ K23. `ma` đã qua `ma_cong_cu` hoặc chuỗi thô (kiểm lại luật mã).
-    So BẰNG với mã trong `ds_dung()` (bản đang dùng, `trangthai = 'dung'`, chỉ bảng `kynang`) – 0 ghép đường tệp, 0 đọc
-    tệp. Trả {ok: True, ma, phienban, ten, chu: K30 + thân} · {ok: False, loai: 'khong_co', chu: K26} (mã sai / ngừng /
-    không có – cùng 01 câu, A1) · {ok: False, loai: 'loi_doc', chu: K28} (đọc G13 lỗi – không đưa đường tệp, câu lỗi máy)."""
+    So BẰNG với mã trong bảng tra chung `bang_tra` (kỹ năng: bản đang dùng, `trangthai = 'dung'`; T2-02: thêm phụ lục đang
+    dùng, mã chuẩn hóa) – 0 ghép đường tệp từ chữ AI; kỹ năng 0 đọc tệp, phụ lục đọc đúng 01 tệp máy chủ giữ. Trả {ok: True,
+    ma, phienban, ten, chu: K30 + thân} · {ok: False, loai: 'khong_co', chu: K26} (mã sai / ngừng / không có / lõi / quy
+    tắc học – cùng 01 câu, A1) · {ok: False, loai: 'loi_doc', chu: K28} (đọc lỗi – không đưa đường tệp, câu lỗi máy)."""
     if not isinstance(ma, str) or len(ma) > MA_CC_TOIDA or not _RE_MA_CC.fullmatch(ma):
         return {"ok": False, "loai": "khong_co", "chu": CC_KHONG_CO}
     try:
-        d = next((x for x in ds_dung(thumuc) if x["ma"] == ma), None)
+        # T2-02 (PD37, CPO N-C2-1, CDA 15.7 (1a)): so BẰNG với khóa bảng tra chung (kỹ năng G13 đang dùng + phụ lục đang
+        # dùng); phụ lục đọc ở đường máy chủ giữ trong bảng (liệt kê `Quytac_Chung_AI/*.md`, không `.ngung/`) – 0 ghép
+        # đường từ chữ AI; lõi, bản nền quy tắc học, phụ lục ngừng không có trong bảng → K26
+        d = next((x for x in bang_tra(thumuc, doc_than=False) if x["ma"] == ma), None)
+        if d is not None and d["kieu"] == "phuluc":
+            t = quytac.doc_phuluc(d["duong"])
+            d = {**d, "ten": t["ten"], "noidung": t["than"]}
     except Exception:  # noqa: BLE001 - A4: AI chỉ nhận câu K28, chi tiết lỗi ghi nhật ký máy chủ
         log.warning("Chưa đọc được kỹ năng cho công cụ đọc kỹ năng", exc_info=True)
         return {"ok": False, "loai": "loi_doc", "chu": CC_LOI_DOC}
     if d is None:
         return {"ok": False, "loai": "khong_co", "chu": CC_KHONG_CO}
     return {"ok": True, "ma": d["ma"], "phienban": d["phienban"], "ten": d["ten"],
-            "chu": CC_DAU_THAN.format(ma=d["ma"], ten=d["ten"] or d["ma"]) + "\n" + (d["noidung"] or "")}
+            "chu": CC_DAU_THAN.format(ma=d["ma"], ten=_ten_ai(d)) + "\n" + (d["noidung"] or "")}
+
+
+# ================= 0.11.0 P11 – PD37 phụ lục tới AI như kỹ năng (T2-02 [DL]; QĐ617, QĐ640 (22), QĐ720 (1), (2);
+# CPO N-C2-1; CDA phiếu 18 mục 15.7 (1a), (1b)) =================
+# 01 bảng tra chung dựng mỗi lần dùng (đầu lượt: lời dặn, chép `_kynang/`, chọn chèn; mỗi lần AI gọi công cụ K23):
+# phụ lục đang dùng (mã = stem chuẩn hóa) đứng trước kỹ năng G13 đang dùng; 01 không gian tên – không có 02 mục cùng mã.
+# Luật A3 (`ma_cong_cu`, `_RE_MA_CC`) giữ nguyên: mã chuẩn hóa luôn khớp A3 hoặc phụ lục bị loại.
+DS_TOIDA_MUC = 40       # K-a (QĐ724 cách (3); CPO QĐ723 tự áp 40 mục / 8.000 ký tự): dòng có tên + mô tả tối đa
+DS_TOIDA_KYTU = 8_000   # K-a: cả danh sách trong phần cố định (gồm dòng đầu Q27)
+_DA_BAO_LOAI: set = set()   # phụ lục đã ghi 01 dòng nhật ký "không vào bảng tra" (không ghi lại mỗi lần dựng)
+
+
+def ma_chuan_hoa(stem) -> str | None:
+    """CDA 15.7 (1a): stem tệp phụ lục → mã: chữ thường, `.` `_` → `-`, gộp `-` liền, bỏ `-` đầu / cuối; rỗng, dài hơn
+    64 hoặc không khớp `_RE_MA_CC` → None."""
+    if not isinstance(stem, str):
+        return None
+    ma = re.sub(r"-+", "-", stem.lower().replace(".", "-").replace("_", "-")).strip("-")
+    return ma if ma and len(ma) <= MA_CC_TOIDA and _RE_MA_CC.fullmatch(ma) else None
+
+
+def _bao_loai(thumuc, stem: str, ly_do: str) -> None:
+    khoa = (str(quytac.goc(thumuc)), stem, ly_do)
+    if khoa in _DA_BAO_LOAI:
+        return
+    _DA_BAO_LOAI.add(khoa)
+    log.warning("Phụ lục %s không vào bảng tra kỹ năng: %s (tệp giữ nguyên)", stem, ly_do)
+
+
+def bang_tra(thumuc: Path | None = None, doc_than: bool = True) -> list[dict]:
+    """Bảng tra chung: [phụ lục đang dùng (theo tên tệp)] + [kỹ năng `ds_dung` (theo mã)]. Mỗi mục có `kieu`, `ma`, `ten`,
+    `mota_khinao`, `noidung`, `phienban` như dòng G13; phụ lục thêm `goc` (stem), `duong` (đường máy chủ giữ), `phienban`
+    None. Phụ lục có mã chuẩn hóa rỗng / dài quá, trùng mã 01 kỹ năng ở G13 (mọi trạng thái) hoặc trùng 01 phụ lục đang
+    dùng khác → không vào bảng + 01 dòng nhật ký máy chủ. `doc_than` False: không mở tệp phụ lục (`ten`, `noidung` None) –
+    công cụ K23 chỉ đọc đúng 01 tệp đã khớp mã."""
+    kn = ds_dung(thumuc)
+    cn = _mo(thumuc)
+    try:
+        ma_kn = {r[0] for r in cn.execute(f"SELECT DISTINCT ma FROM {BANG}")}
+    finally:
+        cn.close()
+    pl = [(stem, p, ma_chuan_hoa(stem)) for stem, p in quytac.ds_phuluc_dung(thumuc)]
+    dem: dict[str, int] = {}
+    for _s, _p, ma in pl:
+        if ma:
+            dem[ma] = dem.get(ma, 0) + 1
+    ra = []
+    for stem, p, ma in pl:
+        if ma is None:
+            _bao_loai(thumuc, stem, "mã chuẩn hóa rỗng hoặc dài quá 64 ký tự")
+            continue
+        if ma in ma_kn:
+            _bao_loai(thumuc, stem, f"mã chuẩn hóa {ma} trùng mã kỹ năng")
+            continue
+        if dem[ma] > 1:
+            _bao_loai(thumuc, stem, f"mã chuẩn hóa {ma} trùng phụ lục khác")
+            continue
+        d = {"kieu": "phuluc", "ma": ma, "goc": stem, "duong": p, "ten": None, "mota_khinao": None, "noidung": None,
+             "phienban": None}
+        if doc_than:
+            try:
+                t = quytac.doc_phuluc(p)
+            except (OSError, ValueError):
+                log.warning("Chưa đọc được phụ lục %s cho bảng tra kỹ năng", stem, exc_info=True)
+                continue
+            d.update(ten=t["ten"], mota_khinao=quytac.gop_mota_khinao(t["mota"], t["khinao"]), noidung=t["than"])
+        ra.append(d)
+    return ra + [{**d, "kieu": "kynang"} for d in kn]
 
 
 def ten_cho_buoc(thamso, thumuc: Path | None = None) -> str | None:
