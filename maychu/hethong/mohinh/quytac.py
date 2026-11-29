@@ -187,9 +187,9 @@ def kiem_khuon(chu: str, ma_da_dung: dict | None = None, muc_chan: int | None = 
     elif ma_da_dung and ma in ma_da_dung and ma_da_dung[ma] != kieu:   # QĐ630 luật 4: `ma` duy nhất trên 04 loại
         loi.append(_loi("ma_trung", CHU_KHUON["ma_trung"].format(n=dong_ma, ma=ma, loai=TEN_LOAI[ma_da_dung[ma]]),
                         dong_ma))
-    elif ma_chuan and trung_chuan(kieu, ma, ma_chuan):   # P12 D1
-        loi.append(_loi("ma_trung", CHU_KHUON["ma_trung"].format(n=dong_ma, ma=ma, loai=TEN_LOAI[trung_chuan(kieu, ma, ma_chuan)]),
-                        dong_ma))
+    elif ma_chuan and trung_chuan(kieu, ma, ma_chuan):   # P12 D1; T2-07 (e): {ma} = mã ĐANG DÙNG bị trùng sau chuẩn hóa
+        loi.append(_loi("ma_trung", CHU_KHUON["ma_trung"].format(n=dong_ma, ma=ma_dang_trung(kieu, ma, ma_chuan) or ma,
+                                                                 loai=TEN_LOAI[trung_chuan(kieu, ma, ma_chuan)]), dong_ma))
     ten, dong_ten = t.get("ten", ("", None))
     if not ten:
         mau = CHU_KHUON["thieu_ten_kynang"] if kieu == "kynang" else CHU_KHUON_TAM["thieu_ten"]
@@ -858,6 +858,20 @@ def trung_chuan(kieu: str, ma: str, ma_chuan: dict | None) -> str | None:
     return None
 
 
+def ma_dang_trung(kieu: str, ma: str, ma_chuan: dict | None) -> str | None:
+    """T2-07 (e) (QA LUOTA-CUM2 (5), CPO T2-07-HOI-TL): mã ĐANG DÙNG mà `ma` trùng sau chuẩn hóa (cùng luật `trung_chuan`) –
+    dòng (14) ghi mã này thay mã vừa gõ (mã vừa gõ chưa hề dùng). Không trùng → None."""
+    loai = trung_chuan(kieu, ma, ma_chuan)
+    if loai is None:
+        return None
+    pl = ma_chuan.get("phuluc") or {}
+    if kieu == "kynang":
+        return pl.get(ma)
+    from maychu.hethong.mohinh import kynang
+    c = kynang.ma_chuan_hoa(ma)
+    return c if loai == "kynang" else pl.get(c)
+
+
 def ma_chua_dung(goc: str, kieu: str, ma_da_dung: dict | None = None, ma_chuan: dict | None = None, them=()) -> str:
     """QĐ644 (2) "máy đề xuất ma khi trùng" + QĐ645 (08): mã chưa dùng ở cả 04 loại, không trùng sau chuẩn hóa (D1) – `goc`,
     `goc-2`, `goc-3`… (`them` = mã khác đang đề xuất cùng lúc, vd. các phụ lục tách ra)."""
@@ -1184,9 +1198,10 @@ def _qua_han(d: dict, bay: float | None) -> bool:
     return (time.time() if bay is None else bay) >= h
 
 
-def doc_de_xuat(ma_dx, thumuc: Path | None = None, bay: float | None = None) -> dict | None:
+def doc_de_xuat(ma_dx, thumuc: Path | None = None, bay: float | None = None, nguoi_id: str | None = None) -> dict | None:
     """Đề xuất còn hạn (theo `het_han` TRONG TỆP – khởi động lại / cập nhật vẫn đúng) · {qua_han: True} (quá hạn → xóa tệp) ·
-    None (mã sai / không có / tệp hỏng)."""
+    None (mã sai / không có / tệp hỏng). T2-07 (c) (QA LUOTA-CUM2 (3), Q2-18e): `nguoi_id` có → so người tạo TRƯỚC khi xét
+    hạn: người khác → None (404 như mã không có), KHÔNG xóa tệp của người tạo."""
     p = _duong_dx(ma_dx, thumuc)
     if p is None or p.is_symlink() or not p.is_file():
         return None
@@ -1195,6 +1210,8 @@ def doc_de_xuat(ma_dx, thumuc: Path | None = None, bay: float | None = None) -> 
     except (OSError, ValueError):
         return None
     if not isinstance(d, dict) or d.get("nguon_dx") != NGUON_DX:
+        return None
+    if nguoi_id is not None and d.get("nguoi_id") != nguoi_id:
         return None
     if _qua_han(d, bay):
         p.unlink(missing_ok=True)

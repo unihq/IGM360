@@ -6,7 +6,7 @@ Danh sách nguồn mà IGM360 được phép lấy đoạn mã hoặc dữ liệ
 
 | Nguồn | Phiên bản | Giấy phép | Dòng bản quyền (theo tệp gốc) | Dùng cho | Trạng thái |
 |---|---|---|---|---|---|
-| JAVIS OS | 0.617.1 (commit 84b8cff) | MIT | Copyright (c) 2026 Nguyễn Minh Quý (blogminhquy) | 19 tính năng F32-F50 | Chưa lấy đoạn nào |
+| JAVIS OS | 0.617.1 (commit 84b8cff); commit 40774792 (0.11.0 P12) | MIT | Copyright (c) 2026 Nguyễn Minh Quý (blogminhquy) | 19 tính năng F32-F50; 0.11.0 P12 PD41 – khuôn 03 bước so băm vùng khóa từ `server/improvement_skill_patch.py` → `maychu/hethong/mohinh/quytac.py` (dòng ghi nguồn đầu khối P12) | Đã học khuôn, viết lại – không chép nguyên văn đoạn mã (khớp `tailieu/Songuongoc.md` dòng commit 40774792; QĐ471, QĐ721). Toàn văn MIT: `tailieu/Giayphep_Javis_MIT.txt` (chép nguyên tệp LICENSE ở commit 40774792) |
 | UNI MATE | 0.455.0 (commit 764206b) | AGPL-3.0-only (cùng giấy phép với IGM360). Đoạn UNI MATE kế thừa từ JAVIS OS vẫn kèm thông báo MIT | Copyright (c) 2026 U.N.I SERVICE AND TRADING CO., LTD. | 19 tính năng F32-F50 | Chưa lấy đoạn nào |
 | Harness² (Google LLC) | Theo bản mã gốc đang kèm | Apache-2.0 | Giữ thông báo gốc | F49 lớp 2 | Chưa lấy |
 | CMU Pronouncing Dictionary (Carnegie Mellon University) | Theo bản mã gốc đang kèm | Kiểu BSD | Giữ thông báo gốc | F50 lớp 1 (từ điển phát âm) | Chưa lấy |

@@ -977,7 +977,7 @@ def _vuot_sau_sua(tep: list, chan: int) -> list:
 
 
 def _doc_cua(ma_dx, nguoi_id: str, thumuc, bay) -> dict:
-    d = quytac.doc_de_xuat(ma_dx, thumuc, bay)
+    d = quytac.doc_de_xuat(ma_dx, thumuc, bay, nguoi_id)   # T2-07 (c): so người tạo TRƯỚC khi xét hạn (người khác → 404, không xóa)
     if d is None or (not d.get("qua_han") and d.get("nguoi_id") != nguoi_id):
         return {"khong_co": True}
     return d

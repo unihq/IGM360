@@ -1,0 +1,137 @@
+"""Bài kiểm 0.11.0 T2-07 [DL] – sửa sau lượt A cụm ② (QA KQ-LUOTA-CUM2 (2)–(5); CPO T2-07, T2-07-HOI-TL).
+
+- (b) `tailieu/Giayphep_Benthuba.md` dòng mã gốc khớp `tailieu/Songuongoc.md` + dòng ghi nguồn trong mã: mọi commit mà `maychu/`
+  ghi "Phần lấy từ mã nguồn bên thứ ba" có ở dòng giấy phép; có toàn văn MIT của mã gốc (QĐ471).
+- (c) A44–A47: mã đề xuất QUÁ HẠN do người khác mở → 404 như mã không có (Q2-18e), KHÔNG xóa tệp; người tạo mở → 410 + xóa.
+- (d) Màn 27: tải tệp lần sau thì gỡ khung thông báo tạm của lần trước (QĐ678 – 0 đè dòng danh sách).
+- (e) Dòng (14) `ma_trung` khi trùng SAU chuẩn hóa: {ma} = mã đang dùng (không phải mã vừa gõ); trùng đúng ký tự giữ như cũ;
+  mã đề xuất (08) chưa dùng sau chuẩn hóa. Khuôn chữ (14), (08) giữ nguyên.
+0 CLI thật, 0 npm, 0 mạng, dữ liệu tạm (không /dulieu).
+"""
+import re
+import time
+import unittest
+from pathlib import Path
+
+from kiemthu.ban0110.khung_p7 import CO_GIT
+from kiemthu.ban0110.khung_p12 import CO_NODE, H, MONG_SUA, NenP12, bo_kieu, chay_kn, tep_kynang
+from kiemthu.ban0110.test_pd37_phuluc import tep_pl
+from maychu.hethong.mohinh import kynang, quytac
+
+GOC = Path(__file__).resolve().parents[2]
+TEN = "JA" + "VIS"   # ghép từ mảnh: tên mã gốc chỉ được ghi trong tailieu/ (như test_p1_nguon)
+
+
+class KiemB_GiayPhep(unittest.TestCase):
+    def test_b_dong_giayphep_khop_ma_da_lay(self):
+        gp = (GOC / "tailieu/Giayphep_Benthuba.md").read_text(encoding="utf-8")
+        so = (GOC / "tailieu/Songuongoc.md").read_text(encoding="utf-8")
+        dong = [d for d in gp.split("\n") if d.startswith("| " + TEN)]
+        self.assertEqual(len(dong), 1)
+        commit = set()
+        for p in (GOC / "maychu").rglob("*.py"):
+            for x in p.read_text(encoding="utf-8").splitlines():
+                if "Phần lấy từ mã nguồn bên thứ ba" in x:
+                    commit |= set(re.findall(r"commit ([0-9a-f]{7,40})", x))
+        self.assertTrue(commit)
+        for c in sorted(commit):
+            with self.subTest(commit=c):
+                self.assertIn(c, dong[0])                                             # dòng giấy phép ghi commit đã lấy
+                hang = [x for x in so.splitlines() if c in x]
+                self.assertTrue(hang)                                                 # Sổ nguồn gốc có dòng cùng commit
+                tep = re.findall(r"`(server/[\w/.-]+\.py)`", hang[0])
+                self.assertTrue(tep and all(t in dong[0] for t in tep), tep)          # cùng tệp mã gốc
+        self.assertNotIn("Chưa lấy đoạn nào", dong[0])
+
+    def test_b_toan_van_mit(self):
+        gp = (GOC / "tailieu/Giayphep_Benthuba.md").read_text(encoding="utf-8")
+        dong = next(d for d in gp.split("\n") if d.startswith("| " + TEN))
+        m = re.search(r"`(tailieu/[\w.-]+\.txt)`", dong)
+        self.assertIsNotNone(m, "dòng mã gốc phải chỉ tệp toàn văn giấy phép")
+        t = (GOC / m.group(1)).read_text(encoding="utf-8")
+        self.assertTrue(t.startswith("MIT License"))
+        self.assertIn("Copyright (c) 2026 Nguyễn Minh Quý (blogminhquy)", t)
+        self.assertIn("Permission is hereby granted, free of charge", t)
+        self.assertIn('THE SOFTWARE IS PROVIDED "AS IS"', t)
+
+
+class KiemC_QuaHanNguoiKhac(NenP12):
+    def setUp(self):
+        super().setUp()
+        if not CO_GIT:
+            self.skipTest("máy không có git – máy GitHub (ảnh có git) kiểm phần này")
+        self.assertNotIn("loi", kynang.tai_len(tep_kynang(ma="phan-tich-thu").encode(), self.ng, self.dl))
+        kq = kynang.tao_de_xuat(bo_kieu(tep_kynang(ma="phan-tich-thu", mota="Mô tả bản sửa.")).encode(), self.ng,
+                                thumuc=self.dl, bay=time.time() - 31 * 60)
+        self.assertIn("ma_dx", kq, kq)
+        self.ma = kq["ma_dx"]
+        self.p = self.thu_muc_dx() / f"{self.ma}.json"
+        self.assertTrue(self.p.is_file())
+
+    def test_c_nguoi_khac_404_khong_xoa(self):
+        for ham in (lambda: kynang.xem_de_xuat(self.ma, "nguoi-khac", self.dl), lambda: kynang.bo_de_xuat(self.ma, "nguoi-khac", self.dl),
+                    lambda: kynang._doc_cua(self.ma, "nguoi-khac", self.dl, None)):   # A45 / A47 cùng đi qua _doc_cua
+            self.assertEqual(ham(), {"khong_co": True})
+            self.assertTrue(self.p.is_file())                                         # không xóa tệp của người khác
+        self.assertEqual(kynang.xem_de_xuat(self.ma, self.ng, self.dl), {"qua_han": True})   # người tạo: 410 + xóa
+        self.assertFalse(self.p.exists())
+
+    def test_c_doc_de_xuat_nguoi_khac_khong_xoa(self):
+        self.assertIsNone(quytac.doc_de_xuat(self.ma, self.dl, nguoi_id="nguoi-khac"))
+        self.assertTrue(self.p.is_file())
+        self.assertEqual(quytac.doc_de_xuat(self.ma, self.dl, nguoi_id=self.ng), {"qua_han": True})
+        self.assertFalse(self.p.exists())
+
+
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemD_GoThongBaoCu(unittest.TestCase):
+    def test_d_tai_lan_sau_go_thong_bao_cu(self):
+        """Lần tải trước để lại khung (17) "giống bản đang dùng" (không tự tắt); lần tải sau 422 / 200 → khung cũ được gỡ."""
+        for tra in ("{status: 422, du: {detail: {loi: [{dong: 3, ma_loi: 'thieu_mota', chu: 'Dòng 3 · x', cach_sua: 'y'}]}}}",
+                    "{status: 200, du: {kieu: 'kynang', ma: 'phan-tich-thu', ban: 2, chu: 'Đã tải lên X – bản 2. AI dùng từ lượt sau.'}}"):
+            with self.subTest(tra=tra[:20]):
+                h = chay_kn("(async () => { KN.bao = {loai: 'tin', chu: 'Phân tích thử: nội dung giống bản 3 đang dùng, không tạo bản mới.'};"
+                            " KN.ds = {quytac: [], kynang: [], muc_canhbao: 8000};"
+                            " TRA = [" + tra + "]; await taiTepKn({name: 'b.md'});"
+                            " console.log(JSON.stringify({bao: KN.bao}));"
+                            " process.exit(0); })();")
+                self.assertNotEqual((h["bao"] or {}).get("chu"), "Phân tích thử: nội dung giống bản 3 đang dùng, không tạo bản mới.")
+
+
+class KiemE_MaTrung(unittest.TestCase):
+    MC = {"kynang": {"phan-tich"}, "phuluc": {"quy-dinh-ban-2": "Quy_Dinh.Ban-2"}}
+    MD = {"Quy_Dinh.Ban-2": "phuluc", "phan-tich": "kynang"}
+
+    def dong(self, ma: str, kieu="phuluc") -> dict:
+        chu = tep_pl(ma) if kieu == "phuluc" else tep_kynang(ma=ma)
+        gy = quytac.goi_y_sua(chu, quytac.kiem_khuon(chu, self.MD, None, self.MC), self.MD, self.MC)
+        return next(x for x in gy["loi"] if x["ma_loi"] == "ma_trung")
+
+    def test_e_14_hien_ma_dang_dung_khi_trung_sau_chuan_hoa(self):
+        for ma, dang, loai, kieu in (("QUY-DINH_BAN.2", "Quy_Dinh.Ban-2", "Phụ lục", "phuluc"),
+                                     ("Phan.Tich", "phan-tich", "Kỹ năng", "phuluc"),
+                                     ("quy-dinh-ban-2", "Quy_Dinh.Ban-2", "Phụ lục", "kynang")):
+            with self.subTest(ma=ma):
+                x = self.dong(ma, kieu)
+                self.assertEqual(x["chu"], quytac.CHU_KHUON["ma_trung"].format(n=3, ma=dang, loai=loai))   # khuôn (14) giữ nguyên
+                self.assertNotIn(f'"{ma}"', x["chu"]) if ma != dang else None
+
+    def test_e_14_trung_dung_ky_tu_giu_nhu_cu(self):
+        x = self.dong("phan-tich")   # phụ lục mã "phan-tich" trùng đúng ký tự mã kỹ năng (QĐ630 luật 4)
+        self.assertEqual(x["chu"], quytac.CHU_KHUON["ma_trung"].format(n=3, ma="phan-tich", loai="Kỹ năng"))
+
+    def test_e_08_ma_de_xuat_chua_dung_sau_chuan_hoa(self):
+        for ma, kieu in (("QUY-DINH_BAN.2", "phuluc"), ("Phan.Tich", "phuluc"), ("quy-dinh-ban-2", "kynang")):
+            with self.subTest(ma=ma):
+                x = self.dong(ma, kieu)
+                de = x["ma_de_xuat"]
+                self.assertEqual(x["cach_sua"], MONG_SUA["08"].replace("{mã}", de))   # khuôn (08) giữ nguyên
+                c = kynang.ma_chuan_hoa(de)
+                self.assertNotIn(de, self.MD)
+                self.assertNotIn(c, self.MC["kynang"])
+                self.assertNotIn(c, self.MC["phuluc"])
+                self.assertIsNone(quytac.trung_chuan(kieu, de, self.MC))
+
+
+if __name__ == "__main__":
+    unittest.main()

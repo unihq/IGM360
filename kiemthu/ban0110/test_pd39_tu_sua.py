@@ -121,7 +121,7 @@ class KiemPD39TuSua(NenP12):
         r = self.tai(c, tep_kynang(ma="quy-dinh-ban-2"))
         self.assertEqual(r.status_code, 422, r.text)
         d = next(x for x in r.json()["detail"]["loi"] if x["ma_loi"] == "ma_trung")
-        self.assertEqual(d["chu"], 'Dòng 3 · Mã (ma) "quy-dinh-ban-2" đã dùng cho Phụ lục')
+        self.assertEqual(d["chu"], 'Dòng 3 · Mã (ma) "Quy_Dinh.Ban-2" đã dùng cho Phụ lục')   # T2-07 (e): {ma} = mã đang dùng
         self.assertEqual(d["sua"], "dung_ma")
         self.assertNotEqual(kynang.ma_chuan_hoa(d["ma_de_xuat"]), "quy-dinh-ban-2")
         self.assertEqual(self.tai(c, tep_kynang(ma=d["ma_de_xuat"])).status_code, 200)

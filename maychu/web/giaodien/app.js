@@ -2622,6 +2622,7 @@ async function moCtKn(ma) {
 async function taiTepKn(f) {
   let r, d = {};
   KN.tep = f; KN.dx = null; KN.dxCho = null; KN.aiViet = null; KN.het = false; KN.duyet = null; KN.tach = null; KN.tudong = 0;   // P12
+  clearTimeout(taiTepKn.h); KN.bao = null;   // T2-07 (d) (QA LUOTA-CUM2 (4), QĐ678): tải lần sau gỡ khung thông báo tạm của lần trước
   try { r = await fetch('/api/kynang/tai_len', {method: 'POST', credentials: 'same-origin', body: f,
     headers: {'Content-Type': 'text/markdown; charset=utf-8', 'X-IGM360': '1', 'x-ten-tep': encodeURIComponent(f.name || '')}}); }
   catch (e) { S.k = 'matketnoi'; ve(); return; }   // như api(): dải báo mất kết nối
