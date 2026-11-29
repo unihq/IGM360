@@ -85,7 +85,7 @@ DUNG_SAN = ("const GOI_NGAN = {claude: 'Gói Claude', chatgpt: 'Gói ChatGPT'}; 
             "const requestAnimationFrame = () => 0; let CAM = false; const window = {matchMedia: q => ({matches: q === '(pointer: coarse)' && CAM}), addEventListener() {}};"
             "const matchMedia = window.matchMedia; const NGHE = {}; const document = {addEventListener: (t, f) => { (NGHE[t] = NGHE[t] || []).push(f); }, querySelectorAll: () => []};"
             "const S = {trang: '13', xem: 'dt'}; const GOI_API = [], BAO = []; let API_LOI = null, NAP = 0;"
-            "const api = async (d, t) => { GOI_API.push([d, t]); if (API_LOI) { const e = new Error('lỗi'); e.status = API_LOI.status || API_LOI; e.ct = API_LOI.ct; throw e; } return {nguon: t ? t.thutu.map(m => ({...NGUON_GOC.find(n => n.ma === m)})) : []}; };"
+            "const api = async (d, t) => { GOI_API.push([d, t]); if (API_LOI) { const e = new Error('lỗi'); e.status = API_LOI.status || API_LOI; e.ct = API_LOI.ct; throw e; } return {nguon: t ? t.thutu.map(m => ({...NGUON_GOC.find(n => n.id === m)})) : []}; };"
             "const bao = (t, l) => BAO.push([t, l]); const napMoHinh = async () => { NAP++; };\n")
 
 
@@ -266,7 +266,8 @@ class KiemPD95(unittest.TestCase):
                  "ttdBatDau(ev(nam('ttdTk', 'goi_claude_01'), 'mouse')); KEO_TTD.dich = 'goi_chatgpt_01'; ttdTha(ev(null, 'mouse'));"
                  "setTimeout(() => { kq.api = GOI_API; console.log(JSON.stringify(kq)); }, 20);")
         self.assertEqual((r["chuot"], r["sau_tha"], r["cham"], r["coarse"]), (True, False, False, False))   # S5: cảm ứng không kéo
-        self.assertEqual(r["api"], [["/mohinh/thutu", {"thutu": ["goi_claude_02", "goi_claude_01", "goi_chatgpt_01", "khoa_anthropic_01"]}]])
+        # L-C1-1 (QA lượt A cụm ①): thân A38 là `id` dòng G06 (máy chủ so theo id) – bản trước ghi `ma` là sai hợp đồng
+        self.assertEqual(r["api"], [["/mohinh/thutu", {"thutu": ["n2", "n1", "n3", "k1"]}]])
 
     def test_pd95_dien_thoai_khong_keo(self):   # S5: tắt kéo theo cảm ứng, không theo bề rộng; nút ≥ 44 khi cảm ứng / .mb
         k = khoi_ttd(doc("app.js"))

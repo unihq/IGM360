@@ -2565,7 +2565,7 @@ document.addEventListener('change', ev => { const i = ev.target; if (i && i.id =
 // <THUTU> 0.11.0 P20 – Thứ tự dùng nguồn AI ở màn 13 (phiếu PD94, PD95; QĐ705, QĐ706 hướng A, QĐ160; PTD-22 4.2 S4, S5, S7).
 // Thẻ vẽ theo thứ tự máy chủ đã xếp (`d.nguon` – dangnhap_goi.thu_tu); đổi bằng ⇅ (đổi chỗ 02 thẻ gói), nút lên / xuống (tài khoản
 // trong thẻ), kéo tay nắm (chỉ chuột – cảm ứng chỉ có nút, xét `(pointer: coarse)` / pointerType 'touch', KHÔNG theo bề rộng – S5).
-// Lưu: A38 POST /api/mohinh/thutu {thutu: [mã dòng G06 đang dùng theo thứ tự mới]} → {nguon}; lỗi → vẽ lại thứ tự cũ + hộp báo.
+// Lưu: A38 POST /api/mohinh/thutu {thutu: [id dòng G06 đang dùng theo thứ tự mới – ttdThan]} → {nguon}; lỗi → vẽ lại thứ tự cũ + hộp báo.
 // Thẻ Khóa API luôn sau gói (QĐ160): không tay nắm, không ⇅; khóa chỉ đổi chỗ với khóa cùng hãng. Lớp mới tiền tố ttd- (C9, G12).
 // Hàm thuần (ttdDs, ttdThe, ttdTkXep, ttdDoiThe, ttdDoiTk, ttdKeoTk, ttdKeoThe) – bài kiểm chạy bằng node với dữ liệu giả.
 // <THUTU_CHU> 0.11.0 P20 (phiếu PD90, PD94, PD95): chữ "Thứ tự dùng". SINH BẰNG CÔNG CỤ CHÉP CHỮ từ Danhsach_Chu_Tam_0110
@@ -2594,6 +2594,8 @@ const ttdLoai = ma => { const m = /^(goi_(?:claude|chatgpt)|khoa_[a-z0-9]+?)_\d\
 const ttdLaGoi = l => l.startsWith('goi_');
 const ttdDs = nguon => (nguon || []).filter(n => n.trangthai === 'dung').map(n => n.ma);   // thân A38: mã dòng G06 đang dùng
 const ttdBang = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+// L-C1-1 (QA lượt A cụm ①): thân A38 là `id` dòng G06 (khóa chính – `dangnhap_goi.dat_thu_tu` so theo id); giao diện xếp theo `ma`
+const ttdThan = (nguon, ds) => { const id = {}; (nguon || []).forEach(n => { if (n.trangthai === 'dung') id[n.ma] = n.id; }); return ds.map(m => id[m] || m); };
 // Thứ tự thẻ gói: theo dòng gói đang dùng đầu tiên của mỗi gói; gói chưa có dòng xếp sau (Claude, ChatGPT)
 const ttdThe = nguon => { const r = []; (nguon || []).forEach(n => { if (n.loai === 'goi' && n.trangthai === 'dung' && n.goi && !r.includes(n.goi)) r.push(n.goi); });
   ['claude', 'chatgpt'].forEach(g => { if (!r.includes(g)) r.push(g); }); return r; };
@@ -2649,7 +2651,7 @@ function ttdDatDoi() { const l = document.getElementById('ds-nguonai'), n = l &&
 async function ttdLuu(moi) {
   const d = D.md; if (!d) return; const goc = d.nguon; if (ttdBang(ttdDs(goc), moi)) return;
   d.nguon = ttdXepNguon(goc, moi); veMoHinh();
-  try { const kq = await api('/mohinh/thutu', {thutu: moi});
+  try { const kq = await api('/mohinh/thutu', {thutu: ttdThan(goc, moi)});
     if (kq && Array.isArray(kq.nguon)) d.nguon = kq.nguon;   // A38 trả {nguon} qua api._ds_nguon như GET /mohinh (đủ het_mh, tk_nghi_den)
     veMoHinh(); bao(CHU_TTD.T05, 'xong'); }
   catch (e) { d.nguon = goc; veMoHinh(); const ct = e.ct && typeof e.ct === 'object' ? e.ct : {}, chu = typeof ct.chu === 'string' ? ct.chu : '';
