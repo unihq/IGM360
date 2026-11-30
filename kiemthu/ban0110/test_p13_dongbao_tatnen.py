@@ -10,7 +10,7 @@ Hợp đồng (tên trường):
 - GET /api/trochuyen/{ma}/bantom → {hoithoai_id, tom_den_luot (0 = chưa có), luc (giờ tin `da_tom` mới nhất | null),
   muc: 06 danh sách [{chu, luot}] theo 06 tiêu đề khuôn N34, chi_tiet: [{chu, luot}] (mục N38 máy chủ nối)}.
 - POST /api/trochuyen/{ma}/nen {bat} → {hoithoai_id, nen}; ghi H07 `tuychon_ghim_json` khóa `nen` (giữ khóa khác); F04 01 dòng.
-- Người không trong cuộc → 403; cuộc không có → 404. 0 bảng / cột mới. CLI giả, 0 lượt AI thật.
+- Người không trong cuộc → 404 như cuộc không có (CPO N-T306-1, tiền lệ T2-07 (c)); cuộc không có → 404. 0 bảng / cột mới. CLI giả, 0 lượt AI thật.
 """
 import json
 import unittest
@@ -164,7 +164,7 @@ class KiemXemBanTom(NenDongBao):
 
     def test_nguoi_khac_403_khong_co_404(self):
         ht, _ = self.cuoc(3)
-        self.assertEqual(self.khach(maso.tao()).get(f"/api/trochuyen/{ht}/bantom").status_code, 403)
+        self.assertEqual(self.khach(maso.tao()).get(f"/api/trochuyen/{ht}/bantom").status_code, 404)   # CPO N-T306-1: 403 → 404
         self.assertEqual(self.khach().get(f"/api/trochuyen/{maso.tao()}/bantom").status_code, 404)
 
 
@@ -198,10 +198,26 @@ class KiemCongTac(NenDongBao):
     def test_nguoi_khac_403_khong_co_404_thieu_dau_bao(self):
         ht, _ = self.cuoc(3)
         r = self.khach(maso.tao()).post(f"/api/trochuyen/{ht}/nen", json={"bat": False}, headers={"X-IGM360": "1"})
-        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.status_code, 404)                                              # CPO N-T306-1: 403 → 404
         self.assertIsNone(self.tc(ht))
         self.assertEqual(self.khach().post(f"/api/trochuyen/{maso.tao()}/nen", json={"bat": False},
                                            headers={"X-IGM360": "1"}).status_code, 404)
+        self.assertEqual(self.f04(), [])
+
+    def test_nguoi_ngoai_404_ca_hai_duong(self):
+        """CPO N-T306-1 (CDA phiếu 23 mục 14): người ngoài cuộc → 404, mã + câu y như GET /trochuyen/{ma}; H07 không đổi."""
+        ht, tin = self.cuoc(3, tuychon={"khac": 1})
+        self.dat_h07(ht, TOM_MAU, tin[1]["id"])
+        truoc = (self.h07(ht), self.tc(ht))
+        ngoai = self.khach(maso.tao())
+        mau = ngoai.get(f"/api/trochuyen/{ht}")
+        self.assertEqual(mau.status_code, 404)
+        for r in (ngoai.get(f"/api/trochuyen/{ht}/bantom"),
+                  ngoai.post(f"/api/trochuyen/{ht}/nen", json={"bat": False}, headers={"X-IGM360": "1"}),
+                  ngoai.post(f"/api/trochuyen/{ht}/nen", json={"bat": True}, headers={"X-IGM360": "1"})):
+            self.assertEqual((r.status_code, r.json()), (404, mau.json()))
+            self.assertEqual(r.json(), {"detail": "Không có cuộc trò chuyện này"})
+        self.assertEqual((self.h07(ht), self.tc(ht)), truoc)
         self.assertEqual(self.f04(), [])
 
     def test_tat_thi_luot_sau_khong_tom_bat_lai_thi_tom(self):

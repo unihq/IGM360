@@ -35,6 +35,12 @@ def phan_ld(dl) -> int:
     return len(ld["codinh"]) + len(ld["dong"])
 
 
+def chen_that(dl, *phan) -> int:
+    """N-C3b1-3 (CDA SOAT-C3b1): phần chèn THẬT đường Codex – cố định, ngày giờ, chữ tệp, thân kỹ năng, mỗi phần + 02 ký tự nối."""
+    ld = loidan.ghep("trochuyen", None, dl)
+    return sum(len(x) + 2 for x in (ld["codinh"], ld["dong"], *phan) if x)
+
+
 class KiemCongThuc(unittest.TestCase):
     def test_tran_cau(self):
         self.assertEqual(lichsu.SAN_TRAN, SAN)
@@ -70,7 +76,7 @@ class KiemCodex(NenTep):
                     congai._NGHE.reset(tok)
                 ls = kq["lichsu"]
                 self.assertEqual(ls["cua_so"], 258_400)
-                tru = phan_ld(self.dl) + (len(dk["chen"]) if dk else 0)
+                tru = chen_that(self.dl, dk["chen"] if dk else "")   # N-C3b1-3: đếm cả ký tự nối (phần chèn thật)
                 self.assertEqual(ls["tru"], tru)
                 self.assertEqual(ls["tran"], mong_tran(258_400, tru))
                 self.assertGreaterEqual(ls["tran"], SAN)                            # phần lịch sử ≥ 24.000
@@ -86,10 +92,10 @@ class KiemCodex(NenTep):
         ds = [self.tao_tep("a" * 64, "Dài.txt", chu_dai(112_000)), self.tao_tep("c" * 64, "Vừa.txt", chu_dai(15_000))]
         dk = trochuyen._chuan_bi_tep(ds, self.luot_dir)
         kq, _, _ = self.luot_tep(dk, {"buoc": XONG}, ls={**goi_mau(2, dai=300), "hoi": "Câu hỏi về tệp"})
-        self.assertEqual(kq["lichsu"]["tru"], phan_ld(self.dl) + len(dk["chen_cc"]))
+        self.assertEqual(kq["lichsu"]["tru"], chen_that(self.dl, dk["chen_cc"]))   # N-C3b1-3: phần chèn thật
         self.dat_kq(False)                                                          # không đạt `congcu_as` → như exec
         kq, _, _ = self.luot_tep(dk, {"buoc": XONG}, ls={**goi_mau(2, dai=300), "hoi": "Câu hỏi về tệp"})
-        self.assertEqual(kq["lichsu"]["tru"], phan_ld(self.dl) + len(dk["chen"]))
+        self.assertEqual(kq["lichsu"]["tru"], chen_that(self.dl, dk["chen"]))   # N-C3b1-3: phần chèn thật
 
 
 class KiemClaude(NenP13):

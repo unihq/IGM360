@@ -747,8 +747,12 @@ class _CongCuKn:
     tóm (`lichsu` = gói lượt của chính cuộc), `igm360_doc_tep` khi lượt có tệp > 20.000 ký tự (`tep` = bảng tệp của lượt)."""
 
     def __init__(self, thumuc=None, kn: bool = True, lichsu: dict | None = None, tep: list | None = None,
-                 thu_muc_luot=None):
+                 thu_muc_luot=None, cua_so: int | None = None):
         from maychu.hethong.mohinh import docchu, kynang
+        # N-C3b1-2 (CDA SOAT-C3b1): trần TỔNG ký tự trả qua 02 công cụ P13 / lượt = cửa sổ × 79 // 100 − độ dài câu đã gửi
+        self.cua_so = int(cua_so or lichsu_tc.CUA_SO_THIEU)
+        self.do_dai_cau = 0
+        self.da_doc = 0
         self.kn, self.thumuc, self.dc = kynang, thumuc, docchu
         self.co_kn = bool(kn)
         self.goi_ls = lichsu
@@ -773,7 +777,19 @@ class _CongCuKn:
             import logging
             logging.getLogger(__name__).warning("Công cụ đọc lịch sử / đọc tệp lỗi", exc_info=True)
             return _tra_cc(loi, False)
+        if r["ok"]:   # N-C3b1-2: chữ trả thành công cộng dồn; vượt trần tổng → không trả phần này (N33 ký tự)
+            if self.da_doc + len(r["chu"]) > self.tran_tong:
+                return _tra_cc(lichsu_tc.CHU["N33_kytu"].format(n=lichsu_tc.so_cham(self.tran_tong)), False)
+            self.da_doc += len(r["chu"])
         return _tra_cc(r["chu"], r["ok"])
+
+    def dat_cau(self, do_dai: int) -> None:
+        """N-C3b1-2: độ dài câu THẬT gửi app-server (đặt ngay trước `_chay_as`)."""
+        self.do_dai_cau = int(do_dai)
+
+    @property
+    def tran_tong(self) -> int:
+        return max(0, self.cua_so * 79 // 100 - self.do_dai_cau)
 
     def xu_ly(self, p: dict) -> dict:
         """A1–A5: trả lời 01 lần gọi đã khớp luồng / lượt / tên (`_chay_as` đã kiểm). T3-05: tra theo tên công cụ."""
@@ -1221,7 +1237,7 @@ def _congcu_luot(taikhoan: int):
     try:
         if not _congcu_dat(taikhoan, thumuc):
             return None
-        return _CongCuKn(thumuc, kn=bool(kc), lichsu=goi_ls, tep=bang, thu_muc_luot=tm)
+        return _CongCuKn(thumuc, kn=bool(kc), lichsu=goi_ls, tep=bang, thu_muc_luot=tm, cua_so=ls.get("cua_so"))
     except Exception:  # noqa: BLE001
         return None
 
@@ -1611,11 +1627,10 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
         """Câu gửi = (lịch sử + câu hỏi) + chữ tệp (PD19: cắt 100.000 / tệp – công cụ vẫn tắt; T3-05: app-server có công cụ
         đọc tệp → tệp > 20.000 thay bằng câu N26) + thân kỹ năng (chỉ khi không khai K23 – P22 K1) + phần cố định (PD11)."""
         c = goc
-        chen = dk.get("chen_cc") if cc is not None and cc.bang_tep else dk.get("chen")
-        if chen:
-            c = c + "\n\n" + chen
-        if kn and not (cc is not None and cc.co_kn):
-            c = c + "\n\n" + kn["chen"]
+        for x in _chen_codex(cc is not None and bool(cc.bang_tep), cc is not None and cc.co_kn) if cli is None else \
+                (dk.get("chen") or "", ""):
+            if x:
+                c = c + "\n\n" + x
         return loidan.cau_codex(ld, c)   # PD11 (exec + app-server), PD12 (`cli`: không)
 
     env = dangnhap_goi._env("chatgpt", taikhoan)
@@ -1625,12 +1640,20 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
         cc = _congcu_luot(taikhoan)   # P22 PD119, PD121 (K1): khai công cụ K23 → câu KHÔNG chèn thân (AI tự đọc)
         goc_as = cau
         ls_dang = (_LS_DANG.get() or {}).get("ls") or {}
-        if ls_dang.get("tom_den_luot") and (cc is None or cc.goi_ls is None):
-            goc_as = _dung_lai_khong_cc() or cau   # T3-05: câu dặn N17 mà lượt không khai được công cụ → nhánh B
+        if ls_dang:
+            # T3-05: câu dặn N17 mà lượt không khai được công cụ đọc lịch sử → nhánh B (không bản tóm). N-C3b1-3 (CDA
+            # SOAT-C3b1): phần trừ lúc dựng (dự kiến công cụ) khác phần chèn THẬT của lượt này → dựng lại cho khớp
+            bo_tom = bool(ls_dang.get("tom_den_luot")) and (cc is None or cc.goi_ls is None)
+            thuc = _do_dai_chen(ld, *_chen_codex(cc is not None and bool(cc.bang_tep), cc is not None and cc.co_kn))
+            if bo_tom or thuc != ls_dang.get("tru"):
+                goc_as = _dung_lai(bool(ls_dang.get("co_congcu")) and cc is not None and cc.goi_ls is not None, thuc) \
+                    or cau
         try:
             if cc is not None:
+                cau_as = ghep(goc_as, cc)
+                cc.dat_cau(len(cau_as))   # N-C3b1-2: trần tổng đọc theo câu thật đã gửi
                 a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env,
-                             ghep(goc_as, cc), mohinh, n, congcu=cc)   # QĐ374 (a)
+                             cau_as, mohinh, n, congcu=cc)   # QĐ374 (a)
             else:
                 a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env, ghep(goc_as), mohinh,
                              n)   # QĐ374 (a)
@@ -1862,13 +1885,44 @@ def _tru_cho(loai: str | None, co_congcu: bool) -> int:
     `--append-system-prompt-file`, vẫn chiếm cửa sổ). Chữ tệp + thân kỹ năng: Codex exec / app-server không công cụ và khóa
     API (chèn `dk["chen"]` + `kn["chen"]` – `_goi_khoa`); Codex app-server có công cụ: chỉ chữ tệp còn chèn (`chen_cc`,
     tệp ≤ 20.000 – cách (6)), thân kỹ năng không chèn (K23); Claude: tệp là danh sách tự mở, kỹ năng không chèn."""
-    ld, dk, kn = _LOIDAN.get() or {}, _TEP.get() or {}, _KN_A.get() or {}
-    tru = len(ld.get("codinh") or "") + len(ld.get("dong") or "")
+    ld = _LOIDAN.get() or {}
     if loai == "goi_claude":
-        return tru
-    if loai == "goi_chatgpt" and co_congcu:
-        return tru + len(dk.get("chen_cc") or dk.get("chen") or "")
-    return tru + len(dk.get("chen") or "") + len(kn.get("chen") or "")
+        return len(ld.get("codinh") or "") + len(ld.get("dong") or "")
+    if loai == "goi_chatgpt" and co_congcu:   # dự kiến công cụ `_congcu_luot` sẽ khai (cùng điều kiện)
+        return _do_dai_chen(ld, *_chen_codex(bool((_TEP.get() or {}).get("cc")) and _THUMUC_LUOT.get() is not None,
+                                             _KN_CC.get() is not None))
+    return _do_dai_chen(ld, *_chen_codex(False, False))
+
+
+def _chen_codex(cc_tep: bool, cc_kn: bool) -> tuple[str, str]:
+    """(chữ tệp, thân kỹ năng) đường Codex ghép vào câu – 01 chỗ cho `ghep` (`_goi_chatgpt_ld`) và `_tru_cho`
+    (N-C3b1-3): có công cụ đọc tệp → `chen_cc`; có K23 → không chèn thân kỹ năng."""
+    dk, kn = _TEP.get() or {}, _KN_A.get()
+    chen = (dk.get("chen_cc") if cc_tep else dk.get("chen")) or ""
+    return chen, ((kn or {}).get("chen") or "") if not cc_kn else ""
+
+
+def _do_dai_chen(ld: dict | None, chen: str, kn_chen: str) -> int:
+    """N-C3b1-3: độ dài THẬT phần ghép thêm ngoài (lịch sử + câu hỏi) – cố định, ngày giờ (`loidan.cau_codex`), chữ tệp,
+    thân kỹ năng, mỗi phần + 02 ký tự nối "\\n\\n" như lúc ghép."""
+    ld = ld or {}
+    return sum(len(x) + 2 for x in (ld.get("codinh"), ld.get("dong"), chen, kn_chen) if x)
+
+
+def _dung_lai(co_congcu: bool, tru: int) -> str | None:
+    """N-C3b1-3: dựng lại lịch sử của lần thử đang chạy với `co_congcu` / phần trừ THẬT; ghi `thay` (`_thu` trả bản này)."""
+    dang = _LS_DANG.get()
+    g = _LICHSU.get()
+    if not dang or g is None:
+        return None
+    try:
+        moi = lichsu_tc.dung_lichsu(g, dang["loai"], {"cua_so": dang["ls"]["cua_so"]}, co_congcu, tru=tru)
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).warning("Chưa dựng lại được lịch sử theo phần chèn thật", exc_info=True)
+        return None
+    dang["thay"] = moi
+    return moi["chu"]
 
 
 def _dung_lai_khong_cc() -> str | None:

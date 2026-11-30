@@ -81,7 +81,9 @@ class KiemChu(unittest.TestCase):
             "type": "function", "name": N19, "description": N20.replace("{toida}", "20.000"),
             "inputSchema": {"type": "object", "properties": {
                 "tu_luot": {"type": "integer", "minimum": 1, "description": N21[0]},
-                "den_luot": {"type": "integer", "minimum": 1, "description": N21[1]}},
+                "den_luot": {"type": "integer", "minimum": 1, "description": N21[1]},
+                # N-C3b1-1 (CDA SOAT-C3b1, CPO C3b1-TL): thêm `doan` không bắt buộc (mô tả = N25 của igm360_doc_tep)
+                "doan": {"type": "integer", "minimum": 1, "description": "Số đoạn cần đọc, từ 1"}},
                 "required": ["tu_luot", "den_luot"], "additionalProperties": False},
             "deferLoading": False})
 
@@ -110,9 +112,11 @@ class KiemDocThuan(unittest.TestCase):
         r = lichsu.doc_lichsu(g, {"tu_luot": 2, "den_luot": goiy})   # gọi lại theo gợi ý → được, ≤ trần
         self.assertTrue(r["ok"])
         self.assertLessEqual(len(r["chu"]), TOIDA)
-        mot = lichsu.doc_lichsu(goi_mau(3, dai=25_000), {"tu_luot": 2, "den_luot": 2})   # 01 lượt dài hơn trần: trả đủ
+        mot = lichsu.doc_lichsu(goi_mau(3, dai=25_000), {"tu_luot": 2, "den_luot": 2})   # 01 lượt dài hơn trần
         self.assertTrue(mot["ok"])
-        self.assertIn(goi_mau(3, dai=25_000)["tin"][3]["noidung"], mot["chu"])          # không cắt câm
+        # N-C3b1-1 (CDA SOAT-C3b1, CPO C3b1-TL): trả THEO ĐOẠN, ghép đủ đoạn = nguyên văn – kiểm ở test_p13_c3b1
+        self.assertIn(goi_mau(3, dai=25_000)["tin"][2]["noidung"][:15_000], mot["chu"])   # đoạn 01, không cắt câm
+        self.assertLessEqual(len(mot["chu"]), TOIDA + 200)
 
 
 class NenDocLs(NenP22):

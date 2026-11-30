@@ -959,13 +959,11 @@ class CongTacNen(BaseModel):
 @router.get("/trochuyen/{ma}/bantom")
 def ban_tom_trochuyen(ma: str, p: dict = Depends(can_dang_nhap)):
     """0.11.0 P13 T3-06 (QĐ725 (3)): "Xem bản tóm" → {hoithoai_id, tom_den_luot (0 = chưa có), luc, muc (06 mục [{chu, luot}]),
-    chi_tiet}. Người không trong cuộc: 403; cuộc không có: 404 (câu lỗi F35 dùng lại – không chữ mới)."""
+    chi_tiet}. Người không trong cuộc hoặc cuộc không có: 404 (câu lỗi F35 dùng lại – CPO N-T306-1)."""
     try:
         return trochuyen.ban_tom(ma, p["nguoidung_id"])
-    except LookupError:
+    except LookupError:   # CPO N-T306-1: người ngoài cuộc cũng 404 (trochuyen._cuoc_cua)
         raise HTTPException(404, CHU_KHONG_CO_TC) from None
-    except PermissionError:
-        raise HTTPException(403, CHU_KHONG_CO_TC) from None
 
 
 @router.post("/trochuyen/{ma}/nen")
@@ -974,10 +972,8 @@ def nen_trochuyen(ma: str, body: CongTacNen, p: dict = Depends(can_dang_nhap)):
     `nen` (0 cột). Cờ toàn hệ thống TẮT vẫn lưu (giao diện ẩn công tắc). F04 `trochuyen` / `tu_tom` 01 dòng / lần."""
     try:
         kq = trochuyen.dat_nen(ma, p["nguoidung_id"], body.bat)
-    except LookupError:
+    except LookupError:   # CPO N-T306-1: người ngoài cuộc cũng 404 (trochuyen._cuoc_cua)
         raise HTTPException(404, CHU_KHONG_CO_TC) from None
-    except PermissionError:
-        raise HTTPException(403, CHU_KHONG_CO_TC) from None
     ghi_f04(luot.LOAI, "tu_tom", f"{'bật' if kq['nen'] else 'tắt'} tự tóm hội thoại dài@{ma}", nguoi_id=p["nguoidung_id"])
     return kq
 

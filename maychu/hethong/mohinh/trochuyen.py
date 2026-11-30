@@ -573,12 +573,11 @@ def _nen_cuoc(cn, hoithoai_id: str) -> bool:
 
 
 def _cuoc_cua(cn, hoithoai_id: str, nguoidung_id: str) -> None:
-    """T3-06: cuộc không có → LookupError (404); có mà không phải người trong cuộc → PermissionError (403)."""
+    """T3-06: cuộc không có HOẶC không phải người trong cuộc → LookupError (404, mã + câu y như GET /trochuyen/{ma} – CPO
+    N-T306-1, tiền lệ T2-07 (c): người ngoài không biết được cuộc có hay không)."""
     r = cn.execute("SELECT nguoidung_id FROM hoithoai WHERE id = ? AND loai = 'troly'", (hoithoai_id,)).fetchone()
-    if not r:
+    if not r or r[0] != nguoidung_id:
         raise LookupError("khong_co")
-    if r[0] != nguoidung_id:
-        raise PermissionError("khong_trong_cuoc")
 
 
 def ban_tom(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:

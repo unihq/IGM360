@@ -265,7 +265,7 @@ class KiemDuongThat(NenDongBao):
                 self.assertEqual(kq["BAO"], [[MONG["N09"][1 if bat else 0], "xong"]])
 
     def test_cong_tac_loi_khong_doi_trang_thai(self):
-        kq = chay("D.htId = 'ht1'; D.nenBat = true; D.htNen = true; TRA = [{status: 403, du: {}}];"
+        kq = chay("D.htId = 'ht1'; D.nenBat = true; D.htNen = true; TRA = [{status: 404, du: {}}];"   # CPO N-T306-1: người ngoài cuộc 404
                   " (async () => { await p13DatNen(false); console.log(JSON.stringify({nen: D.htNen, n: BAO.length, k: BAO[0] && BAO[0][1]})); })();")
         self.assertEqual(kq, {"nen": True, "n": 1, "k": "loi"})
 

@@ -70,6 +70,12 @@ CHU = {
     "N31": ("đọc lại lượt {tu}–{den}", "đọc lại lượt cũ"),   # N31 (A · B dự phòng) – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N33": ("Đã đạt giới hạn đọc của lượt này ({n} lần gọi). Trả lời tiếp bằng nội dung đã"
             " có."),   # N33 (chung 02 công cụ) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    # CDA SOAT-C3b1 N-C3b1-1, N-C3b1-2 (CPO C3b1-TL): chưa có ở bảng chữ CDO – TẠM – chờ CDO (CPO C3b1-TL)
+    "N22_doan": "Nguyên văn lượt {tu} của cuộc này – đoạn {doan}/{tong} (ký tự {a}–{b}):",   # TẠM – chờ CDO (CPO C3b1-TL)
+    "N22_tiep": "Lượt {tu} còn đoạn sau: gọi lại với tu_luot = den_luot = {tu}, doan = {ke}.",   # TẠM – chờ CDO (CPO C3b1-TL)
+    "N22_doan_sai": "Lượt {tu} có {tong} đoạn. Gọi lại với doan từ 1 đến {tong}.",   # TẠM – chờ CDO (CPO C3b1-TL)
+    "N33_kytu": ("Đã đạt giới hạn đọc của lượt này ({n} ký tự). Trả lời tiếp bằng nội dung đã"
+                 " có."),   # TẠM – chờ CDO (CPO C3b1-TL), cùng giọng N33
     "N18": ("Lượt 1–{n} không gửi kèm vì cuộc quá dài. Câu hỏi cần nội dung các lượt đó thì nói rõ với người dùng là chưa"
             " đọc được phần đó – không đoán."),   # N18 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N34": ("Bạn đang tóm phần đầu một cuộc trò chuyện giữa người dùng và trợ lý. AI sẽ đọc bản tóm này thay cho nguyên văn"
@@ -315,15 +321,22 @@ def khai_doc_lichsu() -> dict:
     return {"type": "function", "name": CHU["N19"], "description": CHU["N20"].replace("{toida}", so_cham(DOC_LICHSU_TOIDA)),
             "inputSchema": {"type": "object", "properties": {
                 "tu_luot": {"type": "integer", "minimum": 1, "description": CHU["N21_tu"]},
-                "den_luot": {"type": "integer", "minimum": 1, "description": CHU["N21_den"]}},
+                "den_luot": {"type": "integer", "minimum": 1, "description": CHU["N21_den"]},
+                # N-C3b1-1: đoạn của 01 lượt dài hơn trần – không bắt buộc; mô tả dùng lại N25 (chữ CDO của igm360_doc_tep)
+                "doan": {"type": "integer", "minimum": 1, "description": _mota_doan()}},
                 "required": ["tu_luot", "den_luot"], "additionalProperties": False},
             "deferLoading": False}
 
 
+def _mota_doan() -> str:
+    from maychu.hethong.mohinh import docchu
+    return docchu.CHU_DOCTEP["N25_doan"]
+
+
 def khoang_luot(thamso) -> tuple[int, int] | None:
-    """`arguments` AI gửi (app-server không kiểm theo `inputSchema`): object ĐÚNG 02 khóa tu_luot, den_luot kiểu số nguyên
-    (không bool, không chữ, không số thực), 1 ≤ tu ≤ den. Lệch → None."""
-    if not isinstance(thamso, dict) or set(thamso) != {"tu_luot", "den_luot"}:
+    """`arguments` AI gửi (app-server không kiểm theo `inputSchema`): object có ĐÚNG 02 khóa tu_luot, den_luot (+ khóa `doan`
+    không bắt buộc – N-C3b1-1) kiểu số nguyên (không bool, không chữ, không số thực), 1 ≤ tu ≤ den. Lệch → None."""
+    if not isinstance(thamso, dict) or set(thamso) - {"doan"} != {"tu_luot", "den_luot"}:
         return None
     tu, den = thamso["tu_luot"], thamso["den_luot"]
     if not all(isinstance(x, int) and not isinstance(x, bool) for x in (tu, den)) or not 1 <= tu <= den:
@@ -333,15 +346,28 @@ def khoang_luot(thamso) -> tuple[int, int] | None:
 
 def doc_lichsu(goi: dict, thamso) -> dict:
     """Nguyên văn lượt tu–den của CHÍNH cuộc (gói lượt trong bộ nhớ – `lichsu.doc_goi` theo `hoithoai_id` của lượt; 0 đọc
-    H08 thêm, 0 đường tệp). Khoảng sai → N22 sai; dài hơn `DOC_LICHSU_TOIDA` → N22 quá dài + gợi ý lượt cuối vừa trần
-    (01 lượt dài hơn trần vẫn trả đủ – không cắt câm). Trả {ok, chu[, tu, den]}."""
+    H08 thêm, 0 đường tệp). Khoảng sai → N22 sai; dài hơn `DOC_LICHSU_TOIDA` → N22 quá dài + gợi ý lượt cuối vừa trần.
+    N-C3b1-1 (CDA SOAT-C3b1): 01 lượt dài hơn trần → trả THEO ĐOẠN `DOC_LICHSU_TOIDA` ký tự (tham số `doan`, mặc định 1):
+    đầu đoạn ghi ký tự từ–đến, cuối đoạn câu chỉ cách gọi đoạn kế – không cắt câm; đoạn sai → câu báo số đoạn.
+    Trả {ok, chu[, tu, den]}."""
     tin = goi.get("tin") or []
     cuoi = tin[-1]["luot"] if tin else 0
     k = khoang_luot(thamso)
     if k is None or k[1] > cuoi:
         return {"ok": False, "chu": CHU["N22_sai"].format(cuoi=cuoi)}
     tu, den = k
+    doan = thamso.get("doan", 1)
+    doan_dung = isinstance(doan, int) and not isinstance(doan, bool) and doan >= 1
     khoi_ds = _khoi_luot([t for t in tin if tu <= t["luot"] <= den])
+    if tu == den and len(khoi_ds[0]) > DOC_LICHSU_TOIDA:
+        kh = khoi_ds[0]
+        tong = -(-len(kh) // DOC_LICHSU_TOIDA)
+        if not doan_dung or doan > tong:
+            return {"ok": False, "chu": CHU["N22_doan_sai"].format(tu=tu, tong=tong)}
+        a, b = (doan - 1) * DOC_LICHSU_TOIDA, min(doan * DOC_LICHSU_TOIDA, len(kh))
+        chu = (CHU["N22_doan"].format(tu=tu, doan=doan, tong=tong, a=so_cham(a + 1), b=so_cham(b)) + "\n" + kh[a:b]
+               + ("\n\n" + CHU["N22_tiep"].format(tu=tu, ke=doan + 1) if doan < tong else ""))
+        return {"ok": True, "chu": chu, "tu": tu, "den": den}
     dau = CHU["N22_dau"].format(tu=tu, den=den) + "\n"
     chu = dau + "\n\n".join(khoi_ds)
     if len(chu) > DOC_LICHSU_TOIDA and den > tu:
@@ -352,6 +378,8 @@ def doc_lichsu(goi: dict, thamso) -> dict:
                 break
             goiy = tu + i
         return {"ok": False, "chu": CHU["N22_dai"].format(tu=tu, den=den, toida=so_cham(DOC_LICHSU_TOIDA), goiy=goiy)}
+    if not doan_dung or doan != 1:   # khoảng vừa trần = 01 đoạn
+        return {"ok": False, "chu": CHU["N22_doan_sai"].format(tu=tu, tong=1)}
     return {"ok": True, "chu": chu, "tu": tu, "den": den}
 
 
