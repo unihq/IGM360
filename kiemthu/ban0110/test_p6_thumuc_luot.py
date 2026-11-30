@@ -341,7 +341,10 @@ class KiemPD19(NenGoi):
         with mock.patch.object(congai, "_chay", side_effect=self.chay):
             congai.goi("Câu hỏi", loai_viec="trochuyen", ma_luot=ma, tep=tep)
         vao, l = self.vao[-1], self.lenh[-1]
+        # QĐ725 (5) cách (6) (P13 T3-05): lượt không người nghe = Codex exec → GIỮ chèn 100.000 + F05-5 (QĐ460); app-server
+        # đạt `congcu_as` không chèn tệp > 20.000 (câu N26 + igm360_doc_tep) – kiểm ở `test_p13_doc_tep`
         self.assertIn("b" * 100_000, vao)
+        self.assertNotIn(docchu.CHU_DOCTEP["N23"], vao)                            # QĐ725: exec không có câu N26
         self.assertNotIn("b" * 100_001, vao)                                       # cắt đúng 100.000 ký tự
         self.assertIn(C["cat_codex"].format(ten="Dài.txt"), vao)                   # + câu báo cắt
         self.assertNotIn(C["ds_dau"], vao)                                         # Codex không nhận danh sách tự mở

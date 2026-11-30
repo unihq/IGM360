@@ -20,13 +20,16 @@ Kịch bản (JSON): {"tu_choi_truong": bool, "truoc_luot": [bước], "buoc": [
 Bước: {"loai": "goi", "id", "arguments", "tool"?, "namespace"?, "luong"?, "luot"?, "call"?, "cho"? (giây, mặc định 10)}
   – thay "arguments" bằng "ma_tu_cau": "<chữ dấu hiệu>" (T2-02, bài hợp đồng đường thật L-C1-1): lấy mã từ dòng danh sách
   "- <mã> (…" đầu tiên chứa dấu hiệu trong câu turn/start máy chủ gửi (lời dặn thật) → arguments {"ma": mã}; không thấy
-  → arguments null. Mã đã lấy ghi vào "ma_tu_cau" của tệp ghi.
+  → arguments null. Mã đã lấy ghi vào "ma_tu_cau" của tệp ghi. "tu_cau": {khóa: [mẫu, số cộng | null]} (P13 T3-05): mỗi
+  khóa lấy nhóm 01 của mẫu tìm trong câu turn/start (số cộng thêm → số nguyên; null → giữ chữ), gộp vào "arguments";
+  tham số đã lấy ghi vào "tu_cau" của tệp ghi.
 · {"loai": "goi_doi", "ds": [bước goi, bước goi]} (gửi 02 yêu cầu rồi mới chờ cả 02 – Q5) · {"loai": "duyet", "id"}
 · {"loai": "chu", "text"} · {"loai": "nghi", "giay"} · {"loai": "het"} (turn/completed).
 Tệp ghi: {initialize, thread_start, cau, tra: {"<id>": câu trả hoặc null}, so_lan_goi}.
 """
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -113,6 +116,13 @@ def gui_goi(b):
         ma = dong[2:].split(" (", 1)[0] if dong else None
         DA_GHI.setdefault("ma_tu_cau", []).append(ma)
         b["arguments"] = {"ma": ma} if ma else None
+    if "tu_cau" in b:   # P13 T3-05: tham số lấy từ câu thật – {khóa: [mẫu có 01 nhóm, số cộng thêm | null (giữ chữ)]}
+        thamso = dict(b.get("arguments") or {})
+        for khoa, (mau, cong) in b["tu_cau"].items():
+            m = re.search(mau, DA_GHI.get("cau") or "")
+            thamso[khoa] = (int(m.group(1)) + cong if cong is not None else m.group(1)) if m else None
+        DA_GHI.setdefault("tu_cau", []).append(thamso)
+        b["arguments"] = thamso
     tb("item/started", {"item": {"type": "dynamicToolCall", "id": call, "namespace": b.get("namespace"), "tool": tool,
                                  "arguments": b.get("arguments"), "status": "inProgress", "contentItems": None,
                                  "success": None, "durationMs": None}})

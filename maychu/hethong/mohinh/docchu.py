@@ -292,3 +292,87 @@ def doc_chu_thuong(duong: Path, toi_da: int) -> str | None:
     except (OSError, UnicodeDecodeError, ValueError):
         return None
     return None if "\x00" in s else s
+
+
+# ================= 0.11.0 P13 T3-05 cách (6) – Codex app-server đọc tệp lớn theo đoạn (QĐ725 (5); CPO P13-C6) =================
+# CDA PTD-23 mục 2 cách (6): bản Codex đạt `congcu_as` – tệp của lượt > 20.000 ký tự không chèn vào câu (câu N26 thay chỗ),
+# AI gọi công cụ máy chủ khai `igm360_doc_tep` đọc từng đoạn từ bản chữ `<băm>.chu.txt` (Word / Excel / PDF – bóc theo đúng
+# mức QĐ460 ở trên, không đổi) hoặc chính tệp chữ. Codex exec / bản không đạt: giữ chèn 100.000 + câu F05-5 như cũ.
+# Bảng tệp của lượt (`bang`) do `trochuyen._chuan_bi_tep` dựng: [{tep (tên lưu, băm + đuôi), ten (tên gốc), nguon (tên tệp
+# chữ trong thư mục lượt), n}] – công cụ so BẰNG `tep` với bảng này: 0 ghép đường từ chữ AI, chỉ tệp của chính lượt.
+# Chữ N23–N30, N32: CDO Danhsach_Chu_Tam_0110 mục 1i-2 cột A, chép nguyên văn; N32 vế 02 = cột B (dự phòng). Số trần CTO đặt.
+NGUONG_CONGCU = 20_000   # tệp dài hơn → không chèn ở app-server có công cụ (phiếu 23 cách (6))
+DOAN_TEP = 20_000        # 01 đoạn trả mỗi lần gọi (CTO đặt – QĐ723)
+CHU_DOCTEP = {
+    "N23": "igm360_doc_tep",   # N23 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N24": ("Đọc chữ của 01 tệp đính kèm ở lượt này theo từng đoạn {doan} ký tự. Dùng cho tệp ghi \"đọc bằng công cụ\""
+            " trong câu hỏi. Truyền tep = tên tệp, chép đúng như trong câu; doan = số đoạn, từ 1. Đọc đoạn 1 trước; cần phần"
+            " sau thì gọi đoạn kế – không đoán phần chưa đọc."),   # N24 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N25_tep": "Tên tệp, chép đúng như trong câu hỏi",   # N25 (1) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N25_doan": "Số đoạn cần đọc, từ 1",   # N25 (2) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N26": ("Tệp đính kèm {ten}: dài {n} ký tự ({tong} đoạn), không chèn vào câu. Đọc bằng công cụ igm360_doc_tep với tep"
+            " = {tep}, đọc các đoạn cần cho câu hỏi."),   # N26 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N27": "Tệp {ten} – đoạn {doan}/{tong} (ký tự {tu}–{den}):",   # N27 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N28": "Không có tệp này ở lượt này. Chỉ dùng tên tệp ghi trong câu hỏi.",   # N28 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N29": "Tệp {ten} có {tong} đoạn. Gọi lại với doan từ 1 đến {tong}.",   # N29 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N30": ("Chưa đọc được chữ của tệp {ten}. Trả lời tiếp không theo tệp này và nói rõ với người dùng là chưa đọc được"
+            " tệp."),   # N30 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N32": ("đọc tệp {ten}", "đọc tệp"),   # N32 (A · B dự phòng) – TAM P13-CHU – chờ anh chốt (QĐ648)
+}
+TEP_TOIDA_TEN = 128   # `maxLength` tham số tep (tên lưu = 64 ký tự băm + đuôi ≤ 11)
+
+
+def khai_doc_tep() -> dict:
+    return {"type": "function", "name": CHU_DOCTEP["N23"], "description": CHU_DOCTEP["N24"].replace("{doan}", _so(DOAN_TEP)),
+            "inputSchema": {"type": "object", "properties": {
+                "tep": {"type": "string", "maxLength": TEP_TOIDA_TEN, "description": CHU_DOCTEP["N25_tep"]},
+                "doan": {"type": "integer", "minimum": 1, "description": CHU_DOCTEP["N25_doan"]}},
+                "required": ["tep", "doan"], "additionalProperties": False},
+            "deferLoading": False}
+
+
+def doc_het(duong: Path) -> str:
+    """Đọc trọn tệp chữ của lượt (cùng 01 cách cho đếm độ dài lúc dựng bảng và lúc công cụ cắt đoạn). Lỗi → ném."""
+    with open(duong, encoding="utf-8", errors="strict") as f:
+        return f.read()
+
+
+def so_doan(n: int) -> int:
+    return max(1, -(-int(n) // DOAN_TEP))
+
+
+def cau_thay_chen(d: dict) -> str:
+    """N26: câu thay chỗ chèn chữ tệp ở app-server có công cụ."""
+    return CHU_DOCTEP["N26"].format(ten=d["ten"], n=_so(d["n"]), tong=so_doan(d["n"]), tep=d["tep"])
+
+
+def _tim(bang, thamso) -> dict | None:
+    if not isinstance(thamso, dict) or not isinstance(thamso.get("tep"), str):
+        return None
+    return next((x for x in bang or [] if x["tep"] == thamso["tep"]), None)
+
+
+def doc_tep(bang, thu_muc_luot: Path, thamso) -> dict:
+    """01 lần gọi `igm360_doc_tep`: `arguments` phải là object đúng 02 khóa tep (chữ), doan (số nguyên, không bool).
+    Tệp không có trong bảng của lượt (tên lạ, `..`, đường tuyệt đối, tệp lượt khác, tệp đã chèn) → N28; đoạn sai → N29;
+    lỗi đọc → N30 (không đưa đường tệp – chi tiết ghi nhật ký máy chủ); đúng → N27 + nguyên văn đoạn. Trả {ok, chu}."""
+    d = _tim(bang, thamso) if isinstance(thamso, dict) and set(thamso) == {"tep", "doan"} else None
+    if d is None:
+        return {"ok": False, "chu": CHU_DOCTEP["N28"]}
+    try:
+        chu = doc_het(Path(thu_muc_luot) / d["nguon"])
+    except (OSError, UnicodeDecodeError, ValueError):
+        log.warning("Chưa đọc được chữ tệp đính kèm cho công cụ đọc tệp", exc_info=True)
+        return {"ok": False, "chu": CHU_DOCTEP["N30"].format(ten=d["ten"])}
+    tong, doan = so_doan(len(chu)), thamso["doan"]
+    if not isinstance(doan, int) or isinstance(doan, bool) or not 1 <= doan <= tong:
+        return {"ok": False, "chu": CHU_DOCTEP["N29"].format(ten=d["ten"], tong=tong)}
+    a, b = (doan - 1) * DOAN_TEP, min(doan * DOAN_TEP, len(chu))
+    return {"ok": True, "chu": CHU_DOCTEP["N27"].format(ten=d["ten"], doan=doan, tong=tong, tu=_so(a + 1), den=_so(b))
+            + "\n" + chu[a:b]}
+
+
+def ten_cho_buoc(bang, thamso) -> str | None:
+    """N32: tên gốc lấy từ bảng của lượt sau khi tên lưu khớp – không lấy chữ thô AI gửi."""
+    d = _tim(bang, thamso)
+    return " ".join(str(d["ten"]).split()) if d else None

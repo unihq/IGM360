@@ -210,11 +210,13 @@ def _chuyen_tep(ds: list[dict], thu_muc_luot: Path) -> None:
 def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
     """PD18–PD20: bóc chữ Word / Excel / PDF (bản chữ `<băm>.chu.txt` đặt cạnh tệp gốc), ghép {ds, chen}:
     `ds` – danh sách tệp cho Claude (tự mở trong thư mục lượt); `chen` – chữ tệp chèn vào câu cho Codex, mỗi tệp cắt đúng
-    100.000 ký tự + câu báo cắt. Lỗi 01 tệp không làm hỏng lượt (docchu luôn trả câu báo)."""
+    100.000 ký tự + câu báo cắt. Lỗi 01 tệp không làm hỏng lượt (docchu luôn trả câu báo).
+    P13 T3-05: `chen_cc` – chữ chèn cho Codex app-server có công cụ (tệp > 20.000 ký tự thay bằng câu N26); `cc` – bảng tệp
+    công cụ `igm360_doc_tep` đọc được (chỉ tệp của lượt này)."""
     if not ds:
         return None
     C = docchu.CHU_DINHKEM
-    dong, chen = [C["ds_dau"]], []
+    dong, chen, chen_cc, cc = [C["ds_dau"]], [], [], []
     for t in ds:
         p = thu_muc_luot / t["tep"]
         kq = docchu.boc(p, t["ten"]) if docchu.la_tep_boc(p) else None
@@ -240,7 +242,22 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
             khoi.append(C["chen_khong_chu"])
         khoi += bao
         chen.append("\n".join(khoi))
-    return {"ds": "\n".join(dong), "chen": "\n\n".join(chen)}
+        # P13 T3-05 cách (6) (QĐ725 (5); CPO P13-C6): Codex app-server có công cụ – tệp > 20.000 ký tự không chèn, câu N26
+        # thay chỗ chèn (câu báo bóc chữ giữ), AI đọc theo đoạn từ bản chữ / tệp chữ. Không đọc được bản chữ → vẫn chèn.
+        nguon = ban_chu if kq is not None else (t["tep"] if chu else None)
+        n = None
+        if chu and len(chu) > docchu.NGUONG_CONGCU and nguon:
+            try:
+                n = len(docchu.doc_het(thu_muc_luot / nguon))
+            except (OSError, UnicodeDecodeError, ValueError):
+                n = None
+        if n:
+            d = {"tep": t["tep"], "ten": t["ten"], "nguon": nguon, "n": n}
+            cc.append(d)
+            chen_cc.append("\n".join([docchu.cau_thay_chen(d), *bao]))
+        else:
+            chen_cc.append(chen[-1])
+    return {"ds": "\n".join(dong), "chen": "\n\n".join(chen), "chen_cc": "\n\n".join(chen_cc), "cc": cc}
 
 
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
@@ -359,6 +376,8 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
     cn = ketnoi.mo("Bot", thumuc)
     try:
         if kq.get("chan_congcu"):   # PD35 (CDA SOAT-P9-MA-KQ C1): đúng câu QĐ700, không lý do nguồn / gợi ý Mô hình AI
+            return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"], trangthai="loi", tra_loi_cho=tin_hoi_id)
+        if kq.get("qua_dai"):   # P13 L-C3a-1: N39 đủ ý (lý do + cách xử lý) – không nối lý do máy, khuôn tin lượt hỏng giữ
             return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"], trangthai="loi", tra_loi_cho=tin_hoi_id)
         if "loi" in kq:
             ly = "; ".join(f"{b['nguon']}: {b['lydo']}" for b in kq["bo_qua"])

@@ -9,6 +9,9 @@
 - `tom` (việc nền sau lượt khi phần chưa nén > N; đồng bộ trước lượt khi > 2N): gộp bản tóm cũ + ĐỦ đoạn mới, khuôn 06
   mục ≤ 6.000 ký tự (vượt → gộp lại 01 lần, vẫn vượt → bỏ), `kiem_ban_tom` rồi ghi H07 `tomtat` + `tomtat_den_tin_id`
   01 giao dịch kèm điều kiện mốc cũ chưa đổi; hết hạn mức → hoãn; 01 việc tóm / cuộc.
+- ③b T3-04: tệp gốc `<thư mục lượt>/_lichsu/hoithoai.md` (`ghi_tep_goc`) + câu dặn N16 / N17 đầu khối bản tóm. T3-05:
+  công cụ Codex app-server `igm360_doc_lichsu` (`khai_doc_lichsu`, `doc_lichsu` – đọc gói lượt của chính cuộc); L-C3a-1:
+  trần (lịch sử + câu hỏi) trừ phần nguồn đang thử chèn thật (`tran_cau`, sàn 24.000).
 - `NEN_BAT = False`: cờ toàn hệ thống, không hiện ở Cài đặt, TẮT tới khi Đ6 đạt (QĐ725 (4); CPO CUM3-BOSUNG). TẮT → 0 lượt
   tóm, lịch sử theo trần an toàn + N18 khi bỏ lượt.
 """
@@ -30,6 +33,8 @@ N_MACDINH = 50_000     # Thông số `trochuyen_ngansach_lichsu` (ẩn khỏi m�
 TEN_THONGSO = "trochuyen_ngansach_lichsu"
 CUA_SO_THIEU = 258_400   # = danhmuc_mohinh.CUA_SO_THIEU: mức thận trọng khi chưa biết nguồn (Codex 272K × 95%)
 VIEC_TOM = "viecnen_chung"
+DOC_LICHSU_TOIDA = 20_000   # T3-05: chữ trả 01 lần gọi `igm360_doc_lichsu` (CTO đặt – QĐ723; cùng mức 20.000 cách (5), (6))
+SAN_TRAN = 24_000           # L-C3a-1 (CPO L-C3a-1-TL; CDA PTD-23 mục 12 (5)): sàn trần lịch sử + câu hỏi = mức 0.10.1
 
 DAU_LICHSU = "Các lượt trước của cuộc trò chuyện:"   # đầu khối cũ (e6fd38d `trochuyen.py` 308) – cuộc chưa tóm giữ nguyên
 # Chữ gửi AI: CDO Danhsach_Chu_Tam_0110.md mục 1i-2 cột A, chép nguyên văn ("<br>" = xuống dòng). N12, N13 (tệp gốc), N16,
@@ -46,6 +51,25 @@ CHU = {
     "N17": ("Lượt 1–{n} đã tóm ở bản tóm bên dưới. Câu hỏi cần chi tiết không có trong bản tóm (số liệu, câu chữ đã thống"
             " nhất, tên tệp, mã) thì gọi công cụ igm360_doc_lichsu để đọc nguyên văn đúng lượt cần – không"
             " đoán."),   # N17 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    # T3-05 công cụ Codex app-server `igm360_doc_lichsu` (N19–N22, N31, N33); N31 vế 02 = cột B (chữ dự phòng khi không
+    # lấy được số lượt – ghi chú CDO)
+    "N19": "igm360_doc_lichsu",   # N19 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N20": ("Đọc nguyên văn các lượt cũ của chính cuộc trò chuyện này. Chỉ gọi khi câu hỏi cần chi tiết không có trong bản"
+            " tóm hay các lượt gần nhất (số liệu, câu chữ đã thống nhất, tên tệp, mã). Truyền tu_luot, den_luot = số lượt"
+            " ghi trong bản tóm. Mỗi lần đọc tối đa {toida} ký tự; khoảng dài hơn thì chia ra gọi"
+            " tiếp."),   # N20 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N21_tu": "Số lượt bắt đầu, từ 1",   # N21 (1) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N21_den": "Số lượt kết thúc, không nhỏ hơn tu_luot",   # N21 (2) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N22_dau": "Nguyên văn lượt {tu}–{den} của cuộc này:",   # N22 đầu – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N22_sai": ("Khoảng lượt không hợp lệ. Cuộc này đọc được lượt 1–{cuoi}; tu_luot không lớn hơn"
+                " den_luot."),   # N22 sai – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N22_dai": ("Lượt {tu}–{den} dài hơn {toida} ký tự. Gọi lại với khoảng ngắn hơn, ví dụ lượt"
+                " {tu}–{goiy}."),   # N22 quá dài – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N22_loi": ("Chưa đọc được nguyên văn các lượt cũ. Trả lời tiếp bằng bản tóm và nói rõ với người dùng là chưa mở được"
+                " nguyên văn."),   # N22 lỗi – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N31": ("đọc lại lượt {tu}–{den}", "đọc lại lượt cũ"),   # N31 (A · B dự phòng) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N33": ("Đã đạt giới hạn đọc của lượt này ({n} lần gọi). Trả lời tiếp bằng nội dung đã"
+            " có."),   # N33 (chung 02 công cụ) – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N18": ("Lượt 1–{n} không gửi kèm vì cuộc quá dài. Câu hỏi cần nội dung các lượt đó thì nói rõ với người dùng là chưa"
             " đọc được phần đó – không đoán."),   # N18 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N34": ("Bạn đang tóm phần đầu một cuộc trò chuyện giữa người dùng và trợ lý. AI sẽ đọc bản tóm này thay cho nguyên văn"
@@ -121,6 +145,14 @@ def ngan_sach(cua_so: int, n_ts: int | None = None) -> int:
 def tran_antoan(cua_so: int) -> int:
     """Trần an toàn 40% cửa sổ dùng được ở mức xấu nhất 0,79 (PTD-23 mục 3 (5))."""
     return int(cua_so) * 40 * 79 // 10000
+
+
+def tran_cau(cua_so: int, tru: int = 0) -> int:
+    """L-C3a-1 (CPO L-C3a-1-TL 30/11; CDA PTD-23 mục 12 (5)): trần (lịch sử + câu hỏi), ký tự = max(24.000; min(trần an toàn
+    40%; cửa sổ × 0,79 − `tru`)). `tru` = phần nguồn đang thử chèn thật vào câu (cố định + ngày giờ + chữ tệp + thân kỹ
+    năng – `congai._tru_cho`). Làm tròn: cửa sổ × 79 // 100 (xuống, như `tran_antoan`); không âm nhờ sàn."""
+    cs = int(cua_so)
+    return max(SAN_TRAN, min(tran_antoan(cs), cs * 79 // 100 - max(0, int(tru or 0))))
 
 
 def n_thongso(thumuc=None) -> int:
@@ -207,13 +239,15 @@ def _cau(lich_su: str, hoi: str) -> str:
     return f"{DAU_LICHSU}\n{lich_su}\n\n{_nhan()[1]}\n{hoi}" if lich_su else hoi
 
 
-def dung_lichsu(goi: dict, loai_nguon: str | None, mohinh: dict | None, co_congcu: bool) -> dict:
+def dung_lichsu(goi: dict, loai_nguon: str | None, mohinh: dict | None, co_congcu: bool, tru: int = 0) -> dict:
     """Dựng câu gửi AI cho 01 lần thử 01 nguồn. `mohinh` = {cua_so (token dùng được)}; `co_congcu` = nguồn mở lại được gốc
-    (Claude; Codex có người nghe + `congcu_as` đạt). Trả {chu, nen, N, tran, bo_den_luot, cua_so, co_congcu, cuoc_nen}."""
+    (Claude; Codex có người nghe + `congcu_as` đạt); `tru` = phần nguồn đó chèn thêm vào câu (L-C3a-1, `tran_cau`). Trả
+    {chu, nen, N, tran, tru, bo_den_luot, tom_den_luot, cua_so, co_congcu, cuoc_nen}."""
     cs = int((mohinh or {}).get("cua_so") or CUA_SO_THIEU)
-    n, tran = ngan_sach(cs, goi.get("n_ts")), tran_antoan(cs)
+    n, tran = ngan_sach(cs, goi.get("n_ts")), tran_cau(cs, tru)
     tin, hoi = goi.get("tin") or [], goi.get("hoi") or ""
-    kq = {"N": n, "tran": tran, "cua_so": cs, "co_congcu": bool(co_congcu), "cuoc_nen": bool(goi.get("nen")),
+    kq = {"N": n, "tran": tran, "tru": int(tru or 0), "cua_so": cs, "co_congcu": bool(co_congcu),
+          "cuoc_nen": bool(goi.get("nen")),
           "nen": False, "bo_den_luot": 0, "tom_den_luot": 0, "loai": loai_nguon}
     if not tin:
         return {**kq, "chu": hoi}
@@ -261,11 +295,62 @@ def dung_lichsu(goi: dict, loai_nguon: str | None, mohinh: dict | None, co_congc
 def noi_dung_tep(goi: dict) -> str:
     """N12 + mỗi lượt N13 rồi các tin nguyên văn ("Người dùng: …" / "Trợ lý: …", cách 01 dòng trống) – CHỈ tin của gói (01
     cuộc, trước câu hỏi đang chạy)."""
-    tin, nhom = goi.get("tin") or [], {}
+    tin = goi.get("tin") or []
+    return CHU["N12"].format(cuoi=tin[-1]["luot"] if tin else 0) + "\n\n" + "\n\n".join(_khoi_luot(tin)) + "\n"
+
+
+def _khoi_luot(tin: list) -> list[str]:
+    """Mỗi lượt 01 khối: N13 rồi các tin nguyên văn (dùng chung tệp gốc T3-04 và công cụ đọc lịch sử T3-05)."""
+    nhom: dict = {}
     for t in tin:
         nhom.setdefault(t["luot"], []).append(dong(t))
-    khoi_luot = [CHU["N13"].format(so=so) + "\n" + "\n\n".join(d) for so, d in nhom.items()]
-    return CHU["N12"].format(cuoi=tin[-1]["luot"] if tin else 0) + "\n\n" + "\n\n".join(khoi_luot) + "\n"
+    return [CHU["N13"].format(so=so) + "\n" + "\n\n".join(d) for so, d in nhom.items()]
+
+
+# ---------------- Công cụ Codex app-server `igm360_doc_lichsu` (T3-05) ----------------
+def khai_doc_lichsu() -> dict:
+    """Khuôn `DynamicToolFunctionSpec` (như K23 `kynang.khai_congcu`): tham số tu_luot, den_luot – số nguyên ≥ 1."""
+    return {"type": "function", "name": CHU["N19"], "description": CHU["N20"].replace("{toida}", so_cham(DOC_LICHSU_TOIDA)),
+            "inputSchema": {"type": "object", "properties": {
+                "tu_luot": {"type": "integer", "minimum": 1, "description": CHU["N21_tu"]},
+                "den_luot": {"type": "integer", "minimum": 1, "description": CHU["N21_den"]}},
+                "required": ["tu_luot", "den_luot"], "additionalProperties": False},
+            "deferLoading": False}
+
+
+def khoang_luot(thamso) -> tuple[int, int] | None:
+    """`arguments` AI gửi (app-server không kiểm theo `inputSchema`): object ĐÚNG 02 khóa tu_luot, den_luot kiểu số nguyên
+    (không bool, không chữ, không số thực), 1 ≤ tu ≤ den. Lệch → None."""
+    if not isinstance(thamso, dict) or set(thamso) != {"tu_luot", "den_luot"}:
+        return None
+    tu, den = thamso["tu_luot"], thamso["den_luot"]
+    if not all(isinstance(x, int) and not isinstance(x, bool) for x in (tu, den)) or not 1 <= tu <= den:
+        return None
+    return tu, den
+
+
+def doc_lichsu(goi: dict, thamso) -> dict:
+    """Nguyên văn lượt tu–den của CHÍNH cuộc (gói lượt trong bộ nhớ – `lichsu.doc_goi` theo `hoithoai_id` của lượt; 0 đọc
+    H08 thêm, 0 đường tệp). Khoảng sai → N22 sai; dài hơn `DOC_LICHSU_TOIDA` → N22 quá dài + gợi ý lượt cuối vừa trần
+    (01 lượt dài hơn trần vẫn trả đủ – không cắt câm). Trả {ok, chu[, tu, den]}."""
+    tin = goi.get("tin") or []
+    cuoi = tin[-1]["luot"] if tin else 0
+    k = khoang_luot(thamso)
+    if k is None or k[1] > cuoi:
+        return {"ok": False, "chu": CHU["N22_sai"].format(cuoi=cuoi)}
+    tu, den = k
+    khoi_ds = _khoi_luot([t for t in tin if tu <= t["luot"] <= den])
+    dau = CHU["N22_dau"].format(tu=tu, den=den) + "\n"
+    chu = dau + "\n\n".join(khoi_ds)
+    if len(chu) > DOC_LICHSU_TOIDA and den > tu:
+        goiy, tong = tu, 0   # lượt cuối lớn nhất mà cả chữ trả (đầu N22 + các khối) vẫn ≤ trần; lượt liền nhau từ tu
+        for i, kh in enumerate(khoi_ds):
+            tong += len(kh) + (2 if i else 0)
+            if len(CHU["N22_dau"].format(tu=tu, den=tu + i)) + 1 + tong > DOC_LICHSU_TOIDA:
+                break
+            goiy = tu + i
+        return {"ok": False, "chu": CHU["N22_dai"].format(tu=tu, den=den, toida=so_cham(DOC_LICHSU_TOIDA), goiy=goiy)}
+    return {"ok": True, "chu": chu, "tu": tu, "den": den}
 
 
 def ghi_tep_goc(thu_muc_luot, goi: dict):
@@ -426,7 +511,13 @@ def tom(hoithoai_id: str, n: int, thumuc=None, nguong: int | None = None, cho: b
             return "chua_can"
         if _chan_loi(hoithoai_id, g["den_tin_id"], dai, n, dong_bo):
             return "cho_dai_them"
-        return _ghi_loi(hoithoai_id, g["den_tin_id"], dai, _tom_ghi(hoithoai_id, g, moc, doan, thumuc))
+        try:
+            kq = _tom_ghi(hoithoai_id, g, moc, doan, thumuc)
+        except Exception:  # noqa: BLE001 - CDA SOAT-C3a-LAI ghi nhận (ii): ngoại lệ (vd. lỗi ghi H07 sau khi đã gọi AI) tính
+            # như kết quả 'loi' – ghi dấu E-C3a-1 để lượt sau không gọi lại AI tóm ngay
+            log.warning("Tóm phần đầu cuộc trò chuyện lỗi", exc_info=True)
+            kq = "loi"
+        return _ghi_loi(hoithoai_id, g["den_tin_id"], dai, kq)
     finally:
         k.release()
 
