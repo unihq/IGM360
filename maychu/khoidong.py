@@ -147,7 +147,8 @@ async def che_do_an_toan(request, call_next):
 
 # 0.11.0 P19 PD83, PD84 (QĐ709 (3), QĐ710 cách A; PTD-22 4.7b T4, 5.3, K3): 01 danh sách đường tự đặt CSP / X-Frame-Options
 # riêng (A36 tải tệp AI tạo: CSP `sandbox`; A37 xem trang trong khung cách ly: CSP 5.3 + SAMEORIGIN) – lớp giữa không đè.
-DUONG_DAU_RIENG = (re.compile(r"/api/trochuyen/tin/[^/]+/(?:tep|xem)/[^/]+"),)
+DUONG_DAU_RIENG = (re.compile(r"/api/trochuyen/tin/[^/]+/(?:tep|xem)/[^/]+"),
+                   re.compile(r"/s/[^/]+"))   # 0.11.0 P15 PD52 (CDA N-C6-1): trang công khai link chia sẻ – CSP `sandbox` riêng
 
 
 @app.middleware("http")
@@ -189,4 +190,23 @@ def tls_check(request: Request, domain: str = "") -> JSONResponse:
 @app.get("/")
 def trang_chinh() -> HTMLResponse:
     return HTMLResponse(TRANG_CHINH, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/s/{khoa}", include_in_schema=False)
+def trang_chiase(khoa: str, request: Request) -> Response:
+    """0.11.0 P15 PD52 (QĐ439, F09 – `maychu/web/AGENTS.md` mục 3): trang công khai link chia sẻ, miễn đăng nhập, chỉ đọc; máy chủ
+    dựng HTML 0 script; CSP `sandbox` riêng (N-C6-1), `noindex`; máy tìm kiếm / máy AI → 403; link lạ / thu hồi / cuộc ở mục
+    Đã xóa → 404; chế độ an toàn chặn ở lớp `che_do_an_toan` (`/s/` không nằm trong đường mở)."""
+    from maychu.hethong.mohinh import chiase
+    dau = {"Content-Security-Policy": chiase.CSP, "X-Robots-Tag": chiase.ROBOTS, "X-Frame-Options": "DENY",
+           "Cache-Control": "no-store"}
+    ua = request.headers.get("user-agent", "")
+    if chiase.la_may_chan(ua):
+        return Response("403", status_code=403, media_type="text/plain", headers=dau)
+    hang = chiase.tim_cong_khai(khoa)
+    if not hang:
+        return HTMLResponse(chiase.trang_khong_co(), status_code=404, headers=dau)
+    if "prefetch" not in (request.headers.get("sec-purpose", "") + request.headers.get("purpose", "")).lower():
+        chiase.dem_xem(hang, api._ip(request), ua, request.cookies.get(api.COOKIE))
+    return HTMLResponse(chiase.trang(hang), headers=dau)
 

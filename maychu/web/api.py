@@ -1067,7 +1067,60 @@ def xoa_nhomtc(ma: str, p: dict = Depends(can_dang_nhap)):
     return _menu(lambda: trochuyen.xoa_nhom(ma, p["nguoidung_id"]))
 
 
-CHU_KHONG_CO_TC = "Không có cuộc trò chuyện này"   # câu 404 đã có của F35 (dùng lại cho T3-06, không đặt chữ mới)
+# ---- 0.11.0 P15 T6-01 (PD51; A19–A22; QĐ439): link chia sẻ hội thoại – không hạn dùng, 01 cuộc 01 link, thu hồi được
+class DoiLienKet(BaseModel):
+    nhan: str | None = None
+    duongdan: str | None = None
+
+
+def _lienket(lam):
+    """A21, A22: link không có / đã thu hồi / của người khác → 404 (không lộ có tồn tại) · dữ liệu sai 400 · địa chỉ trùng 409."""
+    from maychu.hethong.mohinh import chiase
+    try:
+        return lam()
+    except LookupError:
+        raise HTTPException(404, chiase.CHU["khong_ton_tai"]) from None
+    except chiase.TrungDuongDan as e:
+        raise HTTPException(409, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@router.post("/trochuyen/{ma}/chiase")
+def tao_chiase(ma: str, p: dict = Depends(can_dang_nhap)):
+    """A19: {ma_lienket, duongdan, moc_tin_id, …} – đã có link thì dời mốc tới tin cuối, giữ mã · cuộc người khác / Đã xóa 404."""
+    from maychu.hethong.mohinh import chiase
+    kq = _menu(lambda: chiase.tao(ma, p["nguoidung_id"]))
+    ghi_f04("chiase", "tao", f"link chia sẻ của cuộc {ma}", nguoi_id=p["nguoidung_id"])
+    return kq
+
+
+@router.get("/chiase")
+def ds_chiase(p: dict = Depends(can_dang_nhap)):
+    """A20: {ds: [{ma_lienket, nhan, duongdan, luotxem, …}]} – link đang sống của người dùng."""
+    from maychu.hethong.mohinh import chiase
+    return {"ds": chiase.danh_sach(p["nguoidung_id"])}
+
+
+@router.post("/chiase/{ma}/thuhoi")
+def thuhoi_chiase(ma: str, p: dict = Depends(can_dang_nhap)):
+    """A21: {thuhoi_luc} · 404."""
+    from maychu.hethong.mohinh import chiase
+    kq = _lienket(lambda: chiase.thuhoi(ma, p["nguoidung_id"]))
+    ghi_f04("chiase", "thuhoi", f"thu hồi link chia sẻ {ma[:6]}…", nguoi_id=p["nguoidung_id"])
+    return kq
+
+
+@router.post("/chiase/{ma}/doi")
+def doi_chiase(ma: str, body: DoiLienKet, p: dict = Depends(can_dang_nhap)):
+    """A22: {nhan, duongdan} · 400 (tên > 120, địa chỉ ngoài 3–64 / ký tự lạ) · 404 · 409 (địa chỉ trùng)."""
+    from maychu.hethong.mohinh import chiase
+    kq = _lienket(lambda: chiase.doi(ma, p["nguoidung_id"], body.nhan, body.duongdan))
+    ghi_f04("chiase", "doi", f"đổi tên / địa chỉ link chia sẻ {ma[:6]}…", nguoi_id=p["nguoidung_id"])
+    return kq
+
+
+CHU_KHONG_CO_TC ="Không có cuộc trò chuyện này"   # câu 404 đã có của F35 (dùng lại cho T3-06, không đặt chữ mới)
 
 
 # ---- 0.11.0 P21 T4-06 – A40–A42 đề xuất kỹ năng từ Trò chuyện (PD110; QĐ711, QĐ712, QĐ637; chữ K12, K13, K17, K18 TẠM) ----

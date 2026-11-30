@@ -1,0 +1,488 @@
+"""0.11.0 P15 cụm ⑥a [DL] – link chia sẻ hội thoại (QĐ439; PD51, PD52; A19–A22; CDA phiếu 23 mục 19.2 N-C6-1…N-C6-5).
+
+Học cách làm của mã tham khảo QĐ721 (nguồn ghi ở `tailieu/Songuongoc.md`): link hội thoại là ẢNH CHỤP tới mốc – tin gõ sau không
+tự lọt ra ngoài; chia sẻ lại cùng cuộc thì dời mốc tới tin cuối và GIỮ mã; trang công khai dựng sẵn ở máy chủ, 0 script, CSP
+`sandbox`; đếm lượt xem bằng băm có muối, 30 phút 01 lượt, bỏ máy. Viết lại theo IGM360: lưu bảng H18 `chiase_lienket` (0 tệp
+JSON, 0 cột mới), không hạn dùng (QĐ439), thu hồi ghi `thuhoi_luc` (không xóa dòng), muối suy từ khóa chủ bằng HKDF nhãn riêng.
+Mã QR: TẠM BỎ tới khi anh chốt (CPO C6-QR, HC-05).
+"""
+# Phần lấy từ mã nguồn bên thứ ba (commit 2ef49ede; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/share_store.py,
+# server/share_render.py, server/share_stats.py, server/bot_shield.py – cách làm link hội thoại ảnh chụp
+# tới mốc + dời mốc giữ mã, trang dựng ở máy chủ 0 script CSP sandbox, băm người xem có muối 30 phút 01 lượt, danh sách máy chặn;
+# viết lại, không chép nguyên văn.
+import base64
+import hashlib
+import hmac
+import html
+import json
+import re
+import secrets
+import time
+import unicodedata
+from pathlib import Path
+
+from maychu.dulieu import ketnoi, maso, muigio
+from maychu.hethong.mohinh import trochuyen
+
+TRANGTHAI_XEM = ("dung", "luutru")   # HC-04 TẠM (CPO CUM6-SOAT-TL): cuộc ở mục Đã xóa → trang công khai 404, KHÔNG tự thu hồi;
+#                                      lấy lại → xem lại được. Anh chốt khác thì sửa đúng 01 chỗ này.
+DIA_CHI_NGAN, DIA_CHI_DAI = 3, 64   # N-C6-3 đính chính (CDA phiếu 23 mục 21, CPO C6-DINHCHINH): địa chỉ tự đặt chuẩn hóa kiểu slug
+DIA_CHI = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")   # chữ thường, số, gạch nối ở giữa
+NHAN_TOI_DA = 120
+KHUNG_XEM = 30 * 60   # cùng người xem trong 30 phút = cùng 01 lượt
+GAN_DAY_TOI_DA = 500   # N-C6-4: số băm người xem giữ lại, bỏ băm cũ nhất (số khách sau mức này là ước tính)
+GIU_NGAY = 60   # số lượt theo ngày giữ 60 ngày ("7 ngày: {nn}" QĐ455 3c = tổng 07 ngày cuối)
+_GIAY = "CAST(strftime('%s', {}) AS INTEGER)"   # so giờ bằng SỐ GIÂY (chuỗi có độ lệch múi), không so chuỗi – N-C6-5
+_COT = ("id", "hoithoai_id", "ma_lienket", "duongdan_tuchon", "nhan", "moc_tin_id", "luotxem_json", "nguoi_tao", "tao_luc",
+        "cap_nhat_luc", "thuhoi_luc")
+
+CHU = {
+    "dai": "Địa chỉ link cần từ 03 đến 64 ký tự.",   # TAM P15-06 – chờ anh chốt (QĐ648)
+    "trung": "Địa chỉ này đã có link khác dùng. Chọn địa chỉ khác.",   # TAM P15-07 – chờ anh chốt (QĐ648)
+    "nhan": "Tên quá dài",   # QĐ208 #18 (cùng câu đổi tên cuộc)
+    "khong_ton_tai": "Link không tồn tại",   # TAM P15-14 – chờ anh chốt (QĐ648)
+    "khong_ton_tai_2": "Link đã bị thu hồi hoặc không đúng. Hỏi lại người gửi link.",   # TAM P15-14
+    "chiase": "Hội thoại được chia sẻ", "chidoc": "chỉ đọc", "moc": "Các tin tới lúc chia sẻ: {giờ · ngày}",   # QĐ455 dòng 3c
+}
+
+
+class TrungDuongDan(ValueError):
+    """A22: địa chỉ tự đặt trùng mã / địa chỉ của 01 link KHÁC đang sống → 409 (link đã thu hồi trả lại địa chỉ)."""
+
+
+def chuan_dia_chi(chu: str | None) -> str:
+    """'Tỷ giá MYR_tuần!' → 'ty-gia-myr-tuan': bỏ dấu (đ → d), chữ thường, ký tự khác → '-', gộp '-', cắt 64."""
+    t = unicodedata.normalize("NFD", str(chu or "")).replace("đ", "d").replace("Đ", "D")
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn").lower()
+    t = re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+    return re.sub(r"-{2,}", "-", t)[:DIA_CHI_DAI].strip("-")
+
+
+def _bay() -> float:
+    return time.time()
+
+
+def _duongdan(hang: dict) -> str:
+    return "/s/" + (hang["duongdan_tuchon"] or hang["ma_lienket"])
+
+
+def _doc_lx(luotxem_json) -> dict:
+    try:
+        lx = json.loads(luotxem_json or "{}")
+    except (ValueError, TypeError):
+        lx = {}
+    return lx if isinstance(lx, dict) else {}
+
+
+def _ngay(giay: float, thumuc=None) -> str:
+    return muigio.ngay_cua(muigio.tu_so_giay(giay), thumuc)   # ngày theo múi đã chọn (②)
+
+
+def _bay_ngay(lx: dict, thumuc=None) -> int:
+    """"7 ngày: {nn}" (QĐ455 3c): tổng lượt của 07 ngày cuối tính tới hôm nay (theo múi đã chọn)."""
+    ngay, bay = lx.get("ngay") if isinstance(lx.get("ngay"), dict) else {}, _bay()
+    return sum(int(ngay.get(_ngay(bay - i * 86400, thumuc)) or 0) for i in range(7))
+
+
+def _ra(hang: dict, thumuc=None) -> dict:
+    lx = _doc_lx(hang["luotxem_json"])
+    return {"ma_lienket": hang["ma_lienket"], "nhan": hang["nhan"], "duongdan": _duongdan(hang), "moc_tin_id": hang["moc_tin_id"],
+            "hoithoai_id": hang["hoithoai_id"], "luotxem": int(lx.get("tong") or 0), "luotxem_7ngay": _bay_ngay(lx, thumuc),
+            "khach": int(lx.get("khach") or 0), "tao_luc": hang["tao_luc"], "cap_nhat_luc": hang["cap_nhat_luc"]}
+
+
+def _doc(cn, dk: str, ts: tuple) -> dict | None:
+    r = cn.execute(f"SELECT {', '.join(_COT)} FROM chiase_lienket WHERE {dk}", ts).fetchone()
+    return dict(zip(_COT, r)) if r else None
+
+
+def _dia_chi_trung(cn, dia_chi: str, tru_id: str | None = None) -> bool:
+    """N-C6-3 đính chính: địa chỉ (chữ thường) trùng mã (so chữ thường) hoặc địa chỉ của 01 link KHÁC đang sống."""
+    return bool(cn.execute("SELECT 1 FROM chiase_lienket WHERE thuhoi_luc IS NULL AND id IS NOT ? AND (lower(ma_lienket) = ?"
+                           " OR duongdan_tuchon = ?)", (tru_id, dia_chi, dia_chi)).fetchone())
+
+
+def _ma_trung(cn, ma: str) -> bool:
+    """Mã mới không trùng mã của mọi dòng (UNIQUE) và không trùng địa chỉ của link đang sống."""
+    return bool(cn.execute("SELECT 1 FROM chiase_lienket WHERE ma_lienket = ? OR (thuhoi_luc IS NULL AND duongdan_tuchon = ?)",
+                           (ma, ma.lower())).fetchone())
+
+
+def tao(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
+    """A19 (PD51): 01 cuộc 01 link đang sống. Đã có → dời mốc tới tin cuối, GIỮ mã; chưa có (hoặc link cũ đã thu hồi) → mã mới
+    `secrets.token_urlsafe(18)`. Cả việc trong 01 giao dịch `BEGIN IMMEDIATE` của `_sua_cuoc` (N-C6-2: `hoithoai_id` không
+    UNIQUE); cuộc người khác / ở mục Đã xóa → LookupError (404)."""
+    def lam(cn, _h):
+        r = cn.execute(f"SELECT id FROM tinnhan WHERE hoithoai_id = ? ORDER BY {_GIAY.format('luc')} DESC, rowid DESC LIMIT 1",
+                       (hoithoai_id,)).fetchone()
+        moc, luc = (r[0] if r else None), muigio.gio_luu()
+        hang = _doc(cn, "hoithoai_id = ? AND thuhoi_luc IS NULL", (hoithoai_id,))
+        if hang:
+            cn.execute("UPDATE chiase_lienket SET moc_tin_id = ?, cap_nhat_luc = ? WHERE id = ?", (moc, luc, hang["id"]))
+            return _ra({**hang, "moc_tin_id": moc, "cap_nhat_luc": luc})
+        ma = secrets.token_urlsafe(18)
+        while _ma_trung(cn, ma):
+            ma = secrets.token_urlsafe(18)
+        tieude = cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()[0]
+        hang = dict(zip(_COT, (maso.tao(), hoithoai_id, ma, None, (" ".join(str(tieude or "").split())[:NHAN_TOI_DA] or None), moc,
+                                None, nguoidung_id, luc, luc, None)))
+        cn.execute(f"INSERT INTO chiase_lienket ({', '.join(_COT)}) VALUES ({', '.join('?' * len(_COT))})", tuple(hang.values()))
+        return _ra(hang)
+    return trochuyen._sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc)
+
+
+def danh_sach(nguoidung_id: str, thumuc=None) -> list[dict]:
+    """A20: link đang sống của người dùng, mới nhất trước (link của cuộc ở mục Đã xóa vẫn liệt kê – chưa thu hồi, HC-04)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        ds = [dict(zip(_COT, r)) for r in cn.execute(
+            f"SELECT {', '.join(_COT)} FROM chiase_lienket WHERE nguoi_tao = ? AND thuhoi_luc IS NULL"
+            f" ORDER BY {_GIAY.format('tao_luc')} DESC, rowid DESC", (nguoidung_id,))]
+    finally:
+        cn.close()
+    return [_ra(x, thumuc) for x in ds]
+
+
+def _sua(ma: str, nguoidung_id: str, lam, thumuc=None):
+    """01 giao dịch `BEGIN IMMEDIATE`: link đang sống của chính người dùng, không có → LookupError (404)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            hang = _doc(cn, "ma_lienket = ? AND nguoi_tao = ? AND thuhoi_luc IS NULL", (ma, nguoidung_id))
+            if not hang:
+                raise LookupError("khong_co")
+            kq = lam(cn, hang)
+            cn.execute("COMMIT")
+            return kq
+        except BaseException:
+            cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+
+
+def thuhoi(ma: str, nguoidung_id: str, thumuc=None) -> dict:
+    """A21: ghi `thuhoi_luc` (không xóa dòng) → mọi đường đọc 404; tạo lại cùng cuộc sẽ ra mã mới."""
+    def lam(cn, hang):
+        luc = muigio.gio_luu()
+        cn.execute("UPDATE chiase_lienket SET thuhoi_luc = ?, cap_nhat_luc = ? WHERE id = ?", (luc, luc, hang["id"]))
+        return {"thuhoi_luc": luc}
+    return _sua(ma, nguoidung_id, lam, thumuc)
+
+
+def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | None = None, thumuc=None) -> dict:
+    """A22: tên link (gộp khoảng trắng, ≤ 120; trống = theo tên cuộc) + địa chỉ tự đặt chuẩn hóa `chuan_dia_chi` (chữ thường, số,
+    gạch nối), 3–64 sau chuẩn hóa (trống = bỏ, chỉ còn mã). Trùng mã / địa chỉ của 01 link KHÁC đang sống → TrungDuongDan (409);
+    đổi địa chỉ thì địa chỉ cũ trả lại (404). Lỗi thì không đổi gì (N-C6-3 đính chính – CDA phiếu 23 mục 21)."""
+    if nhan is not None:
+        nhan = " ".join(nhan.split()) or None
+        if nhan and len(nhan) > NHAN_TOI_DA:
+            raise ValueError(CHU["nhan"])
+    if duongdan is not None:
+        tho, duongdan = duongdan.strip(), chuan_dia_chi(duongdan) or None
+        if tho and not (duongdan and len(duongdan) >= DIA_CHI_NGAN and DIA_CHI.fullmatch(duongdan)):
+            raise ValueError(CHU["dai"])
+
+    def lam(cn, hang):
+        if duongdan and _dia_chi_trung(cn, duongdan, hang["id"]):
+            raise TrungDuongDan(CHU["trung"])
+        moi = dict(hang)
+        if nhan is not None:
+            moi["nhan"] = nhan
+        if duongdan is not None:
+            moi["duongdan_tuchon"] = duongdan
+        moi["cap_nhat_luc"] = muigio.gio_luu()
+        cn.execute("UPDATE chiase_lienket SET nhan = ?, duongdan_tuchon = ?, cap_nhat_luc = ? WHERE id = ?",
+                   (moi["nhan"], moi["duongdan_tuchon"], moi["cap_nhat_luc"], hang["id"]))
+        return {"nhan": moi["nhan"], "duongdan": _duongdan(moi)}
+    return _sua(ma, nguoidung_id, lam, thumuc)
+
+
+# ---------------------------------------------------------------- trang công khai /s/{mã} (T6-02, PD52)
+MAY_CHAN = ("googlebot", "bingbot", "yandex", "baiduspider", "duckduckbot", "slurp", "coccocbot", "applebot", "petalbot",
+            "seznambot", "ia_archiver", "gptbot", "chatgpt-user", "oai-searchbot", "claudebot", "claude-web", "claude-user",
+            "claude-searchbot", "anthropic-ai", "google-extended", "googleother", "google-cloudvertexbot", "amazonbot",
+            "meta-externalagent", "meta-externalfetcher", "facebookbot", "bytespider", "tiktokspider", "perplexitybot",
+            "perplexity-user", "mistralai-user", "cohere-ai", "youbot", "duckassistbot", "ai2bot", "ccbot", "diffbot",
+            "omgili", "scrapy", "firecrawl", "ahrefsbot", "semrushbot", "mj12bot", "dotbot")   # máy tìm kiếm / máy AI → 403
+_KHONG_DEM = re.compile(r"bot\b|bot/|crawl|spider|slurp|preview|facebookexternalhit|facebot|whatsapp|embedly|vkshare|pinterest|"
+                        r"headless|lighthouse|pagespeed|curl/|wget|python-|httpx|go-http|okhttp|java/|libwww|scrapy|uptime|monitor",
+                        re.I)   # không chặn, chỉ không đếm (xem trước liên kết, công cụ dòng lệnh); chuỗi trống cũng không đếm
+CSP = ("sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; "
+       "frame-ancestors 'none'")   # 0 script, 0 tải gì từ ngoài (ảnh ngoài = điểm theo dõi người xem)
+ROBOTS = "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai"
+
+
+def la_may_chan(ua: str | None) -> bool:
+    u = (ua or "").lower()
+    return any(m in u for m in MAY_CHAN)
+
+
+def tim_cong_khai(khoa: str, thumuc=None) -> dict | None:
+    """Mã (đúng từng chữ) rồi tới địa chỉ tự đặt (không phân biệt hoa thường) → link ĐANG SỐNG của cuộc đang xem được
+    (TRANGTHAI_XEM); không có → None (404)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        hang = (_doc(cn, "ma_lienket = ? AND thuhoi_luc IS NULL", (khoa,))
+                or _doc(cn, "duongdan_tuchon = ? AND thuhoi_luc IS NULL", (khoa.lower(),)))
+        if not hang:
+            return None
+        h = cn.execute("SELECT tieude, trangthai FROM hoithoai WHERE id = ?", (hang["hoithoai_id"],)).fetchone()
+        if not h or (h[1] or "dung") not in TRANGTHAI_XEM:
+            return None
+        return {**hang, "tieude": h[0]}
+    finally:
+        cn.close()
+
+
+def _tin_toi_moc(hang: dict, thumuc=None) -> tuple[list[dict], str | None]:
+    """N-C6-5: tin có (số giây của `luc`, rowid) ≤ của tin mốc; mốc mất (vd. tua lại) → 0 tin (không mở rộng ra cả cuộc).
+    Chỉ tin hỏi / trả lời: bỏ tin hệ thống, thẻ (`phu.loai`), tin lỗi, phần `phu` (bước công cụ, nguồn) không vẽ."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        moc = cn.execute(f"SELECT {_GIAY.format('luc')}, rowid, luc FROM tinnhan WHERE id = ? AND hoithoai_id = ?",
+                         (hang["moc_tin_id"], hang["hoithoai_id"])).fetchone() if hang["moc_tin_id"] else None
+        if not moc:
+            return [], None
+        ds = cn.execute(f"SELECT vai, noidung, trangthai, phu_json FROM tinnhan WHERE hoithoai_id = ? AND ({_GIAY.format('luc')} < ?"
+                        f" OR ({_GIAY.format('luc')} = ? AND rowid <= ?)) ORDER BY {_GIAY.format('luc')}, rowid",
+                        (hang["hoithoai_id"], moc[0], moc[0], moc[1])).fetchall()
+    finally:
+        cn.close()
+    ra = []
+    for vai, noidung, trangthai, phu_json in ds:
+        if vai not in ("nguoi", "ai") or trangthai == "loi":
+            continue
+        try:
+            phu = json.loads(phu_json) if phu_json else {}
+        except ValueError:
+            phu = {}
+        if isinstance(phu, dict) and phu.get("loai"):
+            continue
+        chu = re.sub(r"<!--.*?(?:-->|\Z)", "", noidung or "", flags=re.S).strip()   # khối ẩn IGM360_… (và mọi chú thích HTML)
+        if chu:
+            ra.append({"vai": vai, "chu": chu})
+    return ra, moc[2]
+
+
+# ---- vẽ markdown gọn (0 HTML thô: thoát hết rồi mới tạo thẻ; liên kết chỉ http(s) / mailto; ảnh → liên kết chữ)
+_AN_TOAN = re.compile(r"(?:https?:|mailto:)", re.I)
+
+
+def _lien_ket(chu: str, url: str) -> str:
+    url = html.unescape(url).strip()
+    if not _AN_TOAN.match(url) or any(c in url for c in '"<>\x00') or re.search(r"\s", url):
+        return chu
+    return f'<a href="{html.escape(url, quote=True)}" rel="noopener noreferrer nofollow">{chu}</a>'
+
+
+def _dong(s: str) -> str:
+    phan = re.split(r"(`[^`\n]+`)", s.replace("\x00", ""))
+    ra = []
+    for i, p in enumerate(phan):
+        if i % 2:
+            ra.append("<code>" + html.escape(p[1:-1]) + "</code>")
+            continue
+        p = html.escape(p, quote=True)
+        p = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", lambda m: _lien_ket(m.group(1) or m.group(2), m.group(2)), p)
+        p = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: _lien_ket(m.group(1), m.group(2)), p)
+        p = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: "<strong>" + (m.group(1) or m.group(2)) + "</strong>", p)
+        p = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)",
+                   lambda m: "<em>" + (m.group(1) or m.group(2)) + "</em>", p)
+        p = re.sub(r"~~(.+?)~~", r"<del>\1</del>", p)
+        ra.append(p)
+    return "".join(ra)
+
+
+def _o_bang(dong: str) -> list[str]:
+    return [o.strip() for o in dong.strip().strip("|").split("|")]
+
+
+def md_html(chu: str) -> str:
+    dong, ra, i = chu.replace("\r\n", "\n").split("\n"), [], 0
+    doan: list[str] = []
+
+    def xong_doan():
+        if doan:
+            ra.append("<p>" + "<br>".join(_dong(x) for x in doan) + "</p>")
+            doan.clear()
+    while i < len(dong):
+        d = dong[i]
+        if d.strip().startswith("```"):
+            xong_doan()
+            j, ma = i + 1, []
+            while j < len(dong) and not dong[j].strip().startswith("```"):
+                ma.append(dong[j])
+                j += 1
+            ra.append("<pre><code>" + html.escape("\n".join(ma)) + "</code></pre>")
+            i = j + 1
+            continue
+        if d.strip().startswith("|") and i + 1 < len(dong) and re.fullmatch(r"\s*\|?[\s:|-]*-[\s:|-]*\|?\s*", dong[i + 1]):
+            xong_doan()
+            dau, than, j = _o_bang(d), [], i + 2
+            while j < len(dong) and dong[j].strip().startswith("|"):
+                than.append(_o_bang(dong[j]))
+                j += 1
+            ra.append("<table><thead><tr>" + "".join(f"<th>{_dong(o)}</th>" for o in dau) + "</tr></thead><tbody>"
+                      + "".join("<tr>" + "".join(f"<td>{_dong(o)}</td>" for o in h) + "</tr>" for h in than) + "</tbody></table>")
+            i = j
+            continue
+        m = re.match(r"(#{1,6})\s+(.*)", d)
+        if m:
+            xong_doan()
+            cap = min(6, len(m.group(1)) + 2)
+            ra.append(f"<h{cap}>{_dong(m.group(2).strip())}</h{cap}>")
+            i += 1
+            continue
+        if re.fullmatch(r"\s*(?:-{3,}|\*{3,}|_{3,})\s*", d):
+            xong_doan()
+            ra.append("<hr>")
+            i += 1
+            continue
+        kieu = "ul" if re.match(r"\s*[-*+]\s+", d) else "ol" if re.match(r"\s*\d+[.)]\s+", d) else None
+        if kieu:
+            xong_doan()
+            mau = r"\s*[-*+]\s+(.*)" if kieu == "ul" else r"\s*\d+[.)]\s+(.*)"
+            muc = []
+            while i < len(dong) and re.match(mau, dong[i]):
+                muc.append("<li>" + _dong(re.match(mau, dong[i]).group(1)) + "</li>")
+                i += 1
+            ra.append(f"<{kieu}>" + "".join(muc) + f"</{kieu}>")
+            continue
+        if d.startswith(">"):
+            xong_doan()
+            trich = []
+            while i < len(dong) and dong[i].startswith(">"):
+                trich.append(dong[i][1:].lstrip())
+                i += 1
+            ra.append("<blockquote>" + md_html("\n".join(trich)) + "</blockquote>")
+            continue
+        if not d.strip():
+            xong_doan()
+        else:
+            doan.append(d)
+        i += 1
+    xong_doan()
+    return "".join(ra)
+
+
+_LOGO = None
+
+
+def _logo() -> str:
+    global _LOGO
+    if _LOGO is None:
+        p = Path(__file__).resolve().parents[2] / "web" / "giaodien" / "logo" / "igm360_ngang.svg"
+        try:
+            s = p.read_text(encoding="utf-8")
+            s = re.sub(r"<\?xml.*?\?>", "", s, flags=re.S)
+            _LOGO = "" if re.search(r"<script|on\w+\s*=", s, re.I) else s.strip()
+        except OSError:
+            _LOGO = ""
+    return _LOGO
+
+
+_KIEU = """
+:root{--nen:#f5f7fb;--the:#fff;--ke:#e3e6eb;--chu:#1f2329;--phu:#646a73;--hoi:#f2f3f5}
+@media (prefers-color-scheme:dark){:root{--nen:#0b1020;--the:#1f2023;--ke:#34363b;--chu:#e8eaed;--phu:#a5a9b0;--hoi:#16171a}}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--nen);color:var(--chu);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+.the{max-width:760px;margin:0 auto;background:var(--the);border:1px solid var(--ke);border-radius:16px;overflow:hidden}
+.dau{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 24px;border-bottom:1px solid var(--ke)}
+.dau svg{height:24px;width:136px;flex:none}@media (prefers-color-scheme:dark){.dau svg [fill="#1F2329"]{fill:#e8eaed}}.dau span{font-size:13px;color:var(--phu);text-align:right}.dau b{font-weight:400;white-space:nowrap}
+.than{padding:20px 24px 24px}h1{font-size:20px;line-height:1.35;margin:0}.moc{font-size:13px;color:var(--phu);margin:4px 0 20px}
+.tin{margin:0 0 18px;overflow-wrap:anywhere}.tin p{margin:0 0 8px}.tin p:last-child{margin-bottom:0}
+.hoi{display:flex;justify-content:flex-end}.hoi div{background:var(--hoi);border-radius:12px;padding:10px 14px;max-width:80%}
+table{border-collapse:collapse;margin:8px 0;display:block;overflow-x:auto}th,td{border:1px solid var(--ke);padding:6px 10px;text-align:left}
+pre{background:var(--hoi);border-radius:8px;padding:10px 12px;overflow-x:auto}code{font:13px/1.5 ui-monospace,Consolas,monospace}
+blockquote{margin:8px 0;padding:0 0 0 12px;color:var(--phu)}a{color:#1456f0}@media (prefers-color-scheme:dark){a{color:#7ea2ff}}
+h3,h4,h5,h6{margin:12px 0 6px;line-height:1.35}
+"""
+
+
+def _khung(tieu: str, than: str) -> str:
+    return ('<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
+            'initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">'
+            f"<title>{html.escape(tieu)}</title><style>{_KIEU}</style></head><body><main class=\"the\">"
+            f'<div class="dau">{_logo()}<span><b>{html.escape(CHU["chiase"])} ·</b> <b>{html.escape(CHU["chidoc"])}</b></span></div>'
+            f'<div class="than">{than}</div></main></body></html>')
+
+
+def trang(hang: dict, thumuc=None) -> str:
+    ds, luc = _tin_toi_moc(hang, thumuc)
+    tieu = hang.get("nhan") or hang.get("tieude") or ""
+    moc = ""
+    if luc:
+        try:
+            t = muigio.gio_hien(luc, thumuc)   # ③ giờ hiện theo múi đã chọn
+            moc = CHU["moc"].replace("{giờ · ngày}", t.strftime("%H:%M · %d/%m/%Y"))
+        except (ValueError, TypeError):
+            moc = ""
+    tin = "".join(f'<div class="tin hoi"><div>{md_html(x["chu"])}</div></div>' if x["vai"] == "nguoi"
+                  else f'<div class="tin">{md_html(x["chu"])}</div>' for x in ds)
+    return _khung(tieu, f"<h1>{html.escape(tieu)}</h1>" + (f'<div class="moc">{html.escape(moc)}</div>' if moc else "") + tin)
+
+
+def trang_khong_co() -> str:
+    return _khung(CHU["khong_ton_tai"], f"<h1>{html.escape(CHU['khong_ton_tai'])}</h1>"
+                                        f'<div class="moc">{html.escape(CHU["khong_ton_tai_2"])}</div>')
+
+
+# ---- đếm lượt xem (N-C6-4): HMAC(muối, IP | trình duyệt) – muối = HKDF khóa chủ nhãn riêng; 0 IP gốc trong H18
+def _muoi(thumuc=None) -> bytes:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    from maychu.hethong.kekhoa import khoachu
+    goc = base64.urlsafe_b64decode(khoachu.lay(thumuc))
+    return HKDF(hashes.SHA256(), 32, None, b"igm360-chiase-luotxem-v1").derive(goc)
+
+
+def _la_nguoi_tao(hang: dict, ma_phien: str | None) -> bool:
+    """Người tạo mở link của mình (phiên đăng nhập hợp lệ) → không tính lượt xem."""
+    if not ma_phien:
+        return False
+    from maychu.hethong.taikhoan import phien
+    p = phien.tim(ma_phien)
+    return bool(p and p.get("nguoidung_id") == hang["nguoi_tao"])
+
+
+def dem_xem(hang: dict, ip: str, ua: str | None, ma_phien: str | None = None, thumuc=None) -> None:
+    """Ghi bằng GET (ngoại lệ ghi ở `maychu/web/AGENTS.md` mục 3 – F09); bỏ máy, người tạo đang đăng nhập (tải trước bỏ ở đường gọi).
+    N-C6-4 đính chính (CDA phiếu 23 mục 21): `luotxem_json` = {tong, khach, cuoi, ngay: {YYYY-MM-DD: n} ≤ 60 ngày, gan_day: {băm 16
+    ký tự: giây} ≤ 500 mục}. Cùng băm trong 30 phút = cùng 01 lượt (mốc băm dời theo lần xem mới nhất); băm mới → +01 khách; quá 500
+    băm thì bỏ băm cũ nhất. 0 IP gốc, 0 chuỗi trình duyệt."""
+    if not ua or _KHONG_DEM.search(ua) or _la_nguoi_tao(hang, ma_phien):
+        return
+    khoa = hmac.new(_muoi(thumuc), f"{ip}|{ua}".encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+    bay = _bay()
+    hom_nay, cat = _ngay(bay, thumuc), _ngay(bay - GIU_NGAY * 86400, thumuc)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            r = cn.execute("SELECT luotxem_json FROM chiase_lienket WHERE id = ? AND thuhoi_luc IS NULL", (hang["id"],)).fetchone()
+            if not r:
+                cn.execute("ROLLBACK")
+                return
+            lx = _doc_lx(r[0])
+            gan = {k: v for k, v in (lx.get("gan_day") or {}).items() if isinstance(v, (int, float))} if isinstance(lx.get("gan_day"), dict) else {}
+            ngay = {k: int(v) for k, v in (lx.get("ngay") or {}).items() if isinstance(v, int) and k >= cat} if isinstance(lx.get("ngay"), dict) else {}
+            moi = {"tong": int(lx.get("tong") or 0), "khach": int(lx.get("khach") or 0), "cuoi": lx.get("cuoi"), "ngay": ngay, "gan_day": gan}
+            truoc = gan.get(khoa)
+            gan[khoa] = int(bay)
+            if truoc is None or bay - truoc >= KHUNG_XEM:
+                if truoc is None:
+                    moi["khach"] += 1
+                moi["tong"] += 1
+                moi["cuoi"] = muigio.tu_so_giay(bay)
+                ngay[hom_nay] = ngay.get(hom_nay, 0) + 1
+            if len(gan) > GAN_DAY_TOI_DA:
+                moi["gan_day"] = dict(sorted(gan.items(), key=lambda x: x[1])[-GAN_DAY_TOI_DA:])
+            cn.execute("UPDATE chiase_lienket SET luotxem_json = ? WHERE id = ?",
+                       (json.dumps(moi, separators=(",", ":"), ensure_ascii=False), hang["id"]))
+            cn.execute("COMMIT")
+        except BaseException:
+            cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
