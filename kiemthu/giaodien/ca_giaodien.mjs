@@ -1,4 +1,4 @@
-// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M28 (màn 27 gợi ý sửa P12), M15 (dòng nhắc Q26 màn Thông số), M22 (tin xin duyệt, chip tệp AI tạo), M23, M24 (màn 13 Thứ tự dùng), M27 (khung xem + đường ngăn) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
+// Tệp ca đo giao diện 0.10.1 (M01–M12) + 0.11.0 M14 (màn 27), M28 (màn 27 gợi ý sửa P12), M15 (dòng nhắc Q26 màn Thông số), M22 (tin xin duyệt, chip tệp AI tạo), M23, M24 (màn 13 Thứ tự dùng), M27 (khung xem + đường ngăn), M29 (P13 dòng báo đã tóm, hộp bản tóm, công tắc tự tóm) – bản chạy trên máy GitHub (QĐ683), cùng nội dung bộ đo tự kiểm trên máy (Cửa 0, QĐ681).
 // cách chèn học từ CDO sc_chatdai.mjs / sau.js (mauChat, dongMau). Mã chạy ở trang không dùng dấu gạch ngược.
 // Chọn bài: biến BAI = "M01,M02,M03" (mặc định cả 03); KHO = "1920,1440,1280,1024,390".
 const BAI = (process.env.BAI || 'M01,M02,M03').split(',');
@@ -584,6 +584,76 @@ const CA_M25 = kho => { const ds = [CA25('cachly', kho, NOI(MO('08'), MO_M25(0))
     CA25('lon_5mb', kho, NOI(MO('08'), MO_M25(3)), DO_M25), CA25('duong', kho, NOI(MO('08'), `(async () => { await moHt('m25-ht'); ve(); })()`), DO_M25_DUONG),
     CA25('tab_html', kho, null, DO_M25_TAB, {duong: '/api/trochuyen/tin/m25-ai/xem/0'}), CA25('tab_svg', kho, null, DO_M25_TAB, {duong: '/api/trochuyen/tin/m25-ai/xem/2'})]; };
 
+// M29 (0.11.0 P13 T3-06: QĐ725 (3); bản vẽ VE-P13; QĐ575, QĐ678; Cửa 0 QĐ681 (3) – 03 bài đo đè, đầu màn đứng yên, ô nhập). Dữ liệu giả (SỐ MẪU – khuôn
+// tin `da_tom`, `phu.bo_luot`, bản tóm GET …/bantom của T3-06) vẽ bằng veTin() + hàm khối P13 của trang – không ghi máy chủ. Trạng thái: tom (dòng báo +
+// Xem bản tóm), hop (hộp bản tóm), menu / menu_tat (bấm nút ⋯ thật), tran (N10 + Bật lại tự tóm), co_tat (cờ toàn hệ thống TẮT).
+const P13_LUC = '2026-11-30T22:14:00+07:00';
+const P13_TIN = tran => [
+  {id: 'q1', vai: 'nguoi', noidung: 'Xuất giúp mình bảng đối soát Shopee tháng 11, đánh dấu các đơn lệch.', luc: P13_LUC},
+  {id: 'a1', vai: 'ai', noidung: 'Bảng đối soát Shopee tháng 11 có 1.926 đơn, lệch 2.115.000 ₫ ở 07 đơn phí vận chuyển. Tôi đã đánh dấu 07 đơn này ở cột cuối.', trangthai: 'xong', luc: P13_LUC},
+  ...(tran ? [] : [{id: 'h1', vai: 'hethong', noidung: '', trangthai: 'xong', luc: P13_LUC, phu: {loai: 'da_tom', den_luot: 54, giu_luot: 6}}]),
+  {id: 'q2', vai: 'nguoi', noidung: 'Phí sàn TikTok mình chốt bao nhiêu nhỉ, áp từ ngày nào?', luc: P13_LUC},
+  {id: 'a2', vai: 'ai', trangthai: 'xong', luc: P13_LUC, noidung: tran ? 'Trong các lượt tôi đang đọc chưa có mức phí sàn TikTok đã chốt. Bạn bật lại tự tóm, hoặc cho tôi biết mức phí để tính tiếp.'
+    : 'Phí sàn TikTok đã chốt 6,5%, áp từ 01/12 (trước đó 5,9%) – theo quyết định ở lượt 12.', phu: tran ? {bo_luot: {den_luot: 18, ly_do: 'tat_nen', loai: 'goi_claude'}} : null}];
+const P13_BAN = {hoithoai_id: 'ht-p13', tom_den_luot: 54, luc: P13_LUC, chi_tiet: [], muc: [
+  [{chu: 'Đối soát doanh thu tháng 11 của 03 shop TikTok, Shopee; lập báo cáo gửi kế toán trước 05/12', luot: '1'}],
+  [{chu: 'Phí sàn TikTok tính 6,5% từ 01/12 (trước 5,9%)', luot: '12'}, {chu: 'Hoàn tiền trừ vào kỳ phát sinh, không trừ kỳ trước', luot: '27'}, {chu: 'Báo cáo xuất tệp CSV, mỗi shop 01 trang', luot: '41'}],
+  [{chu: 'Doanh thu tháng 11: 1.284.600.000 ₫', luot: '33'}, {chu: 'Hoàn tiền: 18.240.000 ₫, 46 đơn', luot: '38'}, {chu: 'Chênh lệch đối soát Shopee: 2.115.000 ₫', luot: '52'}],
+  [{chu: 'Doanhthu_T11_TikTok.xlsx, Doisoat_Shopee_T11.csv', luot: '3'}, {chu: 'Baocao_Doanhthu_T11.csv', luot: '41'}],
+  [{chu: 'Chưa rõ 07 đơn lệch phí vận chuyển ở Shopee', luot: '52'}, {chu: 'Chờ kế toán gửi bảng phí tháng 12', luot: '54'}],
+  [{chu: 'Số tiền ghi đủ, dấu chấm ngăn nghìn; trả lời ngắn, có bảng', luot: '2'}]]};
+// Hàm đặt trạng thái chạy trong trang (dùng chung ca đo từng trạng thái và ca đổi trạng thái liên tiếp)
+const P13_DAT = `window.P13_DAT = async tt => { const ngu = ms => new Promise(r => setTimeout(r, ms)); dongHop(); dongTha();
+  D.htId = 'ht-p13'; D.nenBat = tt !== 'co_tat'; D.htNen = !['menu_tat', 'tran'].includes(tt);
+  document.getElementById('tc-tieude').textContent = 'Đối soát doanh thu tháng 11';
+  veTin(JSON.parse(tt === 'tran' ? ${JSON.stringify(JSON.stringify(P13_TIN(true)))} : ${JSON.stringify(JSON.stringify(P13_TIN(false)))})); p13NutTc(); await ngu(300);
+  if (tt === 'hop') { p13MoHop(JSON.parse(${JSON.stringify(JSON.stringify(P13_BAN))})); await ngu(300); }
+  if (tt === 'menu' || tt === 'menu_tat') { const b = document.getElementById('tc-ba'); if (b) b.click(); await ngu(300); } };`;
+const DAT_P13 = tt => `(async () => { ${P13_DAT} await P13_DAT('${tt}'); })()`;
+// Vùng đo: dòng báo trong #ds-tin, hộp bản tóm, menu ⋯, hàng tên cuộc (bỏ cụm chuông của khung – đã có M01, M11)
+const DO_M29 = `(async () => { ${CONG_CU} ${TUONG_PHAN} await new Promise(r => setTimeout(r, 200));
+  const goc = [...document.querySelectorAll('#ds-tin .tg-dong, #h-bantom:not([hidden]) .tg-hop, #tha-p13:not([hidden]), #p08 .tc-dau')].filter(vis);
+  const tat = goc.flatMap(b => [b, ...b.querySelectorAll('*')]).filter(e => vis(e) && !e.closest('svg') && !e.closest('.vi-tri'));
+  const bam = tat.filter(e => e.matches('button, a')), la = tat.filter(e => bam.includes(e) || (e.children.length === 0 && (e.textContent || '').trim()) || e.tagName === 'svg');
+  // hộp thấy được: cắt theo khung cuộn chứa nó (thân hộp bản tóm cuộn dưới chân hộp – phần bị cắt không tính đè; cách M23)
+  const hop = e => { const r = e.getBoundingClientRect(); let x = {left: r.left, 'top': r['top'], right: r.right, bottom: r.bottom};
+    for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const q = a.getBoundingClientRect(); x = {left: Math.max(x.left, q.left), 'top': Math.max(x['top'], q['top']), right: Math.min(x.right, q.right), bottom: Math.min(x.bottom, q.bottom)}; }
+    return x; }, noi = e => !!e.closest('#tha-p13, #h-bantom'), de = [];
+  for (let i = 0; i < la.length; i++) for (let j = i + 1; j < la.length; j++) { const a = la[i], b = la[j]; if (a.contains(b) || b.contains(a) || noi(a) !== noi(b)) continue;   // lớp nổi (menu, hộp) đè nội dung dưới là chủ ý
+    const x = hop(a), y = hop(b), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x['top'], y['top']);
+    if (w > 1 && h > 1) de.push(ten(a) + ' × ' + ten(b)); }
+  const vuot = tat.filter(e => { const r = hop(e), c = e.parentElement && e.parentElement.closest('.tg-gon, .tg-hop, #tha-p13, .tc-dau'), q = c ? c.getBoundingClientRect() : null;
+    return (q && (r.right > q.right + 0.5 || r.left < q.left - 0.5)) || r.right > innerWidth + 0.5 || r.left < -0.5; }).map(ten);
+  const cat = tat.filter(e => { const s = getComputedStyle(e); return s.textOverflow !== 'ellipsis' && s.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1; }).map(ten);
+  const chu = tat.filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => ({e: ten(e), tl: tl(mau(getComputedStyle(e).color), nen(e))})).filter(x => x.tl < 4.5);
+  const ico = goc.flatMap(b => [...b.querySelectorAll('svg')]).filter(e => vis(e) && !e.closest('.vi-tri')).map(e => ({e: ten(e.parentElement) + ' svg', tl: tl(mau(getComputedStyle(e).color), nen(e.parentElement))})).filter(x => x.tl < 3);
+  const trai = tat.filter(e => { const s = getComputedStyle(e), l = parseFloat(s.borderLeftWidth), r = parseFloat(s.borderRightWidth);
+    return (l >= 2 && l > r) || (l > 0 && s.borderLeftColor !== s.borderRightColor && r > 0) || /inset/.test(s.boxShadow); }).map(ten);
+  const nut = bam.filter(e => !e.closest('.tc-dau') || e.id === 'tc-ba').map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+  const o = document.getElementById('tc-o'), ro = o && vis(o) ? o.getBoundingClientRect() : null;
+  const tam = ro ? document.elementFromPoint(ro.left + ro.width / 2, ro['top'] + ro.height / 2) : null;
+  const k = document.getElementById('ds-tin'), m = document.getElementById('tha-p13'), hb = document.getElementById('h-bantom'), dau = document.querySelector('#p08 .tc-dau');
+  const mb = m && vis(m) ? m.querySelector('[role=menuitemcheckbox]') : null;
+  return {so_tom: k.querySelectorAll('.tg-gon > .lucide-list-collapse').length, so_bo: k.querySelectorAll('.tg-gon > .lucide-triangle-alert').length,
+    so_xem: k.querySelectorAll('[data-p13-xem]').length, so_batlai: k.querySelectorAll('[data-p13-batlai]').length, mo_mh: (k.innerText || '').includes('Mở Mô hình AI'),
+    ba_hien: vis(document.getElementById('tc-ba')), menu_hien: !!m && vis(m), menu_bat: mb ? mb.getAttribute('aria-checked') : null,
+    hop_hien: !!hb && !hb.hidden && vis(hb.querySelector('.tg-hop')), so_muc: hb && !hb.hidden ? hb.querySelectorAll('.tg-muc').length : 0,
+    dong_lo: hb && !hb.hidden ? [...hb.querySelectorAll('[data-dong]')].every(e => { const r = e.getBoundingClientRect(); return vis(e) && r['top'] >= 0 && r.bottom <= innerHeight + 0.5; }) : null,
+    so_de: de.length, de: de.slice(0, 5), so_vuot: vuot.length, vuot: vuot.slice(0, 5), so_cat: cat.length, cat: cat.slice(0, 5),
+    so_tuong_phan: chu.length, tuong_phan: chu.slice(0, 5), so_icon: ico.length, icon: ico.slice(0, 5), so_vach_trai: trai.length, vach_trai: trai.slice(0, 5), nut,
+    o_nhap_lo: !ro ? null : !!tam && (tam === o || o.contains(tam)), dau: dau && vis(dau) ? R(dau) : null, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;
+// M29_doi: đổi 07 trạng thái liên tiếp trên cùng trang (không tải lại): máy tính – hàng tên cuộc + ô nhập (ngoài vùng cuộn) 0 lệch; điện thoại
+// (cả trang cuộn theo nội dung – KH-090 2.2, ô nhập đi theo nội dung) – thanh trên + thanh tab 0 lệch (cách M02)
+const DO_M29_DOI = `(async () => { ${CONG_CU} ${P13_DAT} const dt = document.getElementById('app').classList.contains('mb');
+  const dau = () => { const e = dt ? document.querySelector('.thanh-tren') : document.querySelector('#p08 .tc-dau'); return e && vis(e) ? R(e) : null; },
+    o = () => { const e = dt ? document.querySelector('nav.tab-duoi') : document.getElementById('tc-o'); return e && vis(e) ? R(e) : null; };
+  await P13_DAT('tom'); const moc = [[dau(), o()]];
+  for (const tt of ['menu', 'menu_tat', 'tran', 'hop', 'co_tat', 'tom']) { await P13_DAT(tt); moc.push([dau(), o()]); }
+  dongHop(); dongTha();
+  const lech = (i, j) => Math.max(0, ...moc.map(x => x[i] && moc[0][i] ? Math.abs(x[i][j] - moc[0][i][j]) : 99));
+  return {co_dau: !!moc[0][0], lech_dau: Math.max(lech(0, 1), lech(0, 3)), lech_o: lech(1, 1), cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -611,6 +681,8 @@ for (const kho of KHO) {
     CA.push({ten: 'M24_tk', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, chuot_tinh: KEO_M24_TK, do: DO_M24, anh: false});
     CA.push({ten: 'M24_cam', kho: [844, 390, true], chedo: CHEDO, cam: true, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, do: DO_M24, anh: true}); }   // S5: điện thoại xoay ngang, cảm ứng, không .mb
   if (BAI.includes('M22')) CA.push({ten: 'M22_xd', kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: NOI(MO('08'), DAT_XD), cho_sau: 500, do: DO_M22, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 P19 PD85
+  if (BAI.includes('M29')) { for (const tt of ['tom', 'hop', 'menu', 'menu_tat', 'tran', 'co_tat']) CA.push({ten: 'M29_' + tt, kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: NOI(MO('08'), DAT_P13(tt)), cho_sau: 500, do: DO_M29, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 P13 T3-06
+    CA.push({ten: 'M29_doi', kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: MO('08'), cho_sau: 500, do: DO_M29_DOI, anh: false}); }
   if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)
   if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});

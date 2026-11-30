@@ -177,6 +177,10 @@ class KiemCongTac(NenDongBao):
                 self.assertEqual((d["nen"], d["nen_bat"]), (False, bat))
         ht2, _ = self.cuoc(3)
         self.assertIs(self.khach().get(f"/api/trochuyen/{ht2}").json()["nen"], True)          # mặc định bật
+        for bat in hai_trang_thai():                                                          # danh sách cuộc: cờ cho cuộc mới
+            with self.subTest(ds=bat), mock.patch.object(lichsu, "NEN_BAT", bat):
+                d = self.khach().get("/api/trochuyen").json()
+                self.assertEqual((d["nen_bat"], len(d["hoithoai"])), (bat, 2))
 
     def test_dat_cong_tac_giu_khoa_khac(self):
         ht, _ = self.cuoc(3, tuychon={"khac": 1})

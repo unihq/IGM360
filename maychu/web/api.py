@@ -937,7 +937,8 @@ async def tai_tep_tc(request: Request, p: dict = Depends(can_dang_nhap)):
 
 @router.get("/trochuyen")
 def ds_trochuyen(p: dict = Depends(can_dang_nhap)):
-    return {"hoithoai": trochuyen.danh_sach(p["nguoidung_id"])}
+    # 0.11.0 P13 T3-06: `nen_bat` = cờ toàn hệ thống (giao diện biết trước khi mở cuộc – nút ⋯ của cuộc mới)
+    return {"hoithoai": trochuyen.danh_sach(p["nguoidung_id"]), "nen_bat": bool(trochuyen.lichsu.NEN_BAT)}
 
 
 CHU_KHONG_CO_TC = "Không có cuộc trò chuyện này"   # câu 404 đã có của F35 (dùng lại cho T3-06, không đặt chữ mới)

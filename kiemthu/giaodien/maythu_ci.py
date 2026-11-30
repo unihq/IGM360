@@ -56,6 +56,8 @@ LUOT = [
     ("M25", {"BAI": "M25", "KHO": "1440,1024,390"}),   # 0.11.0 P19 (PD84, QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
     ("M27", {"BAI": "M27", "KHO": "1440,1280,1024,390"}),   # 0.11.0 P19 (PD117, PD118, QĐ716): đường ngăn, tự đóng, tự thu cột
     ("M27", {"BAI": "M27", "KHO": "1440", "CHEDO": "toi"}),
+    ("M29", {"BAI": "M29", "KHO": "1440,1024,390"}),   # 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm, dòng báo bỏ lượt cũ, cờ TẮT
+    ("M29", {"BAI": "M29", "KHO": "1440,1024,390", "CHEDO": "toi"}),
 ]
 
 
@@ -300,6 +302,33 @@ def cham(bai, d):
                             ("so_icon", "icon", "icon dưới 3"), ("so_vien", "vien", "viền nút dưới 3"), ("so_vach_trai", "vach_trai", "vạch mép trái (QĐ575)")):
             if g.get(k):
                 kq.append(f"{nhan} {g[k]}: {(g.get(ds) or [])[:2]}")
+        if g.get("cuon_ngang"):
+            kq.append("trang cuộn ngang")
+        if dt and any(min(n) < 44 for n in g.get("nut") or []):
+            kq.append(f"390: nút {g.get('nut')} (cần ≥ 44 × 44)")
+    elif bai == "M29":   # 0.11.0 P13 T3-06 (QĐ725 (3), VE-P13; QĐ575, QĐ678; Cửa 0 QĐ681 (3)): đúng khối từng trạng thái; 0 đè, 0 tràn, 0 cắt;
+        # chữ ≥ 4,5, icon ≥ 3; 0 vạch trái; ô nhập lộ (trừ hộp bản tóm – lớp phủ chủ ý); 390 nút ≥ 44; đổi trạng thái: đầu màn + ô nhập 0 lệch
+        tt = d["ten"].replace("M29_", "")
+        if tt == "doi":
+            if not g.get("co_dau") or (g.get("lech_dau") or 0) > 0.5 or (g.get("lech_o") or 0) > 0.5 or g.get("cuon_ngang"):
+                kq.append(f"đổi 07 trạng thái: {'thanh trên' if dt else 'hàng tên cuộc'} lệch {g.get('lech_dau')} px, {'thanh tab' if dt else 'ô nhập'} lệch"
+                          f" {g.get('lech_o')} px, cuộn ngang {g.get('cuon_ngang')}")
+            return kq
+        mong = {"tom": (1, 0, 1, 0, True, False, False), "hop": (1, 0, 1, 0, True, False, True), "menu": (1, 0, 1, 0, True, True, False),
+                "menu_tat": (1, 0, 1, 0, True, True, False), "tran": (0, 1, 0, 1, True, False, False), "co_tat": (0, 0, 0, 0, False, False, False)}[tt]
+        co = (g.get("so_tom"), g.get("so_bo"), g.get("so_xem"), g.get("so_batlai"), g.get("ba_hien"), g.get("menu_hien"), g.get("hop_hien"))
+        if co != mong or g.get("mo_mh"):
+            kq.append(f"khối {tt}: (tóm, bỏ lượt, Xem, Bật lại, nút ⋯, menu, hộp) = {co} (cần {mong}), Mở Mô hình AI {g.get('mo_mh')}")
+        if tt.startswith("menu") and g.get("menu_bat") != ("true" if tt == "menu" else "false"):
+            kq.append(f"công tắc {tt}: aria-checked {g.get('menu_bat')}")
+        if tt == "hop" and (g.get("so_muc") != 6 or g.get("dong_lo") is not True):
+            kq.append(f"hộp bản tóm: {g.get('so_muc')} mục (cần 06), nút ✕ / Đóng trong khung nhìn {g.get('dong_lo')}")
+        for k, ds, nhan in (("so_de", "de", "đè"), ("so_vuot", "vuot", "tràn khối"), ("so_cat", "cat", "chữ bị cắt"), ("so_tuong_phan", "tuong_phan", "chữ dưới 4,5"),
+                            ("so_icon", "icon", "icon dưới 3"), ("so_vach_trai", "vach_trai", "vạch mép trái (QĐ575)")):
+            if g.get(k):
+                kq.append(f"{nhan} {g[k]}: {(g.get(ds) or [])[:2]}")
+        if tt != "hop" and g.get("o_nhap_lo") is not True:
+            kq.append(f"ô nhập bị che / không hiện: {g.get('o_nhap_lo')}")
         if g.get("cuon_ngang"):
             kq.append("trang cuộn ngang")
         if dt and any(min(n) < 44 for n in g.get("nut") or []):

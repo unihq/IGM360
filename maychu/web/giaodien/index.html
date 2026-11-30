@@ -684,6 +684,43 @@ nav.menu .logo{gap:14px;padding-left:20px}
 .mb .xd-nut .btn{flex:1;height:44px}
 .mb .xd-dong{margin-left:0;width:100%}
 .mb .xd-chip .btn{height:44px}
+/* 0.11.0 P13 T3-06 – dòng báo đã tóm / bỏ lượt cũ, hộp bản tóm, công tắc tự tóm ở menu ⋯ của cuộc (QĐ725 (3); bản vẽ VE-P13 CDO): tiền tố tg-;
+   0 vạch mép trái (QĐ575), 0 bóng mới (menu dùng .tha, hộp dùng .lop/.hop có sẵn); nền chỉ --khoi, --xam; dòng báo thẳng mép chữ tin AI (42).
+   Điện thoại: nút cao 44, nút dòng báo xuống dòng dưới chữ, hộp bản tóm toàn màn (bản vẽ P13_p13_hop_390). */
+.tg-dong{padding-left:42px;max-width:100%}
+.tg-gon{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--phu);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:8px 8px 8px 14px;max-width:640px;line-height:1.5;text-wrap:pretty}
+.tg-gon>svg{flex:none}
+.tg-gon b{color:var(--chu);font-weight:600}
+.tg-gon .btn{flex:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tg-chu{flex:1;min-width:0}
+.tg-ba{flex:none}
+.tg-hop{width:640px;overflow:hidden}
+.tg-ghi{flex:none;font-size:12px;color:var(--phu);padding:10px 20px;background:var(--xam);border-bottom:1px solid var(--ke);line-height:1.5;text-wrap:pretty}
+.tg-than{gap:0;padding:4px 20px 8px;flex:1 1 auto;min-height:0;overflow:auto}
+.tg-muc{padding:12px 0;border-top:1px solid var(--ke)}
+.tg-muc:first-child{border-top:0}
+.tg-muc h4{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--chu)}
+.tg-muc ul{margin:0;padding:0 0 0 18px;font-size:13px;color:var(--chu);line-height:1.6}
+.tg-muc li+li{margin-top:2px}
+.tg-l{color:var(--phu);white-space:nowrap}
+.tg-rong{font-size:13px;color:var(--phu)}
+.tg-menu{width:280px}
+.tg-bat{display:flex;align-items:flex-start;gap:10px;width:100%;padding:8px 10px;border-radius:8px;background:var(--xam);text-align:left;font-size:13px;color:var(--chu);min-height:36px;cursor:pointer}
+.tg-bat>svg{margin-top:2px}
+.tg-bat .gat-o{margin-top:1px}
+.tg-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tg-p{font-size:12px;color:var(--phu);line-height:1.45}
+.mb .tg-dong{padding-left:0}
+.mb .tg-gon{flex-wrap:wrap;padding:10px 12px}
+.mb .tg-chu{flex-basis:calc(100% - 24px)}
+.mb .tg-gon .btn{height:44px;margin-left:24px}
+.mb .tg-hop{width:100%;height:100%;max-height:none;border-radius:0}
+.mb .tg-hop .nut-ico{width:44px;height:44px}
+.mb .tg-hop .btn{min-height:44px}
+.mb .tg-ghi{padding-left:16px;padding-right:16px}
+.mb .tg-than{padding-left:16px;padding-right:16px}
+.mb .tg-bat{min-height:44px}
+.mb .tg-ba{width:44px;height:44px}
 /* 0.11.0 P19 PD84, PD117, PD118 – khung xem trang web AI tạo (QĐ710 cách A, QĐ714, QĐ715, QĐ716; VE-QD714 / VE-QD716 CDO 5.427–5.432): tiền tố xt-.
    Chia đôi (#p08.xt-chia): .tc-giua thành lưới 03 cột [cuộc ≥ 480] [đường ngăn 8] [khung xem --xt-rong] – 01 viền, 01 nền, 0 khe;
    phủ cả khối (#p08.xt-phu, khối < 888): khung xem đè cả khối, 0 đường ngăn, có nút ‹ X09; điện thoại: toàn màn. Kẻ 01 px --ke luôn hiện,
