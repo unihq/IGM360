@@ -1866,7 +1866,8 @@ const CHU_DXK = {
   K08: "Các phần khác giữ nguyên từng ký tự (máy đã so).",   // TAM P21-CHU – chờ anh chốt (QĐ648)
   K09: "Bản đề xuất giữ đến {giờ} ngày {ngày} (03 ngày).",   // TAM P21-CHU – chờ anh chốt (QĐ648)
   K10: "**Đã lưu kỹ năng {tên} – bản {n}.** AI dùng từ lượt sau.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
-  K11: "**Đã từ chối đề xuất** · kỹ năng {tên} giữ bản {n}.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K11: "**Đã từ chối đề xuất** · kỹ năng {tên} giữ bản {n}.",   // TAM P21-CHU – chờ anh chốt (QĐ648) – chỉ nâng cấp
+  K11b: "**Đã từ chối đề xuất** · chưa tạo kỹ năng {tên}.",   // TAM P21-CHU – chờ anh chốt (QĐ648) – CDO K11-TAOMOI-KQ: từ chối tạo mới
   K12: "**Đề xuất đã hết hạn** (quá 03 ngày) và đã xóa · nhờ AI soạn lại nếu vẫn cần.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
   K13: "**Chưa lưu:** kỹ năng {tên} đã có bản {n} mới hơn từ lúc AI soạn · nhờ AI soạn lại trên bản đang dùng.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
   K14: "**Chưa lưu được: bản AI soạn chưa đúng khuôn ({n} lỗi).** Nhờ AI sửa theo các lỗi dưới đây.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
@@ -1943,7 +1944,10 @@ function dxkHtml(x) {   // PD113: 01 thẻ / tin đề xuất; tin kết quả '
       // CDO T408 (1) – Q704_kn_daluu_1440: khối nhắc tải RIÊNG dưới K10 – icon info + QĐ645 (14) + nút "Tải bản đang dùng" cùng hàng (390 xuống dòng)
       + (p.ma ? '<div class="dxk-nhac" role="note">' + icoMau(ICON['info'], 'var(--xanh-chu)', 16) + '<span>' + cum(CHU_SUA['d14']) + '</span>'
         + '<button type="button" class="btn btn-phu nho" data-dxk-tep="' + esc(p.ma) + '">' + icoMau(ICON.download, 'var(--chu)', 16) + esc(CHU_KN_NUT.tai_ban) + '</button></div>' : '');
-  else if (t === 'tu_choi') h = dxkGon('circle-x', 'var(--phu)', xdDien(C.K11, {'{tên}': ten, '{n}': esc(String((D.dxk && D.dxk[ma] && D.dxk[ma].phienban_goc) || 1))}));
+  // CPO KT-C4C-01 (D7): số bản giữ lấy từ máy chủ (`dxk.phienban` – tin kết quả), đọc lại cuộc vẫn đúng; tạo mới → K11b (CDO K11-TAOMOI-KQ)
+  else if (t === 'tu_choi') h = dxkGon('circle-x', 'var(--phu)', p.kieu_dx === 'nangcap'
+      ? xdDien(C.K11, {'{tên}': ten, '{n}': esc(String((x.dxk && x.dxk.phienban) || (D.dxk && D.dxk[ma] && D.dxk[ma].phienban_goc) || 1))})
+      : xdDien(C.K11b, {'{tên}': ten}));
   else if (t === 'het_han') h = dxkGon('clock-alert', 'var(--phu)', xdDien(C.K12));
   else if (D.dxkXd && D.dxkXd[ma]) h = dxkGon('triangle-alert', 'var(--xem)', xdDien(C.K13, {'{tên}': ten, '{n}': esc(String(D.dxkXd[ma]))}));   // 409 – C6
   else { h = dxkThe(x, D.dxk && D.dxk[ma]); if (ma && !(D.dxk && D.dxk[ma])) queueMicrotask(() => dxkNap(ma)); }

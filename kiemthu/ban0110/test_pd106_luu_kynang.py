@@ -286,6 +286,21 @@ class KiemPD108(NenLuu):
         self.assertEqual(kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl), {"khong_co": True})   # Lưu sau Từ chối → 404
         self.assertEqual(kynang.tuchoi_de_xuat_trochuyen(ma_dx, self.ng, self.dl), {"khong_co": True})
 
+    def test_pd108_tu_choi_giu_ban_sau_tai_lai(self):
+        # CPO KT-C4C-01 (QA 23:05; D7): Từ chối đề xuất NÂNG CẤP khi bản đang dùng là 2 → tin kết quả ghi bản đang dùng; đọc lại
+        # cuộc (tải lại trang – không còn bộ nhớ trang) vẫn ra "giữ bản 2"; tạo mới → không có số bản (K11b)
+        self.tai(ma="soan-thu", ten="Soạn thử")
+        self.tai(ma="soan-thu", ten="Soạn thử", than="# Soạn thử\n\nBước hai.\n")
+        ht, ma_dx = self.de_xuat(khoi(than=f"# Soạn thử\n\nBước ba {DAU}.\n"))
+        kq = kynang.tuchoi_de_xuat_trochuyen(ma_dx, self.ng, self.dl)
+        self.assertEqual((kq["tin"]["phu"]["ket"], kq["tin"]["phu"]["phienban"]), ("tuchoi", 2))
+        the = [t["dxk"] for t in trochuyen.xem(ht, self.ng, self.dl)["tinnhan"] if "dxk" in t]
+        self.assertEqual(the, [{"trangthai": "tu_choi", "phienban": 2}])
+        ht2, ma_dx2 = self.de_xuat(khoi(ma="moi-tinh", ten="Mới tinh"))
+        kq = kynang.tuchoi_de_xuat_trochuyen(ma_dx2, self.ng, self.dl)
+        self.assertNotIn("phienban", kq["tin"]["phu"])
+        self.assertEqual([t["dxk"] for t in trochuyen.xem(ht2, self.ng, self.dl)["tinnhan"] if "dxk" in t], [{"trangthai": "tu_choi"}])
+
 
 class KiemPD115(NenLuu):
     def test_pd115_qd712_dl_1_qua_31_phut(self):

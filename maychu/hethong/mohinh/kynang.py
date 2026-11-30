@@ -1473,6 +1473,13 @@ def luu_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, 
     return ra
 
 
+def _ban_giu(d: dict, thumuc) -> int | None:
+    """CPO KT-C4C-01 (QA 30/11 23:05; D7): bản đang dùng của kỹ năng lúc Từ chối (nâng cấp: "giữ bản {n}" – K11) ghi vào tin
+    kết quả để đọc lại cuộc vẫn đúng số; tạo mới chưa có bản → None (K11b)."""
+    dang = ban_dang_dung(d["ma"], thumuc) if d.get("ma") else None
+    return dang["phienban"] if dang else None
+
+
 def tuchoi_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, bay: float | None = None) -> dict:
     """A42 "Từ chối" (PD108): xóa tệp đề xuất, tin kết quả 'tuchoi', F04 `tuchoi_tu_trochuyen` '<ma>'; 0 đổi G13. Trả {tin} ·
     {khong_co} · {qua_han}."""
@@ -1485,6 +1492,7 @@ def tuchoi_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = Non
         return {"khong_co": True}
     try:   # như Lưu: giữ `.dang_luu` tới khi đã ghi tin kết quả (lần bấm khác trong khe → 404, không 410)
         # N-C4b-5: tệp dấu 'tuchoi' sau khi giữ tệp, trước F04 / H08; lỗi → {tin: None}, giữ tệp dấu
-        return {"tin": _ket_va_tin(d, "tuchoi", None, ("tuchoi_tu_trochuyen", str(d.get("ma") or "-")), nguoidung_id, thumuc)}
+        return {"tin": _ket_va_tin(d, "tuchoi", _ban_giu(d, thumuc), ("tuchoi_tu_trochuyen", str(d.get("ma") or "-")),
+                                     nguoidung_id, thumuc)}
     finally:
         giu.unlink(missing_ok=True)

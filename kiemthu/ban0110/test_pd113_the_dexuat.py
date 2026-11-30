@@ -30,6 +30,7 @@ MONG = {
     "K09": "Bản đề xuất giữ đến {giờ} ngày {ngày} (03 ngày).",
     "K10": "**Đã lưu kỹ năng {tên} – bản {n}.** AI dùng từ lượt sau.",
     "K11": "**Đã từ chối đề xuất** · kỹ năng {tên} giữ bản {n}.",
+    "K11b": "**Đã từ chối đề xuất** · chưa tạo kỹ năng {tên}.",   # CDO K11-TAOMOI-KQ (mục 1g dòng 177)
     "K12": "**Đề xuất đã hết hạn** (quá 03 ngày) và đã xóa · nhờ AI soạn lại nếu vẫn cần.",
     "K13": "**Chưa lưu:** kỹ năng {tên} đã có bản {n} mới hơn từ lúc AI soạn · nhờ AI soạn lại trên bản đang dùng.",
     "K14": "**Chưa lưu được: bản AI soạn chưa đúng khuôn ({n} lỗi).** Nhờ AI sửa theo các lỗi dưới đây.",
@@ -155,9 +156,16 @@ class KiemPD113The(unittest.TestCase):
         self.assertNotIn("dxk-nhac", self.ve(tin_dxk("da_luu", ma=None)))              # không có mã → không nhắc tải
 
     def test_pd113_the_dexuat_7_tu_choi(self):
+        # CPO KT-C4C-01 + CDO K11-TAOMOI-KQ: tạo mới → K11b; nâng cấp → K11 với số bản máy chủ trả (đọc lại cuộc vẫn đúng – D7)
         h = self.ve(tin_dxk("tu_choi"))
-        self.assertIn("Đã từ chối đề xuất · kỹ năng Soạn thử giữ bản 1.", tron(h))
-        self.assertIn("bản&nbsp;1", h)
+        self.assertIn("Đã từ chối đề xuất · chưa tạo kỹ năng Soạn thử.", tron(h))
+        self.assertNotIn("giữ bản", tron(h))
+        self.assertIn("lucide-circle-x", h)
+        t = tin_dxk("tu_choi", kieu_dx="nangcap")
+        t["dxk"]["phienban"] = 2
+        h = self.ve(t)                                                                        # tải lại: 0 bộ nhớ trang (D.dxk)
+        self.assertIn("Đã từ chối đề xuất · kỹ năng Soạn thử giữ bản 2.", tron(h))
+        self.assertIn("bản&nbsp;2", h)
         self.assertIn("lucide-circle-x", h)
 
     def test_pd113_the_dexuat_8_xung_dot(self):

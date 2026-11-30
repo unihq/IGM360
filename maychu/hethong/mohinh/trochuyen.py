@@ -787,8 +787,8 @@ def _trangthai_dxk(tin: list, thumuc=None) -> None:
             except Exception:  # noqa: BLE001
                 k = None
         if k is not None:
-            t["dxk"] = ({"trangthai": "da_luu", "phienban": k.get("phienban")} if k.get("ket") == "luu"
-                        else {"trangthai": "tu_choi"})
+            t["dxk"] = ({"trangthai": "da_luu", "phienban": k.get("phienban")} if k.get("ket") == "luu"   # KT-C4C-01: từ chối
+                        else {"trangthai": "tu_choi", **({"phienban": k["phienban"]} if k.get("phienban") is not None else {})})
             continue
         try:
             from maychu.hethong.mohinh import kynang
