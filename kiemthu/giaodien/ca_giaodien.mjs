@@ -162,7 +162,10 @@ const M04_DO = `const hop = e => { const r = e.getBoundingClientRect(); return {
   const cao = e => Math.min(999, ...[...e.querySelectorAll('[role^="menuitem"], .btn')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)));`;
 const DO_M04 = buoc => `(async () => { ${M04_MO} ${M04_DO}
   if (!m || m.hidden) return {loi_man: 'menu ⋯ không mở'};
-  if (${JSON.stringify(buoc)} === 'menu') return {buoc: 'menu', ...hop(m), de: de(m), so_muc: m.querySelectorAll('[role^="menuitem"]').length, cao_muc: cao(m), tam: !!m.querySelector('.tam-truot, .tt-day')};
+  if (${JSON.stringify(buoc)} === 'menu') { const mo = [...document.querySelectorAll('#ds-ht .ht-hang.mo')];   // CDO T50506 (3): hàng mở menu tô nền, ⋯ viền; (6) chữ mục 01 dòng
+    return {buoc: 'menu', ...hop(m), de: de(m), so_muc: m.querySelectorAll('[role^="menuitem"]').length, cao_muc: cao(m), tam: !!m.querySelector('.tam-truot, .tt-day'),
+      so_mo: mo.length, nen_mo: mo[0] ? getComputedStyle(mo[0]).backgroundColor : '', vien_ba: mo[0] && mo[0].querySelector('.ht-ba') ? getComputedStyle(mo[0].querySelector('.ht-ba')).borderTopWidth : '',
+      hai_dong: [...m.querySelectorAll('.tha-muc > span')].filter(s => s.getClientRects().length > 1).map(s => s.textContent)}; }
   if (${JSON.stringify(buoc)} === 'con') { const t = m.querySelector('[data-p14="thuMuc"]'); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true})); await ngu(300);
     return {buoc: 'con', con: m.dataset.con === '1', ...hop(m), de: de(m), cao_muc: cao(m)}; }
   if (${JSON.stringify(buoc)} === 'xoa') { m.querySelector('[data-p14="xoa"]').click(); await ngu(400); const h = document.querySelector('#h-p14xoa .hop');
@@ -181,7 +184,7 @@ const DO_M04 = buoc => `(async () => { ${M04_MO} ${M04_DO}
   const an = m.hidden, ve = document.activeElement === nut; nut.click(); await ngu(300); m.querySelector('[data-p14="xoa"]').click(); await ngu(400);
   const h = document.getElementById('h-p14xoa'); [...h.querySelectorAll('[data-dong]')].pop().click(); await ngu(300);
   const o = document.getElementById('tc-o'), ro = o && o.offsetParent ? hop(o).ngoai : 0;
-  return {buoc: 'dong', an, ve, an_hop: h.hidden, con_hien: [...document.querySelectorAll('#tha-ht [role^="menuitem"], #h-p14xoa .hop')].filter(e => e.offsetParent).length, o_ngoai: ro}; })()`;
+  return {buoc: 'dong', an, ve, an_hop: h.hidden, so_mo: document.querySelectorAll('#ds-ht .ht-hang.mo').length, con_hien: [...document.querySelectorAll('#tha-ht [role^="menuitem"], #h-p14xoa .hop')].filter(e => e.offsetParent).length, o_ngoai: ro}; })()`;
 // M16 (0.11.0 P14 T5-05, PD47): 500 cuộc thật (maythu_ci.gieo_m16) – cuộn cột tới cuối 04 lần: mỗi lần tự tải thêm 20 (lề 120 px),
 // trang không trôi (máy tính); tải lại như sau 01 lượt trả lời (napDsHt) → chỗ cuộn cột giữ nguyên.
 const DO_M16 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));

@@ -341,15 +341,22 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
    mục Xóa chữ màu cảnh báo (không nền đỏ); chưa đọc chữ đậm; đổi tên tại hàng; 0 vạch màu mép trái (QĐ575) */
 .ht-hang{display:flex;align-items:center;gap:2px;border-radius:8px}
 .ht-hang .ht{flex:1;min-width:0}
-.ht-hang.on{background:var(--xam)}
+.ht-hang.on,.ht-hang.mo{background:var(--xam)}
 .ht.chua span{font-weight:600;color:var(--chu)}
+.ht-cham{width:8px;height:8px;border-radius:50%;background:var(--xanh-chu);flex:none;margin-left:auto}   /* TC_chuadoc: chấm chưa đọc cuối hàng */
 .ht-ba{flex:none;width:28px;height:28px;border-radius:6px}
-.ht-hang.on .ht-ba{border:1px solid var(--ke);background:var(--khoi)}
+.ht-hang.on .ht-ba,.ht-hang.mo .ht-ba{border:1px solid var(--ke);background:var(--khoi)}
+/* TẠM HC-01 (HC-01-DO-2): mục Đã lưu trữ / Đã xóa – ngày đứng chỗ ⋯; ⋯ chỉ hiện khi chọn / mở menu / rê / có tiêu điểm */
+.ht-hang.xem .ht-ba{display:none}
+.ht-hang.xem:hover .ht-ba,.ht-hang.xem.on .ht-ba,.ht-hang.xem.mo .ht-ba,.ht-hang.xem:focus-within .ht-ba{display:flex}
+.ht-hang.xem:hover .ht .ht-so,.ht-hang.xem.on .ht .ht-so,.ht-hang.xem.mo .ht .ht-so,.ht-hang.xem:focus-within .ht .ht-so{display:none}
+.nhom-ghim{display:flex;align-items:center;gap:6px}   /* TC_thumuc: icon ghim cách chữ "ĐÃ GHIM" 06 px */
+.mb #p08 .ht{min-height:44px}   /* Quychuan 443: nút hàng hội thoại, hàng chân ≥ 44 trên điện thoại */
 .ht-hang.sua{padding:4px 6px;gap:8px}
 .ht-ten{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--xanh-chu);border-radius:6px;font:inherit;font-size:13px;background:var(--khoi);color:var(--chu)}
-.ht-menu{width:240px;padding:6px}
+.ht-menu{width:210px;padding:6px}   /* TC_menu_1440: ~210, mép phải canh nút ⋯ (p14ViTri) – lùi trong cột */
 .ht-menu-ds{display:flex;flex-direction:column}
-.ht-menu .tha-muc{font-size:13px;padding:8px 10px}
+.ht-menu .tha-muc{font-size:13px;padding:8px 10px;white-space:nowrap}   /* rộng 210: "Chuyển vào thư mục" giữ 01 dòng như TC_menu */
 .ht-menu .ht-xoa{color:var(--canh)}
 .ht-vach{height:1px;background:var(--ke);margin:4px 6px}
 .ht-con{margin-left:auto;display:flex;font-style:normal}

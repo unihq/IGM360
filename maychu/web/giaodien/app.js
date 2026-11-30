@@ -115,7 +115,7 @@ function datTha(e, nut) {   // bảng nổi: canh mép phải nút góc phải k
   if (nut && nut.closest('nav.menu')) { e.style['left'] = Math.round(n.right + 6) + 'px'; e.style['top'] = Math.round(Math.max(8, Math.min(n['top'] - 60, innerHeight - e.offsetHeight - 8))) + 'px'; }
   else { e.style['left'] = Math.round(Math.max(8, n.right - e.offsetWidth)) + 'px'; e.style['top'] = Math.round(n.bottom + 6) + 'px'; }
 }
-function dongTha() { $$('.tha').forEach(e => e.hidden = true); }
+function dongTha() { $$('.tha').forEach(e => e.hidden = true); $$('.ht-hang.mo').forEach(e => e.classList.remove('mo')); }   // P14: bỏ tô hàng đang mở menu ⋯
 function dongHop() { $$('.lop').forEach(e => e.hidden = true); }
 function mo(id) { dongTha(); $('#' + id).hidden = false; }
 // <NHOM> Y52 (QĐ321–QĐ331, QĐ332; bản vẽ Z27 · U40): thu gọn 05 nhóm thanh trái, chỉ khổ máy tính (QĐ329).
@@ -2034,6 +2034,7 @@ const CHU_P14B = {
   boGhim: "Bỏ ghim",   // QĐ208 #11
   lenTren: "Lên trên", xuongDuoi: "Xuống dưới",   // QĐ208 #13, #14 (sắp thứ tự ghim)
   daDoc: "Đánh dấu đã đọc",   // QĐ208 #34
+  chamChua: "Trả lời chưa đọc",   // QĐ208 #33 – nhãn rê chấm xanh trên dòng chưa đọc (bản vẽ TC_chuadoc)
   them: "Thêm thao tác",   // QĐ208 #37 – nhãn nút ⋯
   tenDai: "Tên quá dài",   // QĐ208 #18
   huy: "Hủy",   // QĐ208 #19 (dấu kiểu mới QĐ297)
@@ -2081,6 +2082,7 @@ function p14MoMenu(nut, ma, diem) {
   const e = $('#tha-ht') || (() => { $('#khung').insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-ht" hidden></div>'); return $('#tha-ht'); })();
   const dang = !e.hidden && P14.menu === ma; dongTha(); if (dang && !diem) return;
   e.innerHTML = p14HtmlMenu(x); e.hidden = false; P14.menu = ma; P14.nut = nut; delete e.dataset.con;
+  const hang = document.querySelector('#ds-ht [data-ht-hang="' + CSS.escape(ma) + '"]'); if (hang) hang.classList.add('mo');   // TC_menu: hàng đang mở menu tô nền, ⋯ viền
   const r = diem ? {left: diem.x, right: diem.x, top: diem.y, bottom: diem.y} : nut.getBoundingClientRect(), v = p14ViTri(r, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
   e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v.left + 'px'; e.style['top'] = v.top + 'px';
   const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
@@ -2236,7 +2238,7 @@ function p14HtmlXem(bay) {
     + '</button><b>' + esc(luu ? C[0] : C[1] + ' · ' + C[2]) + '</b><span class="ht-so">' + p14Hai(ds.length) + '</span></div>';
   if (!luu) h += '<div class="ht-xem-ghi">' + icoMau(ICON.info, 'var(--phu)', 14) + '<span>' + esc(P.tuXoa) + '</span></div>';
   if (!ds.length) return h + '<div class="t12 phu ht-rong">' + esc(luu ? P.rongLuu : P.rongXoa) + '</div>';
-  return h + ds.map(x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') + '" data-ht-hang="' + esc(x.id) + '"><button type="button" class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">'
+  return h + ds.map(x => '<div class="ht-hang xem' + (x.id === D.htId ? ' on' : '') + '" data-ht-hang="' + esc(x.id) + '"><button type="button" class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">'   // HC-01-DO-2: ngày đứng chỗ ⋯
     + icoMau(ICON[luu ? 'archive' : 'trash-2'], 'var(--phu)', 16) + '<span>' + esc(x.tieude) + '</span><span class="ht-so">'
     + esc(luu ? ngay(x.luutru_luc || '').slice(0, 5) : P.conNgay.replace('{nn}', p14Hai(p14ConNgay(x.xoa_luc, bay)))) + '</span></button>'
     + '<button type="button" class="nut-ico ht-ba" data-ht-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">'
@@ -2273,8 +2275,10 @@ const p14HtmlTim = kq => !(kq.ketqua || []).length ? '<div class="t12 phu ht-ron
 function p14MbDs(bat) { P14.mbDs = !!bat; const p = $('#p08'); if (p) p.classList.toggle('ds-mb', P14.mbDs);
   const td = $('#tc-tieude'); if (!$('#tc-vds') && td) td.insertAdjacentHTML('beforebegin', '<button type="button" class="nut-ico tc-vds" id="tc-vds" data-p14-vds aria-label="'
     + esc(CHU_TC['20'][5]) + '" title="' + esc(CHU_TC['20'][5]) + '">' + icoMau(ICON['message-square'], 'var(--chu)', 20) + '</button>'); }
-const p14HtmlDong = x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') + '" data-ht-hang="' + esc(x.id) + '"><button type="button" class="ht' + (x.id === D.htId ? ' on' : '')
-  + (x.chua_doc ? ' chua' : '') + '" data-ht="' + esc(x.id) + '">' + (x.ghim_luc ? icoMau(ICON.pin, 'var(--phu)', 16) : ICON['message-square']) + '<span>' + esc(x.tieude) + '</span></button>'
+const p14HtmlDong = x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') + (P14.menu === x.id && $('#tha-ht') && !$('#tha-ht').hidden ? ' mo' : '')
+  + '" data-ht-hang="' + esc(x.id) + '"><button type="button" class="ht' + (x.id === D.htId ? ' on' : '')
+  + (x.chua_doc ? ' chua' : '') + '" data-ht="' + esc(x.id) + '">' + (x.ghim_luc ? icoMau(ICON.pin, 'var(--phu)', 16) : ICON['message-square']) + '<span>' + esc(x.tieude) + '</span>'
+  + (x.chua_doc ? '<i class="ht-cham" role="img" aria-label="' + esc(CHU_P14B.chamChua) + '" title="' + esc(CHU_P14B.chamChua) + '"></i>' : '') + '</button>'   // TC_chuadoc: chấm xanh 08 px cuối hàng
   + '<button type="button" class="nut-ico ht-ba" data-ht-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">'
   + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button></div>';
 // </P14>
@@ -2287,7 +2291,7 @@ function veDsHt() {
   let nhom = '', h = typeof p14HtmlNhom === 'function' ? p14HtmlNhom() : '';   // P14 2b: nhóm THƯ MỤC đầu cột
   if (typeof p14VeLoc === 'function') p14VeLoc();
   D.ht.forEach(x => { const n = x.ghim_luc ? CHU_TC['1'][0] : nhomNgay(x.cap_nhat_luc);   // P14: nhóm ĐÃ GHIM đầu (máy chủ xếp); 2d: tìm ở máy chủ (A03) thay lọc tiêu đề ở trình duyệt (PD49)
-    if (n !== nhom) { h += '<div class="nhom-ht">' + (x.ghim_luc ? icoMau(ICON.pin, 'var(--phu)', 12) : '') + n + '</div>'; nhom = n; }
+    if (n !== nhom) { h += '<div class="nhom-ht' + (x.ghim_luc ? ' nhom-ghim' : '') + '">' + (x.ghim_luc ? icoMau(ICON.pin, 'var(--phu)', 12) : '') + n + '</div>'; nhom = n; }
     h += typeof p14HtmlDong === 'function' ? p14HtmlDong(x) : '<button class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">' + ICON['message-square'] + '<span>' + esc(x.tieude) + '</span></button>'; });
   $('#ds-ht').innerHTML = (h || '<div class="t12 phu">Chưa có cuộc trò chuyện nào.</div>') + (typeof p14HtmlCanh === 'function' ? p14HtmlCanh() : '');   // P14 T5-05: dòng canh / nút Tải thêm
   if (typeof p14Canh === 'function') p14Canh();   // vẽ lại cột (mở cuộc, tìm) → gắn lại dòng canh mới

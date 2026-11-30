@@ -355,9 +355,16 @@ def cham(bai, d):
                 kq.append("390: menu ⋯ dùng tấm trượt (QĐ448: hộp nổi)")
             if g["buoc"] == "con" and not g.get("con"):
                 kq.append("phím → không mở menu con Chuyển vào thư mục")
+            if g["buoc"] == "menu":   # CDO T50506-SOAT-KQ (3), (6): TC_menu – hàng mở menu nền xám, ⋯ viền; chữ mục 01 dòng
+                if g.get("so_mo") != 1 or g.get("nen_mo") in ("", "rgba(0, 0, 0, 0)", "transparent") or g.get("vien_ba") in ("", "0px"):
+                    kq.append(f"hàng mở menu: {g.get('so_mo')} hàng tô, nền {g.get('nen_mo')!r}, viền ⋯ {g.get('vien_ba')!r} (cần 01 hàng nền xám, ⋯ viền)")
+                if g.get("hai_dong"):
+                    kq.append(f"mục menu xuống dòng: {g['hai_dong'][:3]}")
         elif g.get("buoc") == "dong":
             if not g.get("an") or not g.get("ve"):
                 kq.append(f"Esc: menu ẩn {g.get('an')}, con trỏ về nút ⋯ {g.get('ve')}")
+            if g.get("so_mo"):
+                kq.append(f"đóng menu: còn {g['so_mo']} hàng tô nền mở menu")
             if not g.get("an_hop") or g.get("con_hien"):
                 kq.append(f"đóng: hộp xóa ẩn {g.get('an_hop')}, còn {g.get('con_hien')} phần tử hộp hiện")
             if (g.get("o_ngoai") or 0) > 0:

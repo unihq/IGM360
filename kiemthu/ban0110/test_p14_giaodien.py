@@ -306,3 +306,52 @@ class KiemT505Css(unittest.TestCase):
         for m in ("justify-content:center", "font-size:12px", "color:var(--phu)", "min-height:32px"):
             self.assertIn(m, luat)
         self.assertIn(".mb .ht-them{min-height:44px}", html)
+
+
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemSoatCheoT50506(unittest.TestCase):   # CDO T50506-SOAT-KQ (5.474) + CPO T50506-CHOT; bản vẽ QĐ448 TC_chuadoc / TC_menu / TC_thumuc, TẠM HC-01
+    def luat(self, html, dau):
+        i = html.index(dau)
+        return html[i:html.index("}", i)]
+
+    def test_cham_chua_doc(self):   # PHẢI (2): chấm xanh 08 px cuối hàng, nhãn rê "Trả lời chưa đọc" (QĐ208 #33)
+        kq = chay_506("""
+          console.log(JSON.stringify({c: p14HtmlDong({id: 'a', tieude: 'Đơn hoàn', chua_doc: true}),
+                                      k: p14HtmlDong({id: 'b', tieude: 'Tỷ giá', chua_doc: false})}));""")
+        self.assertIn('class="ht-cham"', kq["c"])
+        self.assertIn('title="Trả lời chưa đọc"', kq["c"])
+        self.assertLess(kq["c"].index("Đơn hoàn"), kq["c"].index("ht-cham"))             # cuối hàng, sau tên
+        self.assertNotIn("ht-cham", kq["k"])
+        l = self.luat(doc("index.html"), ".ht-cham{")
+        for m in ("width:8px", "height:8px", "border-radius:50%", "background:var(--xanh-chu)", "flex:none"):
+            self.assertIn(m, l)
+
+    def test_hang_mo_menu(self):   # PHẢI (3): hàng đang mở menu ⋯ nền xám, ⋯ trắng viền (TC_menu_1440)
+        html, js = doc("index.html"), doc("app.js")
+        self.assertIn(".ht-hang.on,.ht-hang.mo{background:var(--xam)}", html)
+        self.assertIn(".ht-hang.on .ht-ba,.ht-hang.mo .ht-ba{border:1px solid var(--ke);background:var(--khoi)}", html)
+        dong = js[js.index("function dongTha()"):js.index("\n", js.index("function dongTha()"))]
+        self.assertIn(".ht-hang.mo", dong)                                                # đóng menu → bỏ tô
+        mo = js[js.index("function p14MoMenu("):js.index("const p14Viec")]
+        self.assertIn("classList.add('mo')", mo)
+
+    def test_390_vung_bam_44(self):   # PHẢI (4): Quychuan 443 – nút hàng hội thoại + hàng chân ≥ 44 trên điện thoại
+        self.assertIn(".mb #p08 .ht{min-height:44px}", doc("index.html"))
+
+    def test_xem_ngay_cho_ba(self):   # NÊN (5): HC-01-DO-2 – ngày đứng chỗ ⋯; ⋯ chỉ hiện khi chọn / mở menu / rê / có tiêu điểm
+        kq = chay_506("""
+          CHU_TC['4b'] = ["Đã lưu trữ", "Đã xóa", "30 ngày"];
+          P14.xem = 'luutru'; P14.dsXem = [{id: 'a', tieude: 'Đối soát', luutru_luc: '2026-11-12T09:00:00+07:00', trangthai: 'luutru'}];
+          console.log(JSON.stringify({h: p14HtmlXem(Date.parse('2026-12-01T10:00:00+07:00'))}));""")
+        self.assertIn('class="ht-hang xem"', kq["h"])
+        html = doc("index.html")
+        self.assertIn(".ht-hang.xem .ht-ba{display:none}", html)
+        self.assertIn(".ht-hang.xem:hover .ht-ba,.ht-hang.xem.on .ht-ba,.ht-hang.xem.mo .ht-ba,.ht-hang.xem:focus-within .ht-ba{display:flex}", html)
+        self.assertIn(".ht-hang.xem:hover .ht .ht-so,.ht-hang.xem.on .ht .ht-so,.ht-hang.xem.mo .ht .ht-so,.ht-hang.xem:focus-within .ht .ht-so{display:none}", html)
+
+    def test_menu_rong_210(self):   # NÊN (6): TC_menu ~210, lùi trong cột (mép phải canh nút ⋯ – p14ViTri)
+        self.assertIn(".ht-menu{width:210px;", doc("index.html"))
+
+    def test_nhan_ghim_cach_6(self):   # NÊN (7): icon ghim cách chữ "ĐÃ GHIM" 06 px
+        self.assertIn("'<div class=\"nhom-ht' + (x.ghim_luc ? ' nhom-ghim' : '') + '\">'", doc("app.js"))
+        self.assertIn(".nhom-ghim{display:flex;align-items:center;gap:6px}", doc("index.html"))

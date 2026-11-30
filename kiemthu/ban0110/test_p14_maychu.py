@@ -1,8 +1,8 @@
 """Bài kiểm 0.11.0 P14 cụm ⑤a [DL] – T5-01…T5-04 (QĐ685 + Bổ sung, QĐ687, QĐ201, QĐ438, QĐ433; PD45, PD46, PD48, PD49, PD50
 phần máy chủ; A03, A05–A09, A34; Q2-32; CDA phiếu 23 mục 16.1 (a)–(e), 16.2, CPO T504-LECH-TL A; QA BDK-C5 (a), (c), (d), (e), (h)).
 
-- T5-01 `trang_danh_sach`: 20 / lần + `con_nua`, kẹp 20–500; bỏ `daxoa`; `luutru` chỉ đếm; xếp ghim → chưa đọc → mới nhất;
-  chưa đọc so bằng SỐ GIÂY (không so chuỗi – (a)); lọc `trangthai` / `nhom` ở máy chủ ((c), (d)).
+- T5-01 `trang_danh_sach`: 20 / lần + `con_nua`, kẹp 20–500; bỏ `daxoa`; `luutru` chỉ đếm; xếp ghim → mới nhất (chưa đọc chỉ đánh dấu –
+  CPO T50506-CHOT đính chính PD45 theo bản vẽ QĐ448); chưa đọc so bằng SỐ GIÂY (không so chuỗi – (a)); lọc `trangthai` / `nhom` ở máy chủ ((c), (d)).
 - T5-02 `xem`: 30 tin cuối + `con_cu`; con trỏ = mã tin mốc, máy chủ tra (luc, rowid) – cùng thứ tự `ORDER BY luc, rowid` ((b));
   trạng thái thẻ đề xuất đúng cả khi tin kết quả ở trang mới hơn.
 - T5-03 A03 tìm: FTS5 lọc người / cuộc / `daxoa` TRƯỚC `LIMIT 41` ((c) CDA); "đơn" thấy "don"; đường khai trước `/trochuyen/{ma}`.
@@ -91,7 +91,8 @@ class KiemT501(NenP14):
         ma = {x["id"] for x in kq["hoithoai"]}
         self.assertFalse({khac, xoa, luu} & ma)                                                  # người khác, daxoa, luutru: không
         self.assertEqual((kq["so_luutru"], kq["so_daxoa"]), (1, 1))
-        # ghim đứng đầu dù cũ hơn; thứ tự ghim theo ghim_thutu; rồi chưa đọc; rồi mới nhất
+        # ghim đứng đầu dù cũ hơn; thứ tự ghim theo ghim_thutu; rồi mới nhất – chưa đọc CHỈ đánh dấu, giữ chỗ theo thời gian
+        # (CPO T50506-CHOT: đính chính PD45 theo bản vẽ QĐ448 TC_thumuc / TC_chuadoc – nhóm ngày không lặp)
         self.dat(ds[0], ghim_luc=gio(5), ghim_thutu=2)
         self.dat(ds[1], ghim_luc=gio(6), ghim_thutu=1)
         self.dat(ds[2], doc_luc=None)                                                            # chưa đọc
@@ -99,8 +100,10 @@ class KiemT501(NenP14):
         # (a): đọc lúc 10:00 +00:00 = 17:00 +07:00, cập nhật 16:00 +07:00 → ĐÃ đọc (so chuỗi sẽ sai)
         self.dat(ds[4], cap_nhat_luc="2026-11-30T16:00:00+07:00", doc_luc="2026-11-30T10:00:00+00:00")
         kq = trochuyen.trang_danh_sach(self.ng, 46, thumuc=self.dl)["hoithoai"]
-        self.assertEqual([x["id"] for x in kq[:4]], [ds[1], ds[0], ds[3], ds[2]])
-        self.assertEqual([x["chua_doc"] for x in kq[:4]], [False, False, True, True])
+        self.assertEqual([x["id"] for x in kq[:4]], [ds[1], ds[0], ds[44], ds[43]])
+        self.assertEqual([x["id"] for x in kq[2:] if x["id"] != ds[4]], [ds[i] for i in range(44, 1, -1) if i != 4])
+        self.assertEqual({x["id"]: x["chua_doc"] for x in kq if x["id"] in (ds[2], ds[3], ds[5])},
+                         {ds[2]: True, ds[3]: True, ds[5]: False})
         self.assertFalse(next(x for x in kq if x["id"] == ds[4])["chua_doc"])
         self.assertEqual(kq[0]["ghim_thutu"], 1)
         # P14 T5-06: `nen` (công tắc tự tóm của cuộc – N07 ở menu ⋯ dòng) đọc từ tuychon_ghim_json, mặc định bật

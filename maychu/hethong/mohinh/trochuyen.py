@@ -735,7 +735,8 @@ def trang_danh_sach(nguoidung_id: str, gioihan: int = TRANG_MAC_DINH, trangthai:
     """T5-01 (PD45): 01 trang danh sách cuộc của người dùng – lọc người / loại / trạng thái / thư mục TRONG câu SQL rồi mới
     `LIMIT gioihan`. `gioihan` = số muốn hiện + 01 dòng dò (Bổ sung QĐ685: `limit = số đang hiện + 1`;
     PD45: 21 → 20 cuộc + `con_nua`) → trả `gioihan - 1` cuộc, `con_nua` = có dòng dò. Mặc định 'dung' (bỏ 'luutru', 'daxoa'; 02 loại này chỉ đếm cho 02 hàng chân cột).
-    Xếp: ghim (`ghim_thutu`, rồi ghim mới) → chưa đọc (`doc_luc` trống hoặc trước lần cập nhật cuối – so số giây) → mới nhất;
+    Xếp: ghim (`ghim_thutu`, rồi ghim mới) → mới nhất; chưa đọc (`doc_luc` trống hoặc trước lần cập nhật cuối – so số giây)
+    CHỈ đánh dấu `chua_doc`, không đẩy lên (CPO T50506-CHOT: đính chính PD45 theo bản vẽ QĐ448 TC_thumuc, TC_chuadoc);
     mục Đã xóa xếp theo `xoa_luc` mới nhất. Trả {hoithoai, con_nua, so_luutru, so_daxoa}."""
     if trangthai not in TRANGTHAI_DS:
         raise ValueError("Trạng thái không hợp lệ")
@@ -745,7 +746,7 @@ def trang_danh_sach(nguoidung_id: str, gioihan: int = TRANG_MAC_DINH, trangthai:
         dk.append("h.nhom_id = ?")
         ts.append(nhom)
     xep = (f"{_GIAY.format('h.xoa_luc')} DESC" if trangthai == "daxoa" else
-           f"(h.ghim_luc IS NULL), (h.ghim_thutu IS NULL), h.ghim_thutu, {_GIAY.format('h.ghim_luc')} DESC, chua_doc DESC, "
+           f"(h.ghim_luc IS NULL), (h.ghim_thutu IS NULL), h.ghim_thutu, {_GIAY.format('h.ghim_luc')} DESC, "
            f"{_GIAY.format('h.cap_nhat_luc')} DESC")
     cn = ketnoi.mo("Bot", thumuc)
     try:
