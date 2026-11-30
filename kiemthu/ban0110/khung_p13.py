@@ -85,6 +85,7 @@ class NenP13(NenCong):
             luot._DANG.clear()
             luot._DA_XONG.clear()
         lichsu._LUONG.clear()
+        lichsu._LOI.clear()   # E-C3a-1: dấu tóm lỗi theo cuộc nằm trong bộ nhớ
         self.a18 = songuoi.tao("Người thử", "nhanvien", "hethong", self.dl)["id"]
         self.ng = maso.tao()
         cn = ketnoi.mo("Baomat", self.dl)

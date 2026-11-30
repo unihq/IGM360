@@ -88,6 +88,12 @@ CAU_TOIDA = 300   # câu chứa chi tiết dài hơn → chỉ ghi chi tiết (k
 _KHOA_CHUNG = threading.Lock()
 _KHOA_CUOC: dict[str, threading.Lock] = {}
 _LUONG: dict[str, threading.Thread] = {}   # việc tóm nền đang / vừa chạy theo cuộc (bài kiểm chờ được)
+# E-C3a-1 (CDA SOAT-C3a, phiếu 23 mục 11): dấu tóm lỗi theo cuộc, trong bộ nhớ (0 cột) {moc, dai, lan}: cùng mốc chỉ thử
+# lại khi phần chưa nén dài thêm ≥ N so với lần lỗi trước, tối đa LOI_TOIDA lần lỗi / mốc; tóm đồng bộ không chạy lại khi
+# lần trước cùng mốc lỗi. Hết hạn mức (hoãn), mốc đổi giữa chừng không tính là lỗi; tóm được → bỏ dấu.
+_LOI: dict[str, dict] = {}
+LOI_TOIDA = 2
+KQ_LOI = ("thieu", "sai_khuon", "qua_dai", "rong", "loi")
 
 
 def so_cham(x: int) -> str:
@@ -200,32 +206,37 @@ def dung_lichsu(goi: dict, loai_nguon: str | None, mohinh: dict | None, co_congc
           "nen": False, "bo_den_luot": 0, "loai": loai_nguon}
     if not tin:
         return {**kq, "chu": hoi}
+    # N-C3a-2 (CDA SOAT-C3a): trần tính cả câu gửi – lịch sử + câu hỏi + câu N18 + nhãn khối ≤ trần
     if NEN_BAT and goi.get("nen") and co_congcu:
         moc = _vi_tri_moc(goi)
         if len(khoi(phan_chua_nen(goi))) <= 2 * n:
             if not moc:
-                ls = khoi(tin)
-                if len(ls) <= tran:
-                    return {**kq, "nen": True, "chu": _cau(ls, hoi)}
+                chu = _cau(khoi(tin), hoi)
+                if len(chu) <= tran:
+                    return {**kq, "nen": True, "chu": chu}
             else:
                 sau = tin[moc:]
                 k = CHU["N14"].format(n=tin[moc - 1]["luot"]) + "\n" + goi["tomtat"].strip()
                 if sau:
                     k += "\n\n" + CHU["N15"].format(m=sau[0]["luot"], cuoi=sau[-1]["luot"]) + "\n" + khoi(sau)
-                if len(k) <= tran:
-                    return {**kq, "nen": True, "chu": f"{k}\n\n{_nhan()[1]}\n{hoi}"}
+                chu = f"{k}\n\n{_nhan()[1]}\n{hoi}"
+                if len(chu) <= tran:
+                    return {**kq, "nen": True, "chu": chu}
     # Trần an toàn (T3-03): từ lượt mới nhất ngược lên tới trần, bỏ TRỌN lượt cũ – không cắt giữa tin, không cắt câm
+    chu = _cau(khoi(tin), hoi)
+    if len(chu) <= tran:
+        return {**kq, "chu": chu}
+    # chỗ cho lịch sử = trần − câu N18 (số lượt lớn nhất có thể) − nhãn khối − câu hỏi
+    con = tran - len(CHU["N18"].format(n=tin[-1]["luot"])) - len(_cau("x", hoi)) + 1 - 2
     giu, tong, i = [], 0, len(tin)
     while i > 0:
         j = i - 1
         while j > 0 and tin[j - 1]["luot"] == tin[i - 1]["luot"]:
             j -= 1
         them = len(khoi(tin[j:i])) + (2 if giu else 0)
-        if tong + them > tran:
+        if tong + them > con:
             break
         giu, tong, i = tin[j:i] + giu, tong + them, j
-    if i == 0:
-        return {**kq, "chu": _cau(khoi(tin), hoi)}
     bo = tin[i - 1]["luot"]
     dau = CHU["N18"].format(n=bo)
     chu = dau + ("\n\n" + _cau(khoi(giu), hoi) if giu else f"\n\n{_nhan()[1]}\n{hoi}")
@@ -343,11 +354,31 @@ def _khoa(hoithoai_id: str) -> threading.Lock:
         return _KHOA_CUOC.setdefault(hoithoai_id, threading.Lock())
 
 
+def _chan_loi(hoithoai_id: str, moc_goc, dai: int, n: int, dong_bo: bool) -> bool:
+    """E-C3a-1: True = lần trước ở cùng mốc đã lỗi và chưa đủ điều kiện thử lại."""
+    with _KHOA_CHUNG:
+        v = _LOI.get(hoithoai_id)
+    if not v or v["moc"] != moc_goc:
+        return False
+    return dong_bo or v["lan"] >= LOI_TOIDA or dai < v["dai"] + n
+
+
+def _ghi_loi(hoithoai_id: str, moc_goc, dai: int, kq: str) -> str:
+    with _KHOA_CHUNG:
+        if kq == "da_tom":
+            _LOI.pop(hoithoai_id, None)
+        elif kq in KQ_LOI:
+            v = _LOI.get(hoithoai_id)
+            lan = v["lan"] + 1 if v and v["moc"] == moc_goc else 1
+            _LOI[hoithoai_id] = {"moc": moc_goc, "dai": dai, "lan": lan}
+    return kq
+
+
 def tom(hoithoai_id: str, n: int, thumuc=None, nguong: int | None = None, cho: bool = True,
-        bo_tin_id: str | None = None) -> str:
-    """Tóm phần chưa nén (ngoài 06 lượt) khi dài hơn `nguong` (mặc định N). `cho`: đồng bộ chờ việc đang chạy; nền không
-    chờ (01 việc / cuộc). Trả 'da_tom' | 'chua_can' | 'dang_tom' | 'hoan' | 'loi' | 'rong' | 'qua_dai' | 'sai_khuon' | 'thieu' |
-    'doi_moc' | 'khong_co'."""
+        bo_tin_id: str | None = None, dong_bo: bool = False) -> str:
+    """Tóm phần chưa nén (ngoài 06 lượt) khi dài hơn `nguong` (mặc định N). `cho`: chờ việc đang chạy; nền không chờ
+    (01 việc / cuộc). `dong_bo`: lượt tóm trước lượt (`truoc_luot`) – không chạy lại khi lần trước cùng mốc lỗi. Trả 'da_tom' | 'chua_can' | 'dang_tom' | 'hoan' | 'loi' | 'rong' | 'qua_dai' | 'sai_khuon' | 'thieu' |
+    'doi_moc' | 'khong_co' | 'cho_dai_them' (E-C3a-1: lỗi ở cùng mốc, chưa đủ điều kiện thử lại – 0 lượt AI)."""
     k = _khoa(hoithoai_id)
     if not k.acquire(blocking=cho):
         return "dang_tom"
@@ -357,37 +388,45 @@ def tom(hoithoai_id: str, n: int, thumuc=None, nguong: int | None = None, cho: b
             return "khong_co"
         moc = _vi_tri_moc(g)
         doan = phan_chua_nen(g)
-        if not doan or len(khoi(doan)) <= (n if nguong is None else nguong):
+        dai = len(khoi(doan))
+        if not doan or dai <= (n if nguong is None else nguong):
             return "chua_can"
-        tt, ban = _hoi_ai(cau_tom(g["tomtat"] if moc else None, g["tin"][moc - 1]["luot"] if moc else 0, doan), thumuc)
-        if tt != "xong":
-            return tt
-        if len(ban) > TOM_TOIDA:   # gộp lại 01 lần, không cắt câm
-            tt, ban = _hoi_ai(cau_gop(ban), thumuc)
-            if tt != "xong":
-                return tt
-            if len(ban) > TOM_TOIDA:
-                return "qua_dai"
-        if not dung_khuon(ban):   # rỗng / sai khuôn 06 mục → không dùng (chốt chặn (4))
-            return "sai_khuon"
-        ban = kiem_ban_tom(ban, doan)
-        if ban is None:
-            return "thieu"
-        cn = ketnoi.mo("Bot", thumuc)
-        try:
-            cn.execute("BEGIN IMMEDIATE")
-            r = cn.execute("UPDATE hoithoai SET tomtat = ?, tomtat_den_tin_id = ? WHERE id = ? AND tomtat_den_tin_id IS ?",
-                           (ban, doan[-1]["id"], hoithoai_id, g["den_tin_id"]))
-            cn.execute("COMMIT")
-        except BaseException:
-            if cn.in_transaction:
-                cn.execute("ROLLBACK")
-            raise
-        finally:
-            cn.close()
-        return "da_tom" if r.rowcount == 1 else "doi_moc"
+        if _chan_loi(hoithoai_id, g["den_tin_id"], dai, n, dong_bo):
+            return "cho_dai_them"
+        return _ghi_loi(hoithoai_id, g["den_tin_id"], dai, _tom_ghi(hoithoai_id, g, moc, doan, thumuc))
     finally:
         k.release()
+
+
+def _tom_ghi(hoithoai_id: str, g: dict, moc: int, doan: list, thumuc=None) -> str:
+    """Phần gọi AI + kiểm + ghi H07 của `tom` (đang giữ khóa cuộc)."""
+    tt, ban = _hoi_ai(cau_tom(g["tomtat"] if moc else None, g["tin"][moc - 1]["luot"] if moc else 0, doan), thumuc)
+    if tt != "xong":
+        return tt
+    if len(ban) > TOM_TOIDA:   # gộp lại 01 lần, không cắt câm
+        tt, ban = _hoi_ai(cau_gop(ban), thumuc)
+        if tt != "xong":
+            return tt
+        if len(ban) > TOM_TOIDA:
+            return "qua_dai"
+    if not dung_khuon(ban):   # rỗng / sai khuôn 06 mục → không dùng (chốt chặn (4))
+        return "sai_khuon"
+    ban = kiem_ban_tom(ban, doan)
+    if ban is None:
+        return "thieu"
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        r = cn.execute("UPDATE hoithoai SET tomtat = ?, tomtat_den_tin_id = ? WHERE id = ? AND tomtat_den_tin_id IS ?",
+                       (ban, doan[-1]["id"], hoithoai_id, g["den_tin_id"]))
+        cn.execute("COMMIT")
+    except BaseException:
+        if cn.in_transaction:
+            cn.execute("ROLLBACK")
+        raise
+    finally:
+        cn.close()
+    return "da_tom" if r.rowcount == 1 else "doi_moc"
 
 
 def _tom_nen(hoithoai_id: str, n: int, thumuc=None) -> None:
@@ -414,14 +453,16 @@ def sau_luot(hoithoai_id: str, ls: dict | None, thumuc=None) -> threading.Thread
 
 def truoc_luot(goi: dict, hoithoai_id: str, du_kien: dict | None, thumuc=None, bo_tin_id: str | None = None) -> dict:
     """Trước lượt: phần chưa nén > 2N theo nguồn dự kiến (`congai.lichsu_du_kien`) → tóm đồng bộ rồi đọc lại gói.
-    Tóm lỗi / hết hạn mức → giữ gói cũ (`dung_lichsu` về trần an toàn)."""
+    N-C3a-1 (CDA SOAT-C3a): kết quả `da_tom` / `chua_can` (việc khác vừa tóm xong trong lúc chờ khóa) / `doi_moc` đều đọc
+    lại gói. Tóm lỗi / hết hạn mức / lần trước cùng mốc lỗi (E-C3a-1) → giữ gói cũ (`dung_lichsu` về trần an toàn)."""
     if not NEN_BAT or not goi.get("nen") or not du_kien or not du_kien.get("co_congcu"):
         return goi
     n = ngan_sach(du_kien.get("cua_so") or CUA_SO_THIEU, goi.get("n_ts"))
     if len(khoi(phan_chua_nen(goi))) <= 2 * n:
         return goi
     try:
-        if tom(hoithoai_id, n, thumuc, nguong=2 * n, cho=True, bo_tin_id=bo_tin_id) != "da_tom":
+        if tom(hoithoai_id, n, thumuc, nguong=2 * n, cho=True, bo_tin_id=bo_tin_id, dong_bo=True) not in (
+                "da_tom", "chua_can", "doi_moc"):
             return goi
         moi = _doc(hoithoai_id, thumuc, bo_tin_id)
     except Exception:  # noqa: BLE001

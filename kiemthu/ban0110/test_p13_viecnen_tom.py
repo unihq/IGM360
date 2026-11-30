@@ -189,6 +189,7 @@ class KiemGopLai(NenTom):
             self.assertEqual(lichsu.tom(ht, 50_000, self.dl), "sai_khuon")
             self.tom_tra = ["   "]
             self.cau_tom.clear()
+            lichsu._LOI.clear()   # E-C3a-1 (CDA SOAT-C3a): bỏ dấu lỗi lần 01 để xét riêng ca "rong"
             self.assertEqual(lichsu.tom(ht, 50_000, self.dl), "rong")
             self.assertEqual(self.h07(ht), (None, None))
 
