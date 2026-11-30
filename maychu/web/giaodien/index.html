@@ -337,6 +337,24 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .ht-canh{height:1px;flex:none}
 .ht-them{display:flex;align-items:center;justify-content:center;width:100%;min-height:32px;font-size:12px;color:var(--phu);background:none;border:0;border-radius:8px;cursor:pointer}
 .mb .ht-them{min-height:44px}
+/* 0.11.0 P14 T5-06 (QĐ448 bản vẽ TC_menu / TC_xoa / TC_doiten): dòng hội thoại + nút ⋯; menu ⋯ hộp nổi (cả 390 – 0 tấm trượt);
+   mục Xóa chữ màu cảnh báo (không nền đỏ); chưa đọc chữ đậm; đổi tên tại hàng; 0 vạch màu mép trái (QĐ575) */
+.ht-hang{display:flex;align-items:center;gap:2px;border-radius:8px}
+.ht-hang .ht{flex:1;min-width:0}
+.ht-hang.on{background:var(--xam)}
+.ht.chua span{font-weight:600;color:var(--chu)}
+.ht-ba{flex:none;width:28px;height:28px;border-radius:6px}
+.ht-hang.on .ht-ba{border:1px solid var(--ke);background:var(--khoi)}
+.ht-hang.sua{padding:4px 6px;gap:8px}
+.ht-ten{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--xanh-chu);border-radius:6px;font:inherit;font-size:13px;background:var(--khoi);color:var(--chu)}
+.ht-menu{width:240px;padding:6px}
+.ht-menu-ds{display:flex;flex-direction:column}
+.ht-menu .tha-muc{font-size:13px;padding:8px 10px}
+.ht-menu .ht-xoa{color:var(--canh)}
+.ht-vach{height:1px;background:var(--ke);margin:4px 6px}
+.mb .ht-ba{width:44px;height:44px}
+.mb #tha-ht{left:auto;right:auto;width:240px}
+.mb .ht-menu .tha-muc{min-height:44px}
 .ht{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:13px;text-align:left;width:100%}
 .ht:hover{background:var(--xam)}.ht.on{background:var(--xam);font-weight:600;color:var(--xanh-chu)}.ht.on svg{stroke:var(--xanh-chu)}
 .ht span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

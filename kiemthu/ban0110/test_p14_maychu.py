@@ -103,6 +103,11 @@ class KiemT501(NenP14):
         self.assertEqual([x["chua_doc"] for x in kq[:4]], [False, False, True, True])
         self.assertFalse(next(x for x in kq if x["id"] == ds[4])["chua_doc"])
         self.assertEqual(kq[0]["ghim_thutu"], 1)
+        # P14 T5-06: `nen` (công tắc tự tóm của cuộc – N07 ở menu ⋯ dòng) đọc từ tuychon_ghim_json, mặc định bật
+        self.dat(ds[5], tuychon_ghim_json='{"nen": false}')
+        self.dat(ds[6], tuychon_ghim_json='hong')
+        nen = {x["id"]: x["nen"] for x in trochuyen.trang_danh_sach(self.ng, 46, thumuc=self.dl)["hoithoai"]}
+        self.assertEqual((nen[ds[5]], nen[ds[6]], nen[ds[7]]), (False, True, True))
         # (d) lọc trạng thái ở máy chủ; (c) lọc thư mục
         self.assertEqual([x["id"] for x in trochuyen.trang_danh_sach(self.ng, 20, "luutru", thumuc=self.dl)["hoithoai"]], [luu])
         d = trochuyen.trang_danh_sach(self.ng, 20, "daxoa", thumuc=self.dl)["hoithoai"]

@@ -24,6 +24,7 @@ def khoi_p14(js: str) -> str:
 GIA = r"""
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ICON = {};
+const icoMau = (s, m) => '<svg data-ic></svg>', svgLucide = (t) => '<svg class="lucide-' + t + '"></svg>';
 let GOI = [], TRA = [], BAO = [];
 const api = async (u) => { GOI.push(u); const t = TRA.shift(); if (t instanceof Error) throw t; return t; };
 const bao = (t, k) => BAO.push([t, k]), cau = s => s;
@@ -125,6 +126,90 @@ class KiemT505(unittest.TestCase):
           const p = p14TinCu(); D.htId = 'h2'; await p;
           console.log(JSON.stringify({so: D.tin.length}));""")
         self.assertEqual(kq["so"], 30)                                                    # kết quả của cuộc cũ bị bỏ
+
+
+GIA_506 = r"""
+const CHU_TC = {'3': ["Ghim lên đầu", "Chuyển vào thư mục ▸", "Đổi tên", "Chia sẻ link", "Xuất ra tệp .md", "Đánh dấu chưa đọc", "Lưu trữ", "Xóa"],
+  '4': ["Xóa cuộc trò chuyện?", "\"{tên}\" chuyển vào mục Đã xóa, lấy lại được trong 30 ngày. Muốn giữ mà cho gọn thì chọn Lưu trữ."]};
+const CHU_P13 = {N07: 'Tự tóm hội thoại dài', N08: ['Đang bật: tóm khi cuộc dài', 'Đang tắt: AI đọc toàn bộ']};
+['pin', 'pencil', 'file-down', 'archive', 'trash-2', 'arrow-up', 'list-collapse'].forEach(k => ICON[k] = '<svg class="lucide-' + k + '"></svg>');
+const boKhoiAn = s => String(s).replace(/<!--IGM360_[A-Z]+[\s\S]*?(?:-->|$)/g, '');
+const gio = iso => iso.slice(11, 16), ngay = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+let HEN = [];
+const setTimeout = (f, ms) => { HEN.push({f, ms}); return HEN.length; }, clearTimeout = k => { if (HEN[k - 1]) HEN[k - 1].huy = true; };
+const chayHen = ms => HEN.filter(h => !h.huy && h.ms <= ms).forEach(h => { h.huy = true; h.f(); });
+"""
+
+
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemT506(unittest.TestCase):
+    def test_pd50_muc_menu(self):   # PD50 + QĐ455 / QĐ208; "Chia sẻ link" ẩn tới P15; N07 chỉ khi cờ BẬT
+        kq = chay_506("""
+          const ten = ds => ds.map(m => m ? m[2] : '|');
+          D.nenBat = false; const a = ten(p14Muc({id: 'a', chua_doc: false}));
+          const b = ten(p14Muc({id: 'b', ghim_luc: 'x', chua_doc: true}));
+          D.nenBat = true; const h = p14HtmlMenu({id: 'c', nen: false});
+          console.log(JSON.stringify({a, b, h}));""")
+        self.assertEqual(kq["a"], ["Ghim lên đầu", "Chuyển vào thư mục ▸", "Đổi tên", "Xuất ra tệp .md", "Đánh dấu chưa đọc", "Lưu trữ", "|", "Xóa"])
+        self.assertEqual(kq["b"], ["Bỏ ghim", "Lên trên", "Xuống dưới", "Chuyển vào thư mục ▸", "Đổi tên", "Xuất ra tệp .md",
+                                   "Đánh dấu đã đọc", "Lưu trữ", "|", "Xóa"])
+        self.assertNotIn("Chia sẻ link", kq["h"])
+        self.assertIn('role="menu"', kq["h"])
+        self.assertIn('role="menuitemcheckbox" aria-checked="false"', kq["h"])         # N07 sau Lưu trữ, trước Xóa (CDO 5.4xx)
+        self.assertLess(kq["h"].index("Lưu trữ"), kq["h"].index("Tự tóm hội thoại dài"))
+        self.assertLess(kq["h"].index("Tự tóm hội thoại dài"), kq["h"].index(">Xóa<"))
+
+    def test_pd50_menu_noi_390(self):   # QĐ448 TC_menu_390: 01 hộp nổi role=menu neo theo nút ⋯, trọn trong cửa sổ, 0 tấm trượt
+        kq = chay_506("""
+          const m = {style: {}, offsetWidth: 220, offsetHeight: 360, hidden: true, innerHTML: '', querySelector: () => null};
+          const ra = [];
+          for (const [w, h, r] of [[390, 844, {left: 320, right: 364, top: 700, bottom: 744}], [1440, 900, {left: 460, right: 488, top: 280, bottom: 308}]]) {
+            const v = p14ViTri(r, w, h, 220, 360); ra.push(v); }
+          console.log(JSON.stringify({ra, tam: /tam-truot|sheet/.test(p14HtmlMenu({id: 'a'}))}));""")
+        for (w, h), v in zip(((390, 844), (1440, 900)), kq["ra"]):
+            self.assertGreaterEqual(v["left"], 8)
+            self.assertLessEqual(v["left"] + 220, w - 8)
+            self.assertGreaterEqual(v["top"], 8)
+            self.assertLessEqual(v["top"] + 360, h - 8)
+        self.assertLessEqual(kq["ra"][0]["top"] + 360, 700)                               # 390 dòng gần đáy → mở lên trên nút
+        self.assertFalse(kq["tam"])
+
+    def test_pd50_xuat_md(self):   # T10 QA (PD-0110c): # tiêu đề, 01 dòng giờ xuất, ## nhãn vai (QĐ702), 0 khối ẩn IGM360_, 0 tin hệ thống
+        kq = chay_506("""
+          const ds = [{vai: 'nguoi', noidung: 'Doanh thu tuần 48?'}, {vai: 'ai', noidung: 'Tổng 120 triệu.<!--IGM360_XUNGHO {"goi":"anh"}-->'},
+            {vai: 'hethong', noidung: 'Đã tóm', phu: {loai: 'da_tom'}}, {vai: 'ai', noidung: '', phu: {loai: 'de_xuat_kynang'}},
+            {vai: 'nguoi', noidung: 'Chi tiết shop A'}, {vai: 'ai', noidung: 'Shop A 70 triệu.'}];
+          console.log(JSON.stringify({md: p14Md('Doanh thu tuần 48', ds, '2026-12-01T09:05:00+07:00')}));""")
+        self.assertEqual(kq["md"], "# Doanh thu tuần 48\n\n09:05 01/12/2026\n\n## Người dùng\n\nDoanh thu tuần 48?\n\n## Trợ lý\n\nTổng 120 triệu.\n\n"
+                                   "## Người dùng\n\nChi tiết shop A\n\n## Trợ lý\n\nShop A 70 triệu.\n")
+
+    def test_pd50_doc_400(self):   # T10 QA: mở cuộc chưa đọc → 399 ms: 0 lần gọi A34; 401 ms: 01 lần {doc: true}; đã đọc → 0 lần
+        kq = chay_506("""
+          D.ht = [{id: 'h1', chua_doc: true}, {id: 'h2', chua_doc: false}]; D.htId = 'h1'; TRA = [{doc_luc: 'x'}];
+          p14HenDoc('h1'); chayHen(399); const a = GOI.length; chayHen(401); await new Promise(r => setImmediate(r));
+          const b = [...GOI]; D.htId = 'h2'; p14HenDoc('h2'); chayHen(1000);
+          D.htId = 'h1'; D.ht[0].chua_doc = true; p14HenDoc('h1'); D.htId = 'h2'; chayHen(1000);   // rời cuộc trước 400 ms → không gọi
+          console.log(JSON.stringify({a, b, c: GOI.length, chua: D.ht[0].chua_doc}));""")
+        self.assertEqual(kq["a"], 0)
+        self.assertEqual(kq["b"], [["/trochuyen/h1/doc", {"doc": True}]])
+        self.assertEqual(kq["c"], 1)
+
+
+def chay_506(ma_sau: str) -> dict:
+    js = doc("app.js")
+    ma = (GIA.replace("const api = async (u) => { GOI.push(u);", "const api = async (u, b) => { GOI.push(b === undefined ? u : [u, b]);")
+          + GIA_506 + "const IntersectionObserver = IOGia;\n" + khoi_p14(js) + "\n(async () => {" + ma_sau
+          + "})().catch(e => { console.log(JSON.stringify({loi: String(e && e.stack || e)})); });\n")
+    with tempfile.TemporaryDirectory() as t:
+        p = Path(t) / "p14b.js"
+        p.write_text(ma, encoding="utf-8")
+        r = subprocess.run([NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode != 0 or not r.stdout.strip():
+        raise AssertionError(r.stderr[-2000:])
+    kq = json.loads(r.stdout.strip().splitlines()[-1])
+    if "loi" in kq:
+        raise AssertionError(kq["loi"])
+    return kq
 
 
 class KiemT505Css(unittest.TestCase):

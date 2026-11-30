@@ -723,7 +723,7 @@ TRANG_MAC_DINH, TRANG_TOI_THIEU, TRANG_TOI_DA = 21, 21, 500   # Bổ sung QĐ685
 TRANGTHAI_DS = ("dung", "luutru", "daxoa")
 _GIAY = "CAST(strftime('%s', {}) AS INTEGER)"   # CDA 16.1 (a): so giờ bằng SỐ GIÂY (chuỗi có độ lệch), không so chuỗi
 _CHUA_DOC = f"(h.doc_luc IS NULL OR {_GIAY.format('h.doc_luc')} < {_GIAY.format('h.cap_nhat_luc')})"
-_COT_DS = ("id", "tieude", "cap_nhat_luc", "ghim_luc", "ghim_thutu", "chua_doc", "trangthai", "nhom_id", "luutru_luc", "xoa_luc")
+_COT_DS = ("id", "tieude", "cap_nhat_luc", "ghim_luc", "ghim_thutu", "chua_doc", "trangthai", "nhom_id", "luutru_luc", "xoa_luc", "nen")
 
 
 def _dk_trangthai(trangthai: str) -> str:
@@ -751,7 +751,7 @@ def trang_danh_sach(nguoidung_id: str, gioihan: int = TRANG_MAC_DINH, trangthai:
     try:
         ds = [dict(zip(_COT_DS, r)) for r in cn.execute(
             f"SELECT h.id, h.tieude, h.cap_nhat_luc, h.ghim_luc, h.ghim_thutu, {_CHUA_DOC} AS chua_doc, h.trangthai, h.nhom_id,"
-            f" h.luutru_luc, h.xoa_luc FROM hoithoai h WHERE {' AND '.join(dk)} ORDER BY {xep}, h.rowid DESC LIMIT ?",
+            f" h.luutru_luc, h.xoa_luc, h.tuychon_ghim_json FROM hoithoai h WHERE {' AND '.join(dk)} ORDER BY {xep}, h.rowid DESC LIMIT ?",
             (*ts, gioihan))]
         dem = dict(cn.execute("SELECT trangthai, COUNT(*) FROM hoithoai WHERE nguoidung_id = ? AND loai = 'troly'"
                               " AND trangthai IN ('luutru', 'daxoa') GROUP BY trangthai", (nguoidung_id,)).fetchall())
@@ -760,6 +760,8 @@ def trang_danh_sach(nguoidung_id: str, gioihan: int = TRANG_MAC_DINH, trangthai:
     for x in ds:
         x["chua_doc"] = bool(x["chua_doc"])
         x["trangthai"] = x["trangthai"] or "dung"
+        tc = _doc_phu(x["nen"])   # T5-06: công tắc tự tóm của cuộc (N07 ở menu ⋯ dòng) – cùng luật `_nen_cuoc`, mặc định bật
+        x["nen"] = not (isinstance(tc, dict) and tc.get("nen") is False)
     return {"hoithoai": ds[:gioihan - 1], "con_nua": len(ds) >= gioihan, "so_luutru": dem.get("luutru", 0),
             "so_daxoa": dem.get("daxoa", 0)}
 
