@@ -1247,7 +1247,7 @@ def _ghi_dau_ket(d: dict, ket: str, ban: int | None, thumuc) -> None:
 
 def doc_dau_ket(ma_dx, thumuc: Path | None = None) -> dict | None:
     """Tệp dấu kết quả của `ma_dx` (chỉ đọc): {ma_dx, ket 'luu' | 'tuchoi', ma, phienban, luc, hoithoai_id} · None (không có,
-    liên kết mềm, hỏng, sai mã / sai loại kết quả)."""
+    liên kết mềm, hỏng, sai mã / sai loại kết quả, thiếu `hoithoai_id`)."""
     p = _duong_dau_ket(ma_dx, thumuc)
     if p is None or p.is_symlink() or not p.is_file():
         return None
@@ -1257,6 +1257,8 @@ def doc_dau_ket(ma_dx, thumuc: Path | None = None) -> dict | None:
         return None
     if not isinstance(d, dict) or d.get("ma_dx") != ma_dx or d.get("ket") not in ("luu", "tuchoi"):
         return None
+    if not isinstance(d.get("hoithoai_id"), str) or not d["hoithoai_id"]:   # N-C4c-2 (CDA 16.9): thiếu cuộc → không ghi bù được
+        return None                                                          # → coi hỏng (dọn xóa theo giờ sửa, không giữ mãi)
     return d
 
 

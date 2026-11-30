@@ -155,3 +155,39 @@ class KiemNC4b5(NenDau):
         loidan.don_tam_luot(self.dl)
         self.assertTrue(self.dau(ma_dx2).exists())
         self.assertEqual(self.ket(ht2), [])
+
+
+class KiemNC4c(NenDau):
+    """CDA SOAT-C4c-KQ (phiếu 18 mục 16.9): N-C4c-1 – ghi tin kết quả và ghi bù dùng 01 hàm chung, 01 giao dịch, đã có tin cùng
+    `ma_dx` thì trả tin đó; N-C4c-2 – tệp dấu thiếu `hoithoai_id` coi là hỏng, dọn xóa."""
+
+    def test_nc4c1_xem_chen_khe_mot_tin(self):
+        for ham, ket in ((kynang.luu_de_xuat_trochuyen, "luu"), (kynang.tuchoi_de_xuat_trochuyen, "tuchoi")):
+            with self.subTest(ket=ket):
+                ht, ma_dx = self.de_xuat(khoi(ma="chen-" + ket))
+                goc = trochuyen.ghi_ket_dxk
+
+                def chen(d, *a, **k):   # đã ghi tệp dấu, CHƯA ghi H08 → 01 lần xem cuộc chen vào (ghi bù) ngay trước
+                    self.assertTrue(self.dau(ma_dx).exists())
+                    self.the(ht, ma_dx)
+                    return goc(d, *a, **k)
+                with mock.patch.object(trochuyen, "ghi_ket_dxk", side_effect=chen):
+                    kq = ham(ma_dx, self.ng, self.dl)
+                k = self.ket(ht)
+                self.assertEqual(len(k), 1)                                           # đúng 01 tin kết quả
+                self.assertEqual((k[0]["ket"], k[0]["bu"]), (ket, True))
+                self.assertEqual(kq["tin"]["phu"]["ma_dx"], ma_dx)                     # trả tin đã có
+                self.assertFalse(self.dau(ma_dx).exists())
+                self.assertEqual(self.the(ht, ma_dx)["trangthai"], "da_luu" if ket == "luu" else "tu_choi")
+
+    def test_nc4c2_dau_thieu_cuoc_don_xoa(self):
+        ht, ma_dx, _ = self.luu_loi()
+        p = self.dau(ma_dx)
+        d = json.loads(p.read_text(encoding="utf-8"))
+        del d["hoithoai_id"]
+        p.write_text(json.dumps(d), encoding="utf-8")
+        self.assertIsNone(kynang.doc_dau_ket(ma_dx, self.dl))
+        cu = time.time() - loidan.GIU_GIAY - 60
+        os.utime(p, (cu, cu))
+        loidan.don_tam_luot(self.dl)
+        self.assertFalse(p.exists())                                                  # hỏng → xóa, không giữ mãi

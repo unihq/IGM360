@@ -474,17 +474,46 @@ def _ghi_tin_dxk(cn, hoithoai_id: str, tin_hoi_id: str, tin_ai_id: str, boc: tup
         return None
 
 
-def ghi_ket_dxk(d: dict, ket: str, phienban: int | None, thumuc=None) -> dict:
-    """PD104 (D7) – T4-04: kết quả Lưu / Từ chối = 01 tin 'hethong' ghi THÊM {loai 'ket_dexuat_kynang', ma_dx, ket 'luu' |
-    'tuchoi', ma, phienban?}, `noidung` "" – không sửa tin đề xuất tại chỗ (H08 chỉ ghi thêm)."""
-    phu = {"loai": PHU_KET_DXK, "ma_dx": d["ma_dx"], "ket": ket, "ma": d.get("ma")}
-    if phienban is not None:
-        phu["phienban"] = int(phienban)
+def _ghi_ket_mot(hoithoai_id: str, ma_dx: str, ket: str, ma, phienban, bu: bool, thumuc=None) -> dict | None:
+    """N-C4c-1 (CDA phiếu 18 mục 16.9): hàm ghi tin kết quả DUY NHẤT cho đường ghi thường (Lưu / Từ chối) và đường ghi bù (tệp
+    dấu). 01 giao dịch Bot `BEGIN IMMEDIATE`: đã có tin 'ket_dexuat_kynang' cùng `ma_dx` trong cuộc → trả tin đó, KHÔNG ghi thêm
+    (H08 chỉ ghi thêm, không xóa được – 02 đường chen nhau vẫn đúng 01 tin); cuộc đã xóa → None; chưa có → ghi 01 tin
+    {loai, ma_dx, ket, ma, phienban?, bu? (đường ghi bù)}."""
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        return _ghi_tin(cn, d["hoithoai_id"], "hethong", "", trangthai="xong", phu=phu)
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            for r in cn.execute("SELECT id, noidung, nhatky_ai_id, luc, trangthai, tra_loi_cho, phu_json FROM tinnhan"
+                                " WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ? ORDER BY rowid",
+                                (hoithoai_id, '%"loai": "' + PHU_KET_DXK + '"%')).fetchall():
+                p = _doc_phu(r[6])
+                if isinstance(p, dict) and p.get("loai") == PHU_KET_DXK and p.get("ma_dx") == ma_dx:
+                    cn.execute("COMMIT")
+                    return {"id": r[0], "hoithoai_id": hoithoai_id, "vai": "hethong", "noidung": r[1], "nhatky_ai_id": r[2],
+                            "luc": r[3], "trangthai": r[4], "tra_loi_cho": r[5], "phu": p}
+            t = None
+            if cn.execute("SELECT 1 FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone():
+                phu = {"loai": PHU_KET_DXK, "ma_dx": ma_dx, "ket": ket, "ma": ma}
+                if phienban is not None:
+                    phu["phienban"] = int(phienban)
+                if bu:
+                    phu["bu"] = True
+                t = _ghi_tin(cn, hoithoai_id, "hethong", "", trangthai="xong", phu=phu)
+            cn.execute("COMMIT")
+            return t
+        except BaseException:
+            if cn.in_transaction:
+                cn.execute("ROLLBACK")
+            raise
     finally:
         cn.close()
+
+
+def ghi_ket_dxk(d: dict, ket: str, phienban: int | None, thumuc=None) -> dict | None:
+    """PD104 (D7) – T4-04: kết quả Lưu / Từ chối = 01 tin 'hethong' ghi THÊM {loai 'ket_dexuat_kynang', ma_dx, ket 'luu' |
+    'tuchoi', ma, phienban?}, `noidung` "" – không sửa tin đề xuất tại chỗ (H08 chỉ ghi thêm). N-C4c-1: qua `_ghi_ket_mot`
+    (đã có tin cùng `ma_dx` – vd. lần xem chen vào đã ghi bù – thì trả tin đó)."""
+    return _ghi_ket_mot(d["hoithoai_id"], d["ma_dx"], ket, d.get("ma"), phienban, False, thumuc)
 
 
 def bu_ket_dxk(ma_dx: str, thumuc=None, dau: dict | None = None) -> bool:
@@ -496,28 +525,8 @@ def bu_ket_dxk(ma_dx: str, thumuc=None, dau: dict | None = None) -> bool:
     dau = dau if dau is not None else kynang.doc_dau_ket(ma_dx, thumuc)
     if not dau or dau.get("ma_dx") != ma_dx or not dau.get("hoithoai_id"):
         return False
-    ht = dau["hoithoai_id"]
-    try:
-        cn = ketnoi.mo("Bot", thumuc)
-        try:
-            cn.execute("BEGIN IMMEDIATE")
-            try:
-                co = any(isinstance(p, dict) and p.get("loai") == PHU_KET_DXK and p.get("ma_dx") == ma_dx
-                         for p in (_doc_phu(r[0]) for r in cn.execute(
-                             "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
-                             (ht, '%"loai": "' + PHU_KET_DXK + '"%'))))
-                if not co and cn.execute("SELECT 1 FROM hoithoai WHERE id = ?", (ht,)).fetchone():
-                    phu = {"loai": PHU_KET_DXK, "ma_dx": ma_dx, "ket": dau["ket"], "ma": dau.get("ma")}
-                    if dau.get("phienban") is not None:
-                        phu["phienban"] = int(dau["phienban"])
-                    phu["bu"] = True
-                    _ghi_tin(cn, ht, "hethong", "", trangthai="xong", phu=phu)
-                cn.execute("COMMIT")
-            except BaseException:
-                cn.execute("ROLLBACK")
-                raise
-        finally:
-            cn.close()
+    try:   # N-C4c-1: cùng 01 hàm với đường ghi thường
+        _ghi_ket_mot(dau["hoithoai_id"], ma_dx, dau["ket"], dau.get("ma"), dau.get("phienban"), True, thumuc)
     except Exception:  # noqa: BLE001
         log.warning("Chưa ghi bù được tin kết quả đề xuất kỹ năng – giữ tệp dấu, lần đọc sau thử lại", exc_info=True)
         return False
