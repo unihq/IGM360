@@ -487,6 +487,75 @@ const DO_M22 = `(async () => { ${CONG_CU} ${TUONG_PHAN}
     so_de: de.length, de: de.slice(0, 5), so_vuot: vuot.length, vuot: vuot.slice(0, 5), so_cat: cat.length, cat: cat.slice(0, 5),
     so_tuong_phan: chu.length, tuong_phan: chu.slice(0, 5), so_icon: ico.length, icon: ico.slice(0, 5), so_vien: vien.length, vien: vien.slice(0, 5),
     so_vach_trai: trai.length, vach_trai: trai.slice(0, 5), nut, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;
+// M26 (0.11.0 P21 T4-08: PD112–PD114, M26; QĐ711, QĐ712, QĐ575, QĐ678; bản vẽ CDO VE704_04, Q704_kn_*; CDO-C4-DOICHIEU (1)). Dữ liệu
+// giả (SỐ MẪU – khuôn tin 'de_xuat_kynang' + `dxk` của trochuyen.xem, dữ liệu A40 kynang.xem_de_xuat_trochuyen) vẽ bằng veTin() của
+// trang – không ghi máy chủ: 05 thẻ (tạo mới thân 12.000 ký tự · nâng cấp trước / sau · lỗi khuôn · cảnh báo · chuỗi F2) + 02 dòng
+// gọn (hết hạn · đã lưu); `chu` = tài khoản Chủ (02 nút / thẻ) hay không (K17, 0 nút).
+const DXK_DX = (n, k) => ({ma_dx: '01J00000000000000000000M2' + n, ma: 'ky-nang-' + n, ten: 'Kỹ năng mẫu ' + n, mota: 'Mô tả mẫu ' + n + '.',
+  khinao: 'Hành động – soát · Đối tượng – kho · Cách làm – từng bước', kieu_dx: 'moi', het_han: '2026-12-03T14:30:00+07:00', trangthai: 'cho',
+  phienban_goc: null, da_sua: [], dien_tu_ban_dang: [], canh_bao: [], loi: [], duyet_duoc: true, than: '# Kỹ năng mẫu ' + n + '\n\nBước 1. Đọc bảng.\n', ...k});
+const DXK_F2 = '<script>alert(1)</script> <img src=x onerror=alert(2)> </div><button>bam</button> &lt;b&gt;';
+const DXK_DS = [
+  DXK_DX(1, {than: ('# Kỹ năng mẫu 1\n\n' + 'Bước mẫu của thân dài. '.repeat(600)).slice(0, 12000)}),
+  DXK_DX(2, {kieu_dx: 'nangcap', phienban_goc: 2, than: undefined, than_giu: false, so: [
+    {truong: 'khinao', truoc: [['=', 'Khi cần phân tích doanh thu, chi phí theo tháng'], ['-', '.']], sau: [['=', 'Khi cần phân tích doanh thu, chi phí theo tháng'], ['+', ' hoặc so với cùng kỳ.']]},
+    {truong: 'Thân', truoc: [['-', '4. Ghi kết luận 03 dòng.']], sau: [['+', '4. So với cùng kỳ năm trước, ghi % tăng giảm từng shop.\n5. Ghi kết luận 03 dòng.']]}]}),
+  DXK_DX(3, {loi: [{dong: 5, ma_loi: 'mota_dai', chu: 'Dòng 5: mô tả dài 176 ký tự, tối đa 150.', cach_sua: 'Rút 26 ký tự; đưa ví dụ xuống mục "Khi nào dùng".'}], duyet_duoc: false}),
+  DXK_DX(4, {canh_bao: [{loai: 'duong_tep', so: 1, mau: ['../Baocao/xuat.ps1']}, {loai: 'tep_chay', so: 1, mau: ['.ps1']},
+    {loai: 'dia_chi_web', so: 1, mau: ['example.com']}, {loai: 'tra_web'}]}),
+  DXK_DX(5, {ten: DXK_F2, mota: DXK_F2, khinao: DXK_F2, than: '# F2\n\n' + DXK_F2 + '\n'})];
+const DXK_TIN = (dx, tt, k) => ({id: 'hx' + dx.ma_dx.slice(-2), vai: 'hethong', noidung: '', trangthai: 'xong', luc: '2026-11-30T14:30:00+07:00',
+  phu: {loai: 'de_xuat_kynang', ma_dx: dx.ma_dx, ma: dx.ma, kieu_dx: dx.kieu_dx, ten: dx.ten.slice(0, 80), so_loi: dx.loi.length, canh_bao: []},
+  dxk: {trangthai: tt, het_han: dx.het_han, ...k}});
+const DXK_MAU = JSON.stringify([
+  {id: 'h1', vai: 'nguoi', noidung: 'Tạo kỹ năng kiểm hàng tồn dưới mức an toàn, mỗi sáng thứ Hai mình sẽ dùng.', luc: '2026-11-30T14:29:00+07:00'},
+  {id: 'a1', vai: 'ai', noidung: 'Tôi đã soạn kỹ năng mới theo khuôn kỹ năng của phần mềm.', trangthai: 'xong', luc: '2026-11-30T14:30:00+07:00'},
+  ...DXK_DS.map(d => DXK_TIN(d, 'cho')),
+  DXK_TIN(DXK_DX(6, {}), 'het_han'), DXK_TIN(DXK_DX(7, {}), 'da_luu', {phienban: 3})]);
+const DAT_DXK = chu => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  D.htId = 'ht-mau'; D.vaiTro = ${chu ? "'chu'" : "'nhanvien'"}; D.dxkMo = {}; D.dxk = {};
+  for (const d of JSON.parse(${JSON.stringify(JSON.stringify(DXK_DS))})) D.dxk[d.ma_dx] = d;
+  veTin(JSON.parse(${JSON.stringify(DXK_MAU)})); await ngu(400); })()`;
+// M26: như M22 (0 đè, 0 tràn, 0 cắt, chữ ≥ 4,5:1, icon + viền nút ≥ 3:1, 0 vạch mép trái) + thẻ ≤ 720 px, mép trái thẻ = mép trái chữ tin AI
+// (≤ 1 px); 390: bảng Trước · Sau 01 cột + nhãn, 02 nút cao ≥ 44; F2: 0 phần tử lạ trong thẻ F2; đầu màn đứng yên + ô nhập không bị
+// che khi bấm Xem toàn văn / Thu gọn (M02, M03 – Cửa 0 QĐ681 (3)).
+const DO_M26 = `(async () => { ${CONG_CU} ${TUONG_PHAN} const ngu = ms => new Promise(r => setTimeout(r, ms));
+  const k = document.getElementById('ds-tin'); if (!k || !vis(k)) return {loi_man: 'chưa hiện #ds-tin'}; const rk = k.getBoundingClientRect();
+  const goc = [...k.querySelectorAll('.dxk-tin')].filter(vis), tat = goc.flatMap(b => [b, ...b.querySelectorAll('*')]).filter(e => vis(e) && !e.closest('svg'));
+  const bam = tat.filter(e => e.matches('button, a')), la = tat.filter(e => bam.includes(e) || (e.children.length === 0 && (e.textContent || '').trim()) || e.tagName === 'svg');
+  const hop = e => e.getBoundingClientRect(), de = [];
+  for (let i = 0; i < la.length; i++) for (let j = i + 1; j < la.length; j++) { const a = la[i], b = la[j]; if (a.contains(b) || b.contains(a)) continue;
+    const x = hop(a), y = hop(b), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x['top'], y['top']);
+    if (w > 1 && h > 1) de.push(ten(a) + ' × ' + ten(b)); }
+  const vuot = tat.filter(e => { const r = hop(e), c = (e.parentElement && e.parentElement.closest('.dxk-the, .dxk-gon, .dxk-bao')) || k, q = c.getBoundingClientRect();
+    return r.right > q.right + 0.5 || r.left < q.left - 0.5 || r.right > rk.right + 0.5; }).map(ten);
+  const cat = tat.filter(e => { const s = getComputedStyle(e); return s.textOverflow !== 'ellipsis' && s.overflowX !== 'visible' && !e.classList.contains('dxk-thu')
+    && !e.classList.contains('chu-an') && e.scrollWidth > e.clientWidth + 1; }).map(ten);   // .chu-an: chữ ẩn cho trình đọc màn hình (PD40) – cố ý 1 px
+  const chu = tat.filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => ({e: ten(e), tl: tl(mau(getComputedStyle(e).color), nen(e))})).filter(x => x.tl < 4.5);
+  const ico = [...k.querySelectorAll('.dxk-tin svg')].filter(vis).map(e => ({e: ten(e.parentElement) + ' svg', tl: tl(mau(getComputedStyle(e).color), nen(e.parentElement))})).filter(x => x.tl < 3);
+  const vien = bam.filter(e => e.classList.contains('btn-phu')).map(e => ({e: ten(e), tl: tl(mau(getComputedStyle(e).borderTopColor), nen(e.parentElement))})).filter(x => x.tl < 3);
+  const trai = tat.filter(e => { const s = getComputedStyle(e), l = parseFloat(s.borderLeftWidth), r = parseFloat(s.borderRightWidth);
+    return (l >= 2 && l > r) || (l > 0 && s.borderLeftColor !== s.borderRightColor && r > 0) || /inset/.test(s.boxShadow); }).map(ten);
+  const the = [...k.querySelectorAll('.dxk-the')].filter(vis), noi = k.querySelector('.tn.ai .tn-noi');
+  const mep = noi ? Math.max(0, ...the.map(t => Math.abs(hop(t).left - hop(noi).left))) : null;
+  const so = k.querySelector('.dxk-so'), cot = so ? getComputedStyle(so).gridTemplateColumns.split(' ').length : 0;
+  const nhan = [...k.querySelectorAll('.dxk-so-nhan')].filter(vis).length;
+  const f2 = the.find(t => (t.innerText || '').includes('<script>'));
+  const la_f2 = f2 ? f2.querySelectorAll('script, img, iframe, [onerror], [onclick]').length + [...f2.querySelectorAll('button')].filter(b => !Object.keys(b.dataset).some(x => x.startsWith('dxk'))).length : -1;
+  const nut = [...k.querySelectorAll('[data-dxk-luu], [data-dxk-tuchoi]')].filter(vis).map(e => [Math.round(hop(e).width), Math.round(hop(e).height)]);
+  const o = document.getElementById('tc-o'), dau = document.querySelector('#p08 .tc-dau'), mo = k.querySelector('[data-dxk-mo]');
+  let lech = null, lech_the = null, che = 0;
+  if (mo && dau) { const d0 = hop(dau)['top'], t0 = hop(mo.closest('.dxk-the'))['top']; mo.click(); await ngu(400);
+    const t1 = k.querySelector('.dxk-the'); lech = Math.abs(hop(dau)['top'] - d0); lech_the = t1 ? Math.abs(hop(t1)['top'] - t0) : null;
+    if (o && vis(o)) { const ro = hop(o); che = [...k.querySelectorAll('.dxk-tin *')].filter(vis).filter(e => { const r = hop(e); return r.bottom > ro['top'] + 1 && r['top'] < ro.bottom - 1 && r.right > ro.left && r.left < ro.right && getComputedStyle(e).position === 'fixed'; }).length; }
+    const m2 = k.querySelector('[data-dxk-mo]'); if (m2) { m2.click(); await ngu(300); } }
+  return {so_the: the.length, so_gon: k.querySelectorAll('.dxk-gon').length, so_nut: k.querySelectorAll('[data-dxk-luu]').length,
+    so_k17: (k.innerText || '').replace(/\\u00a0/g, ' ').split('Chỉ tài khoản Chủ lưu kỹ năng.').length - 1, so_tai: k.querySelectorAll('[data-dxk-tep]').length,
+    mo_mh: (k.innerText || '').includes('Mở Mô hình AI'), tn_bao: k.querySelectorAll('.tn-bao').length,
+    rong: Math.round(Math.max(0, ...the.map(t => hop(t).width))), mep, cot, nhan, la_f2, lech, lech_the, che,
+    so_de: de.length, de: de.slice(0, 5), so_vuot: vuot.length, vuot: vuot.slice(0, 5), so_cat: cat.length, cat: cat.slice(0, 5),
+    so_tuong_phan: chu.length, tuong_phan: chu.slice(0, 5), so_icon: ico.length, icon: ico.slice(0, 5), so_vien: vien.length, vien: vien.slice(0, 5),
+    so_vach_trai: trai.length, vach_trai: trai.slice(0, 5), nut, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;
 // M27: mở khung xem bằng nút Xem thật ở chip (tin AI mẫu); kéo đường ngăn bằng chuột thật (CDP), có đoạn chuột đi qua iframe. Trang trong
 // khung: nguồn A37 của máy thử; ca hoạt ảnh (F3 d) gắn srcdoc có hoạt ảnh CSS – XT.tai = -9 để lần tải srcdoc không bị coi là "tự chuyển" (H4).
 const MO_XT = (rong, thu) => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
@@ -681,6 +750,8 @@ for (const kho of KHO) {
     CA.push({ten: 'M24_tk', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, chuot_tinh: KEO_M24_TK, do: DO_M24, anh: false});
     CA.push({ten: 'M24_cam', kho: [844, 390, true], chedo: CHEDO, cam: true, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 500, do: DO_M24, anh: true}); }   // S5: điện thoại xoay ngang, cảm ứng, không .mb
   if (BAI.includes('M22')) CA.push({ten: 'M22_xd', kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: NOI(MO('08'), DAT_XD), cho_sau: 500, do: DO_M22, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 P19 PD85
+  if (BAI.includes('M26')) for (const chu of [true, false]) CA.push({ten: 'M26_dxk_' + (chu ? 'chu' : 'khac'), kho, chedo: CHEDO, cam: !!kho[2], cho: 2200,   // 0.11.0 P21 T4-08
+    truoc: NOI(MO('08'), DAT_DXK(chu)), cho_sau: 500, do: DO_M26, anh: chu && (kho[0] === 1440 || kho[2])});
   if (BAI.includes('M29')) { for (const tt of ['tom', 'hop', 'menu', 'menu_tat', 'tran', 'co_tat']) CA.push({ten: 'M29_' + tt, kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: NOI(MO('08'), DAT_P13(tt)), cho_sau: 500, do: DO_M29, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 P13 T3-06
     CA.push({ten: 'M29_doi', kho, chedo: CHEDO, cam: !!kho[2], cho: 2200, truoc: MO('08'), cho_sau: 500, do: DO_M29_DOI, anh: false}); }
   if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)

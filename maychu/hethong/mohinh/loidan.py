@@ -359,10 +359,12 @@ def _giu_gio(p: Path, st) -> None:
         pass
 
 
-def _don_dx_kynang(noi: Path, bay_gio: float, moc: float) -> int:
+def _don_dx_kynang(noi: Path, bay_gio: float, moc: float, thumuc: Path | None = None) -> int:
     """P21 T4-02 (PD103; QĐ712; CDA QD712-DL): dọn TỪNG TỆP `_dexuat_kynang/` – tệp đề xuất (`<mã>.json`) quá `het_han` ghi
     trong tệp; tệp hỏng / thiếu `het_han` / tệp tạm theo giờ sửa quá 03 ngày; liên kết mềm xóa ngay. Không xóa thư mục, không
-    xuống thư mục con; tệp đang bị giữ (Windows) bỏ qua (G03)."""
+    xuống thư mục con; tệp đang bị giữ (Windows) bỏ qua (G03).
+    N-C4b-5 (CDA 16.8 (2), (4)): tệp dấu kết quả `<mã>.ket.json` (không có `het_han`) theo giờ sửa quá 03 ngày – ghi bù tin kết
+    quả TRƯỚC (`trochuyen.bu_ket_dxk` tự xóa tệp dấu); ghi bù chưa được → giữ, lượt dọn sau thử lại; tệp dấu hỏng → xóa."""
     so = 0
     try:
         ds = list(noi.iterdir())
@@ -377,6 +379,18 @@ def _don_dx_kynang(noi: Path, bay_gio: float, moc: float) -> int:
             if not p.is_file():
                 continue
             het = p.lstat().st_mtime < moc
+            if p.name.endswith(".ket.json"):
+                if not het:
+                    continue
+                from maychu.hethong.mohinh import kynang, trochuyen
+                ma_dx = p.name[:-len(".ket.json")]
+                if kynang.doc_dau_ket(ma_dx, thumuc) is not None:
+                    if trochuyen.bu_ket_dxk(ma_dx, thumuc):
+                        so += 1
+                    continue
+                p.unlink()
+                so += 1
+                continue
             if p.suffix == ".json" and not p.name.startswith("."):
                 try:
                     het = datetime.fromisoformat(json.loads(p.read_text(encoding="utf-8"))["het_han"]).timestamp() <= bay_gio
@@ -398,7 +412,7 @@ def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
     bay_gio = bay if bay is not None else time.time()
     moc = bay_gio - GIU_GIAY
     so = _don_tep(goc / LOIDAN, moc) + _don_tep(goc / CHO, moc) + _don_tep(goc / DUYET, moc)
-    so += _don_dx_kynang(goc / DEXUAT_KYNANG, bay_gio, moc)   # P21 T4-02 (PD103)
+    so += _don_dx_kynang(goc / DEXUAT_KYNANG, bay_gio, moc, thumuc)   # P21 T4-02 (PD103); N-C4b-5: ghi bù tệp dấu cần `thumuc`
     nguoi = []
     for con in (CHO, DUYET):   # P19 PD77: `_duyet/<lượt gốc>/` dọn như `_cho/<người>/`
         try:

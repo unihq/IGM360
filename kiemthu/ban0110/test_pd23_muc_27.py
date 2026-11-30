@@ -77,7 +77,14 @@ class KiemPD23(unittest.TestCase):
 
     def test_pd23_icon_mot_nghia(self):   # T9 QA (2), QĐ643, Quychuan 5.14 – 01 icon 01 nghĩa
         kn = khoi_kn(self.js)
-        ngoai = self.js.replace(kn, "")
+        # P21 T4-08 (QĐ711, QĐ643): thẻ đề xuất kỹ năng trong cuộc (khối DXK) dùng graduation-cap ở đầu thẻ – cùng nghĩa
+        # "kỹ năng" (Danhsach_Chu_Tam_0110 mục 1g dòng K02); đúng 01 chỗ, scroll-text / hard-drive-upload không dùng
+        dxk = self.js[self.js.index("// <DXK>"):self.js.index("// </DXK>")]
+        self.assertEqual(dxk.count("'graduation-cap'"), 1)
+        self.assertIn("icoMau(ICON['graduation-cap'], 'var(--xanh-chu)', 20)", dxk)
+        for ic in ("scroll-text", "hard-drive-upload"):
+            self.assertNotIn("'" + ic + "'", dxk, ic)
+        ngoai = self.js.replace(kn, "").replace(dxk, "")
         # index.html: graduation-cap đúng 03 chỗ – mục thanh trái, ô điện thoại, đầu trang #p27
         self.assertEqual(self.html.count("lucide-graduation-cap"), 3)
         for c in ('data-trang="27" title="' + TEN + '"><svg', 'data-trang="27"><svg', '<div class="trang" id="p27" hidden><div class="dau-trang"><div class="ico-tron"><svg'):

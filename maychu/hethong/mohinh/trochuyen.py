@@ -487,6 +487,59 @@ def ghi_ket_dxk(d: dict, ket: str, phienban: int | None, thumuc=None) -> dict:
         cn.close()
 
 
+def bu_ket_dxk(ma_dx: str, thumuc=None, dau: dict | None = None) -> bool:
+    """N-C4b-5 (CDA phiếu 18 mục 16.8 (2)): ghi bù tin kết quả từ tệp dấu `<ma_dx>.ket.json`. 01 giao dịch Bot (`BEGIN
+    IMMEDIATE`): chưa có tin 'ket_dexuat_kynang' cùng `ma_dx` trong cuộc → ghi 01 tin (`phu` thêm `bu`: true) → COMMIT → xóa tệp
+    dấu. Có rồi / cuộc đã xóa → chỉ xóa tệp dấu. 02 lần đọc song song → đúng 01 tin bù. Lỗi (khóa cơ sở dữ liệu…) → ghi log, giữ
+    tệp dấu, trả False (không làm hỏng đường đọc). Trả True khi đã xử lý xong tệp dấu."""
+    from maychu.hethong.mohinh import kynang
+    dau = dau if dau is not None else kynang.doc_dau_ket(ma_dx, thumuc)
+    if not dau or dau.get("ma_dx") != ma_dx or not dau.get("hoithoai_id"):
+        return False
+    ht = dau["hoithoai_id"]
+    try:
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            cn.execute("BEGIN IMMEDIATE")
+            try:
+                co = any(isinstance(p, dict) and p.get("loai") == PHU_KET_DXK and p.get("ma_dx") == ma_dx
+                         for p in (_doc_phu(r[0]) for r in cn.execute(
+                             "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
+                             (ht, '%"loai": "' + PHU_KET_DXK + '"%'))))
+                if not co and cn.execute("SELECT 1 FROM hoithoai WHERE id = ?", (ht,)).fetchone():
+                    phu = {"loai": PHU_KET_DXK, "ma_dx": ma_dx, "ket": dau["ket"], "ma": dau.get("ma")}
+                    if dau.get("phienban") is not None:
+                        phu["phienban"] = int(dau["phienban"])
+                    phu["bu"] = True
+                    _ghi_tin(cn, ht, "hethong", "", trangthai="xong", phu=phu)
+                cn.execute("COMMIT")
+            except BaseException:
+                cn.execute("ROLLBACK")
+                raise
+        finally:
+            cn.close()
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa ghi bù được tin kết quả đề xuất kỹ năng – giữ tệp dấu, lần đọc sau thử lại", exc_info=True)
+        return False
+    kynang.xoa_dau_ket(ma_dx, thumuc)
+    return True
+
+
+def _bu_dau_cuoc(hoithoai_id: str, tin: list, thumuc=None) -> bool:
+    """Đề xuất trong cuộc chưa có tin kết quả mà có tệp dấu (cùng cuộc) → ghi bù. Trả True khi đã ghi bù ít nhất 01 tệp dấu."""
+    from maychu.hethong.mohinh import kynang
+    ket = {(t.get("phu") or {}).get("ma_dx") for t in tin if (t.get("phu") or {}).get("loai") == PHU_KET_DXK}
+    bu = False
+    for t in tin:
+        p = t.get("phu") or {}
+        if t.get("vai") != "hethong" or p.get("loai") != PHU_DXK or not p.get("ma_dx") or p["ma_dx"] in ket:
+            continue
+        dau = kynang.doc_dau_ket(p["ma_dx"], thumuc)
+        if dau is not None and dau.get("hoithoai_id") == hoithoai_id:
+            bu = bu_ket_dxk(p["ma_dx"], thumuc, dau) or bu
+    return bu
+
+
 def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung_id: str | None = None,
              luot_goc: str | None = None, co_tep: bool = False, web_cu: bool = False) -> dict:
     """`luot_goc` (P19 PD83, C4): lượt chạy tiếp sau khi bấm duyệt – tin AI ghi `tep_json` = tệp đã được cho phép ghi / sửa
@@ -515,6 +568,7 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
             tin_them = _ghi_tin_dxk(cn, hoithoai_id, tin_hoi_id, tl["id"], boc, kq, nguoidung_id, co_tep, thumuc,
                                     web_cu)
             if tin_them is not None:
+                _trangthai_dxk([tin_them], thumuc)   # T4-08 PD112: giao diện vẽ thẻ ngay sau lượt (trạng thái chờ + hạn) như khi đọc cuộc
                 tl["tin_them"] = tin_them
         if xungho:
             tl["xungho"] = xungho   # giao diện đổi chữ theo cách xưng vừa học (PD09)
@@ -673,21 +727,24 @@ def _doc_phu(chu: str | None) -> dict | None:
 
 
 def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict | None:
-    cn = ketnoi.mo("Bot", thumuc)
-    try:
-        if not _cua(cn, hoithoai_id, nguoidung_id):
-            return None
-        tin = []
-        for r in cn.execute("SELECT id, vai, noidung, nhatky_ai_id, luc, trangthai, phu_json, tep_json FROM tinnhan"
-                            " WHERE hoithoai_id = ? ORDER BY luc, rowid", (hoithoai_id,)):
-            t = dict(zip(("id", "vai", "noidung", "nhatky_ai_id", "luc", "trangthai"), r[:6]), phu=_doc_phu(r[6]))
-            if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
-                t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc)
-            tin.append(t)
-        td = cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()[0]
-        nen = _nen_cuoc(cn, hoithoai_id)
-    finally:
-        cn.close()
+    for lan in range(2):   # N-C4b-5: có tệp dấu kết quả chưa ghi bù → ghi bù (đã đóng kết nối đọc) rồi đọc lại 01 lần
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            if not _cua(cn, hoithoai_id, nguoidung_id):
+                return None
+            tin = []
+            for r in cn.execute("SELECT id, vai, noidung, nhatky_ai_id, luc, trangthai, phu_json, tep_json FROM tinnhan"
+                                " WHERE hoithoai_id = ? ORDER BY luc, rowid", (hoithoai_id,)):
+                t = dict(zip(("id", "vai", "noidung", "nhatky_ai_id", "luc", "trangthai"), r[:6]), phu=_doc_phu(r[6]))
+                if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
+                    t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc)
+                tin.append(t)
+            td = cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()[0]
+            nen = _nen_cuoc(cn, hoithoai_id)
+        finally:
+            cn.close()
+        if lan or not _bu_dau_cuoc(hoithoai_id, tin, thumuc):
+            break
     _trangthai_dxk(tin, thumuc)
     # P13 T3-06: `nen` = công tắc tự tóm của cuộc (mặc định bật); `nen_bat` = cờ toàn hệ thống (TẮT → giao diện ẩn công tắc,
     # không vẽ dòng "Đã tóm") – CPO CUM3-BOSUNG
@@ -714,6 +771,12 @@ def _trangthai_dxk(tin: list, thumuc=None) -> None:
             t["dxk"] = {"trangthai": "khoi_hong" if p.get("bao") == BAO_THIEU_DONG else "khong_tep"}
             continue
         k = ket.get(ma_dx)
+        if k is None:   # N-C4b-5: chưa ghi bù được (khóa cơ sở dữ liệu…) mà còn tệp dấu → trạng thái theo tệp dấu, không ra "hết hạn"
+            try:
+                from maychu.hethong.mohinh import kynang
+                k = kynang.doc_dau_ket(ma_dx, thumuc)
+            except Exception:  # noqa: BLE001
+                k = None
         if k is not None:
             t["dxk"] = ({"trangthai": "da_luu", "phienban": k.get("phienban")} if k.get("ket") == "luu"
                         else {"trangthai": "tu_choi"})

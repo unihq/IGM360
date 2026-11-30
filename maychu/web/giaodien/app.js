@@ -280,6 +280,7 @@ async function vaoPhanMem() {
   const chu = (toi.ten || toi.ten_dangnhap || '').trim();
   $('#tk-chu').textContent = chu.slice(0, 1).toUpperCase(); $('#tk-ten').textContent = chu;
   D.hetLuc = toi.het_luc; S.g = '02'; S.dn = 'matkhau'; if (toi.muigio) MUI = toi.muigio;   // QĐ636
+  D.vaiTro = toi.vaitro;   // 0.11.0 P21 PD113: thẻ đề xuất kỹ năng – 02 nút chỉ Chủ (K17 cho người khác; máy chủ vẫn chặn 403)
   if (typeof datXh === 'function') datXh(toi);   // PD09 (QĐ598): xưng hô theo hồ sơ người đăng nhập
   try { D.anToan = !!(await (await fetch('/suckhoe', {cache: 'no-store'})).json()).an_toan; } catch (e) { D.anToan = false; }
   if (D.anToan) { S.trang = '09'; S.tab = 'capnhat'; ve(); napTab(); return; }   // 0.7.9 lớp 2: chỉ mở Cài đặt › Cập nhật
@@ -1847,6 +1848,136 @@ async function nutP13(t, d) {   // bộ bấm của khối (màn 08)
   if ('p13Xem' in d) { await p13XemTom(); return true; }
   return false; }
 // </P13>
+// <DXK> 0.11.0 P21 T4-08 – thẻ đề xuất kỹ năng trong cuộc (PD112–PD114; QĐ711 (1), QĐ712, QĐ575, QĐ678; bản vẽ CDO VE704_04, Q704_kn_*;
+// CDO 5.428, CDO-C4-DOICHIEU (1), (2); CPO K32-GIAO). Máy chủ ghi tin 'hethong' phu.loai 'de_xuat_kynang' {ma_dx, ma, kieu_dx, ten,
+// so_loi, canh_bao, bao, so_khoi}; `xem` thêm `dxk` {trangthai, het_han, phienban} (tính khi đọc – D7); thân / trước – sau / lỗi /
+// mẫu cảnh báo lấy ở A40 khi thẻ chờ lưu (D.dxk[ma_dx]). Lớp riêng tiền tố dxk- (dùng chung có chủ ý: .so-truoc-sau, .chu-an của PD40).
+// F2: mọi chữ AI soạn (tên, mã, thân, mô tả, dòng lỗi, mẫu cảnh báo) qua esc() / cum() / knSeg() – không ghép thẳng vào HTML.
+// Chữ: CDO Danhsach_Chu_Tam_0110 mục 1g cột A chép nguyên văn; **…** = chữ đậm; {gọi} thay tại chỗ (xdDien → xh).
+const CHU_DXK = {
+  K01: "Đang soạn kỹ năng…",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K02: "AI đề xuất kỹ năng mới",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K03: "AI đề xuất nâng cấp kỹ năng",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K04: "**{tên}** · mã {ma} · bản {n} → bản {n+1}",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K04b: "**{tên}** · mã {ma} · bản 1",   // TAM P21-CHU – chờ anh chốt (QĐ648) – K04 tạo mới
+  K05: () => (typeof xh === 'function' ? xh : String)("Chờ {gọi} lưu"),   // TAM P21-CHU – chờ anh chốt (QĐ648) – mẫu xưng hô thay tại chỗ (QĐ598)
+  K06: ["Lưu kỹ năng", "Từ chối"],   // TAM P21-CHU – chờ anh chốt (QĐ648) – nguyên văn QĐ711 (1)
+  K07: ["Xem toàn văn", "Thu gọn"],   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K08: "Các phần khác giữ nguyên từng ký tự (máy đã so).",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K09: "Bản đề xuất giữ đến {giờ} ngày {ngày} (03 ngày).",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K10: "**Đã lưu kỹ năng {tên} – bản {n}.** AI dùng từ lượt sau.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K11: "**Đã từ chối đề xuất** · kỹ năng {tên} giữ bản {n}.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K12: "**Đề xuất đã hết hạn** (quá 03 ngày) và đã xóa · nhờ AI soạn lại nếu vẫn cần.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K13: "**Chưa lưu:** kỹ năng {tên} đã có bản {n} mới hơn từ lúc AI soạn · nhờ AI soạn lại trên bản đang dùng.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K14: "**Chưa lưu được: bản AI soạn chưa đúng khuôn ({n} lỗi).** Nhờ AI sửa theo các lỗi dưới đây.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K15: "**AI chưa soạn xong kỹ năng** (khối bị cắt) · nhờ AI soạn lại.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K16: ["Thân có đường dẫn tệp: {đường}", "Thân nhắc tệp chạy được ({đuôi})", "Thân có địa chỉ web: {tên miền}", "Đọc kỹ trước khi lưu."],   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K17: "Chỉ tài khoản Chủ lưu kỹ năng.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K18: "Đề xuất này không còn (đã lưu, đã từ chối hoặc đã xóa) · tải lại cuộc trò chuyện để xem trạng thái mới.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K20: "AI soạn {n} kỹ năng trong 01 lượt · mỗi lần nhận 01 kỹ năng: đã giữ kỹ năng đầu ({tên}), nhờ AI soạn kỹ năng còn lại ở lượt sau.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K21: "Máy đã sửa {n} lỗi khuôn: {việc} (xem ở Trước · Sau).",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+  K21_viec: {thieu_kieu: "thêm dòng kieu: kynang"},   // TAM P21-CHU – chờ anh chốt (QĐ648) – {việc} theo ví dụ CDO ở K21; mã khác chưa có chữ → không ghi
+  K32: "**Chưa tạo đề xuất:** AI soạn nội dung không phải kỹ năng (vd. phụ lục, quy tắc) · nhờ AI soạn lại thành kỹ năng, hoặc tải tệp ở màn Kỹ năng, quy tắc.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
+};
+const dxkSo = n => String(n).padStart(2, '0');   // số 1–9 trước danh từ đếm ghi 02 chữ số
+const dxkNgay = iso => ngay(iso).slice(0, 5);   // "dd/mm" theo múi đã chọn (dùng ngay() có sẵn – CDA 5.5)
+const dxkGon = (ic, mau, h) => '<div class="dxk-gon" role="status">' + icoMau(ICON[ic], mau, 16) + '<span>' + h + '</span></div>';
+const dxkDong = (ic, mau, h) => '<div class="dxk-bao">' + icoMau(ICON[ic], mau, 16) + '<span>' + h + '</span></div>';
+const laChuTk = () => D.vaiTro === 'chu';   // A41, A42 chỉ Chủ (PD22) – máy chủ vẫn chặn 403
+function dxkTepChu(d) {   // toàn văn tạo mới: khối đầu tệp 05 trường (QĐ630) + thân – dựng từ A40 (chữ thô, thoát lúc vẽ)
+  return ['---', 'kieu: kynang', 'ma: ' + (d.ma || ''), 'ten: ' + (d.ten || ''), 'mota: ' + (d.mota || ''), 'khinao: ' + (d.khinao || ''), '---'].join('\n')
+    + '\n' + (d.than || '');
+}
+function dxkCanh(ds) {   // K16 – 03 câu thân + nguồn (tệp đính kèm / tra web: dùng lại D05 của P19) + câu "Đọc kỹ"
+  const C = CHU_DXK.K16, mau = x => (x.mau || []).map(esc).join(', '), dong = [];
+  for (const x of ds || []) {
+    if (x.loai === 'duong_tep') dong.push(xdDien(C[0], {'{đường}': mau(x)}));
+    else if (x.loai === 'tep_chay') dong.push(xdDien(C[1], {'{đuôi}': mau(x)}));
+    else if (x.loai === 'dia_chi_web') dong.push(xdDien(C[2], {'{tên miền}': mau(x)}));
+  }
+  if ((ds || []).some(x => x.loai === 'tep_dinh_kem' || x.loai === 'tra_web')) dong.push(xdDien(CHU_XD.canh_nguon));
+  if (!dong.length) return '';
+  return '<div class="dxk-canh">' + dong.map(t => '<span class="dxk-canh-dong">' + icoMau(ICON['triangle-alert'], 'var(--xem)', 16) + '<span>' + t + '</span></span>').join('')
+    + '<span class="dxk-canh-dong dxk-canh-cuoi">' + cum(C[3]) + '</span></div>';
+}
+function dxkSoTS(d) {   // nâng cấp: bảng Trước · Sau dùng chung PD40 (.so-truoc-sau, knSeg thoát chữ trước khi bọc ins / del); 390 xếp dọc (dxk-)
+  return '<div class="so-truoc-sau dxk-so" role="table"><div class="dxk-so-dau" role="row"><span role="columnheader"></span><span role="columnheader">'
+    + esc(CHU_SUA['d12b']) + '</span><span role="columnheader">' + esc(CHU_SUA['d12c']) + '</span></div>'
+    + (d.so || []).map(r => '<div class="dxk-so-hang" role="row"><span class="dxk-so-ten" role="rowheader">' + esc(r.truong) + '</span>'
+      + '<span class="dxk-so-o" role="cell"><span class="dxk-so-nhan">' + esc(CHU_SUA['d12b']) + '</span>' + knSeg(r.truoc) + '</span>'
+      + '<span class="dxk-so-o" role="cell"><span class="dxk-so-nhan">' + esc(CHU_SUA['d12c']) + '</span>' + knSeg(r.sau) + '</span></div>').join('') + '</div>'
+    + '<span class="dxk-ghi">' + cum(CHU_DXK.K08) + '</span>';
+}
+function dxkThe(x, d) {   // thẻ chờ lưu (bản vẽ Q704_kn_moi / nangcap / loi / nangcap_kochu)
+  const C = CHU_DXK, p = x.phu, ma = p.ma_dx, moi = (d ? d.kieu_dx : p.kieu_dx) !== 'nangcap', ten = (d && d.ten) || p.ten || p.ma || '';
+  const n = d && d.phienban_goc, han = (d && d.het_han) || (x.dxk && x.dxk.het_han);
+  let h = '<div class="dxk-the" role="group" aria-label="' + esc(moi ? C.K02 : C.K03) + '"><div class="dxk-dau">' + icoMau(ICON['graduation-cap'], 'var(--xanh-chu)', 20)
+    + '<span>' + cum(moi ? C.K02 : C.K03) + '</span><span class="dxk-pill">' + xdDien(C.K05) + '</span></div>'
+    + '<div class="dxk-ten">' + xdDien(moi || !n ? C.K04b : C.K04, {'{tên}': esc(ten), '{ma}': esc((d && d.ma) || p.ma || ''), '{n}': esc(String(n || 1)), '{n+1}': esc(String((n || 0) + 1))}) + '</div>';
+  if (!d) return h + '<div class="dxk-ghi">' + icoMau(ICON.loader, 'var(--phu)', 16) + '</div></div>';   // chờ A40
+  const viec = (d.da_sua || []).map(k => C.K21_viec[k]).filter(Boolean);
+  if ((d.da_sua || []).length && viec.length) h += '<div class="dxk-ghi">' + xdDien(C.K21, {'{n}': esc(dxkSo(d.da_sua.length)), '{việc}': viec.map(esc).join(' · ')}) + '</div>';
+  if (moi) { const mo = !!(D.dxkMo && D.dxkMo[ma]);
+    h += '<pre class="dxk-than' + (mo ? '' : ' dxk-thu') + '">' + esc(dxkTepChu(d)) + '</pre>'
+      + '<button type="button" class="dxk-mo" data-dxk-mo="' + esc(ma) + '" aria-expanded="' + mo + '">' + icoMau(ICON['chevron-down'], 'var(--xanh-chu)', 16) + esc(C.K07[mo ? 1 : 0]) + '</button>'; }   // icon có sẵn; mở → xoay 180° (CSS)
+  else h += dxkSoTS(d);
+  if ((d.loi || []).length) h += '<div class="dxk-loi" role="alert"><span>' + xdDien(C.K14, {'{n}': esc(dxkSo(d.loi.length))}) + '</span><ul>'
+    + d.loi.map(y => '<li><span>' + esc(y.chu || '') + '</span>' + (y.cach_sua ? '<span class="dxk-ghi">' + esc(CHU_SUA['d01'] + ' ' + y.cach_sua) + '</span>' : '') + '</li>').join('') + '</ul></div>';
+  h += dxkCanh(d.canh_bao);
+  if (laChuTk()) h += '<div class="dxk-nut"><button type="button" class="btn btn-chinh" data-dxk-luu="' + esc(ma) + '"' + (d.duyet_duoc && !(d.loi || []).length ? '' : ' disabled') + '>' + esc(C.K06[0]) + '</button>'
+    + '<button type="button" class="btn btn-phu" data-dxk-tuchoi="' + esc(ma) + '">' + esc(C.K06[1]) + '</button>'
+    + (han ? '<span class="dxk-han">' + xdDien(C.K09, {'{giờ}': esc(gio(han)), '{ngày}': esc(dxkNgay(han))}) + '</span>' : '') + '</div>';
+  else h += dxkDong('lock', 'var(--phu)', cum(C.K17));
+  return h + '</div>';
+}
+function dxkHtml(x) {   // PD113: 01 thẻ / tin đề xuất; tin kết quả 'ket_dexuat_kynang' không vẽ riêng (trạng thái tính ở máy chủ – D7)
+  const C = CHU_DXK, p = x.phu || {};
+  if (p.loai !== 'de_xuat_kynang') return '';
+  const ma = p.ma_dx || '', t = (x.dxk && x.dxk.trangthai) || (ma ? 'cho' : p.bao === 'thieu_dong' ? 'khoi_hong' : 'khong_tep'), ten = esc(p.ten || p.ma || '');
+  let h;
+  if (t === 'khoi_hong') h = dxkDong('triangle-alert', 'var(--xem)', xdDien(C.K15));
+  else if (t === 'khong_tep') h = dxkDong('triangle-alert', 'var(--xem)', xdDien(C.K32));
+  else if (t === 'da_luu') h = dxkGon('circle-check', 'var(--dat)', xdDien(C.K10, {'{tên}': ten, '{n}': esc(String(x.dxk.phienban || 1))})
+      + ' ' + cum(CHU_SUA['d14']) + (p.ma ? '<span class="dxk-gon-nut"><button type="button" class="btn btn-phu nho" data-dxk-tep="' + esc(p.ma) + '">' + icoMau(ICON.download, 'var(--chu)', 16) + esc(CHU_KN_NUT.tai_ban) + '</button></span>' : ''));   // nút xuống dòng riêng dưới chữ
+  else if (t === 'tu_choi') h = dxkGon('circle-x', 'var(--phu)', xdDien(C.K11, {'{tên}': ten, '{n}': esc(String((D.dxk && D.dxk[ma] && D.dxk[ma].phienban_goc) || 1))}));
+  else if (t === 'het_han') h = dxkGon('clock-alert', 'var(--phu)', xdDien(C.K12));
+  else if (D.dxkXd && D.dxkXd[ma]) h = dxkGon('triangle-alert', 'var(--xem)', xdDien(C.K13, {'{tên}': ten, '{n}': esc(String(D.dxkXd[ma]))}));   // 409 – C6
+  else { h = dxkThe(x, D.dxk && D.dxk[ma]); if (ma && !(D.dxk && D.dxk[ma])) queueMicrotask(() => dxkNap(ma)); }
+  if (p.bao === 'khoi_thu_hai') h += dxkDong('info', 'var(--xanh-chu)', xdDien(C.K20, {'{n}': esc(dxkSo(p.so_khoi || 2)), '{tên}': ten}));
+  if (D.dxkBao && D.dxkBao[ma] === 'K18') h += dxkDong('info', 'var(--xanh-chu)', cum(C.K18));   // CDO-C4-DOICHIEU (2)
+  return '<div class="dxk-tin" data-dxk="' + esc(ma || x.id) + '">' + h + '</div>';
+}
+async function dxkNap(ma) {   // A40: thân / trước – sau / lỗi / cảnh báo của thẻ chờ lưu; 404 → K18, 410 → đọc lại cuộc (trạng thái hết hạn K12)
+  D.dxk = D.dxk || {}; D.dxkDang = D.dxkDang || {};
+  if (D.dxkDang[ma]) return; D.dxkDang[ma] = 1;
+  try { D.dxk[ma] = await api('/trochuyen/de_xuat/' + encodeURIComponent(ma)); dxkVeLai(ma); }
+  catch (e) { if (e.status === 404 || e.status === 410) { D.dxkBao = D.dxkBao || {}; if (e.status === 404) D.dxkBao[ma] = 'K18'; if (D.htId) await moHt(D.htId); } }
+  finally { delete D.dxkDang[ma]; }
+}
+function dxkVeLai(ma) { const x = (D.tin || []).find(y => y.phu && y.phu.loai === 'de_xuat_kynang' && y.phu.ma_dx === ma);
+  const el = document.querySelector('[data-dxk="' + ma + '"]'); if (x && el) el.outerHTML = dxkHtml(x); }
+async function dxkBam(ma, viec, nut) {   // A41 Lưu / A42 Từ chối → đọc lại cuộc (trạng thái mới tính ở máy chủ); 404 K18 · 409 K13 · 410 K12 · 422 đọc lại A40
+  if (nut) nut.disabled = true; D.dxkBao = D.dxkBao || {}; D.dxkXd = D.dxkXd || {};
+  try { await api('/trochuyen/de_xuat/' + encodeURIComponent(ma) + '/' + viec, {}); delete D.dxkBao[ma]; if (D.htId) await moHt(D.htId); return; }
+  catch (e) {
+    if (e.status === 404) { D.dxkBao[ma] = 'K18'; if (D.htId) await moHt(D.htId); return; }
+    if (e.status === 410) { if (D.htId) await moHt(D.htId); return; }
+    if (e.status === 409) { const m = /bản (\d+)/.exec(String(e.message || '')); D.dxkXd[ma] = m ? Number(m[1]) : 1; dxkVeLai(ma); return; }
+    if (e.status === 422) { if (D.dxk) delete D.dxk[ma]; dxkVeLai(ma); return; }
+    bao(cau(e.message), 'loi');
+  }
+  if (nut) nut.disabled = false;
+}
+// PD112: lúc chữ chạy dần ẩn khối `igm360-kynang` (cả khi chưa có dấu đóng, cả dòng mở đang gõ dở) – thay bằng 01 dòng K01 (dấu \u0004)
+const DXK_NHAN = 'igm360-kynang';
+function dxkAnChay(s) {
+  let r = String(s).replace(/(^|\n)[ ]{0,3}(`{3,})[ \t]*igm360-kynang[ \t]*(?:\r?\n[\s\S]*?(?:\r?\n[ ]{0,3}\2`*[ \t]*(?=\r?\n|$)|$)|$)/g, '$1\n\n\u0004\n\n');
+  const m = /(^|\n)[ ]{0,3}`{3,}[ \t]*([a-z0-9-]*)$/.exec(r);   // dòng mở đang gõ dở ở cuối: nhãn là đầu của igm360-kynang → ẩn
+  if (m && DXK_NHAN.startsWith(m[2])) r = r.slice(0, m.index) + m[1];
+  return r;
+}
+const dxkDongChay = () => '<p class="dxk-dang">' + icoMau(ICON.loader, 'var(--phu)', 16) + '<span>' + cum(CHU_DXK.K01) + '</span></p>';
+// </DXK>
 // ---- Màn 08 Trò chuyện AI
 function nhomNgay(iso) { const d = hien(iso || '').slice(0, 10), h = homNay(), q = new Date(Date.parse(h) - 86400e3).toISOString().slice(0, 10), t = new Date(Date.parse(h) - 6 * 86400e3).toISOString().slice(0, 10);
   const N = CHU_TC['1']; return d === h ? N[1] : d === q ? N[2] : d >= t ? N[3] : N[4]; }   // PD14: nhãn QĐ455 dòng 1 + "CŨ HƠN" QĐ546 (14); 07 ngày = hôm nay lùi 06 ngày
@@ -1861,7 +1992,7 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
   if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + '<div class="tn toi"><div class="tn-noi">' + esc(x.noidung).replace(/\n/g, '<br>') + '</div></div>';
   if (x.phu && x.phu.loai === 'da_tom') return typeof p13DongTom === 'function' ? p13DongTom(x) : '';   // 0.11.0 P13 T3-06: dòng báo đã tóm (cờ TẮT → không vẽ)
   if (x.phu && (x.phu.loai === 'xin_duyet' || x.phu.loai === 'ket_duyet')) return xdHtml(x, arguments[2]);   // 0.11.0 PD85: trước nhánh hethong – 0 nút "Mở Mô hình AI" (QĐ350)
-  if (x.phu && (x.phu.loai === 'de_xuat_kynang' || x.phu.loai === 'ket_dexuat_kynang')) return '';   // 0.11.0 P21 N-D12-2 (a): TẠM tới T4-08 (thẻ đề xuất) – không vẽ hộp lỗi rỗng
+  if (x.phu && (x.phu.loai === 'de_xuat_kynang' || x.phu.loai === 'ket_dexuat_kynang')) return dxkHtml(x);   // 0.11.0 P21 T4-08 (PD113): thẻ đề xuất kỹ năng – trước nhánh hethong (0 khối lỗi, 0 "Mở Mô hình AI")
   if (x.vai === 'hethong') return '<div class="tn-bao do">' + ICON['circle-alert'] + '<span class="f1">' + cum(x.noidung) + '</span>'
     + (x.phu && x.phu.loai === 'luot_cat' ? '' : '<button class="btn btn-phu nho" data-trang="13">Mở Mô hình AI</button>') + '</div>';   // QĐ350
   return '<div class="tn ai"><div class="tn-ico">' + (ICON.tn_ai || ICON.sparkles) + '</div><div class="tn-noi">' + cum(x.noidung).split(/\n{2,}/).map(o => '<p>' + o.replace(/\n/g, '<br>') + '</p>').join('')
@@ -1893,11 +2024,12 @@ const vungCuon = () => { const c = $('.tc-than'); if (c && c.scrollHeight > c.cl
   const v = S.xem !== 'mb' && $('#app .cuon-trong'); return v && v.scrollHeight > v.clientHeight ? v : (document.scrollingElement || document.documentElement); };
 function veChay() { LUOT.hen = 0; const b = $('#tn-chay'), c = vungCuon(); if (!b) return;
   const day = !c || c.scrollHeight - c.scrollTop - c.clientHeight <= 40, doan = cum(boKhoiAn(LUOT.chu)).split(/\n{2,}/);
-  b.querySelector('.tn-noi').innerHTML = doan.map((o, i) => '<p>' + o.replace(/\n/g, '<br>')
-    + (i === doan.length - 1 ? '<span class="dang-viet"></span>' : '') + '</p>').join('');
+  b.querySelector('.tn-noi').innerHTML = doan.map((o, i) => (o.trim() === '\u0004' ? (typeof dxkDongChay === 'function' ? dxkDongChay() : '') : '<p>' + o.replace(/\n/g, '<br>')   // P21 PD112: khối kỹ năng → K01
+    + (i === doan.length - 1 ? '<span class="dang-viet"></span>' : '') + '</p>')).join('');
   if (c && day) c.scrollTop = c.scrollHeight; }
 // PD08 (F04 CDA): khối ẩn <!--IGM360_XUNGHO {json}--> máy chủ bỏ trước khi lưu tin; lúc chữ chạy dần cũng không hiện
-const boKhoiAn = s => String(s).replace(/<!--IGM360_[A-Z]+[\s\S]*?(?:-->|$)/g, '').replace(/<!-{0,2}[A-Z0-9_]*$/, '');
+// 0.11.0 P21 PD112: + khối `igm360-kynang` (cả khi chưa đóng) → 01 dòng K01 (dxkAnChay – khối <DXK>)
+const boKhoiAn = s => (r => typeof dxkAnChay === 'function' ? dxkAnChay(r) : r)(String(s).replace(/<!--IGM360_[A-Z]+[\s\S]*?(?:-->|$)/g, '').replace(/<!-{0,2}[A-Z0-9_]*$/, ''));
 const henVe = () => { if (!LUOT.hen) LUOT.hen = requestAnimationFrame(veChay); };   // H4: gộp mẩu, vẽ 01 lần mỗi khung hình
 async function xongLuot(ds, tl, gh) {   // T1, T2: thay toàn bộ phần đang chạy bằng câu đã lưu (giữ dòng vàng, nhãn như nay)
   const v = vungCuon(), day = !v || v.scrollHeight - v.scrollTop - v.clientHeight <= 40;   // SUA-P3: đo trước khi vẽ lại
@@ -1906,7 +2038,7 @@ async function xongLuot(ds, tl, gh) {   // T1, T2: thay toàn bộ phần đang 
   if (D.htId && ((tl && tl.phu && tl.phu.loai === 'xin_duyet') || (typeof xdCho === 'function' && xdCho(ds)))) { ghiHong(tl, gh); await moHt(D.htId); veNutMh(); return; }
   if (D.nenBat && D.htId) { try { const c = await api('/trochuyen/' + encodeURIComponent(D.htId)); ghiHong(tl, gh); veTin(c.tinnhan, !day); veNutMh();   // 0.11.0 P13 T3-06: cờ BẬT – tin `da_tom` ghi trong lượt chỉ có ở bản đã lưu
       D.ht = (await api('/trochuyen')).hoithoai; veDsHt(); return; } catch (e) { /* vẽ như cũ */ } }
-  ghiHong(tl, gh); veTin([...ds, tl], !day); veNutMh();
+  ghiHong(tl, gh); veTin([...ds, tl, ...(tl && tl.tin_them ? [tl.tin_them] : [])], !day); veNutMh();   // P21 PD112: + tin đề xuất kỹ năng (PD104)
   try { D.ht = (await api('/trochuyen')).hoithoai; veDsHt(); } catch (e) { /* danh sách cuộc cập nhật ở lần sau */ } }
 function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id;
   const es = new EventSource('/api/trochuyen/luot/' + encodeURIComponent(id) + '/sukien'); LUOT.es = es;
@@ -3074,6 +3206,12 @@ document.addEventListener('click', async ev => {
   else if ('tcMo' in d) { datThu(false, $('#p08')); veCot(); if (XT) veXem(XT.muon); }   // QĐ716: khung xem đang mở → tính lại chia đôi / phủ
   else if ('tcTimdai' in d) { datThu(false, $('#p08')); veCot(); if (XT) veXem(XT.muon); const i = $('#tc-tim input'); if (i) i.focus(); }   // CDO F7: mở cột + con trỏ vào ô tìm
   else if (d.xdDuyet) { await duyetTin(d.xdDuyet, d.xdCho === '1', t); return; }   // 0.11.0 PD85: Cho phép 01 lần / Từ chối → A35
+  else if (d.dxkLuu || d.dxkTuchoi) { await dxkBam(d.dxkLuu || d.dxkTuchoi, d.dxkLuu ? 'luu' : 'tuchoi', t); return; }   // 0.11.0 P21: A41 / A42
+  else if (d.dxkMo) { const c = vungCuon(), q = '[data-dxk="' + d.dxkMo + '"]', the0 = document.querySelector(q), t0 = the0 ? the0.getBoundingClientRect().top : 0;   // K07 Xem toàn văn / Thu gọn
+    D.dxkMo = D.dxkMo || {}; D.dxkMo[d.dxkMo] = !D.dxkMo[d.dxkMo]; dxkVeLai(d.dxkMo);
+    const the1 = document.querySelector(q); if (c && the0 && the1) c.scrollTop += the1.getBoundingClientRect().top - t0; }   // M26: đầu thẻ đứng yên, thân mở xuống dưới (vùng cuộn đang bám đáy)
+  else if (d.dxkTep) { const a = document.createElement('a'); a.href = '/api/kynang/' + encodeURIComponent(d.dxkTep) + '/tep'; a.download = '';   // A12 Tải bản đang dùng
+    document.body.appendChild(a); a.click(); a.remove(); }
   else if (d.xtXem) moXem(d.xtXem, d.xtSo, d.xtTen);   // 0.11.0 PD84: Xem trang web AI tạo (A37)
   else if ('xtDong' in d) dongXem();   // ✕ / ‹ (X04, X09)
   else if ('tcMoi' in d) { boLuot(); dongXem(); D.htId = null; D.ghimMoi = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }

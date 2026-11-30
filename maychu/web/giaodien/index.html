@@ -684,6 +684,55 @@ nav.menu .logo{gap:14px;padding-left:20px}
 .mb .xd-nut .btn{flex:1;height:44px}
 .mb .xd-dong{margin-left:0;width:100%}
 .mb .xd-chip .btn{height:44px}
+/* 0.11.0 P21 T4-08 – thẻ đề xuất kỹ năng trong cuộc (PD113; QĐ711, QĐ575, QĐ678; bản vẽ CDO VE704_04, Q704_kn_*; CDO 5.428,
+   CDO-C4-DOICHIEU (1)): tiền tố dxk-; dùng chung có chủ ý .so-truoc-sau, .chu-an (PD40). 0 vạch mép trái (QĐ575), 0 bóng; nền chỉ
+   --khoi, --xam; thẻ ≤ 720 px, thẳng mép chữ tin AI (icon 30 + khe 12 = 42). Điện thoại: bảng Trước · Sau xếp dọc 02 ô + nhãn
+   (luật RIÊNG dxk-, không đổi .mb #p27 .so-truoc-sau), 02 nút chia đôi hàng cao 44. */
+.dxk-tin{padding-left:42px;max-width:100%;display:flex;flex-direction:column;gap:8px}
+.dxk-the{background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:720px;min-width:0}
+.dxk-dau{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--chu)}
+.dxk-pill{margin-left:auto;font-size:12px;font-weight:600;color:var(--xem);border:1px solid var(--xem);border-radius:999px;padding:2px 10px;white-space:nowrap}
+.dxk-ten{font-size:13px;color:var(--phu);overflow-wrap:anywhere}
+.dxk-ten b{color:var(--chu);font-weight:600}
+.dxk-ghi{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--phu);overflow-wrap:anywhere}
+.dxk-than{margin:0;background:var(--xam);border-radius:8px;padding:12px;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--chu);white-space:pre-wrap;overflow-wrap:anywhere}
+.dxk-thu{max-height:9.6em;overflow:hidden}
+.dxk-mo{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:none;border:0;padding:4px 0;min-height:28px;color:var(--xanh-chu);font-size:13px;font-weight:600;cursor:pointer}
+.dxk-mo[aria-expanded="true"] svg{transform:rotate(180deg)}
+.dxk-so{grid-template-columns:96px minmax(0,1fr) minmax(0,1fr)}
+.dxk-so-dau,.dxk-so-hang{display:contents}
+.dxk-so-dau>span{background:var(--xam);font-weight:600;color:var(--phu);padding:8px 10px}
+.dxk-so-hang>span{padding:8px 10px;border-top:1px solid var(--ke);overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
+.dxk-so-ten{color:var(--phu)}
+.dxk-so-o{min-width:0}
+.dxk-so-nhan{display:none}
+.dxk-loi{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--chu);line-height:1.5}
+.dxk-loi ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.dxk-loi li{overflow-wrap:anywhere}
+.dxk-loi li>.dxk-ghi{display:block;margin-top:2px}
+.dxk-canh{display:flex;flex-direction:column;gap:8px;background:var(--xam);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--chu);line-height:1.5;text-wrap:pretty}
+.dxk-canh-dong{display:flex;gap:8px;align-items:flex-start;overflow-wrap:anywhere}
+.dxk-canh-dong>svg{margin-top:2px}
+.dxk-canh-cuoi{padding-left:24px;font-weight:600}
+.dxk-nut{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dxk-han{font-size:12px;color:var(--phu);margin-left:auto}
+.dxk-gon{display:inline-flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--phu);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:10px 14px;max-width:720px;line-height:1.5;text-wrap:pretty;align-self:flex-start}
+.dxk-gon>svg{flex:none;margin-top:2px}
+.dxk-gon>span{min-width:0}
+.dxk-gon-nut{display:flex;margin-top:8px}
+.dxk-gon b{color:var(--chu);font-weight:600}
+.dxk-bao{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--phu);line-height:1.5;max-width:720px;text-wrap:pretty}
+.dxk-bao>svg{flex:none;margin-top:2px}
+.dxk-bao b{color:var(--chu);font-weight:600}
+.dxk-dang{display:flex;gap:8px;align-items:center;color:var(--phu)}
+.mb .dxk-the{padding:14px}
+.mb .dxk-so{grid-template-columns:minmax(0,1fr)}
+.mb .dxk-so-dau{display:none}
+.mb .dxk-so-nhan{display:block;font-size:12px;font-weight:600;color:var(--phu)}
+.mb .dxk-so-ten{background:var(--xam);font-weight:600}
+.mb .dxk-nut .btn{flex:1;height:44px}
+.mb .dxk-han{margin-left:0;width:100%}
+.mb .dxk-gon .btn{height:44px}
 /* 0.11.0 P13 T3-06 – dòng báo đã tóm / bỏ lượt cũ, hộp bản tóm, công tắc tự tóm ở menu ⋯ của cuộc (QĐ725 (3); bản vẽ VE-P13 CDO): tiền tố tg-;
    0 vạch mép trái (QĐ575), 0 bóng mới (menu dùng .tha, hộp dùng .lop/.hop có sẵn); nền chỉ --khoi, --xam; dòng báo thẳng mép chữ tin AI (42).
    Điện thoại: nút cao 44, nút dòng báo xuống dòng dưới chữ, hộp bản tóm toàn màn (bản vẽ P13_p13_hop_390). */

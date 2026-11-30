@@ -244,8 +244,15 @@ def _gan_k22(tin: list, dx: list, thumuc) -> None:
         if p.get("loai") != PHU_DXK or not p.get("ma_dx") or not p.get("ma"):
             continue
         k = ket.get(p["ma_dx"])
-        if k is not None:
-            kp, kvt = k
+        dau = None
+        if k is None:   # N-C4b-5 (CDA 16.8 (3)): tin kết quả chưa ghi được mà còn tệp dấu → dùng {ket, phienban} của tệp dấu;
+            try:        # đường lịch sử chỉ đọc: KHÔNG ghi bù, không xóa tệp
+                from maychu.hethong.mohinh import kynang
+                dau = kynang.doc_dau_ket(p["ma_dx"], thumuc)
+            except Exception:  # noqa: BLE001
+                dau = None
+        if k is not None or dau is not None:
+            kp, kvt = k if k is not None else (dau, vt)   # tệp dấu: gắn ở lượt đề xuất gốc (chưa có tin kết quả để định vị)
             dong = (CHU_K22["luu"].format(ma=p["ma"], n=kp.get("phienban")) if kp.get("ket") == "luu"
                     else CHU_K22["tuchoi"].format(ma=p["ma"]))
             vt = kvt

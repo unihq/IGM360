@@ -53,6 +53,8 @@ LUOT = [
     ("M24", {"BAI": "M24", "KHO": "1440"}),   # 0.11.0 P20 (PD95): kéo thả chuột + ca cảm ứng 844 × 390 (S5)
     ("M22", {"BAI": "M22", "KHO": "1440,1024,390"}),   # 0.11.0 P19 (PD85): tin xin duyệt 06 trạng thái + chip tệp AI tạo
     ("M22", {"BAI": "M22", "KHO": "1440,1024,390", "CHEDO": "toi"}),
+    ("M26", {"BAI": "M26", "KHO": "1440,1024,390"}),   # 0.11.0 P21 T4-08 (PD113): thẻ đề xuất kỹ năng – 05 thẻ + 02 dòng gọn, Chủ / không Chủ
+    ("M26", {"BAI": "M26", "KHO": "1440,1024,390", "CHEDO": "toi"}),
     ("M25", {"BAI": "M25", "KHO": "1440,1024,390"}),   # 0.11.0 P19 (PD84, QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
     ("M27", {"BAI": "M27", "KHO": "1440,1280,1024,390"}),   # 0.11.0 P19 (PD117, PD118, QĐ716): đường ngăn, tự đóng, tự thu cột
     ("M27", {"BAI": "M27", "KHO": "1440", "CHEDO": "toi"}),
@@ -292,6 +294,36 @@ def cham(bai, d):
                 kq.append("tài khoản 02 chưa lên trước 01")
             if (th.get("dau_lech") or 0) > 0 or (th.get("troi") or 0) > 0 or (th.get("de_nav") or 0) > 0 or g.get("cuon_ngang"):
                 kq.append(f"khi kéo: đầu màn lệch {th.get('dau_lech')}, trôi {th.get('troi')}, đè thanh trái {th.get('de_nav')}, cuộn ngang {g.get('cuon_ngang')}")
+    elif bai == "M26":   # 0.11.0 P21 T4-08 (phiếu M26; PD113; QĐ575, QĐ678; CDO 5.428, CDO-C4-DOICHIEU (1)): như M22 + thẻ ≤ 720, mép trái = chữ tin AI
+        chu = d.get("ten", "").endswith("_chu")   # ≤ 1 px; 390: Trước · Sau 01 cột + nhãn, nút ≥ 44; F2 0 phần tử lạ; mở / thu thân: đầu màn 0 lệch, ô nhập 0 che
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        mong = (5, 2, 5 if chu else 0, 0 if chu else 5, 1)
+        if (g.get("so_the"), g.get("so_gon"), g.get("so_nut"), g.get("so_k17"), g.get("so_tai")) != mong or g.get("mo_mh") or g.get("tn_bao"):
+            kq.append(f"khối: thẻ {g.get('so_the')}, gọn {g.get('so_gon')}, nút Lưu {g.get('so_nut')}, K17 {g.get('so_k17')}, Tải bản đang dùng {g.get('so_tai')},"
+                      f" Mở Mô hình AI {g.get('mo_mh')}, tn-bao {g.get('tn_bao')} (cần {mong}, False, 0)")
+        if (g.get("rong") or 0) > 720:
+            kq.append(f"thẻ rộng {g.get('rong')} px (tối đa 720)")
+        if g.get("mep") is None or g["mep"] > 1:
+            kq.append(f"mép trái thẻ lệch chữ tin AI {g.get('mep')} px (tối đa 1)")
+        if g.get("la_f2") != 0:
+            kq.append(f"thẻ F2: {g.get('la_f2')} phần tử lạ")
+        if g.get("lech") is None or g["lech"] > 0.5 or (g.get("lech_the") or 0) > 0.5:
+            kq.append(f"mở / thu thân: đầu màn lệch {g.get('lech')}, đầu thẻ lệch {g.get('lech_the')} px")
+        if g.get("che"):
+            kq.append(f"ô nhập bị che {g['che']}")
+        if dt and (g.get("cot") != 1 or not g.get("nhan")):
+            kq.append(f"390: bảng Trước · Sau {g.get('cot')} cột, nhãn {g.get('nhan')} (cần 01 cột + nhãn)")
+        if not dt and g.get("cot") != 3:
+            kq.append(f"bảng Trước · Sau {g.get('cot')} cột (cần 03)")
+        for k, ds, nhan in (("so_de", "de", "đè"), ("so_vuot", "vuot", "tràn khối"), ("so_cat", "cat", "chữ bị cắt"), ("so_tuong_phan", "tuong_phan", "chữ dưới 4,5"),
+                            ("so_icon", "icon", "icon dưới 3"), ("so_vien", "vien", "viền nút dưới 3"), ("so_vach_trai", "vach_trai", "vạch mép trái (QĐ575)")):
+            if g.get(k):
+                kq.append(f"{nhan} {g[k]}: {(g.get(ds) or [])[:2]}")
+        if g.get("cuon_ngang"):
+            kq.append("trang cuộn ngang")
+        if dt and any(min(n) < 44 for n in g.get("nut") or []):
+            kq.append(f"390: nút {g.get('nut')} (cần ≥ 44 × 44)")
     elif bai == "M22":   # 0.11.0 P19 (phiếu mục 5, PD85): 01 khối / dấu; 0 đè, 0 tràn, 0 cắt; chữ ≥ 4,5, icon / viền nút ≥ 3; 390 nút ≥ 44; 0 vạch trái
         if g.get("loi_man"):
             kq.append(g["loi_man"])

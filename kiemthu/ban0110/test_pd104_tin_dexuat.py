@@ -84,6 +84,8 @@ class KiemPD104(NenTin):
         tl = kq["tra_loi"]
         self.assertEqual(tl["vai"], "ai")
         self.assertEqual(tl["tin_them"]["phu"]["ma_dx"], p["ma_dx"])                         # `_tra_loi` trả `tin_them`
+        self.assertEqual(tl["tin_them"]["dxk"]["trangthai"], "cho")                          # T4-08 PD112: giao diện vẽ thẻ ngay
+        self.assertTrue(tl["tin_them"]["dxk"]["het_han"])
         d = kynang.doc_dx_kynang(p["ma_dx"], self.dl)
         self.assertEqual(d["tin_id"], ds[1][4])                                              # đề xuất gắn đúng tin AI
         self.assertEqual(d["hoithoai_id"], kq["hoithoai_id"])
@@ -302,11 +304,16 @@ class KiemPD105Claude(NenGoi):
 @unittest.skipUnless(CO_NODE, "máy không có node")
 class KiemND12Giaodien(unittest.TestCase):
     def test_nd12_2_khong_ve_hop_loi(self):
-        # N-D12-2 (a): TẠM tới T4-08 – 02 loại tin P21 không vẽ hộp lỗi `tn-bao do` + nút "Mở Mô hình AI"
+        # N-D12-2 (a): 02 loại tin P21 không vẽ hộp lỗi `tn-bao do` + nút "Mở Mô hình AI". T4-08 (PD113) thay dòng TẠM trả '' bằng
+        # thẻ thật đúng kế hoạch (CPO D12-CHOT) → kiểm bằng khung có khối <DXK>: tin đề xuất vẽ thẻ dxk-, tin kết quả không vẽ riêng
+        from kiemthu.ban0110.khung_p21 import chay_dxk
         for loai in ("de_xuat_kynang", "ket_dexuat_kynang"):
             x = {"id": "h1", "vai": "hethong", "noidung": "", "trangthai": "xong", "luc": "2026-11-30T10:14:00+07:00",
                  "phu": {"loai": loai, "ma_dx": "01J0000000000000000000000A", "so_loi": 0, "canh_bao": []}}
-            self.assertEqual(chay_js("console.log(JSON.stringify(tinHtml(" + js(x) + ")));"), "", loai)
+            h = chay_dxk("console.log(JSON.stringify(tinHtml(" + js(x) + ")));")
+            self.assertNotIn("tn-bao do", h, loai)
+            self.assertNotIn("Mở Mô hình AI", h, loai)
+            self.assertEqual(h.startswith('<div class="dxk-tin"'), loai == "de_xuat_kynang", loai)
         # tin hệ thống lỗi khác vẫn vẽ hộp lỗi như cũ
         x = {"id": "h2", "vai": "hethong", "noidung": "Lỗi nguồn", "trangthai": "loi", "luc": "2026-11-30T10:14:00+07:00", "phu": None}
         self.assertIn("tn-bao do", chay_js("console.log(JSON.stringify(tinHtml(" + js(x) + ")));"))
