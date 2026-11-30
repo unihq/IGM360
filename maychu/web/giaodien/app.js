@@ -2022,8 +2022,10 @@ async function p14TinCu() {   // PD48: 30 tin cũ hơn tin đầu đang hiện; 
     else { const h0 = c ? c.scrollHeight : 0, y0 = c ? c.scrollTop : 0; veTin(ds, true); if (c) c.scrollTop = y0 + (c.scrollHeight - h0); } }
   catch (e) { if (e.status !== 401) bao(cau(e.message), 'loi'); } finally { P14.dangTin = false; } }
 document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('button[data-ht-them]')) p14Them(); });
-document.addEventListener('scroll', ev => { if (!P14.tinCu || P14.dangTin) return; const c = vungCuon();   // cuộn lên đầu vùng tin
-  if (c && (ev.target === c || (c === document.scrollingElement && ev.target === document)) && c.scrollTop < 120) p14TinCu(); }, true);
+function p14CuonTin(ev) {   // cuộn lên đầu vùng tin (cách đầu < 120 px) → tải tin cũ
+  if (!P14.tinCu || P14.dangTin) return; const c = vungCuon();
+  if (c && (ev.target === c || (c === document.scrollingElement && ev.target === document)) && c.scrollTop < 120) p14TinCu(); }
+document.addEventListener('scroll', p14CuonTin, true);
 // ---- T5-06 phần 2a (PD50; QĐ433, QĐ438, QĐ448 bản vẽ TC_menu / TC_xoa / TC_doiten). Chữ: QĐ455 (CHU_TC '3', '4') + QĐ208 (số # ở
 // chú thích) + TẠM P14-01…P14-03 (Danhsach_Chu_Tam_0110 mục 1k – QĐ648). Menu ⋯ = 01 hộp nổi role=menu ở mọi khổ (390 cũng nổi –
 // QĐ448, 0 tấm trượt), neo theo nút ⋯ / điểm bấm, trọn trong cửa sổ. "Chia sẻ link" ẩn tới P15 (CDO-C5-DOICHIEU (3)). N07 / N08
@@ -2119,7 +2121,7 @@ function p14HopXoa(x) {   // TC_xoa: Hủy · Lưu trữ · Xóa (hộp trong tr
     + '<b id="p14x-t">' + esc(C[0]) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_TC['20'][6]) + '">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>'
     + '<div class="hop-than t13">' + esc(C[1].replace('{tên}', x.tieude || '')) + '</div><div class="hop-chan"><button type="button" class="btn btn-phu" data-dong>' + esc(CHU_P14B.huy) + '</button>'
     + '<button type="button" class="btn btn-phu" data-p14="luuTru" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON.archive, 'var(--chu)', 16) + esc(CHU_TC['3'][6]) + '</button>'
-    + '<button type="button" class="btn btn-chinh" data-p14="xoaThat" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['trash-2'], '#fff', 16) + esc(CHU_TC['3'][7]) + '</button></div></div>';
+    + '<button type="button" class="btn btn-chinh" data-p14="xoaThat" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['trash-2'], 'currentColor', 16) + esc(CHU_TC['3'][7]) + '</button></div></div>';
   const e = $('#h-p14xoa'); if (e) e.innerHTML = h; else $('#khung').insertAdjacentHTML('beforeend', '<div class="lop" id="h-p14xoa" hidden>' + h + '</div>');
   mo('h-p14xoa'); const n = $('#h-p14xoa [data-p14="xoaThat"]'); if (n) n.focus(); }
 async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
@@ -2182,7 +2184,7 @@ const p14HtmlLoc = () => '<button type="button" class="tc-loc-nut" data-p14-loc 
 const p14HtmlNhom = () => !(D.nhom || []).length || P14.xem ? '' : '<div class="nhom-ht">' + esc(CHU_P14C.nhomTieu) + '</div>' + D.nhom.map(n =>
   '<button type="button" class="ht ht-nhom' + (P14.nhom === n.id ? ' on' : '') + '" data-p14-nhom="' + esc(n.id) + '">' + icoMau(ICON.folder, 'var(--phu)', 16)
   + '<span>' + esc(n.ten) + '</span><span class="ht-so">' + esc(String(n.so || 0).padStart(2, '0')) + '</span></button>').join('');
-function p14HtmlCon(x) {   // menu con "Chuyển vào thư mục ▸": ← về menu chính · các thư mục (thư mục đang ở được đánh dấu) · Chưa xếp thư mục · Tạo thư mục
+function p14HtmlCon(x) {   // menu con "Chuyển vào thư mục ▸": ← về menu chính · các thư mục (thư mục đang ở được đánh dấu) · ra khỏi thư mục (CHU_TC.chua_xep) · Tạo thư mục
   const ten = CHU_TC['3'][1].replace(' ▸', ''), muc = (k, ic, chu, them = '') => '<button type="button" class="tha-muc" data-p14="' + k + '" data-p14-ma="' + esc(x.id) + '"'
     + them + ' tabindex="-1">' + icoMau(ICON[ic], 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
   return '<div class="ht-menu-ds" role="menu" aria-label="' + esc(ten) + '">' + muc('veMenu', 'chevron-left', ten, ' role="menuitem"') + '<div class="ht-vach" role="separator"></div>'
@@ -2241,7 +2243,7 @@ function p14HtmlXem(bay) {
     + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button></div>').join(''); }
 const p14HtmlKhoaXoa = (x, bay) => '<div class="tc-daxoa" id="tc-daxoa">' + icoMau(ICON['trash-2'], 'var(--phu)', 16) + '<span>'
   + CHU_P14D.khoaXoa.replace('{nn}', p14Hai(p14ConNgay(x.xoa_luc, bay))).split('**').map((t, i) => i % 2 ? '<b>' + esc(t) + '</b>' : esc(t)).join('') + '</span>'
-  + '<button type="button" class="btn btn-chinh" data-p14="layLai" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['archive-restore'], '#fff', 16) + esc(CHU_P14B.layLai) + '</button></div>';
+  + '<button type="button" class="btn btn-chinh" data-p14="layLai" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['archive-restore'], 'currentColor', 16) + esc(CHU_P14B.layLai) + '</button></div>';
 async function p14NapXem() { if (!P14.xem) return; const ds = await api('/trochuyen?gioihan=501&trangthai=' + P14.xem);
   P14.dsXem = ds.hoithoai || []; D.htDem = {luu: ds.so_luutru || 0, xoa: ds.so_daxoa || 0}; }
 function p14VeDs() {   // màn Đã lưu trữ / Đã xóa thay danh sách chính (ô lọc, ô tìm, hàng chân ẩn)
