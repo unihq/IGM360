@@ -175,10 +175,10 @@ const DO_M04 = buoc => `(async () => { ${M04_MO} ${M04_DO}
     if (!h || !h.offsetParent || !h.querySelector('.p15-dong')) return {loi_man: 'Quản lý link không mở / không có dòng'};
     if (${JSON.stringify(buoc)} === 'dslink') return {buoc: 'dslink', ...hop(h), de: de(h), cao_muc: cao15(h), tam: false, so_dong: h.querySelectorAll('.p15-dong').length,
       vach_trai: [...h.querySelectorAll('*')].filter(x => parseFloat(getComputedStyle(x).borderLeftWidth) >= 2 && getComputedStyle(x).borderTopWidth === '0px').length};
-    h.querySelector('[data-p15="thuHoi"]').click(); await ngu(500); h = document.querySelector('#h-p15 .hop');
+    const nutTh = h.querySelector('[data-p15="thuHoi"]'), maTh = nutTh.dataset.p15Ma; nutTh.click(); await ngu(500); h = document.querySelector('#h-p15 .hop');
     if (!h || !h.offsetParent || !h.querySelector('[data-p15="thuHoiThat"]')) return {loi_man: 'hộp hỏi thu hồi không mở'};
     const kq = {buoc: 'thuhoi', ...hop(h), de: de(h), cao_muc: cao15(h), tam: false}; h.querySelector('[data-dong]').click(); await ngu(300);
-    const s = await fetch('/api/chiase').then(r => r.json()); return {...kq, con_song: (s.ds || []).length}; }
+    const s = await fetch('/api/chiase').then(r => r.json()); return {...kq, con_song: (s.ds || []).filter(x => x.ma_lienket === maTh).length}; }   // CDA mục 23 NÊN (1): đúng link vừa bấm
   if (${JSON.stringify(buoc)} === 'menu') { const mo = [...document.querySelectorAll('#ds-ht .ht-hang.mo')];   // CDO T50506 (3): hàng mở menu tô nền, ⋯ viền; (6) chữ mục 01 dòng
     return {buoc: 'menu', ...hop(m), de: de(m), so_muc: m.querySelectorAll('[role^="menuitem"]').length, cao_muc: cao(m), tam: !!m.querySelector('.tam-truot, .tt-day'),
       so_mo: mo.length, nen_mo: mo[0] ? getComputedStyle(mo[0]).backgroundColor : '', vien_ba: mo[0] && mo[0].querySelector('.ht-ba') ? getComputedStyle(mo[0].querySelector('.ht-ba')).borderTopWidth : '',
