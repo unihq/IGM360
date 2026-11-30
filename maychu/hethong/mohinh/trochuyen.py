@@ -384,8 +384,12 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
             return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"] + (f" ({ly})" if ly else "") + ". Mở mục Mô hình AI để kiểm nguồn AI.",
                             trangthai="loi", tra_loi_cho=tin_hoi_id)
         chu, xungho = _hoc_xungho(kq["chu"], nguoidung_id, thumuc)   # PD08: bỏ khối ẩn TRƯỚC khi lưu tin
+        phu = {"luot_goc": luot_goc} if tep_ai else {}
+        bo = _bo_luot(kq.get("lichsu"))
+        if bo:
+            phu["bo_luot"] = bo
         tl = _ghi_tin(cn, hoithoai_id, "ai", chu, kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id,
-                      **({"tep": tep_ai, "phu": {"luot_goc": luot_goc}} if tep_ai else {}))
+                      **({"tep": tep_ai} if tep_ai else {}), **({"phu": phu} if phu else {}))
         if xungho:
             tl["xungho"] = xungho   # giao diện đổi chữ theo cách xưng vừa học (PD09)
         tl["nguon"], tl["nguon_id"] = kq["nguon"], kq.get("nguon_id")   # Z10a: giao diện đặt chữ theo mã nguồn
@@ -397,6 +401,16 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
         return tl
     finally:
         cn.close()
+
+
+def _bo_luot(ls: dict | None) -> dict | None:
+    """P13 T3-06 (QĐ725 (3); chữ N10 / N11): nguồn vừa trả lời đã bỏ lượt cũ ở trần an toàn → {den_luot, ly_do, loai} cho
+    dòng báo trên tin AI. 'tat_nen' (N10, nút Bật lại tự tóm) chỉ khi cờ BẬT + cuộc tắt tự tóm + nguồn mở lại được gốc –
+    bật lại thì lượt sau tóm được; còn lại 'tran' (N11: cờ TẮT, nguồn không công cụ, tóm chưa được)."""
+    if not ls or not ls.get("bo_den_luot"):
+        return None
+    tat = lichsu.NEN_BAT and not ls.get("cuoc_nen") and bool(ls.get("co_congcu"))
+    return {"den_luot": int(ls["bo_den_luot"]), "ly_do": "tat_nen" if tat else "tran", "loai": ls.get("loai")}
 
 
 def _ghi_lichsu(lt, ls: dict, thumuc) -> dict:
@@ -539,9 +553,52 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict | None:
                 t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc)
             tin.append(t)
         td = cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()[0]
+        nen = _nen_cuoc(cn, hoithoai_id)
     finally:
         cn.close()
-    return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": luot.dang_chay_cua(hoithoai_id)}
+    # P13 T3-06: `nen` = công tắc tự tóm của cuộc (mặc định bật); `nen_bat` = cờ toàn hệ thống (TẮT → giao diện ẩn công tắc,
+    # không vẽ dòng "Đã tóm") – CPO CUM3-BOSUNG
+    return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": luot.dang_chay_cua(hoithoai_id),
+            "nen": nen, "nen_bat": bool(lichsu.NEN_BAT)}
+
+
+def _nen_cuoc(cn, hoithoai_id: str) -> bool:
+    """H07 `tuychon_ghim_json` khóa `nen` khác false (cùng luật `lichsu.doc_goi`, không đọc tin)."""
+    r = cn.execute("SELECT tuychon_ghim_json FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+    try:
+        tc = json.loads(r[0]) if r and r[0] else {}
+    except ValueError:
+        tc = {}
+    return not (isinstance(tc, dict) and tc.get("nen") is False)
+
+
+def _cuoc_cua(cn, hoithoai_id: str, nguoidung_id: str) -> None:
+    """T3-06: cuộc không có → LookupError (404); có mà không phải người trong cuộc → PermissionError (403)."""
+    r = cn.execute("SELECT nguoidung_id FROM hoithoai WHERE id = ? AND loai = 'troly'", (hoithoai_id,)).fetchone()
+    if not r:
+        raise LookupError("khong_co")
+    if r[0] != nguoidung_id:
+        raise PermissionError("khong_trong_cuoc")
+
+
+def ban_tom(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
+    """P13 T3-06 – "Xem bản tóm": bản tóm đang dùng của cuộc, tách 06 mục (`lichsu.ban_tom`). Chỉ người trong cuộc."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        _cuoc_cua(cn, hoithoai_id, nguoidung_id)
+        return lichsu.ban_tom(cn, hoithoai_id)
+    finally:
+        cn.close()
+
+
+def dat_nen(hoithoai_id: str, nguoidung_id: str, bat: bool, thumuc=None) -> dict:
+    """P13 T3-06 – công tắc "Tự tóm hội thoại dài" (H07 `tuychon_ghim_json` khóa `nen`). Chỉ người trong cuộc."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        _cuoc_cua(cn, hoithoai_id, nguoidung_id)
+        return {"hoithoai_id": hoithoai_id, "nen": lichsu.dat_nen(cn, hoithoai_id, bat)}
+    finally:
+        cn.close()
 
 
 # ---------------- 0.11.0 P19: cổng duyệt AI ghi tệp (PD80–PD84) ----------------

@@ -98,6 +98,8 @@ CHU = {
 # 06 tiêu đề cố định của khuôn N34 (mốc tách mục cho hộp bản tóm T3-06); bản tóm thiếu / sai thứ tự → không dùng
 # T3-04 (CDA PTD-23 mục 10 (6)): tệp gốc lịch sử trong thư mục lượt – máy chủ ghi, AI chỉ đọc (chặn ghi: `moc_duyet.LICHSU`,
 # luật `deny` Edit ở `congai._caidat_claude`; `trochuyen._tep_trong` bỏ); dọn cùng thư mục lượt (`loidan.don_tam_luot`)
+# T3-06 (QĐ725 (3); CDA PTD-23 mục 3 (5)): tin hệ thống H08 khi tóm ghi H07 thành công – `phu_json` {loai, den_luot, giu_luot}
+PHU_DA_TOM = "da_tom"
 THUMUC_LICHSU = "_lichsu"
 TEP_LICHSU = THUMUC_LICHSU + "/hoithoai.md"
 TIEU_DE = ("Chủ đề, mục tiêu", "Quyết định đã chốt", "Số liệu", "Tệp, mã, tên riêng", "Việc dở, câu hỏi mở",
@@ -361,6 +363,64 @@ def ghi_tep_goc(thu_muc_luot, goi: dict):
     return loidan._ghi_600(Path(thu_muc_luot) / TEP_LICHSU, noi_dung_tep(goi))
 
 
+
+# ---------------- Xem bản tóm, công tắc tự tóm (T3-06) ----------------
+_Y_LUOT = re.compile(r"^(.*?)\s*\(lượt ([0-9][0-9 ,–-]*)\)\s*$")
+
+
+def tach_ban_tom(ban: str | None) -> tuple[list, list]:
+    """Bản tóm (khuôn N34) → (06 danh sách ý theo 06 tiêu đề `TIEU_DE`, ý mục N38 máy chủ nối); mỗi ý {chu, luot} – `luot` =
+    chữ trong "(lượt …)" cuối dòng ("12", "3, 7"; không có → ""). "- Chưa có" → mục trống. Dòng ngoài 07 tiêu đề bỏ qua."""
+    muc, ct, dang = [[] for _ in TIEU_DE], [], None
+    for d in (ban or "").splitlines():
+        x = d.strip()
+        if x.startswith("## "):
+            t = x[3:].strip()
+            dang = ct if t == CHU["N38"] else (muc[TIEU_DE.index(t)] if t in TIEU_DE else None)
+            continue
+        if dang is None or not x.startswith("- "):
+            continue
+        y = x[2:].strip()
+        if not y or y == "Chưa có":
+            continue
+        m = _Y_LUOT.match(y)
+        dang.append({"chu": m.group(1), "luot": m.group(2).strip()} if m else {"chu": y, "luot": ""})
+    return muc, ct
+
+
+def ban_tom(cn, hoithoai_id: str) -> dict:
+    """Bản tóm đang dùng của 01 cuộc (H07 `tomtat` + mốc) cho hộp "Xem bản tóm": {hoithoai_id, tom_den_luot (0 = chưa có),
+    luc (giờ tin `da_tom` mới nhất), muc (06), chi_tiet}. Quyền người trong cuộc xét ở `trochuyen`."""
+    g = doc_goi(cn, hoithoai_id)
+    moc = _vi_tri_moc(g)
+    muc, ct = tach_ban_tom(g["tomtat"] if moc else None)
+    r = cn.execute("SELECT luc FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ? ORDER BY luc DESC,"
+                   " rowid DESC LIMIT 1", (hoithoai_id, '%"loai": "' + PHU_DA_TOM + '"%')).fetchone()
+    return {"hoithoai_id": hoithoai_id, "tom_den_luot": g["tin"][moc - 1]["luot"] if moc else 0,
+            "luc": r[0] if r and moc else None, "muc": muc, "chi_tiet": ct}
+
+
+def dat_nen(cn, hoithoai_id: str, bat: bool) -> bool:
+    """Công tắc "Tự tóm hội thoại dài" của 01 cuộc: H07 `tuychon_ghim_json` khóa `nen` (giữ khóa khác; 0 cột) – 01 giao
+    dịch đọc – sửa – ghi. Cờ toàn hệ thống TẮT vẫn lưu được (giao diện ẩn công tắc). Trả giá trị đã ghi."""
+    cn.execute("BEGIN IMMEDIATE")
+    try:
+        r = cn.execute("SELECT tuychon_ghim_json FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+        try:
+            tc = json.loads(r[0]) if r and r[0] else {}
+        except ValueError:
+            tc = {}
+        tc = tc if isinstance(tc, dict) else {}
+        tc["nen"] = bool(bat)
+        cn.execute("UPDATE hoithoai SET tuychon_ghim_json = ? WHERE id = ?", (json.dumps(tc, ensure_ascii=False), hoithoai_id))
+        cn.execute("COMMIT")
+    except BaseException:
+        if cn.in_transaction:
+            cn.execute("ROLLBACK")
+        raise
+    return bool(bat)
+
+
 # ---------------- Kiểm số bản tóm ----------------
 def _chuan(s: str) -> str:
     s = re.sub(r"\s+", " ", s or "")
@@ -543,6 +603,10 @@ def _tom_ghi(hoithoai_id: str, g: dict, moc: int, doan: list, thumuc=None) -> st
         cn.execute("BEGIN IMMEDIATE")
         r = cn.execute("UPDATE hoithoai SET tomtat = ?, tomtat_den_tin_id = ? WHERE id = ? AND tomtat_den_tin_id IS ?",
                        (ban, doan[-1]["id"], hoithoai_id, g["den_tin_id"]))
+        if r.rowcount == 1:   # T3-06: 01 tin `da_tom` / lần tóm, CÙNG giao dịch với H07 (không có bản tóm mà thiếu dòng báo)
+            from maychu.hethong.mohinh import trochuyen
+            trochuyen._ghi_tin(cn, hoithoai_id, "hethong", "", trangthai="xong",
+                               phu={"loai": PHU_DA_TOM, "den_luot": doan[-1]["luot"], "giu_luot": GIU_TIN // 2})
         cn.execute("COMMIT")
     except BaseException:
         if cn.in_transaction:

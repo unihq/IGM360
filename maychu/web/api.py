@@ -940,11 +940,44 @@ def ds_trochuyen(p: dict = Depends(can_dang_nhap)):
     return {"hoithoai": trochuyen.danh_sach(p["nguoidung_id"])}
 
 
+CHU_KHONG_CO_TC = "Không có cuộc trò chuyện này"   # câu 404 đã có của F35 (dùng lại cho T3-06, không đặt chữ mới)
+
+
 @router.get("/trochuyen/{ma}")
 def xem_trochuyen(ma: str, p: dict = Depends(can_dang_nhap)):
     kq = trochuyen.xem(ma, p["nguoidung_id"])
     if kq is None:
-        raise HTTPException(404, "Không có cuộc trò chuyện này")
+        raise HTTPException(404, CHU_KHONG_CO_TC)
+    return kq
+
+
+class CongTacNen(BaseModel):
+    bat: bool
+
+
+@router.get("/trochuyen/{ma}/bantom")
+def ban_tom_trochuyen(ma: str, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P13 T3-06 (QĐ725 (3)): "Xem bản tóm" → {hoithoai_id, tom_den_luot (0 = chưa có), luc, muc (06 mục [{chu, luot}]),
+    chi_tiet}. Người không trong cuộc: 403; cuộc không có: 404 (câu lỗi F35 dùng lại – không chữ mới)."""
+    try:
+        return trochuyen.ban_tom(ma, p["nguoidung_id"])
+    except LookupError:
+        raise HTTPException(404, CHU_KHONG_CO_TC) from None
+    except PermissionError:
+        raise HTTPException(403, CHU_KHONG_CO_TC) from None
+
+
+@router.post("/trochuyen/{ma}/nen")
+def nen_trochuyen(ma: str, body: CongTacNen, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P13 T3-06: công tắc "Tự tóm hội thoại dài" của cuộc {bat} → {hoithoai_id, nen}; H07 `tuychon_ghim_json` khóa
+    `nen` (0 cột). Cờ toàn hệ thống TẮT vẫn lưu (giao diện ẩn công tắc). F04 `trochuyen` / `tu_tom` 01 dòng / lần."""
+    try:
+        kq = trochuyen.dat_nen(ma, p["nguoidung_id"], body.bat)
+    except LookupError:
+        raise HTTPException(404, CHU_KHONG_CO_TC) from None
+    except PermissionError:
+        raise HTTPException(403, CHU_KHONG_CO_TC) from None
+    ghi_f04(luot.LOAI, "tu_tom", f"{'bật' if kq['nen'] else 'tắt'} tự tóm hội thoại dài@{ma}", nguoi_id=p["nguoidung_id"])
     return kq
 
 
