@@ -1476,7 +1476,11 @@ def luu_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, 
 def _ban_giu(d: dict, thumuc) -> int | None:
     """CPO KT-C4C-01 (QA 30/11 23:05; D7): bản đang dùng của kỹ năng lúc Từ chối (nâng cấp: "giữ bản {n}" – K11) ghi vào tin
     kết quả để đọc lại cuộc vẫn đúng số; tạo mới chưa có bản → None (K11b)."""
-    dang = ban_dang_dung(d["ma"], thumuc) if d.get("ma") else None
+    try:   # CDA N-KT1 (phiếu 18 mục 16.12): chạy TRƯỚC tệp dấu, trong khe `.dang_luu` – đọc G13 lỗi không được làm hỏng Từ chối
+        dang = ban_dang_dung(d["ma"], thumuc) if d.get("ma") else None
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa đọc được bản đang dùng khi Từ chối đề xuất kỹ năng – tin kết quả không ghi số bản", exc_info=True)
+        return None
     return dang["phienban"] if dang else None
 
 

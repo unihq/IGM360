@@ -301,6 +301,19 @@ class KiemPD108(NenLuu):
         self.assertNotIn("phienban", kq["tin"]["phu"])
         self.assertEqual([t["dxk"] for t in trochuyen.xem(ht2, self.ng, self.dl)["tinnhan"] if "dxk" in t], [{"trangthai": "tu_choi"}])
 
+    def test_pd108_tu_choi_doc_g13_loi(self):
+        # CDA N-KT1 (phiếu 18 mục 16.12): đọc bản đang dùng (G13) lỗi lúc Từ chối → KHÔNG trả lỗi, vẫn có tin kết quả 'tuchoi'
+        # (không số bản), tệp đề xuất hết, thẻ ra 'tu_choi' – không ra "hết hạn" (cùng loại lỗi N-C4b-5)
+        import sqlite3
+        self.tai(ma="soan-thu", ten="Soạn thử")
+        ht, ma_dx = self.de_xuat(khoi(than=f"# Soạn thử\n\nBước mới {DAU}.\n"))
+        with mock.patch.object(kynang, "ban_dang_dung", side_effect=sqlite3.OperationalError("database is locked")):
+            kq = kynang.tuchoi_de_xuat_trochuyen(ma_dx, self.ng, self.dl)
+        self.assertEqual(kq["tin"]["phu"]["ket"], "tuchoi")
+        self.assertNotIn("phienban", kq["tin"]["phu"])
+        self.assertFalse(self.tep(ma_dx).exists())
+        self.assertEqual(self.trang(ht), ["tu_choi"])
+
 
 class KiemPD115(NenLuu):
     def test_pd115_qd712_dl_1_qua_31_phut(self):
