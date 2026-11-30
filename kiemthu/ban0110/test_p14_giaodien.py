@@ -221,6 +221,66 @@ class KiemT506ThuMuc(unittest.TestCase):   # QA BDK-C5 (c): lọc thư mục ở
         self.assertIn(">Tạo thư mục<", kq["con"])
 
 
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemT506Xem(unittest.TestCase):   # QA BDK-C5 (d), (e); bản vẽ TC_xoa (hàng chân), TẠM 74.Banve_Luutru_Daxoa (HC-01, HC-02)
+    def test_pd50_hang_chan_va_man_xem(self):
+        kq = chay_506("""
+          CHU_TC['4b'] = ["Đã lưu trữ", "Đã xóa", "30 ngày"]; D.htDem = {luu: 2, xoa: 1};
+          const chan = p14HtmlChan();
+          const bay = Date.parse('2026-12-01T10:00:00+07:00'), ngay28 = new Date(bay - 2 * 86400e3 - 3600e3).toISOString();
+          P14.xem = 'luutru'; P14.dsXem = [{id: 'a', tieude: 'Đối soát tháng 9', luutru_luc: '2026-11-12T09:00:00+07:00', trangthai: 'luutru'}];
+          const luu = p14HtmlXem(bay);
+          P14.xem = 'daxoa'; P14.dsXem = [{id: 'b', tieude: 'Tỷ giá MYR', xoa_luc: ngay28, trangthai: 'daxoa'}];
+          const xoa = p14HtmlXem(bay); P14.dsXem = []; const rong = p14HtmlXem(bay); P14.xem = 'luutru'; const rong2 = p14HtmlXem(bay);
+          const khoi = p14HtmlKhoaXoa({id: 'b', xoa_luc: ngay28}, bay);
+          console.log(JSON.stringify({chan, luu, xoa, rong, rong2, khoi}));""")
+        self.assertIn('data-p14-xem="luutru"', kq["chan"])
+        self.assertIn(">Đã lưu trữ<", kq["chan"])
+        self.assertIn(">Đã xóa · 30 ngày<", kq["chan"])                                  # bản vẽ TC_xoa: không ngoặc (CDO-C5-DOICHIEU (2))
+        self.assertIn(">02<", kq["chan"])
+        self.assertIn(">01<", kq["chan"])
+        self.assertIn('aria-label="Quay lại danh sách"', kq["luu"])                      # HC01-1
+        self.assertIn(">Đã lưu trữ<", kq["luu"])
+        self.assertIn(">12/11<", kq["luu"])                                                # HC01-2 {dd/mm}
+        self.assertIn('data-ht-ba="a"', kq["luu"])
+        self.assertIn(">Đã xóa · 30 ngày<", kq["xoa"])
+        self.assertIn("Quá 30 ngày phần mềm tự xóa hẳn", kq["xoa"])                       # QĐ208 #25
+        self.assertIn(">Còn 28 ngày<", kq["xoa"])                                         # QĐ208 #24
+        self.assertIn("Chưa có hội thoại đã xóa", kq["rong"])                             # QĐ208 #28
+        self.assertIn("Chưa có hội thoại lưu trữ", kq["rong2"])                           # QĐ208 #32
+        self.assertIn("<b>Cuộc trò chuyện đã xóa</b> · còn 28 ngày. Lấy lại để hỏi tiếp.", kq["khoi"])   # HC02-1 (TẠM)
+        self.assertIn('data-p14="layLai" data-p14-ma="b"', kq["khoi"])
+        self.assertIn(">Lấy lại<", kq["khoi"])
+
+
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemT506Tim(unittest.TestCase):   # PD49 + T10 QA: ô tìm chờ 280 ms, tìm ở máy chủ (A03), "Đang tìm" · "Không tìm thấy" (QĐ208 #06, #07)
+    def test_pd49_cho_280(self):
+        kq = chay_506("""
+          const o = {value: ''}; P14.oTim = () => o; CHU_TC['4b'] = ["Đã lưu trữ", "Đã xóa", "30 ngày"];
+          TRA = [{ketqua: [{hoithoai_id: 'h1', tieude: 'Đơn hàng tuần', luutru: false, tin_id: 't1', doan: 'kiem tra don hang'},
+                           {hoithoai_id: 'h2', tieude: 'Shop A', luutru: true, tin_id: 't2', doan: 'đơn trả lại'}], con_nua: false},
+                 {ketqua: [], con_nua: false}];
+          o.value = 'đ'; p14GoTim(); chayHen(100); o.value = 'đơ'; p14GoTim(); chayHen(200); o.value = 'đơn'; p14GoTim();
+          HEN.filter(h => !h.huy).forEach(h => { h.ms_con = h.ms; });
+          const cho = HEN.filter(h => !h.huy).map(h => h.ms);
+          const dang = cot.innerHTML;
+          chayHen(279); const a = GOI.length; chayHen(280); await new Promise(r => setImmediate(r));
+          const b = [...GOI], h1 = cot.innerHTML;
+          o.value = 'không có'; p14GoTim(); chayHen(280); await new Promise(r => setImmediate(r)); const h2 = cot.innerHTML;
+          o.value = '  '; p14GoTim(); const h3 = GOI.length;
+          console.log(JSON.stringify({cho, dang, a, b, h1, h2, h3}));""")
+        self.assertEqual(kq["cho"], [280])                                                 # 03 phím → còn đúng 01 hẹn 280 ms
+        self.assertIn("Đang tìm", kq["dang"])                                              # QĐ208 #06
+        self.assertEqual(kq["a"], 0)
+        self.assertEqual(kq["b"], ["/trochuyen/tim?q=%C4%91%C6%A1n"])
+        self.assertEqual(kq["h1"].count('data-ht="'), 2)
+        self.assertIn("kiem tra don hang", kq["h1"])
+        self.assertIn(">Đã lưu trữ<", kq["h1"])                                             # nhãn cuộc lưu trữ
+        self.assertIn("Không tìm thấy", kq["h2"])                                          # QĐ208 #07
+        self.assertEqual(kq["h3"], 2)                                                      # ô rỗng → danh sách thường, 0 lần gọi
+
+
 def chay_506(ma_sau: str) -> dict:
     js = doc("app.js")
     ma = (GIA.replace("const api = async (u) => { GOI.push(u);", "const api = async (u, b) => { GOI.push(b === undefined ? u : [u, b]);")

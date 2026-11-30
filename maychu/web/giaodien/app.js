@@ -2125,6 +2125,8 @@ async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
   if ('htBa' in d) { p14MoMenu(t, d.htBa); return true; }
   if ('p14Loc' in d) { p14MoLoc(t); return true; }
   if ('p14Taonhom' in d) { p14TaoNhom(null); return true; }
+  if ('p14Xem' in d) { if (await p14Lam(d.p14Xem === 'luutru' ? 'luuTru' : 'xoa', async () => { P14.xem = d.p14Xem; await p14NapXem(); })) veDsHt(); else P14.xem = ''; return true; }
+  if ('p14Ve' in d) { P14.xem = ''; P14.dsXem = null; veDsHt(); await napDsHt(); return true; }
   if ('p14Nhom' in d) { P14.nhom = P14.nhom === d.p14Nhom ? null : d.p14Nhom; P14.so = P14_TRANG; await napDsHt(); return true; }   // bấm lại thư mục đang chọn → bỏ lọc
   if (!('p14' in d)) return false;
   const k = d.p14, ma = d.p14Ma, x = p14Dong(ma) || {id: ma, tieude: ''};
@@ -2210,6 +2212,57 @@ function p14TaoNhom(ma) {   // nút thư mục / "Tạo thư mục": ô nhập t
     let nh; if (await p14Lam('taoNhom', async () => { nh = (await api('/nhomtc', {ten: v})).nhom; if (ma && nh) await api(p14Duong(ma, 'nhom'), {nhom_id: nh.id}); })) { await p14NapNhom(); await napDsHt(); } else veDsHt(); };
   o.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); luu(false); } else if (ev.key === 'Escape') { ev.preventDefault(); luu(true); } });
   o.addEventListener('blur', () => luu(false)); }
+// ---- T5-06 phần 2c (QA BDK-C5 (d), (e); bản vẽ TC_xoa – hàng chân; TẠM `74.Banve_Luutru_Daxoa` – HC-01, HC-02): hàng chân "Đã lưu trữ NN" /
+// "Đã xóa · 30 ngày NN", màn Đã lưu trữ / Đã xóa (danh sách đủ ở máy chủ `trangthai=`), cuộc đã xóa chỉ đọc (khối HC02-1 thay ô nhập).
+const CHU_P14D = {
+  quayLai: "Quay lại danh sách",   // TAM HC01-1 – chờ anh chốt (QĐ648)
+  tuXoa: "Quá 30 ngày phần mềm tự xóa hẳn",   // QĐ208 #25 (dấu kiểu mới QĐ297)
+  conNgay: "Còn {nn} ngày",   // QĐ208 #24
+  rongXoa: "Chưa có hội thoại đã xóa", rongLuu: "Chưa có hội thoại lưu trữ",   // QĐ208 #28, #32
+  khoaXoa: "**Cuộc trò chuyện đã xóa** · còn {nn} ngày. Lấy lại để hỏi tiếp.",   // TAM HC02-1 – chờ anh chốt (QĐ648)
+};
+const p14Hai = n => String(n).padStart(2, '0');
+const p14ConNgay = (iso, bay) => Math.max(0, Math.ceil((30 * 86400e3 - ((bay ?? Date.now()) - Date.parse(iso || ''))) / 86400e3));
+const p14HtmlChan = () => { const C = CHU_TC['4b'], dm = D.htDem || {luu: 0, xoa: 0};
+  const dong = (k, ic, chu, n) => '<button type="button" class="ht ht-chan" data-p14-xem="' + k + '">' + icoMau(ICON[ic], 'var(--phu)', 16) + '<span>' + esc(chu) + '</span><span class="ht-so">' + p14Hai(n || 0) + '</span></button>';
+  return dong('luutru', 'archive', C[0], dm.luu) + dong('daxoa', 'trash-2', C[1] + ' · ' + C[2], dm.xoa); };
+function p14HtmlXem(bay) {
+  const C = CHU_TC['4b'], P = CHU_P14D, luu = P14.xem === 'luutru', ds = P14.dsXem || [];
+  let h = '<div class="ht-xem-dau"><button type="button" class="nut-ico" data-p14-ve aria-label="' + esc(P.quayLai) + '" title="' + esc(P.quayLai) + '">' + icoMau(ICON['chevron-left'], 'var(--chu)', 16)
+    + '</button><b>' + esc(luu ? C[0] : C[1] + ' · ' + C[2]) + '</b><span class="ht-so">' + p14Hai(ds.length) + '</span></div>';
+  if (!luu) h += '<div class="ht-xem-ghi">' + icoMau(ICON.info, 'var(--phu)', 14) + '<span>' + esc(P.tuXoa) + '</span></div>';
+  if (!ds.length) return h + '<div class="t12 phu ht-rong">' + esc(luu ? P.rongLuu : P.rongXoa) + '</div>';
+  return h + ds.map(x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') + '" data-ht-hang="' + esc(x.id) + '"><button type="button" class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">'
+    + icoMau(ICON[luu ? 'archive' : 'trash-2'], 'var(--phu)', 16) + '<span>' + esc(x.tieude) + '</span><span class="ht-so">'
+    + esc(luu ? ngay(x.luutru_luc || '').slice(0, 5) : P.conNgay.replace('{nn}', p14Hai(p14ConNgay(x.xoa_luc, bay)))) + '</span></button>'
+    + '<button type="button" class="nut-ico ht-ba" data-ht-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">'
+    + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button></div>').join(''); }
+const p14HtmlKhoaXoa = (x, bay) => '<div class="tc-daxoa" id="tc-daxoa">' + icoMau(ICON['trash-2'], 'var(--phu)', 16) + '<span>'
+  + CHU_P14D.khoaXoa.replace('{nn}', p14Hai(p14ConNgay(x.xoa_luc, bay))).split('**').map((t, i) => i % 2 ? '<b>' + esc(t) + '</b>' : esc(t)).join('') + '</span>'
+  + '<button type="button" class="btn btn-chinh" data-p14="layLai" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['archive-restore'], '#fff', 16) + esc(CHU_P14B.layLai) + '</button></div>';
+async function p14NapXem() { if (!P14.xem) return; const ds = await api('/trochuyen?gioihan=501&trangthai=' + P14.xem);
+  P14.dsXem = ds.hoithoai || []; D.htDem = {luu: ds.so_luutru || 0, xoa: ds.so_daxoa || 0}; }
+function p14VeDs() {   // màn Đã lưu trữ / Đã xóa thay danh sách chính (ô lọc, ô tìm, hàng chân ẩn)
+  const t = $('#tc-tim'), l = $('#tc-loc'), c = $('#tc-chan'); if (t) t.hidden = !!P14.xem; if (l) l.hidden = !!P14.xem; if (c) c.hidden = !!P14.xem;
+  if (!P14.xem) return false; $('#ds-ht').innerHTML = p14HtmlXem(); return true; }
+function p14VeChan() { let e = $('#tc-chan'); if (!e) { const d = $('#ds-ht'); if (!d) return; d.insertAdjacentHTML('afterend', '<div class="tc-chan" id="tc-chan"></div>'); e = $('#tc-chan'); }
+  e.innerHTML = p14HtmlChan(); e.hidden = !!P14.xem; }
+function p14KhoaNhap(d) {   // cuộc đã xóa: khối HC02-1 + nút Lấy lại thay ô nhập (chỉ đọc – TẠM HC-02)
+  const day = $('.tc-day'); if (!day) return; const k = $('#tc-daxoa'); if (k) k.remove();
+  day.classList.toggle('daxoa', !!(d && d.trangthai === 'daxoa')); if (d && d.trangthai === 'daxoa') day.insertAdjacentHTML('afterbegin', p14HtmlKhoaXoa(d)); }
+// ---- T5-06 phần 2d – ô tìm (PD49; A03; QĐ687; chữ QĐ208 #06, #07): tìm ở MÁY CHỦ trong mọi cuộc của mình (kể cả lưu trữ – nhãn),
+// chờ 280 ms sau phím cuối (T10 QA); ô rỗng → danh sách thường. Bấm kết quả → mở cuộc.
+const CHU_P14E = {dangTim: "Đang tìm", khongThay: "Không tìm thấy"};   // QĐ208 #06, #07
+const P14_CHO_TIM = 280;
+P14.oTim = () => $('#tc-tim input');
+function p14GoTim() { clearTimeout(P14.henTim); const o = P14.oTim(), q = ((o && o.value) || '').trim(); P14.tim = q; P14.ketTim = null;
+  if (!q) { veDsHt(); return; }
+  $('#ds-ht').innerHTML = '<div class="t12 phu ht-rong" role="status">' + esc(CHU_P14E.dangTim) + '</div>';
+  P14.henTim = setTimeout(async () => { try { const kq = await api('/trochuyen/tim?q=' + encodeURIComponent(q)); if (P14.tim !== q) return;
+    P14.ketTim = kq; $('#ds-ht').innerHTML = p14HtmlTim(kq); } catch (e) { if (e.status !== 401) bao(cau(e.message), 'loi'); } }, P14_CHO_TIM); }
+const p14HtmlTim = kq => !(kq.ketqua || []).length ? '<div class="t12 phu ht-rong" role="status">' + esc(CHU_P14E.khongThay) + '</div>'
+  : kq.ketqua.map(r => '<button type="button" class="ht ht-tim" data-ht="' + esc(r.hoithoai_id) + '">' + ICON['message-square'] + '<span class="ht-tim-chu"><span class="ht-tim-dau"><b>'
+    + esc(r.tieude) + '</b>' + (r.luutru ? '<span class="ht-nhan">' + esc(CHU_TC['4b'][0]) + '</span>' : '') + '</span><span class="ht-doan">' + esc(r.doan) + '</span></span></button>').join('');
 const p14HtmlDong = x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') + '" data-ht-hang="' + esc(x.id) + '"><button type="button" class="ht' + (x.id === D.htId ? ' on' : '')
   + (x.chua_doc ? ' chua' : '') + '" data-ht="' + esc(x.id) + '">' + (x.ghim_luc ? icoMau(ICON.pin, 'var(--phu)', 16) : ICON['message-square']) + '<span>' + esc(x.tieude) + '</span></button>'
   + '<button type="button" class="nut-ico ht-ba" data-ht-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">'
@@ -2219,13 +2272,16 @@ const p14HtmlDong = x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') 
 function nhomNgay(iso) { const d = hien(iso || '').slice(0, 10), h = homNay(), q = new Date(Date.parse(h) - 86400e3).toISOString().slice(0, 10), t = new Date(Date.parse(h) - 6 * 86400e3).toISOString().slice(0, 10);
   const N = CHU_TC['1']; return d === h ? N[1] : d === q ? N[2] : d >= t ? N[3] : N[4]; }   // PD14: nhãn QĐ455 dòng 1 + "CŨ HƠN" QĐ546 (14); 07 ngày = hôm nay lùi 06 ngày
 function veDsHt() {
-  const tim = (($('#tc-tim input') || {}).value || '').trim().toLowerCase(); let nhom = '', h = typeof p14HtmlNhom === 'function' ? p14HtmlNhom() : '';   // P14 2b: nhóm THƯ MỤC đầu cột
+  if (typeof p14VeDs === 'function' && p14VeDs()) return;   // P14 2c: màn Đã lưu trữ / Đã xóa
+  if (typeof P14 !== 'undefined' && P14.tim) { if (P14.ketTim) $('#ds-ht').innerHTML = p14HtmlTim(P14.ketTim); return; }   // P14 2d: đang tìm ở máy chủ
+  let nhom = '', h = typeof p14HtmlNhom === 'function' ? p14HtmlNhom() : '';   // P14 2b: nhóm THƯ MỤC đầu cột
   if (typeof p14VeLoc === 'function') p14VeLoc();
-  D.ht.filter(x => !tim || (x.tieude || '').toLowerCase().includes(tim)).forEach(x => { const n = x.ghim_luc ? CHU_TC['1'][0] : nhomNgay(x.cap_nhat_luc);   // P14: nhóm ĐÃ GHIM đầu (máy chủ xếp)
+  D.ht.forEach(x => {   // P14 2d: tìm ở máy chủ (A03) thay lọc tiêu đề ở trình duyệt (PD49) const n = x.ghim_luc ? CHU_TC['1'][0] : nhomNgay(x.cap_nhat_luc);   // P14: nhóm ĐÃ GHIM đầu (máy chủ xếp)
     if (n !== nhom) { h += '<div class="nhom-ht">' + (x.ghim_luc ? icoMau(ICON.pin, 'var(--phu)', 12) : '') + n + '</div>'; nhom = n; }
     h += typeof p14HtmlDong === 'function' ? p14HtmlDong(x) : '<button class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">' + ICON['message-square'] + '<span>' + esc(x.tieude) + '</span></button>'; });
   $('#ds-ht').innerHTML = (h || '<div class="t12 phu">Chưa có cuộc trò chuyện nào.</div>') + (typeof p14HtmlCanh === 'function' ? p14HtmlCanh() : '');   // P14 T5-05: dòng canh / nút Tải thêm
   if (typeof p14Canh === 'function') p14Canh();   // vẽ lại cột (mở cuộc, tìm) → gắn lại dòng canh mới
+  if (typeof p14VeChan === 'function') p14VeChan();   // P14 2c: hàng chân Đã lưu trữ / Đã xóa · 30 ngày
 }
 function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
   if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + '<div class="tn toi"><div class="tn-noi">' + esc(x.noidung).replace(/\n/g, '<br>') + '</div></div>';
@@ -2297,6 +2353,7 @@ async function moHt(id) { boLuot(); if (XT && XT.ht !== id) dongXem();   // 0.11
   const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id; P14.tinCu = !!d.con_cu;   // P14 T5-05: 30 tin cuối + còn tin cũ
   D.nenBat = !!d.nen_bat; D.htNen = d.nen !== false; p13NutTc();   // 0.11.0 P13 T3-06: cờ toàn hệ thống + công tắc tự tóm của cuộc
   $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh(); if (typeof p14HenDoc === 'function') p14HenDoc(id);   // P14 PD50: tự đọc sau 400 ms
+  if (typeof p14KhoaNhap === 'function') p14KhoaNhap({id, trangthai: d.trangthai, xoa_luc: d.xoa_luc});   // P14 2c: cuộc đã xóa chỉ đọc (HC-02)
   if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay()); S.tc = 'dang'; ve();   // nối lại lượt đang chạy
     theoLuot(d.luot_dang, d.tinnhan, ghimKhoa()); } }
 async function guiTin(chu) {
@@ -3454,7 +3511,7 @@ document.addEventListener('click', async ev => {
     document.body.appendChild(a); a.click(); a.remove(); }
   else if (d.xtXem) moXem(d.xtXem, d.xtSo, d.xtTen);   // 0.11.0 PD84: Xem trang web AI tạo (A37)
   else if ('xtDong' in d) dongXem();   // ✕ / ‹ (X04, X09)
-  else if ('tcMoi' in d) { boLuot(); dongXem(); D.htId = null; D.ghimMoi = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
+  else if ('tcMoi' in d) { boLuot(); dongXem(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); D.ghimMoi = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { await guiTin(); return; }
@@ -3475,7 +3532,7 @@ document.addEventListener('keydown', ev => { const e = ev.target;
   if (ev.key === 'Enter' && e.id === 'tc-o') guiTin();
   if (ev.key === 'Enter' && e.id === 'ma-claude') danMaClaude();
   if (ev.key === 'Escape') { dongHop(); dongTha(); ve(); } });
-document.addEventListener('input', ev => { if (ev.target.closest && ev.target.closest('#tc-tim')) veDsHt(); });
+document.addEventListener('input', ev => { if (ev.target.closest && ev.target.closest('#tc-tim')) { if (typeof p14GoTim === 'function') p14GoTim(); else veDsHt(); } });   // P14 2d: tìm ở máy chủ, chờ 280 ms
 setInterval(() => {   // phiên 30 ngày (QĐ90): báo trước 05 phút; khóa đăng nhập hết thì bật lại nút
   if (S.g !== '01' && D.hetLuc) { const con = Date.parse(D.hetLuc) - Date.now();
     if (con <= 0) { S.g = '01'; S.dn = 'hethan'; S.k = 'binhthuong'; ve(); } else if (con <= 5 * 60e3 && S.k === 'binhthuong') { S.k = 'saphethan'; ve(); } }
