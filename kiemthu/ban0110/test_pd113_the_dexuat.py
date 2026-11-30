@@ -8,6 +8,7 @@ CDO 5.428, CDO-C4-DOICHIEU (1)–(3); CPO K32-GIAO; QA C39).
 - PD114: chữ TẠM K01–K21 + K32 ghim TỪNG KÝ TỰ theo cột A (CDO Danhsach_Chu_Tam_0110 mục 1g), mỗi hằng chú thích `TAM P21-CHU`.
 Hàm vẽ THẬT của app.js chạy bằng node (khung_p21); 0 mạng, `api` giả ghi lại lời gọi.
 """
+import html
 import re
 import unittest
 
@@ -40,7 +41,8 @@ MONG = {
     "K20": "AI soạn {n} kỹ năng trong 01 lượt · mỗi lần nhận 01 kỹ năng: đã giữ kỹ năng đầu ({tên}), nhờ AI soạn kỹ năng còn lại"
            " ở lượt sau.",
     "K21": "Máy đã sửa {n} lỗi khuôn: {việc} (xem ở Trước · Sau).",
-    "K21_viec": {"thieu_kieu": "thêm dòng kieu: kynang"},
+    "K21_viec": {"thieu_kieu": "thêm dòng kieu: kynang", "kieu_la": "đổi dòng kieu thành kynang", "thieu_ma": "thêm dòng ma: {mã}",
+                 "thieu_ten": "lấy tên \"{tên}\" từ dòng # đầu thân"},   # CDO T408-SOAT-KQ, Danhsach mục 1g dòng K21-việc
     "K32": "**Chưa tạo đề xuất:** AI soạn nội dung không phải kỹ năng (vd. phụ lục, quy tắc) · nhờ AI soạn lại thành kỹ năng, hoặc"
            " tải tệp ở màn Kỹ năng, quy tắc.",
 }
@@ -102,6 +104,7 @@ class KiemPD113The(unittest.TestCase):
         self.assertIn("<del><span class=\"chu-an\">", h)
         self.assertIn("Các phần khác giữ nguyên từng ký tự (máy đã so).", t)
         self.assertEqual(h.count('class="dxk-so-nhan"'), 2)                            # 390: nhãn Trước / Sau trong ô
+        self.assertIn("bản&nbsp;2 → bản&nbsp;3", h)                                    # CDO T408 (3): "bản {n}" không ngắt (Quychuan 121, 582)
 
     def test_pd113_the_dexuat_3_loi_khuon(self):
         dx = dx_a40(loi=[{"dong": 5, "ma_loi": "mota_dai", "chu": "Dòng 5: mô tả dài 151 ký tự.", "cach_sua": "Rút 01 ký tự."}],
@@ -136,16 +139,32 @@ class KiemPD113The(unittest.TestCase):
         self.assertIn('data-dxk-tep="soan-thu"', h)
         self.assertIn("Tải bản đang dùng", t)
         self.assertIn("lucide-circle-check", h)
+        # CDO T408 (1) – Q704_kn_daluu_1440: 02 khối – K10 (circle-check) riêng; khối nhắc tải riêng (info + d14 + nút cùng hàng)
+        gon = re.findall(r'<div class="dxk-gon"[^>]*>.*?</div>', h, re.S)
+        self.assertEqual(len(gon), 1)
+        self.assertIn("lucide-circle-check", gon[0])
+        self.assertIn("bản&nbsp;3", gon[0])
+        self.assertNotIn("Bản đang dùng khác", gon[0])
+        self.assertNotIn("data-dxk-tep", gon[0])
+        nhac = re.findall(r'<div class="dxk-nhac"[^>]*>.*?</button></div>', h, re.S)
+        self.assertEqual(len(nhac), 1)
+        self.assertIn("lucide-info", nhac[0])
+        self.assertIn("Bản đang dùng khác bản gốc: tải bản đang dùng về để cập nhật bản gốc.", tron(nhac[0]))
+        self.assertIn('data-dxk-tep="soan-thu"', nhac[0])
+        self.assertNotIn("dxk-gon-nut", h)
+        self.assertNotIn("dxk-nhac", self.ve(tin_dxk("da_luu", ma=None)))              # không có mã → không nhắc tải
 
     def test_pd113_the_dexuat_7_tu_choi(self):
         h = self.ve(tin_dxk("tu_choi"))
         self.assertIn("Đã từ chối đề xuất · kỹ năng Soạn thử giữ bản 1.", tron(h))
+        self.assertIn("bản&nbsp;1", h)
         self.assertIn("lucide-circle-x", h)
 
     def test_pd113_the_dexuat_8_xung_dot(self):
         h = self.ve(tin_dxk(), dx_a40(), them=f"D.dxkXd = {{{js(MA_DX)}: 4}};")
         self.assertIn("Chưa lưu: kỹ năng Soạn thử đã có bản 4 mới hơn từ lúc AI soạn · nhờ AI soạn lại trên bản đang dùng.", tron(h))
         self.assertNotIn("data-dxk-luu", h)
+        self.assertIn("bản&nbsp;4", h)
 
     def test_pd113_the_dexuat_9_khoi_hong_va_k32(self):
         h = self.ve({**tin_dxk("khoi_hong"), "phu": {"loai": "de_xuat_kynang", "bao": "thieu_dong", "so_loi": 0, "canh_bao": []}})
@@ -168,6 +187,16 @@ class KiemPD113The(unittest.TestCase):
     def test_pd113_the_dexuat_11_k21(self):
         h = self.ve(tin_dxk(), dx_a40(da_sua=["thieu_kieu"]))
         self.assertIn("Máy đã sửa 01 lỗi khuôn: thêm dòng kieu: kynang (xem ở Trước · Sau).", tron(h))
+        # CDO T408-SOAT-KQ: 04 mã xảy ra ở Trò chuyện đều có chữ; {mã}, {tên} lấy từ đầu tệp sau khi máy sửa, thoát chữ (F2)
+        h = self.ve(tin_dxk(), dx_a40(da_sua=["thieu_kieu", "kieu_la", "thieu_ma", "thieu_ten"]))
+        self.assertIn('Máy đã sửa 04 lỗi khuôn: thêm dòng kieu: kynang · đổi dòng kieu thành kynang · thêm dòng ma: soan-thu'
+                      ' · lấy tên "Soạn thử" từ dòng # đầu thân (xem ở Trước · Sau).', html.unescape(tron(h)))
+        f2 = '<b>x</b>"<img src=x>'
+        h = self.ve(tin_dxk(), dx_a40(ten=f2, da_sua=["thieu_ten"]))
+        dong = re.search(r'Máy đã sửa.*?\(xem', h, re.S).group(0)
+        self.assertNotIn("<b>x</b>", dong)
+        self.assertNotIn("<img", dong)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", dong)
 
     def test_pd113_the_dexuat_12_404_410(self):
         # A41 404 → dòng K18 dưới hàng nút (icon info) + đọc lại cuộc; 410 → đọc lại cuộc (máy chủ trả trạng thái hết hạn K12)
@@ -253,6 +282,24 @@ class KiemPD113Css(unittest.TestCase):
         self.assertRegex(" ".join(b for s, b in self.qt if s.strip() == ".mb .dxk-nut .btn"), r"height:44px")
         self.assertNotIn(".mb #p27 .so-truoc-sau{grid-template-columns:minmax(0,1fr)}" in self.html and "dxk" in "x", [True])
         self.assertIn(".mb #p27 .so-truoc-sau{grid-template-columns:minmax(0,1fr)}", self.html)   # màn 27 không đổi
+
+    def test_pd113_css_soat_cdo(self):   # CDO T408-SOAT-KQ (2), (4), (5) + (1) khối nhắc tải
+        luat = lambda sel: " ".join(b for s, b in self.qt if s.strip() == sel)
+        self.assertRegex(luat(".mb .dxk-mo"), r"min-height:44px")                       # (2) 390 nút Xem toàn văn ≥ 44
+        # (4) thân thu gọn tròn 05 dòng (12px × 1,6): vùng chữ 8em, đệm dưới là viền cùng màu nền (dòng 06 không lọt vào đệm)
+        self.assertRegex(luat(".dxk-than"), r"font:12px/1\.6 ")
+        thu = luat(".dxk-thu")
+        for m in (r"max-height:calc\(8em \+ 24px\)", r"padding-bottom:0", r"border-bottom:12px solid var\(--xam\)", r"box-sizing:border-box",
+                  r"overflow:hidden"):
+            self.assertRegex(thu, m)
+        # (5) cột tên Trước · Sau 96 – luật ghép 02 lớp thắng luật .so-truoc-sau (khai sau); 390 về 01 cột
+        self.assertRegex(luat(".so-truoc-sau.dxk-so"), r"grid-template-columns:96px minmax\(0,1fr\) minmax\(0,1fr\)")
+        self.assertRegex(luat(".mb .so-truoc-sau.dxk-so"), r"grid-template-columns:minmax\(0,1fr\)")
+        self.assertEqual(luat(".dxk-so"), "")
+        nhac = luat(".dxk-nhac")
+        self.assertRegex(nhac, r"display:flex")
+        self.assertRegex(nhac, r"align-items:center")
+        self.assertRegex(luat(".mb .dxk-nhac .btn"), r"height:44px")
 
 
 class KiemPD114(unittest.TestCase):

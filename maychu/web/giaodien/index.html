@@ -696,10 +696,12 @@ nav.menu .logo{gap:14px;padding-left:20px}
 .dxk-ten b{color:var(--chu);font-weight:600}
 .dxk-ghi{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--phu);overflow-wrap:anywhere}
 .dxk-than{margin:0;background:var(--xam);border-radius:8px;padding:12px;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--chu);white-space:pre-wrap;overflow-wrap:anywhere}
-.dxk-thu{max-height:9.6em;overflow:hidden}
+/* CDO T408 (4): thu gọn tròn 05 dòng (12px × 1,6 = 8em); đệm dưới thay bằng viền cùng màu nền – chữ dòng 06 không lọt vào vùng đệm */
+.dxk-thu{box-sizing:border-box;max-height:calc(8em + 24px);padding-bottom:0;border-bottom:12px solid var(--xam);overflow:hidden}
 .dxk-mo{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:none;border:0;padding:4px 0;min-height:28px;color:var(--xanh-chu);font-size:13px;font-weight:600;cursor:pointer}
 .dxk-mo[aria-expanded="true"] svg{transform:rotate(180deg)}
-.dxk-so{grid-template-columns:96px minmax(0,1fr) minmax(0,1fr)}
+/* CDO T408 (5): luật ghép 02 lớp thắng .so-truoc-sau (khai sau, 72px) – cột tên 96 */
+.so-truoc-sau.dxk-so{grid-template-columns:96px minmax(0,1fr) minmax(0,1fr)}
 .dxk-so-dau,.dxk-so-hang{display:contents}
 .dxk-so-dau>span{background:var(--xam);font-weight:600;color:var(--phu);padding:8px 10px}
 .dxk-so-hang>span{padding:8px 10px;border-top:1px solid var(--ke);overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
@@ -719,20 +721,25 @@ nav.menu .logo{gap:14px;padding-left:20px}
 .dxk-gon{display:inline-flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--phu);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:10px 14px;max-width:720px;line-height:1.5;text-wrap:pretty;align-self:flex-start}
 .dxk-gon>svg{flex:none;margin-top:2px}
 .dxk-gon>span{min-width:0}
-.dxk-gon-nut{display:flex;margin-top:8px}
 .dxk-gon b{color:var(--chu);font-weight:600}
 .dxk-bao{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--phu);line-height:1.5;max-width:720px;text-wrap:pretty}
 .dxk-bao>svg{flex:none;margin-top:2px}
 .dxk-bao b{color:var(--chu);font-weight:600}
 .dxk-dang{display:flex;gap:8px;align-items:center;color:var(--phu)}
+/* CDO T408 (1) – Q704_kn_daluu_1440: khối nhắc tải riêng dưới K10 – icon info, chữ QĐ645 (14), nút cùng hàng; hẹp thì nút xuống dòng */
+.dxk-nhac{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;font-size:13px;color:var(--phu);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:10px 14px;max-width:640px;line-height:1.5;text-wrap:pretty;align-self:flex-start}
+.dxk-nhac>svg{flex:none}
+.dxk-nhac>span{flex:1 1 220px;min-width:0}
+.dxk-nhac>.btn{flex:none}
 .mb .dxk-the{padding:14px}
-.mb .dxk-so{grid-template-columns:minmax(0,1fr)}
+.mb .so-truoc-sau.dxk-so{grid-template-columns:minmax(0,1fr)}
 .mb .dxk-so-dau{display:none}
 .mb .dxk-so-nhan{display:block;font-size:12px;font-weight:600;color:var(--phu)}
 .mb .dxk-so-ten{background:var(--xam);font-weight:600}
 .mb .dxk-nut .btn{flex:1;height:44px}
 .mb .dxk-han{margin-left:0;width:100%}
-.mb .dxk-gon .btn{height:44px}
+.mb .dxk-nhac .btn{height:44px;flex:1 0 100%;justify-content:center}
+.mb .dxk-mo{min-height:44px}   /* CDO T408 (2): vùng bấm ≥ 44 (Quychuan 443) */
 /* 0.11.0 P13 T3-06 – dòng báo đã tóm / bỏ lượt cũ, hộp bản tóm, công tắc tự tóm ở menu ⋯ của cuộc (QĐ725 (3); bản vẽ VE-P13 CDO): tiền tố tg-;
    0 vạch mép trái (QĐ575), 0 bóng mới (menu dùng .tha, hộp dùng .lop/.hop có sẵn); nền chỉ --khoi, --xam; dòng báo thẳng mép chữ tin AI (42).
    Điện thoại: nút cao 44, nút dòng báo xuống dòng dưới chữ, hộp bản tóm toàn màn (bản vẽ P13_p13_hop_390). */

@@ -1876,12 +1876,13 @@ const CHU_DXK = {
   K18: "Đề xuất này không còn (đã lưu, đã từ chối hoặc đã xóa) · tải lại cuộc trò chuyện để xem trạng thái mới.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
   K20: "AI soạn {n} kỹ năng trong 01 lượt · mỗi lần nhận 01 kỹ năng: đã giữ kỹ năng đầu ({tên}), nhờ AI soạn kỹ năng còn lại ở lượt sau.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
   K21: "Máy đã sửa {n} lỗi khuôn: {việc} (xem ở Trước · Sau).",   // TAM P21-CHU – chờ anh chốt (QĐ648)
-  K21_viec: {thieu_kieu: "thêm dòng kieu: kynang"},   // TAM P21-CHU – chờ anh chốt (QĐ648) – {việc} theo ví dụ CDO ở K21; mã khác chưa có chữ → không ghi
+  K21_viec: {thieu_kieu: "thêm dòng kieu: kynang", kieu_la: "đổi dòng kieu thành kynang", thieu_ma: "thêm dòng ma: {mã}", thieu_ten: "lấy tên \"{tên}\" từ dòng # đầu thân"},   // TAM P21-CHU – chờ anh chốt (QĐ648) – CDO T408-SOAT-KQ, mục 1g dòng K21-việc: 04 mã xảy ra ở Trò chuyện
   K32: "**Chưa tạo đề xuất:** AI soạn nội dung không phải kỹ năng (vd. phụ lục, quy tắc) · nhờ AI soạn lại thành kỹ năng, hoặc tải tệp ở màn Kỹ năng, quy tắc.",   // TAM P21-CHU – chờ anh chốt (QĐ648)
 };
 const dxkSo = n => String(n).padStart(2, '0');   // số 1–9 trước danh từ đếm ghi 02 chữ số
 const dxkNgay = iso => ngay(iso).slice(0, 5);   // "dd/mm" theo múi đã chọn (dùng ngay() có sẵn – CDA 5.5)
-const dxkGon = (ic, mau, h) => '<div class="dxk-gon" role="status">' + icoMau(ICON[ic], mau, 16) + '<span>' + h + '</span></div>';
+const dxkGon = (ic, mau, h) => '<div class="dxk-gon" role="status">' + icoMau(ICON[ic], mau, 16) + '<span>' + dxkBan(h) + '</span></div>';
+const dxkBan = h => String(h).replace(/bản (\d)/g, 'bản&nbsp;$1');   // CDO T408 (3): "bản {n}" không ngắt giữa cụm (Quychuan 121, 582)
 const dxkDong = (ic, mau, h) => '<div class="dxk-bao">' + icoMau(ICON[ic], mau, 16) + '<span>' + h + '</span></div>';
 const laChuTk = () => D.vaiTro === 'chu';   // A41, A42 chỉ Chủ (PD22) – máy chủ vẫn chặn 403
 function dxkTepChu(d) {   // toàn văn tạo mới: khối đầu tệp 05 trường (QĐ630) + thân – dựng từ A40 (chữ thô, thoát lúc vẽ)
@@ -1913,10 +1914,11 @@ function dxkThe(x, d) {   // thẻ chờ lưu (bản vẽ Q704_kn_moi / nangcap 
   const n = d && d.phienban_goc, han = (d && d.het_han) || (x.dxk && x.dxk.het_han);
   let h = '<div class="dxk-the" role="group" aria-label="' + esc(moi ? C.K02 : C.K03) + '"><div class="dxk-dau">' + icoMau(ICON['graduation-cap'], 'var(--xanh-chu)', 20)
     + '<span>' + cum(moi ? C.K02 : C.K03) + '</span><span class="dxk-pill">' + xdDien(C.K05) + '</span></div>'
-    + '<div class="dxk-ten">' + xdDien(moi || !n ? C.K04b : C.K04, {'{tên}': esc(ten), '{ma}': esc((d && d.ma) || p.ma || ''), '{n}': esc(String(n || 1)), '{n+1}': esc(String((n || 0) + 1))}) + '</div>';
+    + '<div class="dxk-ten">' + dxkBan(xdDien(moi || !n ? C.K04b : C.K04, {'{tên}': esc(ten), '{ma}': esc((d && d.ma) || p.ma || ''), '{n}': esc(String(n || 1)), '{n+1}': esc(String((n || 0) + 1))})) + '</div>';
   if (!d) return h + '<div class="dxk-ghi">' + icoMau(ICON.loader, 'var(--phu)', 16) + '</div></div>';   // chờ A40
-  const viec = (d.da_sua || []).map(k => C.K21_viec[k]).filter(Boolean);
-  if ((d.da_sua || []).length && viec.length) h += '<div class="dxk-ghi">' + xdDien(C.K21, {'{n}': esc(dxkSo(d.da_sua.length)), '{việc}': viec.map(esc).join(' · ')}) + '</div>';
+  // K21 {việc}: {mã}, {tên} lấy từ đầu tệp sau khi máy sửa (A40), thoát chữ như K04 (F2)
+  const viec = (d.da_sua || []).filter(k => C.K21_viec[k]).map(k => xdDien(C.K21_viec[k], {'{mã}': esc(d.ma || ''), '{tên}': esc(d.ten || '')}));
+  if ((d.da_sua || []).length && viec.length) h += '<div class="dxk-ghi">' + xdDien(C.K21, {'{n}': esc(dxkSo(d.da_sua.length)), '{việc}': viec.join(' · ')}) + '</div>';
   if (moi) { const mo = !!(D.dxkMo && D.dxkMo[ma]);
     h += '<pre class="dxk-than' + (mo ? '' : ' dxk-thu') + '">' + esc(dxkTepChu(d)) + '</pre>'
       + '<button type="button" class="dxk-mo" data-dxk-mo="' + esc(ma) + '" aria-expanded="' + mo + '">' + icoMau(ICON['chevron-down'], 'var(--xanh-chu)', 16) + esc(C.K07[mo ? 1 : 0]) + '</button>'; }   // icon có sẵn; mở → xoay 180° (CSS)
@@ -1937,8 +1939,10 @@ function dxkHtml(x) {   // PD113: 01 thẻ / tin đề xuất; tin kết quả '
   let h;
   if (t === 'khoi_hong') h = dxkDong('triangle-alert', 'var(--xem)', xdDien(C.K15));
   else if (t === 'khong_tep') h = dxkDong('triangle-alert', 'var(--xem)', xdDien(C.K32));
-  else if (t === 'da_luu') h = dxkGon('circle-check', 'var(--dat)', xdDien(C.K10, {'{tên}': ten, '{n}': esc(String(x.dxk.phienban || 1))})
-      + ' ' + cum(CHU_SUA['d14']) + (p.ma ? '<span class="dxk-gon-nut"><button type="button" class="btn btn-phu nho" data-dxk-tep="' + esc(p.ma) + '">' + icoMau(ICON.download, 'var(--chu)', 16) + esc(CHU_KN_NUT.tai_ban) + '</button></span>' : ''));   // nút xuống dòng riêng dưới chữ
+  else if (t === 'da_luu') h = dxkGon('circle-check', 'var(--dat)', xdDien(C.K10, {'{tên}': ten, '{n}': esc(String(x.dxk.phienban || 1))}))
+      // CDO T408 (1) – Q704_kn_daluu_1440: khối nhắc tải RIÊNG dưới K10 – icon info + QĐ645 (14) + nút "Tải bản đang dùng" cùng hàng (390 xuống dòng)
+      + (p.ma ? '<div class="dxk-nhac" role="note">' + icoMau(ICON.info, 'var(--xanh-chu)', 16) + '<span>' + cum(CHU_SUA['d14']) + '</span>'
+        + '<button type="button" class="btn btn-phu nho" data-dxk-tep="' + esc(p.ma) + '">' + icoMau(ICON.download, 'var(--chu)', 16) + esc(CHU_KN_NUT.tai_ban) + '</button></div>' : '');
   else if (t === 'tu_choi') h = dxkGon('circle-x', 'var(--phu)', xdDien(C.K11, {'{tên}': ten, '{n}': esc(String((D.dxk && D.dxk[ma] && D.dxk[ma].phienban_goc) || 1))}));
   else if (t === 'het_han') h = dxkGon('clock-alert', 'var(--phu)', xdDien(C.K12));
   else if (D.dxkXd && D.dxkXd[ma]) h = dxkGon('triangle-alert', 'var(--xem)', xdDien(C.K13, {'{tên}': ten, '{n}': esc(String(D.dxkXd[ma]))}));   // 409 – C6

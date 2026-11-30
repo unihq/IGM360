@@ -527,7 +527,7 @@ const DO_M26 = `(async () => { ${CONG_CU} ${TUONG_PHAN} const ngu = ms => new Pr
   for (let i = 0; i < la.length; i++) for (let j = i + 1; j < la.length; j++) { const a = la[i], b = la[j]; if (a.contains(b) || b.contains(a)) continue;
     const x = hop(a), y = hop(b), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x['top'], y['top']);
     if (w > 1 && h > 1) de.push(ten(a) + ' × ' + ten(b)); }
-  const vuot = tat.filter(e => { const r = hop(e), c = (e.parentElement && e.parentElement.closest('.dxk-the, .dxk-gon, .dxk-bao')) || k, q = c.getBoundingClientRect();
+  const vuot = tat.filter(e => { const r = hop(e), c = (e.parentElement && e.parentElement.closest('.dxk-the, .dxk-gon, .dxk-bao, .dxk-nhac')) || k, q = c.getBoundingClientRect();
     return r.right > q.right + 0.5 || r.left < q.left - 0.5 || r.right > rk.right + 0.5; }).map(ten);
   const cat = tat.filter(e => { const s = getComputedStyle(e); return s.textOverflow !== 'ellipsis' && s.overflowX !== 'visible' && !e.classList.contains('dxk-thu')
     && !e.classList.contains('chu-an') && e.scrollWidth > e.clientWidth + 1; }).map(ten);   // .chu-an: chữ ẩn cho trình đọc màn hình (PD40) – cố ý 1 px
@@ -544,6 +544,19 @@ const DO_M26 = `(async () => { ${CONG_CU} ${TUONG_PHAN} const ngu = ms => new Pr
   const la_f2 = f2 ? f2.querySelectorAll('script, img, iframe, [onerror], [onclick]').length + [...f2.querySelectorAll('button')].filter(b => !Object.keys(b.dataset).some(x => x.startsWith('dxk'))).length : -1;
   const nut = [...k.querySelectorAll('[data-dxk-luu], [data-dxk-tuchoi]')].filter(vis).map(e => [Math.round(hop(e).width), Math.round(hop(e).height)]);
   const o = document.getElementById('tc-o'), dau = document.querySelector('#p08 .tc-dau'), mo = k.querySelector('[data-dxk-mo]');
+  // CDO T408-SOAT-KQ: (1) đã lưu – khối nhắc tải riêng, chữ + nút cùng hàng (1440); (2) nút Xem toàn văn cao; (3) "bản N" không tách
+  // dòng (Range qua từng cụm); (4) thân thu gọn = số dòng tròn; (5) cột tên Trước · Sau
+  const nhac = [...k.querySelectorAll('.dxk-nhac')].filter(vis);
+  const nhac_hang = nhac.map(b => { const s = b.querySelector(':scope > span'), n = b.querySelector('.btn'); if (!s || !n) return false;
+    const a = hop(s), c = hop(n); return Math.min(a.bottom, c.bottom) - Math.max(a['top'], c['top']) > 0; });
+  const mo_cao = mo ? Math.round(hop(mo).height * 10) / 10 : null;
+  const ban_tach = [...k.querySelectorAll('.dxk-ten, .dxk-gon')].filter(vis).flatMap(e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), ra = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) { const re = /bản\\s\\d+/g; for (let m = re.exec(n.textContent); m; m = re.exec(n.textContent)) {
+      const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+      if (new Set([...r.getClientRects()].map(q => Math.round(q['top']))).size > 1) ra.push(m[0]); } } return ra; });
+  const thu_dong = [...k.querySelectorAll('.dxk-thu')].filter(vis).map(e => { const s = getComputedStyle(e);
+    return Math.round((e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / parseFloat(s.lineHeight) * 100) / 100; });
+  const cot_ten = so ? Math.round(parseFloat(getComputedStyle(so).gridTemplateColumns.split(' ')[0])) : null;
   let lech = null, lech_the = null, che = 0;
   if (mo && dau) { const d0 = hop(dau)['top'], t0 = hop(mo.closest('.dxk-the'))['top']; mo.click(); await ngu(400);
     const t1 = k.querySelector('.dxk-the'); lech = Math.abs(hop(dau)['top'] - d0); lech_the = t1 ? Math.abs(hop(t1)['top'] - t0) : null;
@@ -553,6 +566,7 @@ const DO_M26 = `(async () => { ${CONG_CU} ${TUONG_PHAN} const ngu = ms => new Pr
     so_k17: (k.innerText || '').replace(/\\u00a0/g, ' ').split('Chỉ tài khoản Chủ lưu kỹ năng.').length - 1, so_tai: k.querySelectorAll('[data-dxk-tep]').length,
     mo_mh: (k.innerText || '').includes('Mở Mô hình AI'), tn_bao: k.querySelectorAll('.tn-bao').length,
     rong: Math.round(Math.max(0, ...the.map(t => hop(t).width))), mep, cot, nhan, la_f2, lech, lech_the, che,
+    so_nhac: nhac.length, nhac_hang, mo_cao, ban_tach, thu_dong, cot_ten,
     so_de: de.length, de: de.slice(0, 5), so_vuot: vuot.length, vuot: vuot.slice(0, 5), so_cat: cat.length, cat: cat.slice(0, 5),
     so_tuong_phan: chu.length, tuong_phan: chu.slice(0, 5), so_icon: ico.length, icon: ico.slice(0, 5), so_vien: vien.length, vien: vien.slice(0, 5),
     so_vach_trai: trai.length, vach_trai: trai.slice(0, 5), nut, cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;

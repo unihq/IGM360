@@ -324,6 +324,20 @@ def cham(bai, d):
             kq.append("trang cuộn ngang")
         if dt and any(min(n) < 44 for n in g.get("nut") or []):
             kq.append(f"390: nút {g.get('nut')} (cần ≥ 44 × 44)")
+        # CDO T408-SOAT-KQ (1)–(5): khối nhắc tải riêng (1440: chữ + nút cùng hàng); 390 nút Xem toàn văn ≥ 44; "bản N" không tách dòng;
+        # thân thu gọn đúng 05 dòng (không cắt ngang dòng); cột tên Trước · Sau 96 (máy tính)
+        if g.get("so_nhac") != 1:
+            kq.append(f"đã lưu: khối nhắc tải {g.get('so_nhac')} (cần 01 khối riêng)")
+        if d["kho"].startswith("1440") and not all(g.get("nhac_hang") or [False]):
+            kq.append(f"1440: chữ nhắc tải và nút không cùng hàng {g.get('nhac_hang')}")
+        if dt and (g.get("mo_cao") or 0) < 44:
+            kq.append(f"390: nút Xem toàn văn cao {g.get('mo_cao')} (cần ≥ 44)")
+        if g.get("ban_tach"):
+            kq.append(f"\"bản N\" bị tách dòng: {g['ban_tach'][:3]}")
+        if any(abs(x - 5) > 0.05 for x in g.get("thu_dong") or [0]):
+            kq.append(f"thân thu gọn {g.get('thu_dong')} dòng (cần đúng 05)")
+        if not dt and g.get("cot_ten") != 96:
+            kq.append(f"cột tên Trước · Sau {g.get('cot_ten')} px (cần 96)")
     elif bai == "M22":   # 0.11.0 P19 (phiếu mục 5, PD85): 01 khối / dấu; 0 đè, 0 tràn, 0 cắt; chữ ≥ 4,5, icon / viền nút ≥ 3; 390 nút ≥ 44; 0 vạch trái
         if g.get("loi_man"):
             kq.append(g["loi_man"])
