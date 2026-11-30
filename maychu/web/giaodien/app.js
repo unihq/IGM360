@@ -1991,7 +1991,7 @@ const dxkDongChay = () => '<p class="dxk-dang">' + icoMau(ICON.loader, 'var(--ph
 // cuối + IntersectionObserver tự tải 20 cuộc kế; trình duyệt không có IntersectionObserver → dòng cuối là nút "Tải thêm".
 // Tin trong cuộc: cuộn lên đầu vùng tin → 30 tin cũ hơn theo con trỏ mã tin đầu (`truoc`), bù `scrollTop` giữ tin đang xem.
 const CHU_P14 = {taiThem: "Tải thêm"};   // QĐ698 (Bangdulieu GD1 S32 F05-7)
-const P14 = {so: 20, con: false, dang: false, io: null, tinCu: false, dangTin: false};
+const P14 = {so: 20, con: false, dang: false, quanSat: null, tinCu: false, dangTin: false};
 const P14_TRANG = 20, P14_TIN = 30, P14_LE = '120px';
 async function napDsHt() {   // gioihan = số đang hiện + 1; tải lại (sau lượt, sau thao tác) giữ số đang hiện + chỗ cuộn cột
   const ds = await api('/trochuyen?gioihan=' + (P14.so + 1) + (P14.nhom ? '&nhom=' + encodeURIComponent(P14.nhom) : ''));   // 2b: lọc thư mục ở máy chủ
@@ -2002,11 +2002,11 @@ const p14HtmlCanh = () => !P14.con ? '' : typeof IntersectionObserver === 'funct
   ? '<div class="ht-canh" data-ht-them aria-hidden="true"></div>'
   : '<button type="button" class="ht-them" data-ht-them>' + esc(CHU_P14.taiThem) + '</button>';
 function p14Canh() {   // gắn IntersectionObserver cho dòng canh (vùng cuộn của cột nếu cột cuộn riêng, không thì màn hình)
-  if (P14.io) { P14.io.disconnect(); P14.io = null; }
+  if (P14.quanSat) { P14.quanSat.disconnect(); P14.quanSat = null; }
   const el = document.querySelector('#ds-ht [data-ht-them]'); if (!el || typeof IntersectionObserver !== 'function') return;
   const c = $('#ds-ht'), goc = c && c.scrollHeight > c.clientHeight ? c : null;
-  P14.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) p14Them(); }, {root: goc, rootMargin: P14_LE});
-  P14.io.observe(el); }
+  P14.quanSat = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) p14Them(); }, {root: goc, rootMargin: P14_LE});
+  P14.quanSat.observe(el); }
 async function p14Them() {   // 20 cuộc kế; lỗi → giữ số cũ (lần sau thử lại)
   if (P14.dang || !P14.con) return; P14.dang = true; P14.so += P14_TRANG;
   try { await napDsHt(); } catch (e) { P14.so -= P14_TRANG; if (e.status !== 401) bao(cau(e.message), 'loi'); } finally { P14.dang = false; } }
@@ -2084,7 +2084,7 @@ function p14MoMenu(nut, ma, diem) {
   e.innerHTML = p14HtmlMenu(x); e.hidden = false; P14.menu = ma; P14.nut = nut; delete e.dataset.con;
   const hang = document.querySelector('#ds-ht [data-ht-hang="' + CSS.escape(ma) + '"]'); if (hang) hang.classList.add('mo');   // TC_menu: hàng đang mở menu tô nền, ⋯ viền
   const r = diem ? {left: diem.x, right: diem.x, top: diem.y, bottom: diem.y} : nut.getBoundingClientRect(), v = p14ViTri(r, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
-  e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v.left + 'px'; e.style['top'] = v.top + 'px';
+  e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v['left'] + 'px'; e.style['top'] = v['top'] + 'px';
   const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
 const p14Viec = khoa => { const m = p14Muc({}).concat([['boGhim', '', CHU_P14B.boGhim], ['daDoc', '', CHU_P14B.daDoc], ['nen', '', CHU_P13.N07],
     ['vaoNhom', '', CHU_TC['3'][1]], ['taoNhom', '', CHU_TC['2'][2]]]).find(y => y && y[0] === khoa);
@@ -2196,7 +2196,7 @@ function p14HtmlCon(x) {   // menu con "Chuyển vào thư mục ▸": ← về 
 function p14MenuCon() { const e = $('#tha-ht'), x = p14Dong(P14.menu); if (!e || !x) return;
   e.innerHTML = p14HtmlCon(x); e.dataset.con = '1';
   const v = p14ViTri(P14.nut ? P14.nut.getBoundingClientRect() : {left: 8, right: 8, top: 8, bottom: 8}, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
-  e.style['left'] = v.left + 'px'; e.style['top'] = v.top + 'px'; const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
+  e.style['left'] = v['left'] + 'px'; e.style['top'] = v['top'] + 'px'; const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
 function p14MoLoc(nut) {   // ô "Tất cả hội thoại ▾": Tất cả hội thoại · từng thư mục (đang chọn được đánh dấu)
   const e = $('#tha-ht') || (() => { $('#khung').insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-ht" hidden></div>'); return $('#tha-ht'); })();
   const dang = !e.hidden && P14.menu === '#loc'; dongTha(); if (dang) return;
@@ -2206,7 +2206,7 @@ function p14MoLoc(nut) {   // ô "Tất cả hội thoại ▾": Tất cả hộ
     + (D.nhom || []).map(n => muc(n.id, 'folder', n.ten)).join('') + '</div>';
   e.hidden = false; P14.menu = '#loc'; P14.nut = nut; delete e.dataset.con;
   const r = nut.getBoundingClientRect(), v = p14ViTri({left: r.left, right: r.left + e.offsetWidth, top: r['top'], bottom: r.bottom}, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
-  e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v.left + 'px'; e.style['top'] = v.top + 'px'; const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
+  e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v['left'] + 'px'; e.style['top'] = v['top'] + 'px'; const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
 function p14VeLoc() { let e = $('#tc-loc'); if (!e) { const t = $('#tc-tim'); if (!t) return; t.insertAdjacentHTML('beforebegin', '<div class="tc-loc" id="tc-loc"></div>'); e = $('#tc-loc'); }
   e.innerHTML = p14HtmlLoc(); e.hidden = !!P14.xem; }
 function p14TaoNhom(ma) {   // nút thư mục / "Tạo thư mục": ô nhập tên ở đầu danh sách (≤ 80); Enter tạo (rồi chuyển cuộc `ma` vào nếu có) · Esc bỏ
@@ -2236,7 +2236,7 @@ function p14HtmlXem(bay) {
   const C = CHU_TC['4b'], P = CHU_P14D, luu = P14.xem === 'luutru', ds = P14.dsXem || [];
   let h = '<div class="ht-xem-dau"><button type="button" class="nut-ico" data-p14-ve aria-label="' + esc(P.quayLai) + '" title="' + esc(P.quayLai) + '">' + icoMau(ICON['chevron-left'], 'var(--chu)', 16)
     + '</button><b>' + esc(luu ? C[0] : C[1] + ' · ' + C[2]) + '</b><span class="ht-so">' + p14Hai(ds.length) + '</span></div>';
-  if (!luu) h += '<div class="ht-xem-ghi">' + icoMau(ICON.info, 'var(--phu)', 14) + '<span>' + esc(P.tuXoa) + '</span></div>';
+  if (!luu) h += '<div class="ht-xem-ghi">' + icoMau(ICON['info'], 'var(--phu)', 14) + '<span>' + esc(P.tuXoa) + '</span></div>';
   if (!ds.length) return h + '<div class="t12 phu ht-rong">' + esc(luu ? P.rongLuu : P.rongXoa) + '</div>';
   return h + ds.map(x => '<div class="ht-hang xem' + (x.id === D.htId ? ' on' : '') + '" data-ht-hang="' + esc(x.id) + '"><button type="button" class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">'   // HC-01-DO-2: ngày đứng chỗ ⋯
     + icoMau(ICON[luu ? 'archive' : 'trash-2'], 'var(--phu)', 16) + '<span>' + esc(x.tieude) + '</span><span class="ht-so">'
