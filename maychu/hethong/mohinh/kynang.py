@@ -1236,17 +1236,26 @@ def dx_con_han(ma_dx, thumuc: Path | None = None, bay: float | None = None) -> b
     return isinstance(d, dict) and d.get("nguon_dx") == NGUON_DX_KN and not quytac._qua_han(d, bay)
 
 
+def _chu_k13(dang: dict | None, ten: str) -> str:
+    return CHU_P21["K13"].format(tên=(dang or {}).get("ten") or ten, n=(dang or {}).get("phienban") or 0)
+
+
 def _dx_da_het(ma_dx: str, nguoidung_id: str, thumuc) -> dict:
     """Tệp đề xuất không còn: tin đề xuất của mã này nằm trong cuộc của người này mà CHƯA có tin kết quả → đã hết hạn và bị
-    PD21 dọn (410 – PD115 (2)); đã lưu / đã từ chối / không phải cuộc của mình / mã sai → không có (404)."""
+    PD21 dọn (410 – PD115 (2)); đã lưu / đã từ chối / không phải cuộc của mình / mã sai → không có (404).
+    CPO SOAT-C4b-CHOT (N-C4b-4): tìm tin theo khóa `loai` (02 loại P21, như N-D12-1) rồi so `ma_dx` sau khi đọc JSON – không dò
+    mã đề xuất bằng LIKE trên chữ."""
     from maychu.hethong.mohinh import trochuyen
     cn = ketnoi.mo("Bot", thumuc)
     try:
         ds = cn.execute("SELECT t.phu_json FROM tinnhan t JOIN hoithoai h ON h.id = t.hoithoai_id WHERE h.nguoidung_id = ?"
-                        " AND t.vai = 'hethong' AND t.phu_json LIKE ?", (nguoidung_id, '%"ma_dx": "' + ma_dx + '"%')).fetchall()
+                        " AND t.vai = 'hethong' AND (t.phu_json LIKE ? OR t.phu_json LIKE ?)",
+                        (nguoidung_id, '%"loai": "' + trochuyen.PHU_DXK + '"%',
+                         '%"loai": "' + trochuyen.PHU_KET_DXK + '"%')).fetchall()
     finally:
         cn.close()
-    loai = {(trochuyen._doc_phu(r[0]) or {}).get("loai") for r in ds}
+    phu = [p for p in (trochuyen._doc_phu(r[0]) for r in ds) if isinstance(p, dict) and p.get("ma_dx") == ma_dx]
+    loai = {p.get("loai") for p in phu}
     if trochuyen.PHU_DXK in loai and trochuyen.PHU_KET_DXK not in loai:
         return {"qua_han": True}
     return {"khong_co": True}
@@ -1346,16 +1355,28 @@ def luu_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, 
     t = quytac.doc_dau_tep(d["chu"])
     ma, ten = t["truong"]["ma"][0], t["truong"]["ten"][0]
     dang = ban_dang_dung(ma, thumuc)
-    if _xung_dot(d, dang):
-        return {"xung_dot": True, "chu": CHU_P21["K13"].format(tên=(dang or {}).get("ten") or ten, n=(dang or {}).get("phienban") or 0)}
+    if _xung_dot(d, dang):   # xét sớm ngoài khóa (trả lời nhanh); quyết định cuối xét lại TRONG khóa ở dưới
+        return {"xung_dot": True, "chu": _chu_k13(dang, ten)}
     giu = _giu_dx(ma_dx, thumuc)
     if giu is None:
         return {"khong_co": True}
+    p = giu.with_name(giu.name[:-len(DUOI_GIU)])
     try:
         with bonao.KHOA_GIT:   # cùng khóa với "Tải tệp lên" (kiểm mã + ghi trong 01 khóa)
+            # CDA N-C4b-1 (phiếu 18 mục 16.5): đọc lại bản đang dùng + xét xung đột TRONG khóa – "Tải tệp lên" chen vào khe
+            # giữa lần xét sớm và lúc ghi không bị Lưu ghi đè (QĐ712)
+            dang = ban_dang_dung(ma, thumuc)
+            if _xung_dot(d, dang):
+                os.replace(giu, p)   # trả tệp đề xuất về tên cũ: đề xuất còn, thẻ vẫn chờ
+                return {"xung_dot": True, "chu": _chu_k13(dang, ten)}
             kq = _tai_kynang(ma, ten, t, nguoidung_id, thumuc, nguon="caitien" if dang else "vietmoi")
-    finally:
-        giu.unlink(missing_ok=True)
+    except BaseException:
+        try:   # ghi G13 lỗi → trả tệp đề xuất về (không mất đề xuất, bấm lại được)
+            os.replace(giu, p)
+        except OSError:
+            pass
+        raise
+    giu.unlink(missing_ok=True)
     if not kq["khong_doi"]:
         nhatky.ghi("kynang", "luu_tu_trochuyen", f"{ma}@{kq['ban']}", nguoi_id=nguoidung_id, thumuc=thumuc)
     tin = trochuyen.ghi_ket_dxk(d, "luu", kq["ban"], thumuc)

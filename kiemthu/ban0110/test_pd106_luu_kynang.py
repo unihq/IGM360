@@ -173,6 +173,36 @@ class KiemPD106(NenLuu):
             self.assertTrue(any(x.get("khong_co") for x in ra), ra)
             self.assertEqual(len(self.ket(ht)), 1)
 
+    def test_pd106_luu_kynang_xung_dot_trong_khoa(self):
+        # CDA N-C4b-1 (phiếu 18 mục 16.5): "Tải tệp lên" chen vào khe giữa lúc xét xung đột và lúc ghi G13 → xét lại TRONG khóa
+        # → 409, 0 bản mới, tệp đề xuất còn (trả về tên cũ)
+        self.tai(ma="soan-thu", ten="Soạn thử")
+        ht, ma_dx = self.de_xuat(khoi(than=f"# Soạn thử\n\nBước mới {DAU}.\n"))
+        goc = kynang._giu_dx
+
+        def chen(m, d):
+            giu = goc(m, d)
+            self.tai(ma="soan-thu", ten="Soạn thử", than="# Soạn thử\n\nTải lên chen giữa.\n")
+            return giu
+        with mock.patch.object(kynang, "_giu_dx", side_effect=chen):
+            kq = kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl)
+        self.assertTrue(kq.get("xung_dot"), kq)
+        self.assertEqual(kq["chu"], K13.format(tên="Soạn thử", n=2))
+        self.assertEqual([x["phienban"] for x in self.g13("soan-thu")], [1, 2])      # 0 bản mới
+        self.assertTrue(self.tep(ma_dx).exists())                                    # tệp đề xuất còn
+        self.assertEqual(self.ket(ht), [])
+        self.assertEqual(self.trang(ht), ["cho"])
+
+    def test_pd106_luu_kynang_loi_ghi_tra_tep(self):
+        # CDA N-C4b-1 (kèm): ghi G13 lỗi → trả tệp đề xuất về (không mất đề xuất), lỗi vẫn báo lên
+        ht, ma_dx = self.de_xuat(khoi())
+        with mock.patch.object(kynang, "_tai_kynang", side_effect=RuntimeError("giả lỗi ghi")):
+            with self.assertRaises(RuntimeError):
+                kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl)
+        self.assertTrue(self.tep(ma_dx).exists())
+        self.assertEqual(self.g13("soan-thu"), [])
+        self.assertEqual(kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl)["ban"], 1)   # bấm lại được
+
     def test_pd106_luu_kynang_f_f04(self):
         ht, ma_dx = self.de_xuat(khoi())
         kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl)
@@ -233,6 +263,21 @@ class KiemPD115(NenLuu):
         self.assertEqual(kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl), {"qua_han": True})   # tệp đã dọn → vẫn 410
         self.assertEqual(kynang.tuchoi_de_xuat_trochuyen(ma_dx, self.ng, self.dl), {"qua_han": True})
         self.assertEqual(kynang.luu_de_xuat_trochuyen(ma_dx, maso.tao(), self.dl), {"khong_co": True})   # người khác → 404
+
+    def test_pd115_tim_theo_loai(self):
+        # CPO SOAT-C4b-CHOT (N-C4b-4): đường 404 / 410 khi tệp đã dọn tìm tin theo khóa `loai` rồi so `ma_dx` đúng từng ký tự
+        ht, ma1 = self.de_xuat(khoi(ma="mot"))
+        ht, ma2 = self.de_xuat(khoi(ma="hai"), ht=ht)
+        kynang.luu_de_xuat_trochuyen(ma2, self.ng, self.dl)                          # tin kết quả của mã KHÁC
+        self.dat_tuoi(ma1, 72 * 3600 + 60)
+        loidan.don_tam_luot(self.dl)
+        self.assertEqual(kynang.luu_de_xuat_trochuyen(ma1, self.ng, self.dl), {"qua_han": True})
+        self.assertEqual(kynang.luu_de_xuat_trochuyen(ma2, self.ng, self.dl), {"khong_co": True})   # đã lưu → 404
+        self.assertEqual(kynang.luu_de_xuat_trochuyen(ma1[:-1] + "Z", self.ng, self.dl), {"khong_co": True})
+        src = open(kynang.__file__, encoding="utf-8").read()
+        than = src[src.index("def _dx_da_het"):src.index("def _doc_dx_cuoc")]
+        self.assertNotIn("'%\"ma_dx\": \"' + ma_dx", than)
+        self.assertIn("'%\"loai\": \"' + trochuyen.PHU_DXK", than)
 
     def test_pd115_qd712_dl_3_man27_31_phut(self):
         from kiemthu.ban0110.khung_p12 import bo_kieu
