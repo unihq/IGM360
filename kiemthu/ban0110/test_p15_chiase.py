@@ -274,3 +274,32 @@ class KiemT602(NenP15):
         ag = (GOC / "maychu" / "web" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("/s/{mã}", ag)
         self.assertIn("ghi bằng GET", ag)
+
+
+class KiemSoatC6a(NenP15):   # CDA SOAT-C6a-KQ (phiếu 23 mục 22)
+    def test_n_c6a_1_dem_loi_khong_hong_trang(self):   # bộ đếm lỗi (khóa chủ lỗi / Bot bận) → trang vẫn 200, không đổi số
+        ht = self.cuoc("Đếm lỗi")
+        self.tin(ht, "Hỏi")
+        ma = chiase.tao(ht, self.ng, self.dl)["ma_lienket"]
+        truoc = self.h18(ma, "luotxem_json")
+        with mock.patch.object(chiase, "_muoi", side_effect=OSError("khóa chủ lỗi")):
+            r = self.cong().get("/s/" + ma, headers=UA)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Đếm lỗi", r.text)
+        self.assertEqual(self.h18(ma, "luotxem_json"), truoc)
+
+    def test_n_c6a_2_du_may_chan(self):   # đủ 04 nhóm như mã tham khảo + tiêu đề signature-agent → 403
+        ht = self.cuoc("Máy chặn")
+        self.tin(ht, "Hỏi")
+        ma = chiase.tao(ht, self.ng, self.dl)["ma_lienket"]
+        k = self.cong()
+        for ua in ("Mozilla/5.0 (compatible; NovaAct)", "img2dataset/1.0", "PhindBot/1.0",                    # máy AI / bộ dữ liệu
+                   "Mozilla/5.0 (compatible; Google-InspectionTool/1.0)", "BingPreview/1.0", "msnbot/2.1", "archive.org_bot",
+                   "Mozilla/5.0 (compatible; BLEXBot/1.0)", "Screaming Frog SEO Spider/19",                    # công cụ SEO
+                   "Mozilla/5.0 zgrab/0.x", "CensysInspect/1.1", "Shodan/1.0"):                                # máy quét
+            self.assertEqual(k.get("/s/" + ma, headers={"user-agent": ua}).status_code, 403, ua)
+        r = k.get("/s/" + ma, headers={**UA, "signature-agent": '"https://chatgpt.com"'})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(k.get("/s/" + ma, headers=UA).status_code, 200)
+        for nhom in (chiase.MAY_AI, chiase.MAY_TIM, chiase.MAY_SEO, chiase.MAY_QUET):
+            self.assertTrue(nhom)

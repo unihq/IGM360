@@ -8,6 +8,7 @@ Trang tài liệu tự sinh của FastAPI (/docs, /redoc, /openapi.json) tắt h
 """
 import asyncio
 import contextlib
+import logging
 import os
 import re
 from pathlib import Path
@@ -201,12 +202,16 @@ def trang_chiase(khoa: str, request: Request) -> Response:
     dau = {"Content-Security-Policy": chiase.CSP, "X-Robots-Tag": chiase.ROBOTS, "X-Frame-Options": "DENY",
            "Cache-Control": "no-store"}
     ua = request.headers.get("user-agent", "")
-    if chiase.la_may_chan(ua):
+    if chiase.la_may_chan(ua, request.headers.get("signature-agent")):
         return Response("403", status_code=403, media_type="text/plain", headers=dau)
     hang = chiase.tim_cong_khai(khoa)
     if not hang:
         return HTMLResponse(chiase.trang_khong_co(), status_code=404, headers=dau)
+    html = chiase.trang(hang)   # dựng trang TRƯỚC, đếm SAU: bộ đếm lỗi không bao giờ làm hỏng trang (CDA mục 22 N-C6a-1)
     if "prefetch" not in (request.headers.get("sec-purpose", "") + request.headers.get("purpose", "")).lower():
-        chiase.dem_xem(hang, api._ip(request), ua, request.cookies.get(api.COOKIE))
-    return HTMLResponse(chiase.trang(hang), headers=dau)
+        try:
+            chiase.dem_xem(hang, api._ip(request), ua, request.cookies.get(api.COOKIE))
+        except Exception:   # noqa: BLE001 – khóa chủ lỗi, Bot bận… chỉ mất 01 lượt đếm
+            logging.getLogger(__name__).warning("đếm lượt xem link chia sẻ lỗi", exc_info=True)
+    return HTMLResponse(html, headers=dau)
 

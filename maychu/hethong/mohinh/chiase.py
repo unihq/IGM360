@@ -200,12 +200,24 @@ def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | Non
 
 
 # ---------------------------------------------------------------- trang công khai /s/{mã} (T6-02, PD52)
-MAY_CHAN = ("googlebot", "bingbot", "yandex", "baiduspider", "duckduckbot", "slurp", "coccocbot", "applebot", "petalbot",
-            "seznambot", "ia_archiver", "gptbot", "chatgpt-user", "oai-searchbot", "claudebot", "claude-web", "claude-user",
-            "claude-searchbot", "anthropic-ai", "google-extended", "googleother", "google-cloudvertexbot", "amazonbot",
-            "meta-externalagent", "meta-externalfetcher", "facebookbot", "bytespider", "tiktokspider", "perplexitybot",
-            "perplexity-user", "mistralai-user", "cohere-ai", "youbot", "duckassistbot", "ai2bot", "ccbot", "diffbot",
-            "omgili", "scrapy", "firecrawl", "ahrefsbot", "semrushbot", "mj12bot", "dotbot")   # máy tìm kiếm / máy AI → 403
+# 04 danh sách máy chặn → 403 (CDA phiếu 23 mục 21 (5), mục 22 N-C6a-2; CPO SOAT-C6a-TL "lấy ĐỦ" – QĐ439): so chuỗi con, chữ thường.
+MAY_AI = ("gptbot", "chatgpt-user", "oai-searchbot", "claudebot", "claude-web", "claude-user", "claude-searchbot", "anthropic-ai",
+          "google-extended", "googleother", "google-cloudvertexbot", "applebot-extended", "amazonbot", "novaact",
+          "meta-externalagent", "meta-externalfetcher", "facebookbot", "bytespider", "tiktokspider", "perplexitybot",
+          "perplexity-user", "mistralai-user", "cohere-ai", "cohere-training-data-crawler", "youbot", "duckassistbot", "ai2bot",
+          "phindbot", "ccbot", "diffbot", "omgili", "webzio-extended", "timpibot", "imagesiftbot", "img2dataset", "pangubot",
+          "kangaroo bot", "iaskspider", "icc-crawler", "velenpublicwebcrawler", "friendlycrawler", "brightbot", "scrapy",
+          "firecrawlagent")   # máy AI, trợ lý AI đọc hộ, máy gom dữ liệu bán cho AI
+MAY_TIM = ("googlebot", "google-inspectiontool", "storebot-google", "adsbot-google", "mediapartners-google", "bingbot",
+           "bingpreview", "adidxbot", "msnbot", "slurp", "duckduckbot", "duckduckgo-favicons-bot", "yandexbot", "yandex.com/bots",
+           "baiduspider", "applebot", "coccocbot", "seznambot", "sogou web spider", "360spider", "yeti/", "daumoa", "petalbot",
+           "qwantbot", "mojeekbot", "exabot", "ia_archiver", "archive.org_bot")   # máy tìm kiếm, kho lưu trang
+MAY_SEO = ("ahrefsbot", "ahrefssiteaudit", "semrushbot", "siteauditbot", "mj12bot", "dotbot", "blexbot", "dataforseobot",
+           "serpstatbot", "barkrowler", "megaindex", "screaming frog", "rogerbot", "seokicks", "linkpadbot", "zoominfobot",
+           "awariobot")   # công cụ SEO (lập kho liên kết công khai)
+MAY_QUET = ("censysinspect", "zgrab", "expanse, a palo alto", "internetmeasurement", "netcraftsurveyagent", "l9explore",
+            "l9tcpid", "shodan", "modatscanner")   # máy quét toàn mạng (ghi tiêu đề trang của mọi máy chủ)
+MAY_CHAN = MAY_AI + MAY_TIM + MAY_SEO + MAY_QUET
 _KHONG_DEM = re.compile(r"bot\b|bot/|crawl|spider|slurp|preview|facebookexternalhit|facebot|whatsapp|embedly|vkshare|pinterest|"
                         r"headless|lighthouse|pagespeed|curl/|wget|python-|httpx|go-http|okhttp|java/|libwww|scrapy|uptime|monitor",
                         re.I)   # không chặn, chỉ không đếm (xem trước liên kết, công cụ dòng lệnh); chuỗi trống cũng không đếm
@@ -214,7 +226,10 @@ CSP = ("sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; b
 ROBOTS = "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai"
 
 
-def la_may_chan(ua: str | None) -> bool:
+def la_may_chan(ua: str | None, signature_agent: str | None = None) -> bool:
+    """Máy trong 04 danh sách, hoặc có tiêu đề `signature-agent` (trợ lý AI tự khai) → chặn."""
+    if (signature_agent or "").strip():
+        return True
     u = (ua or "").lower()
     return any(m in u for m in MAY_CHAN)
 
@@ -429,12 +444,18 @@ def trang_khong_co() -> str:
 
 
 # ---- đếm lượt xem (N-C6-4): HMAC(muối, IP | trình duyệt) – muối = HKDF khóa chủ nhãn riêng; 0 IP gốc trong H18
+_MUOI: dict = {}   # CDA mục 22 NÊN: giữ muối trong bộ nhớ (01 lần suy / thư mục dữ liệu), không đọc khóa chủ mỗi lượt xem
+
+
 def _muoi(thumuc=None) -> bytes:
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
     from maychu.hethong.kekhoa import khoachu
-    goc = base64.urlsafe_b64decode(khoachu.lay(thumuc))
-    return HKDF(hashes.SHA256(), 32, None, b"igm360-chiase-luotxem-v1").derive(goc)
+    duong = str(khoachu.duong(thumuc))
+    if duong not in _MUOI:
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+        goc = base64.urlsafe_b64decode(khoachu.lay(thumuc))
+        _MUOI[duong] = HKDF(hashes.SHA256(), 32, None, b"igm360-chiase-luotxem-v1").derive(goc)
+    return _MUOI[duong]
 
 
 def _la_nguoi_tao(hang: dict, ma_phien: str | None) -> bool:
