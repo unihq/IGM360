@@ -48,19 +48,28 @@ URL_OPENAI = "https://api.openai.com/v1/chat/completions"
 # 0.11.0 P13 T3-07 khóa API (b) (QĐ725 (5); CDA PTD-23 mục 10 (7)): hệ số giá đệm theo mô hình, đơn vị PHẦN NGHÌN của giá
 # vào (`gia_vao` G08) – (mã nguồn bắt đầu bằng, tên mô hình bắt đầu bằng, ghi đệm, đọc đệm); dòng đầu khớp được dùng,
 # dòng tên mô hình rỗng là mặc định của hãng. G08 chưa có cột giá đệm (0 cột) nên hệ số là hằng – CẦN CPO XÁC NHẬN.
-# Nguồn: Anthropic platform.claude.com build-with-claude/prompt-caching.md dòng 268–292 (CDA SOAT-PD8b đọc 29/11/2026:
-# ghi đệm 05 phút 1,25×; đọc đệm 0,1× chuẩn – 0,05× Opus 5.5 / Sonnet 5.5, 0,025× Fable / Mythos). OpenAI
-# developers.openai.com guides/prompt-caching (CDA SOAT-PD8b-MA-KQ 29/11/2026: GPT-5.6 trở lên ghi đệm 1,25×, đọc 0,1×);
-# mô hình OpenAI trước GPT-5.6: tài liệu đã đọc không ghi hệ số → tính như không đệm (1×, như công thức cũ – cao hơn
-# hóa đơn chứ không thấp hơn, an toàn cho trần tiền tháng).
+# Mỗi số ghi nguồn ở cuối dòng (CPO C3c-TL (1)); số tài liệu đã tra KHÔNG ghi → 1000 (1×, tính như không đệm).
+# [A] = tài liệu Anthropic https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md dòng 278–289 (bảng giá;
+#       CDA tra 29/11/2026 SOAT-PD8b, soát lại 30/11/2026 SOAT-C3c-KQ phiếu 23 mục 15): ghi đệm 05 phút 1,25× giá vào; đọc
+#       đệm 0,1× chuẩn, 0,05× Opus 5.5 / Sonnet 5.5, 0,025× Fable / Mythos. IGM360 không gửi `cache_control` (việc (c) dời)
+#       → không có ghi đệm 01 giờ (2×).
+# [O] = tài liệu OpenAI https://developers.openai.com/api/docs/guides/prompt-caching (CDA tra 29/11/2026 SOAT-PD8b-MA-KQ;
+#       30/11/2026 SOAT-C3c-KQ phiếu 23 mục 15): GPT-5.6 trở lên ghi đệm 1,25×, đọc đệm 0,1× (`HE_SO_GPT_TU_56`); dòng 79,
+#       310: GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol, GPT-6.1 Terra đọc đệm 0,05×; mô hình trước GPT-5.6: không ghi hệ số.
+# Thứ tự xét (`he_so_dem`): dòng có tên mô hình → luật "từ GPT-5.6" → dòng mặc định của hãng → 1×.
 HE_SO_DEM = (
-    ("khoa_anthropic", "claude-opus-5-5", 1250, 50),
-    ("khoa_anthropic", "claude-sonnet-5-5", 1250, 50),
-    ("khoa_anthropic", "claude-fable", 1250, 25),
-    ("khoa_anthropic", "claude-mythos", 1250, 25),
-    ("khoa_anthropic", "", 1250, 100),
-    ("khoa_openai", "", 1000, 1000),
+    ("khoa_anthropic", "claude-opus-5-5", 1250, 50),     # [A] ghi 1,25× · đọc 0,05× (Opus 5.5)
+    ("khoa_anthropic", "claude-sonnet-5-5", 1250, 50),   # [A] ghi 1,25× · đọc 0,05× (Sonnet 5.5)
+    ("khoa_anthropic", "claude-fable", 1250, 25),        # [A] ghi 1,25× · đọc 0,025× (Fable)
+    ("khoa_anthropic", "claude-mythos", 1250, 25),       # [A] ghi 1,25× · đọc 0,025× (Mythos)
+    ("khoa_openai", "gpt-6.2-astra", 1250, 50),          # [O] dòng 79, 310: ghi 1,25× · đọc 0,05× (GPT-6.2 Astra)
+    ("khoa_openai", "gpt-6.2-sol", 1250, 50),            # [O] dòng 79, 310: ghi 1,25× · đọc 0,05× (GPT-6.2 Sol)
+    ("khoa_openai", "gpt-6.1-sol", 1250, 50),            # [O] dòng 79, 310: ghi 1,25× · đọc 0,05× (GPT-6.1 Sol)
+    ("khoa_openai", "gpt-6.1-terra", 1250, 50),          # [O] dòng 79, 310: ghi 1,25× · đọc 0,05× (GPT-6.1 Terra)
+    ("khoa_anthropic", "", 1250, 100),                   # [A] ghi 1,25× · đọc 0,1× (mức chuẩn các mô hình khác)
+    ("khoa_openai", "", 1000, 1000),                     # [O] trước GPT-5.6 tài liệu không ghi → 1× cả 02 hệ số
 )
+HE_SO_GPT_TU_56 = (1250, 100)                            # [O] GPT-5.6 trở lên: ghi 1,25× · đọc 0,1×
 _GPT_TU_56 = re.compile(r"^gpt-(\d+)(?:\.(\d+))?")
 _CUNGLUC: dict = {"so": None, "sem": None}
 _KHOA_SEM = threading.Lock()
@@ -982,6 +991,8 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                     ts["model"] = mohinh
                 if congcu is not None:
                     ts["dynamicTools"] = congcu.khai   # PD119 (K2, K3); Codex từ chối trường → lỗi → _CanExec → exec (K7)
+                if _WEB_TAT.get():   # P13 PD43: câu không cần tra web → Codex không có công cụ web (không dùng `-c`)
+                    ts["config"] = dict(CONFIG_TAT_WEB)
                 bd = goi_cho("thread/start", ts, han)
                 luong = str((bd.get("thread") or {}).get("id") or "")
                 if not luong:
@@ -1273,6 +1284,12 @@ CONGCU_TRA_WEB = "WebSearch,WebFetch"                      # công cụ duy nh�
 # None = lượt khác / chạy tiếp sau duyệt → không gắn mức (giữ mặc định của CLI)
 _MUC: contextvars.ContextVar = contextvars.ContextVar("igm360_muc_suynghi", default=None)
 _MUC_AS: contextvars.ContextVar = contextvars.ContextVar("igm360_muc_appserver", default=None)   # mức gửi ở `turn/start`
+# P13 T3-07 PD43 (C3c-4, CPO C3c-4-TL): lượt trò chuyện có câu KHÔNG cần tra web → Codex app-server tắt công cụ web của Codex
+# bằng `thread/start.config` {"web_search": "disabled"} (ThreadStartParams.config: Option<HashMap<String, JsonValue>> –
+# codex rust-v0.172.0 app-server-protocol/src/protocol/v2/thread.rs; WebSearchMode Disabled, mặc định Cached –
+# core/src/config/mod.rs, tools/hosted_spec.rs). Câu cần tra web / lượt khác (kiểm bản CLI, ca kiểm công cụ) → không gửi khóa.
+_WEB_TAT: contextvars.ContextVar = contextvars.ContextVar("igm360_tat_web_codex", default=False)
+CONFIG_TAT_WEB = {"web_search": "disabled"}
 MUC_CLAUDE = ("low", "medium", "high", "xhigh", "max")      # `--effort` 05 nấc (QĐ441: Thấp … Tối đa)
 MUC_CODEX = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")   # thứ tự thấp → cao; "none" (tắt) không dùng (QĐ441)
 CONGCU_CAM = "Bash,PowerShell,Write,Edit,MultiEdit,NotebookEdit"   # chặn thêm 01 lớp, phòng cài đặt máy bật lại
@@ -1747,6 +1764,9 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
                     "tien_ma": "USD", "hanmuc": hm, "mohinh_bao": a["mohinh_bao"] or _mohinh_codex(tm),
                     "kynang_dung": (a.get("kynang_dung") or []) if cc is not None and cc.co_kn else dung_kn}   # PD122 (K4)
     cau = ghep(goc_exec)   # exec: chèn chữ tệp 100.000 + câu F05-5 (QĐ460) + thân kỹ năng như cũ
+    # P13 PD43 (C3c-4): Codex exec GIỮ công cụ web của Codex ở mọi câu – `codex exec` không có cờ riêng tắt web_search
+    # (codex rust-v0.172.0 exec/src/cli.rs: chỉ ghi đè được bằng `-c web_search=disabled`), mà QĐ374 / bài
+    # ban088/test_bm16d cấm `-c` ở lệnh Codex. Chỉ đường app-server (lượt có người nghe) tắt được – `_WEB_TAT`.
     r = _chay_dan(lenh, env, cau, GIAY_TOIDA, n, _doc_dan_codex(n)) if n is not None else _chay(lenh, env, vao=cau)
     chu, vao, ra, loi, doc_dem = [], 0, 0, "", 0
     for dong in r.stdout.splitlines():
@@ -1804,9 +1824,10 @@ def tach_token_codex(vao, doc) -> dict:
 
 
 def tach_token_openai(u) -> dict:
-    """OpenAI khóa API: `prompt_tokens` là tổng vào; `prompt_tokens_details.cached_tokens` (đọc đệm) và `cache_write_tokens`
-    (ghi đệm – đọc trong `prompt_tokens_details`, thiếu thì ở cấp `usage`) tính là phần của tổng (CDA SOAT-PD8b-MA-KQ: tài
-    liệu không ghi rõ `prompt_tokens` gồm phần đệm – CẦN CPO XÁC NHẬN ở lượt đo B)."""
+    """OpenAI khóa API: `prompt_tokens` là tổng vào; `prompt_tokens_details` = "Breakdown of tokens used in the prompt"
+    (tài liệu Chat Completions: gồm `cached_tokens` – đọc đệm, `cache_write_tokens` – ghi đệm; thiếu trong
+    `prompt_tokens_details` thì đọc ở cấp `usage`); vào mới = vào − cached − write (prompt-caching.md dòng 650). Nguồn:
+    CDA SOAT-C3c-KQ phiếu 23 mục 15 (3), tra 30/11/2026."""
     u = u if isinstance(u, dict) else {}
     ct = u.get("prompt_tokens_details") if isinstance(u.get("prompt_tokens_details"), dict) else {}
     vao = _so_duong(u.get("prompt_tokens"))
@@ -1819,12 +1840,15 @@ def he_so_dem(ma_nguon: str | None, ma_mohinh: str | None) -> tuple[int, int]:
     """(ghi đệm, đọc đệm) phần nghìn theo `HE_SO_DEM`; OpenAI GPT-5.6 trở lên (gpt-5.6…, gpt-6…) = (1250, 100) theo tài
     liệu OpenAI; không khớp dòng nào → (1000, 1000) = tính như không đệm."""
     ma, mh = ma_nguon or "", (ma_mohinh or "").lower()
+    for tien_to, ten, ghi, doc in HE_SO_DEM:   # N-C3c-1: dòng có tên mô hình xét TRƯỚC luật "từ GPT-5.6"
+        if ten and ma.startswith(tien_to) and mh.startswith(ten):
+            return ghi, doc
     if ma.startswith("khoa_openai"):
         m = _GPT_TU_56.match(mh)
         if m and (int(m.group(1)), int(m.group(2) or 0)) >= (5, 6):
-            return 1250, 100
+            return HE_SO_GPT_TU_56
     for tien_to, ten, ghi, doc in HE_SO_DEM:
-        if ma.startswith(tien_to) and mh.startswith(ten):
+        if not ten and ma.startswith(tien_to):
             return ghi, doc
     return 1000, 1000
 
@@ -1900,6 +1924,19 @@ def _ghi_g04(d: dict, kq: dict | None, ketqua: str, ms: int, viecnen_id=None, th
     finally:
         cn.close()
     return ma
+
+
+def _ghi_log_token(d: dict, kq: dict) -> None:
+    """P13 (E) (CPO C3c-CDA (2); CDA phiếu 23 mục 15 (1)): 01 dòng nhật ký máy chủ mức INFO – mã G04 + mã nguồn + loại
+    nguồn + 03 số `token_vao`; KHÔNG chữ câu hỏi, câu trả lời, tên tệp. 0 cột, 0 bảng. Lỗi ghi nhật ký không làm hỏng lượt."""
+    try:
+        tv = kq.get("token_vao") or {}
+        import logging
+        logging.getLogger(__name__).info(
+            "Token lượt AI %s: nguồn %s (%s), vào mới %d, ghi đệm %d, đọc đệm %d", kq.get("nhatky_ai_id"), d.get("ma"),
+            dangnhap_goi.loai_nguon(d), _so_duong(tv.get("moi")), _so_duong(tv.get("ghi_dem")), _so_duong(tv.get("doc_dem")))
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=None, ghim: bool = False):
@@ -1978,6 +2015,7 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     cd = kq.get("cho_duyet")   # P19 PD79: hoãn chờ duyệt = 'xong' + lydo 'cho_duyet:<tên>'; KHÔNG thử nguồn sau (PTD-22 1.6)
     kq["nhatky_ai_id"] = _ghi_g04(d, kq, "xong", ms, viecnen_id, thumuc,
                                   lydo=("cho_duyet:" + ten_sach(cd.get("ten"))) if cd else None)
+    _ghi_log_token(d, kq)   # P13 (E): 01 dòng nhật ký máy chủ / lượt được – lượt trò chuyện lẫn việc nền
     if ls is not None:   # P13: `trochuyen.sau_luot` xét tóm nền theo N / công cụ của nguồn vừa trả lời
         kq["lichsu"] = {k: v for k, v in (dang.get("thay") or ls).items() if k != "chu"}   # C3a-TL (2): bản exec dựng lại
     return kq
@@ -2192,6 +2230,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     la_tc = loai_viec == "trochuyen" and not chi_nguon_id
     tra_web = _TRA_WEB.set(la_tc and loc_cau.can_tra_web(cau_kn or cau))   # QĐ195: chỉ trò chuyện của anh; PD43 (QĐ563)
     muc = _MUC.set(muc_luot(cau_kn or cau, muc_cuoc) if la_tc and not ma_phien else None)   # PD44
+    web_tat = _WEB_TAT.set(la_tc and not _TRA_WEB.get())   # PD43 C3c-4: Codex app-server tắt công cụ web
     ld = _LOIDAN.set(None if chi_nguon_id else _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc))   # PD12: Gọi thử
     tm = _THUMUC_LUOT.set(loidan.thumuc_luot(luot_goc or ma_luot, thumuc) if la_tc and (luot_goc or ma_luot) else None)   # PD16; PD81 R2
     tiep = _TIEP.set({"ma_phien": ma_phien} if la_tc and ma_phien else None)   # PD81 D2
@@ -2224,6 +2263,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
         _THUMUC_LUOT.reset(tm)
         _LOIDAN.reset(ld)
         _MUC.reset(muc)
+        _WEB_TAT.reset(web_tat)
         _TRA_WEB.reset(tra_web)
 
 

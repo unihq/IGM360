@@ -87,6 +87,51 @@ class KiemDemClaude(NenDem):
         self.assertEqual(congai.tach_token_claude(None), {"moi": 0, "ghi_dem": 0, "doc_dem": 0})
 
 
+MOI_HOI, MOI_TRA = "MOI-CAUHOI-4K7", "MOI-TRALOI-8Z2"
+LOGGER = "maychu.hethong.mohinh.congai"
+DAU_LOG = "Token lượt AI"
+
+
+class KiemNhatKyToken(NenDem):
+    """(E) CPO C3c-CDA (2), CDA phiếu 23 mục 15 (1): mỗi lần gọi AI được → 01 dòng nhật ký máy chủ (INFO) mã G04 + 03 số
+    token_vao; không chữ câu hỏi / câu trả lời / tên tệp."""
+
+    def chay(self, lenh, env, vao=None, giay=None):
+        r = super().chay(lenh, env, vao, giay)
+        return subprocess.CompletedProcess(r.args, 0, r.stdout.replace('"ok"', '"' + MOI_TRA + '"'), "")
+
+    def dong(self, cm):
+        return [x for x in cm.records if x.getMessage().startswith(DAU_LOG)]
+
+    def test_claude_01_dong(self):
+        self.nguon("goi_claude_01", "goi", 1, "anthropic")
+        dm.danh_sach()
+        with mock.patch.object(congai, "_chay", side_effect=self.chay), self.assertLogs(LOGGER, "INFO") as cm:
+            kq = congai.goi("Câu hỏi " + MOI_HOI + " tep_bimat.xlsx", loai_viec="dexuat")
+        self.assertEqual(kq["chu"], MOI_TRA)
+        ds = self.dong(cm)
+        self.assertEqual(len(ds), 1)
+        c = ds[0].getMessage()
+        self.assertEqual(ds[0].levelname, "INFO")
+        self.assertIn(kq["nhatky_ai_id"], c)
+        for x in ("vào mới 120", "ghi đệm 3000", "đọc đệm 45000", "goi_claude_01"):
+            self.assertIn(x, c)
+        for x in (MOI_HOI, MOI_TRA, "tep_bimat"):
+            self.assertNotIn(x, c)
+
+    def test_codex_exec_01_dong_moi_luot(self):
+        self.nguon("goi_chatgpt_01", "goi", 1, "openai")
+        dm.danh_sach()
+        with mock.patch.object(congai, "_chay", side_effect=self.chay), self.assertLogs(LOGGER, "INFO") as cm:
+            a = congai.goi(MOI_HOI, loai_viec="dexuat")
+            b = congai.goi(MOI_HOI, loai_viec="dexuat")
+        ds = self.dong(cm)
+        self.assertEqual(len(ds), 2)                                               # 01 dòng / lượt
+        self.assertEqual([a["nhatky_ai_id"] in ds[0].getMessage(), b["nhatky_ai_id"] in ds[1].getMessage()], [True, True])
+        self.assertIn("vào mới 2000, ghi đệm 0, đọc đệm 7000", ds[0].getMessage())
+        self.assertFalse(any(MOI_HOI in x.getMessage() or MOI_TRA in x.getMessage() for x in cm.records))
+
+
 class KiemDemCodexExec(NenDem):
     def setUp(self):
         super().setUp()
@@ -201,6 +246,12 @@ class KiemDemKhoaApi(NenPD8b):
         self.assertEqual(self.g04()[-1][3], 1000 * 3 + 1000 * 3 * 125 // 100 + 8000 * 3 // 10 + 100 * 15)
         self.assertLess(self.g04()[-1][3], 10000 * 3 + 100 * 15)
 
+    def test_openai_doc_dem_005(self):
+        nid = self.khoa("khoa_openai_01")
+        self.doi_mohinh(nid, "gpt-6.2-astra")
+        congai.goi("Câu 1", loai_viec="dexuat", client=self.client())
+        self.assertEqual(self.g04()[-1][3], 1000 * 3 + 1000 * 3 * 125 // 100 + 8000 * 3 * 5 // 100 + 100 * 15)
+
     def test_openai_mohinh_chua_co_he_so(self):
         """Mô hình OpenAI chưa có hệ số trong bảng (trước GPT-5.6) → tính như không đệm (công thức cũ, an toàn cho trần tiền)."""
         self.khoa("khoa_openai_01")
@@ -239,6 +290,12 @@ class KiemKhongCotMoi(unittest.TestCase):
         self.assertEqual(congai.he_so_dem("khoa_anthropic_01", "claude-sonnet-5-5"), (1250, 50))
         self.assertEqual(congai.he_so_dem("khoa_openai_02", "gpt-5.7-mini"), (1250, 100))
         self.assertEqual(congai.he_so_dem("khoa_openai_01", "gpt-4.1"), (1000, 1000))
+        # N-C3c-1 (CDA SOAT-C3c-KQ phiếu 23 mục 15): 04 mô hình đọc đệm 0,05× – xét TRƯỚC luật "từ GPT-5.6"
+        for mh in ("gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra-2026-11-20"):
+            self.assertEqual(congai.he_so_dem("khoa_openai_01", mh), (1250, 50), mh)
+        for mh in ("gpt-5.6", "gpt-6.2", "gpt-6.1-mini"):
+            self.assertEqual(congai.he_so_dem("khoa_openai_01", mh), (1250, 100), mh)
+        self.assertEqual(congai.he_so_dem("khoa_anthropic_01", "gpt-6.2-astra"), (1250, 100))   # dòng OpenAI chỉ cho nguồn OpenAI
 
 
 if __name__ == "__main__":
