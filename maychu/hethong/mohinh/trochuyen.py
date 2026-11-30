@@ -399,7 +399,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                ls: dict | None = None) -> None:
     """Luồng nền của 01 lượt. Ghi tin đúng 01 lần (CDA (3)), rồi mới đóng G02 (CDA (4)), rồi rời sổ (S1).
     `tiep` (P19 PD81): lượt chạy tiếp sau khi bấm duyệt {luot_goc, nguon_id, ma_phien, nguon_cu}.
-    `ls` (P13 T3-01): gói lịch sử thuần – `truoc_luot` → `congai.goi(lichsu=…)` → `sau_luot` (lượt chạy tiếp: không mang)."""
+    `ls` (P13 T3-01): gói lịch sử thuần – `truoc_luot` → gọi `congai.goi` kèm `lichsu` → `sau_luot` (lượt chạy tiếp: không mang)."""
     tok = congai._NGHE.set(lt.nghe) if lt.nghe is not None else None
     try:
         try:
