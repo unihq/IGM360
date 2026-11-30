@@ -360,3 +360,17 @@ class KiemSoatCheoT50506(unittest.TestCase):   # CDO T50506-SOAT-KQ (5.474) + CP
     def test_nhan_ghim_cach_6(self):   # NÊN (7): icon ghim cách chữ "ĐÃ GHIM" 06 px
         self.assertIn("'<div class=\"nhom-ht' + (x.ghim_luc ? ' nhom-ghim' : '') + '\">'", doc("app.js"))
         self.assertIn(".nhom-ghim{display:flex;align-items:center;gap:6px}", doc("index.html"))
+
+
+class KiemBoDoM03CoCuoc(unittest.TestCase):   # GitHub run 46497845070 (f1f30f1): M03_p08 390 đỏ khi đã có cuộc (gieo M25 trước mọi lượt) – CPO C5B-GITHUB-DO-TL
+    def test_m03_vao_man_cuoc_khi_co_cuoc(self):
+        goc = Path(__file__).resolve().parents[1] / "giaodien"
+        ca, may = (goc / "ca_giaodien.mjs").read_text(encoding="utf-8"), (goc / "maythu_ci.py").read_text(encoding="utf-8")
+        i = ca.index("const VAO_CUOC_08 = ")
+        dinh = ca[i:ca.index("})()`;", i)]
+        for m in ("classList.contains('ds-mb')", "[data-tc-moi]", ".click()"):   # QĐ448 TC_menu_390: điện thoại có cuộc → màn danh sách; bấm "Trò chuyện mới" như người dùng
+            self.assertIn(m, dinh)
+        self.assertIn("ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08, CHEN('08'))", ca)
+        # điều kiện tái hiện có sẵn trên máy GitHub: dữ liệu M25 (có cuộc) gieo TRƯỚC vòng lượt, lượt M03 nằm trong cùng vòng
+        self.assertLess(may.index("gieo_m25(dl, phien"), may.index("for bai, bien in LUOT:"))
+        self.assertLess(may.index('("M03", {"BAI": "M03", "KHO": "1440,1024,390"})'), may.index('("M25", {"BAI": "M25"'))

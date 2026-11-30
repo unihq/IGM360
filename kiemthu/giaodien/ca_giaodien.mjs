@@ -13,6 +13,10 @@ const MO = (t, xoa = true) => `(async () => { const ngu = ms => new Promise(r =>
   if ('${t}' === '08' && ${xoa}) { try { localStorage.removeItem('igm360_tc_cot'); localStorage.removeItem('igm360_tc_thu'); } catch (e) {} }   // khóa nhớ cột có thể còn sót do Edge bị tắt cưỡng bức trước khi ghi xuống đĩa
   const c = [...document.querySelectorAll('[data-trang="${t}"]')].find(e => e.offsetParent !== null) || document.querySelector('[data-trang="${t}"]');
   if (c) { c.click(); await ngu(1500); } })()`;
+// 0.11.0 P14 (QĐ448 TC_menu_390; CPO C5B-GITHUB-DO-TL): điện thoại đã có cuộc → vào trang 08 là màn danh sách; bấm "Trò chuyện mới" như người dùng để sang màn cuộc
+const VAO_CUOC_08 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); const p = document.getElementById('p08');
+  if (!p || !p.classList.contains('ds-mb')) return; const n = [...p.querySelectorAll('[data-tc-moi]')].find(e => e.offsetParent !== null);
+  if (n) { n.click(); await ngu(800); } })()`;
 
 // Chèn dữ liệu dài: 60 dòng vào thân trang (màn 09 vào khối cuộn trong), 40 đoạn tin vào vùng tin màn 08
 const CHEN = t => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
@@ -831,5 +835,5 @@ for (const kho of KHO) {
   if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)
   if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
-  if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});
+  if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08, CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});
 }
