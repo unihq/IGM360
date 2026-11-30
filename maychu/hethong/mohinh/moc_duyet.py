@@ -6,7 +6,7 @@ CLI chạy `<python> -I moc_duyet.py <thư mục dấu của lượt> <thư mụ
 biến môi trường Python). Thứ tự xét:
   (0) JSON hỏng / thiếu đối số / tên công cụ lạ / mã lần gọi lạ → `deny` (an toàn mặc định); công cụ ngoài Write, Edit →
       KHÔNG trả quyết định (R5 – matcher đã lọc, đây là phòng hờ);
-  (1) vùng không bao giờ (ngoài thư mục lượt sau `realpath`, `_kynang/` của lượt, đường có `..`) → `deny` R05;
+  (1) vùng không bao giờ (ngoài thư mục lượt sau `realpath`, `_kynang/`, `_lichsu/` của lượt, đường có `..`) → `deny` R05;
   (2) dấu khớp R11 (tệp `<thư mục dấu>/<tool_use_id>` = băm) → `allow`, xóa dấu và `.dang_cho`;
   (3) `<tool_use_id>.tuchoi` (máy chủ ghi khi người dùng bấm Từ chối) → `deny` kèm lời từ chối, xóa tệp + `.dang_cho`;
   (4) chưa có dấu → tạo `.dang_cho` tạo-độc-quyền (`O_EXCL`) ghi `tool_use_id` → `defer`; `.dang_cho` cùng mã → `defer`;
@@ -26,6 +26,7 @@ DANG_CHO = ".dang_cho"
 DUOI_TUCHOI = ".tuchoi"
 NHAT_KY = "moc.jsonl"
 KYNANG = "_kynang"
+LICHSU = "_lichsu"   # 0.11.0 P13 T3-04 (CDA PTD-23 mục 10 (6) (a)): tệp gốc lịch sử máy chủ ghi – AI chỉ đọc (= lichsu.THUMUC_LICHSU)
 MA_LAN = re.compile(r"[A-Za-z0-9_-]{1,128}")   # tool_use_id dùng làm tên tệp: chỉ ký tự an toàn
 # TAM P19-CHU – R04 cột A, chờ anh chốt (QĐ648). Chữ gửi AI; CLI thêm tiền tố "PreToolUse:Write hook error:" trước câu
 LY_DO_MOT_LAN = ("IGM360: mỗi lượt chỉ chờ duyệt 01 lần ghi tệp; lần gọi này bị từ chối – hãy dừng, chờ người dùng duyệt lần"
@@ -50,7 +51,8 @@ def _trong(con: str, cha: str) -> bool:
 
 def vung_cam(duong, cwd, thumuc_luot: str) -> bool:
     """(1) Vùng không bao giờ: thiếu đường / có thành phần `..` / không tuyệt đối sau ghép `cwd` / `realpath` (đi theo liên
-    kết mềm) ra ngoài thư mục lượt / trong `_kynang/` của lượt. `_duyet/`, `_loidan/`, `_cho/` nằm ngoài thư mục lượt."""
+    kết mềm) ra ngoài thư mục lượt / trong `_kynang/` hoặc `_lichsu/` (P13 T3-04) của lượt. `_duyet/`, `_loidan/`, `_cho/`
+    nằm ngoài thư mục lượt."""
     if not isinstance(duong, str) or not duong or "\x00" in duong:
         return True
     if ".." in re.split(r"[\\/]", duong):
@@ -65,7 +67,7 @@ def vung_cam(duong, cwd, thumuc_luot: str) -> bool:
     that = os.path.realpath(duong)
     if not _trong(that, goc) or that == goc:
         return True
-    return _trong(that, os.path.join(goc, KYNANG))
+    return _trong(that, os.path.join(goc, KYNANG)) or _trong(that, os.path.join(goc, LICHSU))
 
 
 def _doc(p: str) -> str | None:

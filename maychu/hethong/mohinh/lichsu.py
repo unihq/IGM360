@@ -33,12 +33,19 @@ VIEC_TOM = "viecnen_chung"
 
 DAU_LICHSU = "Các lượt trước của cuộc trò chuyện:"   # đầu khối cũ (e6fd38d `trochuyen.py` 308) – cuộc chưa tóm giữ nguyên
 # Chữ gửi AI: CDO Danhsach_Chu_Tam_0110.md mục 1i-2 cột A, chép nguyên văn ("<br>" = xuống dòng). N12, N13 (tệp gốc), N16,
-# N17 (câu dặn mở gốc) thuộc T3-04 – N13 chỉ dùng làm nhãn lượt trong đoạn gửi tóm (N35 ghi chú). `{số}` trong N34 là chữ
-# cho AI, không phải chỗ máy chủ điền – máy chủ chỉ thay `{toida}` (`replace`, không `format`).
+# N17 (câu dặn mở gốc) thuộc T3-04; N13 là nhãn lượt của tệp gốc và của đoạn gửi tóm (N35 ghi chú). `{số}` trong N34 là
+# chữ cho AI, không phải chỗ máy chủ điền – máy chủ chỉ thay `{toida}` (`replace`, không `format`).
 CHU = {
+    "N12": "Nguyên văn cuộc trò chuyện – lượt 1–{cuoi}. Tệp chỉ để đọc.",   # N12 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N13": "Lượt {so}",   # N13 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N14": "Bản tóm lượt 1–{n} của cuộc này:",   # N14 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N15": "Nguyên văn lượt {m}–{cuoi}:",   # N15 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N16": ("Lượt 1–{n} đã tóm ở bản tóm bên dưới. Nguyên văn đủ mọi lượt ở tệp {tep} trong thư mục làm việc. Câu hỏi cần"
+            " chi tiết không có trong bản tóm (số liệu, câu chữ đã thống nhất, tên tệp, mã) thì mở tệp bằng công cụ Read,"
+            " đọc đúng lượt cần – không đoán."),   # N16 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N17": ("Lượt 1–{n} đã tóm ở bản tóm bên dưới. Câu hỏi cần chi tiết không có trong bản tóm (số liệu, câu chữ đã thống"
+            " nhất, tên tệp, mã) thì gọi công cụ igm360_doc_lichsu để đọc nguyên văn đúng lượt cần – không"
+            " đoán."),   # N17 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N18": ("Lượt 1–{n} không gửi kèm vì cuộc quá dài. Câu hỏi cần nội dung các lượt đó thì nói rõ với người dùng là chưa"
             " đọc được phần đó – không đoán."),   # N18 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N34": ("Bạn đang tóm phần đầu một cuộc trò chuyện giữa người dùng và trợ lý. AI sẽ đọc bản tóm này thay cho nguyên văn"
@@ -65,6 +72,10 @@ CHU = {
     "N38": "Chi tiết giữ nguyên văn",   # N38 – TAM P13-CHU – chờ anh chốt (QĐ648)
 }
 # 06 tiêu đề cố định của khuôn N34 (mốc tách mục cho hộp bản tóm T3-06); bản tóm thiếu / sai thứ tự → không dùng
+# T3-04 (CDA PTD-23 mục 10 (6)): tệp gốc lịch sử trong thư mục lượt – máy chủ ghi, AI chỉ đọc (chặn ghi: `moc_duyet.LICHSU`,
+# luật `deny` Edit ở `congai._caidat_claude`; `trochuyen._tep_trong` bỏ); dọn cùng thư mục lượt (`loidan.don_tam_luot`)
+THUMUC_LICHSU = "_lichsu"
+TEP_LICHSU = THUMUC_LICHSU + "/hoithoai.md"
 TIEU_DE = ("Chủ đề, mục tiêu", "Quyết định đã chốt", "Số liệu", "Tệp, mã, tên riêng", "Việc dở, câu hỏi mở",
            "Yêu cầu của người dùng")
 
@@ -203,7 +214,7 @@ def dung_lichsu(goi: dict, loai_nguon: str | None, mohinh: dict | None, co_congc
     n, tran = ngan_sach(cs, goi.get("n_ts")), tran_antoan(cs)
     tin, hoi = goi.get("tin") or [], goi.get("hoi") or ""
     kq = {"N": n, "tran": tran, "cua_so": cs, "co_congcu": bool(co_congcu), "cuoc_nen": bool(goi.get("nen")),
-          "nen": False, "bo_den_luot": 0, "loai": loai_nguon}
+          "nen": False, "bo_den_luot": 0, "tom_den_luot": 0, "loai": loai_nguon}
     if not tin:
         return {**kq, "chu": hoi}
     # N-C3a-2 (CDA SOAT-C3a): trần tính cả câu gửi – lịch sử + câu hỏi + câu N18 + nhãn khối ≤ trần
@@ -215,13 +226,16 @@ def dung_lichsu(goi: dict, loai_nguon: str | None, mohinh: dict | None, co_congc
                 if len(chu) <= tran:
                     return {**kq, "nen": True, "chu": chu}
             else:
-                sau = tin[moc:]
-                k = CHU["N14"].format(n=tin[moc - 1]["luot"]) + "\n" + goi["tomtat"].strip()
+                sau, nt = tin[moc:], tin[moc - 1]["luot"]
+                # T3-04: câu dặn mở gốc ĐẦU khối, trước N14 – Claude đọc tệp gốc bằng Read (N16), Codex app-server gọi công
+                # cụ đọc lịch sử (N17, T3-05); `co_congcu` đã bảo đảm nguồn mở lại được gốc
+                dan = CHU["N16"].format(n=nt, tep=TEP_LICHSU) if loai_nguon == "goi_claude" else CHU["N17"].format(n=nt)
+                k = dan + "\n\n" + CHU["N14"].format(n=nt) + "\n" + goi["tomtat"].strip()
                 if sau:
                     k += "\n\n" + CHU["N15"].format(m=sau[0]["luot"], cuoi=sau[-1]["luot"]) + "\n" + khoi(sau)
                 chu = f"{k}\n\n{_nhan()[1]}\n{hoi}"
                 if len(chu) <= tran:
-                    return {**kq, "nen": True, "chu": chu}
+                    return {**kq, "nen": True, "chu": chu, "tom_den_luot": nt}
     # Trần an toàn (T3-03): từ lượt mới nhất ngược lên tới trần, bỏ TRỌN lượt cũ – không cắt giữa tin, không cắt câm
     chu = _cau(khoi(tin), hoi)
     if len(chu) <= tran:
@@ -241,6 +255,25 @@ def dung_lichsu(goi: dict, loai_nguon: str | None, mohinh: dict | None, co_congc
     dau = CHU["N18"].format(n=bo)
     chu = dau + ("\n\n" + _cau(khoi(giu), hoi) if giu else f"\n\n{_nhan()[1]}\n{hoi}")
     return {**kq, "bo_den_luot": bo, "chu": chu}
+
+
+# ---------------- Tệp gốc lịch sử (T3-04) ----------------
+def noi_dung_tep(goi: dict) -> str:
+    """N12 + mỗi lượt N13 rồi các tin nguyên văn ("Người dùng: …" / "Trợ lý: …", cách 01 dòng trống) – CHỈ tin của gói (01
+    cuộc, trước câu hỏi đang chạy)."""
+    tin, nhom = goi.get("tin") or [], {}
+    for t in tin:
+        nhom.setdefault(t["luot"], []).append(dong(t))
+    khoi_luot = [CHU["N13"].format(so=so) + "\n" + "\n\n".join(d) for so, d in nhom.items()]
+    return CHU["N12"].format(cuoi=tin[-1]["luot"] if tin else 0) + "\n\n" + "\n\n".join(khoi_luot) + "\n"
+
+
+def ghi_tep_goc(thu_muc_luot, goi: dict):
+    """Ghi `<thư mục lượt>/_lichsu/hoithoai.md` (tệp 600, thư mục 700) – ghi đè mỗi lượt. Lỗi ghi → ném lỗi (nơi gọi bỏ
+    nén lượt đó: không có gốc thì không gửi bản tóm – chốt chặn (3))."""
+    from pathlib import Path
+    from maychu.hethong.mohinh import loidan
+    return loidan._ghi_600(Path(thu_muc_luot) / TEP_LICHSU, noi_dung_tep(goi))
 
 
 # ---------------- Kiểm số bản tóm ----------------

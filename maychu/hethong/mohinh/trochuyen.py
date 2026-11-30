@@ -380,6 +380,20 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
         cn.close()
 
 
+def _ghi_lichsu(lt, ls: dict, thumuc) -> dict:
+    """P13 T3-04 (CDA PTD-23 mục 3 chốt chặn (3), mục 10 (6)): cờ BẬT + cuộc bật nén + có tin cũ → ghi tệp gốc
+    `<thư mục lượt>/_lichsu/hoithoai.md` (nguyên văn mọi lượt TRƯỚC câu hỏi, chỉ tin của cuộc này – gói `lichsu.doc_goi`).
+    Ghi lỗi → lượt này không nén (`nen` False: không bản tóm, không câu dặn mở tệp không có) – lượt vẫn chạy."""
+    if not (lichsu.NEN_BAT and ls.get("nen") and ls.get("tin")):
+        return ls
+    try:
+        lichsu.ghi_tep_goc(loidan.thumuc_luot(lt.id, thumuc), ls)
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa ghi được tệp gốc lịch sử – lượt này không dùng bản tóm", exc_info=True)
+        return {**ls, "nen": False}
+    return ls
+
+
 def _truoc_luot(lt, hoi: dict, cau: str, ls: dict, mohinh_id, thumuc) -> tuple[str, dict]:
     """P13 T3-02: cờ BẬT + cuộc bật nén → phần chưa nén > 2N theo nguồn dự kiến thì tóm đồng bộ trước lượt (rồi dựng lại câu
     thận trọng). Lỗi ở bước này không làm hỏng lượt (giữ gói cũ – trần an toàn)."""
@@ -407,6 +421,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             them = {"luot_goc": tiep["luot_goc"], "nguon_tiep": tiep["nguon_id"], "ma_phien": tiep["ma_phien"],
                     "mohinh_tiep": tiep.get("mohinh")} if tiep else {}
             if ls is not None and not tiep:
+                ls = _ghi_lichsu(lt, ls, thumuc)   # T3-04: tệp gốc TRƯỚC khi tóm (không có gốc → lượt này không nén)
                 cau, ls = _truoc_luot(lt, hoi, cau, ls, mohinh_id, thumuc)
                 them["lichsu"] = ls
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
@@ -529,11 +544,13 @@ def _tomtat(thamso) -> str:
 
 def _tep_trong(goc: Path, rel) -> Path | None:
     """T6 (C4 – `resolve` lại MỖI LẦN, không tin `tep_json`): tên tương đối trong thư mục lượt; chặn `..`, đường tuyệt đối,
-    liên kết mềm (mọi thành phần), `_kynang/`; `resolve()` phải nằm trong thư mục lượt. Không hợp lệ → None."""
+    liên kết mềm (mọi thành phần), `_kynang/`, `_lichsu/` (P13 T3-04: tệp gốc lịch sử do máy chủ ghi, không phải tệp AI tạo);
+    `resolve()` phải nằm trong thư mục lượt. Không hợp lệ → None."""
     if not isinstance(rel, str) or not rel or "\x00" in rel:
         return None
     phan = [x for x in re.split(r"[\\/]", rel) if x not in ("", ".")]
-    if not phan or ".." in phan or Path(rel).is_absolute() or re.match(r"^[A-Za-z]:", rel) or phan[0] == "_kynang":
+    if not phan or ".." in phan or Path(rel).is_absolute() or re.match(r"^[A-Za-z]:", rel) or \
+            phan[0] in ("_kynang", lichsu.THUMUC_LICHSU):
         return None
     try:
         p = goc

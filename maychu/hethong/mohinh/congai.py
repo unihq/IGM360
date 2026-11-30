@@ -1262,6 +1262,11 @@ def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None, gh
     if ghi_tep and thumuc_luot is not None:
         cd["permissions"]["blockWritesOutsideWorkingDirectories"] = True
         cd["permissions"]["deny"] = cam + ["Edit(" + x[len("Read("):] for x in cam]
+        # 0.11.0 P13 T3-04 (CDA PTD-23 mục 10 (6) (b)): lớp 02 chặn GHI tệp gốc lịch sử `_lichsu/` (máy chủ ghi) + luật cùng
+        # dạng cho `_kynang/` (trước chỉ có móc `moc_duyet`); `Read` giữ – AI phải đọc được 02 thư mục này
+        from maychu.hethong.mohinh import moc_duyet
+        for con in (moc_duyet.LICHSU, moc_duyet.KYNANG):
+            cd["permissions"]["deny"].append("Edit(" + _luat_doc(Path(thumuc_luot) / con)[len("Read("):])
         dau = loidan.tao_thumuc(tam / loidan.DUYET / chinh)
         cd["hooks"] = {"PreToolUse": [{"matcher": "Write|Edit",
                                        "hooks": [{"type": "command", "command": _lenh_moc(dau, Path(thumuc_luot))}]}]}

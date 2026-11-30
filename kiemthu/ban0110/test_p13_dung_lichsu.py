@@ -73,7 +73,8 @@ class KiemDungLichSu(unittest.TestCase):
                 self.assertTrue(kq["chu"].endswith("\n\nCâu hỏi tiếp:\nCâu hỏi mới"))
                 if bat:
                     self.assertTrue(kq["nen"])
-                    self.assertTrue(kq["chu"].startswith("Bản tóm lượt 1–40 của cuộc này:\n" + ban_tom()))
+                    self.assertTrue(kq["chu"].startswith(lichsu.CHU["N16"].format(n=40, tep=lichsu.TEP_LICHSU) + "\n\n"   # QĐ725 (3) T3-04: câu dặn N16 đầu khối
+                                                         + "Bản tóm lượt 1–40 của cuộc này:\n" + ban_tom()))
                     self.assertIn("\n\nNguyên văn lượt 41–60:\n", kq["chu"])
                     self.assertEqual({t["luot"] for t in du}, set(range(41, 61)))           # phần đã tóm không gửi lại
                     chua = [t for t in g["tin"] if 41 <= t["luot"] <= 54]
@@ -166,7 +167,8 @@ class KiemDuongThat(NenP13):
                 if bat:   # phần chưa nén lượt 1–54 ≈ 135.000 > 2N 100.000 → tóm đồng bộ trước lượt, rồi dùng bản tóm
                     self.assertEqual(len(self.cau_tom), 1)
                     self.assertEqual(self.h07(ht), (ban_tom(), tin[-13]["id"]))
-                    self.assertTrue(cau[0].startswith("Bản tóm lượt 1–54 của cuộc này:\n" + ban_tom()))
+                    self.assertTrue(cau[0].startswith(lichsu.CHU["N16"].format(n=54, tep=lichsu.TEP_LICHSU) + "\n\n"   # QĐ725 (3) T3-04: câu dặn N16 đầu khối
+                                                      + "Bản tóm lượt 1–54 của cuộc này:\n" + ban_tom()))
                 else:     # TẮT: 0 lượt tóm, gửi đủ tới trần 316.000 (không cắt 24.000 như cũ)
                     self.assertEqual(self.cau_tom, [])
                     self.assertEqual(self.h07(ht), (None, None))
