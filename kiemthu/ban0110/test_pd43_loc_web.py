@@ -17,7 +17,7 @@ from maychu.hethong.mohinh import danhmuc_mohinh as dm
 from kiemthu.ban0110.test_p3_xungho_loidan import NenGoi
 from kiemthu.ban0110.test_p6_thumuc_luot import bo_bien_dangnhap, co
 
-CAN = ("tỷ giá MYR tuần này", "Giá vàng hôm nay bao nhiêu?", "tin tức mới nhất về thuế TMĐT", "xem giúp https://abc.vn/a",
+CAN = ("tỷ giá MYR tuần này", "Giá vàng hôm nay bao nhiêu?", "tin tức mới nhất về thuế TMĐT", "xem giúp https://example.com/a",
        "tìm giúp mình nhà cung cấp bao bì", "ok làm đi", "tra web giúp định nghĩa lợi nhuận gộp", "Tra Web: chào bạn",
        "doanh thu tháng này của shop", "", "lên kế hoạch tuần sau cho đội")
 KHONG = ("chào bạn", "Xin chào", "cảm ơn em nhé", "giải thích lợi nhuận gộp là gì", "viết lại đoạn này cho gọn: hàng về chậm",
