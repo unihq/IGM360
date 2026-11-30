@@ -67,7 +67,15 @@ def vung_cam(duong, cwd, thumuc_luot: str) -> bool:
     that = os.path.realpath(duong)
     if not _trong(that, goc) or that == goc:
         return True
-    return _trong(that, os.path.join(goc, KYNANG)) or _trong(that, os.path.join(goc, LICHSU))
+    return vung_rieng(os.path.relpath(that, goc))
+
+
+def vung_rieng(rel: str) -> bool:
+    """`_kynang/`, `_lichsu/` của lượt: thành phần ĐẦU của đường tương đối, tách theo CẢ dấu xuyệt và dấu xuyệt ngược (như kiểm
+    `..`) – trên Linux "_lichsu" + xuyệt ngược + "hoithoai.md" là 01 tên tệp ở gốc lượt, vẫn tính vùng riêng (lỗi GitHub run
+    46358014597, T3-04)."""
+    dau = re.split(r"[\\/]", rel or "", maxsplit=1)[0]
+    return dau in (KYNANG, LICHSU)
 
 
 def _doc(p: str) -> str | None:

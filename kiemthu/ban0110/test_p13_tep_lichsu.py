@@ -192,6 +192,15 @@ class KiemChanGhi(NenP13):
         self.assertFalse(moc_duyet.vung_cam("bao_cao.csv", l, l))
         self.assertFalse(moc_duyet.vung_cam("_lichsu_khac/a.csv", l, l))           # chỉ đúng thư mục `_lichsu`
 
+    def test_vung_rieng_tach_ca_hai_dau(self):
+        """Lỗi GitHub run 46358014597 (Linux): "_lichsu" + xuyệt ngược + "hoithoai.md" là 01 tên tệp ở gốc thư mục lượt (xuyệt
+        ngược không phải dấu thư mục trên Linux) nên lọt chặn ghi. Thành phần đầu (tách theo CẢ 02 dấu, như kiểm `..`) là
+        `_lichsu` / `_kynang` → vùng riêng ở mọi hệ điều hành; tên chỉ bắt đầu bằng chữ đó thì không."""
+        for r in (r"_lichsu\hoithoai.md", "_lichsu/hoithoai.md", "_lichsu", r"_kynang\a.md", "_kynang/a.md", r"_lichsu\x/y.md"):
+            self.assertTrue(moc_duyet.vung_rieng(r), r)
+        for r in (r"_lichsu_khac\a.md", "bao_cao.csv", "a/_lichsu/b.md", "_kynangx/a.md", ""):
+            self.assertFalse(moc_duyet.vung_rieng(r), r)
+
     def test_moc_that_deny_r05_khong_hop_duyet(self):
         for i, (ten, duong) in enumerate((("Write", str(self.luot_dir / TEP)), ("Edit", str(self.luot_dir / TEP)),
                                           ("Write", TEP), ("Write", str(self.luot_dir / "_lichsu" / "moi.md")))):
