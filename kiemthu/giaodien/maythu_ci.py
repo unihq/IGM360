@@ -58,6 +58,7 @@ LUOT = [
     ("M25", {"BAI": "M25", "KHO": "1440,1024,390"}),   # 0.11.0 P19 (PD84, QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
     ("M27", {"BAI": "M27", "KHO": "1440,1280,1024,390"}),   # 0.11.0 P19 (PD117, PD118, QĐ716): đường ngăn, tự đóng, tự thu cột
     ("M27", {"BAI": "M27", "KHO": "1440", "CHEDO": "toi"}),
+    ("M04", {"BAI": "M04", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-06 (PD50; QĐ448): menu ⋯ + menu con + hộp hỏi xóa trọn cửa sổ, đóng sạch
     ("M16", {"BAI": "M16", "KHO": "1440,1024"}),   # 0.11.0 P14 T5-05 (PD47): 500 cuộc thật – tự tải 20 / lần, không trôi, không nhảy (390: cột danh sách không ở màn trò chuyện)
     ("M17", {"BAI": "M17", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-05 (PD48): 01 cuộc 300 tin – cuộn lên tải 30 tin cũ, lệch ≤ 1 px
     ("M29", {"BAI": "M29", "KHO": "1440,1024,390"}),   # 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm, dòng báo bỏ lượt cũ, cờ TẮT
@@ -340,6 +341,34 @@ def cham(bai, d):
             kq.append(f"thân thu gọn {g.get('thu_dong')} dòng (cần đúng 05)")
         if not dt and g.get("cot_ten") != 96:
             kq.append(f"cột tên Trước · Sau {g.get('cot_ten')} px (cần 96)")
+    elif bai == "M04":   # 0.11.0 P14 T5-06 (PD50; S1, T1, T4 QA): hộp nổi trọn cửa sổ, 0 cặp mục giao, 0 tấm trượt (390), đóng sạch
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        elif g.get("buoc") in ("menu", "con", "xoa"):
+            if (g.get("ngoai") or 0) > 0:
+                kq.append(f"{g['buoc']}: hộp ra ngoài cửa sổ {g['ngoai']} px")
+            if g.get("de"):
+                kq.append(f"{g['buoc']}: {len(g['de'])} cặp mục giao nhau {g['de'][:3]}")
+            if dt and (g.get("cao_muc") or 0) < 44:
+                kq.append(f"390 {g['buoc']}: mục / nút cao {g.get('cao_muc')} (cần ≥ 44)")
+            if g.get("tam"):
+                kq.append("390: menu ⋯ dùng tấm trượt (QĐ448: hộp nổi)")
+            if g["buoc"] == "con" and not g.get("con"):
+                kq.append("phím → không mở menu con Chuyển vào thư mục")
+        elif g.get("buoc") == "dong":
+            if not g.get("an") or not g.get("ve"):
+                kq.append(f"Esc: menu ẩn {g.get('an')}, con trỏ về nút ⋯ {g.get('ve')}")
+            if not g.get("an_hop") or g.get("con_hien"):
+                kq.append(f"đóng: hộp xóa ẩn {g.get('an_hop')}, còn {g.get('con_hien')} phần tử hộp hiện")
+            if (g.get("o_ngoai") or 0) > 0:
+                kq.append(f"ô nhập ra ngoài cửa sổ {g['o_ngoai']} px")
+        elif g.get("buoc") == "doiten":   # M05R (T7 QA): 120 ký tự – ô trọn cột, lưu đúng, dòng 01 hàng cắt "…", 0 tràn
+            if g.get("dai") != 120 or (g.get("tran_o") or 0) > 0:
+                kq.append(f"ô đổi tên: nhận {g.get('dai')} ký tự (cần 120), tràn cột {g.get('tran_o')} px")
+            if not g.get("luu"):
+                kq.append("đổi tên 120 ký tự: dòng sau khi lưu không đúng tên mới")
+            if g.get("cat") != "ellipsis" or (g.get("dong") or 0) > 1 or (g.get("tran_dong") or 0) > 0 or g.get("ngang"):
+                kq.append(f"dòng tên dài: cắt {g.get('cat')}, {g.get('dong')} hàng, tràn {g.get('tran_dong')} px, cuộn ngang {g.get('ngang')}")
     elif bai == "M16":   # 0.11.0 P14 T5-05 (PD47; QĐ685 + Bổ sung): tự tải 20 / lần, không trôi trang, không nhảy chỗ cuộn sau 01 lượt
         if g.get("loi_man"):
             kq.append(g["loi_man"])
@@ -715,7 +744,7 @@ def main():
         if any(x == "M25" for x, _ in LUOT):   # 0.11.0 P19 PD84: dữ liệu giả M25 (cuộc, tin AI, tệp trong thư mục lượt) trên thư mục tạm của lượt này
             gieo_m25(dl, phien, int(os.environ.get("CONG_NGHE", "8393")))
         for bai, bien in LUOT:
-            if bai in ("M16", "M17"):   # 0.11.0 P14: 500 cuộc + 01 cuộc 300 tin chỉ có trong lượt M16 / M17 (không đổi số đo bài khác)
+            if bai in ("M04", "M16", "M17"):   # 0.11.0 P14: 500 cuộc + 01 cuộc 300 tin chỉ có trong lượt M16 / M17 (không đổi số đo bài khác)
                 gieo_m16(dl, phien)
             else:
                 xoa_m16(dl)

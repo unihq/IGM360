@@ -149,6 +149,39 @@ const DO_M05C = `(async () => { const ngu = ms => new Promise(r => setTimeout(r,
 const CHEN_100 = `(async () => { const ds = document.querySelector('#ds-ht'); let h = '';
   for (let i = 1; i <= 100; i++) h += '<button class="ht gia-dai"><span>Hội thoại mẫu ' + i + ' – dữ liệu giả</span></button>';
   ds.insertAdjacentHTML('beforeend', h); await new Promise(r => setTimeout(r, 300)); })()`;
+// M04 (0.11.0 P14 T5-06, PD50; S1 + T1 + T4 QA; QĐ448 TC_menu_1440 / 390): hộp nổi trọn cửa sổ – menu ⋯ ở dòng cuối danh sách đang thấy,
+// menu con "Chuyển vào thư mục ▸", hộp hỏi xóa; 0 px ngoài cửa sổ, 0 cặp mục giao > 1 px; đóng → 0 phần tử hộp còn hiện, ô nhập 0 px ngoài.
+const M04_MO = `const ngu = ms => new Promise(r => setTimeout(r, ms)); const c = document.getElementById('ds-ht'); if (!c) return {loi_man: 'chưa hiện #ds-ht'};
+  const v = c.scrollHeight > c.clientHeight ? c : document.scrollingElement; v.scrollTop = v.scrollHeight; await ngu(700);
+  const ds = [...c.querySelectorAll('[data-ht-ba]')].filter(e => { const r = e.getBoundingClientRect(); return e.offsetParent && r.bottom <= innerHeight && r.height > 0; });
+  const nut = ds[ds.length - 1]; if (!nut) return {loi_man: 'không có nút ⋯ đang thấy'}; nut.click(); await ngu(350); const m = document.getElementById('tha-ht');`;
+const M04_DO = `const hop = e => { const r = e.getBoundingClientRect(); return {ngoai: Math.round(Math.max(0, -r.left, -r['top'], r.right - innerWidth, r.bottom - innerHeight) * 10) / 10, w: Math.round(r.width), h: Math.round(r.height)}; };
+  const de = e => { const ds = [...e.querySelectorAll('[role^="menuitem"], button')].filter(x => x.offsetParent), d = [];
+    for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) { if (ds[i].contains(ds[j]) || ds[j].contains(ds[i])) continue; const a = ds[i].getBoundingClientRect(), b = ds[j].getBoundingClientRect();
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a['top'], b['top']) > 1) d.push(i + 'x' + j); } return d; };
+  const cao = e => Math.min(999, ...[...e.querySelectorAll('[role^="menuitem"], .btn')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)));`;
+const DO_M04 = buoc => `(async () => { ${M04_MO} ${M04_DO}
+  if (!m || m.hidden) return {loi_man: 'menu ⋯ không mở'};
+  if (${JSON.stringify(buoc)} === 'menu') return {buoc: 'menu', ...hop(m), de: de(m), so_muc: m.querySelectorAll('[role^="menuitem"]').length, cao_muc: cao(m), tam: !!m.querySelector('.tam-truot, .tt-day')};
+  if (${JSON.stringify(buoc)} === 'con') { const t = m.querySelector('[data-p14="thuMuc"]'); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true})); await ngu(300);
+    return {buoc: 'con', con: m.dataset.con === '1', ...hop(m), de: de(m), cao_muc: cao(m)}; }
+  if (${JSON.stringify(buoc)} === 'xoa') { m.querySelector('[data-p14="xoa"]').click(); await ngu(400); const h = document.querySelector('#h-p14xoa .hop');
+    if (!h || !h.offsetParent) return {loi_man: 'hộp hỏi xóa không mở'}; return {buoc: 'xoa', ...hop(h), de: de(h), cao_muc: cao(h)}; }
+  if (${JSON.stringify(buoc)} === 'doiten') {   // M05R (T7 QA): đổi tên tại hàng 120 ký tự – ô trọn cột; lưu → dòng 01 hàng cắt bằng "…", 0 tràn
+    const ma = nut.dataset.htBa; m.querySelector('[data-p14="doiTen"]').click(); await ngu(300);
+    const o = document.querySelector('#ds-ht .ht-ten'); if (!o) return {loi_man: 'không có ô đổi tên'};
+    const ten = ('Tên rất dài để đo tràn cột – đối soát doanh thu TikTok Shopee tuần 48 theo từng shop và từng kênh bán ').repeat(3).slice(0, 119) + '.';   // 120 ký tự, không kết bằng khoảng trắng (máy chủ bỏ khoảng trắng hai đầu)
+    o.value = ten; o.dispatchEvent(new Event('input', {bubbles: true})); const rc = c.getBoundingClientRect(), ro = o.getBoundingClientRect();
+    const tran_o = Math.round(Math.max(0, rc.left - ro.left, ro.right - rc.right) * 10) / 10, dai = o.value.length;
+    o.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await ngu(900);
+    const h = document.querySelector('#ds-ht [data-ht-hang="' + ma + '"] .ht span'); if (!h) return {loi_man: 'không thấy dòng sau khi lưu'};
+    const s = getComputedStyle(h), rh = h.getBoundingClientRect(), dong = Math.round(rh.height / parseFloat(s.lineHeight || 18));
+    return {buoc: 'doiten', dai, tran_o, luu: h.textContent === ten, cat: s.textOverflow, dong, tran_dong: Math.round(Math.max(0, rh.right - rc.right) * 10) / 10, ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; }
+  const t = m.querySelector('[role^="menuitem"]'); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await ngu(250);
+  const an = m.hidden, ve = document.activeElement === nut; nut.click(); await ngu(300); m.querySelector('[data-p14="xoa"]').click(); await ngu(400);
+  const h = document.getElementById('h-p14xoa'); [...h.querySelectorAll('[data-dong]')].pop().click(); await ngu(300);
+  const o = document.getElementById('tc-o'), ro = o && o.offsetParent ? hop(o).ngoai : 0;
+  return {buoc: 'dong', an, ve, an_hop: h.hidden, con_hien: [...document.querySelectorAll('#tha-ht [role^="menuitem"], #h-p14xoa .hop')].filter(e => e.offsetParent).length, o_ngoai: ro}; })()`;
 // M16 (0.11.0 P14 T5-05, PD47): 500 cuộc thật (maythu_ci.gieo_m16) – cuộn cột tới cuối 04 lần: mỗi lần tự tải thêm 20 (lề 120 px),
 // trang không trôi (máy tính); tải lại như sau 01 lượt trả lời (napDsHt) → chỗ cuộn cột giữ nguyên.
 const DO_M16 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
@@ -773,6 +806,7 @@ for (const kho of KHO) {
   }
   if (BAI.includes('M07') && !kho[2]) CA.push(...CA_M07(kho, NOI));
   if (BAI.includes('M07') && kho[2]) CA.push({ten: 'M07_390', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 400, do: `(() => { const v = document.querySelector('#p08 .tc-vach'); return {vach_hien: !!v && v.getClientRects().length > 0, dai_hien: [...document.querySelectorAll('#p08 .tc-dai, [data-tc-thu]')].some(e => e.getClientRects().length > 0)}; })()`});
+  if (BAI.includes('M04')) for (const b of ['menu', 'con', 'xoa', 'dong', 'doiten']) CA.push({ten: (b === 'doiten' ? 'M05R_' : 'M04_') + b, kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 600, do: DO_M04(b), anh: b !== 'dong' && b !== 'doiten'});
   if (BAI.includes('M16')) CA.push({ten: 'M16_tu_tai', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 600, do: DO_M16, anh: false});
   if (BAI.includes('M17')) CA.push({ten: 'M17_tin_cu', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M17, anh: false});
   if (BAI.includes('M10') && !kho[2]) CA.push({ten: 'M10_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN_100), cho_sau: 400, do: DO_M10, anh: true});
