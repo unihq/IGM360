@@ -1354,17 +1354,17 @@ def luu_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, 
         return {"loi": _bo_none(quytac.goi_y_sua(d["chu"], loi, ma_co, ma_chuan, quytac.muc_canh_bao(thumuc), chan)["loi"])}
     t = quytac.doc_dau_tep(d["chu"])
     ma, ten = t["truong"]["ma"][0], t["truong"]["ten"][0]
-    dang = ban_dang_dung(ma, thumuc)
-    if _xung_dot(d, dang):   # xét sớm ngoài khóa (trả lời nhanh); quyết định cuối xét lại TRONG khóa ở dưới
-        return {"xung_dot": True, "chu": _chu_k13(dang, ten)}
+    # CPO C4B-GOC-CHOT (CDA C4B-GOC; lỗi GitHub run 46412788656): KHÔNG xét xung đột ngoài khóa. Giữ tệp đề xuất TRƯỚC (lần bấm
+    # khác đã lấy → 404), rồi mới xét xung đột TRONG khóa – 01 đường duy nhất (N-C4b-1). Trước đây lần bấm 02 đọc đề xuất xong,
+    # lần bấm 01 tạo kỹ năng, lần bấm 02 xét sớm thấy mã đã có → 409 sai (đáng là 404)
     giu = _giu_dx(ma_dx, thumuc)
     if giu is None:
         return {"khong_co": True}
     p = giu.with_name(giu.name[:-len(DUOI_GIU)])
     try:
         with bonao.KHOA_GIT:   # cùng khóa với "Tải tệp lên" (kiểm mã + ghi trong 01 khóa)
-            # CDA N-C4b-1 (phiếu 18 mục 16.5): đọc lại bản đang dùng + xét xung đột TRONG khóa – "Tải tệp lên" chen vào khe
-            # giữa lần xét sớm và lúc ghi không bị Lưu ghi đè (QĐ712)
+            # CDA N-C4b-1 (phiếu 18 mục 16.5): đọc bản đang dùng + xét xung đột TRONG khóa – "Tải tệp lên" chen vào không bị
+            # Lưu ghi đè (QĐ712)
             dang = ban_dang_dung(ma, thumuc)
             if _xung_dot(d, dang):
                 os.replace(giu, p)   # trả tệp đề xuất về tên cũ: đề xuất còn, thẻ vẫn chờ
@@ -1376,10 +1376,12 @@ def luu_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, 
         except OSError:
             pass
         raise
-    giu.unlink(missing_ok=True)
-    if not kq["khong_doi"]:
-        nhatky.ghi("kynang", "luu_tu_trochuyen", f"{ma}@{kq['ban']}", nguoi_id=nguoidung_id, thumuc=thumuc)
-    tin = trochuyen.ghi_ket_dxk(d, "luu", kq["ban"], thumuc)
+    try:   # tệp `.dang_luu` giữ tới khi đã ghi tin kết quả: lần bấm khác trong khe này ra 404 (không 410 – tin kết quả chưa có)
+        if not kq["khong_doi"]:
+            nhatky.ghi("kynang", "luu_tu_trochuyen", f"{ma}@{kq['ban']}", nguoi_id=nguoidung_id, thumuc=thumuc)
+        tin = trochuyen.ghi_ket_dxk(d, "luu", kq["ban"], thumuc)
+    finally:
+        giu.unlink(missing_ok=True)
     chu = (CHU["khong_doi"].format(ten=ten_hien(KIEU_KN, ten, ma), n=kq["ban"]) if kq["khong_doi"]
            else CHU_P21["K10"].format(tên=ten_hien(KIEU_KN, ten, ma), n=kq["ban"]))
     ra = {"ma": ma, "ban": kq["ban"], "chu": chu, "nhac": quytac.CHU_SUA["14"], "tin": tin}
@@ -1399,6 +1401,8 @@ def tuchoi_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = Non
     giu = _giu_dx(ma_dx, thumuc)
     if giu is None:
         return {"khong_co": True}
-    giu.unlink(missing_ok=True)
-    nhatky.ghi("kynang", "tuchoi_tu_trochuyen", str(d.get("ma") or "-"), nguoi_id=nguoidung_id, thumuc=thumuc)
-    return {"tin": trochuyen.ghi_ket_dxk(d, "tuchoi", None, thumuc)}
+    try:   # như Lưu: giữ `.dang_luu` tới khi đã ghi tin kết quả (lần bấm khác trong khe → 404, không 410)
+        nhatky.ghi("kynang", "tuchoi_tu_trochuyen", str(d.get("ma") or "-"), nguoi_id=nguoidung_id, thumuc=thumuc)
+        return {"tin": trochuyen.ghi_ket_dxk(d, "tuchoi", None, thumuc)}
+    finally:
+        giu.unlink(missing_ok=True)

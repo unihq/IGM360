@@ -173,6 +173,45 @@ class KiemPD106(NenLuu):
             self.assertTrue(any(x.get("khong_co") for x in ra), ra)
             self.assertEqual(len(self.ket(ht)), 1)
 
+    def test_pd106_luu_kynang_e_bam_hai_lan_tat_dinh(self):
+        # Lỗi GitHub run 46412788656 (CPO đọc log): lần bấm 02 đã đọc đề xuất, lần bấm 01 chạy xong TRỌN, rồi lần bấm 02 chạy
+        # tiếp → phải là "không còn" (404 K18), KHÔNG phải xung đột 409 (tạo mới: kỹ năng vừa tạo bởi lần 01) – tạo mới + nâng
+        # cấp; tất định, 0 chờ. Kèm khe "đã ghi G13, chưa ghi tin kết quả": lần bấm 02 không được ra 410.
+        for nang_cap in (False, True):
+            with self.subTest(nang_cap=nang_cap):
+                ma = "tat-dinh-nc" if nang_cap else "tat-dinh-moi"
+                if nang_cap:
+                    self.tai(ma=ma, ten="Tất định")
+                ht, ma_dx = self.de_xuat(khoi(ma=ma, ten="Tất định", than=f"# Tất định\n\nBước mới {DAU}.\n"))
+                goc, lan = kynang._doc_dx_cuoc, []
+
+                def doc(*a, **k):
+                    d = goc(*a, **k)
+                    if not lan:   # lần bấm 02: vừa đọc xong đề xuất thì lần bấm 01 chạy trọn (cờ đặt trước – không gọi lồng)
+                        lan.append(None)
+                        lan[0] = kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl)
+                    return d
+                with mock.patch.object(kynang, "_doc_dx_cuoc", side_effect=doc):
+                    sau = kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl)
+                self.assertIn("ban", lan[0])
+                self.assertEqual(sau, {"khong_co": True})
+                self.assertEqual(len([x for x in self.g13(ma) if x["hieuluc_den"] is None]), 1)
+                self.assertEqual(len(self.ket(ht)), 1)
+        # khe giữa ghi G13 và ghi tin kết quả: tệp vẫn đang giữ (.dang_luu) → lần bấm khác ra 404, không 410
+        ht, ma_dx = self.de_xuat(khoi(ma="khe-ket"))
+        ra = []
+        goc_ket = trochuyen.ghi_ket_dxk
+
+        def ket(*a, **k):
+            if not ra:
+                ra.append(None)
+                ra[0] = kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl)
+            return goc_ket(*a, **k)
+        with mock.patch.object(trochuyen, "ghi_ket_dxk", side_effect=ket):
+            self.assertIn("ban", kynang.luu_de_xuat_trochuyen(ma_dx, self.ng, self.dl))
+        self.assertEqual(ra, [{"khong_co": True}])
+        self.assertFalse(self.tep(ma_dx).with_name(self.tep(ma_dx).name + kynang.DUOI_GIU).exists())   # giữ xong thì dọn
+
     def test_pd106_luu_kynang_xung_dot_trong_khoa(self):
         # CDA N-C4b-1 (phiếu 18 mục 16.5): "Tải tệp lên" chen vào khe giữa lúc xét xung đột và lúc ghi G13 → xét lại TRONG khóa
         # → 409, 0 bản mới, tệp đề xuất còn (trả về tên cũ)
