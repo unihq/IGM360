@@ -288,7 +288,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     if hoithoai_id is not None:
         cn = ketnoi.mo("Bot", thumuc)
         try:
-            if not _cua(cn, hoithoai_id, nguoidung_id):
+            if not _cua_dung(cn, hoithoai_id, nguoidung_id):   # T5-04 (CDA 16.1 (d)): cuộc 'daxoa' → 404 như không có
                 raise PermissionError("Không có cuộc trò chuyện này")
         finally:
             cn.close()
@@ -321,7 +321,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         if moi:
             bay = _bay_gio()
             cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc)"
-                       " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", (hoithoai_id, nguoidung_id, noidung[:80], bay, bay))
+                       " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", (hoithoai_id, nguoidung_id, _ten_tu_dat(noidung), bay, bay))   # PD50
         goi_ls = lichsu.doc_goi(cn, hoithoai_id, thumuc=thumuc)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
         hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
                        tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
@@ -534,10 +534,11 @@ def bu_ket_dxk(ma_dx: str, thumuc=None, dau: dict | None = None) -> bool:
     return True
 
 
-def _bu_dau_cuoc(hoithoai_id: str, tin: list, thumuc=None) -> bool:
+def _bu_dau_cuoc(hoithoai_id: str, tin: list, thumuc=None, ket_them=()) -> bool:
     """Đề xuất trong cuộc chưa có tin kết quả mà có tệp dấu (cùng cuộc) → ghi bù. Trả True khi đã ghi bù ít nhất 01 tệp dấu."""
     from maychu.hethong.mohinh import kynang
     ket = {(t.get("phu") or {}).get("ma_dx") for t in tin if (t.get("phu") or {}).get("loai") == PHU_KET_DXK}
+    ket |= {p.get("ma_dx") for p in ket_them}
     bu = False
     for t in tin:
         p = t.get("phu") or {}
@@ -717,14 +718,55 @@ def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, m
     return lt.ket_qua
 
 
-def danh_sach(nguoidung_id: str, thumuc=None) -> list[dict]:
+# ---------------- 0.11.0 P14 cụm ⑤a T5-01 (PD45, PD46; QĐ685 + Bổ sung; CDA phiếu 23 mục 16.1 (a), QA BDK-C5 (c), (d)) ----------------
+TRANG_MAC_DINH, TRANG_TOI_THIEU, TRANG_TOI_DA = 20, 20, 500   # Bổ sung QĐ685: 20 / lần, giao diện gửi `số đang hiện + 1`
+TRANGTHAI_DS = ("dung", "luutru", "daxoa")
+_GIAY = "CAST(strftime('%s', {}) AS INTEGER)"   # CDA 16.1 (a): so giờ bằng SỐ GIÂY (chuỗi có độ lệch), không so chuỗi
+_CHUA_DOC = f"(h.doc_luc IS NULL OR {_GIAY.format('h.doc_luc')} < {_GIAY.format('h.cap_nhat_luc')})"
+_COT_DS = ("id", "tieude", "cap_nhat_luc", "ghim_luc", "ghim_thutu", "chua_doc", "trangthai", "nhom_id", "luutru_luc", "xoa_luc")
+
+
+def _dk_trangthai(trangthai: str) -> str:
+    return "(h.trangthai IS NULL OR h.trangthai = 'dung')" if trangthai == "dung" else f"h.trangthai = '{trangthai}'"
+
+
+def trang_danh_sach(nguoidung_id: str, gioihan: int = TRANG_MAC_DINH, trangthai: str = "dung", nhom: str | None = None,
+                    thumuc=None) -> dict:
+    """T5-01 (PD45): 01 trang danh sách cuộc của người dùng – lọc người / loại / trạng thái / thư mục TRONG câu SQL rồi mới
+    `LIMIT gioihan`. `gioihan` = số muốn hiện + 01 dòng dò (Bổ sung QĐ685: `limit = số đang hiện + 1`;
+    PD45: 21 → 20 cuộc + `con_nua`) → trả `gioihan - 1` cuộc, `con_nua` = có dòng dò. Mặc định 'dung' (bỏ 'luutru', 'daxoa'; 02 loại này chỉ đếm cho 02 hàng chân cột).
+    Xếp: ghim (`ghim_thutu`, rồi ghim mới) → chưa đọc (`doc_luc` trống hoặc trước lần cập nhật cuối – so số giây) → mới nhất;
+    mục Đã xóa xếp theo `xoa_luc` mới nhất. Trả {hoithoai, con_nua, so_luutru, so_daxoa}."""
+    if trangthai not in TRANGTHAI_DS:
+        raise ValueError("Trạng thái không hợp lệ")
+    gioihan = max(2, int(gioihan))
+    dk, ts = ["h.nguoidung_id = ?", "h.loai = 'troly'", _dk_trangthai(trangthai)], [nguoidung_id]
+    if nhom:
+        dk.append("h.nhom_id = ?")
+        ts.append(nhom)
+    xep = (f"{_GIAY.format('h.xoa_luc')} DESC" if trangthai == "daxoa" else
+           f"(h.ghim_luc IS NULL), (h.ghim_thutu IS NULL), h.ghim_thutu, {_GIAY.format('h.ghim_luc')} DESC, chua_doc DESC, "
+           f"{_GIAY.format('h.cap_nhat_luc')} DESC")
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        return [dict(zip(("id", "tieude", "cap_nhat_luc"), r)) for r in cn.execute(
-            "SELECT id, tieude, cap_nhat_luc FROM hoithoai WHERE nguoidung_id = ? AND loai = 'troly'"
-            " ORDER BY cap_nhat_luc DESC LIMIT 100", (nguoidung_id,))]
+        ds = [dict(zip(_COT_DS, r)) for r in cn.execute(
+            f"SELECT h.id, h.tieude, h.cap_nhat_luc, h.ghim_luc, h.ghim_thutu, {_CHUA_DOC} AS chua_doc, h.trangthai, h.nhom_id,"
+            f" h.luutru_luc, h.xoa_luc FROM hoithoai h WHERE {' AND '.join(dk)} ORDER BY {xep}, h.rowid DESC LIMIT ?",
+            (*ts, gioihan))]
+        dem = dict(cn.execute("SELECT trangthai, COUNT(*) FROM hoithoai WHERE nguoidung_id = ? AND loai = 'troly'"
+                              " AND trangthai IN ('luutru', 'daxoa') GROUP BY trangthai", (nguoidung_id,)).fetchall())
     finally:
         cn.close()
+    for x in ds:
+        x["chua_doc"] = bool(x["chua_doc"])
+        x["trangthai"] = x["trangthai"] or "dung"
+    return {"hoithoai": ds[:gioihan - 1], "con_nua": len(ds) >= gioihan, "so_luutru": dem.get("luutru", 0),
+            "so_daxoa": dem.get("daxoa", 0)}
+
+
+def danh_sach(nguoidung_id: str, thumuc=None) -> list[dict]:
+    """Tên cũ giữ (người gọi cũ, `ngay06/test_congai.py`): 100 cuộc đầu của `trang_danh_sach` (bỏ cuộc đã xóa)."""
+    return trang_danh_sach(nguoidung_id, 101, thumuc=thumuc)["hoithoai"]
 
 
 def _doc_phu(chu: str | None) -> dict | None:
@@ -735,38 +777,58 @@ def _doc_phu(chu: str | None) -> dict | None:
     return o if isinstance(o, dict) else None
 
 
-def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict | None:
+TIN_MAC_DINH, TIN_TOI_DA = 30, 200   # T5-02 (PD48): 30 tin / lần
+
+
+def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = None, gioihan: int = TIN_MAC_DINH) -> dict | None:
+    """T5-02 (PD48; CDA 16.1 (b)): `gioihan` tin cuối (mặc định 30) + `con_cu`; `truoc` = MÃ TIN mốc – máy chủ tra (luc, rowid)
+    của tin đó rồi lấy các tin (luc, rowid) đứng TRƯỚC, cùng thứ tự `ORDER BY luc, rowid` của lịch sử gửi AI (02 tin cùng giây
+    không mất / lặp). Mốc không thuộc cuộc → ValueError (400). Trạng thái thẻ đề xuất kỹ năng tính trên TOÀN cuộc (tin kết quả
+    có thể ở trang mới hơn). Cuộc 'daxoa' vẫn xem được (TẠM HC-02: chỉ đọc – giao diện ẩn ô nhập; gửi tin bị chặn ở `bat_luot`)."""
+    gioihan = max(1, min(int(gioihan), TIN_TOI_DA))
     for lan in range(2):   # N-C4b-5: có tệp dấu kết quả chưa ghi bù → ghi bù (đã đóng kết nối đọc) rồi đọc lại 01 lần
         cn = ketnoi.mo("Bot", thumuc)
         try:
             if not _cua(cn, hoithoai_id, nguoidung_id):
                 return None
+            dk, ts = "", ()
+            if truoc is not None:
+                moc = cn.execute("SELECT luc, rowid FROM tinnhan WHERE id = ? AND hoithoai_id = ?", (truoc, hoithoai_id)).fetchone()
+                if not moc:
+                    raise ValueError("Không có tin mốc này trong cuộc trò chuyện")
+                dk, ts = " AND (luc < ? OR (luc = ? AND rowid < ?))", (moc[0], moc[0], moc[1])
+            ds = cn.execute("SELECT id, vai, noidung, nhatky_ai_id, luc, trangthai, phu_json, tep_json FROM tinnhan"
+                            f" WHERE hoithoai_id = ?{dk} ORDER BY luc DESC, rowid DESC LIMIT ?",
+                            (hoithoai_id, *ts, gioihan + 1)).fetchall()
+            con_cu = len(ds) > gioihan
             tin = []
-            for r in cn.execute("SELECT id, vai, noidung, nhatky_ai_id, luc, trangthai, phu_json, tep_json FROM tinnhan"
-                                " WHERE hoithoai_id = ? ORDER BY luc, rowid", (hoithoai_id,)):
+            for r in reversed(ds[:gioihan]):
                 t = dict(zip(("id", "vai", "noidung", "nhatky_ai_id", "luc", "trangthai"), r[:6]), phu=_doc_phu(r[6]))
                 if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
                     t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc)
                 tin.append(t)
-            td = cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()[0]
+            ket = [p for p in (_doc_phu(r[0]) for r in cn.execute(   # tin kết quả Lưu / Từ chối của CẢ cuộc (không chỉ trang này)
+                "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
+                (hoithoai_id, '%"loai": "' + PHU_KET_DXK + '"%'))) if isinstance(p, dict) and p.get("loai") == PHU_KET_DXK]
+            td, tt, xoa_luc = cn.execute("SELECT tieude, trangthai, xoa_luc FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
             nen = _nen_cuoc(cn, hoithoai_id)
         finally:
             cn.close()
-        if lan or not _bu_dau_cuoc(hoithoai_id, tin, thumuc):
+        if lan or not _bu_dau_cuoc(hoithoai_id, tin, thumuc, ket):
             break
-    _trangthai_dxk(tin, thumuc)
+    _trangthai_dxk(tin, thumuc, ket)
     # P13 T3-06: `nen` = công tắc tự tóm của cuộc (mặc định bật); `nen_bat` = cờ toàn hệ thống (TẮT → giao diện ẩn công tắc,
     # không vẽ dòng "Đã tóm") – CPO CUM3-BOSUNG
     return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": luot.dang_chay_cua(hoithoai_id),
-            "nen": nen, "nen_bat": bool(lichsu.NEN_BAT)}
+            "nen": nen, "nen_bat": bool(lichsu.NEN_BAT), "con_cu": con_cu, "trangthai": tt or "dung", "xoa_luc": xoa_luc}
 
 
-def _trangthai_dxk(tin: list, thumuc=None) -> None:
+def _trangthai_dxk(tin: list, thumuc=None, ket_them=()) -> None:
     """PD104 (T4-03; D7): trạng thái thẻ đề xuất kỹ năng tính KHI ĐỌC (H08 chỉ ghi thêm, không sửa `phu_json`) – thêm khóa `dxk`
     vào tin 'hethong' loại 'de_xuat_kynang': {trangthai: 'cho' (+ het_han) · 'da_luu' (+ phienban) · 'tu_choi' · 'het_han' ·
     'khoi_hong' (thiếu dấu đóng – K15) · 'khong_tep' (khối không phải kỹ năng – không có tệp)}. Kết quả Lưu / Từ chối = tin
     'ket_dexuat_kynang' ghi THÊM cùng `ma_dx`; không có kết quả thì xét tệp còn / `het_han`."""
-    ket = {}
+    ket = {p["ma_dx"]: p for p in ket_them if p.get("ma_dx")}   # T5-02: tin kết quả của cả cuộc (trang khác)
     for t in tin:
         p = t.get("phu") or {}
         if t.get("vai") == "hethong" and p.get("loai") == PHU_KET_DXK and p.get("ma_dx"):
@@ -1115,7 +1177,7 @@ def duyet(tin_id: str, nguoidung_id: str, cho_phep: bool, thumuc=None) -> dict:
     cn = ketnoi.mo("Bot", thumuc)
     try:
         r = cn.execute("SELECT hoithoai_id, vai, phu_json, tra_loi_cho FROM tinnhan WHERE id = ?", (tin_id,)).fetchone()
-        if not r or not _cua(cn, r[0], nguoidung_id):
+        if not r or not _cua_dung(cn, r[0], nguoidung_id):   # T5-04: cuộc 'daxoa' không chạy tiếp lượt AI (404)
             raise LoiDuyet(404, "khong_co")
         phu = _doc_phu(r[2]) or {}
         if r[1] != "hethong" or phu.get("loai") != PHU_XIN:
@@ -1236,3 +1298,386 @@ def tep_ai(tin_id: str, so, nguoidung_id: str, thumuc=None, xem: bool = False) -
     if xem and co > TRAN_XEM:
         raise LoiDuyet(413, "qua_lon", co=co)
     return {"duong": p, "ten": ten, "co": co, "hoithoai_id": r[0], "loai": loai}
+
+
+# ---------------- 0.11.0 P14 cụm ⑤a T5-03 (PD49; A03; QĐ687, QĐ685; CDA phiếu 23 mục 16.1 (c)) ----------------
+TIM_TOI_DA = 40   # Bổ sung QĐ685: tìm ở máy chủ mỗi lần 40
+DOAN_TRUOC, DOAN_SAU = 40, 120   # đoạn trích quanh chữ khớp (ký tự) – cho dòng kết quả
+
+
+def _bo_dau(c: str) -> str:
+    import unicodedata
+    return "".join(x for x in unicodedata.normalize("NFD", timchu.chuanhoa(c)) if not unicodedata.combining(x)).lower()
+
+
+def _doan(noidung: str, chu: str) -> str:
+    """Đoạn trích quanh chỗ khớp đầu tiên (so không dấu, có "đ" – như FTS5); không thấy (khớp từng từ rời) → đầu tin."""
+    s = str(noidung or "")
+    goc, vt = [], []
+    for i, c in enumerate(s):   # chuỗi không dấu + vị trí ký tự gốc (01 ký tự gốc → 0..n ký tự không dấu)
+        for x in _bo_dau(c):
+            goc.append(x)
+            vt.append(i)
+    i = "".join(goc).find(_bo_dau(" ".join(str(chu).split())))
+    dau = vt[i] if i >= 0 and vt else 0
+    a, b = max(0, dau - DOAN_TRUOC), min(len(s), dau + DOAN_SAU)
+    return ("…" if a else "") + " ".join(s[a:b].split()) + ("…" if b < len(s) else "")
+
+
+def tim(nguoidung_id: str, chu: str, gioihan: int = TIM_TOI_DA, thumuc=None) -> dict:
+    """A03: tìm chữ trong mọi cuộc CỦA người dùng (kể cả lưu trữ – nhãn `luutru`; bỏ 'daxoa'). FTS5 `tinnhan_tim` (đ → d,
+    không dấu) JOIN bảng nối → H08 → H07, lọc người / loại / trạng thái TRƯỚC `LIMIT gioihan + 1` (không dùng `timchu.tim`:
+    tìm toàn máy rồi mới lọc sẽ thiếu kết quả). Tin đề xuất kỹ năng `noidung` "" → không ra. Trả {ketqua, con_nua}."""
+    if not str(chu or "").strip():
+        raise ValueError("Chưa có chữ tìm")
+    gioihan = max(1, min(int(gioihan), TIM_TOI_DA))
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        ds = cn.execute(
+            "SELECT h.id, h.tieude, h.trangthai, t.id, t.noidung FROM tinnhan_tim f JOIN tinnhan_tim_noi n ON n.so = f.rowid"
+            " JOIN tinnhan t ON t.id = n.tin_id JOIN hoithoai h ON h.id = t.hoithoai_id"
+            " WHERE tinnhan_tim MATCH ? AND h.nguoidung_id = ? AND h.loai = 'troly'"
+            " AND (h.trangthai IS NULL OR h.trangthai != 'daxoa') ORDER BY f.rank, t.rowid DESC LIMIT ?",
+            (timchu.cau_tim(chu), nguoidung_id, gioihan + 1)).fetchall()
+    finally:
+        cn.close()
+    return {"ketqua": [{"hoithoai_id": r[0], "tieude": r[1], "luutru": r[2] == "luutru", "tin_id": r[3], "doan": _doan(r[4], chu)}
+                       for r in ds[:gioihan]], "con_nua": len(ds) > gioihan}
+
+
+# ---------------- 0.11.0 P14 cụm ⑤a T5-04 (PD50 máy chủ; A05–A09, A34; QĐ201, QĐ438, QĐ433; CDA 16.1 (d), (e)) ----------------
+TEN_TOIDA = 120         # A07: tên cuộc ≤ 120
+TEN_TU_DAT = 48         # PD50: tên tự đặt từ câu đầu, cắt 48 ký tự ở ranh giới từ
+TEN_NHOM_TOIDA = 80     # A09: tên thư mục ≤ 80
+GHIM_TOI_DA = 500       # A06: ≤ 500 mã
+GIU_DA_XOA = 30 * 86400  # QĐ201, QĐ438: mục "Đã xóa" giữ 30 ngày rồi tự xóa hẳn
+_ICON_NHOM = re.compile(r"[a-z0-9-]{1,40}")
+VIEC_TT = {"luutru": (("dung",), "luutru"), "dua_lai": (("luutru",), "dung"), "xoa": (("dung", "luutru"), "daxoa"),
+           "khoi_phuc": (("daxoa",), "dung")}   # việc → (trạng thái được làm, trạng thái mới)
+
+
+class HetHanKhoiPhuc(Exception):
+    """CDA 16.1 (e): khôi phục cuộc đã xóa quá 30 ngày → 410, kể cả khi vòng dọn chưa chạy tới."""
+
+
+def _giay(luc: str | None) -> float | None:
+    """Chuỗi giờ có độ lệch → số giây tuyệt đối (CDA 16.1 (a): không so chuỗi giờ)."""
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(luc).timestamp() if luc else None
+    except ValueError:
+        return None
+
+
+def _cua_dung(cn, hoithoai_id: str, nguoidung_id: str) -> bool:
+    """Chủ cuộc VÀ cuộc chưa ở mục "Đã xóa" – đường chạy tiếp AI (gửi tin, A40–A42, duyệt) coi cuộc 'daxoa' như không có (404 –
+    CDA 16.1 (d), QA BDK-C5 (e) TẠM HC-02)."""
+    return bool(cn.execute("SELECT 1 FROM hoithoai WHERE id = ? AND nguoidung_id = ? AND (trangthai IS NULL OR trangthai != 'daxoa')",
+                           (hoithoai_id, nguoidung_id)).fetchone())
+
+
+def _ten_tu_dat(cau: str) -> str:
+    """PD50: tên tự đặt = câu đầu (gộp khoảng trắng) cắt ≤ 48 ký tự ở ranh giới từ; 01 từ dài hơn 48 → cắt cứng."""
+    s = " ".join(str(cau or "").split())
+    if len(s) <= TEN_TU_DAT:
+        return s
+    dau = s[:TEN_TU_DAT + 1]
+    return dau.rsplit(" ", 1)[0] if " " in dau else s[:TEN_TU_DAT]
+
+
+def _sua_cuoc(hoithoai_id: str, nguoidung_id: str, lam, thumuc=None):
+    """01 giao dịch Bot: kiểm chủ cuộc (`_cuoc_cua` – người ngoài 404, không lộ có tồn tại) rồi `lam(cn, hang)`."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            _cuoc_cua(cn, hoithoai_id, nguoidung_id)
+            hang = dict(zip(("trangthai", "xoa_luc"), cn.execute("SELECT trangthai, xoa_luc FROM hoithoai WHERE id = ?",
+                                                                 (hoithoai_id,)).fetchone()))
+            kq = lam(cn, hang)
+            cn.execute("COMMIT")
+            return kq
+        except BaseException:
+            cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+
+
+def ghim(hoithoai_id: str, nguoidung_id: str, bat: bool, thumuc=None) -> dict:
+    """A05: ghim → `ghim_luc` (cuộc mới ghim chưa có `ghim_thutu` – đứng sau các cuộc đã sắp); bỏ ghim → xóa cả 02 cột."""
+    def lam(cn, _h):
+        luc = muigio.gio_luu() if bat else None
+        cn.execute("UPDATE hoithoai SET ghim_luc = ?, ghim_thutu = NULL WHERE id = ?", (luc, hoithoai_id))
+        return {"ghim_luc": luc}
+    return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc)
+
+
+def _ds_ma(ma) -> list:
+    if not isinstance(ma, list) or len(ma) > GHIM_TOI_DA or len(set(ma)) != len(ma) or not all(isinstance(x, str) for x in ma):
+        raise ValueError("Danh sách mã không hợp lệ")
+    return ma
+
+
+def ghim_thutu(nguoidung_id: str, ma: list, thumuc=None) -> dict:
+    """A06: sắp thứ tự cuộc ghim theo mảng mã (≤ 500, không trùng); 01 mã không phải cuộc của mình → 404, 0 dòng đổi."""
+    ma = _ds_ma(ma)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            for x in ma:
+                _cuoc_cua(cn, x, nguoidung_id)
+            luc = muigio.gio_luu()
+            for i, x in enumerate(ma):
+                cn.execute("UPDATE hoithoai SET ghim_thutu = ?, ghim_luc = COALESCE(ghim_luc, ?) WHERE id = ?", (i + 1, luc, x))
+            cn.execute("COMMIT")
+        except BaseException:
+            cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+    return {"so": len(ma)}
+
+
+def doi_ten(hoithoai_id: str, nguoidung_id: str, tieude, thumuc=None) -> dict:
+    """A07: tên mới (bỏ khoảng trắng hai đầu) 01–120 ký tự."""
+    td = str(tieude or "").strip()
+    if not td or len(td) > TEN_TOIDA:
+        raise ValueError("Tên dài 01–120 ký tự")
+
+    def lam(cn, _h):
+        cn.execute("UPDATE hoithoai SET tieude = ? WHERE id = ?", (td, hoithoai_id))
+        return {"tieude": td}
+    return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc)
+
+
+def doi_trangthai(hoithoai_id: str, nguoidung_id: str, viec: str, thumuc=None) -> dict:
+    """A08: lưu trữ / đưa lại / xóa (mềm: 'daxoa' + `xoa_luc`, KHÔNG xóa dữ liệu) / khôi phục (trong 30 ngày – so số giây;
+    quá → `HetHanKhoiPhuc` 410). Việc không hợp với trạng thái hiện tại → ValueError (400)."""
+    if viec not in VIEC_TT:
+        raise ValueError("Việc không hợp lệ")
+    duoc, moi = VIEC_TT[viec]
+
+    def lam(cn, h):
+        if (h["trangthai"] or "dung") not in duoc:
+            raise ValueError("Cuộc trò chuyện không ở trạng thái làm được việc này")
+        if viec == "khoi_phuc":
+            x = _giay(h["xoa_luc"])
+            if x is None or muigio.bay().timestamp() - x >= GIU_DA_XOA:
+                raise HetHanKhoiPhuc("qua_30_ngay")
+        luc = muigio.gio_luu()
+        cot = {"luutru": {"luutru_luc": luc}, "dua_lai": {"luutru_luc": None}, "xoa": {"xoa_luc": luc},
+               "khoi_phuc": {"xoa_luc": None}}[viec]
+        cn.execute(f"UPDATE hoithoai SET trangthai = ?, {', '.join(k + ' = ?' for k in cot)} WHERE id = ?",
+                   (moi, *cot.values(), hoithoai_id))
+        return {"trangthai": moi, **cot}
+    return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc)
+
+
+def danh_dau_doc(hoithoai_id: str, nguoidung_id: str, doc: bool, thumuc=None) -> dict:
+    """A34: đã đọc → `doc_luc` = bây giờ; chưa đọc → xóa `doc_luc`. Không đổi `trangthai`."""
+    def lam(cn, _h):
+        luc = muigio.gio_luu() if doc else None
+        cn.execute("UPDATE hoithoai SET doc_luc = ? WHERE id = ?", (luc, hoithoai_id))
+        return {"doc_luc": luc}
+    return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc)
+
+
+def _nhom_cua(cn, nhom_id, nguoidung_id: str) -> None:
+    r = cn.execute("SELECT nguoidung_id FROM nhom_trochuyen WHERE id = ? AND (trangthai IS NULL OR trangthai != 'daxoa')",
+                   (nhom_id,)).fetchone()
+    if not r or r[0] != nguoidung_id:
+        raise LookupError("khong_co")
+
+
+def chuyen_nhom(hoithoai_id: str, nguoidung_id: str, nhom_id: str | None, thumuc=None) -> dict:
+    """A09 `/trochuyen/{ma}/nhom`: chuyển cuộc vào thư mục của mình (H15) hoặc ra ngoài (None)."""
+    def lam(cn, _h):
+        if nhom_id is not None:
+            _nhom_cua(cn, nhom_id, nguoidung_id)
+        cn.execute("UPDATE hoithoai SET nhom_id = ? WHERE id = ?", (nhom_id, hoithoai_id))
+        return {"nhom_id": nhom_id}
+    return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc)
+
+
+def _ten_nhom(ten, icon) -> tuple[str, str | None]:
+    t = str(ten or "").strip()
+    if not t or len(t) > TEN_NHOM_TOIDA:
+        raise ValueError("Tên thư mục dài 01–80 ký tự")
+    if icon is not None and not (isinstance(icon, str) and _ICON_NHOM.fullmatch(icon)):
+        raise ValueError("Icon không hợp lệ")
+    return t, icon
+
+
+def _mot_nhom(cn, nhom_id: str) -> dict:
+    r = cn.execute("SELECT id, ten, icon, thutu FROM nhom_trochuyen WHERE id = ?", (nhom_id,)).fetchone()
+    return dict(zip(("id", "ten", "icon", "thutu"), r))
+
+
+def ds_nhom(nguoidung_id: str, thumuc=None) -> dict:
+    """A09: thư mục của người dùng (thứ tự đã sắp, rồi tạo trước) + số cuộc chưa xóa trong mỗi thư mục."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        return {"nhom": [dict(zip(("id", "ten", "icon", "thutu", "so"), r)) for r in cn.execute(
+            "SELECT n.id, n.ten, n.icon, n.thutu, (SELECT COUNT(*) FROM hoithoai h WHERE h.nhom_id = n.id"
+            " AND (h.trangthai IS NULL OR h.trangthai != 'daxoa')) FROM nhom_trochuyen n WHERE n.nguoidung_id = ?"
+            " AND (n.trangthai IS NULL OR n.trangthai != 'daxoa') ORDER BY (n.thutu IS NULL), n.thutu, n.rowid", (nguoidung_id,))]}
+    finally:
+        cn.close()
+
+
+def tao_nhom(nguoidung_id: str, ten, icon=None, thumuc=None) -> dict:
+    t, icon = _ten_nhom(ten, icon)
+    ma, luc = maso.tao(), muigio.gio_luu()
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("INSERT INTO nhom_trochuyen (id, ten, icon, nguoidung_id, trangthai, tao_luc, cap_nhat_luc)"
+                   " VALUES (?, ?, ?, ?, 'dung', ?, ?)", (ma, t, icon, nguoidung_id, luc, luc))
+        return {"nhom": _mot_nhom(cn, ma)}
+    finally:
+        cn.close()
+
+
+def doi_ten_nhom(nhom_id: str, nguoidung_id: str, ten, icon=None, thumuc=None) -> dict:
+    t, icon = _ten_nhom(ten, icon)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        _nhom_cua(cn, nhom_id, nguoidung_id)
+        cn.execute("UPDATE nhom_trochuyen SET ten = ?, icon = COALESCE(?, icon), cap_nhat_luc = ? WHERE id = ?",
+                   (t, icon, muigio.gio_luu(), nhom_id))
+        return {"nhom": _mot_nhom(cn, nhom_id)}
+    finally:
+        cn.close()
+
+
+def xoa_nhom(nhom_id: str, nguoidung_id: str, thumuc=None) -> dict:
+    """Xóa thư mục: các cuộc trong thư mục ra ngoài (giữ nguyên cuộc); dòng H15 đánh 'daxoa' (không DELETE – bảng tài liệu /
+    đã học của Project trỏ tới H15 bằng khóa ngoại)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            _nhom_cua(cn, nhom_id, nguoidung_id)
+            so = cn.execute("UPDATE hoithoai SET nhom_id = NULL WHERE nhom_id = ?", (nhom_id,)).rowcount
+            cn.execute("UPDATE nhom_trochuyen SET trangthai = 'daxoa', cap_nhat_luc = ? WHERE id = ?", (muigio.gio_luu(), nhom_id))
+            cn.execute("COMMIT")
+        except BaseException:
+            cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+    return {"so_cuoc": so}
+
+
+def thutu_nhom(nguoidung_id: str, ma: list, thumuc=None) -> dict:
+    ma = _ds_ma(ma)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            for x in ma:
+                _nhom_cua(cn, x, nguoidung_id)
+            for i, x in enumerate(ma):
+                cn.execute("UPDATE nhom_trochuyen SET thutu = ? WHERE id = ?", (i + 1, x))
+            cn.execute("COMMIT")
+        except BaseException:
+            cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+    return {"so": len(ma)}
+
+
+# ---------------- Xóa hẳn sau 30 ngày (QĐ201, QĐ438, Q2-32; CDA phiếu 23 mục 16.2; CPO T504-LECH-TL A) ----------------
+# Tệp phiên Claude của cuộc (H14 `phien_cli`): chỉ xóa khi cờ BẬT – bật sau khi lượt B đo đúng đường tệp trên máy chủ (CPO
+# TEP-PHIEN-TL); TẮT thì CLI Claude tự xóa tệp phiên sau 30 ngày (mặc định `cleanupPeriodDays`, tài liệu chính thức).
+XOA_PHIEN_CLI_BAT = False
+_MA_PHIEN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")   # `session_id` Claude (UUID)
+_BANG_THEO_TIN = ("tinnhan_dau", "tacdong_ai", "tinnhan_camxuc")
+_BANG_THEO_CUOC = ("chiase_lienket", "cuoc_goi", "tailieu_gan", "nhom_dahoc", "muctieu")
+
+
+def _thumuc_claude() -> list[Path]:
+    """Thư mục cấu hình Claude có thể giữ phiên: biến CLAUDE_CONFIG_DIR (tài khoản 01 – image đặt), thư mục gói
+    (`IGM360_THUMUC_CLAUDE` / mặc định) và các thư mục con `taikhoan_NN` (tài khoản 02 trở đi – `dangnhap_goi.thu_muc`)."""
+    from maychu.hethong.mohinh import dangnhap_goi
+    goc = Path(os.environ.get("IGM360_THUMUC_CLAUDE", dangnhap_goi.GOI["claude"]["thumuc"]))
+    ds = [Path(os.environ["CLAUDE_CONFIG_DIR"])] if os.environ.get("CLAUDE_CONFIG_DIR") else []
+    ds.append(goc)
+    if goc.is_dir():
+        ds += sorted(p for p in goc.glob("taikhoan_[0-9][0-9]") if p.is_dir())
+    return list(dict.fromkeys(ds))
+
+
+def _tep_phien_claude(ma_phien) -> list[Path]:
+    """Tệp `<thư mục Claude>/projects/*/<mã phiên>.jsonl` – tên chỉ ghép từ mã đúng dạng UUID (0 ghép chữ lạ vào đường)."""
+    if not isinstance(ma_phien, str) or not _MA_PHIEN.fullmatch(ma_phien):
+        return []
+    return [p for g in _thumuc_claude() for p in (g / "projects").glob(f"*/{ma_phien}.jsonl") if p.is_file() and not p.is_symlink()]
+
+
+def xoa_han(hoithoai_id: str, thumuc=None) -> None:
+    """Xóa hẳn 01 cuộc 'daxoa' (CDA 16.2): 01 giao dịch Bot, đúng thứ tự khóa ngoại – (1) cắt bản tóm + `tomtat_den_tin_id`,
+    (2) chỉ mục tìm chữ từng tin, (3) bảng trỏ tới tin + `chiase_lienket` (H18 – link thu hồi), (4) bảng trỏ tới cuộc,
+    (5) H08, (6) H07. Rồi ngoài Bot: tệp phiên Claude theo H14 (cờ) + dòng H14; tệp đề xuất / dấu kết quả kỹ năng của cuộc."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            cn.execute("UPDATE hoithoai SET tomtat = NULL, tomtat_den_tin_id = NULL WHERE id = ?", (hoithoai_id,))
+            for (t,) in cn.execute("SELECT id FROM tinnhan WHERE hoithoai_id = ?", (hoithoai_id,)).fetchall():
+                timchu.xoa_tin(cn, t)
+            for b in _BANG_THEO_TIN:
+                cn.execute(f"DELETE FROM {b} WHERE tinnhan_id IN (SELECT id FROM tinnhan WHERE hoithoai_id = ?)", (hoithoai_id,))
+            for b in _BANG_THEO_CUOC:
+                cn.execute(f"DELETE FROM {b} WHERE hoithoai_id = ?", (hoithoai_id,))
+            cn.execute("DELETE FROM tinnhan WHERE hoithoai_id = ?", (hoithoai_id,))
+            cn.execute("DELETE FROM hoithoai WHERE id = ?", (hoithoai_id,))
+            cn.execute("COMMIT")
+        except BaseException:
+            cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        phien = [r[0] for r in cn.execute("SELECT ma_phien FROM phien_cli WHERE doituong_loai = 'hoithoai' AND doituong_id = ?",
+                                          (hoithoai_id,))]
+        if XOA_PHIEN_CLI_BAT:
+            for m in phien:
+                for p in _tep_phien_claude(m):
+                    p.unlink(missing_ok=True)
+        cn.execute("DELETE FROM phien_cli WHERE doituong_loai = 'hoithoai' AND doituong_id = ?", (hoithoai_id,))
+    finally:
+        cn.close()
+    dx = kynang.thumuc_dx_kynang(thumuc)
+    for p in (sorted(dx.glob("*.json")) if dx.is_dir() else ()):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8")) if not p.is_symlink() else None
+            if isinstance(d, dict) and d.get("hoithoai_id") == hoithoai_id:
+                p.unlink(missing_ok=True)
+        except (OSError, ValueError):
+            continue
+
+
+def don_cuoc_da_xoa(thumuc=None) -> int:
+    """Vòng dọn mỗi giờ (`giamsat/lich.py`): cuộc 'daxoa' có `xoa_luc` cách bây giờ ≥ 30 ngày (so SỐ GIÂY – chuỗi có thể
+    viết theo độ lệch khác) → `xoa_han`. Lỗi 01 cuộc không chặn cuộc khác (lượt sau thử lại). Trả số cuộc đã xóa hẳn."""
+    bay = muigio.bay().timestamp()
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        ds = cn.execute("SELECT id, xoa_luc FROM hoithoai WHERE trangthai = 'daxoa'").fetchall()
+    finally:
+        cn.close()
+    so = 0
+    for ma, luc in ds:
+        x = _giay(luc)
+        if x is None or bay - x < GIU_DA_XOA:
+            continue
+        try:
+            xoa_han(ma, thumuc)
+            so += 1
+        except Exception:  # noqa: BLE001
+            log.warning("Chưa xóa hẳn được cuộc trò chuyện đã xóa quá 30 ngày", exc_info=True)
+    return so

@@ -20,7 +20,7 @@ from maychu.hethong import capnhat
 from maychu.hethong.caidat import thongso
 from maychu.hethong.giamsat import domay, thongbao
 from maychu.hethong.mohinh import nangcli
-from maychu.hethong.mohinh import congai, loidan, luot, quytac
+from maychu.hethong.mohinh import congai, loidan, luot, quytac, trochuyen
 from maychu.ketnoi import drive
 
 GIO_SAOLUU = 2
@@ -64,6 +64,10 @@ async def chay_mai() -> None:
                     await asyncio.to_thread(loidan.don_tam_luot)
                 except Exception:  # noqa: BLE001
                     log.exception("dọn thư mục lượt trò chuyện lỗi")
+                try:   # 0.11.0 P14 T5-04 (QĐ201, QĐ438; CDA phiếu 23 mục 16.2): cuộc ở mục "Đã xóa" quá 30 ngày → xóa hẳn
+                    await asyncio.to_thread(trochuyen.don_cuoc_da_xoa)
+                except Exception:  # noqa: BLE001
+                    log.exception("xóa hẳn cuộc trò chuyện quá 30 ngày lỗi")
                 gio_do_cuoi = moc
             try:   # 0.11.0 PD40 (QĐ644 (4), CPO N-C2-3): vòng dọn 30 phút riêng của bản đề xuất màn 27; lỗi không làm bỏ việc khác
                 await asyncio.to_thread(quytac.don_de_xuat)

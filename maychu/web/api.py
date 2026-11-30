@@ -936,9 +936,135 @@ async def tai_tep_tc(request: Request, p: dict = Depends(can_dang_nhap)):
 
 
 @router.get("/trochuyen")
-def ds_trochuyen(p: dict = Depends(can_dang_nhap)):
-    # 0.11.0 P13 T3-06: `nen_bat` = cờ toàn hệ thống (giao diện biết trước khi mở cuộc – nút ⋯ của cuộc mới)
-    return {"hoithoai": trochuyen.danh_sach(p["nguoidung_id"]), "nen_bat": bool(trochuyen.lichsu.NEN_BAT)}
+def ds_trochuyen(gioihan: int = trochuyen.TRANG_MAC_DINH, trangthai: str = "dung", nhom: str | None = None,
+                 p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P14 T5-01 (PD45, PD46; QA BDK-C5 (c), (d)): 01 trang {hoithoai, con_nua, so_luutru, so_daxoa}; `gioihan` kẹp
+    20–500 (mặc định 20 – giao diện gửi `số đang hiện + 1`); `trangthai` dung | luutru | daxoa; `nhom` = mã thư mục.
+    P13 T3-06: `nen_bat` = cờ toàn hệ thống (giao diện biết trước khi mở cuộc – nút ⋯ của cuộc mới)."""
+    gioihan = max(trochuyen.TRANG_TOI_THIEU, min(gioihan, trochuyen.TRANG_TOI_DA))
+    try:
+        kq = trochuyen.trang_danh_sach(p["nguoidung_id"], gioihan, trangthai, nhom)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {**kq, "nen_bat": bool(trochuyen.lichsu.NEN_BAT)}
+
+
+@router.get("/trochuyen/tim")
+def tim_trochuyen(q: str = "", gioihan: int = trochuyen.TIM_TOI_DA, p: dict = Depends(can_dang_nhap)):
+    """A03 (T5-03, PD49): {ketqua: [{hoithoai_id, tieude, luutru, tin_id, doan}], con_nua} · 400 (chữ rỗng) · 401. Khai TRƯỚC
+    `GET /trochuyen/{ma}` (CDA-S2 – khớp đường theo thứ tự khai)."""
+    try:
+        return trochuyen.tim(p["nguoidung_id"], q, gioihan)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class GhimCuoc(BaseModel):
+    ghim: bool
+
+
+class DsMa(BaseModel):
+    ma: list[str]
+
+
+class TenCuoc(BaseModel):
+    tieude: str
+
+
+class ViecCuoc(BaseModel):
+    viec: str
+
+
+class DocCuoc(BaseModel):
+    doc: bool
+
+
+class NhomCuoc(BaseModel):
+    nhom_id: str | None = None
+
+
+class NhomMoi(BaseModel):
+    ten: str
+    icon: str | None = None
+
+
+def _menu(lam):
+    """T5-04 (PD50; A05–A09, A34): cuộc / thư mục không có hoặc của người khác 404 (không lộ có tồn tại) · dữ liệu sai 400 ·
+    khôi phục quá 30 ngày 410 (CDA 16.1 (e))."""
+    try:
+        return lam()
+    except LookupError:
+        raise HTTPException(404, CHU_KHONG_CO_TC) from None
+    except trochuyen.HetHanKhoiPhuc:
+        raise HTTPException(410, "Đã quá 30 ngày, không lấy lại được") from None   # TẠM P14 – chờ CDO / anh (QĐ648)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@router.post("/trochuyen/ghim_thutu")
+def ghim_thutu_trochuyen(body: DsMa, p: dict = Depends(can_dang_nhap)):
+    """A06: {so} · 400 (> 500 mã, trùng) · 404 (01 mã không phải cuộc của mình)."""
+    return _menu(lambda: trochuyen.ghim_thutu(p["nguoidung_id"], body.ma))
+
+
+@router.post("/trochuyen/{ma}/ghim")
+def ghim_trochuyen(ma: str, body: GhimCuoc, p: dict = Depends(can_dang_nhap)):
+    """A05: {ghim_luc} · 404."""
+    return _menu(lambda: trochuyen.ghim(ma, p["nguoidung_id"], body.ghim))
+
+
+@router.post("/trochuyen/{ma}/ten")
+def ten_trochuyen(ma: str, body: TenCuoc, p: dict = Depends(can_dang_nhap)):
+    """A07: {tieude} · 400 (rỗng / > 120) · 404."""
+    return _menu(lambda: trochuyen.doi_ten(ma, p["nguoidung_id"], body.tieude))
+
+
+@router.post("/trochuyen/{ma}/trangthai")
+def trangthai_trochuyen(ma: str, body: ViecCuoc, p: dict = Depends(can_dang_nhap)):
+    """A08: {trangthai, luutru_luc | xoa_luc} · 400 · 404 · 410."""
+    return _menu(lambda: trochuyen.doi_trangthai(ma, p["nguoidung_id"], body.viec))
+
+
+@router.post("/trochuyen/{ma}/doc")
+def doc_trochuyen(ma: str, body: DocCuoc, p: dict = Depends(can_dang_nhap)):
+    """A34: {doc_luc} · 404 (không đổi `trangthai`)."""
+    return _menu(lambda: trochuyen.danh_dau_doc(ma, p["nguoidung_id"], body.doc))
+
+
+@router.post("/trochuyen/{ma}/nhom")
+def nhom_trochuyen(ma: str, body: NhomCuoc, p: dict = Depends(can_dang_nhap)):
+    """A09: {nhom_id} · 404 (cuộc / thư mục không phải của mình)."""
+    return _menu(lambda: trochuyen.chuyen_nhom(ma, p["nguoidung_id"], body.nhom_id))
+
+
+@router.get("/nhomtc")
+def ds_nhomtc(p: dict = Depends(can_dang_nhap)):
+    """A09: {nhom: [{id, ten, icon, thutu, so}]}."""
+    return trochuyen.ds_nhom(p["nguoidung_id"])
+
+
+@router.post("/nhomtc")
+def tao_nhomtc(body: NhomMoi, p: dict = Depends(can_dang_nhap)):
+    """A09: {nhom} · 400 (tên rỗng / > 80, icon sai)."""
+    return _menu(lambda: trochuyen.tao_nhom(p["nguoidung_id"], body.ten, body.icon))
+
+
+@router.post("/nhomtc/thutu")
+def thutu_nhomtc(body: DsMa, p: dict = Depends(can_dang_nhap)):
+    """A09: {so} · 400 · 404."""
+    return _menu(lambda: trochuyen.thutu_nhom(p["nguoidung_id"], body.ma))
+
+
+@router.post("/nhomtc/{ma}/ten")
+def ten_nhomtc(ma: str, body: NhomMoi, p: dict = Depends(can_dang_nhap)):
+    """A09: {nhom} · 400 · 404."""
+    return _menu(lambda: trochuyen.doi_ten_nhom(ma, p["nguoidung_id"], body.ten, body.icon))
+
+
+@router.post("/nhomtc/{ma}/xoa")
+def xoa_nhomtc(ma: str, p: dict = Depends(can_dang_nhap)):
+    """A09: {so_cuoc} (cuộc trong thư mục ra ngoài, giữ nguyên) · 404."""
+    return _menu(lambda: trochuyen.xoa_nhom(ma, p["nguoidung_id"]))
 
 
 CHU_KHONG_CO_TC = "Không có cuộc trò chuyện này"   # câu 404 đã có của F35 (dùng lại cho T3-06, không đặt chữ mới)
@@ -986,8 +1112,12 @@ def tuchoi_dexuat_trochuyen(ma_dx: str, p: dict = Depends(can_dang_nhap)):
 
 
 @router.get("/trochuyen/{ma}")
-def xem_trochuyen(ma: str, p: dict = Depends(can_dang_nhap)):
-    kq = trochuyen.xem(ma, p["nguoidung_id"])
+def xem_trochuyen(ma: str, truoc: str | None = None, gioihan: int = trochuyen.TIN_MAC_DINH, p: dict = Depends(can_dang_nhap)):
+    """T5-02 (PD48): 30 tin cuối + `con_cu`; `truoc` = mã tin mốc (tin cũ hơn mốc) · 400 (mốc không thuộc cuộc) · 404."""
+    try:
+        kq = trochuyen.xem(ma, p["nguoidung_id"], truoc=truoc, gioihan=gioihan)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
     if kq is None:
         raise HTTPException(404, CHU_KHONG_CO_TC)
     return kq

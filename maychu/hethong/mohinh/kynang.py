@@ -1320,6 +1320,7 @@ def _dx_da_het(ma_dx: str, nguoidung_id: str, thumuc) -> dict:
     cn = ketnoi.mo("Bot", thumuc)
     try:
         ds = cn.execute("SELECT t.phu_json FROM tinnhan t JOIN hoithoai h ON h.id = t.hoithoai_id WHERE h.nguoidung_id = ?"
+                        " AND (h.trangthai IS NULL OR h.trangthai != 'daxoa')"   # T5-04 (CDA 16.1 (d)): cuộc 'daxoa' → 404, không 410
                         " AND t.vai = 'hethong' AND (t.phu_json LIKE ? OR t.phu_json LIKE ?)",
                         (nguoidung_id, '%"loai": "' + trochuyen.PHU_DXK + '"%',
                          '%"loai": "' + trochuyen.PHU_KET_DXK + '"%')).fetchall()
@@ -1345,7 +1346,7 @@ def _doc_dx_cuoc(ma_dx, nguoidung_id: str, thumuc, bay) -> dict:
     if dau is not None:
         cn = ketnoi.mo("Bot", thumuc)
         try:
-            cua = trochuyen._cua(cn, dau.get("hoithoai_id") or "", nguoidung_id)
+            cua = trochuyen._cua_dung(cn, dau.get("hoithoai_id") or "", nguoidung_id)
         finally:
             cn.close()
         if cua:   # cuộc của người khác: không ghi bù hộ (không lộ có tồn tại) – vẫn 404
@@ -1363,7 +1364,7 @@ def _doc_dx_cuoc(ma_dx, nguoidung_id: str, thumuc, bay) -> dict:
         return _dx_da_het(ma_dx, nguoidung_id, thumuc)
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        cua = trochuyen._cua(cn, d.get("hoithoai_id") or "", nguoidung_id)
+        cua = trochuyen._cua_dung(cn, d.get("hoithoai_id") or "", nguoidung_id)   # T5-04 (CDA 16.1 (d)): cuộc 'daxoa' → 404
     finally:
         cn.close()
     if not cua:
