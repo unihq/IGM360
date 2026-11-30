@@ -386,6 +386,34 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 /* 0.11.0 P14 T5-06 2c (TC_xoa hàng chân; TẠM 74.Banve_Luutru_Daxoa): hàng chân, màn Đã lưu trữ / Đã xóa, khối cuộc đã xóa thay ô nhập */
 .tc-chan{flex:none;border-top:1px solid var(--ke);padding:6px 8px}
 .ht-chan{color:var(--phu)}
+/* 0.11.0 P15 T6-03 (QĐ448 bản vẽ TC_chiase / TC_dslink / TC_thuhoi): hộp chia sẻ, Quản lý link, thu hồi, sửa – hộp giữa màn cả 390
+   (bản vẽ 390 là thẻ giữa, không tấm trượt); 0 vạch màu mép trái (QĐ575); nút icon 390 ≥ 44 (Quychuan 443) */
+.p15-hop{width:460px}
+.p15-hop:has(.p15-canh){width:600px}
+.p15-tieu{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+.p15-tieu b{font-size:16px}
+.p15-hop .hop-dau .nut-ico{flex:none}
+.p15-giai{margin:0;color:var(--chu)}
+.p15-o{width:100%;height:40px;padding:0 12px;border:1px solid var(--vien);border-radius:8px;background:var(--xam);color:var(--chu);font:inherit;font-size:13px}
+.p15-hang{display:flex;gap:8px;flex-wrap:wrap}
+.p15-thu{color:var(--canh);border-color:var(--canh)}
+.p15-ds{align-self:flex-start;background:none;border:0;padding:0;color:var(--xanh-chu);font-size:13px;font-weight:600;cursor:pointer}
+.p15-so{font-size:13px;color:var(--phu);white-space:nowrap}
+.p15-canh{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--vien-xem);border-radius:10px;padding:12px 14px;color:var(--chu)}
+.p15-canh svg{flex:none;margin-top:2px}
+.p15-dong{display:flex;align-items:center;gap:10px;padding:12px 0 0;border-top:1px solid var(--ke)}
+.p15-chu{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.p15-chu b{font-size:14px;color:var(--chu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p15-chu span{font-size:12px;color:var(--phu)}
+.p15-nut{display:flex;gap:8px;align-items:center;flex:none}
+.p15-ico{width:36px;height:36px;border:1px solid var(--vien);border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:var(--khoi)}
+.p15-nhan{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--chu)}
+.mb #h-p15{align-items:center;padding:16px}
+.mb #h-p15 .hop{height:auto;max-height:90%;border-radius:14px}
+.mb .p15-dong{flex-wrap:wrap;align-items:flex-start}
+.mb .p15-nut{width:100%;padding-left:26px}
+.mb .p15-ico{width:44px;height:44px}
+.mb .p15-hop .btn,.mb .p15-hop .hop-dau .nut-ico{min-height:44px;min-width:44px}
 .ht-xem-dau{display:flex;align-items:center;gap:6px;padding:8px 4px 6px}
 .ht-xem-dau b{flex:1;min-width:0;font-size:14px;color:var(--chu)}
 .ht-xem-ghi{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--phu);padding:0 8px 6px}

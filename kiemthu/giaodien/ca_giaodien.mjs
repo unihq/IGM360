@@ -166,6 +166,19 @@ const M04_DO = `const hop = e => { const r = e.getBoundingClientRect(); return {
   const cao = e => Math.min(999, ...[...e.querySelectorAll('[role^="menuitem"], .btn')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)));`;
 const DO_M04 = buoc => `(async () => { ${M04_MO} ${M04_DO}
   if (!m || m.hidden) return {loi_man: 'menu ⋯ không mở'};
+  if (['chiase', 'dslink', 'thuhoi'].includes(${JSON.stringify(buoc)})) {   // 0.11.0 P15 T6-03 (QĐ448 TC_chiase / TC_dslink / TC_thuhoi)
+    const cao15 = e => Math.min(999, ...[...e.querySelectorAll('.btn, .nut-ico, .p15-ico')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().height)));
+    const ch = m.querySelector('[data-p14="chiaSe"]'); if (!ch) return {loi_man: 'menu ⋯ không có mục Chia sẻ link'}; ch.click(); await ngu(1500);
+    let h = document.querySelector('#h-p15 .hop'); if (!h || !h.offsetParent || !h.querySelector('input.p15-o')) return {loi_man: 'hộp chia sẻ không mở / không có link'};
+    if (${JSON.stringify(buoc)} === 'chiase') return {buoc: 'chiase', ...hop(h), de: de(h), cao_muc: cao15(h), tam: false};
+    h.querySelector('[data-p15="ds"]').click(); await ngu(1200); h = document.querySelector('#h-p15 .hop');
+    if (!h || !h.offsetParent || !h.querySelector('.p15-dong')) return {loi_man: 'Quản lý link không mở / không có dòng'};
+    if (${JSON.stringify(buoc)} === 'dslink') return {buoc: 'dslink', ...hop(h), de: de(h), cao_muc: cao15(h), tam: false, so_dong: h.querySelectorAll('.p15-dong').length,
+      vach_trai: [...h.querySelectorAll('*')].filter(x => parseFloat(getComputedStyle(x).borderLeftWidth) >= 2 && getComputedStyle(x).borderTopWidth === '0px').length};
+    h.querySelector('[data-p15="thuHoi"]').click(); await ngu(500); h = document.querySelector('#h-p15 .hop');
+    if (!h || !h.offsetParent || !h.querySelector('[data-p15="thuHoiThat"]')) return {loi_man: 'hộp hỏi thu hồi không mở'};
+    const kq = {buoc: 'thuhoi', ...hop(h), de: de(h), cao_muc: cao15(h), tam: false}; h.querySelector('[data-dong]').click(); await ngu(300);
+    const s = await fetch('/api/chiase').then(r => r.json()); return {...kq, con_song: (s.ds || []).length}; }
   if (${JSON.stringify(buoc)} === 'menu') { const mo = [...document.querySelectorAll('#ds-ht .ht-hang.mo')];   // CDO T50506 (3): hàng mở menu tô nền, ⋯ viền; (6) chữ mục 01 dòng
     return {buoc: 'menu', ...hop(m), de: de(m), so_muc: m.querySelectorAll('[role^="menuitem"]').length, cao_muc: cao(m), tam: !!m.querySelector('.tam-truot, .tt-day'),
       so_mo: mo.length, nen_mo: mo[0] ? getComputedStyle(mo[0]).backgroundColor : '', vien_ba: mo[0] && mo[0].querySelector('.ht-ba') ? getComputedStyle(mo[0].querySelector('.ht-ba')).borderTopWidth : '',
@@ -813,7 +826,7 @@ for (const kho of KHO) {
   }
   if (BAI.includes('M07') && !kho[2]) CA.push(...CA_M07(kho, NOI));
   if (BAI.includes('M07') && kho[2]) CA.push({ten: 'M07_390', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 400, do: `(() => { const v = document.querySelector('#p08 .tc-vach'); return {vach_hien: !!v && v.getClientRects().length > 0, dai_hien: [...document.querySelectorAll('#p08 .tc-dai, [data-tc-thu]')].some(e => e.getClientRects().length > 0)}; })()`});
-  if (BAI.includes('M04')) for (const b of ['menu', 'con', 'xoa', 'dong', 'doiten']) CA.push({ten: (b === 'doiten' ? 'M05R_' : 'M04_') + b, kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 600, do: DO_M04(b), anh: b !== 'dong' && b !== 'doiten'});
+  if (BAI.includes('M04')) for (const b of ['menu', 'con', 'xoa', 'dong', 'doiten', 'chiase', 'dslink', 'thuhoi']) CA.push({ten: (b === 'doiten' ? 'M05R_' : 'M04_') + b, kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 600, do: DO_M04(b), anh: b !== 'dong' && b !== 'doiten'});
   if (BAI.includes('M16')) CA.push({ten: 'M16_tu_tai', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 600, do: DO_M16, anh: false});
   if (BAI.includes('M17')) CA.push({ten: 'M17_tin_cu', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M17, anh: false});
   if (BAI.includes('M10') && !kho[2]) CA.push({ten: 'M10_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN_100), cho_sau: 400, do: DO_M10, anh: true});

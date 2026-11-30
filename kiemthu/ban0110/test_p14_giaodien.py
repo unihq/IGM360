@@ -143,17 +143,18 @@ const chayHen = ms => HEN.filter(h => !h.huy && h.ms <= ms).forEach(h => { h.huy
 
 @unittest.skipUnless(CO_NODE, "máy không có node")
 class KiemT506(unittest.TestCase):
-    def test_pd50_muc_menu(self):   # PD50 + QĐ455 / QĐ208; "Chia sẻ link" ẩn tới P15; N07 chỉ khi cờ BẬT
+    def test_pd50_muc_menu(self):   # PD50 + QĐ455 / QĐ208; "Chia sẻ link" bỏ ẩn ở P15 T6-03 (sau "Đổi tên" – TC_menu); N07 chỉ khi cờ BẬT
         kq = chay_506("""
           const ten = ds => ds.map(m => m ? m[2] : '|');
           D.nenBat = false; const a = ten(p14Muc({id: 'a', chua_doc: false}));
           const b = ten(p14Muc({id: 'b', ghim_luc: 'x', chua_doc: true}));
           D.nenBat = true; const h = p14HtmlMenu({id: 'c', nen: false});
           console.log(JSON.stringify({a, b, h}));""")
-        self.assertEqual(kq["a"], ["Ghim lên đầu", "Chuyển vào thư mục ▸", "Đổi tên", "Xuất ra tệp .md", "Đánh dấu chưa đọc", "Lưu trữ", "|", "Xóa"])
-        self.assertEqual(kq["b"], ["Bỏ ghim", "Lên trên", "Xuống dưới", "Chuyển vào thư mục ▸", "Đổi tên", "Xuất ra tệp .md",
+        self.assertEqual(kq["a"], ["Ghim lên đầu", "Chuyển vào thư mục ▸", "Đổi tên", "Chia sẻ link", "Xuất ra tệp .md", "Đánh dấu chưa đọc",
+                                   "Lưu trữ", "|", "Xóa"])
+        self.assertEqual(kq["b"], ["Bỏ ghim", "Lên trên", "Xuống dưới", "Chuyển vào thư mục ▸", "Đổi tên", "Chia sẻ link", "Xuất ra tệp .md",
                                    "Đánh dấu đã đọc", "Lưu trữ", "|", "Xóa"])
-        self.assertNotIn("Chia sẻ link", kq["h"])
+        self.assertIn('data-p14="chiaSe"', kq["h"])
         self.assertIn('role="menu"', kq["h"])
         self.assertIn('role="menuitemcheckbox" aria-checked="false"', kq["h"])         # N07 sau Lưu trữ, trước Xóa (CDO 5.4xx)
         self.assertLess(kq["h"].index("Lưu trữ"), kq["h"].index("Tự tóm hội thoại dài"))

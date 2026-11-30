@@ -58,7 +58,8 @@ LUOT = [
     ("M25", {"BAI": "M25", "KHO": "1440,1024,390"}),   # 0.11.0 P19 (PD84, QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
     ("M27", {"BAI": "M27", "KHO": "1440,1280,1024,390"}),   # 0.11.0 P19 (PD117, PD118, QĐ716): đường ngăn, tự đóng, tự thu cột
     ("M27", {"BAI": "M27", "KHO": "1440", "CHEDO": "toi"}),
-    ("M04", {"BAI": "M04", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-06 (PD50; QĐ448): menu ⋯ + menu con + hộp hỏi xóa trọn cửa sổ, đóng sạch
+    ("M04", {"BAI": "M04", "KHO": "1440,1024,390"}),
+    ("M04", {"BAI": "M04", "KHO": "1440,390", "CHEDO": "toi"}),   # 0.11.0 P15 T6-03: hộp chia sẻ, Quản lý link, thu hồi – Tối (Tasklist CỤM ⑥)   # 0.11.0 P14 T5-06 (PD50; QĐ448): menu ⋯ + menu con + hộp hỏi xóa trọn cửa sổ, đóng sạch
     ("M16", {"BAI": "M16", "KHO": "1440,1024"}),   # 0.11.0 P14 T5-05 (PD47): 500 cuộc thật – tự tải 20 / lần, không trôi, không nhảy (390: cột danh sách không ở màn trò chuyện)
     ("M17", {"BAI": "M17", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-05 (PD48): 01 cuộc 300 tin – cuộn lên tải 30 tin cũ, lệch ≤ 1 px
     ("M29", {"BAI": "M29", "KHO": "1440,1024,390"}),   # 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm, dòng báo bỏ lượt cũ, cờ TẮT
@@ -344,7 +345,11 @@ def cham(bai, d):
     elif bai == "M04":   # 0.11.0 P14 T5-06 (PD50; S1, T1, T4 QA): hộp nổi trọn cửa sổ, 0 cặp mục giao, 0 tấm trượt (390), đóng sạch
         if g.get("loi_man"):
             kq.append(g["loi_man"])
-        elif g.get("buoc") in ("menu", "con", "xoa"):
+        elif g.get("buoc") in ("menu", "con", "xoa", "chiase", "dslink", "thuhoi"):   # + P15 T6-03 hộp chia sẻ / Quản lý link / thu hồi
+            if g["buoc"] == "dslink" and (not g.get("so_dong") or g.get("vach_trai")):
+                kq.append(f"Quản lý link: {g.get('so_dong')} dòng, {g.get('vach_trai')} vạch màu mép trái (QĐ575)")
+            if g["buoc"] == "thuhoi" and not g.get("con_song"):
+                kq.append("hộp hỏi thu hồi: bấm đóng mà link đã bị thu hồi (phải hỏi lại trước khi gọi A21)")
             if (g.get("ngoai") or 0) > 0:
                 kq.append(f"{g['buoc']}: hộp ra ngoài cửa sổ {g['ngoai']} px")
             if g.get("de"):
@@ -710,6 +715,8 @@ def xoa_m16(dl: Path) -> None:
     from maychu.dulieu import ketnoi
     cn = ketnoi.mo("Bot", dl)
     try:
+        # 0.11.0 P15: lượt M04 tạo link chia sẻ (H18 trỏ tới cuộc + tin mốc) → xóa H18 của cuộc mẫu TRƯỚC (khóa ngoại)
+        cn.execute("DELETE FROM chiase_lienket WHERE hoithoai_id = ? OR hoithoai_id LIKE 'm16-%'", (HT_M17,))
         cn.execute("DELETE FROM tinnhan WHERE hoithoai_id = ?", (HT_M17,))
         cn.execute("DELETE FROM hoithoai WHERE id = ? OR id LIKE 'm16-%'", (HT_M17,))
         cn.commit()
