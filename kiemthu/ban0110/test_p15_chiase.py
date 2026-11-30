@@ -160,7 +160,7 @@ class KiemT602(NenP15):
         ht = self.cuoc("Tỷ giá MYR tuần này")
         self.tin(ht, "Hỏi **đậm** <b>x</b> & <script>alert(1)</script>")
         self.tin(ht, "Trả lời<!--IGM360_XUNGHO {\"goi\": \"anh\", \"xung\": \"em\"}-->\n\n- mục 1\n- mục 2\n\n"
-                     "[trang](https://vi.wikipedia.org/wiki/A) [xấu](javascript:alert(1)) ![ảnh](https://ngoai.example/p.png)\n\n"
+                     "[trang](https://vi.example/wiki/A) [xấu](javascript:alert(1)) ![ảnh](https://ngoai.example/p.png)\n\n"
                      "| Sàn | Lãi |\n|---|---|\n| TikTok | 12 |\n\n```\nmã <x>\n```", vai="ai",
                  phu={"buoc": [{"ten": "Bước công cụ kín"}]})
         self.tin(ht, "Tin hệ thống kín", vai="hethong")
@@ -192,7 +192,7 @@ class KiemT602(NenP15):
         for kin in ("kín", "IGM360_XUNGHO", "alert(1)</script>"):
             self.assertNotIn(kin, b)
         for co in ("Hỏi <strong>đậm</strong> &lt;b&gt;x&lt;/b&gt; &amp; &lt;script&gt;", "<li>mục 1</li>", "<li>mục 2</li>",
-                   'href="https://vi.wikipedia.org/wiki/A"', "<td>TikTok</td>", "mã &lt;x&gt;", "Câu cuối trước mốc",
+                   'href="https://vi.example/wiki/A"', "<td>TikTok</td>", "mã &lt;x&gt;", "Câu cuối trước mốc",
                    "Tỷ giá MYR tuần này", "Hội thoại được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: "):
             self.assertIn(co, b)
         # máy tìm kiếm / máy AI → 403; lạ / thu hồi → 404 (chữ TẠM P15-14), CSP sandbox cả trang lỗi
