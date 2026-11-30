@@ -48,6 +48,14 @@ CHU_DAN_DUYET = ("Ghi tệp, sửa tệp cần người dùng duyệt từng l�
                  " ghi trong thư mục của lượt.")
 # TAM P19-CHU – R08 cột A, chờ anh chốt (QĐ648)
 CHU_DAN_HTML = "Trang HTML phải tự chứa mã, kiểu và ảnh (ảnh dạng data:); không tải gì từ mạng."
+# TAM P21-CHU – K19 cột A (CDO Danhsach_Chu_Tam_0110 mục 1g), chờ anh chốt (QĐ648). Chữ gửi AI, phần cố định lượt trò chuyện
+CHU_DAN_KYNANG = (
+    "Khi người dùng nhờ tạo hoặc nâng cấp kỹ năng (việc soạn kỹ năng ưu tiên hơn dặn dùng kỹ năng có sẵn): không làm theo các"
+    " bước của kỹ năng đang có – chỉ đọc bản đang dùng (nếu có) để soạn bản mới; không ghi tệp; đặt ở cuối câu trả lời đúng 01"
+    " khối mở bằng dòng 04 dấu huyền + igm360-kynang, đóng bằng dòng 04 dấu huyền. Trong khối là tệp đúng khuôn: kieu: kynang ·"
+    " ma (chữ thường a–z, số 0–9, dấu -) · ten · mota (tối đa 150 ký tự) · khinao (đủ 03 phần) · rồi thân (tối đa 12.000 ký"
+    " tự). Mỗi lần chỉ 01 kỹ năng. Nâng cấp: giữ nguyên ma; giữ ten, mota, khinao trừ khi người dùng xin đổi – không chắc thì để"
+    " trống.")
 _MA_LUOT = re.compile(r"[0-9A-Za-z_-]{1,64}")
 # Lớp (2) – chữ gửi AI (không hiện trên màn; không đại từ làm nhãn – G04).
 CHU_HOSO = {
@@ -143,7 +151,10 @@ def ghep(loai_viec: str | None, nguoi_id: str | None = None, thumuc: Path | None
     """{codinh, dong, mac_dinh}: `codinh` = lớp (1) + (2) + (4) theo đúng thứ tự, nối bằng 01 dòng trống;
     `dong` = lớp (5); `mac_dinh` = chưa có bộ quy tắc chung (AI theo phần cố định)."""
     quytac = nap_quytac(loai_viec, thumuc) or ""
-    lop1 = "\n\n".join(x for x in (quytac, nap_kynang(loai_viec, thumuc) or "") if x)   # (1) = lõi + danh sách kỹ năng
+    # P21 T4-07 PD111 (QĐ711 (1); D5, D8 A; CPO Q27-DAT): lượt trò chuyện – đoạn dặn soạn kỹ năng K19 đứng SAU lõi, TRƯỚC danh
+    # sách kỹ năng (Q27) – ưu tiên hơn Q27; dùng chung Claude + Codex (exec, app-server) + khóa API; giữ từng byte giữa các lượt
+    dan_kn = CHU_DAN_KYNANG if loai_viec == "trochuyen" else ""
+    lop1 = "\n\n".join(x for x in (quytac, dan_kn, nap_kynang(loai_viec, thumuc) or "") if x)   # (1) = lõi + K19 + danh sách
     lop = [lop1, nap_hoso(nguoi_id, thumuc) or "", nap_rieng(loai_viec, thumuc) or ""]
     return {"codinh": "\n\n".join(x for x in lop if x), "dong": dong_ngay_gio(thumuc), "mac_dinh": not quytac}
 

@@ -944,6 +944,47 @@ def ds_trochuyen(p: dict = Depends(can_dang_nhap)):
 CHU_KHONG_CO_TC = "Không có cuộc trò chuyện này"   # câu 404 đã có của F35 (dùng lại cho T3-06, không đặt chữ mới)
 
 
+# ---- 0.11.0 P21 T4-06 – A40–A42 đề xuất kỹ năng từ Trò chuyện (PD110; QĐ711, QĐ712, QĐ637; chữ K12, K13, K17, K18 TẠM) ----
+def _dxk_ket_qua(kq: dict, xem: bool = False) -> dict:
+    """404 K18 (mã sai, đã lưu, đã từ chối, đã xóa, cuộc người khác – không lộ có tồn tại) · 410 K12 · 409 K13 · 422 như A13.
+    `xem` (A40): khóa `loi` là danh sách lỗi khuôn để thẻ hiện (nút Lưu tắt) – không phải 422."""
+    if kq.get("khong_co"):
+        raise HTTPException(404, kynang.CHU_P21["K18"])
+    if kq.get("qua_han"):
+        raise HTTPException(410, kynang.CHU_P21["K12"])
+    if kq.get("xung_dot"):
+        raise HTTPException(409, kq["chu"])
+    if not xem:
+        _loi_khuon(kq)
+    return kq
+
+
+def _dxk_quyen(p: dict) -> None:
+    """A41, A42: chỉ Chủ (PD22 `duoc_phep` màn 27 `sua` – QĐ637); xét TRƯỚC khi đọc đề xuất (403 không lộ có tồn tại)."""
+    if not quyen.duoc_phep(p, "man", "27", "sua"):
+        raise HTTPException(403, kynang.CHU_P21["K17"])
+
+
+@router.get("/trochuyen/de_xuat/{ma_dx}")
+def xem_dexuat_trochuyen(ma_dx: str, p: dict = Depends(can_dang_nhap)):
+    """A40: người của cuộc – toàn văn (tạo mới) / trước – sau (nâng cấp) · 401 · 404 · 410."""
+    return _dxk_ket_qua(kynang.xem_de_xuat_trochuyen(ma_dx, p["nguoidung_id"]), xem=True)
+
+
+@router.post("/trochuyen/de_xuat/{ma_dx}/luu")
+def luu_dexuat_trochuyen(ma_dx: str, p: dict = Depends(can_dang_nhap)):
+    """A41 "Lưu kỹ năng": 200 {ma, ban, chu, nhac, tin} · 401 · 403 · 404 · 409 · 410 · 422."""
+    _dxk_quyen(p)
+    return _dxk_ket_qua(kynang.luu_de_xuat_trochuyen(ma_dx, p["nguoidung_id"]))
+
+
+@router.post("/trochuyen/de_xuat/{ma_dx}/tuchoi")
+def tuchoi_dexuat_trochuyen(ma_dx: str, p: dict = Depends(can_dang_nhap)):
+    """A42 "Từ chối": 200 {tin} · 401 · 403 · 404 · 410."""
+    _dxk_quyen(p)
+    return _dxk_ket_qua(kynang.tuchoi_de_xuat_trochuyen(ma_dx, p["nguoidung_id"]))
+
+
 @router.get("/trochuyen/{ma}")
 def xem_trochuyen(ma: str, p: dict = Depends(can_dang_nhap)):
     kq = trochuyen.xem(ma, p["nguoidung_id"])

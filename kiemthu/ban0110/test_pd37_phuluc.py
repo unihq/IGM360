@@ -192,7 +192,7 @@ class KiemPD37Ma(NenP8):
         b = loidan.ghep("trochuyen", self.ng, self.dl)["codinh"]
         self.assertEqual(a.encode("utf-8"), b.encode("utf-8"))
         self.assertIn(dong_pl("quy-dinh-ban-2"), a)
-        self.assertTrue(a.startswith(quytac.cat_phan_gui(tep_loi()) + "\n\n" + kynang.danh_sach_loidan(self.dl)))
+        self.assertTrue(a.startswith(quytac.cat_phan_gui(tep_loi()) + "\n\n" + loidan.CHU_DAN_KYNANG + "\n\n" + kynang.danh_sach_loidan(self.dl)))   # QĐ711 PD111: + K19 giữa lõi và danh sách
         self.assertNotIn(THAN_PL.strip(), a)                                                    # thân phụ lục không vào phần cố định
 
     def test_pd37_chon_chen_khi_chac(self):

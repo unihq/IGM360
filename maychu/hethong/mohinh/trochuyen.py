@@ -322,7 +322,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
             bay = _bay_gio()
             cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc)"
                        " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", (hoithoai_id, nguoidung_id, noidung[:80], bay, bay))
-        goi_ls = lichsu.doc_goi(cn, hoithoai_id)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
+        goi_ls = lichsu.doc_goi(cn, hoithoai_id, thumuc=thumuc)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
         hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
                        tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
         cn.execute("COMMIT")
@@ -472,6 +472,19 @@ def _ghi_tin_dxk(cn, hoithoai_id: str, tin_hoi_id: str, tin_ai_id: str, boc: tup
     except Exception:  # noqa: BLE001
         log.warning("Chưa tạo được đề xuất kỹ năng từ trò chuyện", exc_info=True)
         return None
+
+
+def ghi_ket_dxk(d: dict, ket: str, phienban: int | None, thumuc=None) -> dict:
+    """PD104 (D7) – T4-04: kết quả Lưu / Từ chối = 01 tin 'hethong' ghi THÊM {loai 'ket_dexuat_kynang', ma_dx, ket 'luu' |
+    'tuchoi', ma, phienban?}, `noidung` "" – không sửa tin đề xuất tại chỗ (H08 chỉ ghi thêm)."""
+    phu = {"loai": PHU_KET_DXK, "ma_dx": d["ma_dx"], "ket": ket, "ma": d.get("ma")}
+    if phienban is not None:
+        phu["phienban"] = int(phienban)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        return _ghi_tin(cn, d["hoithoai_id"], "hethong", "", trangthai="xong", phu=phu)
+    finally:
+        cn.close()
 
 
 def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung_id: str | None = None,
@@ -880,6 +893,8 @@ def _ghi_xin_duyet(lt, hoi: dict, kq: dict, thumuc, luot_goc: str, nguon_cu: boo
     cd = kq["cho_duyet"]
     phien_cli.ghi(lt.hoithoai_id, kq.get("nguon_id"), cd["ma_phien"], thumuc)
     web = any(e.get("loai") == "buoc" and e.get("ten") in ("WebSearch", "WebFetch") for e in list(lt.su_kien))
+    # P21 N-C4a-5 (CDA phiếu 18 mục 16.4): sự kiện 'buoc' chỉ có ở lượt có người nghe → cộng công cụ `congai.goi` báo về
+    web = web or any(x in CONGCU_WEB for x in (kq.get("congcu") or []))
     dau = moc_duyet.bam(cd["ten"], cd["thamso"])
     phu = {"loai": PHU_XIN, "dau": dau, "ten_congcu": cd["ten"], "tomtat": _tomtat(cd["thamso"]), "luot_goc": luot_goc,
            "canh_bao_tep": canh_bao_tep(_ten_tep_ai(cd["thamso"])), "canh_bao_nguon": bool(nguon_cu or web)}

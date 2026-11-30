@@ -331,7 +331,7 @@ class KiemPD09(NenDl):
         than = "# Bộ quy tắc\nViết mẫu {Gọi} có muốn… thì giữ nguyên chữ {gọi}."
         with mock.patch.object(loidan, "nap_quytac", return_value=than), \
                 mock.patch.object(loidan, "nap_hoso", return_value=""):   # P4 (PD13): lớp (2) hồ sơ có chữ – bài này chỉ xét lớp (1)
-            self.assertEqual(loidan.ghep("trochuyen", self.a18, self.dl)["codinh"], than)
+            self.assertEqual(loidan.ghep("trochuyen", self.a18, self.dl)["codinh"], than + "\n\n" + loidan.CHU_DAN_KYNANG)   # QĐ711 PD111: + K19 sau lõi
 
     @unittest.skipUnless(NODE and Path(NODE).exists(), "chưa có node")
     def test_pd09_giaodien_xh(self):
@@ -382,7 +382,7 @@ class KiemPD10(unittest.TestCase):
             gio = [datetime(2026, 11, 29, 10, 5, tzinfo=timezone(timedelta(hours=7)))]
             with mock.patch.object(loidan.muigio, "bay_chon", side_effect=lambda *a, **k: gio[0]):
                 mac = loidan.ghep("trochuyen", None, dl)
-                self.assertEqual((mac["codinh"], mac["mac_dinh"]), ("", True))   # chưa có bộ quy tắc chung: phần cố định mặc định
+                self.assertEqual((mac["codinh"], mac["mac_dinh"]), (loidan.CHU_DAN_KYNANG, True))   # chưa có bộ quy tắc chung: phần cố định mặc định – QĐ711 PD111: + K19
                 self.assertEqual(mac["dong"], "Ngày giờ hiện tại: 29/11/2026 10:05 (UTC+07:00)")
                 with mock.patch.object(loidan, "nap_quytac", return_value="# Quy tắc\nPhần 1"), \
                         mock.patch.object(loidan, "nap_hoso", return_value="Hồ sơ: gọi «anh»"), \
@@ -390,7 +390,7 @@ class KiemPD10(unittest.TestCase):
                     a = loidan.ghep("trochuyen", "n1", dl)
                     gio[0] = gio[0] + timedelta(minutes=7)
                     b = loidan.ghep("trochuyen", "n1", dl)
-            self.assertEqual(a["codinh"], "# Quy tắc\nPhần 1\n\nHồ sơ: gọi «anh»\n\nLời dặn riêng")   # (1) → (2) → (4)
+            self.assertEqual(a["codinh"], "# Quy tắc\nPhần 1\n\n" + loidan.CHU_DAN_KYNANG + "\n\nHồ sơ: gọi «anh»\n\nLời dặn riêng")   # (1) → (2) → (4); QĐ711 PD111: + K19 trong (1) sau lõi
             self.assertEqual(a["codinh"].encode("utf-8"), b["codinh"].encode("utf-8"))   # giống từng byte giữa 02 lượt
             self.assertNotEqual(a["dong"], b["dong"])                                     # đổi giờ chỉ đổi `dong`
             self.assertNotIn(a["dong"], a["codinh"])
@@ -462,7 +462,7 @@ class KiemPD11(NenGoi):
         tep, noidung, quyen = self.tep[-1]
         self.assertEqual(tep, self.dl / "tam_luot" / "_loidan" / f"{ma}.md")           # cạnh thư mục lượt (CDA-S4)
         self.assertNotIn(self.dl / "tam_luot" / ma, tep.parents)                          # không nằm trong thư mục lượt
-        self.assertEqual(noidung, "# Bộ quy tắc chung\n## Phần 1. Vai")                   # nội dung = codinh
+        self.assertEqual(noidung, "# Bộ quy tắc chung\n## Phần 1. Vai\n\n" + loidan.CHU_DAN_KYNANG)   # nội dung = codinh; QĐ711 PD111: + K19
         if os.name != "nt":
             self.assertEqual(quyen, 0o600)
         self.assertTrue(vao.startswith("Ngày giờ hiện tại: ") and vao.endswith("\n\nCâu hỏi"))   # ngày giờ đi riêng ở đầu tin
@@ -491,7 +491,7 @@ class KiemPD11(NenGoi):
         with mock.patch.object(congai, "_chay", side_effect=self.chay):
             congai.goi("Câu hỏi", loai_viec="trochuyen")
         vao = self.vao[-1]
-        self.assertTrue(vao.startswith("# Bộ quy tắc chung\n## Phần 1. Vai\n\nNgày giờ hiện tại: "), vao)   # mở đầu bằng codinh
+        self.assertTrue(vao.startswith("# Bộ quy tắc chung\n## Phần 1. Vai\n\n" + loidan.CHU_DAN_KYNANG + "\n\nNgày giờ hiện tại: "), vao)   # mở đầu bằng codinh; QĐ711 PD111: + K19
         self.assertTrue(vao.endswith("\n\nCâu hỏi"))
         self.assertNotIn(congai.CO_LOIDAN_CLAUDE, self.lenh[-1])
         cau = []
@@ -502,7 +502,7 @@ class KiemPD11(NenGoi):
                 self.assertEqual(congai.goi("Câu hỏi", loai_viec="trochuyen")["chu"], "ok")
         finally:
             congai._NGHE.reset(tok)
-        self.assertTrue(cau[-1].startswith("# Bộ quy tắc chung\n## Phần 1. Vai\n\nNgày giờ hiện tại: "))
+        self.assertTrue(cau[-1].startswith("# Bộ quy tắc chung\n## Phần 1. Vai\n\n" + loidan.CHU_DAN_KYNANG + "\n\nNgày giờ hiện tại: "))   # QĐ711 PD111: + K19
         self.assertTrue(cau[-1].endswith("\n\nCâu hỏi"))
 
 

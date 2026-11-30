@@ -267,7 +267,8 @@ def ten_hien(kieu: str, ten: str | None, ma: str | None) -> str:
     return ten or ma or ""
 
 
-def _tai_kynang(ma: str, ten: str, t: dict, nguoi_id: str, thumuc) -> dict:
+def _tai_kynang(ma: str, ten: str, t: dict, nguoi_id: str, thumuc, nguon: str = NGUON_TAI_LEN) -> dict:
+    """`nguon` (D1): 'chuyen' tải tệp lên (mặc định) · P21 'vietmoi' / 'caitien' (Lưu từ Trò chuyện – `luu_de_xuat_trochuyen`)."""
     mk = quytac.gop_mota_khinao(t["truong"]["mota"][0], t["truong"]["khinao"][0])
     noidung = t["than"]
     cn = _mo(thumuc)
@@ -278,7 +279,7 @@ def _tai_kynang(ma: str, ten: str, t: dict, nguoi_id: str, thumuc) -> dict:
             dang = _dong(dang) if dang else None
             if dang and (dang["ten"], dang["mota_khinao"], dang["noidung"]) == (ten, mk, noidung):
                 return {"ban": dang["phienban"], "khong_doi": True}
-            ban = _them_ban(cn, ma, dang, {"ten": ten, "mota_khinao": mk, "noidung": noidung, "nguon": NGUON_TAI_LEN},
+            ban = _them_ban(cn, ma, dang, {"ten": ten, "mota_khinao": mk, "noidung": noidung, "nguon": nguon},
                             nguoi_id, thumuc)
     finally:
         cn.close()
@@ -1206,3 +1207,177 @@ def doc_dx_kynang(ma_dx, thumuc: Path | None = None, bay: float | None = None, n
         p.unlink(missing_ok=True)
         return {"qua_han": True}
     return d
+
+
+# ---------------- 0.11.0 P21 T4-04, T4-05 – xem / Lưu / Từ chối đề xuất từ Trò chuyện (PD106–PD108, PD115; A40–A42) ----------------
+# TAM P21-CHU – chờ anh chốt (QĐ648): chữ CDO Danhsach_Chu_Tam_0110 mục 1g cột A (bỏ dấu đậm của bản vẽ – giao diện tự tô)
+CHU_P21 = {
+    "K10": "Đã lưu kỹ năng {tên} – bản {n}. AI dùng từ lượt sau.",   # TAM P21-CHU
+    "K12": "Đề xuất đã hết hạn (quá 03 ngày) và đã xóa · nhờ AI soạn lại nếu vẫn cần.",   # TAM P21-CHU
+    "K13": "Chưa lưu: kỹ năng {tên} đã có bản {n} mới hơn từ lúc AI soạn · nhờ AI soạn lại trên bản đang dùng.",   # TAM P21-CHU
+    "K17": "Chỉ tài khoản Chủ lưu kỹ năng.",   # TAM P21-CHU
+    "K18": "Đề xuất này không còn (đã lưu, đã từ chối hoặc đã xóa) · tải lại cuộc trò chuyện để xem trạng thái mới.",   # TAM P21-CHU
+}
+DUOI_GIU = ".dang_luu"   # chống bấm 02 lần: tệp đề xuất đổi tên (os.replace – nguyên tử) trước khi ghi G13 / xóa
+
+
+def dx_con_han(ma_dx, thumuc: Path | None = None, bay: float | None = None) -> bool:
+    """T4-07 (K22): đề xuất còn chờ – tệp còn, đúng loại, chưa quá `het_han` (hoặc đang có lần Lưu giữ tệp). Chỉ đọc, KHÔNG xóa
+    tệp (đường lịch sử gửi AI không có tác dụng phụ trên đĩa)."""
+    p = _duong_dx_kn(ma_dx, thumuc)
+    if p is None:
+        return False
+    if p.with_name(p.name + DUOI_GIU).exists():
+        return True
+    try:
+        d = json.loads(p.read_text(encoding="utf-8")) if p.is_file() and not p.is_symlink() else None
+    except (OSError, ValueError):
+        return False
+    return isinstance(d, dict) and d.get("nguon_dx") == NGUON_DX_KN and not quytac._qua_han(d, bay)
+
+
+def _dx_da_het(ma_dx: str, nguoidung_id: str, thumuc) -> dict:
+    """Tệp đề xuất không còn: tin đề xuất của mã này nằm trong cuộc của người này mà CHƯA có tin kết quả → đã hết hạn và bị
+    PD21 dọn (410 – PD115 (2)); đã lưu / đã từ chối / không phải cuộc của mình / mã sai → không có (404)."""
+    from maychu.hethong.mohinh import trochuyen
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        ds = cn.execute("SELECT t.phu_json FROM tinnhan t JOIN hoithoai h ON h.id = t.hoithoai_id WHERE h.nguoidung_id = ?"
+                        " AND t.vai = 'hethong' AND t.phu_json LIKE ?", (nguoidung_id, '%"ma_dx": "' + ma_dx + '"%')).fetchall()
+    finally:
+        cn.close()
+    loai = {(trochuyen._doc_phu(r[0]) or {}).get("loai") for r in ds}
+    if trochuyen.PHU_DXK in loai and trochuyen.PHU_KET_DXK not in loai:
+        return {"qua_han": True}
+    return {"khong_co": True}
+
+
+def _doc_dx_cuoc(ma_dx, nguoidung_id: str, thumuc, bay) -> dict:
+    """Đề xuất của 01 cuộc mà người này là chủ cuộc (`trochuyen._cua`): người khác / mã sai → {khong_co} (404, không lộ có tồn
+    tại, không xóa tệp); N-C4a-4: hạn `het_han` xét NGAY sau khi xác định đúng cuộc, TRƯỚC mọi bước khác → {qua_han} (410, xóa
+    tệp); đang có lần Lưu khác giữ tệp → {khong_co}."""
+    from maychu.hethong.mohinh import trochuyen
+    p = _duong_dx_kn(ma_dx, thumuc)
+    if p is None:
+        return {"khong_co": True}
+    if p.with_name(p.name + DUOI_GIU).exists():
+        return {"khong_co": True}
+    d = None
+    if not p.is_symlink() and p.is_file():
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            d = None
+    if not isinstance(d, dict) or d.get("nguon_dx") != NGUON_DX_KN:
+        return _dx_da_het(ma_dx, nguoidung_id, thumuc)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cua = trochuyen._cua(cn, d.get("hoithoai_id") or "", nguoidung_id)
+    finally:
+        cn.close()
+    if not cua:
+        return {"khong_co": True}
+    if quytac._qua_han(d, bay):
+        p.unlink(missing_ok=True)
+        return {"qua_han": True}
+    return d
+
+
+def _giu_dx(ma_dx, thumuc) -> Path | None:
+    p = _duong_dx_kn(ma_dx, thumuc)
+    if p is None:
+        return None
+    giu = p.with_name(p.name + DUOI_GIU)
+    try:
+        os.replace(p, giu)
+    except OSError:
+        return None
+    return giu
+
+
+def _xung_dot(d: dict, dang: dict | None) -> bool:
+    """QĐ712 (so băm gốc): nâng cấp – bản đang dùng phải đúng bản + đúng thân lúc AI soạn; tạo mới – mã chưa có bản đang dùng."""
+    if d.get("kieu_dx") == "nangcap":
+        return not dang or dang["phienban"] != d.get("phienban_goc") or _bam(dang["noidung"]) != d.get("bam_goc")
+    return dang is not None
+
+
+def xem_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, bay: float | None = None) -> dict:
+    """A40 (PD110, T4-05 PD107): {ma_dx, ma, kieu_dx, ten, mota, khinao, than (tạo mới) | so + than_giu (nâng cấp – hàng trước
+    / sau của PD40 `quytac.xem_truoc`, giao diện thoát chữ rồi mới bọc ins / del), loi (kiểm lại, kèm cách sửa), duyet_duoc,
+    da_sua, canh_bao, het_han, phienban_goc, trangthai 'cho'} · {khong_co} · {qua_han}."""
+    d = _doc_dx_cuoc(ma_dx, nguoidung_id, thumuc, bay)
+    if d.get("khong_co") or d.get("qua_han"):
+        return d
+    t = quytac.doc_dau_tep(d["chu"])
+    truong = {k: (t["truong"].get(k) or ("",))[0] for k in ("ma", "ten", "mota", "khinao")}
+    goc = None
+    if d.get("kieu_dx") == "nangcap" and d.get("ma"):
+        tep = tep_dang_dung(d["ma"], thumuc)
+        goc = tep[1].decode("utf-8") if tep else None
+    ma_co, ma_chuan, chan = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc)
+    xt = quytac.xem_truoc({"ma_dx": d["ma_dx"], "het_han": d["het_han"],
+                           "tep": [{"kieu": KIEU_KN, "ma": d.get("ma"), "goc": goc, "moi": d["chu"]}]}, ma_co, ma_chuan, chan,
+                          tach_khoi=True)   # T4-05 PD107: dòng đổi không liền nhau → khối riêng
+    ra = {"ma_dx": d["ma_dx"], **truong, "kieu_dx": d.get("kieu_dx"), "het_han": d["het_han"], "trangthai": "cho",
+          "phienban_goc": d.get("phienban_goc"), "da_sua": d.get("da_sua") or [], "dien_tu_ban_dang": d.get("dien_tu_ban_dang") or [],
+          "canh_bao": d.get("canh_bao") or [], "loi": _bo_none(xt["tep"][0]["loi"]), "duyet_duoc": xt["duyet_duoc"]}
+    if goc is None:
+        ra["than"] = t["than"]
+    else:
+        ra["so"], ra["than_giu"] = xt["tep"][0]["hang"], xt["than_giu"]
+    return ra
+
+
+def luu_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, bay: float | None = None) -> dict:
+    """A41 "Lưu kỹ năng" (PD106; QĐ711 (1), QĐ712, QĐ641 (17), QĐ645 (14); D1, D6; N-C4a-4). Quyền Chủ xét ở đường gọi (PD22).
+    Thứ tự: hạn (410) → kiểm khuôn lại (422 `loi`) → xung đột bản đang dùng (409 `xung_dot` + K13) → giữ tệp (os.replace; lần
+    bấm sau → 404) → G13 (`nguon` 'vietmoi' / 'caitien'; trùng bản đang dùng → 0 bản mới) → F04 → tin kết quả ghi THÊM.
+    Trả {ma, ban, chu (K10 / QĐ641 (17)), nhac (QĐ645 (14)), tin, khong_doi?}."""
+    from maychu.hethong.mohinh import trochuyen
+    aibam.kiem(nguoidung_id)
+    d = _doc_dx_cuoc(ma_dx, nguoidung_id, thumuc, bay)
+    if d.get("khong_co") or d.get("qua_han"):
+        return d
+    ma_co, ma_chuan, chan = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc)
+    loi = quytac.kiem_khuon(d["chu"], ma_co, chan, ma_chuan)
+    if loi:
+        return {"loi": _bo_none(quytac.goi_y_sua(d["chu"], loi, ma_co, ma_chuan, quytac.muc_canh_bao(thumuc), chan)["loi"])}
+    t = quytac.doc_dau_tep(d["chu"])
+    ma, ten = t["truong"]["ma"][0], t["truong"]["ten"][0]
+    dang = ban_dang_dung(ma, thumuc)
+    if _xung_dot(d, dang):
+        return {"xung_dot": True, "chu": CHU_P21["K13"].format(tên=(dang or {}).get("ten") or ten, n=(dang or {}).get("phienban") or 0)}
+    giu = _giu_dx(ma_dx, thumuc)
+    if giu is None:
+        return {"khong_co": True}
+    try:
+        with bonao.KHOA_GIT:   # cùng khóa với "Tải tệp lên" (kiểm mã + ghi trong 01 khóa)
+            kq = _tai_kynang(ma, ten, t, nguoidung_id, thumuc, nguon="caitien" if dang else "vietmoi")
+    finally:
+        giu.unlink(missing_ok=True)
+    if not kq["khong_doi"]:
+        nhatky.ghi("kynang", "luu_tu_trochuyen", f"{ma}@{kq['ban']}", nguoi_id=nguoidung_id, thumuc=thumuc)
+    tin = trochuyen.ghi_ket_dxk(d, "luu", kq["ban"], thumuc)
+    chu = (CHU["khong_doi"].format(ten=ten_hien(KIEU_KN, ten, ma), n=kq["ban"]) if kq["khong_doi"]
+           else CHU_P21["K10"].format(tên=ten_hien(KIEU_KN, ten, ma), n=kq["ban"]))
+    ra = {"ma": ma, "ban": kq["ban"], "chu": chu, "nhac": quytac.CHU_SUA["14"], "tin": tin}
+    if kq["khong_doi"]:
+        ra["khong_doi"] = True
+    return ra
+
+
+def tuchoi_de_xuat_trochuyen(ma_dx, nguoidung_id: str, thumuc: Path | None = None, bay: float | None = None) -> dict:
+    """A42 "Từ chối" (PD108): xóa tệp đề xuất, tin kết quả 'tuchoi', F04 `tuchoi_tu_trochuyen` '<ma>'; 0 đổi G13. Trả {tin} ·
+    {khong_co} · {qua_han}."""
+    from maychu.hethong.mohinh import trochuyen
+    aibam.kiem(nguoidung_id)
+    d = _doc_dx_cuoc(ma_dx, nguoidung_id, thumuc, bay)
+    if d.get("khong_co") or d.get("qua_han"):
+        return d
+    giu = _giu_dx(ma_dx, thumuc)
+    if giu is None:
+        return {"khong_co": True}
+    giu.unlink(missing_ok=True)
+    nhatky.ghi("kynang", "tuchoi_tu_trochuyen", str(d.get("ma") or "-"), nguoi_id=nguoidung_id, thumuc=thumuc)
+    return {"tin": trochuyen.ghi_ket_dxk(d, "tuchoi", None, thumuc)}

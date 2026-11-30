@@ -19,7 +19,7 @@ class KiemPD32(NenP8):
         self.assertFalse([x for x in dong if NGUNG[0] in x])                             # kỹ năng ngừng không vào
         self.assertTrue(all(len(x.split("): ", 1)[1]) <= 150 for x in dong))
         self.assertTrue(a["mac_dinh"])                                                   # chưa có lõi: phần cố định mặc định
-        self.assertEqual(a["codinh"], kynang.danh_sach_loidan(self.dl))
+        self.assertEqual(a["codinh"], loidan.CHU_DAN_KYNANG + "\n\n" + kynang.danh_sach_loidan(self.dl))   # QĐ711 PD111: + K19 trước Q27
 
     def test_pd32_loi_truoc_danh_sach(self):
         """Lớp (1): lõi (phần cắt PD25) rồi danh sách; tải lõi xong → `mac_dinh` False, codinh vẫn cố định giữa 02 lượt."""
@@ -34,7 +34,7 @@ class KiemPD32(NenP8):
 
     def test_pd32_khong_co_kynang(self):
         self.assertEqual(kynang.danh_sach_loidan(self.dl), "")
-        self.assertEqual(loidan.ghep("trochuyen", None, self.dl)["codinh"], "")
+        self.assertEqual(loidan.ghep("trochuyen", None, self.dl)["codinh"], loidan.CHU_DAN_KYNANG)   # QĐ711 PD111: K19 (tạo kỹ năng đầu tiên)
 
 
 class KiemChuQ27Q31(unittest.TestCase):

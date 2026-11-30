@@ -189,31 +189,85 @@ def khoi(ds: list) -> str:
 
 
 # ---------------- Gói dữ liệu ----------------
-def doc_goi(cn, hoithoai_id: str, bo_tin_id: str | None = None) -> dict:
+def doc_goi(cn, hoithoai_id: str, bo_tin_id: str | None = None, thumuc=None) -> dict:
     """H07 + H08 của 01 cuộc → gói thuần. `luot` = số lượt (mỗi tin người dùng mở 01 lượt); `nen` = H07
-    `tuychon_ghim_json` khóa `nen` khác false (PTD-23 mục 3 (5); công tắc từng cuộc ở T3-06). `bo_tin_id`: tin hỏi đang chạy."""
+    `tuychon_ghim_json` khóa `nen` khác false (PTD-23 mục 3 (5); công tắc từng cuộc ở T3-06). `bo_tin_id`: tin hỏi đang chạy.
+    P21 T4-07: tin 'ai' có thể mang thêm dòng K22 ở cuối (`_gan_k22`; `thumuc` để xét đề xuất hết hạn)."""
     r = cn.execute("SELECT tomtat, tomtat_den_tin_id, tuychon_ghim_json FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
     tomtat, den, tc = r if r else (None, None, None)
     try:
         tc = json.loads(tc) if tc else {}
     except ValueError:
         tc = {}
-    tin, so = [], 0
-    for i, v, n in cn.execute("SELECT id, vai, noidung FROM tinnhan WHERE hoithoai_id = ? AND vai IN ('nguoi', 'ai')"
-                              " ORDER BY luc, rowid", (hoithoai_id,)):
+    tin, so, dx, ai = [], 0, [], -1
+    for i, v, n, phu in cn.execute(
+            "SELECT id, vai, noidung, phu_json FROM tinnhan WHERE hoithoai_id = ? AND (vai IN ('nguoi', 'ai')"
+            " OR (vai = 'hethong' AND (phu_json LIKE ? OR phu_json LIKE ?))) ORDER BY luc, rowid",
+            (hoithoai_id, '%"loai": "' + PHU_DXK + '"%', '%"loai": "' + PHU_KET_DXK + '"%')):
         if i == bo_tin_id:
+            continue
+        if v == "hethong":   # P21 T4-07: tin đề xuất / kết quả KHÔNG vào gói – chỉ ghi vị trí để gắn dòng K22
+            try:
+                p = json.loads(phu) if phu else None
+            except ValueError:
+                p = None
+            if isinstance(p, dict):
+                dx.append((p, ai))
             continue
         if v == "nguoi" or so == 0:
             so += 1
         tin.append({"id": i, "vai": v, "noidung": n or "", "luot": so})
+        if v == "ai":
+            ai = len(tin) - 1
+    if dx:
+        _gan_k22(tin, dx, thumuc)
     return {"tin": tin, "tomtat": tomtat, "den_tin_id": den,
             "nen": not (isinstance(tc, dict) and tc.get("nen") is False)}
+
+
+# ---- 0.11.0 P21 T4-07 PD109 (D11; CPO D12-CHOT; CDA phiếu 18 mục 16.2 (3)) ----
+PHU_DXK, PHU_KET_DXK = "de_xuat_kynang", "ket_dexuat_kynang"   # = trochuyen.PHU_DXK, PHU_KET_DXK (lichsu không nhập trochuyen)
+# TAM P21-CHU – K22 cột A (CDO Danhsach_Chu_Tam_0110 mục 1g), chờ anh chốt (QĐ648). Chữ gửi AI, phần LỊCH SỬ (không ở phần cố định)
+CHU_K22 = {"luu": "Kỹ năng {ma}: người dùng đã lưu bản {n}",
+           "tuchoi": "Kỹ năng {ma}: người dùng đã từ chối đề xuất",
+           "het_han": "Kỹ năng {ma}: đề xuất đã hết hạn, chưa lưu"}
+
+
+def _gan_k22(tin: list, dx: list, thumuc) -> None:
+    """01 dòng K22 / đề xuất, 0 chuỗi thân, gắn vào CUỐI chữ tin 'ai' TRONG GÓI (H08 không sửa): đã lưu / đã từ chối → tin 'ai'
+    gần nhất trước tin kết quả (lượt có kết quả – AI thấy cả khi lượt đề xuất đã nằm trong bản tóm); hết hạn (không có tin kết
+    quả, tệp không còn hạn) → tin 'ai' của lượt đề xuất gốc; đang chờ, khối hỏng, khối không phải kỹ năng → không có dòng.
+    Dòng đi theo tin nên tính trong N, qua bản tóm như tin thường, có trong `_lichsu/hoithoai.md`."""
+    ket = {p.get("ma_dx"): (p, vt) for p, vt in dx if p.get("loai") == PHU_KET_DXK and p.get("ma_dx")}
+    gan: dict[int, list] = {}
+    for p, vt in dx:
+        if p.get("loai") != PHU_DXK or not p.get("ma_dx") or not p.get("ma"):
+            continue
+        k = ket.get(p["ma_dx"])
+        if k is not None:
+            kp, kvt = k
+            dong = (CHU_K22["luu"].format(ma=p["ma"], n=kp.get("phienban")) if kp.get("ket") == "luu"
+                    else CHU_K22["tuchoi"].format(ma=p["ma"]))
+            vt = kvt
+        else:
+            try:
+                from maychu.hethong.mohinh import kynang
+                con = kynang.dx_con_han(p["ma_dx"], thumuc)
+            except Exception:  # noqa: BLE001 - đọc tệp lỗi: không gắn dòng (không đoán là hết hạn)
+                con = True
+            if con:
+                continue
+            dong = CHU_K22["het_han"].format(ma=p["ma"])
+        if 0 <= vt < len(tin) and tin[vt]["vai"] == "ai":
+            gan.setdefault(vt, []).append(dong)
+    for vt, ds in gan.items():
+        tin[vt] = {**tin[vt], "noidung": tin[vt]["noidung"] + "\n\n" + "\n".join(ds)}
 
 
 def _doc(hoithoai_id: str, thumuc=None, bo_tin_id: str | None = None) -> dict:
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        return doc_goi(cn, hoithoai_id, bo_tin_id)
+        return doc_goi(cn, hoithoai_id, bo_tin_id, thumuc)
     finally:
         cn.close()
 

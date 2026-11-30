@@ -98,7 +98,7 @@ class KiemPD13(NenDl):
         a = loidan.ghep("trochuyen", self.a18, self.dl)
         b = loidan.ghep("trochuyen", self.a18, self.dl)
         self.assertEqual(a["codinh"].encode("utf-8"), b["codinh"].encode("utf-8"))   # giữ từng byte giữa 02 lượt (QĐ617)
-        self.assertTrue(a["codinh"].startswith("Người dùng muốn được gọi là «anh», phần mềm xưng «em»;"))
+        self.assertTrue(a["codinh"].startswith(loidan.CHU_DAN_KYNANG + "\n\n" + "Người dùng muốn được gọi là «anh», phần mềm xưng «em»;"))   # QĐ711 PD111: + K19 trước hồ sơ
         self.assertNotIn(a["dong"], a["codinh"])
         # khuôn khối ẩn dặn AI khớp đúng bộ tách khối của máy chủ (PD08, F04)
         khoi = loidan.CHU_HOSO["khoi"]

@@ -1288,29 +1288,41 @@ def _noi(ds: list, loai: str, chu: str) -> None:
         ds.append([loai, chu])
 
 
-def so_truoc_sau(a: str | None, b: str | None, theo_dong: bool = False) -> dict:
+def so_truoc_sau(a: str | None, b: str | None, theo_dong: bool = False, tach_khoi: bool = False) -> dict:
     """QĐ646: {truoc: [[loai, chu]], sau: [[loai, chu]]} – loai '=' giữ, '-' bỏ (chỉ ở Trước), '+' thêm (chỉ ở Sau). So theo từ
-    (trường đầu tệp) hoặc theo dòng (thân – chỉ các dòng đổi). Giao diện tự thoát chữ rồi bọc `<del>` / `<ins>` (không gửi HTML)."""
+    (trường đầu tệp) hoặc theo dòng (thân – chỉ các dòng đổi). Giao diện tự thoát chữ rồi bọc `<del>` / `<ins>` (không gửi HTML).
+    `tach_khoi` (0.11.0 P21 T4-05 PD107 – chỉ đường Trò chuyện bật; màn 27 giữ cách cũ): theo dòng, các dòng đổi KHÔNG liền nhau
+    thành khối riêng, ngăn bằng 01 đoạn '=' "\\n" (dòng giữ nguyên ở giữa không gửi)."""
     if theo_dong:
         ta, tb = (a or "").split("\n"), (b or "").split("\n")
     else:
         ta, tb = re.findall(r"\s+|\S+", a or ""), re.findall(r"\s+|\S+", b or "")
     tr, sa = [], []
     noi = "\n" if theo_dong else ""
+    tach = theo_dong and tach_khoi
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ta, tb, autojunk=False).get_opcodes():
         if op == "equal":
             if not theo_dong:
                 _noi(tr, "=", "".join(ta[i1:i2]))
                 _noi(sa, "=", "".join(tb[j1:j2]))
+            elif tach:
+                for ds in (tr, sa):
+                    if ds and ds[-1][0] != "=":
+                        ds.append(["=", "\n"])
             continue
         if i2 > i1:
-            _noi(tr, "-", (noi if theo_dong and tr else "") + noi.join(ta[i1:i2]))
+            _noi(tr, "-", (noi if theo_dong and tr and tr[-1][0] != "=" else "") + noi.join(ta[i1:i2]))
         if j2 > j1:
-            _noi(sa, "+", (noi if theo_dong and sa else "") + noi.join(tb[j1:j2]))
+            _noi(sa, "+", (noi if theo_dong and sa and sa[-1][0] != "=" else "") + noi.join(tb[j1:j2]))
+    if tach:
+        for ds in (tr, sa):
+            if ds and ds[-1][0] == "=":
+                ds.pop()
     return {"truoc": tr if a is not None else [], "sau": sa}
 
 
-def xem_truoc(d: dict, ma_da_dung: dict | None = None, ma_chuan: dict | None = None, muc_chan: int | None = None) -> dict:
+def xem_truoc(d: dict, ma_da_dung: dict | None = None, ma_chuan: dict | None = None, muc_chan: int | None = None,
+              tach_khoi: bool = False) -> dict:
     """Dữ liệu màn "Xem trước bản sửa" (bản vẽ Kynang_20_SuaGiup_4): {ma_dx, het_han, than_giu, duyet_duoc, da_sua, tep: [{so,
     kieu, ma, ten, moi_tao, hang: [{truong, truoc, sau}], loi}]}. Chỉ hàng đổi; `than_giu` = mọi tệp giữ nguyên thân (câu (12));
     `loi` = lỗi khuôn còn lại của bản đề xuất (kèm cách sửa) → `duyet_duoc` False."""
@@ -1333,7 +1345,7 @@ def xem_truoc(d: dict, ma_da_dung: dict | None = None, ma_chuan: dict | None = N
         than_b = doc_dau_tep(moi)["than"]
         if than_a != than_b:
             giu = False
-            hang.append({"truong": THAN, **so_truoc_sau(than_a, than_b, theo_dong=True)})
+            hang.append({"truong": THAN, **so_truoc_sau(than_a, than_b, theo_dong=True, tach_khoi=tach_khoi)})
         tep.append({"so": i, "kieu": x["kieu"], "ma": x.get("ma") or "", "ten": (tm.get("ten") or ("",))[0], "moi_tao": goc is None,
                     "hang": hang, "loi": loi})
     return {"ma_dx": d["ma_dx"], "het_han": d["het_han"], "than_giu": giu and bool(ds), "duyet_duoc": duoc and bool(ds),
