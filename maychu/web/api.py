@@ -941,7 +941,7 @@ def ds_trochuyen(gioihan: int = trochuyen.TRANG_MAC_DINH, trangthai: str = "dung
     """0.11.0 P14 T5-01 (PD45, PD46; QA BDK-C5 (c), (d)): 01 trang {hoithoai, con_nua, so_luutru, so_daxoa}; `gioihan` ≥ 21, không
     trần trên (giao diện gửi `số đang hiện + 1` – Bổ sung QĐ685; QA KT-0110-C5B-01, CDA phiếu 23 mục 20 K1); `trangthai` dung |
     luutru | daxoa; `nhom` = mã thư mục. P13 T3-06: `nen_bat` = cờ toàn hệ thống (giao diện biết trước khi mở cuộc – nút ⋯)."""
-    gioihan = max(trochuyen.TRANG_TOI_THIEU, gioihan)
+    gioihan = max(trochuyen.TRANG_TOI_THIEU, min(gioihan, 2 ** 62))   # CDA mục 20.1 NÊN (1): số khổng lồ → không vượt INTEGER SQLite (không phải trần dữ liệu)
     try:
         kq = trochuyen.trang_danh_sach(p["nguoidung_id"], gioihan, trangthai, nhom)
     except ValueError as e:

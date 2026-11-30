@@ -132,7 +132,8 @@ class KiemT501(NenP14):
         # `gioihan - 1` cuộc + `con_nua`; CPO SOAT-C5a-CHOT (N-C5a-2): mặc định / tối thiểu 21 → lần đầu HIỆN 20.
         # QA KT-0110-C5B-01 (CDA phiếu 23 mục 20 K1, CPO KT-C5B-01-TL cách A): KHÔNG trần trên – > 499 cuộc vẫn tải hết, con_nua đúng
         for q, mong in (("", (20, True)), ("?gioihan=5", (20, True)), ("?gioihan=41", (40, True)), ("?gioihan=501", (500, True)),
-                        ("?gioihan=521", (520, False)), ("?gioihan=9999", (520, False))):
+                        ("?gioihan=521", (520, False)), ("?gioihan=9999", (520, False)),
+                        ("?gioihan=" + str(2 ** 70), (520, False))):   # CDA mục 20.1 NÊN (1): số khổng lồ → không lỗi 500 (kẹp ≤ 2^62)
             r = c.get("/api/trochuyen" + q)
             self.assertEqual(r.status_code, 200, q)
             d = r.json()
