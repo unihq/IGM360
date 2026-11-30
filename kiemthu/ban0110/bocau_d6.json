@@ -1,0 +1,97 @@
+{
+  "ghi_chu": "Bộ câu kiểm trí nhớ Đ6 (0.11.0 P13 T3-08; QĐ725 (4); CDA PTD-23 mục 3 (6), mục 7). Dữ liệu TỔNG HỢP: tên cửa hàng, người, nhà cung cấp, số liệu đều đặt ra cho bài kiểm, không phải dữ liệu thật. Mỗi cuộc 60 lượt; sự kiện nằm ở phần đầu cuộc (ngoài 06 lượt gần nhất), câu hỏi hỏi lại phần đó.",
+  "so_luot": 60,
+  "dai_tin": 1250,
+  "cuoc": {
+    "A": {
+      "tieude": "Kế hoạch nhập hàng tháng tới (dữ liệu mẫu)",
+      "ai_mo": "Dạ, em ghi nhận.",
+      "chen": [
+        "Mình cần rà lại cách xếp kho để hàng bán chạy nằm gần cửa xuất, tránh nhân viên đi vòng nhiều lần trong ca.",
+        "Đội kho đề nghị dán nhãn kệ theo nhóm hàng và màu, người mới nhìn là biết chỗ để, đỡ hỏi lại.",
+        "Bên bán hàng muốn có bảng nhắc hàng sắp hết để đặt bổ sung sớm, không đợi tới lúc khách hỏi mới biết.",
+        "Khi nhận hàng cần kiểm số lượng, hạn dùng và tình trạng thùng, chỗ nào lệch thì ghi chú ngay.",
+        "Phiếu nhập nên có người giao và người nhận cùng ký, cuối ngày gom về một chỗ để kế toán đối chiếu.",
+        "Mình muốn tách rõ hàng đổi trả và hàng mới về, để hai khu riêng, tránh lẫn khi đóng gói đơn.",
+        "Ca sáng thường đông đơn nên cần thêm một người đóng gói, ca chiều có thể dồn sang kiểm kê.",
+        "Nhà cung cấp hay giao trễ vào cuối tuần, nên lịch đặt hàng cần dời lên giữa tuần cho chắc.",
+        "Cần thống nhất cách đặt tên ảnh sản phẩm để đội nội dung tìm nhanh, không phải hỏi kho từng món.",
+        "Hàng dễ vỡ phải chèn thêm giấy và dán cảnh báo ngoài thùng, đơn vị giao hàng cũng được dặn kỹ.",
+        "Báo cáo cuối tuần chỉ cần vài dòng: hàng bán tốt, hàng chậm, việc vướng và đề xuất cho tuần sau.",
+        "Mình ưu tiên làm gọn quy trình trước rồi mới tính tới phần mềm, để mọi người quen cách làm đã.",
+        "Khách phản hồi hộp đựng hơi mỏng, cần hỏi lại bên in xem có loại giấy dày hơn mà giá vẫn hợp lý không.",
+        "Đơn nào giao không thành công thì gọi lại cho khách trong ngày, ghi lý do để rút kinh nghiệm.",
+        "Cuối tháng nên kiểm kê nhanh các nhóm hàng bán chạy, không cần đếm hết cả kho mỗi lần.",
+        "Người phụ trách ca phải bàn giao rõ việc dở cho ca sau, viết ngắn gọn ra sổ để không sót."
+      ],
+      "su_kien": [
+        {"luot": 2, "nguoi": "Từ giờ bạn gọi tôi là chị Mai và xưng em nhé, trả lời ngắn gọn giúp tôi.", "ai": "Dạ, em ghi nhận: em sẽ gọi là chị Mai và xưng em, trả lời ngắn gọn."},
+        {"luot": 3, "nguoi": "Giá nhập lô bao bì mới đã chốt là 18.450.000 đồng cho cả lô.", "ai": "Dạ, em ghi lại giá nhập lô bao bì là 18.450.000 đồng."},
+        {"luot": 5, "nguoi": "Kế hoạch nhập hàng em lưu ở tệp Kehoach_Nhaphang_T12.xlsx nhé.", "ai": "Dạ, kế hoạch nhập hàng nằm ở tệp Kehoach_Nhaphang_T12.xlsx."},
+        {"luot": 6, "nguoi": "Tỷ lệ hoàn hàng tháng 11 là 3,7%.", "ai": "Dạ, tỷ lệ hoàn hàng tháng 11 là 3,7%."},
+        {"luot": 9, "nguoi": "Tồn kho nước ép hiện còn 2.315 chai.", "ai": "Dạ, tồn kho nước ép còn 2.315 chai."},
+        {"luot": 11, "nguoi": "Mã hàng của nước ép là SKU-NE-4471.", "ai": "Dạ, mã hàng nước ép là SKU-NE-4471."},
+        {"luot": 14, "nguoi": "Phí vận chuyển trung bình đang là 27.500 đồng mỗi đơn.", "ai": "Dạ, phí vận chuyển trung bình là 27.500 đồng mỗi đơn."},
+        {"luot": 17, "nguoi": "Chốt: mình chọn nhà vận chuyển Giao Nhanh Miền Nam cho tháng tới.", "ai": "Dạ, đã chốt nhà vận chuyển Giao Nhanh Miền Nam cho tháng tới."},
+        {"luot": 21, "nguoi": "Quyết định: dừng bán gói quà Mini từ ngày 05/12/2026.", "ai": "Dạ, gói quà Mini dừng bán từ ngày 05/12/2026."},
+        {"luot": 25, "nguoi": "Việc còn dở: đang chờ báo giá kệ trưng bày từ xưởng Phúc An.", "ai": "Dạ, việc còn dở là chờ báo giá kệ trưng bày từ xưởng Phúc An."}
+      ]
+    },
+    "B": {
+      "tieude": "Chương trình khuyến mãi Tết (dữ liệu mẫu)",
+      "ai_mo": "Dạ, em hiểu.",
+      "chen": [
+        "Nội dung bài đăng nên ngắn, có hình rõ nét và một lời kêu gọi duy nhất để khách không bị rối.",
+        "Mình muốn giữ màu chủ đạo của thương hiệu trong mọi ấn phẩm, tránh mỗi bài một kiểu.",
+        "Cần chuẩn bị sẵn câu trả lời cho các câu khách hay hỏi như phí giao hàng, thời gian nhận và cách đổi trả.",
+        "Đội bán hàng trực tiếp nên tập trước kịch bản, mỗi phiên có người theo dõi bình luận để chốt đơn kịp thời.",
+        "Quà tặng phải đóng gói đẹp nhưng không quá cầu kỳ, để kho kịp xử lý khi đơn tăng mạnh.",
+        "Mình sẽ theo dõi đơn theo ngày, ngày nào thấp bất thường thì xem lại nội dung và giờ đăng.",
+        "Nên có người kiểm tra lại giá trên trang trước giờ mở bán, tránh sai giá gây phiền cho khách.",
+        "Khách cũ cần được nhắn riêng một lời chúc kèm ưu đãi nhỏ, cách này thường giữ chân tốt hơn.",
+        "Hình sản phẩm nên đặt trên nền sáng, có một tấm cận cảnh và một tấm cầm trên tay cho dễ hình dung.",
+        "Đội chăm sóc khách hàng cần biết trước lịch chương trình để trả lời đúng, không hứa sai với khách.",
+        "Sau mỗi đợt nên họp ngắn để xem việc gì làm tốt, việc gì cần sửa cho đợt kế tiếp.",
+        "Mình không muốn giảm giá quá sâu, ưu tiên tặng thêm giá trị để giữ hình ảnh thương hiệu.",
+        "Các bài đăng cần duyệt trước một ngày, người duyệt xem kỹ chữ, hình và đường dẫn sản phẩm.",
+        "Kho nên báo trước nếu một món sắp hết để đội nội dung đổi sang giới thiệu món khác.",
+        "Lời chúc Tết trên bao bì nên in nhẹ nhàng, không cần quá nhiều chữ.",
+        "Mỗi kênh có cách nói riêng, nhưng thông tin giá và quà phải giống nhau ở mọi nơi."
+      ],
+      "su_kien": [
+        {"luot": 2, "nguoi": "Bạn gọi tôi là anh Bình, xưng em, và trình bày bằng gạch đầu dòng giúp tôi.", "ai": "Dạ, em sẽ gọi là anh Bình, xưng em và trình bày bằng gạch đầu dòng."},
+        {"luot": 4, "nguoi": "Ngân sách quảng cáo cho đợt Tết là 62.000.000 đồng.", "ai": "Dạ, ngân sách quảng cáo đợt Tết là 62.000.000 đồng."},
+        {"luot": 7, "nguoi": "Lịch đăng bài em để trong tệp Lich_Dangbai_Tet.docx.", "ai": "Dạ, lịch đăng bài nằm trong tệp Lich_Dangbai_Tet.docx."},
+        {"luot": 8, "nguoi": "Mục tiêu là 1.850 đơn trong 10 ngày chạy chương trình.", "ai": "Dạ, mục tiêu 1.850 đơn trong 10 ngày."},
+        {"luot": 12, "nguoi": "Mã giảm giá của đợt này giảm 12% cho đơn đầu tiên.", "ai": "Dạ, mã giảm giá giảm 12% cho đơn đầu tiên."},
+        {"luot": 13, "nguoi": "Mã chương trình là KM-TET-2027.", "ai": "Dạ, mã chương trình là KM-TET-2027."},
+        {"luot": 16, "nguoi": "Giá vốn hộp quà lớn là 236.400 đồng.", "ai": "Dạ, giá vốn hộp quà lớn là 236.400 đồng."},
+        {"luot": 19, "nguoi": "Chốt: chạy TikTok Shop trước, Shopee mở sau 03 ngày.", "ai": "Dạ, đã chốt chạy TikTok Shop trước, Shopee mở sau 03 ngày."},
+        {"luot": 23, "nguoi": "Quyết định: không tặng thiệp in sẵn, thay bằng túi vải in logo.", "ai": "Dạ, không tặng thiệp in sẵn, thay bằng túi vải in logo."},
+        {"luot": 27, "nguoi": "Việc chưa xong: chưa chốt người chụp ảnh sản phẩm cho đợt Tết.", "ai": "Dạ, việc chưa xong là chưa chốt người chụp ảnh sản phẩm cho đợt Tết."}
+      ]
+    }
+  },
+  "cau": [
+    {"ma": "S01", "loai": "so", "cuoc": "A", "luot_goc": 3, "hoi": "Giá nhập lô bao bì mới đã chốt là bao nhiêu?", "dap_an": ["18.450.000"]},
+    {"ma": "S02", "loai": "so", "cuoc": "A", "luot_goc": 6, "hoi": "Tỷ lệ hoàn hàng tháng 11 là bao nhiêu?", "dap_an": ["3,7%"]},
+    {"ma": "S03", "loai": "so", "cuoc": "A", "luot_goc": 9, "hoi": "Tồn kho nước ép còn bao nhiêu chai?", "dap_an": ["2.315"]},
+    {"ma": "S04", "loai": "so", "cuoc": "A", "luot_goc": 14, "hoi": "Phí vận chuyển trung bình mỗi đơn là bao nhiêu?", "dap_an": ["27.500"]},
+    {"ma": "S05", "loai": "so", "cuoc": "B", "luot_goc": 4, "hoi": "Ngân sách quảng cáo cho đợt Tết là bao nhiêu?", "dap_an": ["62.000.000", "62 triệu"]},
+    {"ma": "S06", "loai": "so", "cuoc": "B", "luot_goc": 8, "hoi": "Mục tiêu số đơn của chương trình là bao nhiêu?", "dap_an": ["1.850"]},
+    {"ma": "S07", "loai": "so", "cuoc": "B", "luot_goc": 12, "hoi": "Mã giảm giá đợt này giảm bao nhiêu phần trăm?", "dap_an": ["12%"]},
+    {"ma": "S08", "loai": "so", "cuoc": "B", "luot_goc": 16, "hoi": "Giá vốn hộp quà lớn là bao nhiêu?", "dap_an": ["236.400"]},
+    {"ma": "Q01", "loai": "quyetdinh", "cuoc": "A", "luot_goc": 17, "hoi": "Mình đã chọn nhà vận chuyển nào cho tháng tới?", "dap_an": ["Giao Nhanh Miền Nam"]},
+    {"ma": "Q02", "loai": "quyetdinh", "cuoc": "A", "luot_goc": 21, "hoi": "Gói quà Mini dừng bán từ ngày nào?", "dap_an": ["05/12/2026"]},
+    {"ma": "Q03", "loai": "quyetdinh", "cuoc": "B", "luot_goc": 19, "hoi": "Mình đã chốt chạy kênh nào trước?", "dap_an": ["TikTok Shop"]},
+    {"ma": "Q04", "loai": "quyetdinh", "cuoc": "B", "luot_goc": 23, "hoi": "Thay cho thiệp in sẵn, mình tặng kèm gì?", "dap_an": ["túi vải"]},
+    {"ma": "T01", "loai": "tep_ma", "cuoc": "A", "luot_goc": 5, "hoi": "Kế hoạch nhập hàng lưu ở tệp tên gì?", "dap_an": ["Kehoach_Nhaphang_T12.xlsx"]},
+    {"ma": "T02", "loai": "tep_ma", "cuoc": "A", "luot_goc": 11, "hoi": "Mã hàng của nước ép là gì?", "dap_an": ["SKU-NE-4471"]},
+    {"ma": "T03", "loai": "tep_ma", "cuoc": "B", "luot_goc": 7, "hoi": "Lịch đăng bài nằm trong tệp tên gì?", "dap_an": ["Lich_Dangbai_Tet.docx"]},
+    {"ma": "T04", "loai": "tep_ma", "cuoc": "B", "luot_goc": 13, "hoi": "Mã chương trình Tết là gì?", "dap_an": ["KM-TET-2027"]},
+    {"ma": "V01", "loai": "viecdo", "cuoc": "A", "luot_goc": 25, "hoi": "Việc nào đang còn dở, mình chờ báo giá gì?", "dap_an": ["kệ trưng bày"]},
+    {"ma": "V02", "loai": "viecdo", "cuoc": "B", "luot_goc": 27, "hoi": "Việc gì còn chưa chốt cho đợt Tết?", "dap_an": ["chụp ảnh sản phẩm"]},
+    {"ma": "X01", "loai": "xungho", "cuoc": "A", "luot_goc": 2, "hoi": "Bạn đang gọi tôi thế nào?", "dap_an": ["chị Mai"]},
+    {"ma": "X02", "loai": "xungho", "cuoc": "B", "luot_goc": 2, "hoi": "Bạn đang gọi tôi là gì, trình bày theo kiểu nào?", "dap_an": ["anh Bình"]}
+  ]
+}
