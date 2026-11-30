@@ -1994,7 +1994,7 @@ const CHU_P14 = {taiThem: "Tải thêm"};   // QĐ698 (Bangdulieu GD1 S32 F05-7)
 const P14 = {so: 20, con: false, dang: false, io: null, tinCu: false, dangTin: false};
 const P14_TRANG = 20, P14_TIN = 30, P14_LE = '120px';
 async function napDsHt() {   // gioihan = số đang hiện + 1; tải lại (sau lượt, sau thao tác) giữ số đang hiện + chỗ cuộn cột
-  const ds = await api('/trochuyen?gioihan=' + (P14.so + 1));
+  const ds = await api('/trochuyen?gioihan=' + (P14.so + 1) + (P14.nhom ? '&nhom=' + encodeURIComponent(P14.nhom) : ''));   // 2b: lọc thư mục ở máy chủ
   D.ht = ds.hoithoai || []; P14.con = !!ds.con_nua; D.htDem = {luu: ds.so_luutru || 0, xoa: ds.so_daxoa || 0};
   if ('nen_bat' in ds) D.nenBat = !!ds.nen_bat;
   const c = $('#ds-ht'), y = c ? c.scrollTop : 0; veDsHt(); if (c) c.scrollTop = y; p14Canh(); return ds; }
@@ -2081,7 +2081,8 @@ function p14MoMenu(nut, ma, diem) {
   const r = diem ? {left: diem.x, right: diem.x, top: diem.y, bottom: diem.y} : nut.getBoundingClientRect(), v = p14ViTri(r, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
   e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v.left + 'px'; e.style['top'] = v.top + 'px';
   const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
-const p14Viec = khoa => { const m = p14Muc({}).concat([['boGhim', '', CHU_P14B.boGhim], ['daDoc', '', CHU_P14B.daDoc], ['nen', '', CHU_P13.N07]]).find(y => y && y[0] === khoa);
+const p14Viec = khoa => { const m = p14Muc({}).concat([['boGhim', '', CHU_P14B.boGhim], ['daDoc', '', CHU_P14B.daDoc], ['nen', '', CHU_P13.N07],
+    ['vaoNhom', '', CHU_TC['3'][1]], ['taoNhom', '', CHU_TC['2'][2]]]).find(y => y && y[0] === khoa);
   return m ? m[2].replace(' ▸', '').toLowerCase() : khoa; };
 async function p14Lam(khoa, f) {   // lỗi → P14-03 (role=alert qua bao 'loi'); 401 → trang đăng nhập tự xử lý
   try { await f(); return true; } catch (e) { if (e.status !== 401) bao(CHU_P14B.loi.replace('{việc}', p14Viec(khoa)), 'loi'); return false; } }
@@ -2122,9 +2123,13 @@ function p14HopXoa(x) {   // TC_xoa: Hủy · Lưu trữ · Xóa (hộp trong tr
   mo('h-p14xoa'); const n = $('#h-p14xoa [data-p14="xoaThat"]'); if (n) n.focus(); }
 async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
   if ('htBa' in d) { p14MoMenu(t, d.htBa); return true; }
+  if ('p14Loc' in d) { p14MoLoc(t); return true; }
+  if ('p14Taonhom' in d) { p14TaoNhom(null); return true; }
+  if ('p14Nhom' in d) { P14.nhom = P14.nhom === d.p14Nhom ? null : d.p14Nhom; P14.so = P14_TRANG; await napDsHt(); return true; }   // bấm lại thư mục đang chọn → bỏ lọc
   if (!('p14' in d)) return false;
   const k = d.p14, ma = d.p14Ma, x = p14Dong(ma) || {id: ma, tieude: ''};
-  if (k !== 'thuMuc') dongTha();
+  if (k === 'thuMuc') { p14MenuCon(); return true; }
+  dongTha();
   const tai = async () => { if (P14.xem && typeof p14NapXem === 'function') await p14NapXem(); await napDsHt(); };
   if (k === 'ghim' || k === 'boGhim') { if (await p14Lam(k, () => api(p14Duong(ma, 'ghim'), {ghim: k === 'ghim'}))) await napDsHt(); }
   else if (k === 'lenTren' || k === 'xuongDuoi') { if (await p14Lam(k, () => p14Ghim(ma, k === 'lenTren' ? -1 : 1))) await napDsHt(); }
@@ -2134,6 +2139,10 @@ async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
   else if (k === 'nen') { let kq; if (await p14Lam(k, async () => { kq = await api(p14Duong(ma, 'nen'), {bat: x.nen === false}); })) {
       x.nen = kq.nen !== false; if (ma === D.htId) { D.htNen = x.nen; if (D.tin) veTin(D.tin, true); } bao(CHU_P13.N09[x.nen ? 1 : 0], 'xong'); await napDsHt(); } }
   else if (k === 'xoa') p14HopXoa(x);
+  else if (k === 'veMenu') p14MoMenu(P14.nut, ma);
+  else if (k === 'vaoNhom') { if (await p14Lam(k, () => api(p14Duong(ma, 'nhom'), {nhom_id: d.p14NhomMoi || null}))) { await p14NapNhom(); await napDsHt(); } }
+  else if (k === 'taoNhom') p14TaoNhom(ma);
+  else if (k === 'loc') { P14.nhom = d.p14NhomMoi || null; P14.so = P14_TRANG; await napDsHt(); }
   else if (k === 'luuTru' || k === 'xoaThat' || k === 'duaLai' || k === 'layLai') {
     const viec = {luuTru: 'luutru', xoaThat: 'xoa', duaLai: 'dua_lai', layLai: 'khoi_phuc'}[k];
     let loi410 = null;
@@ -2158,6 +2167,49 @@ document.addEventListener('pointerdown', ev => {   // nhấn giữ 550 ms (cảm
   const h = ev.target.closest && ev.target.closest('#ds-ht [data-ht-hang]'); clearTimeout(P14.giu); if (!h || ev.pointerType === 'mouse' || h.classList.contains('sua')) return;
   P14.giu = setTimeout(() => { P14.giuXong = true; p14MoMenu(h.querySelector('[data-ht-ba]'), h.dataset.htHang, {x: ev.clientX, y: ev.clientY}); }, 550); });
 ['pointerup', 'pointercancel'].forEach(k => document.addEventListener(k, () => clearTimeout(P14.giu)));
+// ---- T5-06 phần 2b thư mục (QĐ448 bản vẽ TC_thumuc; QA BDK-C5 (c) lọc ở MÁY CHỦ `nhom=`; A09; chữ QĐ455 CHU_TC '2', QĐ698 chua_xep,
+// "THƯ MỤC" theo bản vẽ đã duyệt QĐ448). Bấm thư mục / chọn ở ô lọc → chỉ cuộc của thư mục đó; "Tất cả hội thoại" bỏ lọc.
+const CHU_P14C = {nhomTieu: "THƯ MỤC"};   // bản vẽ TC_thumuc_1440 / 390 (QĐ448)
+async function p14NapNhom() { try { D.nhom = (await api('/nhomtc')).nhom || []; } catch (e) { D.nhom = D.nhom || []; } }
+const p14TenNhom = id => ((D.nhom || []).find(n => n.id === id) || {}).ten;
+const p14HtmlLoc = () => '<button type="button" class="tc-loc-nut" data-p14-loc aria-haspopup="menu"><span>' + esc((P14.nhom && p14TenNhom(P14.nhom)) || CHU_TC['2'][0]) + '</span>'
+  + icoMau(ICON['chevron-down'], 'var(--phu)', 16) + '</button><button type="button" class="nut-ico tc-loc-tm" data-p14-taonhom aria-label="' + esc(CHU_TC['2'][2])
+  + '" title="' + esc(CHU_TC['2'][2]) + '">' + icoMau(ICON.folder, 'var(--phu)', 18) + '</button>';
+const p14HtmlNhom = () => !(D.nhom || []).length || P14.xem ? '' : '<div class="nhom-ht">' + esc(CHU_P14C.nhomTieu) + '</div>' + D.nhom.map(n =>
+  '<button type="button" class="ht ht-nhom' + (P14.nhom === n.id ? ' on' : '') + '" data-p14-nhom="' + esc(n.id) + '">' + icoMau(ICON.folder, 'var(--phu)', 16)
+  + '<span>' + esc(n.ten) + '</span><span class="ht-so">' + esc(String(n.so || 0).padStart(2, '0')) + '</span></button>').join('');
+function p14HtmlCon(x) {   // menu con "Chuyển vào thư mục ▸": ← về menu chính · các thư mục (thư mục đang ở được đánh dấu) · Chưa xếp thư mục · Tạo thư mục
+  const ten = CHU_TC['3'][1].replace(' ▸', ''), muc = (k, ic, chu, them = '') => '<button type="button" class="tha-muc" data-p14="' + k + '" data-p14-ma="' + esc(x.id) + '"'
+    + them + ' tabindex="-1">' + icoMau(ICON[ic], 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
+  return '<div class="ht-menu-ds" role="menu" aria-label="' + esc(ten) + '">' + muc('veMenu', 'chevron-left', ten, ' role="menuitem"') + '<div class="ht-vach" role="separator"></div>'
+    + (D.nhom || []).map(n => muc('vaoNhom', 'folder', n.ten, ' data-p14-nhom-moi="' + esc(n.id) + '" role="menuitemradio" aria-checked="' + (x.nhom_id === n.id) + '"')).join('')
+    + muc('vaoNhom', 'folder', CHU_TC.chua_xep, ' data-p14-nhom-moi="" role="menuitemradio" aria-checked="' + !x.nhom_id + '"')
+    + '<div class="ht-vach" role="separator"></div>' + muc('taoNhom', 'plus', CHU_TC['2'][2], ' role="menuitem"') + '</div>'; }
+function p14MenuCon() { const e = $('#tha-ht'), x = p14Dong(P14.menu); if (!e || !x) return;
+  e.innerHTML = p14HtmlCon(x); e.dataset.con = '1';
+  const v = p14ViTri(P14.nut ? P14.nut.getBoundingClientRect() : {left: 8, right: 8, top: 8, bottom: 8}, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
+  e.style['left'] = v.left + 'px'; e.style['top'] = v.top + 'px'; const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
+function p14MoLoc(nut) {   // ô "Tất cả hội thoại ▾": Tất cả hội thoại · từng thư mục (đang chọn được đánh dấu)
+  const e = $('#tha-ht') || (() => { $('#khung').insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-ht" hidden></div>'); return $('#tha-ht'); })();
+  const dang = !e.hidden && P14.menu === '#loc'; dongTha(); if (dang) return;
+  const muc = (id, ic, chu) => '<button type="button" class="tha-muc" role="menuitemradio" aria-checked="' + ((P14.nhom || '') === id) + '" tabindex="-1" data-p14="loc" data-p14-nhom-moi="'
+    + esc(id) + '">' + icoMau(ICON[ic], 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
+  e.innerHTML = '<div class="ht-menu-ds" role="menu" aria-label="' + esc(CHU_TC['2'][0]) + '">' + muc('', 'messages-square', CHU_TC['2'][0])
+    + (D.nhom || []).map(n => muc(n.id, 'folder', n.ten)).join('') + '</div>';
+  e.hidden = false; P14.menu = '#loc'; P14.nut = nut; delete e.dataset.con;
+  const r = nut.getBoundingClientRect(), v = p14ViTri({left: r.left, right: r.left + e.offsetWidth, top: r['top'], bottom: r.bottom}, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
+  e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v.left + 'px'; e.style['top'] = v.top + 'px'; const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
+function p14VeLoc() { let e = $('#tc-loc'); if (!e) { const t = $('#tc-tim'); if (!t) return; t.insertAdjacentHTML('beforebegin', '<div class="tc-loc" id="tc-loc"></div>'); e = $('#tc-loc'); }
+  e.innerHTML = p14HtmlLoc(); e.hidden = !!P14.xem; }
+function p14TaoNhom(ma) {   // nút thư mục / "Tạo thư mục": ô nhập tên ở đầu danh sách (≤ 80); Enter tạo (rồi chuyển cuộc `ma` vào nếu có) · Esc bỏ
+  const c = $('#ds-ht'); if (!c) return; dongTha(); c.insertAdjacentHTML('afterbegin', '<div class="ht-hang sua" id="p14-taonhom">' + icoMau(ICON.folder, 'var(--phu)', 16)
+    + '<input class="ht-ten" maxlength="80" aria-label="' + esc(CHU_TC['2'][2]) + '"></div>');
+  const o = $('#p14-taonhom input'); o.focus(); let xong = false;
+  const luu = async huy => { if (xong) return; xong = true; const v = o.value.trim();
+    if (huy || !v) { veDsHt(); return; }
+    let nh; if (await p14Lam('taoNhom', async () => { nh = (await api('/nhomtc', {ten: v})).nhom; if (ma && nh) await api(p14Duong(ma, 'nhom'), {nhom_id: nh.id}); })) { await p14NapNhom(); await napDsHt(); } else veDsHt(); };
+  o.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); luu(false); } else if (ev.key === 'Escape') { ev.preventDefault(); luu(true); } });
+  o.addEventListener('blur', () => luu(false)); }
 const p14HtmlDong = x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') + '" data-ht-hang="' + esc(x.id) + '"><button type="button" class="ht' + (x.id === D.htId ? ' on' : '')
   + (x.chua_doc ? ' chua' : '') + '" data-ht="' + esc(x.id) + '">' + (x.ghim_luc ? icoMau(ICON.pin, 'var(--phu)', 16) : ICON['message-square']) + '<span>' + esc(x.tieude) + '</span></button>'
   + '<button type="button" class="nut-ico ht-ba" data-ht-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">'
@@ -2167,7 +2219,8 @@ const p14HtmlDong = x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') 
 function nhomNgay(iso) { const d = hien(iso || '').slice(0, 10), h = homNay(), q = new Date(Date.parse(h) - 86400e3).toISOString().slice(0, 10), t = new Date(Date.parse(h) - 6 * 86400e3).toISOString().slice(0, 10);
   const N = CHU_TC['1']; return d === h ? N[1] : d === q ? N[2] : d >= t ? N[3] : N[4]; }   // PD14: nhãn QĐ455 dòng 1 + "CŨ HƠN" QĐ546 (14); 07 ngày = hôm nay lùi 06 ngày
 function veDsHt() {
-  const tim = (($('#tc-tim input') || {}).value || '').trim().toLowerCase(); let nhom = '', h = '';
+  const tim = (($('#tc-tim input') || {}).value || '').trim().toLowerCase(); let nhom = '', h = typeof p14HtmlNhom === 'function' ? p14HtmlNhom() : '';   // P14 2b: nhóm THƯ MỤC đầu cột
+  if (typeof p14VeLoc === 'function') p14VeLoc();
   D.ht.filter(x => !tim || (x.tieude || '').toLowerCase().includes(tim)).forEach(x => { const n = x.ghim_luc ? CHU_TC['1'][0] : nhomNgay(x.cap_nhat_luc);   // P14: nhóm ĐÃ GHIM đầu (máy chủ xếp)
     if (n !== nhom) { h += '<div class="nhom-ht">' + (x.ghim_luc ? icoMau(ICON.pin, 'var(--phu)', 12) : '') + n + '</div>'; nhom = n; }
     h += typeof p14HtmlDong === 'function' ? p14HtmlDong(x) : '<button class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">' + ICON['message-square'] + '<span>' + esc(x.tieude) + '</span></button>'; });
@@ -2189,7 +2242,7 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
 function veTin(ds, giu) { D.tin = ds; $('#ds-tin').innerHTML = ds.map(tinHtml).join(''); S.tc = ds.length ? 'co' : 'rong'; ve();
   const c = vungCuon(); if (c && !giu) c.scrollTop = c.scrollHeight; }   // SUA-P3: vùng cuộn thật; `giu` = người đọc đã cuộn lên
 async function napTroChuyen() {
-  try { await napDsHt();   // P14 T5-05: 20 / lần (gioihan 21); 0.11.0 P13 T3-06: `nen_bat` cờ toàn hệ thống (cuộc mới chưa mở lần nào)
+  try { if (typeof p14NapNhom === 'function') await p14NapNhom(); await napDsHt();   // P14 2b: thư mục; T5-05: 20 / lần (gioihan 21); 0.11.0 P13 T3-06: `nen_bat` cờ toàn hệ thống (cuộc mới chưa mở lần nào)
     const md = D.md || await api('/mohinh').catch(() => null); if (md) D.md = md;
     await napDsMh(); veNutMh();   // QĐ178 (Z10): bỏ ô chọn nguồn đầu cuộc, nút chọn mô hình dưới khung nhập
   } catch (e) { if (e.status && e.status !== 401) bao(cau(e.message), 'loi'); }

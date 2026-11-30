@@ -355,6 +355,14 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .ht-ba{width:44px;height:44px}
 .mb #tha-ht{left:auto;right:auto;width:240px}
 .mb .ht-menu .tha-muc{min-height:44px}
+/* 0.11.0 P14 T5-06 2b (QĐ448 TC_thumuc): ô lọc "Tất cả hội thoại ▾" + nút thư mục; nhóm THƯ MỤC có số đếm canh phải */
+.tc-loc{display:flex;gap:8px;margin:9px 12px 0}
+.tc-loc-nut{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;height:36px;padding:0 10px;border:1px solid var(--ke);border-radius:8px;background:var(--khoi);font-size:13px;color:var(--chu);cursor:pointer}
+.tc-loc-nut span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-loc-tm{flex:none;width:36px;height:36px;border:1px solid var(--ke);border-radius:8px}
+.ht-nhom .ht-so,.ht-so{margin-left:auto;flex:none;font-size:12px;color:var(--phu)}
+.mb .tc-loc-nut,.mb .tc-loc-tm{height:44px}
+.mb .tc-loc-tm{width:44px}
 .ht{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:13px;text-align:left;width:100%}
 .ht:hover{background:var(--xam)}.ht.on{background:var(--xam);font-weight:600;color:var(--xanh-chu)}.ht.on svg{stroke:var(--xanh-chu)}
 .ht span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

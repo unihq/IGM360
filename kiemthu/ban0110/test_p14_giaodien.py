@@ -195,6 +195,32 @@ class KiemT506(unittest.TestCase):
         self.assertEqual(kq["c"], 1)
 
 
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemT506ThuMuc(unittest.TestCase):   # QA BDK-C5 (c): lọc thư mục ở MÁY CHỦ; bản vẽ TC_thumuc (QĐ448)
+    def test_pd50_thu_muc(self):
+        kq = chay_506("""
+          CHU_TC['2'] = ["Tất cả hội thoại", "Tìm hội thoại cũ", "Tạo thư mục"]; CHU_TC.chua_xep = "Chưa xếp thư mục";
+          D.nhom = [{id: 'n1', ten: 'Đối soát tháng 11', so: 3}, {id: 'n2', ten: 'Thuế, hóa đơn', so: 12}];
+          P14.nhom = 'n2'; TRA = [{hoithoai: [], con_nua: false}]; await napDsHt();
+          const loc = p14HtmlLoc(), nhom = p14HtmlNhom(), con = p14HtmlCon({id: 'h1', nhom_id: 'n1'});
+          P14.nhom = null; const loc0 = p14HtmlLoc();
+          console.log(JSON.stringify({goi: GOI, loc, loc0, nhom, con}));""")
+        self.assertEqual(kq["goi"], ["/trochuyen?gioihan=21&nhom=n2"])
+        self.assertIn(">Thuế, hóa đơn<", kq["loc"])                                    # ô lọc hiện thư mục đang chọn
+        self.assertIn(">Tất cả hội thoại<", kq["loc0"])
+        self.assertIn('aria-haspopup="menu"', kq["loc0"])
+        self.assertIn('aria-label="Tạo thư mục"', kq["loc0"])
+        self.assertIn(">THƯ MỤC<", kq["nhom"])
+        self.assertIn(">03<", kq["nhom"])                                                 # số đếm 02 chữ số, canh phải
+        self.assertIn(">12<", kq["nhom"])
+        self.assertEqual(kq["nhom"].count('data-p14-nhom="'), 2)
+        self.assertIn('role="menu"', kq["con"])
+        self.assertIn('data-p14="vaoNhom" data-p14-ma="h1" data-p14-nhom-moi="n1" role="menuitemradio" aria-checked="true"', kq["con"])
+        self.assertIn('data-p14-nhom-moi="n2" role="menuitemradio" aria-checked="false"', kq["con"])
+        self.assertIn(">Chưa xếp thư mục<", kq["con"])                                    # QĐ698: ra khỏi thư mục
+        self.assertIn(">Tạo thư mục<", kq["con"])
+
+
 def chay_506(ma_sau: str) -> dict:
     js = doc("app.js")
     ma = (GIA.replace("const api = async (u) => { GOI.push(u);", "const api = async (u, b) => { GOI.push(b === undefined ? u : [u, b]);")

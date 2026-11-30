@@ -996,7 +996,7 @@ def _menu(lam):
     except LookupError:
         raise HTTPException(404, CHU_KHONG_CO_TC) from None
     except trochuyen.HetHanKhoiPhuc:
-        raise HTTPException(410, "Đã quá 30 ngày, không lấy lại được") from None   # TẠM P14 – chờ CDO / anh (QĐ648)
+        raise HTTPException(410, "Cuộc trò chuyện đã quá 30 ngày và đã xóa hẳn, không lấy lại được.") from None   # TAM P14-05 (CDO CHU-410-KQ, Danhsach mục 1k) – chờ anh chốt (QĐ648)
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
 
