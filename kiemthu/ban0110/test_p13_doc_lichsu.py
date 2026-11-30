@@ -27,8 +27,9 @@ from maychu.hethong.mohinh import danhmuc_mohinh as dm
 N19 = "igm360_doc_lichsu"
 N20 = ("Đọc nguyên văn các lượt cũ của chính cuộc trò chuyện này. Chỉ gọi khi câu hỏi cần chi tiết không có trong bản tóm hay"
        " các lượt gần nhất (số liệu, câu chữ đã thống nhất, tên tệp, mã). Truyền tu_luot, den_luot = số lượt ghi trong bản tóm."
-       " Mỗi lần đọc tối đa {toida} ký tự; khoảng dài hơn thì chia ra gọi tiếp.")
-N21 = ("Số lượt bắt đầu, từ 1", "Số lượt kết thúc, không nhỏ hơn tu_luot")
+       " Mỗi lần đọc tối đa {toida} ký tự; khoảng dài hơn thì chia ra gọi tiếp. 01 lượt dài hơn mức đó trả theo đoạn: truyền"
+       " thêm doan = số đoạn, từ 1.")   # CHU-C3b1 sửa N20
+N21 = ("Số lượt bắt đầu, từ 1", "Số lượt kết thúc, không nhỏ hơn tu_luot", "Số đoạn cần đọc, từ 1")   # CHU-C3b1 thêm doan
 N22_DAU = "Nguyên văn lượt {tu}–{den} của cuộc này:"
 N22_SAI = "Khoảng lượt không hợp lệ. Cuộc này đọc được lượt 1–{cuoi}; tu_luot không lớn hơn den_luot."
 N22_DAI = "Lượt {tu}–{den} dài hơn {toida} ký tự. Gọi lại với khoảng ngắn hơn, ví dụ lượt {tu}–{goiy}."
@@ -73,7 +74,7 @@ def tra_chu(g, id_) -> tuple:
 class KiemChu(unittest.TestCase):
     def test_chu_tam_va_khai(self):
         C = lichsu.CHU
-        self.assertEqual((C["N19"], C["N20"], C["N21_tu"], C["N21_den"]), (N19, N20, *N21))
+        self.assertEqual((C["N19"], C["N20"], C["N21_tu"], C["N21_den"], C["N21_doan"]), (N19, N20, *N21))
         self.assertEqual((C["N22_dau"], C["N22_sai"], C["N22_dai"], C["N22_loi"], C["N31"], C["N33"]),
                          (N22_DAU, N22_SAI, N22_DAI, N22_LOI, N31, N33))
         self.assertEqual((lichsu.DOC_LICHSU_TOIDA, congai.DOC_TOIDA_LAN), (TOIDA, SO_LAN))
@@ -83,7 +84,7 @@ class KiemChu(unittest.TestCase):
                 "tu_luot": {"type": "integer", "minimum": 1, "description": N21[0]},
                 "den_luot": {"type": "integer", "minimum": 1, "description": N21[1]},
                 # N-C3b1-1 (CDA SOAT-C3b1, CPO C3b1-TL): thêm `doan` không bắt buộc (mô tả = N25 của igm360_doc_tep)
-                "doan": {"type": "integer", "minimum": 1, "description": "Số đoạn cần đọc, từ 1"}},
+                "doan": {"type": "integer", "minimum": 1, "description": N21[2]}},
                 "required": ["tu_luot", "den_luot"], "additionalProperties": False},
             "deferLoading": False})
 

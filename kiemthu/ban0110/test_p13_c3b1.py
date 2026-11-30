@@ -6,7 +6,7 @@
   hết trần → câu báo hết giới hạn đọc (không trả phần vượt).
 - N-C3b1-3: phần trừ ở trần lịch sử (`tru`) = phần chèn THẬT (độ dài câu gửi − phần lịch sử + câu hỏi) ở 03 nhánh Codex:
   app-server có công cụ · app-server không công cụ (khai lỗi / không đạt) · exec.
-Chữ mới (đoạn lượt, hết trần ký tự): TẠM – chờ CDO (CPO C3b1-TL). 0 CLI thật, 0 npm, 0 mạng, dữ liệu tạm.
+Chữ đoạn lượt, hết trần ký tự: CDO CHU-C3b1-KQ N40–N43 (TẠM P13-CHU, QĐ648). 0 CLI thật, 0 npm, 0 mạng, dữ liệu tạm.
 """
 import json
 import subprocess
@@ -19,10 +19,12 @@ from kiemthu.ban0110.test_p13_doc_tep import NenTep, chu_dai, goi_tep, tra_chu
 from kiemthu.ban0110.test_p22_congcu_kynang import XONG
 from maychu.hethong.mohinh import congai, docchu, lichsu, trochuyen
 
-N22_DOAN = "Nguyên văn lượt {tu} của cuộc này – đoạn {doan}/{tong} (ký tự {a}–{b}):"
-N22_TIEP = "Lượt {tu} còn đoạn sau: gọi lại với tu_luot = den_luot = {tu}, doan = {ke}."
-N22_DOAN_SAI = "Lượt {tu} có {tong} đoạn. Gọi lại với doan từ 1 đến {tong}."
-N33_KYTU = "Đã đạt giới hạn đọc của lượt này ({n} ký tự). Trả lời tiếp bằng nội dung đã có."
+# Chữ CDO CHU-C3b1-KQ (Danhsach_Chu_Tam_0110 mục 1i-2 N40–N43 cột A) – TẠM P13-CHU (QĐ648)
+N22_DOAN = "Nguyên văn lượt {tu} của cuộc này – đoạn {doan}/{tong} (ký tự {a}–{b}):"   # N40
+N22_TIEP = "Lượt {tu} còn phần sau. Cần thì gọi lại với tu_luot = {tu}, den_luot = {tu}, doan = {ke}."   # N41
+N22_DOAN_SAI = "Lượt {tu} có {tong} đoạn. Gọi lại với doan từ 1 đến {tong}."   # N42
+N33_KYTU = ("Đã đạt giới hạn đọc của lượt này ({n} ký tự). Trả lời tiếp bằng nội dung đã có; phần chưa đọc được thì nói"
+            " rõ với người dùng, không đoán.")   # N43
 DOAN = 20_000
 
 
@@ -33,7 +35,7 @@ def so(x: int) -> str:
 class KiemDoanLuot(unittest.TestCase):
     def test_chu_tam(self):
         C = lichsu.CHU
-        self.assertEqual((C["N22_doan"], C["N22_tiep"], C["N22_doan_sai"], C["N33_kytu"]),
+        self.assertEqual((C["N40"], C["N41"], C["N42"], C["N43"]),
                          (N22_DOAN, N22_TIEP, N22_DOAN_SAI, N33_KYTU))
         k = lichsu.khai_doc_lichsu()["inputSchema"]
         self.assertEqual(k["properties"]["doan"], {"type": "integer", "minimum": 1, "description": "Số đoạn cần đọc, từ 1"})

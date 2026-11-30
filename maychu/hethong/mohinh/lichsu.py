@@ -56,10 +56,11 @@ CHU = {
     "N19": "igm360_doc_lichsu",   # N19 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N20": ("Đọc nguyên văn các lượt cũ của chính cuộc trò chuyện này. Chỉ gọi khi câu hỏi cần chi tiết không có trong bản"
             " tóm hay các lượt gần nhất (số liệu, câu chữ đã thống nhất, tên tệp, mã). Truyền tu_luot, den_luot = số lượt"
-            " ghi trong bản tóm. Mỗi lần đọc tối đa {toida} ký tự; khoảng dài hơn thì chia ra gọi"
-            " tiếp."),   # N20 – TAM P13-CHU – chờ anh chốt (QĐ648)
+            " ghi trong bản tóm. Mỗi lần đọc tối đa {toida} ký tự; khoảng dài hơn thì chia ra gọi tiếp. 01 lượt dài hơn"
+            " mức đó trả theo đoạn: truyền thêm doan = số đoạn, từ 1."),   # N20 (sửa CHU-C3b1) – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N21_tu": "Số lượt bắt đầu, từ 1",   # N21 (1) – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N21_den": "Số lượt kết thúc, không nhỏ hơn tu_luot",   # N21 (2) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N21_doan": "Số đoạn cần đọc, từ 1",   # N21 (3) doan (thêm CHU-C3b1, như N25) – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N22_dau": "Nguyên văn lượt {tu}–{den} của cuộc này:",   # N22 đầu – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N22_sai": ("Khoảng lượt không hợp lệ. Cuộc này đọc được lượt 1–{cuoi}; tu_luot không lớn hơn"
                 " den_luot."),   # N22 sai – TAM P13-CHU – chờ anh chốt (QĐ648)
@@ -70,12 +71,13 @@ CHU = {
     "N31": ("đọc lại lượt {tu}–{den}", "đọc lại lượt cũ"),   # N31 (A · B dự phòng) – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N33": ("Đã đạt giới hạn đọc của lượt này ({n} lần gọi). Trả lời tiếp bằng nội dung đã"
             " có."),   # N33 (chung 02 công cụ) – TAM P13-CHU – chờ anh chốt (QĐ648)
-    # CDA SOAT-C3b1 N-C3b1-1, N-C3b1-2 (CPO C3b1-TL): chưa có ở bảng chữ CDO – TẠM – chờ CDO (CPO C3b1-TL)
-    "N22_doan": "Nguyên văn lượt {tu} của cuộc này – đoạn {doan}/{tong} (ký tự {a}–{b}):",   # TẠM – chờ CDO (CPO C3b1-TL)
-    "N22_tiep": "Lượt {tu} còn đoạn sau: gọi lại với tu_luot = den_luot = {tu}, doan = {ke}.",   # TẠM – chờ CDO (CPO C3b1-TL)
-    "N22_doan_sai": "Lượt {tu} có {tong} đoạn. Gọi lại với doan từ 1 đến {tong}.",   # TẠM – chờ CDO (CPO C3b1-TL)
-    "N33_kytu": ("Đã đạt giới hạn đọc của lượt này ({n} ký tự). Trả lời tiếp bằng nội dung đã"
-                 " có."),   # TẠM – chờ CDO (CPO C3b1-TL), cùng giọng N33
+    # CDA SOAT-C3b1 N-C3b1-1, N-C3b1-2 – chữ CDO CHU-C3b1-KQ (mục 1i-2 N40–N43 cột A); {n} N43 có dấu chấm ngăn nghìn
+    "N40": "Nguyên văn lượt {tu} của cuộc này – đoạn {doan}/{tong} (ký tự {a}–{b}):",   # N40 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N41": ("Lượt {tu} còn phần sau. Cần thì gọi lại với tu_luot = {tu}, den_luot = {tu}, doan ="
+            " {ke}."),   # N41 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N42": "Lượt {tu} có {tong} đoạn. Gọi lại với doan từ 1 đến {tong}.",   # N42 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N43": ("Đã đạt giới hạn đọc của lượt này ({n} ký tự). Trả lời tiếp bằng nội dung đã có; phần chưa đọc được thì nói rõ"
+            " với người dùng, không đoán."),   # N43 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N18": ("Lượt 1–{n} không gửi kèm vì cuộc quá dài. Câu hỏi cần nội dung các lượt đó thì nói rõ với người dùng là chưa"
             " đọc được phần đó – không đoán."),   # N18 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N34": ("Bạn đang tóm phần đầu một cuộc trò chuyện giữa người dùng và trợ lý. AI sẽ đọc bản tóm này thay cho nguyên văn"
@@ -322,15 +324,10 @@ def khai_doc_lichsu() -> dict:
             "inputSchema": {"type": "object", "properties": {
                 "tu_luot": {"type": "integer", "minimum": 1, "description": CHU["N21_tu"]},
                 "den_luot": {"type": "integer", "minimum": 1, "description": CHU["N21_den"]},
-                # N-C3b1-1: đoạn của 01 lượt dài hơn trần – không bắt buộc; mô tả dùng lại N25 (chữ CDO của igm360_doc_tep)
-                "doan": {"type": "integer", "minimum": 1, "description": _mota_doan()}},
+                # N-C3b1-1: đoạn của 01 lượt dài hơn trần – không bắt buộc (N21 doan, CHU-C3b1)
+                "doan": {"type": "integer", "minimum": 1, "description": CHU["N21_doan"]}},
                 "required": ["tu_luot", "den_luot"], "additionalProperties": False},
             "deferLoading": False}
-
-
-def _mota_doan() -> str:
-    from maychu.hethong.mohinh import docchu
-    return docchu.CHU_DOCTEP["N25_doan"]
 
 
 def khoang_luot(thamso) -> tuple[int, int] | None:
@@ -363,10 +360,10 @@ def doc_lichsu(goi: dict, thamso) -> dict:
         kh = khoi_ds[0]
         tong = -(-len(kh) // DOC_LICHSU_TOIDA)
         if not doan_dung or doan > tong:
-            return {"ok": False, "chu": CHU["N22_doan_sai"].format(tu=tu, tong=tong)}
+            return {"ok": False, "chu": CHU["N42"].format(tu=tu, tong=tong)}
         a, b = (doan - 1) * DOC_LICHSU_TOIDA, min(doan * DOC_LICHSU_TOIDA, len(kh))
-        chu = (CHU["N22_doan"].format(tu=tu, doan=doan, tong=tong, a=so_cham(a + 1), b=so_cham(b)) + "\n" + kh[a:b]
-               + ("\n\n" + CHU["N22_tiep"].format(tu=tu, ke=doan + 1) if doan < tong else ""))
+        chu = (CHU["N40"].format(tu=tu, doan=doan, tong=tong, a=so_cham(a + 1), b=so_cham(b)) + "\n" + kh[a:b]
+               + ("\n\n" + CHU["N41"].format(tu=tu, ke=doan + 1) if doan < tong else ""))
         return {"ok": True, "chu": chu, "tu": tu, "den": den}
     dau = CHU["N22_dau"].format(tu=tu, den=den) + "\n"
     chu = dau + "\n\n".join(khoi_ds)
@@ -379,7 +376,7 @@ def doc_lichsu(goi: dict, thamso) -> dict:
             goiy = tu + i
         return {"ok": False, "chu": CHU["N22_dai"].format(tu=tu, den=den, toida=so_cham(DOC_LICHSU_TOIDA), goiy=goiy)}
     if not doan_dung or doan != 1:   # khoảng vừa trần = 01 đoạn
-        return {"ok": False, "chu": CHU["N22_doan_sai"].format(tu=tu, tong=1)}
+        return {"ok": False, "chu": CHU["N42"].format(tu=tu, tong=1)}
     return {"ok": True, "chu": chu, "tu": tu, "den": den}
 
 

@@ -777,9 +777,9 @@ class _CongCuKn:
             import logging
             logging.getLogger(__name__).warning("Công cụ đọc lịch sử / đọc tệp lỗi", exc_info=True)
             return _tra_cc(loi, False)
-        if r["ok"]:   # N-C3b1-2: chữ trả thành công cộng dồn; vượt trần tổng → không trả phần này (N33 ký tự)
+        if r["ok"]:   # N-C3b1-2: chữ trả thành công cộng dồn; vượt trần tổng → không trả phần này (N43)
             if self.da_doc + len(r["chu"]) > self.tran_tong:
-                return _tra_cc(lichsu_tc.CHU["N33_kytu"].format(n=lichsu_tc.so_cham(self.tran_tong)), False)
+                return _tra_cc(lichsu_tc.CHU["N43"].format(n=lichsu_tc.so_cham(self.tran_tong)), False)
             self.da_doc += len(r["chu"])
         return _tra_cc(r["chu"], r["ok"])
 
