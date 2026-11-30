@@ -2306,10 +2306,12 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
     + '<div class="tn-meta"' + (tieuTraLoi(x) ? ' title="' + esc(tieuTraLoi(x)) + '"' : '') + '>' + cum(nhanTraLoi(x)) + '<button class="nut-ico nho" title="Chép" data-chep-tin="' + esc(x.id) + '">' + ICON.copy + '</button></div></div></div>';
 }
 function veTin(ds, giu) { D.tin = ds; $('#ds-tin').innerHTML = ds.map(tinHtml).join(''); S.tc = ds.length ? 'co' : 'rong'; ve();
+  if (ds.length && typeof P14 !== 'undefined' && P14.mbDs) p14MbDs(false);   // P14 điện thoại: có tin trong cuộc → màn cuộc
   const c = vungCuon(); if (c && !giu) c.scrollTop = c.scrollHeight; }   // SUA-P3: vùng cuộn thật; `giu` = người đọc đã cuộn lên
 async function napTroChuyen() {
   if (typeof p14MbDs === 'function') p14MbDs(true);   // P14 điện thoại: vào Trò chuyện AI = màn danh sách (TC_menu_390)
-  try { if (typeof p14NapNhom === 'function') await p14NapNhom(); await napDsHt();   // P14 2b: thư mục; T5-05: 20 / lần (gioihan 21); 0.11.0 P13 T3-06: `nen_bat` cờ toàn hệ thống (cuộc mới chưa mở lần nào)
+  try { if (typeof p14NapNhom === 'function') await p14NapNhom(); await napDsHt();
+    if (!(D.ht || []).length && typeof p14MbDs === 'function') p14MbDs(false);   // điện thoại chưa có cuộc nào → vào thẳng màn cuộc mới   // P14 2b: thư mục; T5-05: 20 / lần (gioihan 21); 0.11.0 P13 T3-06: `nen_bat` cờ toàn hệ thống (cuộc mới chưa mở lần nào)
     const md = D.md || await api('/mohinh').catch(() => null); if (md) D.md = md;
     await napDsMh(); veNutMh();   // QĐ178 (Z10): bỏ ô chọn nguồn đầu cuộc, nút chọn mô hình dưới khung nhập
   } catch (e) { if (e.status && e.status !== 401) bao(cau(e.message), 'loi'); }

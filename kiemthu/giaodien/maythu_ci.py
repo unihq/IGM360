@@ -111,7 +111,7 @@ def cham(bai, d):
         for k in ("dau_man", "tc_hang", "logo"):
             if g.get(k) and not gan(g[k]["tam"], 37):
                 kq.append(f"{k} tâm {g[k]['tam']} (cần 37)")
-        for k in ("muc_tc", "tc_tim"):
+        for k in ("muc_tc", "tc_loc" if g.get("tc_loc") else "tc_tim"):   # 0.11.0 P14 (TC_thumuc): hàng lọc thư mục đứng đầu cột – thẳng hàng mục thanh trái (QĐ678)
             if g.get(k) and not (gan(g[k]["hop"][1], 74) and gan(g[k]["hop"][3], 40)):
                 kq.append(f"{k} {g[k]['hop']} (cần 74–114)")
         if g.get("chan") and not gan(g["chan"]["hop"][3], 52):

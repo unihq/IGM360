@@ -364,6 +364,9 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .ht-menu .tha-muc{min-height:44px}
 /* 0.11.0 P14 T5-06 2b (QĐ448 TC_thumuc): ô lọc "Tất cả hội thoại ▾" + nút thư mục; nhóm THƯ MỤC có số đếm canh phải */
 .tc-loc{display:flex;gap:8px;margin:9px 12px 0}
+#app:not(.mb) #p08 .tc-loc{margin:9px 12px 0}
+#app:not(.mb) #p08 .tc-loc-nut,#app:not(.mb) #p08 .tc-loc-tm{height:40px}   /* QĐ678: thẳng hàng mục "Trò chuyện AI" thanh trái (M06) */
+#app:not(.mb) #p08 .tc-loc-tm{width:40px}
 .tc-loc-nut{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;height:36px;padding:0 10px;border:1px solid var(--ke);border-radius:8px;background:var(--khoi);font-size:13px;color:var(--chu);cursor:pointer}
 .tc-loc-nut span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tc-loc-tm{flex:none;width:36px;height:36px;border:1px solid var(--ke);border-radius:8px}
