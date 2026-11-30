@@ -1,6 +1,7 @@
 """F35 Trò chuyện (ngày 06): anh hỏi, Cổng AI trả lời; lưu H07 cuộc trò chuyện, H08 từng tin (chỉ ghi thêm).
 
-Mỗi lượt gửi kèm các tin trước của cùng cuộc trò chuyện (tối đa khoảng 24.000 chữ gần nhất). Tin AI ghi
+Mỗi lượt gửi kèm các tin trước của cùng cuộc trò chuyện (0.11.0 P13 T3-01: bỏ cắt câm 24.000 ký tự; `lichsu.dung_lichsu`
+dựng theo từng nguồn – bản tóm + 06 lượt nguyên văn, hoặc trần an toàn 40% cửa sổ bỏ trọn lượt cũ + câu báo). Tin AI ghi
 `nhatky_ai_id` (G04) để truy được nguồn AI, tiền. Không có nguồn AI dùng được thì ghi 01 tin hệ thống nêu lý do.
 
 N0 (QĐ344, QĐ347, QĐ350; kế hoạch Kehoach_Luot_Chaynen mục 2, 8): `bat_luot` ghi tin hỏi rồi trả ngay, lượt chạy nền
@@ -24,13 +25,13 @@ from urllib.parse import unquote
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, timchu
-from maychu.hethong.mohinh import congai, docchu, kynang, loidan, luot
+from maychu.hethong.mohinh import congai, docchu, kynang, lichsu, loidan, luot
 
 log = logging.getLogger("igm360.trochuyen")
 
-GIU_CHU = 24_000
 # Bổ sung QĐ598 lần 2 (phương án B, CDA phiếu 17 mục 11.5): nhãn vai TRUNG TÍNH, không đại từ – cách xưng chỉ do dòng
 # hồ sơ trong lời dặn quyết; giữ mục đích QĐ221 (nhãn không kéo AI xưng sai), lịch sử giống nhau giữa các lượt.
+# 0.11.0 P13: `lichsu` (hàm dựng lịch sử dùng chung) đọc 02 hằng này – 01 chỗ đặt, không chép.
 VAI_CHU = {"nguoi": "Người dùng", "ai": "Trợ lý"}
 NOI_HOI_TIEP = "Câu hỏi tiếp:"
 # Bổ sung QĐ598 (2), F04 CDA đã chốt: AI nhận ra cách xưng mới thì chèn khối ẩn; máy chủ kiểm rồi ghi hồ sơ, bỏ khối
@@ -254,6 +255,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     if capnhat.dang_cho():   # QĐ347 H1: 0 dòng G02, 0 tin
         raise ChoCapNhat(hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT, hoso.cua_nguoidung(nguoidung_id, thumuc)))   # QĐ598 mẫu
     ds_tep = _tep_cho(nguoidung_id, tep, thumuc)   # PD17: thiếu tệp → 400 trước khi mở lượt
+    n_ts = lichsu.n_thongso(thumuc)   # P13 T3-01: Thông số N (đọc trước giao dịch `Bot`)
     if hoithoai_id is not None:
         cn = ketnoi.mo("Bot", thumuc)
         try:
@@ -291,8 +293,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
             bay = _bay_gio()
             cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc)"
                        " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", (hoithoai_id, nguoidung_id, noidung[:80], bay, bay))
-        truoc = cn.execute("SELECT vai, noidung FROM tinnhan WHERE hoithoai_id = ? AND vai IN ('nguoi', 'ai') ORDER BY luc, rowid",
-                           (hoithoai_id,)).fetchall()
+        goi_ls = lichsu.doc_goi(cn, hoithoai_id)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
         hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
                        tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
         cn.execute("COMMIT")
@@ -304,13 +305,14 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         raise
     finally:
         cn.close()
-    lich_su = "\n\n".join(f"{VAI_CHU[v]}: {n}" for v, n in truoc)[-GIU_CHU:]
-    cau = (f"Các lượt trước của cuộc trò chuyện:\n{lich_su}\n\n{NOI_HOI_TIEP}\n{noidung}" if lich_su else noidung)
+    goi_ls.update(hoi=noidung, n_ts=n_ts)
+    # Câu dựng theo mức thận trọng 258.400 (nguồn chưa chọn); `congai._thu` dựng lại theo nguồn đang thử (CDA PTD-23 10 (4))
+    cau = lichsu.dung_lichsu(goi_ls, None, {"cua_so": lichsu.CUA_SO_THIEU}, False)["chu"]
     if nghe:
         lt.nghe = congai.Nghe(lt.phat)
     lt.phat("bat_dau", luot_id=lt.id, hoithoai_id=hoithoai_id)
-    lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc, ds_tep), daemon=True,
-                                name="igm360-luot-" + lt.id)
+    lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc, ds_tep),
+                                kwargs={"ls": goi_ls}, daemon=True, name="igm360-luot-" + lt.id)
     lt.luong.start()
     return {"hoithoai_id": hoithoai_id, "hoi": hoi, "luot_id": lt.id}
 
@@ -378,15 +380,35 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
         cn.close()
 
 
-def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None = None, tiep: dict | None = None) -> None:
+def _truoc_luot(lt, hoi: dict, cau: str, ls: dict, mohinh_id, thumuc) -> tuple[str, dict]:
+    """P13 T3-02: cờ BẬT + cuộc bật nén → phần chưa nén > 2N theo nguồn dự kiến thì tóm đồng bộ trước lượt (rồi dựng lại câu
+    thận trọng). Lỗi ở bước này không làm hỏng lượt (giữ gói cũ – trần an toàn)."""
+    if not (lichsu.NEN_BAT and ls.get("nen")):
+        return cau, ls
+    try:
+        moi = lichsu.truoc_luot(ls, lt.hoithoai_id, congai.lichsu_du_kien(mohinh_id, thumuc), thumuc, hoi.get("id"))
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa xét tóm trước lượt", exc_info=True)
+        return cau, ls
+    if moi is ls:
+        return cau, ls
+    return lichsu.dung_lichsu(moi, None, {"cua_so": lichsu.CUA_SO_THIEU}, False)["chu"], moi
+
+
+def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None = None, tiep: dict | None = None,
+               ls: dict | None = None) -> None:
     """Luồng nền của 01 lượt. Ghi tin đúng 01 lần (CDA (3)), rồi mới đóng G02 (CDA (4)), rồi rời sổ (S1).
-    `tiep` (P19 PD81): lượt chạy tiếp sau khi bấm duyệt {luot_goc, nguon_id, ma_phien, nguon_cu}."""
+    `tiep` (P19 PD81): lượt chạy tiếp sau khi bấm duyệt {luot_goc, nguon_id, ma_phien, nguon_cu}.
+    `ls` (P13 T3-01): gói lịch sử thuần – `truoc_luot` → `congai.goi(lichsu=…)` → `sau_luot` (lượt chạy tiếp: không mang)."""
     tok = congai._NGHE.set(lt.nghe) if lt.nghe is not None else None
     try:
         try:
             tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc)) if ds_tep else None   # PD18–PD20
             them = {"luot_goc": tiep["luot_goc"], "nguon_tiep": tiep["nguon_id"], "ma_phien": tiep["ma_phien"],
                     "mohinh_tiep": tiep.get("mohinh")} if tiep else {}
+            if ls is not None and not tiep:
+                cau, ls = _truoc_luot(lt, hoi, cau, ls, mohinh_id, thumuc)
+                them["lichsu"] = ls
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
                             ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
                             hoithoai_id=lt.hoithoai_id, mohinh_id=mohinh_id)   # PD35: nguồn chuông   # CDA (1): không viecnen_id; PD10, PD11
@@ -417,6 +439,11 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
         tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id, luot_goc)
         ly_g02 = (kq["loi"] if kq.get("chan_congcu") else "không nguồn AI nào trả lời") if "loi" in kq else None   # C1
         luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", ly_g02, thumuc)
+        if "loi" not in kq and kq.get("lichsu"):   # P13 T3-02: tóm nền sau lượt (cờ BẬT, nguồn có công cụ, > N)
+            try:
+                lichsu.sau_luot(lt.hoithoai_id, kq["lichsu"], thumuc)
+            except Exception:  # noqa: BLE001
+                log.warning("Chưa mở được việc tóm nền", exc_info=True)
         lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl}
         lt.phat("xong", tra_loi=tl)
     except BaseException as e:  # noqa: BLE001 - lỗi không lường trước: đóng G02, báo trang tải lại cuộc

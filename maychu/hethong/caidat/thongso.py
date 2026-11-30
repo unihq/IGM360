@@ -63,6 +63,9 @@ DANHMUC = [
     # QĐ564; CDA phiếu 16 mục 9.33, phiếu 06 mục 13.3 (1): mức trần cửa sổ 05 giờ (token) – trống = so với đỉnh 60 ngày.
     # Ở ngăn Mức dùng, đổi qua `dat_tran_5gio`; không đếm vào "{n} thông số chưa đặt" (mục 13.3 (4)).
     ("mucdung_tran_5gio", 2, "Mức trần 05 giờ", "so", "token", None, None, ""),   # nhãn nội bộ (AN_O_THONGSO)
+    # 0.11.0 P13 T3-01 (QĐ725; CPO C3a-TL (3)): Thông số N – ngân sách lịch sử chưa tóm gửi AI mỗi lượt, N = min(dòng này;
+    # 15% × cửa sổ mô hình × 0,79). Ẩn khỏi màn (không chữ mới) – đọc ở `lichsu.n_thongso`.
+    ("trochuyen_ngansach_lichsu", 2, "Ngân sách lịch sử trò chuyện", "so", "ký tự", "50000", None, ""),   # nhãn nội bộ (AN_O_THONGSO)
 ]
 # Không sửa ở ngăn Thông số: giá xuất kho chưa cho đổi ở GĐ 1 (bản vẽ đợt 1); nhịp lấy đặt từng loại ở màn 11.
 KHONG_SUA = {"phuongphap_giaxuat": "Chưa cho đổi ở GĐ 1", "nhip_lay_dulieu": "Đặt ở mục Nguồn dữ liệu",
@@ -96,7 +99,8 @@ AN_O_THONGSO = {"tunang_congcu_ai",   # công tắc đặt ở chỗ khác theo 
                 "anh_ai_giu_dau_c2pa",        # QĐ627 (3): đặt ở thẻ Chung
                 "chuong_tamtat",              # QĐ551: nút ở đầu bảng chuông
                 "chuong_loai_tat",            # QĐ553 (5): ngăn Thông báo
-                "mucdung_tran_5gio"}          # QĐ564: ngăn Mức dùng
+                "mucdung_tran_5gio",          # QĐ564: ngăn Mức dùng
+                "trochuyen_ngansach_lichsu"}  # P13 T3-01 (CPO C3a-TL (3)): ẩn khỏi màn
 GIAI_THICH = {"saoluu_drive": "Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive."}   # QĐ278 Z21 dòng 1
 # QĐ390 (phương án A, CDA 16g), SOAT-KH090 (a): cờ "Đăng nhập 02 lớp" là thông số hệ thống P01, không nằm trong DANHMUC
 # (không hiện ở ngăn Thông số, không đếm vào số đã đặt). Chỉ đổi qua 02 đường riêng /api/2lop/tat, /api/2lop/bat và lệnh

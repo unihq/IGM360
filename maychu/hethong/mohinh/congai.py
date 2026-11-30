@@ -38,6 +38,7 @@ from maychu.hethong.caidat import thongso
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.kekhoa.che import che
 from maychu.hethong.mohinh import dangnhap_goi, danhmuc_mohinh, loidan
+from maychu.hethong.mohinh import lichsu as lichsu_tc
 
 TRIEU = 1_000_000
 GIAY_TOIDA = 600
@@ -1672,6 +1673,9 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     if not ok:
         bo_qua.append({"nguon": ten, "lydo": lydo})
         return lydo
+    ls = _dung_cho(d, thumuc)   # P13 T3-01 (CDA PTD-23 10 (4)): dựng lại câu theo nguồn đang thử (N, trần, có công cụ)
+    if ls is not None:
+        cau = ls["chu"]
     m = re.fullmatch(r"goi_(claude|chatgpt)_(\d\d)", d["ma"] or "")
     n = _NGHE.get()
     if n is not None:
@@ -1729,7 +1733,68 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     cd = kq.get("cho_duyet")   # P19 PD79: hoãn chờ duyệt = 'xong' + lydo 'cho_duyet:<tên>'; KHÔNG thử nguồn sau (PTD-22 1.6)
     kq["nhatky_ai_id"] = _ghi_g04(d, kq, "xong", ms, viecnen_id, thumuc,
                                   lydo=("cho_duyet:" + ten_sach(cd.get("ten"))) if cd else None)
+    if ls is not None:   # P13: `trochuyen.sau_luot` xét tóm nền theo N / công cụ của nguồn vừa trả lời
+        kq["lichsu"] = {k: v for k, v in ls.items() if k != "chu"}
     return kq
+
+
+# ---------------- 0.11.0 P13 T3-01 – lịch sử theo nguồn (QĐ725; CDA PTD-23 mục 10 (4), (5); CPO C3a-TL (1)) ----------------
+# `trochuyen` giao 01 gói dữ liệu thuần (`lichsu.doc_goi`); cổng AI không đọc H07 / H08, chỉ dựng câu ngay trước MỖI lần thử
+# 01 nguồn (cả lần thử mô hình ghim và vòng `for d in ds`) – hết hạn mức chuyển nguồn trong lượt thì nguồn sau nhận câu dựng
+# cho chính nó. Lượt chạy tiếp sau duyệt (P19, câu rỗng, `--resume`) không mang gói.
+_LICHSU: contextvars.ContextVar = contextvars.ContextVar("igm360_lichsu", default=None)
+
+
+def _co_congcu_lichsu(d: dict, thumuc=None) -> bool:
+    """Nguồn mở lại được nguyên văn gốc khi cần (đường nén): Claude (công cụ Read của lượt trò chuyện); Codex = có người
+    nghe (app-server) + bản CLI đang dùng ĐẠT ca `congcu_as` (chỉ đọc kết quả đã lưu – không chạy ca kiểm); khóa API, Codex
+    exec = không (đi trần an toàn – nhánh B PTD-23 mục 5)."""
+    loai = dangnhap_goi.loai_nguon(d)
+    if loai == "goi_claude":
+        return True
+    if loai != "goi_chatgpt" or _NGHE.get() is None:
+        return False
+    try:
+        from maychu.hethong.mohinh import nangcli
+        ban = _ban_codex()
+        kq = nangcli.ket_qua_congcu(ban, thumuc) if ban else None
+    except Exception:  # noqa: BLE001 - không rõ → không nén
+        return False
+    return bool(kq and kq.get("dat") is True)
+
+
+def _dung_cho(d: dict, thumuc=None) -> dict | None:
+    g = _LICHSU.get()
+    if g is None:
+        return None
+    try:
+        return lichsu_tc.dung_lichsu(g, dangnhap_goi.loai_nguon(d), {"cua_so": danhmuc_mohinh.cua_so(d, thumuc)},
+                                     _co_congcu_lichsu(d, thumuc))
+    except Exception:  # noqa: BLE001 - lỗi dựng: giữ câu `trochuyen` dựng theo mức thận trọng 258.400
+        import logging
+        logging.getLogger(__name__).warning("Chưa dựng được lịch sử theo nguồn", exc_info=True)
+        return None
+
+
+def lichsu_du_kien(mohinh_id=None, thumuc=None) -> dict | None:
+    """Nguồn dự kiến của lượt trò chuyện (để `lichsu.truoc_luot` quyết tóm đồng bộ khi phần chưa nén > 2N): mô hình ghim
+    dùng được → nguồn đó; không thì nguồn đầu dùng được theo thứ tự. Trả {cua_so, co_congcu, loai} hoặc None."""
+    ds = _nguon(thumuc, "trochuyen")
+    chon = None
+    khoa = danhmuc_mohinh.chuan_khoa(mohinh_id, thumuc) if mohinh_id else None
+    if khoa:
+        loai, ma = danhmuc_mohinh.tach_khoa(khoa)
+        for d in ds:
+            dong = danhmuc_mohinh.dong_cua(d["id"], ma, thumuc) if ma and dangnhap_goi.loai_nguon(d) == loai else None
+            if dong and dung_duoc({**d, "mohinh": dong}, thumuc)[0]:
+                chon = {**d, "mohinh": dong}
+                break
+    if chon is None:
+        chon = next((d for d in ds if dung_duoc(d, thumuc)[0]), None)
+    if chon is None:
+        return None
+    return {"cua_so": danhmuc_mohinh.cua_so(chon, thumuc), "co_congcu": _co_congcu_lichsu(chon, thumuc),
+            "loai": dangnhap_goi.loai_nguon(chon)}
 
 
 def _tk(d: dict) -> int | None:
@@ -1784,7 +1849,8 @@ def _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc) -> dict:
 
 def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_id=None, thumuc=None,
         client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None,
-        luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False) -> dict:
+        luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False,
+        lichsu: dict | None = None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -1797,7 +1863,9 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     bỏ qua thứ tự / ghim / chuyển nguồn – R3, R4), `ma_phien` (`--resume`, câu rỗng – D2). Lượt hoãn chờ duyệt trả thêm
     `cho_duyet` {tool_use_id, ten, thamso, ma_phien} (PD79) – `ma_phien` chỉ để `trochuyen` ghi H14, không ra API.
     0.11.0 P12 PD41 (CDA phiếu 18 mục 15.7 (3)): `bo_kynang` = cờ của lượt "AI viết lại mô tả" – không chọn / không chèn thân kỹ
-    năng (`_chon_kn`), không khai công cụ đọc kỹ năng (`_co_kn_cc`); phần cố định (lõi + danh sách + hồ sơ) giữ nguyên (QĐ617)."""
+    năng (`_chon_kn`), không khai công cụ đọc kỹ năng (`_co_kn_cc`); phần cố định (lõi + danh sách + hồ sơ) giữ nguyên (QĐ617).
+    0.11.0 P13 T3-01: `lichsu` = gói lịch sử thuần của lượt trò chuyện (`lichsu.doc_goi` + `hoi`, `n_ts`) – `_thu` dựng lại
+    câu theo từng nguồn; kết quả được mang `lichsu` {N, tran, nen, bo_den_luot, cua_so, co_congcu, cuoc_nen}."""
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
     tra_web = _TRA_WEB.set(loai_viec == "trochuyen" and not chi_nguon_id)   # QĐ195: chỉ trò chuyện của anh
@@ -1809,6 +1877,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     kn = _KN_A.set(None if chi_nguon_id or bo_kynang else _chon_kn(cau_kn or cau, thumuc))   # PD34 (A); PD12: Gọi thử không; PD41
     cc = _KN_CC.set(_co_kn_cc(thumuc) if la_tc and not bo_kynang and _NGHE.get() is not None else None)   # P22 PD119; PD41
     ht = _HOITHOAI.set(hoithoai_id)   # PD35: nguồn chuông lượt bị chặn
+    lsv = _LICHSU.set(lichsu if la_tc and not ma_phien else None)   # P13 T3-01
     try:
         try:
             kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client,
@@ -1822,6 +1891,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
             kynang.ghi_dung(kq["kynang_dung"], thumuc)   # PD33: nguồn duy nhất F04
         return kq
     finally:
+        _LICHSU.reset(lsv)
         _HOITHOAI.reset(ht)
         _KN_CC.reset(cc)
         _KN_A.reset(kn)
@@ -1868,7 +1938,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                             "mohinh_id": dong["id"], "mohinh": dong["ma"], "mohinh_bao": kq.get("mohinh_bao"),
                             "ghim_hong": None, "md_hong": None, "ghim_khoa": None, "bo_qua": bo_qua,
                             "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                            **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
+                            "lichsu": kq.get("lichsu"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
                 if not str(kq).startswith("hết hạn mức"):   # nguồn đó lỗi: báo lỗi, không thử lại
                     return {"loi": "Mọi nguồn AI đều chưa dùng được", "bo_qua": bo_qua, "ghim_hong": None}
                 nghi[d["id"]] = kq   # HET_CA_TK (cả tài khoản) → vòng dưới không gọi lại
@@ -1890,7 +1960,8 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                     return {"chu": kq["chu"], "nguon": d["ten"], "nguon_id": d["id"], "nhatky_ai_id": kq["nhatky_ai_id"],
                             "mohinh_id": dong["id"], "mohinh": ma, "mohinh_bao": kq.get("mohinh_bao"), "ghim_hong": None,
                             "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                            "ghim_khoa": khoa, "bo_qua": bo_qua, **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
+                            "ghim_khoa": khoa, "bo_qua": bo_qua, "lichsu": kq.get("lichsu"),
+                            **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
                 nghi[d["id"]], nghi_mh[d["id"]], da_ghim[d["id"]] = kq, ma, ma
                 het = het or str(kq).startswith("hết hạn mức")
                 ly_tk.append(_ly_do_nghi(d, ma, kq) if str(kq).startswith("hết hạn mức") else {})
@@ -1926,7 +1997,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                         "mohinh_id": mh.get("id"), "mohinh": mh.get("ma"), "mohinh_bao": kq.get("mohinh_bao"),
                         "ghim_hong": ghim_hong, "md_hong": md_hong, "ghim_khoa": None, "bo_qua": bo_qua,
                         "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                        **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
+                        "lichsu": kq.get("lichsu"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
             if het_dau is None and str(kq).startswith("hết hạn mức"):
                 het_dau = d
             elif het_dau is None and kq in ("lỗi", "quá giờ"):   # Y36f N6

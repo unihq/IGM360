@@ -39,6 +39,12 @@ BI_DANH_CLAUDE = ("haiku", "sonnet", "opus", "fable")
 BAN_TOI_THIEU_TAILIEU = {"claude-opus-5-5": "2.1.280", "claude-sonnet-5-5": "2.1.284", "claude-haiku-5-5": "2.1.293",
                          "claude-fable-5-2": "2.1.321"}
 NHO_GIAY = 24 * 3600
+# 0.11.0 P13 T3-01 (QĐ725; CDA PTD-23 mục 10 (5)): cửa sổ dùng được (token) ghi vào G08 `khanang_json` khóa `cua_so` lúc nạp.
+# Claude: 1.000.000 (01 hằng duy nhất); Codex: `context_window` × `effective_context_window_percent` / 100 (thiếu % thì 95)
+# đọc từ `models_cache.json`; thiếu số → nhỏ nhất đang có cùng loại nguồn; không có → 258.400 (Codex 272K × 95%).
+CUA_SO_CLAUDE = 1_000_000
+CUA_SO_THIEU = 258_400
+PHANTRAM_THIEU = 95
 URL_DS = {"anthropic": "https://api.anthropic.com/v1/models", "openai": "https://api.openai.com/v1/models"}
 _BO_OPENAI = ("audio", "tts", "embedding", "image", "realtime", "transcribe", "search", "moderation", "whisper", "dall-e")
 _NHO: dict[str, float] = {}       # nguon_id → lúc nạp xong gần nhất
@@ -62,6 +68,83 @@ def _ds_codex(taikhoan: int) -> list[str]:
         return []
     ds = [m for m in ds if isinstance(m, dict) and isinstance(m.get("slug"), str) and m.get("visibility", "list") == "list"]
     return [m["slug"] for m in sorted(ds, key=lambda m: m.get("priority") if isinstance(m.get("priority"), int) else 999)]
+
+
+def _cs_codex(taikhoan: int) -> dict[str, int]:
+    """{slug: cửa sổ dùng được} từ chính `models_cache.json` của `_ds_codex` (mục thiếu / sai kiểu → bỏ qua)."""
+    tm = dangnhap_goi.thu_muc("chatgpt", taikhoan)
+    goc = tm or Path(os.environ.get("CODEX_HOME") or os.environ.get("IGM360_THUMUC_CHATGPT",
+                                                                     dangnhap_goi.GOI["chatgpt"]["thumuc"]))
+    try:
+        ds = (json.loads((goc / "models_cache.json").read_text(encoding="utf-8")) or {}).get("models") or []
+    except (OSError, ValueError, AttributeError):
+        return {}
+    kq = {}
+    for m in ds:
+        if not isinstance(m, dict) or not isinstance(m.get("slug"), str):
+            continue
+        cw, pt = m.get("context_window"), m.get("effective_context_window_percent")
+        if isinstance(cw, int) and not isinstance(cw, bool) and cw > 0:
+            pt = pt if isinstance(pt, int) and not isinstance(pt, bool) and 0 < pt <= 100 else PHANTRAM_THIEU
+            kq[m["slug"]] = cw * pt // 100
+    return kq
+
+
+def _doc_cs(j) -> int | None:
+    try:
+        v = (json.loads(j) or {}).get("cua_so") if j else None
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
+
+
+def _ghi_cua_so(cn, nguon_id: str, bang: dict[str, int] | None, tat_ca: int | None = None) -> None:
+    """Ghi khóa `cua_so` vào `khanang_json` (giữ khóa khác) cho dòng G08 của 01 nguồn: `tat_ca` = mọi dòng (Claude);
+    `bang` = theo mã mô hình (Codex). 01 giao dịch; dòng đã đúng số thì không ghi."""
+    doi = []
+    for i, ma, j in cn.execute("SELECT id, ma_mohinh, khanang_json FROM mohinh_ai WHERE nguon_ai_id = ?", (nguon_id,)).fetchall():
+        v = tat_ca if tat_ca else (bang or {}).get(ma)
+        if not v or _doc_cs(j) == v:
+            continue
+        try:
+            o = json.loads(j) if j else {}
+        except ValueError:
+            o = {}
+        o = o if isinstance(o, dict) else {}
+        o["cua_so"] = v
+        doi.append((json.dumps(o, ensure_ascii=False), i))
+    if not doi:
+        return
+    cn.execute("BEGIN IMMEDIATE")
+    try:
+        cn.executemany("UPDATE mohinh_ai SET khanang_json = ? WHERE id = ?", doi)
+        cn.execute("COMMIT")
+    except Exception:
+        if cn.in_transaction:
+            cn.execute("ROLLBACK")
+        raise
+
+
+def cua_so(d: dict, thumuc=None) -> int:
+    """Cửa sổ dùng được (token) của 01 lần thử nguồn `d` (dòng `_nguon`: id, ma, mohinh): (1) dòng G08 của mô hình;
+    (2) thiếu (mặc định của CLI, khóa API, mô hình lạ, chưa nạp) → nhỏ nhất đang có cùng loại nguồn; (3) không có → 258.400."""
+    mid = (d.get("mohinh") or {}).get("id")
+    loai = dangnhap_goi.loai_nguon(d)
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        if mid:
+            r = cn.execute("SELECT khanang_json FROM mohinh_ai WHERE id = ?", (mid,)).fetchone()
+            v = _doc_cs(r[0]) if r else None
+            if v:
+                return v
+        ds = [_doc_cs(j) for j, ma in cn.execute(
+            "SELECT m.khanang_json, n.ma FROM mohinh_ai m JOIN nguon_ai n ON n.id = m.nguon_ai_id"
+            " WHERE m.khanang_json IS NOT NULL AND coalesce(m.trangthai, 'dung') = 'dung'")
+            if dangnhap_goi.loai_nguon({"ma": ma}) == loai]
+    finally:
+        cn.close()
+    ds = [v for v in ds if v]
+    return min(ds) if ds else CUA_SO_THIEU
 
 
 def _hang_khoa(d: dict) -> str | None:
@@ -181,6 +264,10 @@ def nap(d: dict, thumuc=None, client=None) -> bool:
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
         _them(cn, d["id"], ds)
+        if g and g[0] == "claude":   # P13 T3-01: cửa sổ dùng được vào `khanang_json` (cột có sẵn, mã trước chưa dùng)
+            _ghi_cua_so(cn, d["id"], None, CUA_SO_CLAUDE)
+        elif g:
+            _ghi_cua_so(cn, d["id"], _cs_codex(g[1]))
     finally:
         cn.close()
     _NHO[d["id"]] = time.time()

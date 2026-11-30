@@ -1,0 +1,430 @@
+"""0.11.0 P13 cụm ③a – lịch sử trò chuyện gửi AI, tóm phần cũ, kiểm số (T3-01, T3-02, T3-03; QĐ724, QĐ725 phương án A).
+
+- `doc_goi` đọc H07 / H08 thành 01 gói dữ liệu thuần {tin[{id, vai, noidung, luot}], tomtat, den_tin_id, nen}; `trochuyen`
+  thêm `hoi` (câu hỏi mới), `n_ts` (Thông số N). `congai` KHÔNG đọc H07 / H08 – chỉ gọi `dung_lichsu` ngay trước MỖI lần
+  thử 01 nguồn (CDA PTD-23 mục 10 (4)): N, trần an toàn, có công cụ hay không chỉ biết sau khi chọn nguồn.
+- `dung_lichsu` (hàm thuần): đường nén = cờ toàn hệ thống BẬT + cuộc bật nén + nguồn có công cụ mở lại gốc + phần chưa nén
+  ≤ 2N + vừa trần → N14 + bản tóm + N15 + nguyên văn sau mốc (06 lượt gần nhất luôn nguyên văn). Còn lại → trần an toàn
+  40% cửa sổ: bỏ TRỌN lượt cũ nhất, câu N18 đầu khối; không bỏ tin nào thì chữ giống hệt khuôn cũ. Không cắt giữa tin.
+- `tom` (việc nền sau lượt khi phần chưa nén > N; đồng bộ trước lượt khi > 2N): gộp bản tóm cũ + ĐỦ đoạn mới, khuôn 06
+  mục ≤ 6.000 ký tự (vượt → gộp lại 01 lần, vẫn vượt → bỏ), `kiem_ban_tom` rồi ghi H07 `tomtat` + `tomtat_den_tin_id`
+  01 giao dịch kèm điều kiện mốc cũ chưa đổi; hết hạn mức → hoãn; 01 việc tóm / cuộc.
+- `NEN_BAT = False`: cờ toàn hệ thống, không hiện ở Cài đặt, TẮT tới khi Đ6 đạt (QĐ725 (4); CPO CUM3-BOSUNG). TẮT → 0 lượt
+  tóm, lịch sử theo trần an toàn + N18 khi bỏ lượt.
+"""
+# Phần lấy từ mã nguồn bên thứ ba (khung mồi lịch sử giữ phần gần nhất + không cắt bản tóm, luồng tóm gộp bản tóm cũ + đoạn mới, tóm nền sau lượt / đồng bộ khi phần chưa nén quá dài – viết lại, không chép nguyên văn; giấy phép MIT, ghi ở tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/compaction.py commit ac82eeb
+import json
+import logging
+import re
+import threading
+
+from maychu.dulieu import ketnoi
+
+log = logging.getLogger("igm360.lichsu")
+
+NEN_BAT = False        # cờ toàn hệ thống (QĐ725 (4)): TẮT tới khi Đ6 đạt + anh duyệt lúc đóng bản
+GIU_TIN = 12           # 06 lượt gần nhất nguyên văn (chốt chặn (1), PTD-23 mục 3)
+TOM_TOIDA = 6000       # trần bản tóm (ký tự)
+CHITIET_TOIDA = 2000   # trần mục "Chi tiết giữ nguyên văn" máy chủ nối (CDA PTD-23 mục 3 (2))
+N_MACDINH = 50_000     # Thông số `trochuyen_ngansach_lichsu` (ẩn khỏi màn – CPO C3a-TL (3))
+TEN_THONGSO = "trochuyen_ngansach_lichsu"
+CUA_SO_THIEU = 258_400   # = danhmuc_mohinh.CUA_SO_THIEU: mức thận trọng khi chưa biết nguồn (Codex 272K × 95%)
+VIEC_TOM = "viecnen_chung"
+
+DAU_LICHSU = "Các lượt trước của cuộc trò chuyện:"   # đầu khối cũ (e6fd38d `trochuyen.py` 308) – cuộc chưa tóm giữ nguyên
+# Chữ gửi AI: CDO Danhsach_Chu_Tam_0110.md mục 1i-2 cột A, chép nguyên văn ("<br>" = xuống dòng). N12, N13 (tệp gốc), N16,
+# N17 (câu dặn mở gốc) thuộc T3-04 – N13 chỉ dùng làm nhãn lượt trong đoạn gửi tóm (N35 ghi chú). `{số}` trong N34 là chữ
+# cho AI, không phải chỗ máy chủ điền – máy chủ chỉ thay `{toida}` (`replace`, không `format`).
+CHU = {
+    "N13": "Lượt {so}",   # N13 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N14": "Bản tóm lượt 1–{n} của cuộc này:",   # N14 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N15": "Nguyên văn lượt {m}–{cuoi}:",   # N15 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N18": ("Lượt 1–{n} không gửi kèm vì cuộc quá dài. Câu hỏi cần nội dung các lượt đó thì nói rõ với người dùng là chưa"
+            " đọc được phần đó – không đoán."),   # N18 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N34": ("Bạn đang tóm phần đầu một cuộc trò chuyện giữa người dùng và trợ lý. AI sẽ đọc bản tóm này thay cho nguyên văn"
+            " các lượt đó, nên bản tóm phải đủ và đúng.\n"
+            "Gộp bản tóm hiện có (nếu có) với đoạn hội thoại mới thành 01 bản tóm mới, đúng 06 mục theo thứ tự, mỗi mục mở"
+            " đầu bằng đúng 01 dòng tiêu đề:\n"
+            "## Chủ đề, mục tiêu\n## Quyết định đã chốt\n## Số liệu\n## Tệp, mã, tên riêng\n## Việc dở, câu hỏi mở\n"
+            "## Yêu cầu của người dùng\n"
+            "Dưới mỗi tiêu đề, mỗi ý 01 dòng, mở đầu bằng \"- \" và kết thúc bằng \"(lượt {số})\" – số lượt có ý đó; nhiều"
+            " lượt thì ghi \"(lượt 3, 7)\". Mục không có gì thì ghi đúng 01 dòng \"- Chưa có\".\n"
+            "Chép nguyên văn, không làm tròn, không đổi đơn vị: con số kèm đơn vị, ngày, giờ, tên tệp, mã, đường dẫn, tên"
+            " riêng, câu chữ hai bên đã thống nhất. Quyết định ghi đúng lời đã chốt. Mục yêu cầu ghi cả cách xưng hô, sở"
+            " thích và điều người dùng dặn tránh.\n"
+            "Ý nào đã bị thay ở lượt sau thì chỉ ghi bản mới nhất, kèm \"(thay ở lượt {số})\". Bỏ chào hỏi, cảm ơn. Không"
+            " thêm ý không có trong hội thoại, không đánh giá, không khuyên.\n"
+            "Cả bản tóm tối đa {toida} ký tự. Chỉ in bản tóm, không mở bài, không kết bài."),   # N34 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N35_co": "Bản tóm hiện có (lượt 1–{n}):",   # N35 (1) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N35_chua": "Bản tóm hiện có: chưa có.",   # N35 (2) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N35_doan": "Đoạn hội thoại cần gộp thêm (lượt {tu}–{den}):",   # N35 (3) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N36": ("Bản tóm vừa viết dài {n} ký tự, vượt mức {toida} ký tự. Viết lại ngắn hơn, vẫn đủ 06 mục và đúng khuôn trên:"
+            " gộp ý trùng, bỏ ý đã bị thay ở lượt sau, rút gọn lời diễn giải. Giữ nguyên văn mọi con số, đơn vị, ngày, giờ,"
+            " tên tệp, mã và quyết định đã chốt – không bỏ, không làm tròn. Chỉ in bản tóm."),   # N36 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N37": "Bản tóm cần viết lại:",   # N37 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N38": "Chi tiết giữ nguyên văn",   # N38 – TAM P13-CHU – chờ anh chốt (QĐ648)
+}
+# 06 tiêu đề cố định của khuôn N34 (mốc tách mục cho hộp bản tóm T3-06); bản tóm thiếu / sai thứ tự → không dùng
+TIEU_DE = ("Chủ đề, mục tiêu", "Quyết định đã chốt", "Số liệu", "Tệp, mã, tên riêng", "Việc dở, câu hỏi mở",
+           "Yêu cầu của người dùng")
+
+# ---------------- Kiểm số (CDA PTD-23 mục 10 (8); CPO C3a-TL (6)) ----------------
+# Đơn vị liền sau số (01 hằng – thêm bớt = sửa hằng này); dài trước ngắn để "đồng" không bị bắt thành "đ"
+DON_VI = ("triệu", "nghìn", "ngàn", "đồng", "chiếc", "VNĐ", "VND", "USD", "tấn", "cái", "hộp", "tỷ", "kg", "₫", "đ", "%")
+# Đuôi tệp: 14 đuôi cảnh báo QĐ709 (`trochuyen.DUOI_CANH_BAO`) + đuôi tài liệu bóc chữ (`docchu.LOAI`, PD18) + tệp chữ
+DUOI_TEP = ("html", "htm", "svg", "xhtml", "js", "mjs", "py", "sh", "bash", "bat", "cmd", "ps1", "vbs", "php",
+            "docx", "docm", "xlsx", "xlsm", "pdf", "xls", "doc", "pptx", "csv", "txt", "md", "json", "xml", "yaml", "yml",
+            "sql", "png", "jpg", "jpeg", "zip")
+_DV = "|".join(re.escape(x) for x in DON_VI)
+MAU_KIEM = (
+    re.compile(r"(?<!\d)\d{1,2}/\d{1,2}/\d{4}(?!\d)"),                                    # ngày dd/mm/yyyy
+    re.compile(r"(?<![\d:])\d{1,2}:\d{2}(?![\d:])"),                                       # giờ HH:MM
+    re.compile(r"[\w.-]+\.(?:" + "|".join(DUOI_TEP) + r")(?![\w])", re.I),                # tên tệp <chữ>.<đuôi>
+    re.compile(r"(?<![A-Za-zĐđ\d])[A-ZĐ]{1,6}[-_]?\d+(?!\d)"),                            # mã chữ hoa + số (bắt QĐ725)
+    re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?:\s?(?:" + _DV + r"))?(?![\w])"),            # số + đơn vị
+)
+CAU_TOIDA = 300   # câu chứa chi tiết dài hơn → chỉ ghi chi tiết (không cắt câu ở giữa)
+
+_KHOA_CHUNG = threading.Lock()
+_KHOA_CUOC: dict[str, threading.Lock] = {}
+_LUONG: dict[str, threading.Thread] = {}   # việc tóm nền đang / vừa chạy theo cuộc (bài kiểm chờ được)
+
+
+def so_cham(x: int) -> str:
+    """Số ≥ 1.000 có dấu chấm ngăn nghìn (quy ước mục 1i-2)."""
+    return f"{int(x):,}".replace(",", ".")
+
+
+def ngan_sach(cua_so: int, n_ts: int | None = None) -> int:
+    """N = min(Thông số N; 15% × cua_so × 0,79 ký tự / token mức xấu nhất), làm tròn xuống (CPO CUM3-BOSUNG2)."""
+    n = int(n_ts) if n_ts and int(n_ts) > 0 else N_MACDINH
+    return min(n, int(cua_so) * 15 * 79 // 10000)
+
+
+def tran_antoan(cua_so: int) -> int:
+    """Trần an toàn 40% cửa sổ dùng được ở mức xấu nhất 0,79 (PTD-23 mục 3 (5))."""
+    return int(cua_so) * 40 * 79 // 10000
+
+
+def n_thongso(thumuc=None) -> int:
+    from maychu.hethong.caidat import thongso
+    try:
+        n = int(thongso.doc_mot(TEN_THONGSO, str(N_MACDINH), thumuc))
+    except (TypeError, ValueError):
+        return N_MACDINH
+    return n if n > 0 else N_MACDINH
+
+
+def _nhan() -> tuple[dict, str]:
+    """Nhãn vai (QĐ598 lần 2 – B) + câu nối: 01 chỗ đặt ở `trochuyen.VAI_CHU`, `NOI_HOI_TIEP` (bài PD06, PD09)."""
+    from maychu.hethong.mohinh import trochuyen
+    return trochuyen.VAI_CHU, trochuyen.NOI_HOI_TIEP
+
+
+def dong(t: dict) -> str:
+    return f"{_nhan()[0][t['vai']]}: {t['noidung']}"
+
+
+def khoi(ds: list) -> str:
+    return "\n\n".join(dong(t) for t in ds)
+
+
+# ---------------- Gói dữ liệu ----------------
+def doc_goi(cn, hoithoai_id: str, bo_tin_id: str | None = None) -> dict:
+    """H07 + H08 của 01 cuộc → gói thuần. `luot` = số lượt (mỗi tin người dùng mở 01 lượt); `nen` = H07
+    `tuychon_ghim_json` khóa `nen` khác false (PTD-23 mục 3 (5); công tắc từng cuộc ở T3-06). `bo_tin_id`: tin hỏi đang chạy."""
+    r = cn.execute("SELECT tomtat, tomtat_den_tin_id, tuychon_ghim_json FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+    tomtat, den, tc = r if r else (None, None, None)
+    try:
+        tc = json.loads(tc) if tc else {}
+    except ValueError:
+        tc = {}
+    tin, so = [], 0
+    for i, v, n in cn.execute("SELECT id, vai, noidung FROM tinnhan WHERE hoithoai_id = ? AND vai IN ('nguoi', 'ai')"
+                              " ORDER BY luc, rowid", (hoithoai_id,)):
+        if i == bo_tin_id:
+            continue
+        if v == "nguoi" or so == 0:
+            so += 1
+        tin.append({"id": i, "vai": v, "noidung": n or "", "luot": so})
+    return {"tin": tin, "tomtat": tomtat, "den_tin_id": den,
+            "nen": not (isinstance(tc, dict) and tc.get("nen") is False)}
+
+
+def _doc(hoithoai_id: str, thumuc=None, bo_tin_id: str | None = None) -> dict:
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        return doc_goi(cn, hoithoai_id, bo_tin_id)
+    finally:
+        cn.close()
+
+
+def _vi_tri_moc(goi: dict) -> int:
+    """Chỉ số tin đầu tiên SAU mốc đã tóm (0 = chưa có bản tóm dùng được)."""
+    den, tt = goi.get("den_tin_id"), (goi.get("tomtat") or "").strip()
+    if not den or not tt:
+        return 0
+    for i, t in enumerate(goi["tin"]):
+        if t["id"] == den:
+            return i + 1
+    return 0
+
+
+def _dau_giu(tin: list) -> int:
+    """Chỉ số tin đầu của 06 lượt gần nhất (12 tin cuối, nới về đầu lượt – không tách 01 lượt)."""
+    if len(tin) <= GIU_TIN:
+        return 0
+    i = len(tin) - GIU_TIN
+    while i > 0 and tin[i - 1]["luot"] == tin[i]["luot"]:
+        i -= 1
+    return i
+
+
+def phan_chua_nen(goi: dict) -> list:
+    """Tin sau mốc đã tóm, ngoài 06 lượt gần nhất."""
+    moc, g = _vi_tri_moc(goi), _dau_giu(goi["tin"])
+    return goi["tin"][moc:g] if g > moc else []
+
+
+def _cau(lich_su: str, hoi: str) -> str:
+    return f"{DAU_LICHSU}\n{lich_su}\n\n{_nhan()[1]}\n{hoi}" if lich_su else hoi
+
+
+def dung_lichsu(goi: dict, loai_nguon: str | None, mohinh: dict | None, co_congcu: bool) -> dict:
+    """Dựng câu gửi AI cho 01 lần thử 01 nguồn. `mohinh` = {cua_so (token dùng được)}; `co_congcu` = nguồn mở lại được gốc
+    (Claude; Codex có người nghe + `congcu_as` đạt). Trả {chu, nen, N, tran, bo_den_luot, cua_so, co_congcu, cuoc_nen}."""
+    cs = int((mohinh or {}).get("cua_so") or CUA_SO_THIEU)
+    n, tran = ngan_sach(cs, goi.get("n_ts")), tran_antoan(cs)
+    tin, hoi = goi.get("tin") or [], goi.get("hoi") or ""
+    kq = {"N": n, "tran": tran, "cua_so": cs, "co_congcu": bool(co_congcu), "cuoc_nen": bool(goi.get("nen")),
+          "nen": False, "bo_den_luot": 0, "loai": loai_nguon}
+    if not tin:
+        return {**kq, "chu": hoi}
+    if NEN_BAT and goi.get("nen") and co_congcu:
+        moc = _vi_tri_moc(goi)
+        if len(khoi(phan_chua_nen(goi))) <= 2 * n:
+            if not moc:
+                ls = khoi(tin)
+                if len(ls) <= tran:
+                    return {**kq, "nen": True, "chu": _cau(ls, hoi)}
+            else:
+                sau = tin[moc:]
+                k = CHU["N14"].format(n=tin[moc - 1]["luot"]) + "\n" + goi["tomtat"].strip()
+                if sau:
+                    k += "\n\n" + CHU["N15"].format(m=sau[0]["luot"], cuoi=sau[-1]["luot"]) + "\n" + khoi(sau)
+                if len(k) <= tran:
+                    return {**kq, "nen": True, "chu": f"{k}\n\n{_nhan()[1]}\n{hoi}"}
+    # Trần an toàn (T3-03): từ lượt mới nhất ngược lên tới trần, bỏ TRỌN lượt cũ – không cắt giữa tin, không cắt câm
+    giu, tong, i = [], 0, len(tin)
+    while i > 0:
+        j = i - 1
+        while j > 0 and tin[j - 1]["luot"] == tin[i - 1]["luot"]:
+            j -= 1
+        them = len(khoi(tin[j:i])) + (2 if giu else 0)
+        if tong + them > tran:
+            break
+        giu, tong, i = tin[j:i] + giu, tong + them, j
+    if i == 0:
+        return {**kq, "chu": _cau(khoi(tin), hoi)}
+    bo = tin[i - 1]["luot"]
+    dau = CHU["N18"].format(n=bo)
+    chu = dau + ("\n\n" + _cau(khoi(giu), hoi) if giu else f"\n\n{_nhan()[1]}\n{hoi}")
+    return {**kq, "bo_den_luot": bo, "chu": chu}
+
+
+# ---------------- Kiểm số bản tóm ----------------
+def _chuan(s: str) -> str:
+    s = re.sub(r"\s+", " ", s or "")
+    s = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", s)                       # 1.234,5 = 1234,5
+    s = re.sub(r"(?<=\d) (?=(?:" + _DV + r")(?![\w]))", "", s)          # 1.234,5 kg = 1234,5kg
+    return s.casefold()
+
+
+def chi_tiet(doan: list) -> list[dict]:
+    """Chi tiết cần giữ trong đoạn gốc: [{chu (nguyên văn), chuan, luot, cau (câu chứa)}] theo thứ tự xuất hiện."""
+    ra, da = [], set()
+    for t in doan:
+        noi = t["noidung"]
+        cho = list(noi)
+        for mau in MAU_KIEM:
+            for m in mau.finditer("".join(cho)):
+                x = m.group(0)
+                cho[m.start():m.end()] = ["\x00"] * (m.end() - m.start())   # 01 chỗ chỉ thuộc 01 loại
+                c = _chuan(x)
+                if c in da:
+                    continue
+                da.add(c)
+                ra.append({"chu": x, "chuan": c, "luot": t["luot"], "cau": _cau_chua(noi, m.start(), m.end())})
+    return ra
+
+
+def _cau_chua(noi: str, a: int, b: int) -> str:
+    dau = max(noi.rfind("\n", 0, a), max((m.end() - 1 for m in re.finditer(r"[.!?;]\s", noi[:a])), default=-1))
+    m = re.search(r"[.!?;](?=\s|$)|\n", noi[b:])
+    cuoi = b + m.end() if m else len(noi)
+    return noi[dau + 1:cuoi].strip()
+
+
+def _co_trong(c: str, ban: str) -> bool:
+    return re.search(r"(?<![\w.,])" + re.escape(c) + r"(?![\w])", ban) is not None if c[:1].isdigit() else \
+        re.search(r"(?<![\w])" + re.escape(c) + r"(?![\w])", ban) is not None
+
+
+def dung_khuon(ban: str) -> bool:
+    dong_tieu_de = [x.strip()[3:].strip() for x in (ban or "").splitlines() if x.strip().startswith("## ")]
+    vt = [dong_tieu_de.index(t) if t in dong_tieu_de else -1 for t in TIEU_DE]
+    return all(v >= 0 for v in vt) and vt == sorted(vt)
+
+
+def kiem_ban_tom(ban: str, doan: list) -> str | None:
+    """Kiểm ở máy chủ, 0 lượt AI: khuôn 06 mục; mọi số (kèm đơn vị), ngày, giờ, tên tệp, mã chữ hoa + số của đoạn gốc phải
+    còn trong bản tóm (so sau khi chuẩn chữ). Thiếu → nối mục "## Chi tiết giữ nguyên văn" (≤ 2.000 ký tự, mỗi dòng
+    "- {chi tiết} (lượt {số})" như khuôn N34); vẫn không đủ chỗ → None (không dùng bản tóm này, lượt sau thử lại)."""
+    if not ban or not dung_khuon(ban):
+        return None
+    cb = _chuan(ban)
+    thieu = [x for x in chi_tiet(doan) if not _co_trong(x["chuan"], cb)]
+    if not thieu:
+        return ban
+    for kieu in ("cau", "chu"):
+        dong_ct, da = [], set()
+        for x in thieu:
+            v = x["cau"] if kieu == "cau" and len(x["cau"]) <= CAU_TOIDA else x["chu"]
+            d = f"- {v} (lượt {x['luot']})"
+            if d not in da:
+                da.add(d)
+                dong_ct.append(d)
+        muc = "## " + CHU["N38"] + "\n" + "\n".join(dong_ct)
+        if len(muc) <= CHITIET_TOIDA:
+            return ban.rstrip() + "\n" + muc
+    return None
+
+
+# ---------------- Tóm (T3-02) ----------------
+def cau_tom(tomtat_cu: str | None, n_cu: int, doan: list) -> str:
+    """N34 + N35: bản tóm cũ (nếu có) + ĐỦ đoạn cần gộp (không cắt từng tin), nhãn lượt N13."""
+    phan = [CHU["N34"].replace("{toida}", so_cham(TOM_TOIDA))]
+    phan.append(CHU["N35_co"].format(n=n_cu) + "\n" + tomtat_cu.strip() if tomtat_cu and n_cu else CHU["N35_chua"])
+    nhom, cu = [], None
+    for t in doan:
+        if t["luot"] != cu:
+            nhom.append(CHU["N13"].format(so=t["luot"]))
+            cu = t["luot"]
+        nhom.append(dong(t))
+    phan.append(CHU["N35_doan"].format(tu=doan[0]["luot"], den=doan[-1]["luot"]) + "\n" + "\n".join(nhom))
+    return "\n\n".join(phan)
+
+
+def cau_gop(ban: str) -> str:
+    """N36 + N37 đi kèm N34 (khuôn) để AI giữ đúng 06 mục."""
+    return "\n\n".join((CHU["N34"].replace("{toida}", so_cham(TOM_TOIDA)),
+                        CHU["N36"].replace("{n}", so_cham(len(ban))).replace("{toida}", so_cham(TOM_TOIDA)),
+                        CHU["N37"] + "\n" + ban))
+
+
+def _hoi_ai(cau: str, thumuc=None) -> tuple[str, str | None]:
+    """01 lượt việc nền chung (`viecnen_chung`, không kỹ năng, không người nghe). Trả ('xong', chữ) | ('hoan' | 'loi' |
+    'rong', None). Hết hạn mức → 'hoan' (lượt sau thử lại; lượt trò chuyện không hỏng)."""
+    from maychu.hethong.mohinh import congai
+    tok = congai._NGHE.set(None)
+    try:
+        kq = congai.goi(cau, loai_viec=VIEC_TOM, bo_kynang=True, thumuc=thumuc)
+    finally:
+        congai._NGHE.reset(tok)
+    if "loi" in kq:
+        het = any(str(b.get("lydo") or "").startswith("hết hạn mức") for b in kq.get("bo_qua") or [])
+        return ("hoan" if het else "loi"), None
+    chu = (kq.get("chu") or "").strip()
+    return ("xong", chu) if chu else ("rong", None)
+
+
+def _khoa(hoithoai_id: str) -> threading.Lock:
+    with _KHOA_CHUNG:
+        return _KHOA_CUOC.setdefault(hoithoai_id, threading.Lock())
+
+
+def tom(hoithoai_id: str, n: int, thumuc=None, nguong: int | None = None, cho: bool = True,
+        bo_tin_id: str | None = None) -> str:
+    """Tóm phần chưa nén (ngoài 06 lượt) khi dài hơn `nguong` (mặc định N). `cho`: đồng bộ chờ việc đang chạy; nền không
+    chờ (01 việc / cuộc). Trả 'da_tom' | 'chua_can' | 'dang_tom' | 'hoan' | 'loi' | 'rong' | 'qua_dai' | 'sai_khuon' | 'thieu' |
+    'doi_moc' | 'khong_co'."""
+    k = _khoa(hoithoai_id)
+    if not k.acquire(blocking=cho):
+        return "dang_tom"
+    try:
+        g = _doc(hoithoai_id, thumuc, bo_tin_id)
+        if not g["tin"]:
+            return "khong_co"
+        moc = _vi_tri_moc(g)
+        doan = phan_chua_nen(g)
+        if not doan or len(khoi(doan)) <= (n if nguong is None else nguong):
+            return "chua_can"
+        tt, ban = _hoi_ai(cau_tom(g["tomtat"] if moc else None, g["tin"][moc - 1]["luot"] if moc else 0, doan), thumuc)
+        if tt != "xong":
+            return tt
+        if len(ban) > TOM_TOIDA:   # gộp lại 01 lần, không cắt câm
+            tt, ban = _hoi_ai(cau_gop(ban), thumuc)
+            if tt != "xong":
+                return tt
+            if len(ban) > TOM_TOIDA:
+                return "qua_dai"
+        if not dung_khuon(ban):   # rỗng / sai khuôn 06 mục → không dùng (chốt chặn (4))
+            return "sai_khuon"
+        ban = kiem_ban_tom(ban, doan)
+        if ban is None:
+            return "thieu"
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            cn.execute("BEGIN IMMEDIATE")
+            r = cn.execute("UPDATE hoithoai SET tomtat = ?, tomtat_den_tin_id = ? WHERE id = ? AND tomtat_den_tin_id IS ?",
+                           (ban, doan[-1]["id"], hoithoai_id, g["den_tin_id"]))
+            cn.execute("COMMIT")
+        except BaseException:
+            if cn.in_transaction:
+                cn.execute("ROLLBACK")
+            raise
+        finally:
+            cn.close()
+        return "da_tom" if r.rowcount == 1 else "doi_moc"
+    finally:
+        k.release()
+
+
+def _tom_nen(hoithoai_id: str, n: int, thumuc=None) -> None:
+    try:
+        tom(hoithoai_id, n, thumuc, cho=False)
+    except Exception:  # noqa: BLE001 - việc nền lỗi không làm hỏng lượt; lượt sau theo trần an toàn / thử lại
+        log.warning("Chưa tóm được phần đầu cuộc trò chuyện", exc_info=True)
+
+
+def sau_luot(hoithoai_id: str, ls: dict | None, thumuc=None) -> threading.Thread | None:
+    """Sau lượt được: cờ BẬT + cuộc bật nén + nguồn vừa trả lời có công cụ → 01 việc tóm nền (khi phần chưa nén > N)."""
+    if not NEN_BAT or not ls or not ls.get("co_congcu") or not ls.get("cuoc_nen"):
+        return None
+    with _KHOA_CHUNG:
+        t = _LUONG.get(hoithoai_id)
+        if t is not None and t.is_alive():
+            return None
+        t = threading.Thread(target=_tom_nen, args=(hoithoai_id, int(ls["N"]), thumuc), daemon=True,
+                             name="igm360-tom-" + hoithoai_id)
+        _LUONG[hoithoai_id] = t
+    t.start()
+    return t
+
+
+def truoc_luot(goi: dict, hoithoai_id: str, du_kien: dict | None, thumuc=None, bo_tin_id: str | None = None) -> dict:
+    """Trước lượt: phần chưa nén > 2N theo nguồn dự kiến (`congai.lichsu_du_kien`) → tóm đồng bộ rồi đọc lại gói.
+    Tóm lỗi / hết hạn mức → giữ gói cũ (`dung_lichsu` về trần an toàn)."""
+    if not NEN_BAT or not goi.get("nen") or not du_kien or not du_kien.get("co_congcu"):
+        return goi
+    n = ngan_sach(du_kien.get("cua_so") or CUA_SO_THIEU, goi.get("n_ts"))
+    if len(khoi(phan_chua_nen(goi))) <= 2 * n:
+        return goi
+    try:
+        if tom(hoithoai_id, n, thumuc, nguong=2 * n, cho=True, bo_tin_id=bo_tin_id) != "da_tom":
+            return goi
+        moi = _doc(hoithoai_id, thumuc, bo_tin_id)
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa tóm được trước lượt", exc_info=True)
+        return goi
+    return {**moi, "hoi": goi.get("hoi"), "n_ts": goi.get("n_ts")}
