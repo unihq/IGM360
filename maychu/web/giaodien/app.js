@@ -1941,7 +1941,7 @@ function dxkHtml(x) {   // PD113: 01 thẻ / tin đề xuất; tin kết quả '
   else if (t === 'khong_tep') h = dxkDong('triangle-alert', 'var(--xem)', xdDien(C.K32));
   else if (t === 'da_luu') h = dxkGon('circle-check', 'var(--dat)', xdDien(C.K10, {'{tên}': ten, '{n}': esc(String(x.dxk.phienban || 1))}))
       // CDO T408 (1) – Q704_kn_daluu_1440: khối nhắc tải RIÊNG dưới K10 – icon info + QĐ645 (14) + nút "Tải bản đang dùng" cùng hàng (390 xuống dòng)
-      + (p.ma ? '<div class="dxk-nhac" role="note">' + icoMau(ICON.info, 'var(--xanh-chu)', 16) + '<span>' + cum(CHU_SUA['d14']) + '</span>'
+      + (p.ma ? '<div class="dxk-nhac" role="note">' + icoMau(ICON['info'], 'var(--xanh-chu)', 16) + '<span>' + cum(CHU_SUA['d14']) + '</span>'
         + '<button type="button" class="btn btn-phu nho" data-dxk-tep="' + esc(p.ma) + '">' + icoMau(ICON.download, 'var(--chu)', 16) + esc(CHU_KN_NUT.tai_ban) + '</button></div>' : '');
   else if (t === 'tu_choi') h = dxkGon('circle-x', 'var(--phu)', xdDien(C.K11, {'{tên}': ten, '{n}': esc(String((D.dxk && D.dxk[ma] && D.dxk[ma].phienban_goc) || 1))}));
   else if (t === 'het_han') h = dxkGon('clock-alert', 'var(--phu)', xdDien(C.K12));
