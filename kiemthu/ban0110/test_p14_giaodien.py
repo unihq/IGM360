@@ -337,6 +337,7 @@ class KiemSoatCheoT50506(unittest.TestCase):   # CDO T50506-SOAT-KQ (5.474) + CP
 
     def test_390_vung_bam_44(self):   # PHẢI (4): Quychuan 443 – nút hàng hội thoại + hàng chân ≥ 44 trên điện thoại
         self.assertIn(".mb #p08 .ht{min-height:44px}", doc("index.html"))
+        self.assertIn(".mb #p08 [data-p14-ve]{width:44px;height:44px}", doc("index.html"))   # CDO T50506-SOAT-2-KQ (a): nút ‹ quay lại
 
     def test_xem_ngay_cho_ba(self):   # NÊN (5): HC-01-DO-2 – ngày đứng chỗ ⋯; ⋯ chỉ hiện khi chọn / mở menu / rê / có tiêu điểm
         kq = chay_506("""
@@ -346,6 +347,10 @@ class KiemSoatCheoT50506(unittest.TestCase):   # CDO T50506-SOAT-KQ (5.474) + CP
         self.assertIn('class="ht-hang xem"', kq["h"])
         html = doc("index.html")
         self.assertIn(".ht-hang.xem .ht-ba{display:none}", html)
+        # CDO T50506-SOAT-2-KQ (b): mép phải số đếm đầu mục = ngày = ⋯ (đầu mục lề phải 04 → hàng lề phải 04, nút hàng lề phải 0)
+        self.assertIn(".ht-xem-dau{display:flex;align-items:center;gap:6px;padding:8px 4px 6px}", html)
+        self.assertIn(".ht-hang.xem{padding-right:4px}", html)
+        self.assertIn(".ht-hang.xem .ht{padding-right:0}", html)
         self.assertIn(".ht-hang.xem:hover .ht-ba,.ht-hang.xem.on .ht-ba,.ht-hang.xem.mo .ht-ba,.ht-hang.xem:focus-within .ht-ba{display:flex}", html)
         self.assertIn(".ht-hang.xem:hover .ht .ht-so,.ht-hang.xem.on .ht .ht-so,.ht-hang.xem.mo .ht .ht-so,.ht-hang.xem:focus-within .ht .ht-so{display:none}", html)
 

@@ -348,10 +348,13 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .ht-hang.on .ht-ba,.ht-hang.mo .ht-ba{border:1px solid var(--ke);background:var(--khoi)}
 /* TẠM HC-01 (HC-01-DO-2): mục Đã lưu trữ / Đã xóa – ngày đứng chỗ ⋯; ⋯ chỉ hiện khi chọn / mở menu / rê / có tiêu điểm */
 .ht-hang.xem .ht-ba{display:none}
+.ht-hang.xem{padding-right:4px}   /* mép phải số đếm đầu mục (lề 04) = ngày = ⋯ */
+.ht-hang.xem .ht{padding-right:0}
 .ht-hang.xem:hover .ht-ba,.ht-hang.xem.on .ht-ba,.ht-hang.xem.mo .ht-ba,.ht-hang.xem:focus-within .ht-ba{display:flex}
 .ht-hang.xem:hover .ht .ht-so,.ht-hang.xem.on .ht .ht-so,.ht-hang.xem.mo .ht .ht-so,.ht-hang.xem:focus-within .ht .ht-so{display:none}
 .nhom-ghim{display:flex;align-items:center;gap:6px}   /* TC_thumuc: icon ghim cách chữ "ĐÃ GHIM" 06 px */
 .mb #p08 .ht{min-height:44px}   /* Quychuan 443: nút hàng hội thoại, hàng chân ≥ 44 trên điện thoại */
+.mb #p08 [data-p14-ve]{width:44px;height:44px}   /* nút ‹ quay lại danh sách (mục Đã lưu trữ / Đã xóa) */
 .ht-hang.sua{padding:4px 6px;gap:8px}
 .ht-ten{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--xanh-chu);border-radius:6px;font:inherit;font-size:13px;background:var(--khoi);color:var(--chu)}
 .ht-menu{width:210px;padding:6px}   /* TC_menu_1440: ~210, mép phải canh nút ⋯ (p14ViTri) – lùi trong cột */
