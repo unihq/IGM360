@@ -149,6 +149,27 @@ const DO_M05C = `(async () => { const ngu = ms => new Promise(r => setTimeout(r,
 const CHEN_100 = `(async () => { const ds = document.querySelector('#ds-ht'); let h = '';
   for (let i = 1; i <= 100; i++) h += '<button class="ht gia-dai"><span>Hội thoại mẫu ' + i + ' – dữ liệu giả</span></button>';
   ds.insertAdjacentHTML('beforeend', h); await new Promise(r => setTimeout(r, 300)); })()`;
+// M16 (0.11.0 P14 T5-05, PD47): 500 cuộc thật (maythu_ci.gieo_m16) – cuộn cột tới cuối 04 lần: mỗi lần tự tải thêm 20 (lề 120 px),
+// trang không trôi (máy tính); tải lại như sau 01 lượt trả lời (napDsHt) → chỗ cuộn cột giữ nguyên.
+const DO_M16 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  const c = document.getElementById('ds-ht'); if (!c) return {loi_man: 'chưa hiện #ds-ht'};
+  const dem = () => c.querySelectorAll('.ht[data-ht]').length, tr = document.scrollingElement, cuon = () => c.scrollHeight > c.clientHeight ? c : tr;
+  const y0 = tr.scrollTop, buoc = [dem()];
+  for (let i = 0; i < 4; i++) { const v = cuon(); v.scrollTop = v.scrollHeight; await ngu(1200); buoc.push(dem()); }
+  const troi = c.scrollHeight > c.clientHeight ? Math.abs(tr.scrollTop - y0) : 0;
+  const v = cuon(); v.scrollTop = Math.min(300, v.scrollHeight); await ngu(200); const y1 = v.scrollTop;
+  await napDsHt(); await ngu(300);
+  return {buoc, troi, lech: Math.abs(cuon().scrollTop - y1), nut: c.querySelectorAll('button[data-ht-them]').length,
+    cuon_ngang: tr.scrollWidth > innerWidth + 1}; })()`;
+// M17 (PD48): 01 cuộc 300 tin (m17-ht) – mở cuộc (30 tin cuối), cuộn lên đầu vùng tin → tự tải 30 tin cũ; tin đang đứng đầu giữ vị trí
+const DO_M17 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  await moHt('m17-ht'); await ngu(800);
+  const ds = () => [...document.querySelectorAll('#ds-tin .tn')], dau = ds()[0]; if (!dau) return {loi_man: 'chưa có tin'};
+  const chu = dau.textContent.trim().slice(0, 7), n0 = ds().length, c = vungCuon();
+  c.scrollTop = 0; await ngu(80); const t0 = dau.getBoundingClientRect().top; c.dispatchEvent(new Event('scroll')); await ngu(1500);
+  const lai = ds().find(e => e.textContent.trim().startsWith(chu));
+  return {n0, n1: ds().length, chu, lech: lai ? Math.abs(lai.getBoundingClientRect().top - t0) : null,
+    dau_moi: (ds()[0] || {textContent: ''}).textContent.trim().slice(0, 7), cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;
 const DO_M10 = `(async () => { ${CONG_CU} const ngu = ms => new Promise(r => setTimeout(r, ms));
   const p = document.getElementById('p08'), tr = p.querySelector('.tc-trai'), g = p.querySelector('.tc-giua'), ds = p.querySelector('#ds-ht'), hang = p.querySelector('.tc-hang'), ct = document.querySelector('.cuon-trong');
   const truoc = {hang: R(hang), ct: ct.scrollTop, trang: document.scrollingElement.scrollTop};
@@ -752,6 +773,8 @@ for (const kho of KHO) {
   }
   if (BAI.includes('M07') && !kho[2]) CA.push(...CA_M07(kho, NOI));
   if (BAI.includes('M07') && kho[2]) CA.push({ten: 'M07_390', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 400, do: `(() => { const v = document.querySelector('#p08 .tc-vach'); return {vach_hien: !!v && v.getClientRects().length > 0, dai_hien: [...document.querySelectorAll('#p08 .tc-dai, [data-tc-thu]')].some(e => e.getClientRects().length > 0)}; })()`});
+  if (BAI.includes('M16')) CA.push({ten: 'M16_tu_tai', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 600, do: DO_M16, anh: false});
+  if (BAI.includes('M17')) CA.push({ten: 'M17_tin_cu', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M17, anh: false});
   if (BAI.includes('M10') && !kho[2]) CA.push({ten: 'M10_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), CHEN_100), cho_sau: 400, do: DO_M10, anh: true});
   if (BAI.includes('M11') && !kho[2]) CA.push({ten: 'M11_thanh', kho, chedo: CHEDO, cho: 2200, truoc: MO('03'), cho_sau: 400, do: DO_M11, anh: kho[0] === 1440});
   if (BAI.includes('M12') && !kho[2]) for (const n of ['thongbao', 'chung']) CA.push({ten: 'M12_' + n, kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 600, do: DO_M12(n), anh: kho[0] === 1440});

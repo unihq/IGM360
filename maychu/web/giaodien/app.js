@@ -1986,6 +1986,45 @@ function dxkAnChay(s) {
 }
 const dxkDongChay = () => '<p class="dxk-dang">' + icoMau(ICON.loader, 'var(--phu)', 16) + '<span>' + cum(CHU_DXK.K01) + '</span></p>';
 // </DXK>
+// <P14> 0.11.0 P14 cụm ⑤b T5-05 (PD47, PD48; QĐ685 + Bổ sung QĐ685: 20 / lần, `limit = số đang hiện + 1`, lề 120 px; chữ
+// "Tải thêm" QĐ698 S32 F05-7 – CDO T505-CHU-KQ). Danh sách cuộc: máy chủ trả `gioihan − 1` cuộc + `con_nua` (dòng dò); dòng canh
+// cuối + IntersectionObserver tự tải 20 cuộc kế; trình duyệt không có IntersectionObserver → dòng cuối là nút "Tải thêm".
+// Tin trong cuộc: cuộn lên đầu vùng tin → 30 tin cũ hơn theo con trỏ mã tin đầu (`truoc`), bù `scrollTop` giữ tin đang xem.
+const CHU_P14 = {taiThem: "Tải thêm"};   // QĐ698 (Bangdulieu GD1 S32 F05-7)
+const P14 = {so: 20, con: false, dang: false, io: null, tinCu: false, dangTin: false};
+const P14_TRANG = 20, P14_TIN = 30, P14_LE = '120px';
+async function napDsHt() {   // gioihan = số đang hiện + 1; tải lại (sau lượt, sau thao tác) giữ số đang hiện + chỗ cuộn cột
+  const ds = await api('/trochuyen?gioihan=' + (P14.so + 1));
+  D.ht = ds.hoithoai || []; P14.con = !!ds.con_nua; D.htDem = {luu: ds.so_luutru || 0, xoa: ds.so_daxoa || 0};
+  if ('nen_bat' in ds) D.nenBat = !!ds.nen_bat;
+  const c = $('#ds-ht'), y = c ? c.scrollTop : 0; veDsHt(); if (c) c.scrollTop = y; p14Canh(); return ds; }
+const p14HtmlCanh = () => !P14.con ? '' : typeof IntersectionObserver === 'function'
+  ? '<div class="ht-canh" data-ht-them aria-hidden="true"></div>'
+  : '<button type="button" class="ht-them" data-ht-them>' + esc(CHU_P14.taiThem) + '</button>';
+function p14Canh() {   // gắn IntersectionObserver cho dòng canh (vùng cuộn của cột nếu cột cuộn riêng, không thì màn hình)
+  if (P14.io) { P14.io.disconnect(); P14.io = null; }
+  const el = document.querySelector('#ds-ht [data-ht-them]'); if (!el || typeof IntersectionObserver !== 'function') return;
+  const c = $('#ds-ht'), goc = c && c.scrollHeight > c.clientHeight ? c : null;
+  P14.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) p14Them(); }, {root: goc, rootMargin: P14_LE});
+  P14.io.observe(el); }
+async function p14Them() {   // 20 cuộc kế; lỗi → giữ số cũ (lần sau thử lại)
+  if (P14.dang || !P14.con) return; P14.dang = true; P14.so += P14_TRANG;
+  try { await napDsHt(); } catch (e) { P14.so -= P14_TRANG; if (e.status !== 401) bao(cau(e.message), 'loi'); } finally { P14.dang = false; } }
+async function p14TinCu() {   // PD48: 30 tin cũ hơn tin đầu đang hiện; cuộc đổi giữa chừng → bỏ kết quả
+  const id = D.htId; if (P14.dangTin || !P14.tinCu || !id || !(D.tin || []).length) return; P14.dangTin = true;
+  try { const d = await api('/trochuyen/' + encodeURIComponent(id) + '?truoc=' + encodeURIComponent(D.tin[0].id) + '&gioihan=' + P14_TIN);
+    if (D.htId !== id) return;
+    const c = vungCuon(), k = $('#ds-tin'), neo = k && k.firstElementChild, moi = d.tinnhan || [], ds = [...moi, ...D.tin];
+    P14.tinCu = !!d.con_cu;
+    if (neo) {   // M17: chèn tin cũ lên đầu, GIỮ nút cũ; bù theo vị trí thật của tin đang đứng đầu (lệch ≤ 1 px)
+      const t0 = neo.getBoundingClientRect().top; D.tin = ds; k.insertAdjacentHTML('afterbegin', moi.map((x, i) => tinHtml(x, i, ds)).join(''));
+      if (c) c.scrollTop += neo.getBoundingClientRect().top - t0; }
+    else { const h0 = c ? c.scrollHeight : 0, y0 = c ? c.scrollTop : 0; veTin(ds, true); if (c) c.scrollTop = y0 + (c.scrollHeight - h0); } }
+  catch (e) { if (e.status !== 401) bao(cau(e.message), 'loi'); } finally { P14.dangTin = false; } }
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('button[data-ht-them]')) p14Them(); });
+document.addEventListener('scroll', ev => { if (!P14.tinCu || P14.dangTin) return; const c = vungCuon();   // cuộn lên đầu vùng tin
+  if (c && (ev.target === c || (c === document.scrollingElement && ev.target === document)) && c.scrollTop < 120) p14TinCu(); }, true);
+// </P14>
 // ---- Màn 08 Trò chuyện AI
 function nhomNgay(iso) { const d = hien(iso || '').slice(0, 10), h = homNay(), q = new Date(Date.parse(h) - 86400e3).toISOString().slice(0, 10), t = new Date(Date.parse(h) - 6 * 86400e3).toISOString().slice(0, 10);
   const N = CHU_TC['1']; return d === h ? N[1] : d === q ? N[2] : d >= t ? N[3] : N[4]; }   // PD14: nhãn QĐ455 dòng 1 + "CŨ HƠN" QĐ546 (14); 07 ngày = hôm nay lùi 06 ngày
@@ -1994,7 +2033,8 @@ function veDsHt() {
   D.ht.filter(x => !tim || (x.tieude || '').toLowerCase().includes(tim)).forEach(x => { const n = nhomNgay(x.cap_nhat_luc);
     if (n !== nhom) { h += '<div class="nhom-ht">' + n + '</div>'; nhom = n; }
     h += '<button class="ht' + (x.id === D.htId ? ' on' : '') + '" data-ht="' + esc(x.id) + '">' + ICON['message-square'] + '<span>' + esc(x.tieude) + '</span></button>'; });
-  $('#ds-ht').innerHTML = h || '<div class="t12 phu">Chưa có cuộc trò chuyện nào.</div>';
+  $('#ds-ht').innerHTML = (h || '<div class="t12 phu">Chưa có cuộc trò chuyện nào.</div>') + (typeof p14HtmlCanh === 'function' ? p14HtmlCanh() : '');   // P14 T5-05: dòng canh / nút Tải thêm
+  if (typeof p14Canh === 'function') p14Canh();   // vẽ lại cột (mở cuộc, tìm) → gắn lại dòng canh mới
 }
 function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
   if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + '<div class="tn toi"><div class="tn-noi">' + esc(x.noidung).replace(/\n/g, '<br>') + '</div></div>';
@@ -2011,7 +2051,7 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
 function veTin(ds, giu) { D.tin = ds; $('#ds-tin').innerHTML = ds.map(tinHtml).join(''); S.tc = ds.length ? 'co' : 'rong'; ve();
   const c = vungCuon(); if (c && !giu) c.scrollTop = c.scrollHeight; }   // SUA-P3: vùng cuộn thật; `giu` = người đọc đã cuộn lên
 async function napTroChuyen() {
-  try { const ds = await api('/trochuyen'); D.ht = ds.hoithoai; D.nenBat = !!ds.nen_bat; veDsHt();   // 0.11.0 P13 T3-06: cờ toàn hệ thống (cuộc mới chưa mở lần nào)
+  try { await napDsHt();   // P14 T5-05: 20 / lần (gioihan 21); 0.11.0 P13 T3-06: `nen_bat` cờ toàn hệ thống (cuộc mới chưa mở lần nào)
     const md = D.md || await api('/mohinh').catch(() => null); if (md) D.md = md;
     await napDsMh(); veNutMh();   // QĐ178 (Z10): bỏ ô chọn nguồn đầu cuộc, nút chọn mô hình dưới khung nhập
   } catch (e) { if (e.status && e.status !== 401) bao(cau(e.message), 'loi'); }
@@ -2045,9 +2085,9 @@ async function xongLuot(ds, tl, gh) {   // T1, T2: thay toàn bộ phần đang 
   // 0.11.0 PD85: lượt dừng chờ duyệt (tin xin duyệt + tin AI 'dung') hoặc còn tin chờ bị bỏ qua khi gửi tin mới → tải lại cuộc đã lưu
   if (D.htId && ((tl && tl.phu && tl.phu.loai === 'xin_duyet') || (typeof xdCho === 'function' && xdCho(ds)))) { ghiHong(tl, gh); await moHt(D.htId); veNutMh(); return; }
   if (D.nenBat && D.htId) { try { const c = await api('/trochuyen/' + encodeURIComponent(D.htId)); ghiHong(tl, gh); veTin(c.tinnhan, !day); veNutMh();   // 0.11.0 P13 T3-06: cờ BẬT – tin `da_tom` ghi trong lượt chỉ có ở bản đã lưu
-      D.ht = (await api('/trochuyen')).hoithoai; veDsHt(); return; } catch (e) { /* vẽ như cũ */ } }
+      await napDsHt(); return; } catch (e) { /* vẽ như cũ */ } }   // P14 T5-05: giữ số đang hiện + chỗ cuộn
   ghiHong(tl, gh); veTin([...ds, tl, ...(tl && tl.tin_them ? [tl.tin_them] : [])], !day); veNutMh();   // P21 PD112: + tin đề xuất kỹ năng (PD104)
-  try { D.ht = (await api('/trochuyen')).hoithoai; veDsHt(); } catch (e) { /* danh sách cuộc cập nhật ở lần sau */ } }
+  try { await napDsHt(); } catch (e) { /* danh sách cuộc cập nhật ở lần sau */ } }   // P14 T5-05: giữ số đang hiện + chỗ cuộn
 function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id;
   const es = new EventSource('/api/trochuyen/luot/' + encodeURIComponent(id) + '/sukien'); LUOT.es = es;
   es.onmessage = m => { if (LUOT.id !== id) return; let e; try { e = JSON.parse(m.data); } catch (_) { return; }
@@ -2063,7 +2103,7 @@ function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id;
 const htmlChoCn = t => '<div class="tn-bao">' + icoMau(ICON['cloud-download'], 'var(--xem)', 16) + '<span class="f1">' + cum(t) + '</span></div>';
 // </LUOT>
 async function moHt(id) { boLuot(); if (XT && XT.ht !== id) dongXem();   // 0.11.0 PD84: sang cuộc khác thì đóng khung xem
-  const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id;
+  const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id; P14.tinCu = !!d.con_cu;   // P14 T5-05: 30 tin cuối + còn tin cũ
   D.nenBat = !!d.nen_bat; D.htNen = d.nen !== false; p13NutTc();   // 0.11.0 P13 T3-06: cờ toàn hệ thống + công tắc tự tóm của cuộc
   $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh();
   if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay()); S.tc = 'dang'; ve();   // nối lại lượt đang chạy

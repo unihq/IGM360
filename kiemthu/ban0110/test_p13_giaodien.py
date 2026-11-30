@@ -216,7 +216,9 @@ class KiemHopVaMenu(unittest.TestCase):
         self.assertIn("p13NutTc()", mo)
         moi = next(x for x in a.split("\n") if "else if ('tcMoi' in d)" in x)
         self.assertIn("p13NutTc()", moi)
-        self.assertIn("D.nenBat = !!ds.nen_bat", cat(a, "async function napTroChuyen()", "// <LUOT>"))       # cờ biết trước khi mở cuộc
+        # cờ biết trước khi mở cuộc – P14 T5-05: napTroChuyen nạp danh sách qua napDsHt (đọc `nen_bat` từ cùng lần gọi)
+        self.assertIn("await napDsHt()", cat(a, "async function napTroChuyen()", "// <LUOT>"))
+        self.assertIn("D.nenBat = !!ds.nen_bat", cat(a, "async function napDsHt()", "const p14HtmlCanh"))
         self.assertIn("if (!ht0) { D.htNen = true; p13NutTc(); }", cat(a, "async function guiTin(", "catch (e) {"))   # cuộc mới: bật
 
 

@@ -58,6 +58,8 @@ LUOT = [
     ("M25", {"BAI": "M25", "KHO": "1440,1024,390"}),   # 0.11.0 P19 (PD84, QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
     ("M27", {"BAI": "M27", "KHO": "1440,1280,1024,390"}),   # 0.11.0 P19 (PD117, PD118, QĐ716): đường ngăn, tự đóng, tự thu cột
     ("M27", {"BAI": "M27", "KHO": "1440", "CHEDO": "toi"}),
+    ("M16", {"BAI": "M16", "KHO": "1440,1024"}),   # 0.11.0 P14 T5-05 (PD47): 500 cuộc thật – tự tải 20 / lần, không trôi, không nhảy (390: cột danh sách không ở màn trò chuyện)
+    ("M17", {"BAI": "M17", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-05 (PD48): 01 cuộc 300 tin – cuộn lên tải 30 tin cũ, lệch ≤ 1 px
     ("M29", {"BAI": "M29", "KHO": "1440,1024,390"}),   # 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm, dòng báo bỏ lượt cũ, cờ TẮT
     ("M29", {"BAI": "M29", "KHO": "1440,1024,390", "CHEDO": "toi"}),
 ]
@@ -338,6 +340,31 @@ def cham(bai, d):
             kq.append(f"thân thu gọn {g.get('thu_dong')} dòng (cần đúng 05)")
         if not dt and g.get("cot_ten") != 96:
             kq.append(f"cột tên Trước · Sau {g.get('cot_ten')} px (cần 96)")
+    elif bai == "M16":   # 0.11.0 P14 T5-05 (PD47; QĐ685 + Bổ sung): tự tải 20 / lần, không trôi trang, không nhảy chỗ cuộn sau 01 lượt
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        b = g.get("buoc") or []   # lần đầu ≥ 20 (cột chưa đầy thì tự tải tiếp tới khi dòng canh ra ngoài lề 120 px); mỗi lần cuộn tới cuối +20
+        if len(b) < 5 or b[0] < 20 or b[0] % 20 or any(y - x != 20 for x, y in zip(b, b[1:])):
+            kq.append(f"số cuộc sau mỗi lần cuộn tới cuối {b} (cần lần đầu ≥ 20, mỗi lần +20)")
+        if (g.get("troi") or 0) > 0.5:
+            kq.append(f"trang trôi {g['troi']} px khi cuộn cột")
+        if g.get("lech") is None or g["lech"] > 1:
+            kq.append(f"tải lại sau lượt: chỗ cuộn cột lệch {g.get('lech')} px (tối đa 1)")
+        if g.get("nut"):
+            kq.append(f"có {g['nut']} nút Tải thêm khi trình duyệt có IntersectionObserver")
+        if g.get("cuon_ngang"):
+            kq.append("trang cuộn ngang")
+    elif bai == "M17":   # PD48: cuộn lên đầu → +30 tin cũ, tin đang xem lệch ≤ 1 px
+        if g.get("loi_man"):
+            kq.append(g["loi_man"])
+        if (g.get("n0"), g.get("n1")) != (30, 60):
+            kq.append(f"số tin trước / sau khi cuộn lên {g.get('n0')} / {g.get('n1')} (cần 30 / 60)")
+        if g.get("lech") is None or g["lech"] > 1:
+            kq.append(f"tin đang xem lệch {g.get('lech')} px (tối đa 1)")
+        if g.get("dau_moi") != "M17-240":
+            kq.append(f"tin đầu sau khi tải {g.get('dau_moi')} (cần M17-240)")
+        if g.get("cuon_ngang"):
+            kq.append("trang cuộn ngang")
     elif bai == "M22":   # 0.11.0 P19 (phiếu mục 5, PD85): 01 khối / dấu; 0 đè, 0 tràn, 0 cắt; chữ ≥ 4,5, icon / viền nút ≥ 3; 390 nút ≥ 44; 0 vạch trái
         if g.get("loi_man"):
             kq.append(g["loi_man"])
@@ -611,6 +638,49 @@ def xoa_m25(dl: Path) -> None:
     shutil.rmtree(dl / "tam_luot" / LUOT_M25, ignore_errors=True)
 
 
+HT_M17, SO_M16, SO_M17 = "m17-ht", 500, 300
+
+
+def gieo_m16(dl: Path, ma_phien: str) -> None:
+    """0.11.0 P14 T5-05: 500 cuộc (M16) + 01 cuộc 300 tin (M17) của tài khoản thử – dữ liệu tạm của lượt đo, dọn ngay sau lượt."""
+    _an_toan(dl)
+    os.environ["IGM360_THUMUC_DULIEU"] = str(dl)
+    from maychu.dulieu import ketnoi
+    from maychu.hethong.taikhoan import phien
+    p = phien.tim(ma_phien, dl)
+    if not p:
+        raise SystemExit("mã phiên không dùng được")
+    xoa_m16(dl)
+    ng = p["nguoidung_id"]
+    luc = lambda giay: time.strftime("%Y-%m-%dT%H:%M:%S+07:00", time.gmtime(1764500000 - giay + 7 * 3600))   # giờ cố định (số mẫu)
+    cn = ketnoi.mo("Bot", dl)
+    try:
+        cn.executemany("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc, doc_luc)"
+                       " VALUES (?, 'troly', ?, ?, 'dung', ?, ?, ?)",
+                       [(f"m16-{i:03d}", ng, f"Cuộc mẫu M16 số {i:03d}", luc(600 + i * 60), luc(600 + i * 60), luc(0)) for i in range(SO_M16)])
+        cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc, doc_luc)"
+                   " VALUES (?, 'troly', ?, 'Cuộc mẫu M17 (300 tin)', 'dung', ?, ?, ?)", (HT_M17, ng, luc(0), luc(0), luc(0)))
+        cn.executemany("INSERT INTO tinnhan (id, hoithoai_id, vai, noidung, luc, trangthai) VALUES (?, ?, ?, ?, ?, 'xong')",
+                       [(f"m17-t{i:03d}", HT_M17, "nguoi" if i % 2 == 0 else "ai", f"M17-{i:03d} tin mẫu số {i:03d}.", luc(SO_M17 - i))
+                        for i in range(SO_M17)])
+        cn.commit()
+    finally:
+        cn.close()
+
+
+def xoa_m16(dl: Path) -> None:
+    _an_toan(dl)
+    os.environ["IGM360_THUMUC_DULIEU"] = str(dl)
+    from maychu.dulieu import ketnoi
+    cn = ketnoi.mo("Bot", dl)
+    try:
+        cn.execute("DELETE FROM tinnhan WHERE hoithoai_id = ?", (HT_M17,))
+        cn.execute("DELETE FROM hoithoai WHERE id = ? OR id LIKE 'm16-%'", (HT_M17,))
+        cn.commit()
+    finally:
+        cn.close()
+
+
 def main():
     tam = Path(tempfile.mkdtemp(prefix="maythu-do-"))
     dl, ra = tam / "dulieu", tam / "ketqua"
@@ -645,6 +715,10 @@ def main():
         if any(x == "M25" for x, _ in LUOT):   # 0.11.0 P19 PD84: dữ liệu giả M25 (cuộc, tin AI, tệp trong thư mục lượt) trên thư mục tạm của lượt này
             gieo_m25(dl, phien, int(os.environ.get("CONG_NGHE", "8393")))
         for bai, bien in LUOT:
+            if bai in ("M16", "M17"):   # 0.11.0 P14: 500 cuộc + 01 cuộc 300 tin chỉ có trong lượt M16 / M17 (không đổi số đo bài khác)
+                gieo_m16(dl, phien)
+            else:
+                xoa_m16(dl)
             nhan = nhan_luot(bai, bien)
             thu_muc = ra / (bai + ("_toi" if nhan != bai else ""))
             env = dict(os.environ, CONG=CONG, PHIEN=phien, TRINHDUYET=TRINHDUYET, KHONG_ANH="1", **bien)

@@ -77,7 +77,7 @@ class KiemChu087(unittest.TestCase):
         self.assertEqual(hien.count("\u00a0"), 1)                                # SUA-NBSP: đúng 01 chỗ
         self.assertIn("nối\u00a0lại", hien)                                     # ở cụm "nối lại" (Phần 3: không tách cụm)
         self.assertFalse(cau.endswith("."))                                         # báo nổi tự thêm dấu chấm
-        self.assertEqual(js.count("bao(cau(e.message), 'loi')"), 29)   # +01 QĐ711 P21 dxkBam (Lưu / Từ chối thẻ đề xuất kỹ năng, lỗi khác 404 / 409 / 410 / 422); +01 QĐ718 moCuocTb (mở cuộc từ tin chuông, lỗi khác 404); 0.10.1 F8 / PD25 (CPO chốt): 25 chỗ cũ đổi sang cau() + 02 chỗ có sẵn (dòng 535) –                      # 18 chỗ + 03 chỗ ngăn Chung (QĐ627) + 02 chỗ ngăn Két khóa + 01 chỗ ngăn Thông báo + 01 chỗ ngăn Mức dùng (0.10.0) cùng hiện câu này
+        self.assertEqual(js.count("bao(cau(e.message), 'loi')"), 31)   # +02 P14 T5-05 (p14Them, p14TinCu – tải thêm cuộc / tin cũ lỗi); +01 QĐ711 P21 dxkBam (Lưu / Từ chối thẻ đề xuất kỹ năng, lỗi khác 404 / 409 / 410 / 422); +01 QĐ718 moCuocTb (mở cuộc từ tin chuông, lỗi khác 404); 0.10.1 F8 / PD25 (CPO chốt): 25 chỗ cũ đổi sang cau() + 02 chỗ có sẵn (dòng 535) –                      # 18 chỗ + 03 chỗ ngăn Chung (QĐ627) + 02 chỗ ngăn Két khóa + 01 chỗ ngăn Thông báo + 01 chỗ ngăn Mức dùng (0.10.0) cùng hiện câu này
 
     def test_khong_con_chu_cu(self):
         for tep in ("maychu/hethong/mohinh/trochuyen.py", "maychu/web/api.py"):
