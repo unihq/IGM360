@@ -719,7 +719,7 @@ def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, m
 
 
 # ---------------- 0.11.0 P14 cụm ⑤a T5-01 (PD45, PD46; QĐ685 + Bổ sung; CDA phiếu 23 mục 16.1 (a), QA BDK-C5 (c), (d)) ----------------
-TRANG_MAC_DINH, TRANG_TOI_THIEU, TRANG_TOI_DA = 20, 20, 500   # Bổ sung QĐ685: 20 / lần, giao diện gửi `số đang hiện + 1`
+TRANG_MAC_DINH, TRANG_TOI_THIEU, TRANG_TOI_DA = 21, 21, 500   # Bổ sung QĐ685: 20 / lần + 01 dò (`số đang hiện + 1`); CPO N-C5a-2: lần đầu hiện 20
 TRANGTHAI_DS = ("dung", "luutru", "daxoa")
 _GIAY = "CAST(strftime('%s', {}) AS INTEGER)"   # CDA 16.1 (a): so giờ bằng SỐ GIÂY (chuỗi có độ lệch), không so chuỗi
 _CHUA_DOC = f"(h.doc_luc IS NULL OR {_GIAY.format('h.doc_luc')} < {_GIAY.format('h.cap_nhat_luc')})"
@@ -1385,8 +1385,9 @@ def _ten_tu_dat(cau: str) -> str:
     return dau.rsplit(" ", 1)[0] if " " in dau else s[:TEN_TU_DAT]
 
 
-def _sua_cuoc(hoithoai_id: str, nguoidung_id: str, lam, thumuc=None):
-    """01 giao dịch Bot: kiểm chủ cuộc (`_cuoc_cua` – người ngoài 404, không lộ có tồn tại) rồi `lam(cn, hang)`."""
+def _sua_cuoc(hoithoai_id: str, nguoidung_id: str, lam, thumuc=None, cho_daxoa: bool = False):
+    """01 giao dịch Bot: kiểm chủ cuộc (`_cuoc_cua` – người ngoài 404, không lộ có tồn tại) rồi `lam(cn, hang)`. CDA N-C5a-3:
+    cuộc ở mục "Đã xóa" → 404 như không có (Tasklist (e), CDA 16.1 (d)), trừ việc khôi phục (`cho_daxoa`)."""
     cn = ketnoi.mo("Bot", thumuc)
     try:
         cn.execute("BEGIN IMMEDIATE")
@@ -1394,6 +1395,8 @@ def _sua_cuoc(hoithoai_id: str, nguoidung_id: str, lam, thumuc=None):
             _cuoc_cua(cn, hoithoai_id, nguoidung_id)
             hang = dict(zip(("trangthai", "xoa_luc"), cn.execute("SELECT trangthai, xoa_luc FROM hoithoai WHERE id = ?",
                                                                  (hoithoai_id,)).fetchone()))
+            if hang["trangthai"] == "daxoa" and not cho_daxoa:
+                raise LookupError("khong_co")
             kq = lam(cn, hang)
             cn.execute("COMMIT")
             return kq
@@ -1427,7 +1430,8 @@ def ghim_thutu(nguoidung_id: str, ma: list, thumuc=None) -> dict:
         cn.execute("BEGIN IMMEDIATE")
         try:
             for x in ma:
-                _cuoc_cua(cn, x, nguoidung_id)
+                if not _cua_dung(cn, x, nguoidung_id):   # người khác / cuộc 'daxoa' → 404 (CDA N-C5a-3)
+                    raise LookupError("khong_co")
             luc = muigio.gio_luu()
             for i, x in enumerate(ma):
                 cn.execute("UPDATE hoithoai SET ghim_thutu = ?, ghim_luc = COALESCE(ghim_luc, ?) WHERE id = ?", (i + 1, luc, x))
@@ -1472,7 +1476,7 @@ def doi_trangthai(hoithoai_id: str, nguoidung_id: str, viec: str, thumuc=None) -
         cn.execute(f"UPDATE hoithoai SET trangthai = ?, {', '.join(k + ' = ?' for k in cot)} WHERE id = ?",
                    (moi, *cot.values(), hoithoai_id))
         return {"trangthai": moi, **cot}
-    return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc)
+    return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc, cho_daxoa=viec == "khoi_phuc")
 
 
 def danh_dau_doc(hoithoai_id: str, nguoidung_id: str, doc: bool, thumuc=None) -> dict:
@@ -1617,10 +1621,40 @@ def _tep_phien_claude(ma_phien) -> list[Path]:
     return [p for g in _thumuc_claude() for p in (g / "projects").glob(f"*/{ma_phien}.jsonl") if p.is_file() and not p.is_symlink()]
 
 
+def _xoa_phien_cuoc(hoithoai_id: str, thumuc=None) -> None:
+    """H14 `phien_cli` của cuộc: tệp phiên Claude theo mã phiên (chỉ khi `XOA_PHIEN_CLI_BAT`) rồi dòng H14 (Viecnen)."""
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        phien = [r[0] for r in cn.execute("SELECT ma_phien FROM phien_cli WHERE doituong_loai = 'hoithoai' AND doituong_id = ?",
+                                          (hoithoai_id,))]
+        if XOA_PHIEN_CLI_BAT:
+            for m in phien:
+                for p in _tep_phien_claude(m):
+                    p.unlink(missing_ok=True)
+        cn.execute("DELETE FROM phien_cli WHERE doituong_loai = 'hoithoai' AND doituong_id = ?", (hoithoai_id,))
+    finally:
+        cn.close()
+
+
+def _xoa_tep_dx_cuoc(hoithoai_id: str, thumuc=None) -> None:
+    """Tệp đề xuất / tệp dấu kết quả kỹ năng (`_dexuat_kynang/*.json`) có `hoithoai_id` = cuộc."""
+    dx = kynang.thumuc_dx_kynang(thumuc)
+    for p in (sorted(dx.glob("*.json")) if dx.is_dir() else ()):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8")) if not p.is_symlink() else None
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict) and d.get("hoithoai_id") == hoithoai_id:
+            p.unlink(missing_ok=True)
+
+
 def xoa_han(hoithoai_id: str, thumuc=None) -> None:
-    """Xóa hẳn 01 cuộc 'daxoa' (CDA 16.2): 01 giao dịch Bot, đúng thứ tự khóa ngoại – (1) cắt bản tóm + `tomtat_den_tin_id`,
-    (2) chỉ mục tìm chữ từng tin, (3) bảng trỏ tới tin + `chiase_lienket` (H18 – link thu hồi), (4) bảng trỏ tới cuộc,
-    (5) H08, (6) H07. Rồi ngoài Bot: tệp phiên Claude theo H14 (cờ) + dòng H14; tệp đề xuất / dấu kết quả kỹ năng của cuộc."""
+    """Xóa hẳn 01 cuộc 'daxoa' (CDA 16.2). CDA N-C5a-1 (phiếu 23 mục 17): phần NGOÀI Bot làm TRƯỚC – tệp phiên Claude theo H14
+    (cờ) + dòng H14, tệp đề xuất / dấu của cuộc; lỗi ở đây → ném lỗi, H07 còn 'daxoa' → vòng dọn sau gặp lại, làm tiếp. Giao
+    dịch Bot SAU CÙNG, đúng thứ tự khóa ngoại – (1) cắt bản tóm + `tomtat_den_tin_id`, (2) chỉ mục tìm chữ từng tin, (3) bảng trỏ
+    tới tin + `chiase_lienket` (H18 – link thu hồi), (4) bảng trỏ tới cuộc, (5) H08, (6) H07."""
+    _xoa_phien_cuoc(hoithoai_id, thumuc)
+    _xoa_tep_dx_cuoc(hoithoai_id, thumuc)
     cn = ketnoi.mo("Bot", thumuc)
     try:
         cn.execute("BEGIN IMMEDIATE")
@@ -1640,25 +1674,6 @@ def xoa_han(hoithoai_id: str, thumuc=None) -> None:
             raise
     finally:
         cn.close()
-    cn = ketnoi.mo("Viecnen", thumuc)
-    try:
-        phien = [r[0] for r in cn.execute("SELECT ma_phien FROM phien_cli WHERE doituong_loai = 'hoithoai' AND doituong_id = ?",
-                                          (hoithoai_id,))]
-        if XOA_PHIEN_CLI_BAT:
-            for m in phien:
-                for p in _tep_phien_claude(m):
-                    p.unlink(missing_ok=True)
-        cn.execute("DELETE FROM phien_cli WHERE doituong_loai = 'hoithoai' AND doituong_id = ?", (hoithoai_id,))
-    finally:
-        cn.close()
-    dx = kynang.thumuc_dx_kynang(thumuc)
-    for p in (sorted(dx.glob("*.json")) if dx.is_dir() else ()):
-        try:
-            d = json.loads(p.read_text(encoding="utf-8")) if not p.is_symlink() else None
-            if isinstance(d, dict) and d.get("hoithoai_id") == hoithoai_id:
-                p.unlink(missing_ok=True)
-        except (OSError, ValueError):
-            continue
 
 
 def don_cuoc_da_xoa(thumuc=None) -> int:

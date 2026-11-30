@@ -84,6 +84,8 @@ class KiemT501(NenP14):
         kq = trochuyen.trang_danh_sach(self.ng, 21, thumuc=self.dl)
         self.assertEqual((len(kq["hoithoai"]), kq["con_nua"]), (20, True))
         self.assertEqual([x["id"] for x in kq["hoithoai"]], ds[::-1][:20])                       # mới nhất trước
+        kq = trochuyen.trang_danh_sach(self.ng, thumuc=self.dl)                                   # CPO N-C5a-2: mặc định HIỆN 20
+        self.assertEqual((len(kq["hoithoai"]), kq["con_nua"]), (20, True))
         kq = trochuyen.trang_danh_sach(self.ng, 46, thumuc=self.dl)
         self.assertEqual((len(kq["hoithoai"]), kq["con_nua"]), (45, False))
         ma = {x["id"] for x in kq["hoithoai"]}
@@ -119,8 +121,8 @@ class KiemT501(NenP14):
             cn.close()
         c = self.khach()
         # `gioihan` = số muốn hiện + 01 dòng dò (Bổ sung QĐ685: `limit = số đang hiện + 1`) → trả
-        # `gioihan - 1` cuộc + `con_nua`; kẹp 20–500, mặc định 20
-        for q, mong in (("", (19, True)), ("?gioihan=5", (19, True)), ("?gioihan=9999", (499, True)), ("?gioihan=41", (40, True))):
+        # `gioihan - 1` cuộc + `con_nua`; CPO SOAT-C5a-CHOT (N-C5a-2): mặc định / tối thiểu 21 → lần đầu HIỆN 20; tối đa 500
+        for q, mong in (("", (20, True)), ("?gioihan=5", (20, True)), ("?gioihan=9999", (499, True)), ("?gioihan=41", (40, True))):
             r = c.get("/api/trochuyen" + q)
             self.assertEqual(r.status_code, 200, q)
             d = r.json()
@@ -305,6 +307,13 @@ class KiemT504(NenP14):
         for duong, f in ((f"/api/trochuyen/de_xuat/{ma_dx}", c.get), (f"/api/trochuyen/de_xuat/{ma_dx}/luu", c.post),
                          (f"/api/trochuyen/de_xuat/{ma_dx}/tuchoi", c.post)):
             self.assertEqual((f(duong, headers=H) if f == c.post else f(duong)).status_code, 404, duong)
+        # CDA N-C5a-3 / CPO SOAT-C5a-CHOT: cuộc ở mục Đã xóa – menu (ghim, đổi tên, đánh dấu đọc, thư mục, lưu trữ, sắp ghim) → 404
+        nh = self.post(c, "/nhomtc", {"ten": "Thư mục"})["nhom"]["id"]
+        for duong, body in ((f"/trochuyen/{ht}/ghim", {"ghim": True}), (f"/trochuyen/{ht}/ten", {"tieude": "Tên mới"}),
+                            (f"/trochuyen/{ht}/doc", {"doc": True}), (f"/trochuyen/{ht}/nhom", {"nhom_id": nh}),
+                            (f"/trochuyen/{ht}/trangthai", {"viec": "luutru"}), ("/trochuyen/ghim_thutu", {"ma": [ht]})):
+            self.post(c, duong, body, 404)
+        self.assertEqual(self.h07(ht, "trangthai", "ghim_luc", "nhom_id", "doc_luc"), ("daxoa", None, None, None))
         x = trochuyen.xem(ht, self.ng, self.dl)                                                   # TẠM HC-02: xem chỉ đọc
         self.assertEqual(x["trangthai"], "daxoa")
         self.assertTrue(x["xoa_luc"])
@@ -397,6 +406,21 @@ class KiemXoaHan(NenP14):
         self.assertTrue(la.exists())
         self.assertEqual(trochuyen._tep_phien_claude("../../etc/passwd"), [])                     # mã sai dạng: 0 ghép đường
         self.assertIsNotNone(phien_cli.mo_cua(giu, self.dl))
+
+    def test_pd50_xoa_han_loi_giua_chung(self):   # CDA N-C5a-1 (phiếu 23 mục 17): phần ngoài Bot làm TRƯỚC, H07 xóa sau cùng
+        ht = self.cuoc("Lỗi giữa chừng")
+        dl = self.du_lieu(ht)
+        self.dat(ht, trangthai="daxoa", xoa_luc=gio(31 * NGAY))
+        goc = trochuyen._xoa_phien_cuoc
+        with mock.patch.object(trochuyen, "_xoa_phien_cuoc", side_effect=OSError("đĩa bận")):
+            self.assertEqual(trochuyen.don_cuoc_da_xoa(self.dl), 0)                              # lần 01: bước H14 lỗi
+        self.assertEqual(self.h07(ht, "trangthai"), "daxoa")                                     # cuộc còn → lần sau gặp lại
+        self.assertEqual(self.dem()["phien_cli"], 1)
+        with mock.patch.object(trochuyen, "_xoa_phien_cuoc", side_effect=goc):
+            self.assertEqual(trochuyen.don_cuoc_da_xoa(self.dl), 1)                              # lần 02: hết sạch
+        d = self.dem()
+        self.assertEqual(({b: d[b] for b in self.BANG}, d["phien_cli"], d["fk"]), ({b: 0 for b in self.BANG}, 0, []))
+        self.assertFalse(any(p.exists() for p in dl["dx"]))
 
     def test_pd50_xoa_han_lich_goi(self):
         ma = (Path(__file__).resolve().parents[2] / "maychu/hethong/giamsat/lich.py").read_text(encoding="utf-8")
