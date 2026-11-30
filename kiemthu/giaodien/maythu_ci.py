@@ -60,7 +60,7 @@ LUOT = [
     ("M27", {"BAI": "M27", "KHO": "1440", "CHEDO": "toi"}),
     ("M04", {"BAI": "M04", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-06 (PD50; QĐ448): menu ⋯ + menu con + hộp hỏi xóa trọn cửa sổ, đóng sạch
     ("M04", {"BAI": "M04", "KHO": "1440,390", "CHEDO": "toi"}),   # 0.11.0 P15 T6-03: hộp chia sẻ, Quản lý link, thu hồi – Tối (Tasklist CỤM ⑥)
-    ("M16", {"BAI": "M16", "KHO": "1440,1024"}),   # 0.11.0 P14 T5-05 (PD47): 500 cuộc thật – tự tải 20 / lần, không trôi, không nhảy (390: cột danh sách không ở màn trò chuyện)
+    ("M16", {"BAI": "M16", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-05 (PD47): 500 cuộc thật – tự tải 20 / lần, không trôi, không nhảy + 390 (KT-C5B2-01: màn danh sách điện thoại, hàng chân ghim đáy trên thanh dưới)
     ("M17", {"BAI": "M17", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-05 (PD48): 01 cuộc 300 tin – cuộn lên tải 30 tin cũ, lệch ≤ 1 px
     ("M29", {"BAI": "M29", "KHO": "1440,1024,390"}),   # 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm, dòng báo bỏ lượt cũ, cờ TẮT
     ("M29", {"BAI": "M29", "KHO": "1440,1024,390", "CHEDO": "toi"}),
@@ -395,6 +395,9 @@ def cham(bai, d):
             kq.append(f"có {g['nut']} nút Tải thêm khi trình duyệt có IntersectionObserver")
         if g.get("cuon_ngang"):
             kq.append("trang cuộn ngang")
+        ch = g.get("chan")   # KT-C5B2-01 (QĐ448 TC_menu_390, TC_xoa_1440): hàng chân Lưu trữ / Đã xóa luôn trong màn, không bị thanh dưới che
+        if not ch or ch["tren"] < 0 or ch["duoi"] > ch["tab"] + 1:
+            kq.append(f"hàng chân Lưu trữ / Đã xóa ngoài màn sau khi cuộn danh sách: {ch}")
     elif bai == "M17":   # PD48: cuộn lên đầu → +30 tin cũ, tin đang xem lệch ≤ 1 px
         if g.get("loi_man"):
             kq.append(g["loi_man"])

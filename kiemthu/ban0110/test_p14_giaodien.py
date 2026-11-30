@@ -441,3 +441,9 @@ class KiemLuotAC5b(unittest.TestCase):   # QA LUOTA-C5B (ee4ab60) KT-0110-C5B-01
 
     def test_kt02_dau_cuoc_dinh_tren(self):   # KT-02: 390 đầu màn cuộc (nút về danh sách) dính dưới thanh trên 56 px
         self.assertIn(".mb #p08 .tc-dau{position:sticky;top:56px;z-index:39;background:var(--khoi)}", doc("index.html"))
+
+    def test_kt_c5b2_chan_ghim_day(self):   # QA lượt lại ⑤b KT-C5B2-01 (CPO): 390 hàng chân Lưu trữ / Đã xóa ghim đáy vùng danh sách, trên thanh dưới 60
+        self.assertIn(".mb #p08.ds-mb .tc-chan{position:sticky;bottom:60px;z-index:39;background:var(--khoi)}", doc("index.html"))
+        may = (Path(__file__).resolve().parents[1] / "giaodien" / "maythu_ci.py").read_text(encoding="utf-8")
+        self.assertIn('("M16", {"BAI": "M16", "KHO": "1440,1024,390"})', may)                       # M16 đo cả 390 (528 cuộc)
+        self.assertIn("hàng chân Lưu trữ / Đã xóa ngoài màn", may)
