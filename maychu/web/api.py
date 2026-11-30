@@ -938,10 +938,10 @@ async def tai_tep_tc(request: Request, p: dict = Depends(can_dang_nhap)):
 @router.get("/trochuyen")
 def ds_trochuyen(gioihan: int = trochuyen.TRANG_MAC_DINH, trangthai: str = "dung", nhom: str | None = None,
                  p: dict = Depends(can_dang_nhap)):
-    """0.11.0 P14 T5-01 (PD45, PD46; QA BDK-C5 (c), (d)): 01 trang {hoithoai, con_nua, so_luutru, so_daxoa}; `gioihan` kẹp
-    20–500 (mặc định 20 – giao diện gửi `số đang hiện + 1`); `trangthai` dung | luutru | daxoa; `nhom` = mã thư mục.
-    P13 T3-06: `nen_bat` = cờ toàn hệ thống (giao diện biết trước khi mở cuộc – nút ⋯ của cuộc mới)."""
-    gioihan = max(trochuyen.TRANG_TOI_THIEU, min(gioihan, trochuyen.TRANG_TOI_DA))
+    """0.11.0 P14 T5-01 (PD45, PD46; QA BDK-C5 (c), (d)): 01 trang {hoithoai, con_nua, so_luutru, so_daxoa}; `gioihan` ≥ 21, không
+    trần trên (giao diện gửi `số đang hiện + 1` – Bổ sung QĐ685; QA KT-0110-C5B-01, CDA phiếu 23 mục 20 K1); `trangthai` dung |
+    luutru | daxoa; `nhom` = mã thư mục. P13 T3-06: `nen_bat` = cờ toàn hệ thống (giao diện biết trước khi mở cuộc – nút ⋯)."""
+    gioihan = max(trochuyen.TRANG_TOI_THIEU, gioihan)
     try:
         kq = trochuyen.trang_danh_sach(p["nguoidung_id"], gioihan, trangthai, nhom)
     except ValueError as e:

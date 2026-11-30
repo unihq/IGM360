@@ -719,7 +719,8 @@ def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, m
 
 
 # ---------------- 0.11.0 P14 cụm ⑤a T5-01 (PD45, PD46; QĐ685 + Bổ sung; CDA phiếu 23 mục 16.1 (a), QA BDK-C5 (c), (d)) ----------------
-TRANG_MAC_DINH, TRANG_TOI_THIEU, TRANG_TOI_DA = 21, 21, 500   # Bổ sung QĐ685: 20 / lần + 01 dò (`số đang hiện + 1`); CPO N-C5a-2: lần đầu hiện 20
+TRANG_MAC_DINH, TRANG_TOI_THIEU = 21, 21   # Bổ sung QĐ685: 20 / lần + 01 dò (`số đang hiện + 1`); CPO N-C5a-2: lần đầu hiện 20.
+#   KHÔNG trần trên (QA KT-0110-C5B-01; CDA phiếu 23 mục 20 K1; CPO KT-C5B-01-TL cách A): trần 500 + dòng dò làm con_nua luôn đúng → vòng gọi không dừng
 TRANGTHAI_DS = ("dung", "luutru", "daxoa")
 _GIAY = "CAST(strftime('%s', {}) AS INTEGER)"   # CDA 16.1 (a): so giờ bằng SỐ GIÂY (chuỗi có độ lệch), không so chuỗi
 _CHUA_DOC = f"(h.doc_luc IS NULL OR {_GIAY.format('h.doc_luc')} < {_GIAY.format('h.cap_nhat_luc')})"
@@ -1523,12 +1524,13 @@ def _mot_nhom(cn, nhom_id: str) -> dict:
 
 
 def ds_nhom(nguoidung_id: str, thumuc=None) -> dict:
-    """A09: thư mục của người dùng (thứ tự đã sắp, rồi tạo trước) + số cuộc chưa xóa trong mỗi thư mục."""
+    """A09: thư mục của người dùng (thứ tự đã sắp, rồi tạo trước) + số cuộc HIỆN khi lọc thư mục đó – cùng điều kiện danh sách
+    chính `trang_danh_sach` (cuộc trợ lý của người dùng, trạng thái 'dung'; bỏ Lưu trữ / Đã xóa – CDA phiếu 23 mục 20 K4)."""
     cn = ketnoi.mo("Bot", thumuc)
     try:
         return {"nhom": [dict(zip(("id", "ten", "icon", "thutu", "so"), r)) for r in cn.execute(
-            "SELECT n.id, n.ten, n.icon, n.thutu, (SELECT COUNT(*) FROM hoithoai h WHERE h.nhom_id = n.id"
-            " AND (h.trangthai IS NULL OR h.trangthai != 'daxoa')) FROM nhom_trochuyen n WHERE n.nguoidung_id = ?"
+            "SELECT n.id, n.ten, n.icon, n.thutu, (SELECT COUNT(*) FROM hoithoai h WHERE h.nhom_id = n.id AND h.nguoidung_id = n.nguoidung_id"
+            f" AND h.loai = 'troly' AND {_dk_trangthai('dung')}) FROM nhom_trochuyen n WHERE n.nguoidung_id = ?"
             " AND (n.trangthai IS NULL OR n.trangthai != 'daxoa') ORDER BY (n.thutu IS NULL), n.thutu, n.rowid", (nguoidung_id,))]}
     finally:
         cn.close()

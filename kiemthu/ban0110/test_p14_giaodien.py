@@ -374,3 +374,69 @@ class KiemBoDoM03CoCuoc(unittest.TestCase):   # GitHub run 46497845070 (f1f30f1)
         # điều kiện tái hiện có sẵn trên máy GitHub: dữ liệu M25 (có cuộc) gieo TRƯỚC vòng lượt, lượt M03 nằm trong cùng vòng
         self.assertLess(may.index("gieo_m25(dl, phien"), may.index("for bai, bien in LUOT:"))
         self.assertLess(may.index('("M03", {"BAI": "M03", "KHO": "1440,1024,390"})'), may.index('("M25", {"BAI": "M25"'))
+
+
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemLuotAC5b(unittest.TestCase):   # QA LUOTA-C5B (ee4ab60) KT-0110-C5B-01…05; CDA phiếu 23 mục 20; CPO LUOTA-C5B-SUA, KT-C5B-01-TL
+    def test_kt01_may_tra_it_thi_thoi(self):   # K2: máy chủ trả ít hơn số xin → thôi gọi (không vòng gọi không dừng)
+        kq = chay("""
+          TRA = [{hoithoai: trang(20), con_nua: true, so_luutru: 0, so_daxoa: 0}, {hoithoai: trang(30), con_nua: true, so_luutru: 0, so_daxoa: 0}];
+          await napDsHt(); IO_DS.at(-1).f([{isIntersecting: true}]); await new Promise(r => setTimeout(r, 0));
+          const n = GOI.length; await p14Them();
+          console.log(JSON.stringify({con: P14.con, canh: cot.innerHTML.includes('data-ht-them'), goi: GOI, n}));""")
+        self.assertEqual(kq["goi"], ["/trochuyen?gioihan=21", "/trochuyen?gioihan=41"])
+        self.assertFalse(kq["con"])
+        self.assertFalse(kq["canh"])
+        self.assertEqual(kq["n"], len(kq["goi"]))
+
+    def test_k3_xem_tai_theo_trang(self):   # K3: Lưu trữ / Đã xóa tải "số đang hiện + 1" + dòng canh, số đầu mục = tổng máy chủ
+        kq = chay_506("""
+          CHU_TC['4b'] = ["Đã lưu trữ", "Đã xóa", "30 ngày"];
+          const t = n => Array.from({length: n}, (_, i) => ({id: 'l' + i, tieude: 'L' + i, luutru_luc: '2026-11-12T09:00:00+07:00', trangthai: 'luutru'}));
+          TRA = [{hoithoai: t(20), con_nua: true, so_luutru: 45, so_daxoa: 0}, {hoithoai: t(40), con_nua: true, so_luutru: 45, so_daxoa: 0},
+                 {hoithoai: t(45), con_nua: false, so_luutru: 45, so_daxoa: 0}];
+          P14.xem = 'luutru'; P14.soXem = P14_TRANG; await p14NapXem();
+          const h1 = p14HtmlXem(Date.parse('2026-12-01T10:00:00+07:00'));
+          await p14Them(); await p14Them();
+          const h3 = p14HtmlXem(Date.parse('2026-12-01T10:00:00+07:00')); await p14Them();
+          console.log(JSON.stringify({goi: GOI, h1, h3, so: P14.dsXem.length}));""")
+        self.assertEqual(kq["goi"], ["/trochuyen?gioihan=21&trangthai=luutru", "/trochuyen?gioihan=41&trangthai=luutru",
+                                     "/trochuyen?gioihan=61&trangthai=luutru"])
+        self.assertIn("data-ht-them", kq["h1"])
+        self.assertIn('<span class="ht-so">45</span>', kq["h1"])
+        self.assertNotIn("data-ht-them", kq["h3"])
+        self.assertEqual(kq["so"], 45)
+        self.assertNotIn("gioihan=501", doc("app.js"))
+
+    def test_kt03_nut_ve_lai_sau_ve_danh_sach(self):   # KT-03: vẽ lại danh sách khi menu mở → tìm lại nút ⋯ theo mã
+        kq = chay_506("""
+          globalThis.CSS = {escape: s => String(s)}; const moi = {id: 'nut-moi', isConnected: true}; let hoi = '';
+          document.querySelector = q => { hoi = q; return moi; };
+          P14.menu = 'c1'; P14.nut = {id: 'nut-cu', isConnected: false}; const a = p14Nut();
+          P14.nut = {id: 'nut-con', isConnected: true}; const b = p14Nut();
+          console.log(JSON.stringify({a: a.id, b: b.id, hoi}));""")
+        self.assertEqual((kq["a"], kq["b"]), ("nut-moi", "nut-con"))
+        self.assertIn('[data-ht-ba="', kq["hoi"])
+        js = khoi_p14(doc("app.js"))
+        con = js[js.index("function p14MenuCon("):js.index("function p14MoLoc(")]
+        self.assertIn("p14Nut()", con)
+        self.assertNotIn("P14.nut ?", con)
+        self.assertIn("const n = p14Nut(); if (n && n.focus) n.focus();", js)                    # Esc trả con trỏ về nút ⋯ (không về BODY)
+
+    def test_kt04_ve_menu_chinh(self):   # KT-04 (PD50): ← / "‹ Chuyển vào thư mục" quay lại menu chính, không đóng hẳn
+        js = khoi_p14(doc("app.js"))
+        self.assertIn("function p14MoMenu(nut, ma, diem, ve) {", js)
+        self.assertIn("if (dang && !diem && !ve) return;", js)
+        self.assertIn("ev.key === 'ArrowLeft' && m.dataset.con) { ev.preventDefault(); p14MoMenu(p14Nut(), P14.menu, null, true); }", js)
+        self.assertIn("k === 'veMenu') p14MoMenu(p14Nut(), ma, null, true);", js)
+
+    def test_kt05_giu_mo_menu_khong_mo_cuoc(self):   # KT-05 (PD50): giữ 550 ms mở menu → cú bấm khi thả bị bỏ (không mở cuộc)
+        js = khoi_p14(doc("app.js"))
+        i = js.index("document.addEventListener('click', ev => {   // KT-05")
+        doan = js[i:js.index("\n", js.index("}, true);", i))]
+        for m in ("P14.giuXong", "ev.preventDefault()", "ev.stopImmediatePropagation()", "P14.giuXong = false", "}, true);"):
+            self.assertIn(m, doan)
+        self.assertIn("P14.giuXong = false; const h = ev.target.closest", js)                     # nhấn mới → xóa dấu cũ
+
+    def test_kt02_dau_cuoc_dinh_tren(self):   # KT-02: 390 đầu màn cuộc (nút về danh sách) dính dưới thanh trên 56 px
+        self.assertIn(".mb #p08 .tc-dau{position:sticky;top:56px;z-index:39;background:var(--khoi)}", doc("index.html"))

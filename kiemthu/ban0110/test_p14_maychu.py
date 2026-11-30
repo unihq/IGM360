@@ -124,13 +124,15 @@ class KiemT501(NenP14):
         cn = ketnoi.mo("Bot", self.dl)
         try:
             cn.executemany("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc)"
-                           " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", [(maso.tao(), self.ng, f"C{i}", gio(i), gio(i)) for i in range(501)])
+                           " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", [(maso.tao(), self.ng, f"C{i}", gio(i), gio(i)) for i in range(520)])
         finally:
             cn.close()
         c = self.khach()
         # `gioihan` = số muốn hiện + 01 dòng dò (Bổ sung QĐ685: `limit = số đang hiện + 1`) → trả
-        # `gioihan - 1` cuộc + `con_nua`; CPO SOAT-C5a-CHOT (N-C5a-2): mặc định / tối thiểu 21 → lần đầu HIỆN 20; tối đa 500
-        for q, mong in (("", (20, True)), ("?gioihan=5", (20, True)), ("?gioihan=9999", (499, True)), ("?gioihan=41", (40, True))):
+        # `gioihan - 1` cuộc + `con_nua`; CPO SOAT-C5a-CHOT (N-C5a-2): mặc định / tối thiểu 21 → lần đầu HIỆN 20.
+        # QA KT-0110-C5B-01 (CDA phiếu 23 mục 20 K1, CPO KT-C5B-01-TL cách A): KHÔNG trần trên – > 499 cuộc vẫn tải hết, con_nua đúng
+        for q, mong in (("", (20, True)), ("?gioihan=5", (20, True)), ("?gioihan=41", (40, True)), ("?gioihan=501", (500, True)),
+                        ("?gioihan=521", (520, False)), ("?gioihan=9999", (520, False))):
             r = c.get("/api/trochuyen" + q)
             self.assertEqual(r.status_code, 200, q)
             d = r.json()
@@ -140,6 +142,14 @@ class KiemT501(NenP14):
         self.assertEqual(c.get("/api/trochuyen?trangthai=khac").status_code, 400)
         self.assertEqual(c.get("/api/trochuyen?trangthai=daxoa").json()["hoithoai"], [])
         self.assertEqual(self.khach(dang_nhap=False).get("/api/trochuyen").status_code, 401)
+
+    def test_kt_c5b_so_thu_muc(self):   # CDA phiếu 23 mục 20 K4, CPO LUOTA-C5B-SUA: số cuộc mỗi thư mục = số cuộc HIỆN khi lọc
+        nh = trochuyen.tao_nhom(self.ng, "Báo cáo", None, self.dl)["nhom"]["id"]
+        for tt in ("dung", "dung", "luutru", "daxoa"):
+            self.cuoc(f"Cuộc {tt}", nhom_id=nh, trangthai=tt)
+        self.cuoc("Không thư mục")
+        self.assertEqual([x["so"] for x in trochuyen.ds_nhom(self.ng, self.dl)["nhom"]], [2])
+        self.assertEqual(len(trochuyen.trang_danh_sach(self.ng, 50, nhom=nh, thumuc=self.dl)["hoithoai"]), 2)
 
 
 class KiemT502(NenP14):
@@ -271,7 +281,7 @@ class KiemT504(NenP14):
         self.post(c, "/nhomtc", {"ten": "a" * 81}, 400)
         self.assertEqual(self.post(c, f"/trochuyen/{ht}/nhom", {"nhom_id": nh})["nhom_id"], nh)
         ds = c.get("/api/nhomtc").json()["nhom"]
-        self.assertEqual([(x["ten"], x["so"]) for x in ds], [("Báo cáo", 1)])
+        self.assertEqual([(x["ten"], x["so"]) for x in ds], [("Báo cáo", 0)])   # cuộc đang ở Lưu trữ: không đếm (CDA mục 20 K4)
         self.assertEqual(self.post(c, f"/nhomtc/{nh}/ten", {"ten": "Báo cáo tuần"})["nhom"]["ten"], "Báo cáo tuần")
         nh2 = self.post(c, "/nhomtc", {"ten": "Kho"})["nhom"]["id"]
         self.post(c, "/nhomtc/thutu", {"ma": [nh2, nh]})
