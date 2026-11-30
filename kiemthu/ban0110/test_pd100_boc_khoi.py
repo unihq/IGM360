@@ -86,6 +86,22 @@ class KiemPD100Tach(unittest.TestCase):
         self.assertEqual(boc("```python\nx\n```")[1:], (None, None, 0))               # nhãn khác không phải khối
         self.assertEqual(boc(khoi(mo="```` ", dong="````  "))[1], THAN)               # khoảng trắng cuối dòng
 
+    def test_pd100_boc_khoi_crlf(self):
+        # CDA N-C4a-1 (phiếu 18 mục 16.3): chữ AI xuống dòng CRLF / CR cuối dòng → vẫn bóc đủ khối, chữ còn lại 0 thân
+        for chu in (("Em soạn:\n" + khoi() + "\nXong.").replace("\n", "\r\n"),
+                    ("Em soạn:\n" + khoi(mo="```", dong="```")).replace("\n", "\r\n") + "\r\n"):
+            con, k, bao, so = boc(chu)
+            self.assertIsNotNone(k, repr(chu[:40]))
+            self.assertIn(DAU, k)
+            self.assertIsNone(bao)
+            self.assertEqual(so, 1)
+            self.assertNotIn(DAU, con)
+            self.assertNotIn("igm360-kynang", con)
+            self.assertTrue(con.startswith("Em soạn:"))
+        con, k, bao, _ = boc(("A\n````igm360-kynang\n" + THAN).replace("\n", "\r\n"))   # CRLF + thiếu dấu đóng
+        self.assertEqual((k, bao), (None, "thieu_dong"))
+        self.assertNotIn(DAU, con)
+
     def test_pd100_boc_khoi_khong_khoi(self):
         for chu in ("", "Chào anh.", None):
             con, k, bao, so = boc(chu)
@@ -140,6 +156,17 @@ class KiemPD100Luot(NenP13):
             cn.close()
         self.assertNotIn(DAU, json.dumps(ls, ensure_ascii=False))
         self.assertEqual({t["vai"] for t in ls["tin"]}, {"nguoi", "ai"})
+
+    def test_pd100_boc_khoi_crlf_h08(self):
+        # CDA N-C4a-1: lượt có chữ CRLF → H08, tìm chữ, gói lịch sử 0 chuỗi thân; vẫn 01 đề xuất
+        kq = self.chay({"chu": ("Em soạn xong.\n" + khoi()).replace("\n", "\r\n")})
+        ds = self.h08(kq["hoithoai_id"])
+        self.assertEqual([x["vai"] for x in ds], ["nguoi", "ai", "hethong"])
+        for x in ds:
+            self.assertNotIn(DAU, x["noidung"] or "")
+        self.assertEqual(self.tim("zq7"), [])
+        self.assertTrue(ds[2]["phu"]["ma_dx"])
+        self.assertEqual(ds[2]["phu"]["so_loi"], 0)
 
     def test_pd100_boc_khoi_h_khoi_truoc_tool_use(self):
         # D3: `result` không có khối, khối nằm ở tin `assistant` trước 01 `tool_use` → vẫn 01 đề xuất, H08 = `result`

@@ -222,7 +222,30 @@ class KiemPD105(NenTin):
                                     self.ng, co_tep=co)
             self.assertEqual(tl["tin_them"]["phu"]["canh_bao"], mong, co)
         src = (GOC / "maychu/hethong/mohinh/trochuyen.py").read_text(encoding="utf-8")
-        self.assertRegex(src, r"co_tep=bool\(ds_tep\)")
+        self.assertRegex(src, r"co_tep = bool\(ds_tep\) or")
+        self.assertIn("co_tep=co_tep, web_cu=web_cu", src)
+
+    def test_pd105_canh_bao_chuoi_chi_tra_web(self):
+        # N-C4a-2 (CPO SOAT-C4a-CHOT): lượt chạy tiếp sau duyệt – 02 cờ riêng; chuỗi chỉ tra web → chỉ cảnh báo web, không 'tep_dinh_kem'
+        dd = loidan.tao_thumuc(self.dl / "tam_luot" / loidan.DUYET / "LUOTGOC1")
+        (dd / trochuyen.FILE_NGUON).write_text(json.dumps({"tep": False, "web": True}), encoding="utf-8")
+        tiep = trochuyen._nguon_chuoi(dd, {"canh_bao_nguon": True})
+        self.assertEqual(tiep, {"co_tep": False, "tra_web": True})
+        ht = self.chay({"chu": "Mở cuộc"})["hoithoai_id"]
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            hoi = trochuyen._ghi_tin(cn, ht, "nguoi", "")
+        finally:
+            cn.close()
+        tl = trochuyen._tra_loi({**TRA, "chu": khoi(), "nguon": "Claude", "nhatky_ai_id": None}, ht, hoi["id"], self.dl, self.ng,
+                                co_tep=tiep["co_tep"], web_cu=tiep["tra_web"])
+        self.assertEqual(tl["tin_them"]["phu"]["canh_bao"], [{"loai": "tra_web"}])
+        # có tệp + tra web → 02 cảnh báo; tệp cờ chưa có (tin xin duyệt ghi trước bản này) → theo `canh_bao_nguon` cũ
+        (dd / trochuyen.FILE_NGUON).write_text(json.dumps({"tep": True, "web": True}), encoding="utf-8")
+        self.assertEqual(trochuyen._nguon_chuoi(dd, {}), {"co_tep": True, "tra_web": True})
+        (dd / trochuyen.FILE_NGUON).unlink()
+        self.assertEqual(trochuyen._nguon_chuoi(dd, {"canh_bao_nguon": True}), {"co_tep": True, "tra_web": False})
+        self.assertEqual(trochuyen._canh_bao_nguon({}, True, True), [{"loai": "tep_dinh_kem"}, {"loai": "tra_web"}])
 
     def test_pd105_canh_bao_than_sach(self):
         self.assertEqual(self.canh(self.chay({"chu": khoi()})), ({}, []))

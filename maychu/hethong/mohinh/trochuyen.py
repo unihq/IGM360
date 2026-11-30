@@ -70,6 +70,7 @@ CHU_TUCHOI = ("Người dùng đã từ chối: không tạo / sửa tệp {tên
 # Đ3 (CDA SOAT-P19-MAYCHU, T8 đính chính): A36 'tai_ve' – cặp `trochuyen` / `tai_tep` đã là "tải lên tệp đính kèm" (A04)
 F04_DUYET = {"xin": "xin_duyet", "cho_phep": "duyet", "tu_choi": "tuchoi", "tai": "tai_ve", "xem": "xem_tep"}
 FILE_MOHINH = "mohinh.txt"   # Đ2: `_duyet/<lượt gốc>/mohinh.txt` (600) – mô hình lượt gốc, không vào `phu` (R9)
+FILE_NGUON = "nguon.json"    # P21 N-C4a-2: `_duyet/<lượt gốc>/nguon.json` (600) – {tep, web} của chuỗi lượt, cho cảnh báo PD105 (b)
 
 
 class LoiDuyet(Exception):
@@ -385,7 +386,9 @@ def _tach_khoi_kynang(chu):
     cắt tới hết chữ) bị cắt khỏi chữ → mã báo 'khoi_thu_hai'. Không có khối → (chữ nguyên văn, None, None, 0)."""
     if not isinstance(chu, str) or NHAN_KN not in chu:
         return chu, None, None, 0
-    dong = chu.split("\n")
+    # CDA N-C4a-1 (phiếu 18 mục 16.3): chữ AI xuống dòng CRLF / CR → đổi về LF TRƯỚC khi so dòng mở / đóng (không thì "\r"
+    # cuối dòng làm khối không được bóc, thân lọt vào H08); chữ không có khối vẫn trả nguyên văn (nhánh so == 0)
+    dong = chu.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     giu, khoi, bao, so, i = [], None, None, 0, 0
     while i < len(dong):
         m = _MO_KN.fullmatch(dong[i])
@@ -426,24 +429,25 @@ def _boc_kynang(chu: str, chu_du: str | None) -> tuple:
     return con, khoi, bao, so
 
 
-def _canh_bao_nguon(kq: dict, co_tep: bool) -> list:
-    """PD105 (b), D10: lượt có tệp đính kèm (không đếm `Read`) · lượt có dùng công cụ tra web."""
+def _canh_bao_nguon(kq: dict, co_tep: bool, web_cu: bool = False) -> list:
+    """PD105 (b), D10: lượt có tệp đính kèm (không đếm `Read`) · lượt có dùng công cụ tra web (N-C4a-2: lượt chạy tiếp sau duyệt
+    cộng cờ của lượt trước trong chuỗi – 02 cờ riêng, lượt chỉ tra web chỉ có cảnh báo web)."""
     ra = []
     if co_tep:
         ra.append({"loai": "tep_dinh_kem"})
-    if any(x in CONGCU_WEB for x in (kq.get("congcu") or [])):
+    if web_cu or any(x in CONGCU_WEB for x in (kq.get("congcu") or [])):
         ra.append({"loai": "tra_web"})
     return ra
 
 
 def _ghi_tin_dxk(cn, hoithoai_id: str, tin_hoi_id: str, tin_ai_id: str, boc: tuple, kq: dict, nguoidung_id, co_tep: bool,
-                 thumuc) -> dict | None:
+                 thumuc, web_cu: bool = False) -> dict | None:
     """PD101 + PD104 (T4-02, T4-03; D12 + CDA 16.1 (1), (3)): khối đầu → tệp đề xuất (`kynang.de_xuat_tu_trochuyen`), rồi 01 tin
     'hethong' `phu` {loai 'de_xuat_kynang', ma_dx (chỉ khi có tệp), ma, kieu_dx, ten, so_loi, canh_bao (mã + số), bao?,
     so_khoi?}, `noidung` "" (0 chữ vào tìm chữ). Lỗi tạo đề xuất không làm hỏng lượt (tin AI đã ghi) – không ghi tin."""
     from maychu.hethong.mohinh import kynang
     _c, khoi, bao, so = boc
-    canh = _canh_bao_nguon(kq, co_tep)
+    canh = _canh_bao_nguon(kq, co_tep, web_cu)
     phu = {"loai": PHU_DXK}
     try:
         if khoi is not None:
@@ -471,7 +475,7 @@ def _ghi_tin_dxk(cn, hoithoai_id: str, tin_hoi_id: str, tin_ai_id: str, boc: tup
 
 
 def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung_id: str | None = None,
-             luot_goc: str | None = None, co_tep: bool = False) -> dict:
+             luot_goc: str | None = None, co_tep: bool = False, web_cu: bool = False) -> dict:
     """`luot_goc` (P19 PD83, C4): lượt chạy tiếp sau khi bấm duyệt – tin AI ghi `tep_json` = tệp đã được cho phép ghi / sửa
     trong chuỗi lượt (tên TƯƠNG ĐỐI + cỡ + băm SHA-256) và `phu` {luot_goc} để A36 / A37 tìm thư mục lượt."""
     tep_ai = _tep_da_cho(luot_goc, thumuc) if luot_goc and "loi" not in kq else None
@@ -495,7 +499,8 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
         tl = _ghi_tin(cn, hoithoai_id, "ai", chu, kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id,
                       **({"tep": tep_ai} if tep_ai else {}), **({"phu": phu} if phu else {}))
         if boc[1] is not None or boc[2]:   # P21 PD104: 01 tin hệ thống / lượt; `_tra_loi` trả thêm `tin_them`
-            tin_them = _ghi_tin_dxk(cn, hoithoai_id, tin_hoi_id, tl["id"], boc, kq, nguoidung_id, co_tep, thumuc)
+            tin_them = _ghi_tin_dxk(cn, hoithoai_id, tin_hoi_id, tl["id"], boc, kq, nguoidung_id, co_tep, thumuc,
+                                    web_cu)
             if tin_them is not None:
                 tl["tin_them"] = tin_them
         if xungho:
@@ -588,15 +593,17 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             lt.phat("dung", tra_loi=tl, **({"ly_do": str(e)} if chan else {}))
             return
         luot_goc = (tiep or {}).get("luot_goc")
+        co_tep = bool(ds_tep) or (tiep or {}).get("co_tep") is True   # P21 N-C4a-2: có tệp đính kèm trong chuỗi lượt
+        web_cu = (tiep or {}).get("tra_web") is True                   # P21 N-C4a-2: lượt trước của chuỗi đã tra web
         if "loi" not in kq and kq.get("cho_duyet"):   # P19 PD80: AI xin ghi / sửa tệp → tin xin duyệt, lượt xong
             tl, tin_ai = _ghi_xin_duyet(lt, hoi, kq, thumuc, luot_goc or lt.id,
-                                        bool(ds_tep) or (tiep or {}).get("nguon_cu") is True)
+                                        bool(ds_tep) or (tiep or {}).get("nguon_cu") is True, co_tep, web_cu)
             luot.dong_g02(lt.id, "xong", None, thumuc)
             lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl, "tin_ai": tin_ai}
             lt.phat("xong", tra_loi=tl, **({"tin_ai": tin_ai} if tin_ai else {}))   # C2: không thêm loại sự kiện
             return
         tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id, luot_goc,
-                      co_tep=bool(ds_tep) or (tiep or {}).get("nguon_cu") is True)   # P21 PD105 (b): lượt có tệp đính kèm
+                      co_tep=co_tep, web_cu=web_cu)   # P21 PD105 (b): lượt có tệp đính kèm / chuỗi đã tra web
         ly_g02 = (kq["loi"] if kq.get("chan_congcu") else "không nguồn AI nào trả lời") if "loi" in kq else None   # C1
         luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", ly_g02, thumuc)
         if "loi" not in kq and kq.get("lichsu"):   # P13 T3-02: tóm nền sau lượt (cờ BẬT, nguồn có công cụ, > N)
@@ -853,7 +860,18 @@ def _tep_tin_ai(phu, tep_json: str, thumuc=None) -> list[dict]:
     return ra
 
 
-def _ghi_xin_duyet(lt, hoi: dict, kq: dict, thumuc, luot_goc: str, nguon_cu: bool) -> tuple[dict, dict | None]:
+def _nguon_chuoi(dd, phu: dict) -> dict:
+    """P21 N-C4a-2: {co_tep, tra_web} của chuỗi lượt từ `_duyet/<lượt gốc>/nguon.json`; tệp chưa có (tin xin duyệt ghi trước bản
+    này) → theo `canh_bao_nguon` cũ: coi là có tệp (cảnh báo thừa an toàn hơn thiếu – D10)."""
+    try:
+        o = json.loads((dd / FILE_NGUON).read_text(encoding="utf-8"))
+        return {"co_tep": o.get("tep") is True, "tra_web": o.get("web") is True}
+    except (OSError, ValueError, AttributeError):
+        return {"co_tep": phu.get("canh_bao_nguon") is True, "tra_web": False}
+
+
+def _ghi_xin_duyet(lt, hoi: dict, kq: dict, thumuc, luot_goc: str, nguon_cu: bool, co_tep: bool = False,
+                   web_cu: bool = False) -> tuple[dict, dict | None]:
     """PD80: (1) H14 01 dòng (R9); (2) chữ AI chạy dần trước lần gọi → 01 tin `ai` 'dung' (C3); (3) 01 tin `hethong` 'dung'
     `phu` xin duyệt – KHÔNG `ma_phien` / `session_id` / `tool_use_id` (R9); (6) F04 `xin_duyet` 'bichan'. Đường tương đối của
     tệp AI xin ghi giữ ở `_duyet/<lượt gốc>/` (máy chủ dùng khi cho phép – PD83), không ra trình duyệt."""
@@ -874,6 +892,11 @@ def _ghi_xin_duyet(lt, hoi: dict, kq: dict, thumuc, luot_goc: str, nguon_cu: boo
         pass
     try:   # Đ2 (CDA SOAT-P19-MAYCHU): mô hình lượt này đã chạy (rỗng = mặc định CLI) – lượt chạy tiếp truyền lại `--model`
         loidan._ghi_600(loidan.thumuc_duyet(luot_goc, thumuc) / FILE_MOHINH, str(kq.get("mohinh") or ""))
+    except (OSError, ValueError):
+        pass
+    try:   # P21 N-C4a-2 (CPO SOAT-C4a-CHOT): 02 cờ riêng cho lượt chạy tiếp – có tệp đính kèm / đã tra web (không vào `phu`)
+        loidan._ghi_600(loidan.thumuc_duyet(luot_goc, thumuc) / FILE_NGUON,
+                        json.dumps({"tep": bool(co_tep), "web": bool(web_cu or web)}))
     except (OSError, ValueError):
         pass
     chu = _tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe is not None else (kq.get("chu") or ""))[0]
@@ -1081,7 +1104,7 @@ def duyet(tin_id: str, nguoidung_id: str, cho_phep: bool, thumuc=None) -> dict:
     except OSError:
         mohinh = None
     tiep = {"luot_goc": luot_goc, "nguon_id": h14["nguon_ai_id"], "ma_phien": h14["ma_phien"],
-            "nguon_cu": phu.get("canh_bao_nguon") is True, "mohinh": mohinh}
+            "nguon_cu": phu.get("canh_bao_nguon") is True, "mohinh": mohinh, **_nguon_chuoi(dd, phu)}
     lt.luong = threading.Thread(target=_chay_luot, args=(lt, {"id": hoi_id, "noidung": ""}, "", None, thumuc, None, tiep),
                                 daemon=True, name="igm360-luot-" + lt.id)
     lt.luong.start()
