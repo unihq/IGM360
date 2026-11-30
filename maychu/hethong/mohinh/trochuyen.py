@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 import tempfile
 import threading
 from pathlib import Path
@@ -457,6 +458,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 ls = _ghi_lichsu(lt, ls, thumuc)   # T3-04: tệp gốc TRƯỚC khi tóm (không có gốc → lượt này không nén)
                 cau, ls = _truoc_luot(lt, hoi, cau, ls, mohinh_id, thumuc)
                 them["lichsu"] = ls
+            if not tiep:
+                them["muc_cuoc"] = _muc_cuoc(lt.hoithoai_id, thumuc)   # P13 T3-07 PD44: cuộc đã chọn mức thì giữ
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
                             ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
                             hoithoai_id=lt.hoithoai_id, mohinh_id=mohinh_id)   # PD35: nguồn chuông   # CDA (1): không viecnen_id; PD10, PD11
@@ -570,6 +573,26 @@ def _nen_cuoc(cn, hoithoai_id: str) -> bool:
     except ValueError:
         tc = {}
     return not (isinstance(tc, dict) and tc.get("nen") is False)
+
+
+KHOA_MUC = "muc_suynghi"   # TẠM – chờ PD62 / CDA: khóa mức suy nghĩ cuộc đã chọn trong H07 `tuychon_ghim_json` (PTD-23 H7)
+
+
+def _muc_cuoc(hoithoai_id: str | None, thumuc=None) -> str | None:
+    """P13 T3-07 PD44: mức suy nghĩ cuộc đã chọn (H07 `tuychon_ghim_json` khóa `KHOA_MUC`, chuỗi) – chưa chọn / lỗi → None."""
+    if not hoithoai_id:
+        return None
+    try:
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            r = cn.execute("SELECT tuychon_ghim_json FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+        finally:
+            cn.close()
+        tc = json.loads(r[0]) if r and r[0] else {}
+    except (ValueError, OSError, sqlite3.Error):
+        return None
+    v = tc.get(KHOA_MUC) if isinstance(tc, dict) else None
+    return v if isinstance(v, str) and v else None
 
 
 def _cuoc_cua(cn, hoithoai_id: str, nguoidung_id: str) -> None:

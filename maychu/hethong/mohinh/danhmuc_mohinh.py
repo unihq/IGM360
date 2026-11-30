@@ -90,6 +90,25 @@ def _cs_codex(taikhoan: int) -> dict[str, int]:
     return kq
 
 
+def muc_codex(taikhoan: int, slug: str | None) -> list[str]:
+    """0.11.0 P13 T3-07 PD44 (QĐ441 thang theo nguồn): các mức suy nghĩ mô hình Codex `slug` báo trong `models_cache.json`
+    (`supported_reasoning_levels`: mục {effort} hoặc chuỗi). Không có tệp / mục / mô hình → [] (nơi gọi giữ mặc định)."""
+    if not slug:
+        return []
+    tm = dangnhap_goi.thu_muc("chatgpt", taikhoan)
+    goc = tm or Path(os.environ.get("CODEX_HOME") or os.environ.get("IGM360_THUMUC_CHATGPT",
+                                                                     dangnhap_goi.GOI["chatgpt"]["thumuc"]))
+    try:
+        ds = (json.loads((goc / "models_cache.json").read_text(encoding="utf-8")) or {}).get("models") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    for m in ds:
+        if isinstance(m, dict) and m.get("slug") == slug and isinstance(m.get("supported_reasoning_levels"), list):
+            kq = [x.get("effort") if isinstance(x, dict) else x for x in m["supported_reasoning_levels"]]
+            return [x for x in kq if isinstance(x, str) and x]
+    return []
+
+
 def _doc_cs(j) -> int | None:
     try:
         v = (json.loads(j) or {}).get("cua_so") if j else None
