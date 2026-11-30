@@ -133,7 +133,8 @@ class KiemPD40(NenP12):
         loidan.tao_thumuc(kn)
         (kn / "dx1.json").write_text("{}", encoding="utf-8")
         cu4 = t - 4 * 86400
-        os.utime(kn / "dx1.json", (cu4, cu4))
+        # P21 T4-02 (QĐ712, PD103): vòng 03 ngày nay dọn TỪNG TỆP `_dexuat_kynang/` quá hạn – tệp mẫu đặt 01 giờ tuổi (còn hạn)
+        os.utime(kn / "dx1.json", (t - 3600, t - 3600))
         os.utime(kn, (cu4, cu4))
         # vòng 30 phút: chỉ xóa đề xuất màn 27 đã hết hạn; không đụng thư mục đề xuất kỹ năng 03 ngày
         self.assertEqual(quytac.don_de_xuat(self.dl, bay=t), 1)

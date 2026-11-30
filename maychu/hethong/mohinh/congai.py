@@ -977,7 +977,7 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                     continue
                 cho_lai.append(dong)
 
-        kq = {"chu": [], "vao": 0, "ra": 0, "loi": "", "hanmuc": {}, "mohinh_bao": None}
+        kq = {"chu": [], "vao": 0, "ra": 0, "loi": "", "hanmuc": {}, "mohinh_bao": None, "congcu": []}   # P21 PD105 (b)
         try:
             han = time.monotonic() + giay_khoi_dau
             try:
@@ -1029,6 +1029,9 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                     continue
                 if not pt or p.get("threadId") not in (None, luong) or p.get("turnId") not in (None, luot_id):
                     continue
+                if (pt == "item/started" and (p.get("item") or {}).get("type") == "webSearch"
+                        and "webSearch" not in kq["congcu"]):
+                    kq["congcu"].append("webSearch")   # P21 PD105 (b): lượt đã tra web (chỉ ghi tên, không thêm nhánh)
                 if pt == "item/agentMessage/delta":
                     d, ma_muc = str(p.get("delta") or ""), str(p.get("itemId") or "")
                     if d:
@@ -1319,6 +1322,12 @@ CONGCU_LUOT = "Read,Grep,Glob"
 _TEP: contextvars.ContextVar = contextvars.ContextVar("igm360_tep_luot", default=None)
 
 
+# 0.11.0 P21 T4-02 (QA F1; PD103): thư mục dưới `tam_luot/` có luật `deny` CÓ TÊN trong `--settings` (cả khi chưa có thư mục) –
+# không trông vào vòng "mục khác"; 02 thư mục đề xuất (màn 27 `_dexuat_sua/`, Trò chuyện `_dexuat_kynang/`) cạnh `_loidan`, `_cho`,
+# `_duyet`. Lượt ghi tệp: mỗi luật có thêm `Edit(...)` song song (`_caidat_claude`)
+TAM_CO_TEN = (loidan.LOIDAN, loidan.CHO, loidan.DUYET, loidan.DEXUAT_SUA, loidan.DEXUAT_KYNANG)
+
+
 def _luat_doc(p: Path) -> str:
     """Luật `Read(//đường tuyệt đối)`: thư mục chặn cả cây (`/**`), tệp chặn đúng tệp."""
     s = Path(p).as_posix()
@@ -1370,12 +1379,11 @@ def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None, gh
         muc = []
     chinh = Path(thumuc_luot).name if thumuc_luot is not None else None
     try:
-        khac = sorted((x for x in tam.iterdir() if x.name not in (loidan.LOIDAN, loidan.CHO, loidan.DUYET, chinh)),
-                      key=lambda x: x.name)
+        khac = sorted((x for x in tam.iterdir() if x.name not in (*TAM_CO_TEN, chinh)), key=lambda x: x.name)
     except OSError:
         khac = []
     cam = []
-    for p in [*muc, tam / loidan.LOIDAN, tam / loidan.CHO, tam / loidan.DUYET, *khac, *_thumuc_dangnhap()]:
+    for p in [*muc, *(tam / x for x in TAM_CO_TEN), *khac, *_thumuc_dangnhap()]:
         luat = _luat_doc(p)
         if luat not in cam:
             cam.append(luat)
@@ -1629,6 +1637,7 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
         elif o.get("type") == "result":
             kq = o
     dung_kn = _kynang_d(r.stdout) if luot_tc is not None and cli is None else []   # PD33 cách D
+    chu_du, congcu = _chu_du_claude(r.stdout)   # P21 PD100 (D3), PD105 (b)
     hoan = _ket_cuc_hoan(kq, phien) if ghi_tep else None
     if hoan is not None:   # PD79: kết cục "hoãn" (`tool_deferred`) – không phải lỗi, không phải hết hạn mức
         u = (kq or {}).get("usage") or {}
@@ -1637,7 +1646,7 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
         return {"chu": (kq or {}).get("result") or "", "cho_duyet": hoan, "hanmuc": hm, "mohinh_bao": bao,
                 "vao": sum(tv.values()), "token_vao": tv,
                 "ra": int(u.get("output_tokens") or 0), "sotien": None, "tien_ma": "USD", "kynang_dung": dung_kn,
-                "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None}
+                "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None, "chu_du": chu_du, "congcu": congcu}
     if not kq or kq.get("is_error") or kq.get("subtype") not in (None, "success"):
         ngan, ct = _loi_claude(kq, r)
         if hm.get("het") or hm.get("het_mh") or hm.get("het_khongro") or any(x in ct.lower() for x in HET_HANMUC):
@@ -1651,7 +1660,29 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
     tk = kq.get("total_cost_usd")
     return {"chu": kq.get("result") or "", "vao": vao, "ra": int(u.get("output_tokens") or 0), "sotien": None,
             "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None, "tien_ma": "USD", "hanmuc": hm,
-            "mohinh_bao": bao, "kynang_dung": dung_kn, "token_vao": tv}
+            "mohinh_bao": bao, "kynang_dung": dung_kn, "token_vao": tv, "chu_du": chu_du, "congcu": congcu}
+
+
+def _chu_du_claude(dong_ra: str) -> tuple[str, list]:
+    """P21 (T4-01 PD100 D3; T4-03 PD105 (b)): đọc đầu ra stream-json của Claude → (chữ ghép MỌI khối `text` của các dòng
+    `assistant` theo thứ tự – bỏ tác tử con `parent_tool_use_id`; [tên công cụ đã gọi – khối `tool_use` / `server_tool_use`,
+    không trùng]). Chữ lưu H08 vẫn là `result`; chuỗi này chỉ để bóc khối kỹ năng và xét cảnh báo."""
+    chu, cc = [], []
+    for dong in (dong_ra or "").splitlines():
+        try:
+            o = json.loads(dong)
+        except ValueError:
+            continue
+        if not isinstance(o, dict) or o.get("type") != "assistant" or o.get("parent_tool_use_id"):
+            continue
+        for k in ((o.get("message") or {}).get("content") or []):
+            if not isinstance(k, dict):
+                continue
+            if k.get("type") == "text" and isinstance(k.get("text"), str):
+                chu.append(k["text"])
+            elif k.get("type") in ("tool_use", "server_tool_use") and isinstance(k.get("name"), str) and k["name"] not in cc:
+                cc.append(k["name"])
+    return "\n".join(chu), cc
 
 
 def _ket_cuc_hoan(kq: dict | None, phien: str | None) -> dict | None:
@@ -1760,7 +1791,7 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
                     raise HetHanMuc(str(loi)[:300], hm)
                 raise RuntimeError(f"ChatGPT không trả lời được: {str(loi)[:300]}")
             return {"chu": "\n".join(a["chu"]), "vao": a["vao"], "ra": a["ra"], "sotien": None, "sotien_thamkhao": None,
-                    "token_vao": tach_token_codex(a["vao"], a.get("doc_dem")),   # T3-07 (7b)
+                    "token_vao": tach_token_codex(a["vao"], a.get("doc_dem")), "congcu": a.get("congcu") or [],   # T3-07 (7b); P21
                     "tien_ma": "USD", "hanmuc": hm, "mohinh_bao": a["mohinh_bao"] or _mohinh_codex(tm),
                     "kynang_dung": (a.get("kynang_dung") or []) if cc is not None and cc.co_kn else dung_kn}   # PD122 (K4)
     cau = ghep(goc_exec)   # exec: chèn chữ tệp 100.000 + câu F05-5 (QĐ460) + thân kỹ năng như cũ
@@ -1768,7 +1799,7 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
     # (codex rust-v0.172.0 exec/src/cli.rs: chỉ ghi đè được bằng `-c web_search=disabled`), mà QĐ374 / bài
     # ban088/test_bm16d cấm `-c` ở lệnh Codex. Chỉ đường app-server (lượt có người nghe) tắt được – `_WEB_TAT`.
     r = _chay_dan(lenh, env, cau, GIAY_TOIDA, n, _doc_dan_codex(n)) if n is not None else _chay(lenh, env, vao=cau)
-    chu, vao, ra, loi, doc_dem = [], 0, 0, "", 0
+    chu, vao, ra, loi, doc_dem, congcu_ex = [], 0, 0, "", 0, []
     for dong in r.stdout.splitlines():
         try:
             o = json.loads(dong)
@@ -1777,6 +1808,9 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
         t = o.get("type")
         if t == "item.completed" and (o.get("item") or {}).get("type") == "agent_message":
             chu.append(o["item"].get("text") or "")
+        elif t in ("item.started", "item.completed") and (o.get("item") or {}).get("type") == "web_search":
+            if "web_search" not in congcu_ex:
+                congcu_ex.append("web_search")   # P21 PD105 (b): lượt đã tra web
         elif t == "turn.completed":
             u = o.get("usage") or {}
             vao += int(u.get("input_tokens") or 0)
@@ -1793,7 +1827,7 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
         raise RuntimeError(f"ChatGPT không trả lời được: {str(loi)[:300]}")
     return {"chu": "\n".join(chu), "vao": vao, "ra": ra, "sotien": None, "sotien_thamkhao": None, "tien_ma": "USD",
             "hanmuc": hm, "mohinh_bao": _mohinh_codex(tm), "kynang_dung": dung_kn,
-            "token_vao": tach_token_codex(vao, doc_dem)}
+            "token_vao": tach_token_codex(vao, doc_dem), "congcu": congcu_ex}
 
 
 # ---------------- 0.11.0 P13 T3-07 (7b) – 03 số token vào (QĐ725 (5); CDA PTD-23 mục 2 cách (7), mục 10 (7)) ----------------
@@ -2303,7 +2337,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                             "mohinh_id": dong["id"], "mohinh": dong["ma"], "mohinh_bao": kq.get("mohinh_bao"),
                             "ghim_hong": None, "md_hong": None, "ghim_khoa": None, "bo_qua": bo_qua,
                             "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                            "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
+                            "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
                 if not str(kq).startswith("hết hạn mức"):   # nguồn đó lỗi: báo lỗi, không thử lại
                     return {"loi": "Mọi nguồn AI đều chưa dùng được", "bo_qua": bo_qua, "ghim_hong": None}
                 nghi[d["id"]] = kq   # HET_CA_TK (cả tài khoản) → vòng dưới không gọi lại
@@ -2325,7 +2359,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                     return {"chu": kq["chu"], "nguon": d["ten"], "nguon_id": d["id"], "nhatky_ai_id": kq["nhatky_ai_id"],
                             "mohinh_id": dong["id"], "mohinh": ma, "mohinh_bao": kq.get("mohinh_bao"), "ghim_hong": None,
                             "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                            "ghim_khoa": khoa, "bo_qua": bo_qua, "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"),
+                            "ghim_khoa": khoa, "bo_qua": bo_qua, "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"),
                             **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
                 nghi[d["id"]], nghi_mh[d["id"]], da_ghim[d["id"]] = kq, ma, ma
                 if kq == "lỗi" and loai == "goi_chatgpt" and bo_qua and CODEX_HET_CUASO in str(bo_qua[-1].get("lydo")):
@@ -2364,7 +2398,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                         "mohinh_id": mh.get("id"), "mohinh": mh.get("ma"), "mohinh_bao": kq.get("mohinh_bao"),
                         "ghim_hong": ghim_hong, "md_hong": md_hong, "ghim_khoa": None, "bo_qua": bo_qua,
                         "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                        "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
+                        "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
             if het_dau is None and str(kq).startswith("hết hạn mức"):
                 het_dau = d
             elif het_dau is None and kq in ("lỗi", "quá giờ"):   # Y36f N6

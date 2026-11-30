@@ -10,16 +10,18 @@ QĐ630, QĐ637, QĐ640, QĐ641, QĐ697; CDA phiếu 18 mục 9.3–9.6).
   'quytac', `thamso_tomtat` = '<ma>@<bản>'). Số lần dùng đọc F04 `lenhcon = 'dung'` (PD33 – CDA SOAT-PD-0110c-CDA).
 - Cả việc tải lên giữ `bonao.KHOA_GIT` (kiểm `ma` trùng trên 04 loại + ghi trong 01 khóa).
 """
+import hashlib
 import json
 import logging
 import math
 import os
 import re
+import time
 import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from maychu.dulieu import aibam, bonao, ketnoi, muigio, phienban
+from maychu.dulieu import aibam, bonao, ketnoi, maso, muigio, phienban
 from maychu.hethong import nhatky
 from maychu.hethong.mohinh import quytac
 
@@ -1065,3 +1067,142 @@ def ai_viet_lai(ma_dx, nguoi_id: str, so: int = 0, thumuc: Path | None = None, b
         except quytac.LoiDeXuat as e:
             loi_ai = quytac.CHU_SUA["10"].replace("{lý do}", str(e))
     return {"dx": quytac.xem_truoc(d, ma_co, ma_chuan, chan), "loi_ai": loi_ai}
+
+
+# ---------------- 0.11.0 P21 T4-02 – đề xuất kỹ năng từ Trò chuyện (QĐ711 cách B, QĐ712; PD101, PD102; D5, D9) ----------------
+HAN_DX_KN = 72 * 3600            # QĐ712: giữ tới khi bấm Lưu / Từ chối, tối đa 03 ngày (= `loidan.GIU_GIAY`, vòng dọn PD103)
+NGUON_DX_KN = "trochuyen"        # CDA QD712-DL: `nguon_dx` của tệp đề xuất từ Trò chuyện ('man27' ở `quytac.NGUON_DX`)
+KIEU_KN = "kynang"
+LOI_KIEU_KHAC = "kieu_khong_phai_kynang"   # mã lỗi (không chữ – K14 chỉ đếm số lỗi; không có tệp nên không có danh sách lỗi)
+
+# ---- 0.11.0 P21 T4-03 PD105 (a) – cảnh báo thân kỹ năng AI soạn (K16; QĐ711; D10) ----
+# Phần lấy từ mã nguồn bên thứ ba (biểu thức dò đường tệp, thư mục kỹ năng / lệnh, tệp có đuôi chạy được + hàm liệt kê không trùng – sửa lại: tách 03 loại cảnh báo, danh sách đuôi theo PD105, thêm địa chỉ web và đường tuyệt đối kiểu Linux; giấy phép MIT, ghi ở tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/improvement_skill_patch.py commit 4f7eb280
+DUOI_CHAY = ("py", "sh", "ps1", "exe", "bat", "cmd", "js")   # PD105 (a)
+_WEB = re.compile(r"(?i)\b(?:https?://|www\.)[^\s`<>\"'()\[\]{}]+")
+_DUONG = re.compile(
+    r"(?<![\w/])(?:[A-Za-z]:[\\/][^\s`<>\"'()\[\]{}]+"
+    r"|(?:\.{1,2}[\\/])*(?:\.claude[\\/]|\.agents[\\/])?(?:skills|agents|scripts|helpers|references|assets)[\\/][^\s`<>\"'()\[\]{}]+"
+    r"|/(?:[\w.-]+/)+[\w.-]+)")
+_TEP_CHAY = re.compile(r"(?i)(?<![\w.-])(?:[\w.-]+[\\/])*[\w.-]+\.(" + "|".join(DUOI_CHAY) + r")\b")
+CANH_MAU_TOIDA = 5   # số mẫu giữ / loại (thẻ K16 hiện mẫu đầu; số đếm đủ)
+
+
+def _ds_khong_trung(ds) -> list:
+    ra = []
+    for x in ds:
+        x = x.rstrip(".,;:")
+        if x and x not in ra:
+            ra.append(x)
+    return ra
+
+
+def quet_than(than: str) -> list:
+    """PD105 (a): [{loai, so, mau}] – 'duong_tep' (đường dẫn tệp / thư mục), 'tep_chay' (tệp đuôi chạy được – `mau` là đuôi),
+    'dia_chi_web' (`mau` là tên miền). Dò chữ thận trọng (cảnh báo thừa an toàn hơn thiếu – D10), không chứng minh phụ thuộc."""
+    chu = than or ""
+    web = [m.group(0) for m in _WEB.finditer(chu)]
+    con = _WEB.sub(" ", chu)   # địa chỉ web không tính là đường tệp / tệp chạy
+    ra = []
+    duong = _ds_khong_trung(m.group(0) for m in _DUONG.finditer(con))
+    if duong:
+        ra.append({"loai": "duong_tep", "so": len(duong), "mau": duong[:CANH_MAU_TOIDA]})
+    duoi = _ds_khong_trung("." + m.group(1).lower() for m in _TEP_CHAY.finditer(con))
+    if duoi:
+        ra.append({"loai": "tep_chay", "so": len(duoi), "mau": duoi[:CANH_MAU_TOIDA]})
+    mien = _ds_khong_trung(re.sub(r"(?i)^(?:https?://)?", "", x).split("/")[0].split("?")[0] for x in web)
+    if mien:
+        ra.append({"loai": "dia_chi_web", "so": len(mien), "mau": mien[:CANH_MAU_TOIDA]})
+    return ra
+
+
+def thumuc_dx_kynang(thumuc: Path | None = None) -> Path:
+    from maychu.hethong.mohinh import loidan
+    return loidan.thumuc_tam(thumuc) / loidan.DEXUAT_KYNANG
+
+
+def _duong_dx_kn(ma_dx, thumuc) -> Path | None:
+    if not isinstance(ma_dx, str) or not quytac._RE_MA_DX.fullmatch(ma_dx):   # mã ULID – 0 ghép đường từ chữ lạ
+        return None
+    return thumuc_dx_kynang(thumuc) / f"{ma_dx}.json"
+
+
+def _bam(chu: str | None) -> str | None:
+    return hashlib.sha256(chu.encode("utf-8")).hexdigest() if chu is not None else None
+
+
+def _dien_tu_ban_dang(chu: str, dang: dict) -> tuple[str, list]:
+    """D5 (b): nâng cấp – trường `ten` / `mota` / `khinao` AI bỏ trống (không có dòng hoặc dòng rỗng) → điền từ bản đang dùng,
+    TRƯỚC khi kiểm khuôn. Trả (chữ, [trường đã điền])."""
+    t = quytac.doc_dau_tep(chu)
+    if not t["co_khoi"]:
+        return chu, []
+    mota, khinao = quytac.tach_mota_khinao(dang.get("mota_khinao"))
+    co = {"ten": dang.get("ten") or "", "mota": mota, "khinao": khinao}
+    da = []
+    for ten in quytac.TRUONG_AI:
+        if not (t["truong"].get(ten) or ("",))[0] and co[ten]:
+            chu = quytac.dat_truong(chu, ten, co[ten])
+            da.append(ten)
+    return chu, da
+
+
+def de_xuat_tu_trochuyen(khoi: str, nguoi_id: str, hoithoai_id: str | None = None, tin_id: str | None = None,
+                         canh_bao: list | None = None, thumuc: Path | None = None, bay: float | None = None) -> dict:
+    """PD101, PD102 (T4-02): khối `igm360-kynang` AI soạn (chữ đã bóc) → kiểm khuôn như "Tải tệp lên" (PD26) + áp ngay 06 loại
+    máy tự sửa (D9 – `quytac.ap_sua`, khối không có `kieu` thì máy đặt `kynang`); `kieu` phải là `kynang` (loại khác → lỗi, KHÔNG
+    ghi tệp); `ma` có bản đang dùng ở G13 → nâng cấp (`phienban` gốc + SHA-256 thân gốc, so lúc Lưu – QĐ712), không → tạo mới.
+    Ghi `tam_luot/_dexuat_kynang/<ma_dx>.json` (600; `nguon_dx` 'trochuyen', `het_han` = tạo + 72 giờ). Lỗi khuôn còn lại vẫn ghi
+    tệp kèm `loi` (thẻ hiện lỗi, nút Lưu tắt, Lưu → 422). 0 lệnh ghi G13, 0 dòng F04.
+    Trả {ma_dx (None khi không ghi tệp), ma, ten, kieu_dx ('moi' / 'nangcap' / None), so_loi, loi, da_sua, canh_bao}."""
+    chu = quytac.chuan_chu(khoi)
+    ma_co, ma_chuan, chan = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc)
+    t0 = quytac.doc_dau_tep(chu)["truong"]
+    ma0 = (t0.get("ma") or ("",))[0]
+    dang = ban_dang_dung(ma0, thumuc) if ma0 and ma_co.get(ma0) == KIEU_KN else None
+    goc, dien = chu, []
+    if dang:
+        chu, dien = _dien_tu_ban_dang(chu, dang)
+    r = quytac.ap_sua(chu, ma_co, ma_chuan, kieu=KIEU_KN, muc_chan=chan)   # D9: 06 loại máy tự sửa (không áp lựa chọn của Chủ)
+    t = quytac.doc_dau_tep(r["chu"])["truong"]
+    kieu, ma, ten = ((t.get(k) or ("",))[0] for k in ("kieu", "ma", "ten"))
+    canh = list(canh_bao or []) + quet_than(quytac.doc_dau_tep(r["chu"]).get("than") or "")   # PD105 (b) nguồn + (a) thân
+    if kieu != KIEU_KN:   # PD101 (c): chỉ nhận kỹ năng – loại khác (phụ lục, quy tắc…) không đề xuất, không tệp
+        dong = (t.get("kieu") or ("", quytac.DAU_TEP))[1]
+        loi = [{"dong": dong, "ma_loi": LOI_KIEU_KHAC}]
+        return {"ma_dx": None, "ma": ma or None, "ten": ten or None, "kieu_dx": None, "so_loi": len(loi), "loi": loi,
+                "da_sua": r["da_sua"], "canh_bao": canh}
+    if dang is None:   # mã máy vừa sửa (thiếu mã → máy sinh) cũng có thể trùng 01 kỹ năng đang có
+        dang = ban_dang_dung(ma, thumuc) if ma else None
+    loi = quytac.kiem_khuon(r["chu"], ma_co, chan, ma_chuan)
+    if loi:
+        loi = _bo_none(quytac.goi_y_sua(r["chu"], loi, ma_co, ma_chuan, quytac.muc_canh_bao(thumuc), chan)["loi"])
+    t_ = time.time() if bay is None else bay
+    ma_dx = maso.tao(int(t_ * 1000))
+    d = {"ma_dx": ma_dx, "nguon_dx": NGUON_DX_KN, "tao_luc": muigio.tu_so_giay(t_), "het_han": muigio.tu_so_giay(t_ + HAN_DX_KN),
+         "nguoi_id": nguoi_id, "hoithoai_id": hoithoai_id, "tin_id": tin_id, "ma": ma, "ten": ten,
+         "kieu_dx": "nangcap" if dang else "moi", "phienban_goc": dang["phienban"] if dang else None,
+         "bam_goc": _bam(dang["noidung"]) if dang else None, "goc": goc, "chu": r["chu"], "da_sua": r["da_sua"],
+         "dien_tu_ban_dang": dien, "loi": loi, "canh_bao": canh}
+    quytac._ghi_json(thumuc_dx_kynang(thumuc) / f"{ma_dx}.json", d)
+    return {"ma_dx": ma_dx, "ma": ma, "ten": ten, "kieu_dx": d["kieu_dx"], "so_loi": len(loi), "loi": loi,
+            "da_sua": r["da_sua"], "canh_bao": canh}
+
+
+def doc_dx_kynang(ma_dx, thumuc: Path | None = None, bay: float | None = None, nguoi_id: str | None = None) -> dict | None:
+    """PD102: đề xuất còn hạn (theo `het_han` TRONG TỆP – khởi động lại / cập nhật vẫn đúng) · {qua_han: True} (quá hạn → xóa
+    tệp) · None (mã sai / không có / tệp hỏng / không phải tệp 'trochuyen' / người khác – người khác không xóa tệp)."""
+    p = _duong_dx_kn(ma_dx, thumuc)
+    if p is None or p.is_symlink() or not p.is_file():
+        return None
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict) or d.get("nguon_dx") != NGUON_DX_KN:
+        return None
+    if nguoi_id is not None and d.get("nguoi_id") != nguoi_id:
+        return None
+    if quytac._qua_han(d, bay):
+        p.unlink(missing_ok=True)
+        return {"qua_han": True}
+    return d

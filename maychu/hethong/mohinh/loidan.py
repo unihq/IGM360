@@ -18,10 +18,12 @@ lượt; quyền 600; xóa ngay khi lượt gọi xong, `don_tam_luot` dọn t�
 P6 (PD16, PD17, PD21): bố cục `tam_luot/` – `<mã lượt>/` (thư mục làm việc của lượt trò chuyện: tệp đính kèm + bản chữ),
 `_loidan/` (tệp lời dặn), `_cho/<mã A18>/` (tệp tải lên chờ gắn); `don_tam_luot` dọn cả 03 loại sau 03 ngày, lịch gọi mỗi giờ.
 """
+import json
 import logging
 import os
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 
 from maychu.dulieu import hoso, ketnoi, muigio
@@ -34,10 +36,10 @@ DUYET = "_duyet"   # 0.11.0 P19 PD77: thư mục dấu duyệt ghi tệp `tam_lu
 # 0.11.0 P12 PD40 (CPO N-C2-3 tách 02 thư mục đề xuất, CDA QD712-DL): bản đề xuất "AI sửa giúp" màn 27 – tệp tạm hạn 30 phút
 # (`quytac.HAN_DE_XUAT`), vòng dọn 30 phút riêng `quytac.don_de_xuat`; vòng 03 ngày `don_tam_luot` CHỪA thư mục này
 DEXUAT_SUA = "_dexuat_sua"
-# P21 (QĐ711, QĐ712 – chưa làm ở P12, chỉ chừa sẵn tên): đề xuất kỹ năng từ Trò chuyện, hạn 03 ngày, vòng dọn riêng của P21;
-# tới lúc đó `don_tam_luot` chừa nguyên thư mục này (không xóa, không dọn)
+# 0.11.0 P21 T4-02 (QĐ711, QĐ712; PD102, PD103; CDA QD712-DL): đề xuất kỹ năng từ Trò chuyện (`kynang.de_xuat_tu_trochuyen`),
+# hạn 03 ngày theo `het_han` TRONG TỆP; `don_tam_luot` dọn TỪNG TỆP quá hạn (`_don_dx_kynang`), không xóa cả cây
 DEXUAT_KYNANG = "_dexuat_kynang"
-CHUA_DON = (LOIDAN, CHO, DUYET, DEXUAT_SUA, DEXUAT_KYNANG)   # mục dưới `tam_luot/` không phải thư mục lượt
+CHUA_DON = (LOIDAN, CHO, DUYET, DEXUAT_SUA, DEXUAT_KYNANG)   # mục dưới `tam_luot/` không phải thư mục lượt (không xóa cả cây)
 GIU_GIAY = 3 * 86400   # QĐ458: giữ tệp tạm 03 ngày
 # 0.11.0 P19 PD86, PD84 (H2) – lớp (4) lời dặn riêng của Trò chuyện AI khi lượt được ghi / sửa tệp (PD99). Chữ gửi AI, phần cố
 # định giữ từng byte (QĐ617).
@@ -346,13 +348,46 @@ def _giu_gio(p: Path, st) -> None:
         pass
 
 
+def _don_dx_kynang(noi: Path, bay_gio: float, moc: float) -> int:
+    """P21 T4-02 (PD103; QĐ712; CDA QD712-DL): dọn TỪNG TỆP `_dexuat_kynang/` – tệp đề xuất (`<mã>.json`) quá `het_han` ghi
+    trong tệp; tệp hỏng / thiếu `het_han` / tệp tạm theo giờ sửa quá 03 ngày; liên kết mềm xóa ngay. Không xóa thư mục, không
+    xuống thư mục con; tệp đang bị giữ (Windows) bỏ qua (G03)."""
+    so = 0
+    try:
+        ds = list(noi.iterdir())
+    except OSError:
+        return 0
+    for p in ds:
+        try:
+            if p.is_symlink():
+                p.unlink()
+                so += 1
+                continue
+            if not p.is_file():
+                continue
+            het = p.lstat().st_mtime < moc
+            if p.suffix == ".json" and not p.name.startswith("."):
+                try:
+                    het = datetime.fromisoformat(json.loads(p.read_text(encoding="utf-8"))["het_han"]).timestamp() <= bay_gio
+                except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                    pass
+            if het:
+                p.unlink()
+                so += 1
+        except OSError:
+            continue
+    return so
+
+
 def don_tam_luot(thumuc: Path | None = None, bay: float | None = None) -> int:
     """PD21 (QĐ458: giữ tệp tạm 03 ngày): dọn dưới `tam_luot/` mọi thứ quá 03 ngày – tệp lời dặn sót (`_loidan/`), tệp chờ
     gắn (`_cho/<mã A18>/`), thư mục lượt (theo giờ sửa của thư mục). Lỗi xóa (Windows khóa tệp) bỏ qua, không ném lỗi, lượt
     sau dọn tiếp (G03). Lịch gọi mỗi giờ qua `asyncio.to_thread` (giamsat/lich.py). Trả số mục đã xóa hết."""
     goc = thumuc_tam(thumuc)
-    moc = (bay if bay is not None else time.time()) - GIU_GIAY
+    bay_gio = bay if bay is not None else time.time()
+    moc = bay_gio - GIU_GIAY
     so = _don_tep(goc / LOIDAN, moc) + _don_tep(goc / CHO, moc) + _don_tep(goc / DUYET, moc)
+    so += _don_dx_kynang(goc / DEXUAT_KYNANG, bay_gio, moc)   # P21 T4-02 (PD103)
     nguoi = []
     for con in (CHO, DUYET):   # P19 PD77: `_duyet/<lượt gốc>/` dọn như `_cho/<người>/`
         try:

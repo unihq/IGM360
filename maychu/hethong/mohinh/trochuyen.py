@@ -35,6 +35,16 @@ log = logging.getLogger("igm360.trochuyen")
 # 0.11.0 P13: `lichsu` (hàm dựng lịch sử dùng chung) đọc 02 hằng này – 01 chỗ đặt, không chép.
 VAI_CHU = {"nguoi": "Người dùng", "ai": "Trợ lý"}
 NOI_HOI_TIEP = "Câu hỏi tiếp:"
+# ---- 0.11.0 P21 T4-01 (QĐ711 cách B; PD100; D2, D3, D12; CDA phiếu 18 mục 16.1) ----
+# D2 như CommonMark: dòng mở ≥ 03 dấu huyền + nhãn; dòng đóng chỉ có dấu huyền, số dấu ≥ số dấu mở (lời dặn bảo 04 dấu)
+NHAN_KN = "igm360-kynang"
+_MO_KN = re.compile(r"[ ]{0,3}(`{3,})[ \t]*" + re.escape(NHAN_KN) + r"[ \t]*")
+_DONG_KN = re.compile(r"[ ]{0,3}(`{3,})[ \t]*")
+PHU_DXK, PHU_KET_DXK = "de_xuat_kynang", "ket_dexuat_kynang"   # H08 `phu_json.loai` của tin hệ thống P21 (PD104, D7)
+BAO_THIEU_DONG, BAO_KHOI_HAI = "thieu_dong", "khoi_thu_hai"    # D12: K15 / K20 (giao diện vẽ chữ theo mã)
+TEN_DXK_TOIDA = 80   # CDA 16.1 (1): `ten` trong `phu` ≤ 80 ký tự (cho {tên} của K20 + tiêu đề thẻ)
+# PD105 (b), D10: công cụ tra web đã dùng trong lượt (Claude `tool_use`, Codex exec `web_search`, app-server `webSearch`)
+CONGCU_WEB = {"WebSearch", "WebFetch", "web_search", "webSearch"}
 # Bổ sung QĐ598 (2), F04 CDA đã chốt: AI nhận ra cách xưng mới thì chèn khối ẩn; máy chủ kiểm rồi ghi hồ sơ, bỏ khối
 # trước khi lưu tin (0 lượt AI thêm, không dò mẫu chữ ở máy chủ). Khối thiếu dấu đóng (câu bị cắt) cũng bỏ tới hết chữ.
 KHOI_XUNGHO = re.compile(r"[ \t]*<!--IGM360_XUNGHO(.*?)(?:-->|\Z)\n?", re.S)
@@ -369,8 +379,99 @@ def _hoc_xungho(chu: str, nguoidung_id: str | None, thumuc=None) -> tuple[str, d
         return chu, None
 
 
+def _tach_khoi_kynang(chu):
+    """PD100 (T4-01; D2, D12): bóc khối `igm360-kynang` khỏi chữ → (chữ còn lại, thân khối đầu hoặc None, mã báo hoặc None,
+    số khối). Khối đầu thiếu dấu đóng → (chữ tới trước dòng mở, None, 'thieu_dong', 1). Khối thứ 02 trở đi (đủ hay hở – hở thì
+    cắt tới hết chữ) bị cắt khỏi chữ → mã báo 'khoi_thu_hai'. Không có khối → (chữ nguyên văn, None, None, 0)."""
+    if not isinstance(chu, str) or NHAN_KN not in chu:
+        return chu, None, None, 0
+    dong = chu.split("\n")
+    giu, khoi, bao, so, i = [], None, None, 0, 0
+    while i < len(dong):
+        m = _MO_KN.fullmatch(dong[i])
+        if not m:
+            giu.append(dong[i])
+            i += 1
+            continue
+        so += 1
+        n, j = len(m.group(1)), i + 1
+        while j < len(dong):
+            d = _DONG_KN.fullmatch(dong[j])
+            if d and len(d.group(1)) >= n:
+                break
+            j += 1
+        if j >= len(dong):   # thiếu dấu đóng: bỏ tới hết chữ
+            if so == 1:
+                bao = BAO_THIEU_DONG
+            break
+        if so == 1:
+            khoi = "\n".join(dong[i + 1:j]) + "\n"
+        i = j + 1
+    if so == 0:   # nhãn có trong chữ nhưng không thành dòng mở khối → chữ nguyên văn
+        return chu, None, None, 0
+    if so >= 2 and khoi is not None:
+        bao = BAO_KHOI_HAI
+    con = re.sub(r"\n{3,}", "\n\n", "\n".join(giu)).lstrip("\n").rstrip()
+    return con, khoi, bao, so
+
+
+def _boc_kynang(chu: str, chu_du: str | None) -> tuple:
+    """D3: khối bóc trên chuỗi ghép MỌI khối chữ `assistant` của lượt (`chu_du` – Claude); không có thì trên `chu` (Codex: chuỗi
+    `agentMessage` đã nối). Chữ lưu H08 vẫn là `chu` (`result`) đã cắt khối. Trả (chữ, khối, mã báo, số khối)."""
+    con = _tach_khoi_kynang(chu)[0]
+    if isinstance(chu_du, str) and chu_du:
+        _c, khoi, bao, so = _tach_khoi_kynang(chu_du)
+        return con, khoi, bao, so
+    _c, khoi, bao, so = _tach_khoi_kynang(chu)
+    return con, khoi, bao, so
+
+
+def _canh_bao_nguon(kq: dict, co_tep: bool) -> list:
+    """PD105 (b), D10: lượt có tệp đính kèm (không đếm `Read`) · lượt có dùng công cụ tra web."""
+    ra = []
+    if co_tep:
+        ra.append({"loai": "tep_dinh_kem"})
+    if any(x in CONGCU_WEB for x in (kq.get("congcu") or [])):
+        ra.append({"loai": "tra_web"})
+    return ra
+
+
+def _ghi_tin_dxk(cn, hoithoai_id: str, tin_hoi_id: str, tin_ai_id: str, boc: tuple, kq: dict, nguoidung_id, co_tep: bool,
+                 thumuc) -> dict | None:
+    """PD101 + PD104 (T4-02, T4-03; D12 + CDA 16.1 (1), (3)): khối đầu → tệp đề xuất (`kynang.de_xuat_tu_trochuyen`), rồi 01 tin
+    'hethong' `phu` {loai 'de_xuat_kynang', ma_dx (chỉ khi có tệp), ma, kieu_dx, ten, so_loi, canh_bao (mã + số), bao?,
+    so_khoi?}, `noidung` "" (0 chữ vào tìm chữ). Lỗi tạo đề xuất không làm hỏng lượt (tin AI đã ghi) – không ghi tin."""
+    from maychu.hethong.mohinh import kynang
+    _c, khoi, bao, so = boc
+    canh = _canh_bao_nguon(kq, co_tep)
+    phu = {"loai": PHU_DXK}
+    try:
+        if khoi is not None:
+            dx = kynang.de_xuat_tu_trochuyen(khoi, nguoidung_id, hoithoai_id, tin_ai_id, canh, thumuc)
+            if dx.get("ma_dx"):
+                phu["ma_dx"] = dx["ma_dx"]
+            ma = dx.get("ma")
+            phu["ma"] = ma if isinstance(ma, str) and len(ma) <= kynang.MA_CC_TOIDA and kynang._RE_MA_CC.fullmatch(ma) else None
+            phu["kieu_dx"] = dx.get("kieu_dx")
+            if dx.get("ten"):
+                phu["ten"] = str(dx["ten"])[:TEN_DXK_TOIDA]
+            phu["so_loi"] = dx["so_loi"]
+            canh = dx.get("canh_bao") or []
+        else:
+            phu["so_loi"] = 0
+        phu["canh_bao"] = [{"loai": x["loai"], **({"so": x["so"]} if x.get("so") else {})} for x in canh]
+        if bao:
+            phu["bao"] = bao
+            if bao == BAO_KHOI_HAI:
+                phu["so_khoi"] = int(so)
+        return _ghi_tin(cn, hoithoai_id, "hethong", "", trangthai="xong", tra_loi_cho=tin_hoi_id, phu=phu)
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa tạo được đề xuất kỹ năng từ trò chuyện", exc_info=True)
+        return None
+
+
 def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung_id: str | None = None,
-             luot_goc: str | None = None) -> dict:
+             luot_goc: str | None = None, co_tep: bool = False) -> dict:
     """`luot_goc` (P19 PD83, C4): lượt chạy tiếp sau khi bấm duyệt – tin AI ghi `tep_json` = tệp đã được cho phép ghi / sửa
     trong chuỗi lượt (tên TƯƠNG ĐỐI + cỡ + băm SHA-256) và `phu` {luot_goc} để A36 / A37 tìm thư mục lượt."""
     tep_ai = _tep_da_cho(luot_goc, thumuc) if luot_goc and "loi" not in kq else None
@@ -385,12 +486,18 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
             return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"] + (f" ({ly})" if ly else "") + ". Mở mục Mô hình AI để kiểm nguồn AI.",
                             trangthai="loi", tra_loi_cho=tin_hoi_id)
         chu, xungho = _hoc_xungho(kq["chu"], nguoidung_id, thumuc)   # PD08: bỏ khối ẩn TRƯỚC khi lưu tin
+        boc = _boc_kynang(chu, kq.get("chu_du"))   # P21 PD100: cắt khối kỹ năng TRƯỚC khi ghi H08 + chỉ mục tìm chữ
+        chu = boc[0]
         phu = {"luot_goc": luot_goc} if tep_ai else {}
         bo = _bo_luot(kq.get("lichsu"))
         if bo:
             phu["bo_luot"] = bo
         tl = _ghi_tin(cn, hoithoai_id, "ai", chu, kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id,
                       **({"tep": tep_ai} if tep_ai else {}), **({"phu": phu} if phu else {}))
+        if boc[1] is not None or boc[2]:   # P21 PD104: 01 tin hệ thống / lượt; `_tra_loi` trả thêm `tin_them`
+            tin_them = _ghi_tin_dxk(cn, hoithoai_id, tin_hoi_id, tl["id"], boc, kq, nguoidung_id, co_tep, thumuc)
+            if tin_them is not None:
+                tl["tin_them"] = tin_them
         if xungho:
             tl["xungho"] = xungho   # giao diện đổi chữ theo cách xưng vừa học (PD09)
         tl["nguon"], tl["nguon_id"] = kq["nguon"], kq.get("nguon_id")   # Z10a: giao diện đặt chữ theo mã nguồn
@@ -466,8 +573,9 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
         except congai.DaDung as e:   # nền TC46: ghi phần chữ đã có
             cn = ketnoi.mo("Bot", thumuc)
             try:
-                tl = _ghi_tin(cn, lt.hoithoai_id, "ai", _tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe else "")[0],
-                              trangthai="dung", tra_loi_cho=hoi["id"])   # PD08: lượt dừng giữa chừng không ghi hồ sơ
+                tl = _ghi_tin(cn, lt.hoithoai_id, "ai",   # PD08: lượt dừng giữa chừng không ghi hồ sơ; P21 PD100 (f):
+                              _tach_khoi_kynang(_tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe else "")[0])[0],   # khối dở
+                              trangthai="dung", tra_loi_cho=hoi["id"])   # bị cắt, 0 đề xuất, 0 tin báo (CDA 16.1 (3))
             finally:
                 cn.close()
             chan = isinstance(e, congai.ChanCongCu)   # PD35: máy chủ dừng vì công cụ lạ – F04 chặn đã ghi ở `congai`
@@ -487,7 +595,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl, "tin_ai": tin_ai}
             lt.phat("xong", tra_loi=tl, **({"tin_ai": tin_ai} if tin_ai else {}))   # C2: không thêm loại sự kiện
             return
-        tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id, luot_goc)
+        tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id, luot_goc,
+                      co_tep=bool(ds_tep) or (tiep or {}).get("nguon_cu") is True)   # P21 PD105 (b): lượt có tệp đính kèm
         ly_g02 = (kq["loi"] if kq.get("chan_congcu") else "không nguồn AI nào trả lời") if "loi" in kq else None   # C1
         luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", ly_g02, thumuc)
         if "loi" not in kq and kq.get("lichsu"):   # P13 T3-02: tóm nền sau lượt (cờ BẬT, nguồn có công cụ, > N)
@@ -559,10 +668,43 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict | None:
         nen = _nen_cuoc(cn, hoithoai_id)
     finally:
         cn.close()
+    _trangthai_dxk(tin, thumuc)
     # P13 T3-06: `nen` = công tắc tự tóm của cuộc (mặc định bật); `nen_bat` = cờ toàn hệ thống (TẮT → giao diện ẩn công tắc,
     # không vẽ dòng "Đã tóm") – CPO CUM3-BOSUNG
     return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": luot.dang_chay_cua(hoithoai_id),
             "nen": nen, "nen_bat": bool(lichsu.NEN_BAT)}
+
+
+def _trangthai_dxk(tin: list, thumuc=None) -> None:
+    """PD104 (T4-03; D7): trạng thái thẻ đề xuất kỹ năng tính KHI ĐỌC (H08 chỉ ghi thêm, không sửa `phu_json`) – thêm khóa `dxk`
+    vào tin 'hethong' loại 'de_xuat_kynang': {trangthai: 'cho' (+ het_han) · 'da_luu' (+ phienban) · 'tu_choi' · 'het_han' ·
+    'khoi_hong' (thiếu dấu đóng – K15) · 'khong_tep' (khối không phải kỹ năng – không có tệp)}. Kết quả Lưu / Từ chối = tin
+    'ket_dexuat_kynang' ghi THÊM cùng `ma_dx`; không có kết quả thì xét tệp còn / `het_han`."""
+    ket = {}
+    for t in tin:
+        p = t.get("phu") or {}
+        if t.get("vai") == "hethong" and p.get("loai") == PHU_KET_DXK and p.get("ma_dx"):
+            ket[p["ma_dx"]] = p
+    for t in tin:
+        p = t.get("phu") or {}
+        if t.get("vai") != "hethong" or p.get("loai") != PHU_DXK:
+            continue
+        ma_dx = p.get("ma_dx")
+        if not ma_dx:
+            t["dxk"] = {"trangthai": "khoi_hong" if p.get("bao") == BAO_THIEU_DONG else "khong_tep"}
+            continue
+        k = ket.get(ma_dx)
+        if k is not None:
+            t["dxk"] = ({"trangthai": "da_luu", "phienban": k.get("phienban")} if k.get("ket") == "luu"
+                        else {"trangthai": "tu_choi"})
+            continue
+        try:
+            from maychu.hethong.mohinh import kynang
+            d = kynang.doc_dx_kynang(ma_dx, thumuc)
+        except Exception:  # noqa: BLE001
+            d = None
+        t["dxk"] = ({"trangthai": "cho", "het_han": d.get("het_han")} if d and not d.get("qua_han")
+                    else {"trangthai": "het_han"})
 
 
 def _nen_cuoc(cn, hoithoai_id: str) -> bool:
@@ -735,6 +877,7 @@ def _ghi_xin_duyet(lt, hoi: dict, kq: dict, thumuc, luot_goc: str, nguon_cu: boo
     except (OSError, ValueError):
         pass
     chu = _tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe is not None else (kq.get("chu") or ""))[0]
+    chu = _tach_khoi_kynang(chu)[0]   # P21 PD100: khối kỹ năng không vào H08 (lượt dừng chờ duyệt – không tạo đề xuất)
     cn = ketnoi.mo("Bot", thumuc)
     try:
         cn.execute("BEGIN IMMEDIATE")
@@ -816,7 +959,8 @@ def _bo_cho_duyet(hoithoai_id: str, thumuc=None) -> None:
         try:
             r = cn.execute("SELECT id, phu_json, tra_loi_cho FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong'"
                            " AND phu_json LIKE ? ORDER BY luc DESC, rowid DESC LIMIT 1",
-                           (hoithoai_id, f'%"{PHU_XIN}"%')).fetchone()
+                           (hoithoai_id, '%"loai": "' + PHU_XIN + '"%')).fetchone()   # P21 N-D12-1: theo khóa `loai`
+                           # (như `lichsu.ban_tom`) – chữ AI trong JSON bị thoát dấu nháy, tin đề xuất kỹ năng không che tin chờ duyệt
         finally:
             cn.close()
         phu = _doc_phu(r[1]) if r else None
