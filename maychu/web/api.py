@@ -5,6 +5,7 @@ Bảo vệ: mã phiên ở cookie HttpOnly, SameSite=Strict, Secure; mọi lện
 """
 import asyncio
 import json
+import logging
 import os
 from typing import Literal
 
@@ -1104,6 +1105,10 @@ def tao_chiase(ma: str, p: dict = Depends(can_dang_nhap)):
     from maychu.hethong.mohinh import chiase
     kq = _menu(lambda: chiase.tao(ma, p["nguoidung_id"]))
     ghi_f04("chiase", "tao", f"link chia sẻ của cuộc {ma}", nguoi_id=p["nguoidung_id"])
+    try:   # T6-05 (CDA phiếu 23 mục 30): chép tệp của tin ≤ mốc SAU COMMIT, ngoài khóa; lỗi → vòng mỗi giờ chép bù
+        chiase.chep_tep(kq["ma_lienket"])
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("chép tệp vào thư mục link chia sẻ lỗi", exc_info=True)
     return kq
 
 
@@ -1280,9 +1285,9 @@ async def su_kien_luot(luot_id: str, request: Request, tu: int = 0, p: dict = De
 # TAM P19-CHU – R13 cột A, chờ anh chốt (QĐ648): câu lỗi 409 A35 (tin đã xử lý / cuộc đang trả lời)
 CHU_DUYET_409 = "Yêu cầu này đã được xử lý hoặc cuộc đang trả lời. Tải lại cuộc để xem trạng thái mới."
 # TAM P19-CHU – R10 cột A, chờ anh chốt (QĐ648): tệp AI tạo đã bị dọn sau 03 ngày (T7)
-CHU_TEP_DA_DON = "Tệp đã được dọn sau 03 ngày"
+CHU_TEP_DA_DON = trochuyen.CHU_TEP_DA_DON   # 01 chỗ (trochuyen) – dùng chung trang /s/
 # TAM P19-CHU – R12 cột A, chờ anh chốt (QĐ648): trang web lớn hơn 5 MB chỉ tải về (`{n}` = số MB)
-CHU_TEP_QUA_LON = "Trang web · {n} MB · lớn hơn 5 MB, chỉ tải về"
+CHU_TEP_QUA_LON = trochuyen.CHU_TEP_QUA_LON
 CHU_KHONG_CO = "Không có cuộc trò chuyện này"   # câu 404 đã có của F35 (dùng lại, không đặt chữ mới)
 # PTD-22 5.3 (nguyên văn) – trang .html / .htm trong khung cách ly; K3 (CDA) – .svg (không `allow-scripts`)
 CSP_XEM_TRANG = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "

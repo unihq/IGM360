@@ -15,8 +15,11 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import re
+import os
 import secrets
+import shutil
 import time
 import unicodedata
 from pathlib import Path
@@ -212,12 +215,18 @@ def _sua(ma: str, nguoidung_id: str, lam, thumuc=None):
 
 
 def thuhoi(ma: str, nguoidung_id: str, thumuc=None) -> dict:
-    """A21: ghi `thuhoi_luc` (không xóa dòng) → mọi đường đọc 404; tạo lại cùng cuộc sẽ ra mã mới."""
+    """A21: ghi `thuhoi_luc` (không xóa dòng) → mọi đường đọc 404; tạo lại cùng cuộc sẽ ra mã mới. T6-05: sau COMMIT xóa thư mục
+    tệp giữ cùng link (lỗi → vòng mỗi giờ `dong_bo_tep` xóa)."""
+    id_link = []
+
     def lam(cn, hang):
         luc = muigio.gio_luu()
         cn.execute("UPDATE chiase_lienket SET thuhoi_luc = ?, cap_nhat_luc = ? WHERE id = ?", (luc, luc, hang["id"]))
+        id_link.append(hang["id"])
         return {"thuhoi_luc": luc}
-    return _sua(ma, nguoidung_id, lam, thumuc)
+    kq = _sua(ma, nguoidung_id, lam, thumuc)
+    xoa_tep_link(id_link[0], thumuc)
+    return kq
 
 
 def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | None = None, thumuc=None) -> dict:
@@ -280,8 +289,9 @@ MAY_CHAN = MAY_AI + MAY_TIM + MAY_SEO + MAY_QUET
 _KHONG_DEM = re.compile(r"bot\b|bot/|crawl|spider|slurp|preview|facebookexternalhit|facebot|whatsapp|embedly|vkshare|pinterest|"
                         r"headless|lighthouse|pagespeed|curl/|wget|python-|httpx|go-http|okhttp|java/|libwww|scrapy|uptime|monitor",
                         re.I)   # không chặn, chỉ không đếm (xem trước liên kết, công cụ dòng lệnh); chuỗi trống cũng không đếm
-CSP = ("sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; "
-       "frame-ancestors 'none'")   # 0 script, 0 tải gì từ ngoài (ảnh ngoài = điểm theo dõi người xem)
+CSP = ("sandbox allow-downloads; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; "
+       "frame-ancestors 'none'")   # 0 script, 0 tải gì từ ngoài (ảnh ngoài = điểm theo dõi người xem); T6-04 (CDA mục 26, CPO
+#   QD731-PT-TL): + `allow-downloads` để nút "Tải về" chạy; KHÔNG allow-scripts / allow-popups (CPO T604-HOI-TL: "Xem" mở thẻ hiện tại)
 ROBOTS = "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai"
 
 
@@ -319,13 +329,13 @@ def _tin_toi_moc(hang: dict, thumuc=None) -> tuple[list[dict], str | None]:
                          (hang["moc_tin_id"], hang["hoithoai_id"])).fetchone() if hang["moc_tin_id"] else None
         if not moc:
             return [], None
-        ds = cn.execute(f"SELECT vai, noidung, trangthai, phu_json FROM tinnhan WHERE hoithoai_id = ? AND ({_GIAY.format('luc')} < ?"
+        ds = cn.execute(f"SELECT vai, noidung, trangthai, phu_json, id, tep_json FROM tinnhan WHERE hoithoai_id = ? AND ({_GIAY.format('luc')} < ?"
                         f" OR ({_GIAY.format('luc')} = ? AND rowid <= ?)) ORDER BY {_GIAY.format('luc')}, rowid",
                         (hang["hoithoai_id"], moc[0], moc[0], moc[1])).fetchall()
     finally:
         cn.close()
     ra = []
-    for vai, noidung, trangthai, phu_json in ds:
+    for vai, noidung, trangthai, phu_json, tin_id, tep_json in ds:
         if vai not in ("nguoi", "ai") or trangthai == "loi":
             continue
         try:
@@ -335,8 +345,13 @@ def _tin_toi_moc(hang: dict, thumuc=None) -> tuple[list[dict], str | None]:
         if isinstance(phu, dict) and phu.get("loai"):
             continue
         chu = re.sub(r"<!--.*?(?:-->|\Z)", "", noidung or "", flags=re.S).strip()   # khối ẩn IGM360_… (và mọi chú thích HTML)
-        if chu:
-            ra.append({"vai": vai, "chu": chu})
+        try:   # T6-04: tệp AI tạo của tin (danh sách theo `tep_json` – số thứ tự 1..N trên trang = `_ds_tep`)
+            tep = json.loads(tep_json) if vai == "ai" and tep_json else []
+        except ValueError:
+            tep = []
+        tep = tep if isinstance(tep, list) else []
+        if chu or tep:
+            ra.append({"vai": vai, "chu": chu, "id": tin_id, "tep": tep})
     return ra, moc[2]
 
 
@@ -487,7 +502,14 @@ table{border-collapse:collapse;margin:8px 0;display:block;overflow-x:auto}th,td{
 pre{background:var(--hoi);border-radius:8px;padding:10px 12px;overflow-x:auto}code{font:13px/1.5 ui-monospace,Consolas,monospace}
 blockquote{margin:8px 0;padding:0 0 0 12px;color:var(--phu)}a{color:#1456f0}@media (prefers-color-scheme:dark){a{color:#7ea2ff}}
 h3,h4,h5,h6{margin:12px 0 6px;line-height:1.35}
-"""
+:root{--vien:#858b94;--xanh:#1456f0;--dat:#258832}@media (prefers-color-scheme:dark){:root{--vien:#787e87;--xanh:#7ea2ff;--dat:#4cb860}}
+.tep{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:10px 0 0;max-width:100%}
+.tep-chip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:10px;border:1px solid var(--ke);border-radius:10px;padding:8px 10px 8px 12px;background:var(--the);font-size:13px;line-height:1.45;max-width:100%}
+.tep-i{display:inline-flex;flex:none}.tep-i svg{display:block}
+.tep-ten{min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}.tep-ten b{color:var(--chu)}.tep-ten span{font-size:12px;color:var(--phu)}
+.tep-nut{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--vien);border-radius:8px;background:var(--the);color:var(--chu)!important;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+@media (max-width:600px){.tep{align-items:stretch}.tep-chip{display:flex}.tep-ten{flex:1 1 calc(100% - 28px)}.tep-nut{height:44px;margin-left:28px}.tep-nut+.tep-nut{margin-left:0}}
+"""   # thẻ tệp T6-04: KIEU_TEP bản vẽ 78 (CDO) nguyên văn
 
 
 def _khung(tieu: str, than: str) -> str:
@@ -496,6 +518,154 @@ def _khung(tieu: str, than: str) -> str:
             f"<title>{html.escape(tieu)}</title><style>{_KIEU}</style></head><body><main class=\"the\">"
             f'<div class="dau">{_logo()}<span><b>{html.escape(CHU["chiase"])} ·</b> <b>{html.escape(CHU["chidoc"])}</b></span></div>'
             f'<div class="than">{than}</div></main></body></html>')
+
+
+# ---- T6-04 (QĐ731): tệp AI tạo trên trang công khai – xem + tải, KHÔNG sửa · T6-05 (QĐ737): bản giữ cùng link
+THU_MUC_TEP = "chiase_tep"   # <dữ liệu>/chiase_tep/<id link>/<mã tin>_<số> (700 / 600) – NGOÀI tam_luot (CDA phiếu 23 mục 30)
+CHU_TEP = {"xem": "Xem", "tai": "Tải về", "loai_web": "Trang web", "phu": "{loại} · {dung lượng}",   # X01, R09 – TAM P19-CHU (QĐ648)
+           "nhan_xem": "Xem {tên}"}   # TAM P15-15 – chờ anh chốt (QĐ648); "Xem" mở thẻ hiện tại (CPO T604-HOI-TL)
+DUOI_WEB = (".html", ".htm", ".svg")   # như XT_DUOI giao diện: có nút "Xem"
+
+
+def thumuc_tep(id_link: str, thumuc=None) -> Path:
+    return (thumuc or ketnoi.thumuc_dulieu()) / THU_MUC_TEP / id_link
+
+
+def _ds_tep(ds: list[dict]) -> list[tuple[str, int, dict]]:
+    """Số thứ tự 1..N (k − 1 = chỉ số) = các tệp `tep_json` của ĐÚNG những tin AI `_tin_toi_moc` vẽ (01 nguồn, CDA mục 26)."""
+    return [(x["id"], i, t) for x in ds if x["vai"] == "ai" for i, t in enumerate(x.get("tep") or [])]
+
+
+def tep_cong_khai(khoa: str, k: str, xem: bool = False, thumuc=None) -> dict:
+    """`/s/{khoa}/tep|xem/{k}`: link đang sống + cuộc trong TRANGTHAI_XEM (`tim_cong_khai`) → tệp số `k` (chỉ chữ số, 1..N);
+    không có → `trochuyen.LoiDuyet(404)`. Đọc bản giữ cùng link trước, rồi thư mục lượt (T6-05)."""
+    hang = tim_cong_khai(khoa, thumuc)
+    ds = _ds_tep(_tin_toi_moc(hang, thumuc)[0]) if hang else []
+    if not ds or not k.isdigit() or k != str(int(k)) or not 1 <= int(k) <= len(ds):
+        raise trochuyen.LoiDuyet(404, "khong_co")
+    tin, so, _ = ds[int(k) - 1]
+    return trochuyen.tep_tin(tin, so, thumuc, xem, ban_giu=thumuc_tep(hang["id"], thumuc) / f"{tin}_{so}")
+
+
+def _chep_mot(nguon: Path, dich: Path) -> None:
+    """Ghi tệp tạm cạnh đích rồi `os.replace` (02 lần chép cùng lúc vẫn đúng); quyền 600."""
+    tam = dich.with_name(dich.name + "." + secrets.token_hex(4) + ".tam")
+    try:
+        shutil.copyfile(nguon, tam)
+        os.chmod(tam, 0o600)
+        os.replace(tam, dich)
+    finally:
+        if tam.exists():
+            tam.unlink()
+
+
+def chep_tep(ma_lienket: str, thumuc=None) -> int:
+    """T6-05 (CDA mục 30): chép tệp của tin ≤ mốc còn trong thư mục lượt vào `chiase_tep/<id link>/` (chỉ tệp chưa có). Gọi sau
+    COMMIT của A19 (ngoài khóa) và ở vòng mỗi giờ. Nguồn qua `trochuyen.tep_tin` (`_tep_trong`: chặn `..`, liên kết mềm). Lỗi
+    chép → ném (A19 ghi nhật ký, vòng giờ chép bù). Trả số tệp đã chép."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        hang = _doc(cn, "ma_lienket = ? AND thuhoi_luc IS NULL", (ma_lienket,))
+    finally:
+        cn.close()
+    if not hang:
+        return 0
+    d, so = thumuc_tep(hang["id"], thumuc), 0
+    for tin, i, _ in _ds_tep(_tin_toi_moc(hang, thumuc)[0]):
+        dich = d / f"{tin}_{i}"
+        if dich.exists():
+            continue
+        try:
+            nguon = trochuyen.tep_tin(tin, i, thumuc)["duong"]
+        except trochuyen.LoiDuyet:
+            continue   # tên sai / liên kết mềm / đã dọn: không chép
+        d.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _chep_mot(nguon, dich)
+        so += 1
+    return so
+
+
+def xoa_tep_link(id_link: str, thumuc=None, nem: bool = False) -> None:
+    d = thumuc_tep(id_link, thumuc)
+    if d.is_dir():
+        shutil.rmtree(d, ignore_errors=not nem)
+
+
+def dong_bo_tep(thumuc=None) -> dict:
+    """Vòng mỗi giờ (TRƯỚC `don_tam_luot`): chép bù cho mọi link đang sống; xóa thư mục của link đã thu hồi / không còn dòng."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        song = {r[0]: r[1] for r in cn.execute("SELECT id, ma_lienket FROM chiase_lienket WHERE thuhoi_luc IS NULL")}
+    finally:
+        cn.close()
+    kq = {"chep": 0, "xoa": 0, "loi": 0}
+    for ma in song.values():
+        try:
+            kq["chep"] += chep_tep(ma, thumuc)
+        except Exception:  # noqa: BLE001 – 01 link lỗi không làm bỏ link khác
+            kq["loi"] += 1
+            logging.getLogger(__name__).warning("chép bù tệp link chia sẻ lỗi", exc_info=True)
+    goc = (thumuc or ketnoi.thumuc_dulieu()) / THU_MUC_TEP
+    for d in (goc.iterdir() if goc.is_dir() else []):
+        if d.is_dir() and not d.is_symlink() and d.name not in song:
+            shutil.rmtree(d, ignore_errors=True)
+            kq["xoa"] += 1
+    return kq
+
+
+_ICON: dict = {}
+
+
+def _ico(ten: str, mau: str, co: int) -> str:
+    """Icon Lucide có sẵn trong giao diện (`icon.js`, ISC) – đọc 01 lần, đặt màu / cỡ (bản vẽ 78, CDO)."""
+    if not _ICON:
+        js = (Path(__file__).resolve().parents[2] / "web" / "giaodien" / "icon.js").read_text(encoding="utf-8")
+        for t in ("globe", "file-spreadsheet", "file-text", "eye", "download"):
+            m = re.search(r'"' + re.escape(t) + r'": ("(?:[^"\\]|\\.)*")', js)
+            _ICON[t] = json.loads(m.group(1)) if m else ""
+    s = re.sub(r' (?:style|class)="[^"]*"', "", _ICON.get(ten, ""))
+    s = re.sub(r'width="\d+"', f'width="{co}"', s, count=1)
+    s = re.sub(r'height="\d+"', f'height="{co}"', s, count=1)
+    return f'<span class="tep-i" style="color:{mau}">{s}</span>'
+
+
+def _co_chu(n: int) -> str:   # như xdCo giao diện: KB làm tròn (≥ 1), MB 01 số lẻ, dấu phẩy, bỏ số 0 thừa (QĐ312)
+    if n < 1048576:
+        return f"{max(1, round(n / 1024)):,}".replace(",", ".") + " KB"
+    mb = round(n / 104857.6) / 10
+    return (str(int(mb)) if mb == int(mb) else str(mb).replace(".", ",")) + " MB"
+
+
+def _the_tep(duong: str, ds: list[tuple[str, int, dict]], so_dau: int, giu: Path, thumuc=None) -> str:
+    """Thẻ tệp bản vẽ 78 (CDO, TẠM): icon theo loại · tên · "{loại} · {dung lượng}" · Xem (trang web ≤ 5 MB) · Tải về; đã dọn →
+    câu R10, 0 nút; 0 nút sửa (QĐ731). Liên kết = đường link + số thứ tự, mở ở thẻ hiện tại (không target)."""
+    ra = []
+    for j, (tin, so, t) in enumerate(ds):
+        k = so_dau + j
+        ten = re.split(r"[\\/]", str(t.get("ten") or ""))[-1]
+        duoi = Path(ten).suffix.lower()
+        try:
+            tt = trochuyen.tep_tin(tin, so, thumuc, ban_giu=giu / f"{tin}_{so}")
+            don, co = False, tt["co"]
+        except trochuyen.LoiDuyet as e:
+            if e.ma != "da_don":
+                continue
+            don, co = True, 0
+        web, bang = duoi in DUOI_WEB, duoi in (".csv", ".tsv", ".xls", ".xlsx")
+        ic = _ico("globe", "var(--xanh)", 18) if web else _ico("file-spreadsheet", "var(--dat)", 18) if bang else _ico("file-text", "var(--phu)", 18)
+        lon = web and co > trochuyen.TRAN_XEM
+        loai = CHU_TEP["loai_web"] if web else duoi[1:].upper()
+        phu = (trochuyen.CHU_TEP_DA_DON if don else trochuyen.CHU_TEP_QUA_LON.replace("{n}", f"{co / 1048576:.1f}".rstrip("0").rstrip(".").replace(".", ","))
+               if lon else CHU_TEP["phu"].replace("{loại}", loai).replace("{dung lượng}", _co_chu(co)) if loai else _co_chu(co))
+        nut = ""
+        if not don:
+            if web and not lon:
+                nhan = html.escape(CHU_TEP["nhan_xem"].replace("{tên}", ten))
+                nut += (f'<a class="tep-nut" href="{html.escape(duong)}/xem/{k}" aria-label="{nhan}" title="{nhan}">'
+                        f'{_ico("eye", "var(--chu)", 16)}{html.escape(CHU_TEP["xem"])}</a>')
+            nut += f'<a class="tep-nut" href="{html.escape(duong)}/tep/{k}" download>{_ico("download", "var(--chu)", 16)}{html.escape(CHU_TEP["tai"])}</a>'
+        ra.append(f'<div class="tep-chip">{ic}<span class="tep-ten"><b>{html.escape(ten)}</b><span>{html.escape(phu)}</span></span>{nut}</div>')
+    return '<div class="tep">' + "".join(ra) + "</div>" if ra else ""
 
 
 def trang(hang: dict, thumuc=None) -> str:
@@ -508,8 +678,14 @@ def trang(hang: dict, thumuc=None) -> str:
             moc = CHU["moc"].replace("{giờ · ngày}", t.strftime("%H:%M · %d/%m/%Y"))
         except (ValueError, TypeError):
             moc = ""
-    tin = "".join(f'<div class="tin hoi"><div>{md_html(x["chu"])}</div></div>' if x["vai"] == "nguoi"
-                  else f'<div class="tin">{md_html(x["chu"])}</div>' for x in ds)
+    duong, giu, k, tin = _duongdan(hang), thumuc_tep(hang["id"], thumuc), 1, ""
+    for x in ds:
+        if x["vai"] == "nguoi":
+            tin += f'<div class="tin hoi"><div>{md_html(x["chu"])}</div></div>'
+            continue
+        tep = _ds_tep([x])
+        tin += f'<div class="tin">{md_html(x["chu"]) if x["chu"] else ""}{_the_tep(duong, tep, k, giu, thumuc) if tep else ""}</div>'
+        k += len(tep)
     return _khung(tieu, f"<h1>{html.escape(tieu)}</h1>" + (f'<div class="moc">{html.escape(moc)}</div>' if moc else "") + tin)
 
 

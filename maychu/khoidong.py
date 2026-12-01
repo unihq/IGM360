@@ -149,7 +149,8 @@ async def che_do_an_toan(request, call_next):
 # 0.11.0 P19 PD83, PD84 (QĐ709 (3), QĐ710 cách A; PTD-22 4.7b T4, 5.3, K3): 01 danh sách đường tự đặt CSP / X-Frame-Options
 # riêng (A36 tải tệp AI tạo: CSP `sandbox`; A37 xem trang trong khung cách ly: CSP 5.3 + SAMEORIGIN) – lớp giữa không đè.
 DUONG_DAU_RIENG = (re.compile(r"/api/trochuyen/tin/[^/]+/(?:tep|xem)/[^/]+"),
-                   re.compile(r"/s/[^/]+"))   # 0.11.0 P15 PD52 (CDA N-C6-1): trang công khai link chia sẻ – CSP `sandbox` riêng
+                   re.compile(r"/s/[^/]+"),   # 0.11.0 P15 PD52 (CDA N-C6-1): trang công khai link chia sẻ – CSP `sandbox` riêng
+                   re.compile(r"/s/[^/]+/(?:tep|xem)/[^/]+"))   # T6-04 (CDA phiếu 23 mục 26): tải / xem tệp trên trang công khai
 
 
 @app.middleware("http")
@@ -218,4 +219,42 @@ def trang_chiase(khoa: str, request: Request) -> Response:
         except Exception:   # noqa: BLE001 – khóa chủ lỗi, Bot bận… chỉ mất 01 lượt đếm
             logging.getLogger(__name__).warning("đếm lượt xem link chia sẻ lỗi", exc_info=True)
     return HTMLResponse(html, headers=dau)
+
+
+def _tep_chiase(khoa: str, k: str, request: Request, xem: bool) -> Response:
+    """T6-04 (QĐ731; CDA phiếu 23 mục 26): tải / xem tệp số `k` của trang công khai – miễn đăng nhập, chỉ đọc; 0 F04, 0 đếm lượt
+    tải (CPO QD731-PT-TL). Tải như A36; xem như A37 (CSP_XEM_TRANG / CSP_XEM_SVG, no-referrer). Mọi phản hồi có no-store, noindex."""
+    from maychu.hethong.mohinh import chiase, trochuyen
+    dau = {"X-Robots-Tag": chiase.ROBOTS, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY"}
+    loi = {**dau, "Content-Security-Policy": chiase.CSP}
+    if chiase.la_may_chan(request.headers.get("user-agent", ""), request.headers.get("signature-agent")):
+        return Response("403", status_code=403, media_type="text/plain", headers=loi)
+    try:
+        t = chiase.tep_cong_khai(khoa, k, xem)
+    except trochuyen.LoiDuyet as e:
+        chu = trochuyen.CHU_TEP_DA_DON if e.ma == "da_don" else trochuyen.CHU_TEP_QUA_LON.replace("{n}", api._so_mb(e.co or 0)) \
+            if e.ma == "qua_lon" else chiase.CHU["khong_ton_tai"]
+        return Response(chu, status_code=413 if e.ma == "qua_lon" else 404, media_type="text/plain; charset=utf-8", headers=loi)
+    except Exception:   # noqa: BLE001
+        logging.getLogger(__name__).exception("tệp link chia sẻ lỗi")
+        return Response("500", status_code=500, media_type="text/plain", headers=loi)
+    if not xem:
+        from fastapi.responses import FileResponse
+        return FileResponse(t["duong"], media_type="application/octet-stream", headers={
+            **dau, "Content-Disposition": api.ten_tai_ve(t["ten"]), "Content-Security-Policy": "sandbox"})
+    than = t["duong"].read_bytes()
+    if t["loai"] == "anh":
+        return Response(than, media_type="image/svg+xml", headers={**dau, "Content-Security-Policy": api.CSP_XEM_SVG})
+    return Response(than, media_type="text/html; charset=utf-8", headers={
+        **dau, "Content-Security-Policy": api.CSP_XEM_TRANG, "Referrer-Policy": "no-referrer"})
+
+
+@app.get("/s/{khoa}/tep/{k}", include_in_schema=False)
+def tai_tep_chiase(khoa: str, k: str, request: Request) -> Response:
+    return _tep_chiase(khoa, k, request, False)
+
+
+@app.get("/s/{khoa}/xem/{k}", include_in_schema=False)
+def xem_tep_chiase(khoa: str, k: str, request: Request) -> Response:
+    return _tep_chiase(khoa, k, request, True)
 

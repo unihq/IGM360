@@ -61,6 +61,9 @@ DUOI_CANH_BAO = {".html": "trang_web", ".htm": "trang_web", ".svg": "trang_web",
                  ".php": "tep_lenh"}
 DUOI_XEM = {".html": "trang", ".htm": "trang", ".svg": "anh"}   # QĐ710 cách A: A37 chỉ nhận 03 đuôi này
 TRAN_XEM = 5 * 1024 * 1024   # PD84 H6: 5 MB / tệp xem (số đề xuất, CHƯA ĐO), lớn hơn → chỉ tải về (A36)
+# 01 chỗ chữ máy chủ cho A36 / A37 và trang link công khai /s/ (CPO QD731-PT-TL: câu "đã dọn" đổi 01 chỗ – HC-11)
+CHU_TEP_DA_DON = "Tệp đã được dọn sau 03 ngày"   # R10 – TAM P19-CHU – chờ anh chốt (QĐ648)
+CHU_TEP_QUA_LON = "Trang web · {n} MB · lớn hơn 5 MB, chỉ tải về"   # R12 – TAM P19-CHU – chờ anh chốt (QĐ648)
 TOMTAT_TOIDA = 300
 KQ_DUYET = ("cho_phep", "tu_choi", "bo_qua", "het_han")
 PHU_XIN, PHU_KET = "xin_duyet", "ket_duyet"
@@ -1293,11 +1296,22 @@ def duyet(tin_id: str, nguoidung_id: str, cho_phep: bool, thumuc=None) -> dict:
 def tep_ai(tin_id: str, so, nguoidung_id: str, thumuc=None, xem: bool = False) -> dict:
     """PD83 (A36), PD84 (A37): tệp số `so` trong `tep_json` của 01 tin AI (không nhận đường dẫn từ trình duyệt). T5 chỉ chủ
     cuộc; T6 `resolve` lại mỗi lần (C4); T7 tệp / thư mục lượt đã dọn → 404 `da_don`. `xem`: chỉ `.html`, `.htm`, `.svg`
-    (khác → 404), > 5 MB → 413. Trả {duong, ten, co, hoithoai_id, loai ('trang' | 'anh' | None)}."""
+    (khác → 404), > 5 MB → 413. Trả {duong, ten, co, hoithoai_id, loai ('trang' | 'anh' | None)}. Chủ cuộc KHÔNG đọc bản giữ
+    cùng link (T6-05) – HC-13 chờ anh."""
+    return _tep_tin(tin_id, so, thumuc, xem, nguoidung_id=nguoidung_id)
+
+
+def tep_tin(tin_id: str, so, thumuc=None, xem: bool = False, ban_giu: Path | None = None) -> dict:
+    """T6-04 (CDA phiếu 23 mục 26): đọc tệp như A36 / A37 nhưng KHÔNG kiểm chủ – chỉ `chiase` gọi, sau khi đã lọc đúng tin AI tới
+    mốc của link đang sống. T6-05 (mục 30): `ban_giu` = bản giữ cùng link, đọc TRƯỚC thư mục lượt (03 ngày)."""
+    return _tep_tin(tin_id, so, thumuc, xem, ban_giu=ban_giu)
+
+
+def _tep_tin(tin_id: str, so, thumuc, xem: bool, nguoidung_id: str | None = None, ban_giu: Path | None = None) -> dict:
     cn = ketnoi.mo("Bot", thumuc)
     try:
         r = cn.execute("SELECT hoithoai_id, vai, tep_json, phu_json FROM tinnhan WHERE id = ?", (tin_id,)).fetchone()
-        if not r or not _cua(cn, r[0], nguoidung_id) or r[1] != "ai" or not r[2]:
+        if not r or (nguoidung_id is not None and not _cua(cn, r[0], nguoidung_id)) or r[1] != "ai" or not r[2]:
             raise LoiDuyet(404, "khong_co")
     finally:
         cn.close()
@@ -1308,18 +1322,20 @@ def tep_ai(tin_id: str, so, nguoidung_id: str, thumuc=None, xem: bool = False) -
         t = None
     if not isinstance(t, dict):
         raise LoiDuyet(404, "khong_co")
-    try:
-        goc = loidan.thumuc_luot((_doc_phu(r[3]) or {}).get("luot_goc"), thumuc)
-    except ValueError:
-        raise LoiDuyet(404, "khong_co") from None
     rel = t.get("ten")
-    if not goc.is_dir():
-        raise LoiDuyet(404, "da_don")
-    p = _tep_trong(goc, rel)
+    p = ban_giu if ban_giu is not None and not ban_giu.is_symlink() and ban_giu.is_file() else None   # T6-05: bản giữ cùng link
     if p is None:
-        raise LoiDuyet(404, "khong_co")
-    if not p.is_file():
-        raise LoiDuyet(404, "da_don")
+        try:
+            goc = loidan.thumuc_luot((_doc_phu(r[3]) or {}).get("luot_goc"), thumuc)
+        except ValueError:
+            raise LoiDuyet(404, "khong_co") from None
+        if not goc.is_dir():
+            raise LoiDuyet(404, "da_don")
+        p = _tep_trong(goc, rel)
+        if p is None:
+            raise LoiDuyet(404, "khong_co")
+        if not p.is_file():
+            raise LoiDuyet(404, "da_don")
     ten = re.split(r"[\\/]", str(rel))[-1]
     loai = DUOI_XEM.get(Path(ten).suffix.lower())
     co = p.stat().st_size
@@ -1704,6 +1720,18 @@ def _xoa_tep_dx_cuoc(hoithoai_id: str, thumuc=None) -> None:
             p.unlink(missing_ok=True)
 
 
+def _xoa_tep_link_cuoc(hoithoai_id: str, thumuc=None) -> None:
+    """T6-05: xóa `chiase_tep/<id link>/` của mọi dòng H18 của cuộc; lỗi → ném (H07 còn 'daxoa' → vòng dọn sau làm lại)."""
+    from maychu.hethong.mohinh import chiase
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        ds = [x[0] for x in cn.execute("SELECT id FROM chiase_lienket WHERE hoithoai_id = ?", (hoithoai_id,))]
+    finally:
+        cn.close()
+    for i in ds:
+        chiase.xoa_tep_link(i, thumuc, nem=True)
+
+
 def xoa_han(hoithoai_id: str, thumuc=None) -> None:
     """Xóa hẳn 01 cuộc 'daxoa' (CDA 16.2). CDA N-C5a-1 (phiếu 23 mục 17): phần NGOÀI Bot làm TRƯỚC – tệp phiên Claude theo H14
     (cờ) + dòng H14, tệp đề xuất / dấu của cuộc; lỗi ở đây → ném lỗi, H07 còn 'daxoa' → vòng dọn sau gặp lại, làm tiếp. Giao
@@ -1711,6 +1739,7 @@ def xoa_han(hoithoai_id: str, thumuc=None) -> None:
     tới tin + `chiase_lienket` (H18 – link thu hồi), (4) bảng trỏ tới cuộc, (5) H08, (6) H07."""
     _xoa_phien_cuoc(hoithoai_id, thumuc)
     _xoa_tep_dx_cuoc(hoithoai_id, thumuc)
+    _xoa_tep_link_cuoc(hoithoai_id, thumuc)   # T6-05 (CDA phiếu 23 mục 30): NGOÀI Bot, trước Bot (N-C5a-1)
     cn = ketnoi.mo("Bot", thumuc)
     try:
         cn.execute("BEGIN IMMEDIATE")

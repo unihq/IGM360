@@ -20,7 +20,7 @@ from maychu.hethong import capnhat
 from maychu.hethong.caidat import thongso
 from maychu.hethong.giamsat import domay, thongbao
 from maychu.hethong.mohinh import nangcli
-from maychu.hethong.mohinh import congai, loidan, luot, quytac, trochuyen
+from maychu.hethong.mohinh import chiase, congai, loidan, luot, quytac, trochuyen
 from maychu.ketnoi import drive
 
 GIO_SAOLUU = 2
@@ -60,6 +60,10 @@ async def chay_mai() -> None:
                     await asyncio.to_thread(luot.xoa_dong_cu)
                 except Exception:  # noqa: BLE001
                     log.exception("xóa dòng lượt trò chuyện cũ lỗi")
+                try:   # 0.11.0 P15 T6-05 (QĐ737; CDA phiếu 23 mục 30): chép bù tệp link chia sẻ TRƯỚC khi dọn 03 ngày; xóa thư mục link thu hồi
+                    await asyncio.to_thread(chiase.dong_bo_tep)
+                except Exception:  # noqa: BLE001
+                    log.exception("đồng bộ tệp link chia sẻ lỗi")
                 try:   # 0.11.0 PD21 (QĐ458): dọn thư mục lượt, tệp chờ, tệp lời dặn quá 03 ngày; tệp bị giữ thì lượt sau dọn
                     await asyncio.to_thread(loidan.don_tam_luot)
                 except Exception:  # noqa: BLE001
