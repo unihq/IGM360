@@ -105,8 +105,15 @@ def _doc(cn, dk: str, ts: tuple) -> dict | None:
 def _dia_chi_trung(cn, dia_chi: str, tru_id: str | None = None) -> bool:
     """QĐ733 (đính chính lại N-C6-3, CDA phiếu 23 mục 28): địa chỉ (chữ thường) trùng mã (so chữ thường) hoặc địa chỉ của MỌI dòng
     H18 KHÁC, kể cả link đã thu hồi (giữ chỗ – link mới cùng cuộc cũng không lấy lại); chỉ trả lại khi cuộc gốc xóa hẳn (xoa_han)."""
-    return bool(cn.execute("SELECT 1 FROM chiase_lienket WHERE id IS NOT ? AND (lower(ma_lienket) = ? OR duongdan_tuchon = ?)",
-                           (tru_id, dia_chi, dia_chi)).fetchone())
+    return bool(cn.execute("SELECT 1 FROM chiase_lienket WHERE id IS NOT ? AND (lower(ma_lienket) = ? OR duongdan_tuchon = ?)"
+                           " AND (? IS NULL OR substr(ma_lienket, 1, length(?) + 2) != '~' || ? || '~')",   # QĐ734: bỏ qua dòng giữ chỗ của chính link
+                           (tru_id, dia_chi, dia_chi, tru_id, tru_id, tru_id)).fetchone())
+
+
+def _ma_giu(id_link: str, dia_chi: str) -> str:
+    """QĐ734 (CDA phiếu 23 mục 29 cách A): mã dòng giữ chỗ = "~" + id link + "~" + địa chỉ – "~" không thuộc bảng chữ
+    `token_urlsafe` và không qua `chuan_dia_chi` → không trùng mã / địa chỉ thật, không mở được ở `/s/`."""
+    return "~" + id_link + "~" + dia_chi
 
 
 def _ma_trung(cn, ma: str) -> bool:
@@ -215,8 +222,9 @@ def thuhoi(ma: str, nguoidung_id: str, thumuc=None) -> dict:
 
 def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | None = None, thumuc=None) -> dict:
     """A22: tên link (gộp khoảng trắng, ≤ 120; trống = theo tên cuộc) + địa chỉ tự đặt chuẩn hóa `chuan_dia_chi` (chữ thường, số,
-    gạch nối), 3–64 sau chuẩn hóa (trống = bỏ, chỉ còn mã). Trùng mã / địa chỉ của 01 dòng KHÁC, kể cả đã thu hồi → TrungDuongDan (409, QĐ733);
-    đổi địa chỉ thì địa chỉ cũ trả lại (404). Lỗi thì không đổi gì (N-C6-3 đính chính – CDA phiếu 23 mục 21)."""
+    gạch nối), 3–64 sau chuẩn hóa (trống = bỏ, chỉ còn mã). Trùng mã / địa chỉ của 01 dòng KHÁC, kể cả đã thu hồi → TrungDuongDan (409, QĐ733); đổi X → Y thì X giữ chỗ
+    cho chính link (dòng H18 `_ma_giu`, QĐ734);
+    địa chỉ cũ không mở được ở /s/ (404) nhưng vẫn giữ chỗ (QĐ734). Lỗi thì không đổi gì (N-C6-3 đính chính – CDA phiếu 23 mục 21)."""
     doi_nhan, doi_dc = nhan is not None, duongdan is not None   # QA KT-0110-C6A-01: gửi chuỗi TRỐNG = xóa (không bị bỏ qua như None)
     if doi_nhan:
         nhan = " ".join(nhan.split()) or None
@@ -236,6 +244,14 @@ def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | Non
         if doi_dc:   # trống → bỏ địa chỉ, chỉ còn mã
             moi["duongdan_tuchon"] = duongdan
         moi["cap_nhat_luc"] = muigio.gio_luu()
+        cu = hang["duongdan_tuchon"]
+        if doi_dc and cu != moi["duongdan_tuchon"]:   # QĐ734: X → Y thì X giữ chỗ cho chính link; về lại X thì bỏ dòng giữ chỗ X
+            if moi["duongdan_tuchon"]:
+                cn.execute("DELETE FROM chiase_lienket WHERE ma_lienket = ?", (_ma_giu(hang["id"], moi["duongdan_tuchon"]),))
+            if cu:
+                cn.execute(f"INSERT OR IGNORE INTO chiase_lienket ({', '.join(_COT)}) VALUES ({', '.join('?' * len(_COT))})",
+                           (maso.tao(), hang["hoithoai_id"], _ma_giu(hang["id"], cu), cu, None, None, None, hang["nguoi_tao"],
+                            moi["cap_nhat_luc"], moi["cap_nhat_luc"], moi["cap_nhat_luc"]))
         cn.execute("UPDATE chiase_lienket SET nhan = ?, duongdan_tuchon = ?, cap_nhat_luc = ? WHERE id = ?",
                    (moi["nhan"], moi["duongdan_tuchon"], moi["cap_nhat_luc"], hang["id"]))
         return {"nhan": moi["nhan"] or _ten_cuoc(cn, hang["hoithoai_id"]), "duongdan": _duongdan(moi)}

@@ -87,9 +87,9 @@ class KiemT601(NenP15):
         k = self.cong()
         for duong in ("/s/ty-gia-myr", "/s/TY-GIA-MYR", "/s/" + ma):                             # mã vẫn mở; địa chỉ không phân biệt hoa thường
             self.assertEqual(k.get(duong, headers=UA).status_code, 200, duong)
-        self.post(c, f"/chiase/{ma}/doi", {"duongdan": "ty-gia-moi"})                           # đổi X → Y: X trả lại
+        self.post(c, f"/chiase/{ma}/doi", {"duongdan": "ty-gia-moi"})                           # đổi X → Y: X giữ chỗ cho chính link (QĐ734)
         self.assertEqual(k.get("/s/ty-gia-myr", headers=UA).status_code, 404)
-        self.assertEqual(self.post(c, f"/chiase/{ma2}/doi", {"duongdan": "ty-gia-myr"})["duongdan"], "/s/ty-gia-myr")
+        self.post(c, f"/chiase/{ma2}/doi", {"duongdan": "ty-gia-myr"}, 409)                     # QĐ734: link khác không lấy được X
         # thu hồi (A21): mọi đường đọc → 404, dòng còn
         self.assertTrue(self.post(c, f"/chiase/{ma}/thuhoi")["thuhoi_luc"])
         for duong in ("/s/" + ma, "/s/ty-gia-moi"):
@@ -99,7 +99,7 @@ class KiemT601(NenP15):
         self.assertEqual([x["ma_lienket"] for x in c.get("/api/chiase").json()["ds"]], [ma2])
         moi = self.post(c, f"/trochuyen/{ht}/chiase")["ma_lienket"]                            # N-C6-2: tạo lại → mã mới
         self.assertNotEqual(moi, ma)
-        self.assertEqual(self.so_dong(ht), (2, 1))
+        self.assertEqual(self.so_dong(ht), (4, 1))                                                # 02 link + 02 dòng giữ chỗ (a×64, ty-gia-myr – QĐ734)
         # QĐ733 (anh "Chọn B" 01/12 08:29; đính chính N-C6-3): địa chỉ + mã của link ĐÃ THU HỒI giữ chỗ → 409, câu TẠM
         r = c.post(f"/api/chiase/{moi}/doi", json={"duongdan": "ty-gia-moi"}, headers=H)
         self.assertEqual((r.status_code, r.json()["detail"]), (409, "Địa chỉ đã dùng, chọn địa chỉ khác"))
@@ -403,3 +403,67 @@ class KiemSuaC6b(NenP15):
         self.assertIsNone(self.h18(ma, "nhan"))
         self.dat(ht, tieude="Tên mới")
         self.assertEqual([x["nhan"] for x in c.get("/api/chiase").json()["ds"]], ["Tên mới"])
+
+
+class KiemQD734(NenP15):
+    """QĐ734 (anh "Chọn B" HC-12): link đang dùng đổi địa chỉ X → Y thì X giữ chỗ cho chính link đó. CDA phiếu 23 mục 29 cách A:
+    dòng H18 giữ chỗ (`ma_lienket` = "~" + id link + "~" + X, `thuhoi_luc` = lúc đổi, 0 bảng 0 cột); chỉ trả lại khi xóa hẳn cuộc."""
+
+    def giu(self, ht):
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            return cn.execute("SELECT ma_lienket, duongdan_tuchon, thuhoi_luc IS NOT NULL, nhan, moc_tin_id, luotxem_json FROM chiase_lienket"
+                              " WHERE hoithoai_id = ? AND ma_lienket LIKE '~%' ORDER BY duongdan_tuchon", (ht,)).fetchall()
+        finally:
+            cn.close()
+
+    def test_qd734_giu_cho(self):
+        c, k = self.khach(), self.cong()
+        ht, ht2 = self.cuoc("Link L"), self.cuoc("Link M")
+        for x in (ht, ht2):
+            self.tin(x, "Hỏi")
+        ml, mm = (self.post(c, f"/trochuyen/{x}/chiase")["ma_lienket"] for x in (ht, ht2))
+        il = self.h18(ml, "id")
+        self.post(c, f"/chiase/{ml}/doi", {"duongdan": "dia-chi-x"})
+        self.post(c, f"/chiase/{ml}/doi", {"duongdan": "dia-chi-x"})                             # đặt lại đúng địa chỉ đang dùng: 0 dòng giữ chỗ
+        self.assertEqual(self.giu(ht), [])
+        self.post(c, f"/chiase/{ml}/doi", {"duongdan": "dia-chi-y"})                             # (1) X → Y
+        self.assertEqual(self.giu(ht), [(f"~{il}~dia-chi-x", "dia-chi-x", 1, None, None, None)])
+        self.assertEqual((k.get("/s/dia-chi-x", headers=UA).status_code, k.get("/s/dia-chi-y", headers=UA).status_code), (404, 200))
+        r = c.post(f"/api/chiase/{mm}/doi", json={"duongdan": "dia-chi-x"}, headers=H)           # link khác đặt X → 409
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, chiase.CHU["trung"]))
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            self.assertTrue(chiase._ma_trung(cn, "dia-chi-x"))                                   # mã mới không bao giờ trùng X
+        finally:
+            cn.close()
+        self.assertEqual(self.post(c, f"/chiase/{ml}/doi", {"duongdan": "dia-chi-x"})["duongdan"], "/s/dia-chi-x")   # (2) L về X
+        self.assertEqual(self.giu(ht), [(f"~{il}~dia-chi-y", "dia-chi-y", 1, None, None, None)])                    # X hết giữ chỗ, Y giữ chỗ
+        self.assertEqual((k.get("/s/dia-chi-x", headers=UA).status_code, k.get("/s/dia-chi-y", headers=UA).status_code), (200, 404))
+        self.assertEqual(self.post(c, f"/chiase/{ml}/doi", {"duongdan": ""})["duongdan"], "/s/" + ml)                # (3) bỏ địa chỉ
+        self.assertEqual([x[1] for x in self.giu(ht)], ["dia-chi-x", "dia-chi-y"])
+        for dc in ("dia-chi-x", "dia-chi-y"):
+            self.post(c, f"/chiase/{mm}/doi", {"duongdan": dc}, 409)
+        self.assertEqual({x["ma_lienket"] for x in c.get("/api/chiase").json()["ds"]}, {ml, mm})                   # A20: không hiện dòng giữ chỗ
+        self.post(c, f"/chiase/~{il}~dia-chi-x/doi", {"nhan": "x"}, 404)                                           # dòng giữ chỗ không sửa / thu hồi được
+        self.post(c, f"/chiase/~{il}~dia-chi-x/thuhoi", None, 404)
+        self.post(c, f"/chiase/{ml}/thuhoi")                                                                      # (4) thu hồi: vẫn giữ chỗ
+        self.assertEqual(len(self.giu(ht)), 2)
+        self.post(c, f"/chiase/{mm}/doi", {"duongdan": "dia-chi-y"}, 409)
+        ml2 = self.post(c, f"/trochuyen/{ht}/chiase")["ma_lienket"]                                                # link mới CÙNG cuộc cũng không lấy lại
+        self.post(c, f"/chiase/{ml2}/doi", {"duongdan": "dia-chi-y"}, 409)
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            self.assertEqual(cn.execute("PRAGMA foreign_key_check").fetchall(), [])
+        finally:
+            cn.close()
+        self.post(c, f"/chiase/{ml2}/thuhoi")
+        self.dat(ht, trangthai="daxoa")
+        trochuyen.xoa_han(ht, self.dl)                                                                              # (5) xóa hẳn → trả lại
+        self.assertEqual(self.so_dong(ht), (0, None))
+        self.assertEqual(self.post(c, f"/chiase/{mm}/doi", {"duongdan": "dia-chi-x"})["duongdan"], "/s/dia-chi-x")
+        self.assertEqual(k.get("/s/dia-chi-x", headers=UA).status_code, 200)
+
+    def test_qd734_ma_khong_la_dia_chi(self):   # "~" không thuộc bảng chữ token_urlsafe, không qua chuan_dia_chi → không trùng mã / địa chỉ thật
+        self.assertNotIn("~", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        self.assertEqual(chiase.chuan_dia_chi("~abc~dia-chi-x"), "abc-dia-chi-x")
