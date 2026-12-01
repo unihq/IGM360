@@ -185,6 +185,48 @@ def _doc_han_muc_codex(thu_muc: Path | None) -> dict:
     return {}
 
 
+DON_PHIEN_CODEX_BAT = False   # QĐ728 T5-08: mặc định TẮT trên máy chủ tới khi lượt B đo đường tệp phiên thật
+GIU_PHIEN_CODEX = 30 * 86400
+
+
+def don_phien_codex(thu_muc: Path | None = None, bay: float | None = None) -> int:
+    """QĐ728 T5-08 (vòng dọn mỗi giờ, cùng nhịp `loidan.don_tam_luot`): xóa tệp phiên Codex `sessions/**/rollout-*.jsonl` sửa lần
+    cuối quá 30 ngày; LUÔN giữ 01 tệp mới nhất (hạn mức đọc tệp mới nhất – `_doc_han_muc_codex`); bỏ thư mục ngày đã trống.
+    Không theo liên kết, không ra ngoài thư mục phiên; tệp phiên Claude để CLI tự xóa; 0 đổi lệnh gọi AI. Trả số tệp đã xóa."""
+    if not DON_PHIEN_CODEX_BAT:
+        return 0
+    goc = (thu_muc or Path(os.environ.get("CODEX_HOME", "/home/igm/.codex"))) / "sessions"
+    if not goc.is_dir():
+        return 0
+    bay, that = (time.time() if bay is None else bay), goc.resolve()
+    ds = []
+    for p in goc.rglob("rollout-*.jsonl"):
+        try:
+            if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(that):
+                continue
+            ds.append((p.stat().st_mtime, p))
+        except OSError:
+            continue
+    ds.sort(key=lambda x: x[0])
+    so = 0
+    for m, p in ds[:-1]:   # tệp mới nhất (cuối danh sách) luôn giữ
+        if bay - m < GIU_PHIEN_CODEX:
+            continue
+        try:
+            p.unlink()
+        except OSError:
+            continue   # tệp đang bị giữ → vòng sau thử lại
+        so += 1
+        d = p.parent
+        while d != goc and d.is_relative_to(goc):
+            try:
+                d.rmdir()   # chỉ bỏ được khi trống
+            except OSError:
+                break
+            d = d.parent
+    return so
+
+
 def _mohinh_codex(thu_muc: Path | None) -> str | None:
     """Y31c S4: mô hình Codex thực dùng = trường `model` của dòng `turn_context` cuối trong tệp phiên mới nhất
     (`codex-rs/protocol/src/protocol.rs` `TurnContextItem.model`; chưa thấy trên máy thật). Không đọc được thì None."""

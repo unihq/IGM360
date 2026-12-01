@@ -64,6 +64,10 @@ async def chay_mai() -> None:
                     await asyncio.to_thread(loidan.don_tam_luot)
                 except Exception:  # noqa: BLE001
                     log.exception("dọn thư mục lượt trò chuyện lỗi")
+                try:   # 0.11.0 P14 T5-08 (QĐ728): tệp phiên Codex quá 30 ngày, giữ 01 tệp mới nhất; mặc định TẮT (DON_PHIEN_CODEX_BAT)
+                    await asyncio.to_thread(congai.don_phien_codex)
+                except Exception:  # noqa: BLE001
+                    log.exception("dọn tệp phiên Codex quá 30 ngày lỗi")
                 try:   # 0.11.0 P14 T5-04 (QĐ201, QĐ438; CDA phiếu 23 mục 16.2): cuộc ở mục "Đã xóa" quá 30 ngày → xóa hẳn
                     await asyncio.to_thread(trochuyen.don_cuoc_da_xoa)
                 except Exception:  # noqa: BLE001
