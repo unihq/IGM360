@@ -549,7 +549,7 @@ def tep_cong_khai(khoa: str, k: str, xem: bool = False, thumuc=None) -> dict:
 
 def _chep_mot(nguon: Path, dich: Path) -> None:
     """Ghi tệp tạm cạnh đích rồi `os.replace` (02 lần chép cùng lúc vẫn đúng); quyền 600."""
-    tam = dich.with_name(dich.name + "." + secrets.token_hex(4) + ".tam")
+    tam = dich.with_name("." + dich.name + "." + secrets.token_hex(4) + ".tam")   # N-Q741-1: "." đầu → sao lưu bỏ tệp chép dở
     try:
         shutil.copyfile(nguon, tam)
         os.chmod(tam, 0o600)

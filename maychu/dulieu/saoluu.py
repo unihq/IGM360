@@ -15,7 +15,7 @@ Bản chụp chưa mã hóa giữ trên máy 03 ngày để khôi phục nhanh (
 
 0.11.0 PD72 (QĐ696; CDA DS-SOAT-696 S01–S12, SOAT-PD72-KQ C1–C4): lượt hằng ngày thêm 02 bản nén thư mục `bonao/`, `hoso/`
 (`CAC_THUMUC`), chạy SAU 07 tệp, cùng thư mục ngày, cùng mã hóa, cùng hàng chờ Drive, cùng luật dọn 03 ngày. Lượt trước cập
-nhật (`truoc_ban`) KHÔNG nén thư mục (S04). Xem `_nen_thumuc`, `khoi_phuc_thumuc`.
+nhật (`truoc_ban`) KHÔNG nén thư mục (S04). Xem `_nen_thumuc`, `khoi_phuc_thumuc`. QĐ741: thêm `chiase_tep/` (03 bản nén).
 """
 import hashlib
 import io
@@ -40,7 +40,9 @@ GIU_SO_NGAY = 3  # giữ bản trên máy của 03 ngày gần nhất; bản lâ
 # PD72 S01: 02 thư mục nén mỗi lượt hằng ngày. Chỉ nén đúng cây con `<dữ liệu>/bonao/` và `<dữ liệu>/hoso/`, nên
 # `tam_luot/` và `saoluu/` (thư mục ngang hàng) không bao giờ vào bản nén; liên kết mềm bị bỏ qua (C2) nên cũng không
 # trỏ được sang 02 thư mục đó.
-CAC_THUMUC = (bonao.TEN_THUMUC, hoso.TEN_THUMUC)
+# QĐ741 (anh "Chọn B" HC-14; CDA phiếu 23 mục 34): thêm `chiase_tep/` (tệp AI tạo giữ cùng link chia sẻ – T6-05). Tên ghi ở lớp
+# dữ liệu (N-Q741-3: không nhập `chiase` lớp hệ thống), bằng `chiase.THU_MUC_TEP` – bài `test_qd741_ten_mot_cho` khóa 02 chỗ.
+CAC_THUMUC = (bonao.TEN_THUMUC, hoso.TEN_THUMUC, "chiase_tep")
 DUOI_NEN = ".zip"            # S12: zipfile thư viện chuẩn, 0 thư viện mới
 CHO_KHOA_GIAY = 2.0          # S05: nghỉ giữa 02 lần dò `.git/index.lock`
 SO_LAN_THU_KHOA = 15         # S05: tối đa 15 lần (≈ 30 giây) rồi ghi 'loi' – lượt sau (lịch mỗi phút) chạy lại
@@ -419,7 +421,9 @@ def _nen_thumuc(thumuc: Path, ten: str, noi: Path, loai: str, luc: datetime, dri
     chinh = noi / f"{ten}{DUOI_NEN}"
     buoc, kiemtra, ketqua = {}, None, "xong_tren_may"
     try:
-        for lan in range(1, SO_LAN_THU_KHOA + 1):   # S05: chụp nhất quán
+        if ten != bonao.TEN_THUMUC:   # N-Q741-2: chỉ `bonao/` có kho git – thư mục khác nén thẳng 01 lần, KHÔNG giữ KHOA_GIT
+            dau, dem = (), _ghi_nen(goc, tam)
+        for lan in range(1, SO_LAN_THU_KHOA + 1) if ten == bonao.TEN_THUMUC else ():   # S05: chụp nhất quán
             # PD28 C5 (a): giữ khóa chung với mọi lần ghi git của máy chủ ở `bonao/` suốt lúc dò dấu + nén + dò lại;
             # nghỉ chờ khóa git (`time.sleep`) ở NGOÀI khóa để việc tải quy tắc không phải chờ cả lượt thử
             with bonao.KHOA_GIT:
@@ -478,7 +482,9 @@ def khoi_phuc_thumuc(tep: Path, ten: str, nguoi: dict, thumuc: Path | None = Non
     Giải mã → giải nén vào thư mục tạm CÙNG ổ (cạnh thư mục đích) → kiểm đường từng mục (chặn `..`, đường tuyệt đối,
     liên kết mềm) → đổi tên 01 lần; thư mục 700, tệp 600. Hồ sơ là dữ liệu cá nhân (QĐ598): chỉ Chủ (`nguoi` là phiên
     có `vaitro` = 'chu'), mỗi lần ghi 01 dòng F04. C3: chỉ hàm máy chủ – chưa có đường API, chưa có nút.
-    C4: khôi phục `bonao/` xong thì đánh dấu chỉ mục bộ não là cũ (`bonao.danh_dau_chimuc_cu`)."""
+    C4: khôi phục `bonao/` xong thì đánh dấu chỉ mục bộ não là cũ (`bonao.danh_dau_chimuc_cu`).
+    QĐ741 (CDA phiếu 23 mục 34): khôi phục `chiase_tep/` SAU khi đã khôi phục tệp CSDL Bot (H18) – vòng mỗi giờ `dong_bo_tep` xóa
+    thư mục của link không còn sống trong H18 hiện tại; lệch phiên bản tự cân bằng qua `dong_bo_tep` / `chep_tep`."""
     from maychu.hethong import nhatky
     thumuc = thumuc or ketnoi.thumuc_dulieu()
     if ten not in CAC_THUMUC:

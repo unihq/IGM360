@@ -130,7 +130,7 @@ class KiemPD72(NenSaoLuu):
     def test_pd72_n01(self):
         saoluu.chay(self.dl, _ngay(0))
         tat_ca = self.sql("Nhatky", "SELECT count(*) FROM saoluu WHERE chup_luc = ?", (_ngay(0).isoformat(timespec="seconds"),))
-        self.assertEqual(tat_ca[0][0], 9)                             # 07 tệp + 02 bản nén
+        self.assertEqual(tat_ca[0][0], 10)                            # 07 tệp + 03 bản nén (QĐ741 thêm chiase_tep)
         for ten in ("bonao", "hoso"):
             d = self.n01(ten)[-1]
             tep = self.noi(0) / f"{ten}.zip"
@@ -167,8 +167,8 @@ class KiemPD72(NenSaoLuu):
         self.drive_bat.return_value = True
         saoluu.chay(self.dl, _ngay(0))
         dong = self.sql("Hotho", "SELECT duongdan_tam, saoluu_id FROM cho_day_drive WHERE loai = 'saoluu' AND trangthai = 'cho'")
-        self.assertEqual(len(dong), 9)
-        for ten in ("bonao", "hoso"):                                 # S03: mỗi tệp nén đúng 01 dòng M01
+        self.assertEqual(len(dong), 10)                               # QĐ741: + chiase_tep
+        for ten in ("bonao", "hoso", "chiase_tep"):                   # S03: mỗi tệp nén đúng 01 dòng M01
             tep = str(self.noi(0) / f"{ten}.zip.mahoa")
             self.assertEqual(sum(1 for r in dong if r[0] == tep), 1)
             self.assertEqual(drive._ten_tren_drive(Path(tep)), f"{self.noi(0).name}_{ten}.zip.mahoa")
@@ -186,7 +186,7 @@ class KiemPD72(NenSaoLuu):
             return httpx.Response(200, json={"id": "tep"})
         with mock.patch.object(drive, "dang_noi", return_value=True), mock.patch.object(drive, "_ma", return_value="gia"):
             kq = drive.day_hang_cho(self.dl, client=httpx.Client(transport=httpx.MockTransport(google)))
-        self.assertEqual(kq, {"day": 9, "loi": 0})
+        self.assertEqual(kq, {"day": 10, "loi": 0})                   # QĐ741: + chiase_tep
         ngay = self.noi(0).name
         self.assertIn(f"{ngay}_bonao.zip.mahoa", ten_tai)
         self.assertIn(f"{ngay}_hoso.zip.mahoa", ten_tai)
@@ -269,7 +269,8 @@ class KiemPD72(NenSaoLuu):
                 saoluu.chay(self.dl, _ngay(n))
             cu = self.noi(4)
             self.assertEqual(sorted(p.name for p in cu.iterdir()),
-                             sorted([f"{t}.sqlite3.mahoa" for t in ketnoi.CAC_FILE] + ["bonao.zip.mahoa", "hoso.zip.mahoa"]))
+                             sorted([f"{t}.sqlite3.mahoa" for t in ketnoi.CAC_FILE] + ["bonao.zip.mahoa", "hoso.zip.mahoa",
+                                                                                     "chiase_tep.zip.mahoa"]))   # QĐ741
             self.assertIn(str(cu / "bonao.zip.mahoa"), saoluu._tep_dang_cho(self.dl))
             (cu / "bonao.zip.mahoa").unlink()
             saoluu.don_khi_khoidong(self.dl)
@@ -345,7 +346,8 @@ class KiemPD72(NenSaoLuu):
         # C1: thư mục lỗi → cả lượt 'loi', giữ bản cũ (không dọn), hồ sơ vẫn nén, 07 tệp giữ
         self.assertEqual(kq["ketqua"], "loi")
         self.assertEqual({d["file_dulieu"]: d["ketqua"] for d in kq["file"]},
-                         {**{t: "xong_tren_may" for t in ketnoi.CAC_FILE}, "bonao": "loi", "hoso": "xong_tren_may"})
+                         {**{t: "xong_tren_may" for t in ketnoi.CAC_FILE}, "bonao": "loi", "hoso": "xong_tren_may",
+                          "chiase_tep": "xong_tren_may"})   # QĐ741
         self.assertTrue(self.noi(0).is_dir())                         # bản cũ nhất (ngày thứ 04 trở về trước) chưa dọn
         self.assertFalse(saoluu.da_co_hom_nay(self.dl, _ngay(3)))     # S03: thiếu bản nén → lượt sau chạy lại
         # lượt sau (lịch): 07 tệp đã đủ thì không chụp lại, chỉ nén thư mục còn thiếu

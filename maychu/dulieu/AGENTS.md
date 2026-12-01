@@ -18,6 +18,7 @@ Lớp dữ liệu: mở 07 tệp SQLite, tạo và nâng lược đồ, mã dòn
 - Danh mục có phiên bản: dòng mã mới dùng `phienban.them`; nội dung có ngày hiệu lực dùng `phienban.phienban_moi` (thêm phiên bản, không sửa đè, không xóa dòng cũ); cột trạng thái (không mang nghĩa phiên bản) sửa tại chỗ bằng `phienban.sua`.
 - Ghi nhiều dòng dùng `BEGIN IMMEDIATE`, lỗi thì `ROLLBACK`.
 - Sao lưu: không chép thẳng tệp đang chạy; dùng lệnh sao lưu trực tuyến, kiểm `integrity_check`, đổi tên 01 lần, mã hóa.
+- Thư mục nén hằng ngày (`saoluu.CAC_THUMUC`): `bonao/`, `hoso/`, `chiase_tep/` (QĐ741 – tệp giữ cùng link chia sẻ). Chỉ `bonao/` giữ `bonao.KHOA_GIT` + dò dấu git lúc nén; thư mục khác nén thẳng (CDA phiếu 23 mục 34). Khôi phục `chiase_tep/` SAU tệp CSDL Bot (vòng giờ `chiase.dong_bo_tep` xóa thư mục của link không còn sống trong H18).
 - Dòng hàng chờ Drive loại `saoluu` đi theo tệp: xóa tệp thì xóa dòng chờ (QĐ279); không đụng tệp gốc Hồ thô (QĐ54).
 - Xóa thư mục bản sao trước khi nâng: đổi tên trước rồi mới xóa (Y49b N2).
 - Tìm chữ: `timchu` đổi đ → d, FTS5 bỏ dấu khác; dùng cùng 01 hàm ở cả 02 phía.
