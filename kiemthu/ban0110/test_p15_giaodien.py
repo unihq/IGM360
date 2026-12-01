@@ -222,3 +222,9 @@ class KiemQD732Gd(unittest.TestCase):
                   "background:var(--khoi);font-size:12px;font-weight:600;line-height:1;color:var(--phu);white-space:nowrap}",
                   ".p15-tt.xoa{color:var(--xem);border-color:var(--xem)}"):
             self.assertIn(v, self.html)
+
+class KiemQD743Gd(unittest.TestCase):
+    def test_qd743_hop_quan_ly_680(self):   # QĐ743 (anh "Chọn B"): hộp Quản lý link máy tính 680 (ảnh CDO S732B_B_1440), 390 không đổi
+        html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
+        self.assertIn(".p15-hop:has(.p15-canh){width:680px}", html)
+        self.assertNotIn(".p15-hop:has(.p15-canh){width:600px}", html)
