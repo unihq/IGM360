@@ -199,3 +199,26 @@ class KiemQrGd(unittest.TestCase):
                   '.mb .p15-nhom [data-p15="thuHoi"]{order:4}', ".mb .p15-nhom .p15-qr{order:5;grid-column:1 / -1}",
                   '.mb .p15-nhom [data-p15="capNhat"]{order:6;grid-column:1 / -1}'):
             self.assertIn(v, self.html)
+
+
+class KiemQD732Gd(unittest.TestCase):
+    """QĐ732: nhãn nhỏ cạnh tên link ở Quản lý link theo bản vẽ TẠM CDO 79.Banve_Nhan_Link; chữ TẠM P15-16, P15-17."""
+
+    def setUp(self):
+        goc = Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien"
+        js = (goc / "app.js").read_text(encoding="utf-8")
+        self.p15 = js[js.index("// <P15>"):js.index("// </P15>")]
+        self.html = (goc / "index.html").read_text(encoding="utf-8")
+
+    def test_qd732_nhan(self):
+        self.assertIn('nhanXoa: "Đã xóa · link tạm ẩn",   // TAM P15-16', self.p15)
+        self.assertIn('nhanLuu: "Đã lưu trữ",   // TAM P15-17', self.p15)
+        ds = self.p15[self.p15.index("function p15HtmlDs("):self.p15.index("const p15HtmlThuHoi")]
+        self.assertIn("'<span class=\"p15-ten-hang\"><b>' + esc(x.nhan || '') + '</b>' + p15NhanTt(x) + '</span>", ds)
+        self.assertIn("x.trangthai_cuoc === 'daxoa'", self.p15)
+        self.assertIn("x.trangthai_cuoc === 'luutru'", self.p15)
+        for v in (".p15-ten-hang{display:flex;align-items:center;gap:8px;min-width:0}", ".p15-ten-hang>b{min-width:0;flex:0 1 auto}",
+                  ".p15-tt{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;border:1px solid var(--ke);"
+                  "background:var(--khoi);font-size:12px;font-weight:600;line-height:1;color:var(--phu);white-space:nowrap}",
+                  ".p15-tt.xoa{color:var(--xem);border-color:var(--xem)}"):
+            self.assertIn(v, self.html)

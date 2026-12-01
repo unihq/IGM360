@@ -146,15 +146,16 @@ def tao(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
 
 
 def danh_sach(nguoidung_id: str, thumuc=None) -> list[dict]:
-    """A20: link đang sống của người dùng, mới nhất trước (link của cuộc ở mục Đã xóa vẫn liệt kê – chưa thu hồi, HC-04)."""
+    """A20: link đang sống của người dùng, mới nhất trước (link của cuộc ở mục Đã xóa vẫn liệt kê – chưa thu hồi, HC-04).
+    QĐ732: thêm `trangthai_cuoc` ('dung' | 'luutru' | 'daxoa' – H07 có sẵn, 0 cột) để giao diện ghi nhãn cạnh tên link."""
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        ds = [(dict(zip(_COT, r[:-1])), r[-1]) for r in cn.execute(
-            f"SELECT {', '.join('c.' + x for x in _COT)}, h.tieude FROM chiase_lienket c LEFT JOIN hoithoai h ON h.id = c.hoithoai_id"
+        ds = [(dict(zip(_COT, r[:-2])), r[-2], r[-1]) for r in cn.execute(
+            f"SELECT {', '.join('c.' + x for x in _COT)}, h.tieude, h.trangthai FROM chiase_lienket c LEFT JOIN hoithoai h ON h.id = c.hoithoai_id"
             f" WHERE c.nguoi_tao = ? AND c.thuhoi_luc IS NULL ORDER BY {_GIAY.format('c.tao_luc')} DESC, c.rowid DESC", (nguoidung_id,))]
     finally:
         cn.close()
-    return [_ra(x, thumuc, " ".join(str(t or "").split())[:NHAN_TOI_DA] or None) for x, t in ds]
+    return [{**_ra(x, thumuc, " ".join(str(t or "").split())[:NHAN_TOI_DA] or None), "trangthai_cuoc": tt or "dung"} for x, t, tt in ds]
 
 
 QR_IN = 10   # QĐ739: ảnh .png tải về – mỗi ô 10 px (đủ nét khi in)

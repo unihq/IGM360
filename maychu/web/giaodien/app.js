@@ -2339,6 +2339,8 @@ const CHU_P15 = {
   qr: "Mã QR",   // TAM P15-01 – chờ anh chốt (QĐ648, HC-10)
   qrTieu: "Mã QR của link", qrGiai: "Quét bằng camera điện thoại để mở hội thoại.",   // TAM P15-02 – chờ anh chốt (QĐ648, HC-10)
   taiQr: "Tải ảnh QR",   // TAM P15-03 – chờ anh chốt (QĐ648, HC-10)
+  nhanXoa: "Đã xóa · link tạm ẩn",   // TAM P15-16 – chờ anh chốt (QĐ648); QĐ732, bản vẽ 79.Banve_Nhan_Link
+  nhanLuu: "Đã lưu trữ",   // TAM P15-17 – chờ anh chốt (QĐ648); QĐ732
 };
 ICON['qr-code'] = ICON['qr-code'] || svgLucide('qr-code', ['<rect width="5" height="5" x="3" y="3" rx="1" />', '<rect width="5" height="5" x="16" y="3" rx="1" />', '<rect width="5" height="5" x="3" y="16" rx="1" />', 'M21 16h-3a2 2 0 0 0-2 2v3', 'M21 21v.01', 'M12 7v3a2 2 0 0 1-2 2H7', 'M3 12h.01', 'M12 3h.01', 'M12 16v.01', 'M16 12h1', 'M21 12v.01', 'M12 21v-1']);   // Lucide 0.460.0 (ISC) – I4 TẠM (CDO 77.Banve_QR_Chiase/0.Bandung/qr-code_lucide.svg)
 const P15 = {ds: null};
@@ -2364,13 +2366,16 @@ function p15HtmlHop(x) {   // TC_chiase: câu giải thích · ô link · Chép 
     + '<div class="p15-nhom"><div class="p15-hang">' + p15Nut('btn btn-chinh', 'chep', x.ma_lienket, 'copy', C[2]) + p15Mo1(u, 'btn btn-phu', '', C[3]) + p15NutQr('btn btn-phu p15-qr-nut', x.ma_lienket, CHU_P15.qr) + '</div>'
     + '<div class="p15-hang">' + p15Nut('btn btn-phu', 'capNhat', x.hoithoai_id, 'refresh-cw', C[4]) + p15Nut('btn btn-phu p15-thu', 'thuHoi', x.ma_lienket, '', C[5]) + '</div></div>'   // .p15-nhom: 390 lưới 02 cột (CDO QR390-VE)
     + '<button type="button" class="p15-ds" data-p15="ds">' + esc(C[6]) + '</button></div></div>'; }
+const p15NhanTt = x => x.trangthai_cuoc === 'daxoa' ? '<span class="p15-tt xoa">' + esc(CHU_P15.nhanXoa) + '</span>'   // QĐ732: nhãn trạng thái cuộc
+  : x.trangthai_cuoc === 'luutru' ? '<span class="p15-tt">' + esc(CHU_P15.nhanLuu) + '</span>' : '';
 function p15HtmlDs(ds) {   // TC_dslink: tiêu đề + số link (cụm số không tách) · câu cảnh báo · mỗi dòng tên, giờ tạo, lượt xem + 04 nút
   const C = CHU_TC['3c'], B = CHU_TC['3b'];
   let h = p15Dau('link', C[2], '<span class="p15-so">· ' + esc(C[3].replace('{nn}', p14Hai(ds.length))) + '</span>')
     + '<div class="hop-than t13"><div class="p15-canh">' + icoMau(ICON['circle-alert'], 'var(--xem)', 16) + '<span>' + esc(C[4]) + '</span></div>';
   if (!ds.length) return h + '<p class="phu p15-rong">' + esc(CHU_P15.rong) + '</p></div></div>';
   h += ds.map(x => { const xem = x.luotxem ? C[6].replace('{nn}', p14Hai(x.luotxem)) + ' · ' + C[7].replace('{nn}', p14Hai(x.luotxem_7ngay || 0)) : C[8];
-    return '<div class="p15-dong">' + icoMau(ICON['message-square'], 'var(--phu)', 16) + '<div class="p15-chu"><b>' + esc(x.nhan || '') + '</b><span>'
+    return '<div class="p15-dong">' + icoMau(ICON['message-square'], 'var(--phu)', 16) + '<div class="p15-chu">'
+      + '<span class="p15-ten-hang"><b>' + esc(x.nhan || '') + '</b>' + p15NhanTt(x) + '</span><span>'
       + esc(C[5].replace('{giờ}', luc(x.tao_luc)) + ' · ' + xem) + '</span></div><div class="p15-nut">' + p15Nut('nut-ico p15-ico', 'chep', x.ma_lienket, 'copy', '', B[2])
       + p15Mo1(p15Url(x), 'nut-ico p15-ico', B[3], '') + p15NutQr('nut-ico p15-ico p15-qr-nut', x.ma_lienket, '') + p15Nut('nut-ico p15-ico', 'sua', x.ma_lienket, 'pencil', '', CHU_P15.sua)
       + p15Nut('btn btn-phu p15-thu', 'thuHoi', x.ma_lienket, '', C[9]) + '</div></div>'; }).join('');

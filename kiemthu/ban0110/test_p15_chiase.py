@@ -467,3 +467,16 @@ class KiemQD734(NenP15):
     def test_qd734_ma_khong_la_dia_chi(self):   # "~" không thuộc bảng chữ token_urlsafe, không qua chuan_dia_chi → không trùng mã / địa chỉ thật
         self.assertNotIn("~", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
         self.assertEqual(chiase.chuan_dia_chi("~abc~dia-chi-x"), "abc-dia-chi-x")
+
+
+class KiemQD732(NenP15):
+    def test_qd732_trangthai_cuoc_a20(self):   # QĐ732 (anh "Chọn B" HC-07): A20 trả trạng thái cuộc để ghi nhãn; đọc H07 có sẵn, 0 cột
+        c = self.khach()
+        ma = {}
+        for tt in ("dung", "luutru", "daxoa"):
+            ht = self.cuoc(f"Cuộc {tt}")
+            self.tin(ht, "Hỏi")
+            ma[tt] = self.post(c, f"/trochuyen/{ht}/chiase")["ma_lienket"]
+            self.dat(ht, trangthai=tt)
+        ds = {x["ma_lienket"]: x["trangthai_cuoc"] for x in c.get("/api/chiase").json()["ds"]}
+        self.assertEqual(ds, {ma[t]: t for t in ma})
