@@ -175,11 +175,12 @@ def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | Non
     """A22: tên link (gộp khoảng trắng, ≤ 120; trống = theo tên cuộc) + địa chỉ tự đặt chuẩn hóa `chuan_dia_chi` (chữ thường, số,
     gạch nối), 3–64 sau chuẩn hóa (trống = bỏ, chỉ còn mã). Trùng mã / địa chỉ của 01 link KHÁC đang sống → TrungDuongDan (409);
     đổi địa chỉ thì địa chỉ cũ trả lại (404). Lỗi thì không đổi gì (N-C6-3 đính chính – CDA phiếu 23 mục 21)."""
-    if nhan is not None:
+    doi_nhan, doi_dc = nhan is not None, duongdan is not None   # QA KT-0110-C6A-01: gửi chuỗi TRỐNG = xóa (không bị bỏ qua như None)
+    if doi_nhan:
         nhan = " ".join(nhan.split()) or None
         if nhan and len(nhan) > NHAN_TOI_DA:
             raise ValueError(CHU["nhan"])
-    if duongdan is not None:
+    if doi_dc:
         tho, duongdan = duongdan.strip(), chuan_dia_chi(duongdan) or None
         if tho and not (duongdan and len(duongdan) >= DIA_CHI_NGAN and DIA_CHI.fullmatch(duongdan)):
             raise ValueError(CHU["dai"])
@@ -188,9 +189,10 @@ def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | Non
         if duongdan and _dia_chi_trung(cn, duongdan, hang["id"]):
             raise TrungDuongDan(CHU["trung"])
         moi = dict(hang)
-        if nhan is not None:
-            moi["nhan"] = nhan
-        if duongdan is not None:
+        if doi_nhan:   # trống → theo tên cuộc hiện tại
+            moi["nhan"] = nhan or (" ".join(str((cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hang["hoithoai_id"],))
+                                                  .fetchone() or [""])[0] or "").split())[:NHAN_TOI_DA] or None)
+        if doi_dc:   # trống → bỏ địa chỉ, chỉ còn mã
             moi["duongdan_tuchon"] = duongdan
         moi["cap_nhat_luc"] = muigio.gio_luu()
         cn.execute("UPDATE chiase_lienket SET nhan = ?, duongdan_tuchon = ?, cap_nhat_luc = ? WHERE id = ?",
@@ -299,13 +301,15 @@ def _dong(s: str) -> str:
         if i % 2:
             ra.append("<code>" + html.escape(p[1:-1]) + "</code>")
             continue
+        # QA KT-0110-C6A-02: mọi mẫu nội dòng có độ dài giới hạn VÀ không chứa ký tự mở của chính nó → mỗi điểm bắt đầu chỉ dò tới
+        # dấu đóng gần nhất (≤ 300 / 2.048 ký tự) – thời gian tuyến tính theo độ dài, không tăng theo bình phương ("_a " lặp, "[a](" lặp)
         p = html.escape(p, quote=True)
-        p = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", lambda m: _lien_ket(m.group(1) or m.group(2), m.group(2)), p)
-        p = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: _lien_ket(m.group(1), m.group(2)), p)
-        p = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: "<strong>" + (m.group(1) or m.group(2)) + "</strong>", p)
-        p = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)",
+        p = re.sub(r"!\[([^\[\]\n]{0,300})\]\(([^\[\]\s]{1,2048}?)\)", lambda m: _lien_ket(m.group(1) or m.group(2), m.group(2)), p)
+        p = re.sub(r"\[([^\[\]\n]{1,300})\]\(([^\[\]\s]{1,2048}?)\)", lambda m: _lien_ket(m.group(1), m.group(2)), p)
+        p = re.sub(r"\*\*([^*\n]{1,300})\*\*|__([^_\n]{1,300})__", lambda m: "<strong>" + (m.group(1) or m.group(2)) + "</strong>", p)
+        p = re.sub(r"(?<![\w*])\*(?![\s*])([^*\n]{1,300})(?<!\s)\*(?![\w*])|(?<!\w)_(?![\s_])([^_\n]{1,300})(?<!\s)_(?!\w)",
                    lambda m: "<em>" + (m.group(1) or m.group(2)) + "</em>", p)
-        p = re.sub(r"~~(.+?)~~", r"<del>\1</del>", p)
+        p = re.sub(r"~~([^~\n]{1,300})~~", r"<del>\1</del>", p)
         ra.append(p)
     return "".join(ra)
 

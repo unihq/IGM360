@@ -126,3 +126,13 @@ class KiemT603(unittest.TestCase):
         self.assertEqual(kq["goi1"], [])                                                              # hỏi lại: CHƯA gọi A21
         self.assertEqual(kq["goi2"][0], ["/chiase/Ab-12_xy/thuhoi", {}])
         self.assertIn([TAM["P15-10"], "xong"], kq["bao"])
+
+    def test_cdo_t603_soat(self):   # CDO T603-SOAT-KQ (5.479): 02 phải + 03 nên
+        html, p15 = doc("index.html"), khoi_p15(doc("app.js"))
+        canh = html[html.index(".p15-canh{"):html.index("}", html.index(".p15-canh{"))]
+        self.assertIn("border:1px solid var(--xem)", canh)                                        # (1) viền như bản vẽ (≥ 3:1), cùng màu icon
+        self.assertIn(".mb .p15-ds{min-height:44px", html)                                          # (2) 390 dòng "Quản lý …" ≥ 44
+        self.assertIn("#app:not(.mb) .p15-nut .btn{height:36px}", html)                              # (3) Thu hồi cùng cao 36 với 03 nút icon
+        self.assertIn("p15Hop(p15HtmlDs(P15.ds), P15.ds.length ? '[data-p15=\"chep\"]' : '[data-dong]')", p15)   # (4) đặt tiêu điểm
+        self.assertIn("ev.key !== 'Escape'", p15)                                                    # (5) Esc → về nút ⋯ của dòng
+        self.assertIn("p15VeNut()", p15)

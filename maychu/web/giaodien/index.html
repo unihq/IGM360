@@ -400,7 +400,9 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .p15-thu{color:var(--canh);border-color:var(--canh)}
 .p15-ds{align-self:flex-start;background:none;border:0;padding:0;color:var(--xanh-chu);font-size:13px;font-weight:600;cursor:pointer}
 .p15-so{font-size:13px;color:var(--phu);white-space:nowrap}
-.p15-canh{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--vien-xem);border-radius:10px;padding:12px 14px;color:var(--chu)}
+.p15-canh{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--xem);border-radius:10px;padding:12px 14px;color:var(--chu)}   /* CDO T603 (1): viền như bản vẽ TC_dslink, ≥ 3:1 */
+#app:not(.mb) .p15-nut .btn{height:36px}   /* CDO T603 (3): Thu hồi cùng cao 36 với 03 nút icon (TC_dslink_1440, QĐ678) */
+.mb .p15-ds{min-height:44px;display:inline-flex;align-items:center}   /* CDO T603 (2): vùng bấm 390 ≥ 44 (Quychuan 443) */
 .p15-canh svg{flex:none;margin-top:2px}
 .p15-dong{display:flex;align-items:center;gap:10px;padding:12px 0 0;border-top:1px solid var(--ke)}
 .p15-chu{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}

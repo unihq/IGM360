@@ -2353,9 +2353,12 @@ function p15Hop(html, tieuDiem) {   // 01 lớp hộp `#h-p15` dùng chung cho h
   if (e) e.innerHTML = html; else k.insertAdjacentHTML('beforeend', '<div class="lop" id="h-p15" hidden>' + html + '</div>');
   mo('h-p15'); const n = tieuDiem && $('#h-p15 ' + tieuDiem); if (n) n.focus(); }
 async function p15NapDs() { P15.ds = (await api('/chiase')).ds || []; }
-async function p15MoDs() { await p15NapDs(); p15Hop(p15HtmlDs(P15.ds)); }
+async function p15MoDs() { await p15NapDs(); p15Hop(p15HtmlDs(P15.ds), P15.ds.length ? '[data-p15="chep"]' : '[data-dong]'); }   // CDO T603 (4)
+const p15VeNut = () => { const n = P15.ht && document.querySelector('#ds-ht [data-ht-ba="' + CSS.escape(P15.ht) + '"]'); if (n) n.focus(); };
+document.addEventListener('keydown', ev => {   // CDO T603 (5): Esc đóng hộp chia sẻ → tiêu điểm về nút ⋯ của dòng đã mở (như P14 KT-03)
+  const h = $('#h-p15'); if (ev.key !== 'Escape' || !h || h.hidden) return; ev.preventDefault(); dongHop(); p15VeNut(); });
 async function p15Mo(ht) {   // menu ⋯ "Chia sẻ link"
-  p15Hop(p15HtmlHop(null));
+  P15.ht = ht; p15Hop(p15HtmlHop(null));
   try { await p15NapDs(); let x = P15.ds.find(y => y.hoithoai_id === ht);
     if (!x) { x = await api('/trochuyen/' + encodeURIComponent(ht) + '/chiase', {}); P15.ds.unshift(x); }
     p15Hop(p15HtmlHop(x), '[data-p15="chep"]');
@@ -2370,8 +2373,10 @@ async function p15Bam(d) {
     else if (k === 'thuHoiThat') { await api('/chiase/' + encodeURIComponent(ma) + '/thuhoi', {}); bao(CHU_P15.daThuHoi, 'xong'); await p15MoDs(); }
     else if (k === 'ds') await p15MoDs();
     else if (k === 'sua') { if (x) p15Hop(p15HtmlSua(x), '#p15-nhan'); }
-    else if (k === 'luu') { const n = $('#p15-nhan'), dc = $('#p15-dc');
-      await api('/chiase/' + encodeURIComponent(ma) + '/doi', {nhan: n ? n.value : null, duongdan: dc ? dc.value : null}); bao(CHU_P15.daLuu, 'xong'); await p15MoDs(); }
+    else if (k === 'luu') { const n = $('#p15-nhan'), dc = $('#p15-dc'), cu = x ? (x.duongdan === '/s/' + x.ma_lienket ? '' : String(x.duongdan || '').slice(3)) : null;
+      const bn = n ? n.value : null, bd = dc ? dc.value : null;   // QA KT-0110-C6A-01: không đổi gì → không gọi, không báo "đã lưu"
+      if (x && (bn === null || bn.trim() === (x.nhan || '')) && (bd === null || bd.trim() === cu)) { await p15MoDs(); return true; }
+      await api('/chiase/' + encodeURIComponent(ma) + '/doi', {nhan: bn, duongdan: bd}); bao(CHU_P15.daLuu, 'xong'); await p15MoDs(); }
     else return false;
   } catch (e) { if (e.status !== 401) bao(cau(e.message), 'loi'); }
   return true; }

@@ -303,3 +303,28 @@ class KiemSoatC6a(NenP15):   # CDA SOAT-C6a-KQ (phiếu 23 mục 22)
         self.assertEqual(k.get("/s/" + ma, headers=UA).status_code, 200)
         for nhom in (chiase.MAY_AI, chiase.MAY_TIM, chiase.MAY_SEO, chiase.MAY_QUET):
             self.assertTrue(nhom)
+
+
+class KiemLuotAC6a(NenP15):   # QA LUOTA-C6A (30fafc7) KT-0110-C6A-01, -02; CPO LUOTA-C6A-SUA
+    def test_kt_c6a_01_trong_la_xoa(self):   # tên trống = theo tên cuộc; địa chỉ trống = chỉ còn mã (đúng mô tả hàm + mã tham khảo)
+        ht = self.cuoc("Tên cuộc gốc")
+        self.tin(ht, "Hỏi")
+        c = self.khach()
+        ma = self.post(c, f"/trochuyen/{ht}/chiase")["ma_lienket"]
+        self.post(c, f"/chiase/{ma}/doi", {"nhan": "Tên riêng", "duongdan": "dia-chi-rieng"})
+        d = self.post(c, f"/chiase/{ma}/doi", {"nhan": "   ", "duongdan": ""})
+        self.assertEqual((d["nhan"], d["duongdan"]), ("Tên cuộc gốc", "/s/" + ma))
+        self.assertEqual(self.h18(ma, "duongdan_tuchon", "nhan"), (None, "Tên cuộc gốc"))
+        self.assertEqual(self.cong().get("/s/dia-chi-rieng", headers=UA).status_code, 404)        # địa chỉ cũ trả lại
+        self.assertEqual(self.post(c, f"/chiase/{ma}/doi", {})["duongdan"], "/s/" + ma)               # không gửi gì = không đổi
+
+    def test_kt_c6a_02_ve_tuyen_tinh(self):   # trang công khai: 60.000 ký tự mẫu xấu < 0,5 giây (không tăng theo bình phương)
+        import time as _t
+        for mau in ("_a ", "[a](", "**a ", "*a ", "![a](", "~~a ", "`a "):
+            chu = mau * (60000 // len(mau))
+            bd = _t.perf_counter()
+            chiase.md_html(chu)
+            self.assertLess(_t.perf_counter() - bd, 0.5, mau)
+        self.assertIn("<strong>đậm</strong>", chiase.md_html("**đậm**"))                            # vẫn vẽ đúng mẫu thường
+        self.assertIn('href="https://vi.example/a_b"', chiase.md_html("[x](https://vi.example/a_b)"))
+        self.assertIn("<em>nghiêng</em>", chiase.md_html("_nghiêng_ và *x*"))
