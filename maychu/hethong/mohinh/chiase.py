@@ -84,9 +84,15 @@ def _bay_ngay(lx: dict, thumuc=None) -> int:
     return sum(int(ngay.get(_ngay(bay - i * 86400, thumuc)) or 0) for i in range(7))
 
 
-def _ra(hang: dict, thumuc=None) -> dict:
+def _ten_cuoc(cn, hoithoai_id: str) -> str | None:
+    r = cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+    return " ".join(str((r[0] if r else "") or "").split())[:NHAN_TOI_DA] or None
+
+
+def _ra(hang: dict, thumuc=None, tieude: str | None = None) -> dict:
+    """`nhan` trống trong H18 = lấy tên cuộc HIỆN TẠI mỗi lần hiện (CDA phiếu 23 mục 24 NÊN, CPO SOAT-C6b-2-TL – như mã tham khảo)."""
     lx = _doc_lx(hang["luotxem_json"])
-    return {"ma_lienket": hang["ma_lienket"], "nhan": hang["nhan"], "duongdan": _duongdan(hang), "moc_tin_id": hang["moc_tin_id"],
+    return {"ma_lienket": hang["ma_lienket"], "nhan": hang["nhan"] or tieude, "duongdan": _duongdan(hang), "moc_tin_id": hang["moc_tin_id"],
             "hoithoai_id": hang["hoithoai_id"], "luotxem": int(lx.get("tong") or 0), "luotxem_7ngay": _bay_ngay(lx, thumuc),
             "khach": int(lx.get("khach") or 0), "tao_luc": hang["tao_luc"], "cap_nhat_luc": hang["cap_nhat_luc"]}
 
@@ -119,15 +125,13 @@ def tao(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
         hang = _doc(cn, "hoithoai_id = ? AND thuhoi_luc IS NULL", (hoithoai_id,))
         if hang:
             cn.execute("UPDATE chiase_lienket SET moc_tin_id = ?, cap_nhat_luc = ? WHERE id = ?", (moc, luc, hang["id"]))
-            return _ra({**hang, "moc_tin_id": moc, "cap_nhat_luc": luc})
+            return _ra({**hang, "moc_tin_id": moc, "cap_nhat_luc": luc}, thumuc, _ten_cuoc(cn, hoithoai_id))
         ma = secrets.token_urlsafe(18)
         while _ma_trung(cn, ma):
             ma = secrets.token_urlsafe(18)
-        tieude = cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()[0]
-        hang = dict(zip(_COT, (maso.tao(), hoithoai_id, ma, None, (" ".join(str(tieude or "").split())[:NHAN_TOI_DA] or None), moc,
-                                None, nguoidung_id, luc, luc, None)))
+        hang = dict(zip(_COT, (maso.tao(), hoithoai_id, ma, None, None, moc, None, nguoidung_id, luc, luc, None)))   # nhan trống = theo tên cuộc
         cn.execute(f"INSERT INTO chiase_lienket ({', '.join(_COT)}) VALUES ({', '.join('?' * len(_COT))})", tuple(hang.values()))
-        return _ra(hang)
+        return _ra(hang, thumuc, _ten_cuoc(cn, hoithoai_id))
     return trochuyen._sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc)
 
 
@@ -135,12 +139,12 @@ def danh_sach(nguoidung_id: str, thumuc=None) -> list[dict]:
     """A20: link đang sống của người dùng, mới nhất trước (link của cuộc ở mục Đã xóa vẫn liệt kê – chưa thu hồi, HC-04)."""
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        ds = [dict(zip(_COT, r)) for r in cn.execute(
-            f"SELECT {', '.join(_COT)} FROM chiase_lienket WHERE nguoi_tao = ? AND thuhoi_luc IS NULL"
-            f" ORDER BY {_GIAY.format('tao_luc')} DESC, rowid DESC", (nguoidung_id,))]
+        ds = [(dict(zip(_COT, r[:-1])), r[-1]) for r in cn.execute(
+            f"SELECT {', '.join('c.' + x for x in _COT)}, h.tieude FROM chiase_lienket c LEFT JOIN hoithoai h ON h.id = c.hoithoai_id"
+            f" WHERE c.nguoi_tao = ? AND c.thuhoi_luc IS NULL ORDER BY {_GIAY.format('c.tao_luc')} DESC, c.rowid DESC", (nguoidung_id,))]
     finally:
         cn.close()
-    return [_ra(x, thumuc) for x in ds]
+    return [_ra(x, thumuc, " ".join(str(t or "").split())[:NHAN_TOI_DA] or None) for x, t in ds]
 
 
 def _sua(ma: str, nguoidung_id: str, lam, thumuc=None):
@@ -189,15 +193,14 @@ def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | Non
         if duongdan and _dia_chi_trung(cn, duongdan, hang["id"]):
             raise TrungDuongDan(CHU["trung"])
         moi = dict(hang)
-        if doi_nhan:   # trống → theo tên cuộc hiện tại
-            moi["nhan"] = nhan or (" ".join(str((cn.execute("SELECT tieude FROM hoithoai WHERE id = ?", (hang["hoithoai_id"],))
-                                                  .fetchone() or [""])[0] or "").split())[:NHAN_TOI_DA] or None)
+        if doi_nhan:   # trống → lưu TRỐNG, lúc hiện lấy tên cuộc hiện tại (CDA mục 24 NÊN)
+            moi["nhan"] = nhan
         if doi_dc:   # trống → bỏ địa chỉ, chỉ còn mã
             moi["duongdan_tuchon"] = duongdan
         moi["cap_nhat_luc"] = muigio.gio_luu()
         cn.execute("UPDATE chiase_lienket SET nhan = ?, duongdan_tuchon = ?, cap_nhat_luc = ? WHERE id = ?",
                    (moi["nhan"], moi["duongdan_tuchon"], moi["cap_nhat_luc"], hang["id"]))
-        return {"nhan": moi["nhan"], "duongdan": _duongdan(moi)}
+        return {"nhan": moi["nhan"] or _ten_cuoc(cn, hang["hoithoai_id"]), "duongdan": _duongdan(moi)}
     return _sua(ma, nguoidung_id, lam, thumuc)
 
 
@@ -314,6 +317,12 @@ def _dong(s: str) -> str:
     return "".join(ra)
 
 
+def _la_dong_ke(dong: str) -> bool:
+    """Dòng kẻ bảng (`|---|:--:|`): kiểm bằng tập ký tự – tuyến tính (CDA phiếu 23 mục 24 N-C6b-1: mẫu biểu thức cũ bậc 2)."""
+    s = dong.strip()
+    return bool(s) and "-" in s and set(s) <= set("|:- \t")
+
+
 def _o_bang(dong: str) -> list[str]:
     return [o.strip() for o in dong.strip().strip("|").split("|")]
 
@@ -337,7 +346,7 @@ def md_html(chu: str) -> str:
             ra.append("<pre><code>" + html.escape("\n".join(ma)) + "</code></pre>")
             i = j + 1
             continue
-        if d.strip().startswith("|") and i + 1 < len(dong) and re.fullmatch(r"\s*\|?[\s:|-]*-[\s:|-]*\|?\s*", dong[i + 1]):
+        if d.strip().startswith("|") and i + 1 < len(dong) and _la_dong_ke(dong[i + 1]):
             xong_doan()
             dau, than, j = _o_bang(d), [], i + 2
             while j < len(dong) and dong[j].strip().startswith("|"):

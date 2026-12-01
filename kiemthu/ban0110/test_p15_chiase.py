@@ -314,14 +314,17 @@ class KiemLuotAC6a(NenP15):   # QA LUOTA-C6A (30fafc7) KT-0110-C6A-01, -02; CPO 
         self.post(c, f"/chiase/{ma}/doi", {"nhan": "Tên riêng", "duongdan": "dia-chi-rieng"})
         d = self.post(c, f"/chiase/{ma}/doi", {"nhan": "   ", "duongdan": ""})
         self.assertEqual((d["nhan"], d["duongdan"]), ("Tên cuộc gốc", "/s/" + ma))
-        self.assertEqual(self.h18(ma, "duongdan_tuchon", "nhan"), (None, "Tên cuộc gốc"))
+        self.assertEqual(self.h18(ma, "duongdan_tuchon", "nhan"), (None, None))                    # CDA mục 24 NÊN: lưu TRỐNG, không chép tên cuộc
         self.assertEqual(self.cong().get("/s/dia-chi-rieng", headers=UA).status_code, 404)        # địa chỉ cũ trả lại
         self.assertEqual(self.post(c, f"/chiase/{ma}/doi", {})["duongdan"], "/s/" + ma)               # không gửi gì = không đổi
+        self.post(c, f"/trochuyen/{ht}/ten", {"tieude": "Tên cuộc mới"})                               # đổi tên cuộc sau khi xóa tên link
+        self.assertEqual([x["nhan"] for x in c.get("/api/chiase").json()["ds"]], ["Tên cuộc mới"])      # → link hiện tên mới (như mã tham khảo)
+        self.assertIn("<h1>Tên cuộc mới</h1>", self.cong().get("/s/" + ma, headers=UA).text)
 
     def test_kt_c6a_02_ve_tuyen_tinh(self):   # trang công khai: 60.000 ký tự mẫu xấu < 0,5 giây (không tăng theo bình phương)
         import time as _t
-        for mau in ("_a ", "[a](", "**a ", "*a ", "![a](", "~~a ", "`a "):
-            chu = mau * (60000 // len(mau))
+        for mau in ("_a ", "[a](", "**a ", "*a ", "![a](", "~~a ", "`a ", "|a\n" + "-" * 60000 + "x", "|a\n" + "|-" * 30000 + "x"):
+            chu = mau * (60000 // len(mau)) if len(mau) < 10 else mau   # 02 mẫu cuối: dòng kẻ bảng dài (CDA mục 24 N-C6b-1)
             bd = _t.perf_counter()
             chiase.md_html(chu)
             self.assertLess(_t.perf_counter() - bd, 0.5, mau)
