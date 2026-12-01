@@ -340,7 +340,9 @@ class KiemPD115(NenLuu):
         loidan.don_tam_luot(self.dl)
         self.assertEqual(kynang.luu_de_xuat_trochuyen(ma1, self.ng, self.dl), {"qua_han": True})
         self.assertEqual(kynang.luu_de_xuat_trochuyen(ma2, self.ng, self.dl), {"khong_co": True})   # đã lưu → 404
-        self.assertEqual(kynang.luu_de_xuat_trochuyen(ma1[:-1] + "Z", self.ng, self.dl), {"khong_co": True})
+        sai = ma1[:-1] + ("Y" if ma1.endswith("Z") else "Z")   # ULID: ký tự cuối ngẫu nhiên (có "Z") – 1/32 lượt mã "sai" trùng mã thật (đủ bộ 01/12 17:55)
+        self.assertNotEqual(sai, ma1)
+        self.assertEqual(kynang.luu_de_xuat_trochuyen(sai, self.ng, self.dl), {"khong_co": True})
         src = open(kynang.__file__, encoding="utf-8").read()
         than = src[src.index("def _dx_da_het"):src.index("def _doc_dx_cuoc")]
         self.assertNotIn("'%\"ma_dx\": \"' + ma_dx", than)
