@@ -215,7 +215,7 @@ const DO_M16 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
   const ch = document.getElementById('tc-chan'), rc = ch && ch.offsetParent ? ch.getBoundingClientRect() : null;   // KT-C5B2-01: hàng chân luôn trong màn (đo sau khi đã cuộn 04 lần)
   const td = document.querySelector('.tab-duoi'), tdt = td && td.offsetParent ? td.getBoundingClientRect().top : innerHeight;
   return {buoc, troi, lech: Math.abs(cuon().scrollTop - y1), nut: c.querySelectorAll('button[data-ht-them]').length,
-    cuon_ngang: tr.scrollWidth > innerWidth + 1, chan: rc ? {tren: Math.round(rc.top), duoi: Math.round(rc.bottom), tab: Math.round(tdt)} : null}; })()`;
+    cuon_ngang: tr.scrollWidth > innerWidth + 1, chan: rc ? {tren: Math.round(rc['top']), duoi: Math.round(rc.bottom), tab: Math.round(tdt)} : null}; })()`;
 // M17 (PD48): 01 cuộc 300 tin (m17-ht) – mở cuộc (30 tin cuối), cuộn lên đầu vùng tin → tự tải 30 tin cũ; tin đang đứng đầu giữ vị trí
 const DO_M17 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
   await moHt('m17-ht'); await ngu(800);
