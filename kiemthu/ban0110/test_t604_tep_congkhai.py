@@ -151,8 +151,21 @@ class KiemT605(NenT604):
         with self.assertRaises(trochuyen.LoiDuyet) as e:
             trochuyen.tep_ai(t3, 0, self.ng, self.dl)
         self.assertEqual(e.exception.ma, "da_don")
-        with self.assertRaises(trochuyen.LoiDuyet):                                               # HC-13 chưa chốt: chủ cuộc (A36) không đọc bản link
+        t = trochuyen.tep_ai(t1, 0, self.ng, self.dl)                                            # QĐ740 (HC-13): chủ cuộc đọc bản giữ cùng link
+        self.assertEqual(Path(t["duong"]).read_bytes(), HTML)
+        self.assertEqual(c.get(f"/api/trochuyen/tin/{t1}/tep/0").content, HTML)                   # A36
+        self.assertEqual(c.get(f"/api/trochuyen/tin/{t1}/xem/0").content, HTML)                   # A37
+        with self.assertRaises(trochuyen.LoiDuyet) as e:                                          # tin của link không có bản giữ (tệp 2 chưa chép) → vẫn đã dọn
+            trochuyen.tep_ai(t1, 5, self.ng, self.dl)
+        con = lambda: [x["con"] for x in next(t for t in trochuyen.xem(ht, self.ng, self.dl)["tinnhan"] if t["id"] == t1)["tep"]]
+        self.assertEqual(con(), [True, True])                                                     # thẻ tệp phần mềm: còn (bản giữ cùng link)
+        self.post(c, f"/chiase/{ma}/thuhoi")                                                      # link thu hồi → thư mục mất → đã dọn
+        self.assertEqual(con(), [False, False])
+        with self.assertRaises(trochuyen.LoiDuyet) as e:
             trochuyen.tep_ai(t1, 0, self.ng, self.dl)
+        self.assertEqual(e.exception.ma, "da_don")
+        r = c.get(f"/api/trochuyen/tin/{t1}/tep/0")
+        self.assertEqual((r.status_code, r.json()["detail"]["ma"]), (404, "da_don"))
 
     def test_t605_doi_moc_thu_hoi_xoa(self):
         c, ht, ma, t1, d1 = self.lam_link()

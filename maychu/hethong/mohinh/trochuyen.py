@@ -812,7 +812,7 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
             for r in reversed(ds[:gioihan]):
                 t = dict(zip(("id", "vai", "noidung", "nhatky_ai_id", "luc", "trangthai"), r[:6]), phu=_doc_phu(r[6]))
                 if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
-                    t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc)
+                    t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0])
                 tin.append(t)
             ket = [p for p in (_doc_phu(r[0]) for r in cn.execute(   # tin kết quả Lưu / Từ chối của CẢ cuộc (không chỉ trang này)
                 "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
@@ -1016,9 +1016,9 @@ def _tep_da_cho(luot_goc: str, thumuc=None) -> list[dict] | None:
     return ra or None
 
 
-def _tep_tin_ai(phu, tep_json: str, thumuc=None) -> list[dict]:
-    """Tệp của tin AI cho giao diện: {ten (tên hiện = phần cuối), co, con (còn trên đĩa – R10), xem (A37 nhận – QĐ710),
-    qua_lon (> 5 MB – R12)}. Không trả đường dẫn, băm."""
+def _tep_tin_ai(phu, tep_json: str, thumuc=None, tin_id: str | None = None) -> list[dict]:
+    """Tệp của tin AI cho giao diện: {ten (tên hiện = phần cuối), co, con (còn trên đĩa – R10; QĐ740: hoặc còn bản giữ cùng link
+    đang sống), xem (A37 nhận – QĐ710), qua_lon (> 5 MB – R12)}. Không trả đường dẫn, băm."""
     try:
         ds = json.loads(tep_json)
     except ValueError:
@@ -1028,11 +1028,11 @@ def _tep_tin_ai(phu, tep_json: str, thumuc=None) -> list[dict]:
     except ValueError:
         goc = None
     ra = []
-    for t in ds if isinstance(ds, list) else []:
+    for i, t in enumerate(ds if isinstance(ds, list) else []):
         if not isinstance(t, dict):
             continue
         p = _tep_trong(goc, t.get("ten")) if goc is not None and goc.is_dir() else None
-        con = bool(p and p.is_file())
+        con = bool(p and p.is_file()) or bool(tin_id and _ban_giu_link(tin_id, i, thumuc))   # QĐ740: A36 / A37 đọc được bản link
         ten = re.split(r"[\\/]", str(t.get("ten") or ""))[-1]
         co = t.get("co") or 0
         ra.append({"ten": ten, "co": co, "con": con, "xem": Path(ten).suffix.lower() in DUOI_XEM,
@@ -1297,8 +1297,36 @@ def tep_ai(tin_id: str, so, nguoidung_id: str, thumuc=None, xem: bool = False) -
     """PD83 (A36), PD84 (A37): tệp số `so` trong `tep_json` của 01 tin AI (không nhận đường dẫn từ trình duyệt). T5 chỉ chủ
     cuộc; T6 `resolve` lại mỗi lần (C4); T7 tệp / thư mục lượt đã dọn → 404 `da_don`. `xem`: chỉ `.html`, `.htm`, `.svg`
     (khác → 404), > 5 MB → 413. Trả {duong, ten, co, hoithoai_id, loai ('trang' | 'anh' | None)}. Chủ cuộc KHÔNG đọc bản giữ
-    cùng link (T6-05) – HC-13 chờ anh."""
-    return _tep_tin(tin_id, so, thumuc, xem, nguoidung_id=nguoidung_id)
+    cùng link: QĐ740 (anh "Chọn B" HC-13) – thư mục lượt đã dọn → đọc bản `chiase_tep/<id link>/` của link ĐANG SỐNG của cuộc."""
+    try:
+        return _tep_tin(tin_id, so, thumuc, xem, nguoidung_id=nguoidung_id)
+    except LoiDuyet as e:
+        if e.ma != "da_don":
+            raise
+        ban = _ban_giu_link(tin_id, so, thumuc)
+        if ban is None:
+            raise
+        return _tep_tin(tin_id, so, thumuc, xem, nguoidung_id=nguoidung_id, ban_giu=ban)
+
+
+def _ban_giu_link(tin_id: str, so, thumuc=None) -> Path | None:
+    """QĐ740: bản `<mã tin>_<số>` trong thư mục của 01 link ĐANG SỐNG (thuhoi_luc trống) của cuộc chứa tin; không có → None."""
+    from maychu.hethong.mohinh import chiase
+    try:
+        so = int(so)
+    except (TypeError, ValueError):
+        return None
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        ds = [x[0] for x in cn.execute("SELECT c.id FROM chiase_lienket c JOIN tinnhan t ON t.hoithoai_id = c.hoithoai_id"
+                                       " WHERE t.id = ? AND c.thuhoi_luc IS NULL", (tin_id,))]
+    finally:
+        cn.close()
+    for i in ds:
+        p = chiase.thumuc_tep(i, thumuc) / f"{tin_id}_{so}"
+        if p.is_file() and not p.is_symlink():
+            return p
+    return None
 
 
 def tep_tin(tin_id: str, so, thumuc=None, xem: bool = False, ban_giu: Path | None = None) -> dict:
