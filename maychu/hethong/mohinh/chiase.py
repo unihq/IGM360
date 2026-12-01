@@ -591,6 +591,14 @@ def xoa_tep_link(id_link: str, thumuc=None, nem: bool = False) -> None:
         shutil.rmtree(d, ignore_errors=not nem)
 
 
+def _link_song(id_link: str, thumuc=None) -> bool:
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        return cn.execute("SELECT 1 FROM chiase_lienket WHERE id = ? AND thuhoi_luc IS NULL", (id_link,)).fetchone() is not None
+    finally:
+        cn.close()
+
+
 def dong_bo_tep(thumuc=None) -> dict:
     """Vòng mỗi giờ (TRƯỚC `don_tam_luot`): chép bù cho mọi link đang sống; xóa thư mục của link đã thu hồi / không còn dòng."""
     cn = ketnoi.mo("Bot", thumuc)
@@ -607,8 +615,8 @@ def dong_bo_tep(thumuc=None) -> dict:
             logging.getLogger(__name__).warning("chép bù tệp link chia sẻ lỗi", exc_info=True)
     goc = (thumuc or ketnoi.thumuc_dulieu()) / THU_MUC_TEP
     for d in (goc.iterdir() if goc.is_dir() else []):
-        if d.is_dir() and not d.is_symlink() and d.name not in song:
-            shutil.rmtree(d, ignore_errors=True)
+        if d.is_dir() and not d.is_symlink() and d.name not in song and not _link_song(d.name, thumuc):
+            shutil.rmtree(d, ignore_errors=True)   # CDA N-T605-1: đọc lại dòng H18 ngay trước khi xóa (link tạo giữa chừng vòng)
             kq["xoa"] += 1
     return kq
 

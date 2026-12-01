@@ -189,6 +189,24 @@ class KiemT605(NenT604):
         lich = (GOC / "maychu" / "hethong" / "giamsat" / "lich.py").read_text(encoding="utf-8")
         self.assertLess(lich.index("chiase.dong_bo_tep"), lich.index("loidan.don_tam_luot"))     # chép bù TRƯỚC khi dọn 03 ngày
 
+    def test_n_t605_1_link_moi_giua_chung(self):   # CDA phiếu 23 mục 33: A19 tạo link + thư mục SAU khi vòng giờ đã đọc danh sách
+        c, ht, ma, t1, d1 = self.lam_link()
+        moi = {}
+        goc = chiase.chep_tep
+
+        def chep_va_chen(ma_lk, thumuc=None):
+            if not moi:   # như 01 lượt A19 khác commit + chép xong giữa chừng vòng giờ
+                ht2 = self.cuoc("Mới giữa chừng")
+                self.tin(ht2, "Hỏi")
+                moi["ma"] = chiase.tao(ht2, self.ng, self.dl)["ma_lienket"]
+                moi["thu"] = chiase.thumuc_tep(self.id_link(moi["ma"]), self.dl)
+                moi["thu"].mkdir(parents=True)
+                (moi["thu"] / "x_0").write_bytes(b"x")
+            return goc(ma_lk, thumuc)
+        with mock.patch.object(chiase, "chep_tep", side_effect=chep_va_chen):
+            chiase.dong_bo_tep(self.dl)
+        self.assertTrue((moi["thu"] / "x_0").is_file())                                           # thư mục link mới còn nguyên
+
     def test_t605_khong_chep_ngoai_thu_muc(self):
         c, ht = self.khach(), self.cuoc("Lạ")
         self.tin(ht, "Hỏi")
