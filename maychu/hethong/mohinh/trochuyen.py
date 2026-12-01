@@ -1483,6 +1483,31 @@ def doi_trangthai(hoithoai_id: str, nguoidung_id: str, viec: str, thumuc=None) -
     return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc, cho_daxoa=viec == "khoi_phuc")
 
 
+class DangChayXoa(Exception):
+    """T5-07: cuộc đang có lượt AI chạy → không xóa vĩnh viễn (409)."""
+
+
+def xoa_vinh_vien(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
+    """QĐ727 T5-07 "Xóa vĩnh viễn" cuộc ở mục Đã xóa (CDA phiếu 23 mục 25; CPO QD727-PT-TL – A08 thêm việc, KHÔNG thêm vào VIEC_TT).
+    Bước 1 – khóa trong `BEGIN IMMEDIATE` (`_sua_cuoc`, kiểm chủ): không ở 'daxoa' → LookupError (404); có lượt AI đang chạy →
+    DangChayXoa (409); đạt thì đặt `xoa_luc` = mốc 0 → "Lấy lại" bị khóa ngay (quá 30 ngày → 410) và nếu bước 2 lỗi thì vòng dọn
+    mỗi giờ `don_cuoc_da_xoa` làm nốt (không cần cột "đang xóa"). Bước 2 – `xoa_han` Y NGUYÊN (ngoài Bot trước, Bot 06 bước)."""
+    def lam(cn, h):
+        if h["trangthai"] != "daxoa":
+            raise LookupError("khong_co")
+        if luot.dang_chay_cua(hoithoai_id):
+            raise DangChayXoa("dang_chay")
+        cn.execute("UPDATE hoithoai SET xoa_luc = ? WHERE id = ?", (muigio.tu_so_giay(0), hoithoai_id))
+        return True
+    _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc, cho_daxoa=True)
+    try:
+        xoa_han(hoithoai_id, thumuc)
+    except Exception:   # noqa: BLE001 – đã khóa (mốc 0): vòng dọn mỗi giờ xóa nốt
+        logging.getLogger(__name__).warning("xóa vĩnh viễn cuộc %s: bước xóa hẳn lỗi – vòng dọn sẽ làm nốt", hoithoai_id, exc_info=True)
+        return {"xoa_vinh_vien": True, "cho_don": True}
+    return {"xoa_vinh_vien": True}
+
+
 def danh_dau_doc(hoithoai_id: str, nguoidung_id: str, doc: bool, thumuc=None) -> dict:
     """A34: đã đọc → `doc_luc` = bây giờ; chưa đọc → xóa `doc_luc`. Không đổi `trangthai`."""
     def lam(cn, _h):

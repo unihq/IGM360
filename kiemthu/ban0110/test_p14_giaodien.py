@@ -8,6 +8,7 @@ Chạy khối `// <P14>` của app.js bằng node với DOM / máy chủ / Inter
   để tin đang xem đứng yên (lệch 0); `con_cu` false → không gọi nữa; đổi cuộc giữa chừng → bỏ kết quả.
 """
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -447,3 +448,36 @@ class KiemLuotAC5b(unittest.TestCase):   # QA LUOTA-C5B (ee4ab60) KT-0110-C5B-01
         may = (Path(__file__).resolve().parents[1] / "giaodien" / "maythu_ci.py").read_text(encoding="utf-8")
         self.assertIn('("M16", {"BAI": "M16", "KHO": "1440,1024,390"})', may)                       # M16 đo cả 390 (528 cuộc)
         self.assertIn("hàng chân Lưu trữ / Đã xóa ngoài màn", may)
+
+
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemT507Gd(unittest.TestCase):   # QĐ727 T5-07 giao diện – chữ / bản vẽ TẠM CDO T507-CHU-TL (Danhsach mục 1k T507-1…6, 74.Banve_Luutru_Daxoa/2.Anh_T507)
+    T507 = {"T507-1": "Xóa vĩnh viễn", "T507-2": "Xóa vĩnh viễn?",
+            "T507-3": "\\\"{tên}\\\" bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",
+            "T507-5": "Đã xóa vĩnh viễn hội thoại."}
+
+    def test_t507_menu_va_khoi_chi_doc(self):
+        kq = chay_506("""
+          CHU_TC['4b'] = ["Đã lưu trữ", "Đã xóa", "30 ngày"]; P14.xem = 'daxoa';
+          const ten = p14Muc({id: 'a'}).map(m => m ? m[2] : '|'), h = p14HtmlMenu({id: 'a'});
+          const bay = Date.parse('2026-12-01T10:00:00+07:00'), k = p14HtmlKhoaXoa({id: 'b', xoa_luc: '2026-11-29T10:00:00+07:00'}, bay);
+          console.log(JSON.stringify({ten, h, k}));""")
+        self.assertEqual(kq["ten"], ["Lấy lại", "|", "Xóa vĩnh viễn"])
+        self.assertIn('class="tha-muc ht-xoa" role="menuitem" tabindex="-1" data-p14="xoaVinhVien"', kq["h"])   # chữ + icon --canh như "Xóa"
+        self.assertLess(kq["k"].index('data-p14="xoaVinhVien"'), kq["k"].index('data-p14="layLai"'))        # nút phụ TRƯỚC "Lấy lại"
+        self.assertIn('class="btn btn-phu p14-xvv"', kq["k"])
+
+    def test_t507_chu_va_hop(self):
+        js, html = doc("app.js"), doc("index.html")
+        p14 = khoi_p14(js)
+        for k, v in self.T507.items():
+            self.assertIn(v, p14, k)                                                                 # T507-3 có \" trong chuỗi JS
+            self.assertIn("TAM " + k, p14, k)
+        self.assertIn("function p14HopXvv(", p14)
+        self.assertIn("{viec: 'xoa_vinh_vien'}", p14)
+        self.assertNotIn("confirm(", re.sub(r"(?m)(^|\s)//.*$", "", p14))   # bỏ chú thích "0 confirm()" có sẵn (p14HopXoa) – chỉ bắt lời gọi thật
+        self.assertIn('CHU_XVV_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi xóa vĩnh viễn."   # TAM T507-6',
+                      (Path(__file__).resolve().parents[2] / "maychu" / "web" / "api.py").read_text(encoding="utf-8"))
+        self.assertIn(".p14-xvv{color:var(--canh);border-color:var(--canh)}", html)
+        self.assertIn(".mb .tc-daxoa>span{flex:1 0 calc(100% - 26px)}", html)                                       # 390: 02 nút chia đôi hàng, cao 44
+        self.assertIn(".mb .tc-daxoa .btn{height:44px;flex:1 1 0}", html)

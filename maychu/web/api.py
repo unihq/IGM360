@@ -1021,8 +1021,19 @@ def ten_trochuyen(ma: str, body: TenCuoc, p: dict = Depends(can_dang_nhap)):
 
 @router.post("/trochuyen/{ma}/trangthai")
 def trangthai_trochuyen(ma: str, body: ViecCuoc, p: dict = Depends(can_dang_nhap)):
-    """A08: {trangthai, luutru_luc | xoa_luc} · 400 · 404 · 410."""
+    """A08: {trangthai, luutru_luc | xoa_luc} · 400 · 404 · 410. QĐ727 T5-07: việc `xoa_vinh_vien` (cuộc ở mục Đã xóa) →
+    {xoa_vinh_vien: true[, cho_don]} · 404 · 409 (lượt AI đang chạy) – rẽ nhánh TRƯỚC doi_trangthai (CDA phiếu 23 mục 25)."""
+    if body.viec == "xoa_vinh_vien":
+        try:
+            kq = _menu(lambda: trochuyen.xoa_vinh_vien(ma, p["nguoidung_id"]))
+        except trochuyen.DangChayXoa:
+            raise HTTPException(409, CHU_XVV_DANG_CHAY) from None
+        ghi_f04("trochuyen", "xoa_vinh_vien", f"cuộc {ma}", nguoi_id=p["nguoidung_id"])   # không tên, không nội dung
+        return kq
     return _menu(lambda: trochuyen.doi_trangthai(ma, p["nguoidung_id"], body.viec))
+
+
+CHU_XVV_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi xóa vĩnh viễn."   # TAM T507-6 – chờ anh chốt (QĐ648)
 
 
 @router.post("/trochuyen/{ma}/doc")

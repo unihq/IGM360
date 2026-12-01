@@ -351,7 +351,7 @@ class KiemT504(NenP14):
         self.assertEqual(trochuyen._ten_tu_dat("a" * 60), "a" * 48)                                # 01 từ dài: cắt cứng
 
 
-class KiemXoaHan(NenP14):
+class _NenXoaHan(NenP14):   # khung dùng chung: dữ liệu đủ 12 bảng + tệp phiên / đề xuất của 01 cuộc, đếm bảng (KiemXoaHan, KiemT507)
     def du_lieu(self, ht) -> dict:
         cn = ketnoi.mo("Bot", self.dl)
         try:
@@ -395,6 +395,8 @@ class KiemXoaHan(NenP14):
             cn.close()
         return ra
 
+
+class KiemXoaHan(_NenXoaHan):
     def test_pd50_xoa_han_30(self):
         ht = self.cuoc("Sẽ xóa hẳn")
         dl = self.du_lieu(ht)
@@ -446,3 +448,49 @@ class KiemXoaHan(NenP14):
         i = ma.index("trochuyen.don_cuoc_da_xoa")
         self.assertIn("try:", ma[i - 300:i])
         self.assertIn("except Exception", ma[i:i + 300])
+
+
+class KiemT507(_NenXoaHan):   # QĐ727 T5-07 "Xóa vĩnh viễn" cuộc ở mục Đã xóa; CDA phiếu 23 mục 25; CPO QD727-PT-TL (A08 thêm việc, 0 API mới)
+    def post(self, c, ht, ma=200):
+        r = c.post(f"/api/trochuyen/{ht}/trangthai", json={"viec": "xoa_vinh_vien"}, headers=H)
+        self.assertEqual(r.status_code, ma, r.text)
+        return r.json()
+
+    def test_t507_xoa_vinh_vien(self):
+        c, ht = self.khach(), self.cuoc("Xóa vĩnh viễn")
+        self.du_lieu(ht)
+        self.post(c, ht, 404)                                                                       # đang 'dung' → 404
+        trochuyen.doi_trangthai(ht, self.ng, "luutru", self.dl)
+        self.post(c, ht, 404)                                                                       # 'luutru' → 404
+        trochuyen.doi_trangthai(ht, self.ng, "dua_lai", self.dl)
+        trochuyen.doi_trangthai(ht, self.ng, "xoa", self.dl)
+        truoc = self.dem()
+        with mock.patch.object(trochuyen.luot, "dang_chay_cua", return_value="l1"):
+            self.post(c, ht, 409)                                                                   # lượt AI đang chạy → 409, không xóa gì
+        self.assertEqual(self.dem(), truoc)
+        self.assertEqual(self.post(c, ht), {"xoa_vinh_vien": True})
+        d = self.dem()
+        self.assertEqual({b: d[b] for b in self.BANG}, {b: 0 for b in self.BANG})
+        self.assertEqual((d["fk"], d["phien_cli"]), ([], 0))
+        self.post(c, ht, 404)                                                                       # gọi lần 02 → 404
+        khac = self.cuoc("Lạ", ng=maso.tao(), trangthai="daxoa", xoa_luc=gio(60))
+        self.post(c, khac, 404)                                                                     # cuộc người khác → 404
+        cn = ketnoi.mo("Nhatky", self.dl)
+        try:
+            f04 = cn.execute("SELECT congcu, lenhcon, thamso_tomtat FROM nhatky_thaotac WHERE lenhcon = 'xoa_vinh_vien'").fetchall()
+        finally:
+            cn.close()
+        self.assertEqual(f04, [("trochuyen", "xoa_vinh_vien", f"cuộc {ht}")])                     # F04: không tên, không nội dung
+        self.assertNotIn("xoa_vinh_vien", trochuyen.VIEC_TT)
+
+    def test_t507_xoa_han_loi_vong_don_lam_not(self):   # bước 2 lỗi → đã khóa: Lấy lại 410; vòng dọn mỗi giờ xóa nốt
+        c, ht = self.khach(), self.cuoc("Lỗi giữa chừng")
+        self.du_lieu(ht)
+        trochuyen.doi_trangthai(ht, self.ng, "xoa", self.dl)
+        with mock.patch.object(trochuyen, "_xoa_phien_cuoc", side_effect=OSError("đĩa bận")):
+            self.assertEqual(self.post(c, ht), {"xoa_vinh_vien": True, "cho_don": True})
+        self.assertEqual(self.h07(ht, "trangthai"), "daxoa")
+        r = c.post(f"/api/trochuyen/{ht}/trangthai", json={"viec": "khoi_phuc"}, headers=H)
+        self.assertEqual(r.status_code, 410)
+        self.assertEqual(trochuyen.don_cuoc_da_xoa(self.dl), 1)
+        self.assertIsNone(self.h07(ht, "trangthai"))

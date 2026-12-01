@@ -2063,7 +2063,7 @@ const p14Dong = ma => (D.ht || []).find(x => x.id === ma) || (P14.dsXem || []).f
 function p14Muc(x) {   // [khóa, icon, chữ] theo trạng thái dòng; null = vạch ngăn
   const C = CHU_TC['3'], P = CHU_P14B;
   if (P14.xem === 'luutru') return [['duaLai', 'archive-restore', P.duaLai], null, ['xoa', 'trash-2', C[7]]];
-  if (P14.xem === 'daxoa') return [['layLai', 'archive-restore', P.layLai]];
+  if (P14.xem === 'daxoa') return [['layLai', 'archive-restore', P.layLai], null, ['xoaVinhVien', 'trash-2', CHU_P14F.xvv]];   // QĐ727 T5-07
   return [...(x.ghim_luc ? [['boGhim', 'pin-off', P.boGhim], ['lenTren', 'arrow-up', P.lenTren], ['xuongDuoi', 'arrow-down', P.xuongDuoi]] : [['ghim', 'pin', C[0]]]),
     ['thuMuc', 'folder', C[1]], ['doiTen', 'pencil', C[2]], ['chiaSe', 'link', C[3]], ['xuat', 'file-down', C[4]],   // P15 T6-03: bỏ ẩn "Chia sẻ link"
     x.chua_doc ? ['daDoc', 'mail-open', P.daDoc] : ['chuaDoc', 'mail', C[5]], ['luuTru', 'archive', C[6]], null, ['xoa', 'trash-2', C[7]]]; }
@@ -2072,9 +2072,9 @@ const p14HtmlNen = x => { const bat = x.nen !== false;   // N07 + N08 (khuôn c�
     + icoMau(ICON['list-collapse'], 'var(--chu)', 16) + '<span class="tg-t"><span>' + esc(CHU_P13.N07) + '</span><span class="tg-p">' + esc(CHU_P13.N08[bat ? 0 : 1])
     + '</span></span><span class="gat-o"><input type="checkbox" tabindex="-1"' + (bat ? ' checked' : '') + '><span class="gat"></span></span></button>'; };
 function p14HtmlMenu(x) {
-  const muc = m => m ? '<button type="button" class="tha-muc' + (m[0] === 'xoa' ? ' ht-xoa' : '') + '" role="menuitem" tabindex="-1" data-p14="' + m[0]
+  const muc = m => m ? '<button type="button" class="tha-muc' + (m[0] === 'xoa' || m[0] === 'xoaVinhVien' ? ' ht-xoa' : '') + '" role="menuitem" tabindex="-1" data-p14="' + m[0]
       + '" data-p14-ma="' + esc(x.id) + '"' + (m[0] === 'thuMuc' ? ' aria-haspopup="menu"' : '') + '>'
-      + icoMau(ICON[m[1]], m[0] === 'xoa' ? 'var(--canh)' : 'var(--chu)', 16) + '<span>' + esc(m[2].replace(' ▸', '')) + '</span>'   // bản vẽ TC_menu: mũi tên menu con canh phải
+      + icoMau(ICON[m[1]], m[0] === 'xoa' || m[0] === 'xoaVinhVien' ? 'var(--canh)' : 'var(--chu)', 16) + '<span>' + esc(m[2].replace(' ▸', '')) + '</span>'   // bản vẽ TC_menu: mũi tên menu con canh phải
       + (m[0] === 'thuMuc' ? '<i class="ht-con">' + icoMau(ICON['chevron-right'], 'var(--phu)', 14) + '</i>' : '') + '</button>' : '<div class="ht-vach" role="separator"></div>';
   const ds = p14Muc(x).map(muc);
   if (D.nenBat && !P14.xem) ds.splice(ds.lastIndexOf('<div class="ht-vach" role="separator"></div>'), 0, p14HtmlNen(x));
@@ -2094,7 +2094,7 @@ function p14MoMenu(nut, ma, diem, ve) {   // ve: quay lại menu chính từ men
   e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v['left'] + 'px'; e.style['top'] = v['top'] + 'px';
   const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
 const p14Viec = khoa => { const m = p14Muc({}).concat([['boGhim', '', CHU_P14B.boGhim], ['daDoc', '', CHU_P14B.daDoc], ['nen', '', CHU_P13.N07],
-    ['vaoNhom', '', CHU_TC['3'][1]], ['taoNhom', '', CHU_TC['2'][2]]]).find(y => y && y[0] === khoa);
+    ['vaoNhom', '', CHU_TC['3'][1]], ['taoNhom', '', CHU_TC['2'][2]], ['xoaVinhVien', '', CHU_P14F.xvv]]).find(y => y && y[0] === khoa);
   return m ? m[2].replace(' ▸', '').toLowerCase() : khoa; };
 async function p14Lam(khoa, f) {   // lỗi → P14-03 (role=alert qua bao 'loi'); 401 → trang đăng nhập tự xử lý
   try { await f(); return true; } catch (e) { if (e.status !== 401) bao(CHU_P14B.loi.replace('{việc}', p14Viec(khoa)), 'loi'); return false; } }
@@ -2155,6 +2155,12 @@ async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
   else if (k === 'nen') { let kq; if (await p14Lam(k, async () => { kq = await api(p14Duong(ma, 'nen'), {bat: x.nen === false}); })) {
       x.nen = kq.nen !== false; if (ma === D.htId) { D.htNen = x.nen; if (D.tin) veTin(D.tin, true); } bao(CHU_P13.N09[x.nen ? 1 : 0], 'xong'); await napDsHt(); } }
   else if (k === 'xoa') p14HopXoa(x);
+  else if (k === 'xoaVinhVien') p14HopXvv(x);   // QĐ727 T5-07: hộp hỏi trước, 0 confirm()
+  else if (k === 'xoaVinhVienThat') {   // 409 đang chạy AI → câu máy chủ; lỗi khác → P14-03
+    let loi409 = null;
+    const ok = await p14Lam('xoaVinhVien', async () => { try { await api(p14Duong(ma, 'trangthai'), {viec: 'xoa_vinh_vien'}); } catch (e) { if (e.status === 409) { loi409 = e; return; } throw e; } });
+    dongHop(); if (loi409) { bao(cau(loi409.message), 'loi'); return true; }
+    if (ok) { bao(CHU_P14F.xong, 'xong'); await tai(); if (ma === D.htId) { const m = document.querySelector('[data-tc-moi]'); if (m) m.click(); } } }
   else if (k === 'veMenu') p14MoMenu(p14Nut(), ma, null, true);
   else if (k === 'vaoNhom') { if (await p14Lam(k, () => api(p14Duong(ma, 'nhom'), {nhom_id: d.p14NhomMoi || null}))) { await p14NapNhom(); await napDsHt(); } }
   else if (k === 'taoNhom') p14TaoNhom(ma);
@@ -2237,6 +2243,19 @@ const CHU_P14D = {
   rongXoa: "Chưa có hội thoại đã xóa", rongLuu: "Chưa có hội thoại lưu trữ",   // QĐ208 #28, #32
   khoaXoa: "**Cuộc trò chuyện đã xóa** · còn {nn} ngày. Lấy lại để hỏi tiếp.",   // TAM HC02-1 – chờ anh chốt (QĐ648)
 };
+const CHU_P14F = {   // QĐ727 T5-07 "Xóa vĩnh viễn" (CDO T507-CHU-TL; bản vẽ 74.Banve_Luutru_Daxoa/2.Anh_T507)
+  xvv: "Xóa vĩnh viễn",   // TAM T507-1 – chờ anh chốt (QĐ648)
+  hoiTieu: "Xóa vĩnh viễn?",   // TAM T507-2 – chờ anh chốt (QĐ648)
+  hoiCau: "\"{tên}\" bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",   // TAM T507-3 – chờ anh chốt (QĐ648)
+  xong: "Đã xóa vĩnh viễn hội thoại.",   // TAM T507-5 – chờ anh chốt (QĐ648); 02 nút hộp: Hủy · Xóa vĩnh viễn (TAM T507-4)
+};
+function p14HopXvv(x) {   // hộp hỏi kiểu TC_xoa (0 confirm()): icon trash-2 · Xóa vĩnh viễn? · câu T507-3 · Hủy · Xóa vĩnh viễn (nút chính)
+  const F = CHU_P14F, h = '<div class="hop" role="dialog" aria-modal="true" aria-labelledby="p14v-t"><div class="hop-dau">' + icoMau(ICON['trash-2'], 'var(--chu)', 18)
+    + '<b id="p14v-t">' + esc(F.hoiTieu) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_TC['20'][6]) + '">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>'
+    + '<div class="hop-than t13">' + esc(F.hoiCau.replace('{tên}', x.tieude || '')) + '</div><div class="hop-chan"><button type="button" class="btn btn-phu" data-dong>' + esc(CHU_P14B.huy) + '</button>'
+    + '<button type="button" class="btn btn-chinh" data-p14="xoaVinhVienThat" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['trash-2'], 'currentColor', 16) + esc(F.xvv) + '</button></div></div>';
+  const e = $('#h-p14xoa'); if (e) e.innerHTML = h; else { const k = $('#khung'); if (!k) return; k.insertAdjacentHTML('beforeend', '<div class="lop" id="h-p14xoa" hidden>' + h + '</div>'); }
+  mo('h-p14xoa'); const n = $('#h-p14xoa [data-p14="xoaVinhVienThat"]'); if (n) n.focus(); }
 const p14Hai = n => String(n).padStart(2, '0');
 const p14ConNgay = (iso, bay) => Math.max(0, Math.ceil((30 * 86400e3 - ((bay ?? Date.now()) - Date.parse(iso || ''))) / 86400e3));
 const p14HtmlChan = () => { const C = CHU_TC['4b'], dm = D.htDem || {luu: 0, xoa: 0};
@@ -2256,6 +2275,7 @@ function p14HtmlXem(bay) {
     + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button></div>').join('') + p14HtmlCanh(P14.conXem); }
 const p14HtmlKhoaXoa = (x, bay) => '<div class="tc-daxoa" id="tc-daxoa">' + icoMau(ICON['trash-2'], 'var(--phu)', 16) + '<span>'
   + CHU_P14D.khoaXoa.replace('{nn}', p14Hai(p14ConNgay(x.xoa_luc, bay))).split('**').map((t, i) => i % 2 ? '<b>' + esc(t) + '</b>' : esc(t)).join('') + '</span>'
+  + '<button type="button" class="btn btn-phu p14-xvv" data-p14="xoaVinhVien" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['trash-2'], 'var(--canh)', 16) + esc(CHU_P14F.xvv) + '</button>'   // QĐ727 T5-07: nút phụ đứng trước "Lấy lại"
   + '<button type="button" class="btn btn-chinh" data-p14="layLai" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['archive-restore'], 'currentColor', 16) + esc(CHU_P14B.layLai) + '</button></div>';
 async function p14NapXem() {   // K3 (CPO KT-C5B-01-TL, Bổ sung QĐ685 "mọi trang cùng cấu trúc"): `số đang hiện + 1`, thôi gọi khi trả ít hơn số xin
   if (!P14.xem) return; P14.soXem = P14.soXem || P14_TRANG; const ds = await api('/trochuyen?gioihan=' + (P14.soXem + 1) + '&trangthai=' + P14.xem);
