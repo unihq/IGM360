@@ -861,8 +861,31 @@ def _trangthai_dxk(tin: list, thumuc=None, ket_them=()) -> None:
             d = kynang.doc_dx_kynang(ma_dx, thumuc)
         except Exception:  # noqa: BLE001
             d = None
-        t["dxk"] = ({"trangthai": "cho", "het_han": d.get("het_han")} if d and not d.get("qua_han")
+        if d and not d.get("qua_han"):
+            t["dxk"] = {"trangthai": "cho", "het_han": d.get("het_han")}
+            continue
+        k = _ket_dxk_moi(ma_dx, thumuc)   # GitHub 4211e3a: luồng khác ghi bù + COMMIT + xóa tệp dấu SAU ảnh chụp tin của lượt đọc
+        t["dxk"] = ({"trangthai": "da_luu", "phienban": k.get("phienban")} if k and k.get("ket") == "luu"
+                    else {"trangthai": "tu_choi", **({"phienban": k["phienban"]} if k.get("phienban") is not None else {})} if k
                     else {"trangthai": "het_han"})
+
+
+def _ket_dxk_moi(ma_dx: str, thumuc=None) -> dict | None:
+    """Đọc MỚI từ Bot tin 'ket_dexuat_kynang' của `ma_dx` – chỉ ở nhánh sắp trả "het_han" (0 tin kết quả trong ảnh chụp, 0 tệp
+    dấu): `bu_ket_dxk` COMMIT tin trước rồi mới xóa tệp dấu, nên mất tệp dấu thì tin kết quả đã có trong Bot."""
+    try:
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            for (pj,) in cn.execute("SELECT phu_json FROM tinnhan WHERE vai = 'hethong' AND phu_json LIKE ?",
+                                    ('%"loai": "' + PHU_KET_DXK + '"%',)):
+                p = _doc_phu(pj)
+                if isinstance(p, dict) and p.get("loai") == PHU_KET_DXK and p.get("ma_dx") == ma_dx:
+                    return p
+        finally:
+            cn.close()
+    except Exception:  # noqa: BLE001 – đường đọc không hỏng vì truy vấn phụ
+        return None
+    return None
 
 
 def _nen_cuoc(cn, hoithoai_id: str) -> bool:

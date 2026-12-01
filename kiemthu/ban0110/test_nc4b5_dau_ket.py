@@ -104,6 +104,20 @@ class KiemNC4b5(NenDau):
         self.assertEqual(len(self.ket(ht)), 1)
         self.assertFalse(self.dau(ma_dx).exists())
 
+    def test_nc4b5_c2_anh_chup_truoc_khi_luong_khac_bu(self):   # GitHub 4211e3a: luồng B chụp tin TRƯỚC khi luồng A ghi bù + xóa
+        ht, ma_dx, _ = self.luu_loi()                                                # tệp dấu → B không được ra "het_han" (xác định, 0 luồng)
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            anh = [{"vai": r[0], "phu": trochuyen._doc_phu(r[1])} for r in cn.execute(
+                "SELECT vai, phu_json FROM tinnhan WHERE hoithoai_id = ? ORDER BY rowid", (ht,))]
+        finally:
+            cn.close()
+        self.assertTrue(trochuyen.bu_ket_dxk(ma_dx, self.dl))                        # luồng A: ghi bù, COMMIT, xóa tệp dấu
+        self.assertFalse(self.dau(ma_dx).exists())
+        trochuyen._trangthai_dxk(anh, self.dl)                                        # luồng B: ảnh chụp cũ (0 tin kết quả)
+        the = next(t for t in anh if (t.get("phu") or {}).get("loai") == trochuyen.PHU_DXK)
+        self.assertEqual(the["dxk"], {"trangthai": "da_luu", "phienban": 1})
+
     def test_nc4b5_d_a40_a41_a42_co_dau_404(self):
         for ham in (kynang.xem_de_xuat_trochuyen, kynang.luu_de_xuat_trochuyen, kynang.tuchoi_de_xuat_trochuyen):
             with self.subTest(ham=ham.__name__):
