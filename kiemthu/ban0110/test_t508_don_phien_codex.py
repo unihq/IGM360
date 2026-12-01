@@ -1,5 +1,5 @@
 """Bài kiểm 0.11.0 P14 T5-08 [DL] (QĐ728 – anh "Chọn C" 01/12/2026 08:08; CPO QD728, T508-HOI-TL): vòng dọn mỗi giờ (cùng nhịp
-`don_tam_luot`) xóa tệp phiên Codex (`$CODEX_HOME/sessions/**/rollout-*.jsonl`) quá 30 ngày, GIỮ 01 tệp mới nhất (đọc hạn mức –
+`don_tam_luot`) xóa tệp phiên Codex (tệp `rollout-*.jsonl` trong thư mục `sessions` của `$CODEX_HOME`) quá 30 ngày, GIỮ 01 tệp mới nhất (đọc hạn mức –
 `congai._doc_han_muc_codex`); tệp phiên Claude để CLI tự xóa; 0 đổi lệnh gọi AI; mặc định TẮT trên máy chủ tới lượt B.
 Thư mục giả, 0 CLI thật, 0 mạng.
 """
