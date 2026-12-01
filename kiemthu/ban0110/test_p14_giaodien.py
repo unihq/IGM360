@@ -517,3 +517,14 @@ class KiemT507Sua(unittest.TestCase):
         i = self.p14.index("const h = $('#h-p14xoa'); if (ev.key !== 'Escape' || !h || h.hidden) return;")
         self.assertIn("p14VeNutHop()", self.p14[i:i + 300])
         self.assertLess(self.js.index("const h = $('#h-p14xoa'); if (ev.key !== 'Escape'"), self.js.index("if (ev.key === 'Escape') { dongHop(); dongTha(); ve(); }"))   # chạy trước bộ Esc chung
+
+
+class KiemEscXem(unittest.TestCase):
+    def test_cdo_40a70ef_5_esc_muc_da_xoa(self):   # ⋯ ở mục Đã xóa ẩn tới khi dòng :focus-within → tiêu điểm nút dòng trước rồi ⋯
+        p14 = khoi_p14((Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8"))
+        i = p14.index("function p14VeNutHop()")
+        than = p14[i:p14.index("document.addEventListener('keydown'", i)]
+        self.assertIn("if (n.offsetParent === null) { const d = n.closest('[data-ht-hang]'), b = d && d.querySelector('.ht'); if (b) b.focus(); }", than)
+        self.assertLess(than.index("b.focus()"), than.rindex("n.focus()"))
+        css = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
+        self.assertIn(".ht-hang.xem:focus-within .ht-ba{display:flex}", css)

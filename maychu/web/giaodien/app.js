@@ -2135,7 +2135,9 @@ function p14HopXoa(x) {   // TC_xoa: Hủy · Lưu trữ · Xóa (hộp trong tr
   mo('h-p14xoa'); const n = $('#h-p14xoa .hop-chan [data-dong]'); if (n) n.focus(); }   // CDO T507-SOAT (4): tiêu điểm vào "Hủy" (WCAG 2.4.3)
 function p14VeNutHop() {   // CDO T507-SOAT (5): Esc đóng hộp xóa → tiêu điểm về nút đã mở hộp (mục menu đã đóng → nút ⋯ của dòng)
   const n = (P14.veNut && P14.veNut.isConnected && P14.veNut.offsetParent !== null) ? P14.veNut   // mục menu ⋯ đã đóng (ẩn) → nút ⋯ của dòng
-    : document.querySelector('#ds-ht [data-ht-ba="' + CSS.escape(P14.veMa || '') + '"]'); if (n) n.focus(); }
+    : document.querySelector('#ds-ht [data-ht-ba="' + CSS.escape(P14.veMa || '') + '"]'); if (!n) return;
+  if (n.offsetParent === null) { const d = n.closest('[data-ht-hang]'), b = d && d.querySelector('.ht'); if (b) b.focus(); }   // CDO 40a70ef (5): ⋯ mục Đã xóa ẩn tới khi dòng :focus-within (QĐ726)
+  n.focus(); }
 document.addEventListener('keydown', ev => {   // đăng ký TRƯỚC bộ Esc chung (cuối tệp) – như P15 (CDO T603 (5))
   const h = $('#h-p14xoa'); if (ev.key !== 'Escape' || !h || h.hidden) return; ev.preventDefault(); dongHop(); p14VeNutHop(); });
 async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
