@@ -1572,6 +1572,8 @@ def xoa_vinh_vien(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
     def lam(cn, h):
         if h["trangthai"] != "daxoa":
             raise LookupError("khong_co")
+        if cn.execute("SELECT CAST(strftime('%s', xoa_luc) AS INTEGER) FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()[0] == 0:
+            raise LookupError("khong_co")   # QA KT-0110-C56 (CDA SUA-C56-GOIY): mốc 0 = lượt khác đã nhận xóa → 404, 0 F04, 0 xoa_han
         if luot.dang_chay_cua(hoithoai_id):
             raise DangChayXoa("dang_chay")
         cn.execute("UPDATE hoithoai SET xoa_luc = ? WHERE id = ?", (muigio.tu_so_giay(0), hoithoai_id))

@@ -66,7 +66,7 @@ class KiemT604(NenT604):
                          ("application/octet-stream", "attachment; filename*=UTF-8''bao_cao.html", "sandbox", "no-store", "nosniff",
                           chiase.ROBOTS))
         self.assertEqual(k.get(f"/s/{ma}/tep/2", headers=UA).content, XLSX)
-        for sai in ("3", "0", "-1", "abc", "1.0", "01x"):
+        for sai in ("3", "0", "-1", "abc", "1.0", "01x", "²", "٢", "01", "1" * 20, "１"):   # QA KT-0110-C56-01: chỉ chữ số ASCII
             self.assertEqual(k.get(f"/s/{ma}/tep/{sai}", headers=UA).status_code, 404, sai)
         r = k.get(f"/s/{ma}/xem/1", headers=UA)
         self.assertEqual((r.status_code, r.content, r.headers["content-type"]), (200, HTML, "text/html; charset=utf-8"))
@@ -74,6 +74,8 @@ class KiemT604(NenT604):
         self.assertEqual((r.headers["content-security-policy"], r.headers["referrer-policy"], r.headers["x-robots-tag"],
                           r.headers["cache-control"]), (api.CSP_XEM_TRANG, "no-referrer", chiase.ROBOTS, "no-store"))
         self.assertEqual(k.get(f"/s/{ma}/xem/2", headers=UA).status_code, 404)                 # .xlsx chỉ tải
+        for sai in ("²", "٢", "0", "01"):                                                        # QA KT-0110-C56-01: /xem cũng 404, không 500
+            self.assertEqual(k.get(f"/s/{ma}/xem/{sai}", headers=UA).status_code, 404, sai)
         self.post(c, f"/chiase/{ma}/doi", {"duongdan": "doi-soat-48"})                          # địa chỉ tự đặt cũng mở được
         self.assertEqual(k.get("/s/doi-soat-48/tep/1", headers=UA).content, HTML)
 

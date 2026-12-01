@@ -528,3 +528,10 @@ class KiemEscXem(unittest.TestCase):
         self.assertLess(than.index("b.focus()"), than.rindex("n.focus()"))
         css = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
         self.assertIn(".ht-hang.xem:focus-within .ht-ba{display:flex}", css)
+
+
+class KiemC56Huy(unittest.TestCase):
+    def test_kt_c56_huy_tra_tieu_diem(self):   # CPO SUA-C56 (3): bấm "Hủy" / ✕ hộp xóa → tiêu điểm về nút đã mở hộp như Esc
+        p14 = khoi_p14((Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8"))
+        i = p14.index("ev.target.closest('#h-p14xoa [data-dong]')")
+        self.assertIn("p14VeNutHop", p14[i:i + 200])

@@ -2140,6 +2140,8 @@ function p14VeNutHop() {   // CDO T507-SOAT (5): Esc đóng hộp xóa → tiêu
   n.focus(); }
 document.addEventListener('keydown', ev => {   // đăng ký TRƯỚC bộ Esc chung (cuối tệp) – như P15 (CDO T603 (5))
   const h = $('#h-p14xoa'); if (ev.key !== 'Escape' || !h || h.hidden) return; ev.preventDefault(); dongHop(); p14VeNutHop(); });
+document.addEventListener('click', ev => {   // CPO SUA-C56 (3): "Hủy" / ✕ hộp xóa → tiêu điểm về nút đã mở hộp như Esc (WCAG 2.4.3)
+  if (ev.target.closest && ev.target.closest('#h-p14xoa [data-dong]')) setTimeout(p14VeNutHop, 0); });
 async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
   if ('htBa' in d) { p14MoMenu(t, d.htBa); return true; }
   if ('p14Vds' in d) { p14MbDs(true); veDsHt(); return true; }   // điện thoại: về màn danh sách

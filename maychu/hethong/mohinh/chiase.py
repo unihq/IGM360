@@ -542,7 +542,7 @@ def tep_cong_khai(khoa: str, k: str, xem: bool = False, thumuc=None) -> dict:
     không có → `trochuyen.LoiDuyet(404)`. Đọc bản giữ cùng link trước, rồi thư mục lượt (T6-05)."""
     hang = tim_cong_khai(khoa, thumuc)
     ds = _ds_tep(_tin_toi_moc(hang, thumuc)[0]) if hang else []
-    if not ds or not k.isdigit() or k != str(int(k)) or not 1 <= int(k) <= len(ds):
+    if not ds or not re.fullmatch(r"[1-9][0-9]{0,8}", k) or int(k) > len(ds):   # QA KT-0110-C56-01: chỉ chữ số ASCII ("²" → 404, không 500)
         raise trochuyen.LoiDuyet(404, "khong_co")
     tin, so, _ = ds[int(k) - 1]
     return trochuyen.tep_tin(tin, so, thumuc, xem, ban_giu=thumuc_tep(hang["id"], thumuc) / f"{tin}_{so}")

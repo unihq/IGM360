@@ -483,6 +483,38 @@ class KiemT507(_NenXoaHan):   # QĐ727 T5-07 "Xóa vĩnh viễn" cuộc ở mụ
         self.assertEqual(f04, [("trochuyen", "xoa_vinh_vien", f"cuộc {ht}")])                     # F04: không tên, không nội dung
         self.assertNotIn("xoa_vinh_vien", trochuyen.VIEC_TT)
 
+    def test_kt_c56_xoa_vinh_vien_dong_thoi(self):   # QA KT-0110-C56 (CPO SUA-C56 (2), CDA SUA-C56-GOIY): 03 lượt cùng lúc → 01 lần 200
+        import threading
+        c, ht = self.khach(), self.cuoc("Ba lượt cùng lúc")
+        self.du_lieu(ht)
+        trochuyen.doi_trangthai(ht, self.ng, "xoa", self.dl)
+        rao, kq = threading.Barrier(3), []
+        def goi():
+            rao.wait()
+            kq.append(c.post(f"/api/trochuyen/{ht}/trangthai", json={"viec": "xoa_vinh_vien"}, headers=H).status_code)
+        ds = [threading.Thread(target=goi) for _ in range(3)]
+        for t in ds:
+            t.start()
+        for t in ds:
+            t.join(60)
+        self.assertEqual(sorted(kq), [200, 404, 404])
+        cn = ketnoi.mo("Nhatky", self.dl)
+        try:
+            n = cn.execute("SELECT count(*) FROM nhatky_thaotac WHERE lenhcon = 'xoa_vinh_vien'").fetchone()[0]
+        finally:
+            cn.close()
+        self.assertEqual(n, 1)                                                                     # F04 01 dòng
+
+    def test_kt_c56_da_nhan_xoa_thi_404(self):   # xác định (0 luồng): lượt 01 đã đặt mốc 0 → lượt sau 404, không gọi xoa_han lần nữa
+        c, ht = self.khach(), self.cuoc("Đã nhận xóa")
+        self.du_lieu(ht)
+        trochuyen.doi_trangthai(ht, self.ng, "xoa", self.dl)
+        with mock.patch.object(trochuyen, "_xoa_phien_cuoc", side_effect=OSError("đĩa bận")):
+            self.assertEqual(self.post(c, ht), {"xoa_vinh_vien": True, "cho_don": True})        # lượt 01: bước 2 lỗi, đã khóa
+        with mock.patch.object(trochuyen, "xoa_han") as xh:
+            self.post(c, ht, 404)                                                                   # lượt sau: 404, vòng dọn làm nốt
+        xh.assert_not_called()
+
     def test_t507_xoa_han_loi_vong_don_lam_not(self):   # bước 2 lỗi → đã khóa: Lấy lại 410; vòng dọn mỗi giờ xóa nốt
         c, ht = self.khach(), self.cuoc("Lỗi giữa chừng")
         self.du_lieu(ht)
