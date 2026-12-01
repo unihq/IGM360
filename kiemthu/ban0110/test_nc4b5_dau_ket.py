@@ -114,9 +114,23 @@ class KiemNC4b5(NenDau):
             cn.close()
         self.assertTrue(trochuyen.bu_ket_dxk(ma_dx, self.dl))                        # luồng A: ghi bù, COMMIT, xóa tệp dấu
         self.assertFalse(self.dau(ma_dx).exists())
-        trochuyen._trangthai_dxk(anh, self.dl)                                        # luồng B: ảnh chụp cũ (0 tin kết quả)
+        trochuyen._trangthai_dxk(anh, self.dl, hoithoai_id=ht)                        # luồng B: ảnh chụp cũ (0 tin kết quả)
         the = next(t for t in anh if (t.get("phu") or {}).get("loai") == trochuyen.PHU_DXK)
         self.assertEqual(the["dxk"], {"trangthai": "da_luu", "phienban": 1})
+
+    def test_nc4b5_c3_doc_lai_chi_trong_cuoc(self):   # CDA N-NC4B5-1 (phiếu 18 mục 16.13): đọc lại chỉ trong cuộc của thẻ
+        ht, ma_dx = self.de_xuat(khoi(ma="het-that"))
+        self.tep(ma_dx).unlink()                                                     # hết hạn thật: tệp đề xuất đã dọn, 0 kết quả
+        ht2, _ = self.de_xuat(khoi(ma="cuoc-khac"))
+        cn = ketnoi.mo("Bot", self.dl)
+        try:                                                                          # tin kết quả CÙNG ma_dx nằm ở cuộc KHÁC
+            trochuyen._ghi_tin(cn, ht2, "hethong", "x", phu={"loai": trochuyen.PHU_KET_DXK, "ma_dx": ma_dx, "ket": "luu", "phienban": 9})
+        finally:
+            cn.close()
+        self.assertEqual(self.the(ht, ma_dx), {"trangthai": "het_han"})
+        anh = [{"vai": "hethong", "phu": {"loai": trochuyen.PHU_DXK, "ma_dx": ma_dx}}]
+        trochuyen._trangthai_dxk(anh, self.dl)                                        # không biết cuộc → không đọc lại (0 quét cả bảng)
+        self.assertEqual(anh[0]["dxk"], {"trangthai": "het_han"})
 
     def test_nc4b5_d_a40_a41_a42_co_dau_404(self):
         for ham in (kynang.xem_de_xuat_trochuyen, kynang.luu_de_xuat_trochuyen, kynang.tuchoi_de_xuat_trochuyen):

@@ -578,7 +578,7 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
             tin_them = _ghi_tin_dxk(cn, hoithoai_id, tin_hoi_id, tl["id"], boc, kq, nguoidung_id, co_tep, thumuc,
                                     web_cu)
             if tin_them is not None:
-                _trangthai_dxk([tin_them], thumuc)   # T4-08 PD112: giao diện vẽ thẻ ngay sau lượt (trạng thái chờ + hạn) như khi đọc cuộc
+                _trangthai_dxk([tin_them], thumuc, hoithoai_id=hoithoai_id)   # T4-08 PD112: giao diện vẽ thẻ ngay sau lượt (trạng thái chờ + hạn) như khi đọc cuộc
                 tl["tin_them"] = tin_them
         if xungho:
             tl["xungho"] = xungho   # giao diện đổi chữ theo cách xưng vừa học (PD09)
@@ -820,14 +820,14 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
             cn.close()
         if lan or not _bu_dau_cuoc(hoithoai_id, tin, thumuc, ket):
             break
-    _trangthai_dxk(tin, thumuc, ket)
+    _trangthai_dxk(tin, thumuc, ket, hoithoai_id=hoithoai_id)
     # P13 T3-06: `nen` = công tắc tự tóm của cuộc (mặc định bật); `nen_bat` = cờ toàn hệ thống (TẮT → giao diện ẩn công tắc,
     # không vẽ dòng "Đã tóm") – CPO CUM3-BOSUNG
     return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": luot.dang_chay_cua(hoithoai_id),
             "nen": nen, "nen_bat": bool(lichsu.NEN_BAT), "con_cu": con_cu, "trangthai": tt or "dung", "xoa_luc": xoa_luc}
 
 
-def _trangthai_dxk(tin: list, thumuc=None, ket_them=()) -> None:
+def _trangthai_dxk(tin: list, thumuc=None, ket_them=(), hoithoai_id: str | None = None) -> None:
     """PD104 (T4-03; D7): trạng thái thẻ đề xuất kỹ năng tính KHI ĐỌC (H08 chỉ ghi thêm, không sửa `phu_json`) – thêm khóa `dxk`
     vào tin 'hethong' loại 'de_xuat_kynang': {trangthai: 'cho' (+ het_han) · 'da_luu' (+ phienban) · 'tu_choi' · 'het_han' ·
     'khoi_hong' (thiếu dấu đóng – K15) · 'khong_tep' (khối không phải kỹ năng – không có tệp)}. Kết quả Lưu / Từ chối = tin
@@ -864,20 +864,23 @@ def _trangthai_dxk(tin: list, thumuc=None, ket_them=()) -> None:
         if d and not d.get("qua_han"):
             t["dxk"] = {"trangthai": "cho", "het_han": d.get("het_han")}
             continue
-        k = _ket_dxk_moi(ma_dx, thumuc)   # GitHub 4211e3a: luồng khác ghi bù + COMMIT + xóa tệp dấu SAU ảnh chụp tin của lượt đọc
+        k = _ket_dxk_moi(ma_dx, hoithoai_id, thumuc)   # GitHub 4211e3a: luồng khác ghi bù + COMMIT + xóa tệp dấu SAU ảnh chụp tin của lượt đọc
         t["dxk"] = ({"trangthai": "da_luu", "phienban": k.get("phienban")} if k and k.get("ket") == "luu"
                     else {"trangthai": "tu_choi", **({"phienban": k["phienban"]} if k.get("phienban") is not None else {})} if k
                     else {"trangthai": "het_han"})
 
 
-def _ket_dxk_moi(ma_dx: str, thumuc=None) -> dict | None:
-    """Đọc MỚI từ Bot tin 'ket_dexuat_kynang' của `ma_dx` – chỉ ở nhánh sắp trả "het_han" (0 tin kết quả trong ảnh chụp, 0 tệp
-    dấu): `bu_ket_dxk` COMMIT tin trước rồi mới xóa tệp dấu, nên mất tệp dấu thì tin kết quả đã có trong Bot."""
+def _ket_dxk_moi(ma_dx: str, hoithoai_id: str | None, thumuc=None) -> dict | None:
+    """Đọc MỚI từ Bot tin 'ket_dexuat_kynang' của `ma_dx` TRONG cuộc của thẻ – chỉ ở nhánh sắp trả "het_han" (0 tin kết quả trong
+    ảnh chụp, 0 tệp dấu): `bu_ket_dxk` COMMIT tin trước rồi mới xóa tệp dấu, nên mất tệp dấu thì tin kết quả đã có trong Bot.
+    CDA N-NC4B5-1: lọc `hoithoai_id` (chỉ mục tinnhan_cuoc, như `_ghi_ket_mot`); không biết cuộc → không đọc (0 quét cả bảng)."""
+    if not hoithoai_id:
+        return None
     try:
         cn = ketnoi.mo("Bot", thumuc)
         try:
-            for (pj,) in cn.execute("SELECT phu_json FROM tinnhan WHERE vai = 'hethong' AND phu_json LIKE ?",
-                                    ('%"loai": "' + PHU_KET_DXK + '"%',)):
+            for (pj,) in cn.execute("SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
+                                    (hoithoai_id, '%"loai": "' + PHU_KET_DXK + '"%')):
                 p = _doc_phu(pj)
                 if isinstance(p, dict) and p.get("loai") == PHU_KET_DXK and p.get("ma_dx") == ma_dx:
                     return p
