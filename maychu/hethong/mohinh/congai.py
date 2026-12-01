@@ -189,16 +189,26 @@ DON_PHIEN_CODEX_BAT = False   # QĐ728 T5-08: mặc định TẮT trên máy ch�
 GIU_PHIEN_CODEX = 30 * 86400
 
 
-def don_phien_codex(thu_muc: Path | None = None, bay: float | None = None) -> int:
-    """QĐ728 T5-08 (vòng dọn mỗi giờ, cùng nhịp `loidan.don_tam_luot`): xóa tệp phiên Codex `sessions/**/rollout-*.jsonl` sửa lần
-    cuối quá 30 ngày; LUÔN giữ 01 tệp mới nhất (hạn mức đọc tệp mới nhất – `_doc_han_muc_codex`); bỏ thư mục ngày đã trống.
-    Không theo liên kết, không ra ngoài thư mục phiên; tệp phiên Claude để CLI tự xóa; 0 đổi lệnh gọi AI. Trả số tệp đã xóa."""
-    if not DON_PHIEN_CODEX_BAT:
-        return 0
-    goc = (thu_muc or Path(os.environ.get("CODEX_HOME", "/home/igm/.codex"))) / "sessions"
+def _thumuc_codex(thu_muc: Path | None = None) -> list[Path]:
+    """Thư mục Codex có thể giữ phiên: CODEX_HOME (tài khoản 01), gốc gói ChatGPT (`IGM360_THUMUC_CHATGPT` / mặc định) và các
+    thư mục con `taikhoan_NN` (tài khoản 02 trở đi – `dangnhap_goi.thu_muc`); như `trochuyen._thumuc_claude` (CDA N-T508-1)."""
+    if thu_muc is not None:
+        ds, goc = [thu_muc], thu_muc
+    else:
+        from maychu.hethong.mohinh import dangnhap_goi
+        goc = Path(os.environ.get("IGM360_THUMUC_CHATGPT", dangnhap_goi.GOI["chatgpt"]["thumuc"]))
+        ds = [Path(os.environ["CODEX_HOME"])] if os.environ.get("CODEX_HOME") else []
+        ds.append(goc)
+    if goc.is_dir():
+        ds += sorted(p for p in goc.glob("taikhoan_[0-9][0-9]") if p.is_dir() and not p.is_symlink())
+    return list(dict.fromkeys(ds))
+
+
+def _don_mot_codex(goc: Path, bay: float) -> int:
+    """Dọn 01 thư mục `sessions` của 01 tài khoản; giữ 01 tệp mới nhất của RIÊNG tài khoản đó."""
     if not goc.is_dir():
         return 0
-    bay, that = (time.time() if bay is None else bay), goc.resolve()
+    that = goc.resolve()
     ds = []
     for p in goc.rglob("rollout-*.jsonl"):
         try:
@@ -225,6 +235,17 @@ def don_phien_codex(thu_muc: Path | None = None, bay: float | None = None) -> in
                 break
             d = d.parent
     return so
+
+
+def don_phien_codex(thu_muc: Path | None = None, bay: float | None = None) -> int:
+    """QĐ728 T5-08 (vòng dọn mỗi giờ, cùng nhịp `loidan.don_tam_luot`): xóa tệp phiên Codex `sessions/**/rollout-*.jsonl` sửa lần
+    cuối quá 30 ngày ở MỌI tài khoản (`_thumuc_codex`); mỗi tài khoản LUÔN giữ 01 tệp mới nhất của riêng nó (hạn mức đọc tệp mới
+    nhất theo tài khoản – `_doc_han_muc_codex(tm)`); bỏ thư mục ngày đã trống. Không theo liên kết, không ra ngoài thư mục phiên;
+    tệp phiên Claude để CLI tự xóa; 0 đổi lệnh gọi AI. Trả số tệp đã xóa."""
+    if not DON_PHIEN_CODEX_BAT:
+        return 0
+    bay = time.time() if bay is None else bay
+    return sum(_don_mot_codex(tm / "sessions", bay) for tm in _thumuc_codex(thu_muc))
 
 
 def _mohinh_codex(thu_muc: Path | None) -> str | None:

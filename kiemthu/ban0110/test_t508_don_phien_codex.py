@@ -73,6 +73,34 @@ class KiemT508(unittest.TestCase):
             congai.don_phien_codex(self.t, self.bay)
         self.assertTrue(ngoai.exists())
 
+    def test_t508_moi_tai_khoan_giu_01_tep(self):   # CDA N-T508-1 (phiếu 23 mục 27): tài khoản 02 trở đi ở `taikhoan_NN` (dangnhap_goi.thu_muc)
+        a = [self.tep(f"2026/09/0{i}/rollout-a{i}.jsonl", 40 + i) for i in range(1, 4)]
+        b = []
+        for i in range(1, 4):
+            p = self.t / "taikhoan_02" / "sessions" / f"2026/09/0{i}" / f"rollout-b{i}.jsonl"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("{}\n", encoding="utf-8")
+            m = self.bay - (50 + i) * NGAY
+            os.utime(p, (m, m))
+            b.append(p)
+        la = self.t / "taikhoan_x" / "sessions" / "rollout-z.jsonl"   # không đúng dạng taikhoan_NN → không đụng
+        la.parent.mkdir(parents=True)
+        la.write_text("{}\n", encoding="utf-8")
+        os.utime(la, (self.bay - 90 * NGAY,) * 2)
+        with mock.patch.object(congai, "DON_PHIEN_CODEX_BAT", True):
+            self.assertEqual(congai.don_phien_codex(self.t, self.bay), 4)
+        self.assertEqual([p.exists() for p in a], [True, False, False])                            # tài khoản 01: còn tệp mới nhất (41 ngày)
+        self.assertEqual([p.exists() for p in b], [True, False, False])                            # tài khoản 02: còn tệp mới nhất của riêng nó
+        self.assertTrue(la.exists())
+
+    def test_t508_thu_muc_mac_dinh_gom_tai_khoan(self):   # không truyền thư mục: CODEX_HOME + gốc gói ChatGPT + taikhoan_NN
+        goc = self.t / "goi"
+        (goc / "taikhoan_02").mkdir(parents=True)
+        (goc / "taikhoan_03").mkdir()
+        with mock.patch.dict(os.environ, {"CODEX_HOME": str(self.t / "tk1"), "IGM360_THUMUC_CHATGPT": str(goc)}):
+            ds = congai._thumuc_codex()
+        self.assertEqual(ds, [self.t / "tk1", goc, goc / "taikhoan_02", goc / "taikhoan_03"])
+
     def test_t508_vong_don_moi_gio(self):   # cùng nhịp don_tam_luot, lỗi không làm bỏ việc khác
         lich = (GOC / "maychu" / "hethong" / "giamsat" / "lich.py").read_text(encoding="utf-8")
         i, j = lich.index("loidan.don_tam_luot"), lich.index("congai.don_phien_codex")
