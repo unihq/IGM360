@@ -228,3 +228,9 @@ class KiemQD743Gd(unittest.TestCase):
         html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
         self.assertIn(".p15-hop:has(.p15-canh){width:680px}", html)
         self.assertNotIn(".p15-hop:has(.p15-canh){width:600px}", html)
+
+class KiemSua743Gd(unittest.TestCase):
+    def test_sua743_dong_deu_khong_nho(self):   # CPO SUA-QD743-1PX (QA LUOTA-C56-LAI): mọi dòng cao bằng nhau; 390 "Thu hồi" không nhô
+        html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
+        self.assertIn(".p15-ten-hang{min-height:22px}", html)                     # dòng không nhãn cao bằng dòng có nhãn (22)
+        self.assertIn(".mb .p15-nut .p15-thu{flex:0 1 auto;min-width:0}", html)    # 390: 26 + 4 × 44 + 4 × 8 + 85 = 319 > 318 → co 01 px
