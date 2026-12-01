@@ -55,8 +55,10 @@ class KiemCamMaVietThang(unittest.TestCase):
         # ngoại lệ 2: khối xanh trang đăng nhập (QĐ554); ngoại lệ 3: logo Claude của hãng (QĐ92)
         s = re.sub(r"#s01 \.kx\{[^}]*\}", "", s)
         s = s.replace('fill="#D97757"', "")
-        # ngoại lệ 4: ô logo trên khối xanh (QĐ554) và ô mã QR 02 lớp (CDA 16o R4) luôn nền trắng ở 02 chế độ
-        self.assertEqual(s.count("background:#FFFFFF"), 2)
+        # ngoại lệ 4: ô logo trên khối xanh (QĐ554), ô mã QR 02 lớp (CDA 16o R4) và ô mã QR link chia sẻ (QĐ730; bản vẽ TẠM CDO
+        # 77.Banve_QR_Chiase "nền LUÔN TRẮNG – bắt buộc để máy quét đọc được"; Danhsach_Chu_Tam_0110 P15-02) luôn nền trắng ở 02 chế độ
+        self.assertEqual(s.count("background:#FFFFFF"), 3)
+        self.assertIn(".p15-qr-ma{flex:none;width:148px;height:148px;padding:8px;background:#FFFFFF;", s)
         self.assertIn("#s01 .khung-logo{background:#FFFFFF;", s)
         self.assertIn("#s01 .qr{padding:8px;border:1px solid var(--ke);border-radius:8px;background:#FFFFFF;", s)
         s = s.replace("background:#FFFFFF", "")

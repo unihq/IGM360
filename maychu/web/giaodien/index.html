@@ -411,11 +411,33 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .p15-nut{display:flex;gap:8px;align-items:center;flex:none}
 .p15-ico{width:36px;height:36px;border:1px solid var(--vien);border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:var(--khoi)}
 .p15-nhan{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--chu)}
+.p15-qr-nut[aria-expanded="true"]{background:var(--xam)}   /* QĐ730 – bản vẽ TẠM CDO 77.Banve_QR_Chiase */
+.p15-qr{display:flex;gap:16px;align-items:center;border:1px solid var(--ke);border-radius:10px;padding:14px}
+.p15-qr-ma{flex:none;width:148px;height:148px;padding:8px;background:#FFFFFF;border:1px solid var(--ke);border-radius:8px;box-sizing:border-box}
+.p15-qr-ma svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+.p15-qr-chu{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.p15-qr-chu b{font-size:14px;color:var(--chu)}
+.p15-qr-chu span{font-size:13px;color:var(--phu);line-height:1.5}
+.p15-qr-chu .btn{margin-top:4px}
+.p15-dong .p15-qr{flex:1 0 calc(100% - 26px);max-width:calc(100% - 26px);box-sizing:border-box;margin:4px 0 0 26px}
+.p15-dong:has(.p15-qr){flex-wrap:wrap}
+.p15-nhom{display:flex;flex-direction:column;gap:14px}
 .mb #h-p15{align-items:center;padding:16px}
 .mb #h-p15 .hop{height:auto;max-height:90%;border-radius:14px}
+.mb #h-p14xoa{align-items:center;padding:16px}   /* CDO T507-SOAT (2): hộp xóa 390 = thẻ giữa màn (TC_xoa_390), không tấm trượt đáy */
+.mb #h-p14xoa .hop{height:auto;max-height:90%;border-radius:14px}
 .mb .p15-dong{flex-wrap:wrap;align-items:flex-start}
 .mb .p15-nut{width:100%;padding-left:26px}
 .mb .p15-ico{width:44px;height:44px}
+.mb .p15-qr{gap:12px;padding:12px}
+.mb .p15-qr-ma{width:124px;height:124px;padding:6px}
+.mb .p15-dong .p15-qr{flex-basis:100%;max-width:100%;margin-left:0}
+.mb .p15-nhom{display:grid;grid-template-columns:1fr 1fr;gap:8px}   /* CDO QR390-VE (CPO QD678): [Chép link · Mở xem] · [Mã QR · Thu hồi link] · khối · [Cập nhật] */
+.mb .p15-nhom>.p15-hang{display:contents}
+.mb .p15-nhom .btn{width:100%;min-width:0;height:44px;justify-content:center;margin:0}
+.mb .p15-nhom [data-p15="thuHoi"]{order:4}
+.mb .p15-nhom .p15-qr{order:5;grid-column:1 / -1}
+.mb .p15-nhom [data-p15="capNhat"]{order:6;grid-column:1 / -1}
 .mb .p15-hop .btn,.mb .p15-hop .hop-dau .nut-ico{min-height:44px;min-width:44px}
 .ht-xem-dau{display:flex;align-items:center;gap:6px;padding:8px 4px 6px}
 .ht-xem-dau b{flex:1;min-width:0;font-size:14px;color:var(--chu)}

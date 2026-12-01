@@ -481,3 +481,39 @@ class KiemT507Gd(unittest.TestCase):   # QĐ727 T5-07 giao diện – chữ / b�
         self.assertIn(".p14-xvv{color:var(--canh);border-color:var(--canh)}", html)
         self.assertIn(".mb .tc-daxoa>span{flex:1 0 calc(100% - 26px)}", html)                                       # 390: 02 nút chia đôi hàng, cao 44
         self.assertIn(".mb .tc-daxoa .btn{height:44px;flex:1 1 0}", html)
+
+
+class KiemT507Sua(unittest.TestCase):
+    """CDO T507-SOAT-KQ (80.Soatcheo_T507) + CPO SUA-T507: (1) ✕ ở mép phải đầu hộp (tiêu đề flex:1, như TC_xoa_1440); (2) 390 thẻ
+    giữa màn, không tấm trượt đáy (TC_xoa_390, như .mb #h-p15); (3) số "Đã xóa · 30 ngày" giảm ngay sau xóa vĩnh viễn; (4) mở hộp
+    tiêu điểm vào "Hủy"; (5) Esc đóng hộp → tiêu điểm về nút đã mở hộp (WCAG 2.4.3)."""
+
+    def setUp(self):
+        goc = Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien"
+        self.js = (goc / "app.js").read_text(encoding="utf-8")
+        self.p14 = khoi_p14(self.js)
+        self.html = (goc / "index.html").read_text(encoding="utf-8")
+
+    def test_t507_1_x_mep_phai(self):
+        self.assertIn("'<b id=\"p14x-t\" class=\"f1\">'", self.p14)
+        self.assertIn("'<b id=\"p14v-t\" class=\"f1\">'", self.js)
+
+    def test_t507_2_the_giua_390(self):
+        self.assertIn(".mb #h-p14xoa{align-items:center;padding:16px}", self.html)
+        self.assertIn(".mb #h-p14xoa .hop{height:auto;max-height:90%;border-radius:14px}", self.html)
+
+    def test_t507_3_so_dem_giam(self):   # gốc (CTO tái hiện 08:43): màn Đã xóa vẽ lại danh sách nhưng không vẽ lại hàng chân (ẩn) → còn số cũ
+        i = self.p14.index("function p14VeDs(")
+        self.assertIn("$('#ds-ht').innerHTML = p14HtmlXem(); p14Canh(); p14VeChan(); return true; }", self.p14[i:i + 500])
+
+    def test_t507_4_tieu_diem_huy(self):
+        for ham in ("function p14HopXoa(", "function p14HopXvv("):
+            j = self.js.index(ham)
+            k = self.js.index("mo('h-p14xoa')", j)
+            self.assertIn("$('#h-p14xoa .hop-chan [data-dong]')", self.js[k:k + 160], ham)
+
+    def test_t507_5_esc_tra_tieu_diem(self):
+        self.assertIn("P14.veNut", self.p14)
+        i = self.p14.index("const h = $('#h-p14xoa'); if (ev.key !== 'Escape' || !h || h.hidden) return;")
+        self.assertIn("p14VeNutHop()", self.p14[i:i + 300])
+        self.assertLess(self.js.index("const h = $('#h-p14xoa'); if (ev.key !== 'Escape'"), self.js.index("if (ev.key === 'Escape') { dongHop(); dongTha(); ve(); }"))   # chạy trước bộ Esc chung

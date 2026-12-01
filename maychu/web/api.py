@@ -1113,6 +1113,15 @@ def ds_chiase(p: dict = Depends(can_dang_nhap)):
     return {"ds": chiase.danh_sach(p["nguoidung_id"])}
 
 
+@router.get("/chiase/{ma}/qr")
+def qr_chiase(ma: str, request: Request, p: dict = Depends(can_dang_nhap)):
+    """QĐ730: {qr_svg} – mã QR của link = base_url + đường link (trùng "Chép link"); chỉ chủ, link sống, cuộc không ở Đã xóa;
+    0 ghi, 0 F04; `no-store` (CDA QD730-SOAT-KQ)."""
+    from maychu.hethong.mohinh import chiase
+    kq = _lienket(lambda: chiase.qr(ma, p["nguoidung_id"], str(request.base_url)))
+    return JSONResponse(kq, headers={"Cache-Control": "no-store"})
+
+
 @router.post("/chiase/{ma}/thuhoi")
 def thuhoi_chiase(ma: str, p: dict = Depends(can_dang_nhap)):
     """A21: {thuhoi_luc} · 404."""

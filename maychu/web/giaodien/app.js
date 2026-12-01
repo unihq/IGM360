@@ -2127,12 +2127,17 @@ function p14DoiTen(ma) {   // TC_doiten: ô nhập tại hàng (≤ 120), Enter 
   o.addEventListener('blur', () => luu(false)); }
 function p14HopXoa(x) {   // TC_xoa: Hủy · Lưu trữ · Xóa (hộp trong trang, 0 confirm())
   const C = CHU_TC['4'], h = '<div class="hop" role="dialog" aria-modal="true" aria-labelledby="p14x-t"><div class="hop-dau">' + icoMau(ICON['trash-2'], 'var(--chu)', 18)
-    + '<b id="p14x-t">' + esc(C[0]) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_TC['20'][6]) + '">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>'
+    + '<b id="p14x-t" class="f1">' + esc(C[0]) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_TC['20'][6]) + '">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>'
     + '<div class="hop-than t13">' + esc(C[1].replace('{tên}', x.tieude || '')) + '</div><div class="hop-chan"><button type="button" class="btn btn-phu" data-dong>' + esc(CHU_P14B.huy) + '</button>'
     + '<button type="button" class="btn btn-phu" data-p14="luuTru" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON.archive, 'var(--chu)', 16) + esc(CHU_TC['3'][6]) + '</button>'
     + '<button type="button" class="btn btn-chinh" data-p14="xoaThat" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['trash-2'], 'currentColor', 16) + esc(CHU_TC['3'][7]) + '</button></div></div>';
   const e = $('#h-p14xoa'); if (e) e.innerHTML = h; else $('#khung').insertAdjacentHTML('beforeend', '<div class="lop" id="h-p14xoa" hidden>' + h + '</div>');
-  mo('h-p14xoa'); const n = $('#h-p14xoa [data-p14="xoaThat"]'); if (n) n.focus(); }
+  mo('h-p14xoa'); const n = $('#h-p14xoa .hop-chan [data-dong]'); if (n) n.focus(); }   // CDO T507-SOAT (4): tiêu điểm vào "Hủy" (WCAG 2.4.3)
+function p14VeNutHop() {   // CDO T507-SOAT (5): Esc đóng hộp xóa → tiêu điểm về nút đã mở hộp (mục menu đã đóng → nút ⋯ của dòng)
+  const n = (P14.veNut && P14.veNut.isConnected && P14.veNut.offsetParent !== null) ? P14.veNut   // mục menu ⋯ đã đóng (ẩn) → nút ⋯ của dòng
+    : document.querySelector('#ds-ht [data-ht-ba="' + CSS.escape(P14.veMa || '') + '"]'); if (n) n.focus(); }
+document.addEventListener('keydown', ev => {   // đăng ký TRƯỚC bộ Esc chung (cuối tệp) – như P15 (CDO T603 (5))
+  const h = $('#h-p14xoa'); if (ev.key !== 'Escape' || !h || h.hidden) return; ev.preventDefault(); dongHop(); p14VeNutHop(); });
 async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
   if ('htBa' in d) { p14MoMenu(t, d.htBa); return true; }
   if ('p14Vds' in d) { p14MbDs(true); veDsHt(); return true; }   // điện thoại: về màn danh sách
@@ -2154,8 +2159,8 @@ async function nutP14(t, d) {   // bộ bấm của khối (màn 08)
   else if (k === 'chuaDoc' || k === 'daDoc') { if (await p14Lam(k, () => api(p14Duong(ma, 'doc'), {doc: k === 'daDoc'}))) await napDsHt(); }
   else if (k === 'nen') { let kq; if (await p14Lam(k, async () => { kq = await api(p14Duong(ma, 'nen'), {bat: x.nen === false}); })) {
       x.nen = kq.nen !== false; if (ma === D.htId) { D.htNen = x.nen; if (D.tin) veTin(D.tin, true); } bao(CHU_P13.N09[x.nen ? 1 : 0], 'xong'); await napDsHt(); } }
-  else if (k === 'xoa') p14HopXoa(x);
-  else if (k === 'xoaVinhVien') p14HopXvv(x);   // QĐ727 T5-07: hộp hỏi trước, 0 confirm()
+  else if (k === 'xoa') { P14.veNut = t; P14.veMa = ma; p14HopXoa(x); }
+  else if (k === 'xoaVinhVien') { P14.veNut = t; P14.veMa = ma; p14HopXvv(x); }   // QĐ727 T5-07: hộp hỏi trước, 0 confirm()
   else if (k === 'xoaVinhVienThat') {   // 409 đang chạy AI → câu máy chủ; lỗi khác → P14-03
     let loi409 = null;
     const ok = await p14Lam('xoaVinhVien', async () => { try { await api(p14Duong(ma, 'trangthai'), {viec: 'xoa_vinh_vien'}); } catch (e) { if (e.status === 409) { loi409 = e; return; } throw e; } });
@@ -2243,7 +2248,7 @@ const CHU_P14D = {
   rongXoa: "Chưa có hội thoại đã xóa", rongLuu: "Chưa có hội thoại lưu trữ",   // QĐ208 #28, #32
   khoaXoa: "**Cuộc trò chuyện đã xóa** · còn {nn} ngày. Lấy lại để hỏi tiếp.",   // TAM HC02-1 – chờ anh chốt (QĐ648)
 };
-const CHU_P14F = {   // QĐ727 T5-07 "Xóa vĩnh viễn" (CDO T507-CHU-TL; bản vẽ 74.Banve_Luutru_Daxoa/2.Anh_T507)
+const CHU_P14F = {   // QĐ727 T5-07 "Xóa vĩnh viễn" (CDO T507-CHU-TL; bản vẽ 74.Banve_Luutru_Daxoa/2.Anh_T507); bố cục 02 chỗ ĐÃ DUYỆT QĐ735, chữ còn TẠM
   xvv: "Xóa vĩnh viễn",   // TAM T507-1 – chờ anh chốt (QĐ648)
   hoiTieu: "Xóa vĩnh viễn?",   // TAM T507-2 – chờ anh chốt (QĐ648)
   hoiCau: "\"{tên}\" bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",   // TAM T507-3 – chờ anh chốt (QĐ648)
@@ -2251,11 +2256,11 @@ const CHU_P14F = {   // QĐ727 T5-07 "Xóa vĩnh viễn" (CDO T507-CHU-TL; bản
 };
 function p14HopXvv(x) {   // hộp hỏi kiểu TC_xoa (0 confirm()): icon trash-2 · Xóa vĩnh viễn? · câu T507-3 · Hủy · Xóa vĩnh viễn (nút chính)
   const F = CHU_P14F, h = '<div class="hop" role="dialog" aria-modal="true" aria-labelledby="p14v-t"><div class="hop-dau">' + icoMau(ICON['trash-2'], 'var(--chu)', 18)
-    + '<b id="p14v-t">' + esc(F.hoiTieu) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_TC['20'][6]) + '">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>'
+    + '<b id="p14v-t" class="f1">' + esc(F.hoiTieu) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_TC['20'][6]) + '">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>'
     + '<div class="hop-than t13">' + esc(F.hoiCau.replace('{tên}', x.tieude || '')) + '</div><div class="hop-chan"><button type="button" class="btn btn-phu" data-dong>' + esc(CHU_P14B.huy) + '</button>'
     + '<button type="button" class="btn btn-chinh" data-p14="xoaVinhVienThat" data-p14-ma="' + esc(x.id) + '">' + icoMau(ICON['trash-2'], 'currentColor', 16) + esc(F.xvv) + '</button></div></div>';
   const e = $('#h-p14xoa'); if (e) e.innerHTML = h; else { const k = $('#khung'); if (!k) return; k.insertAdjacentHTML('beforeend', '<div class="lop" id="h-p14xoa" hidden>' + h + '</div>'); }
-  mo('h-p14xoa'); const n = $('#h-p14xoa [data-p14="xoaVinhVienThat"]'); if (n) n.focus(); }
+  mo('h-p14xoa'); const n = $('#h-p14xoa .hop-chan [data-dong]'); if (n) n.focus(); }   // CDO T507-SOAT (4): không lấy lại được → tiêu điểm vào "Hủy"
 const p14Hai = n => String(n).padStart(2, '0');
 const p14ConNgay = (iso, bay) => Math.max(0, Math.ceil((30 * 86400e3 - ((bay ?? Date.now()) - Date.parse(iso || ''))) / 86400e3));
 const p14HtmlChan = () => { const C = CHU_TC['4b'], dm = D.htDem || {luu: 0, xoa: 0};
@@ -2282,7 +2287,7 @@ async function p14NapXem() {   // K3 (CPO KT-C5B-01-TL, Bổ sung QĐ685 "mọi 
   P14.dsXem = ds.hoithoai || []; D.htDem = {luu: ds.so_luutru || 0, xoa: ds.so_daxoa || 0}; P14.conXem = !!ds.con_nua && P14.dsXem.length >= P14.soXem; }
 function p14VeDs() {   // màn Đã lưu trữ / Đã xóa thay danh sách chính (ô lọc, ô tìm, hàng chân ẩn)
   const t = $('#tc-tim'), l = $('#tc-loc'), c = $('#tc-chan'); if (t) t.hidden = !!P14.xem; if (l) l.hidden = !!P14.xem; if (c) c.hidden = !!P14.xem;
-  if (!P14.xem) return false; $('#ds-ht').innerHTML = p14HtmlXem(); p14Canh(); return true; }
+  if (!P14.xem) return false; $('#ds-ht').innerHTML = p14HtmlXem(); p14Canh(); p14VeChan(); return true; }   // CDO T507-SOAT (3): hàng chân ẩn cũng vẽ lại số mới
 function p14VeChan() { let e = $('#tc-chan'); if (!e) { const d = $('#ds-ht'); if (!d) return; d.insertAdjacentHTML('afterend', '<div class="tc-chan" id="tc-chan"></div>'); e = $('#tc-chan'); }
   e.innerHTML = p14HtmlChan(); e.hidden = !!P14.xem; }
 function p14KhoaNhap(d) {   // cuộc đã xóa: khối HC02-1 + nút Lấy lại thay ô nhập (chỉ đọc – TẠM HC-02)
@@ -2315,7 +2320,8 @@ const p14HtmlDong = x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') 
   + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button></div>';
 // </P14>
 // <P15> 0.11.0 P15 cụm ⑥b T6-03 (PD53; QĐ439; QĐ448 bản vẽ TC_chiase / TC_dslink / TC_thuhoi; chữ QĐ455 dòng 3, 3b, 3c + TẠM
-// P15-04…14 – Danhsach_Chu_Tam_0110 mục 1l). Phần QR TẠM BỎ (CPO C6-QR, HC-05); 0 nhãn trạng thái cuộc (HC-07). Đường A19–A22 (⑥a).
+// P15-04…14 – Danhsach_Chu_Tam_0110 mục 1l). Mã QR: QĐ730 (anh "Chọn B" 01/12 08:12) – bản vẽ TẠM CDO 77.Banve_QR_Chiase, chữ TẠM
+// P15-01…03, mã lấy từ GET /api/chiase/{mã}/qr lúc bấm (CPO QD730-HOI-TL). 0 nhãn trạng thái cuộc (HC-07). Đường A19–A22 (⑥a).
 // Mở hộp từ menu ⋯ "Chia sẻ link": cuộc đã có link đang sống → hiện link đó (KHÔNG dời mốc); chưa có → A19 tạo. "Cập nhật tới tin
 // mới nhất" = A19 (dời mốc, giữ mã). Thu hồi luôn qua hộp hỏi lại trong trang (0 hộp xác nhận của trình duyệt).
 const CHU_P15 = {
@@ -2328,13 +2334,20 @@ const CHU_P15 = {
   dangTao: "Đang tạo link…",   // TAM P15-12 – chờ anh chốt (QĐ648)
   rong: "Chưa có link nào đang chia sẻ.",   // TAM P15-13 – chờ anh chốt (QĐ648)
   luu: "Lưu",   // chữ có sẵn (nút Lưu ở Thông số, Múi giờ)
+  qr: "Mã QR",   // TAM P15-01 – chờ anh chốt (QĐ648, HC-10)
+  qrTieu: "Mã QR của link", qrGiai: "Quét bằng camera điện thoại để mở hội thoại.",   // TAM P15-02 – chờ anh chốt (QĐ648, HC-10)
+  taiQr: "Tải ảnh QR",   // TAM P15-03 – chờ anh chốt (QĐ648, HC-10)
 };
+ICON['qr-code'] = ICON['qr-code'] || svgLucide('qr-code', ['<rect width="5" height="5" x="3" y="3" rx="1" />', '<rect width="5" height="5" x="16" y="3" rx="1" />', '<rect width="5" height="5" x="3" y="16" rx="1" />', 'M21 16h-3a2 2 0 0 0-2 2v3', 'M21 21v.01', 'M12 7v3a2 2 0 0 1-2 2H7', 'M3 12h.01', 'M12 3h.01', 'M12 16v.01', 'M16 12h1', 'M21 12v.01', 'M12 21v-1']);   // Lucide 0.460.0 (ISC) – I4 TẠM (CDO 77.Banve_QR_Chiase/0.Bandung/qr-code_lucide.svg)
 const P15 = {ds: null};
 const p15Url = x => location.origin + x.duongdan;
 const p15Tim = ma => (P15.ds || []).find(x => x.ma_lienket === ma);
 const p15Nut = (cls, k, ma, ic, chu, nhan) => '<button type="button" class="' + cls + '" data-p15="' + k + '"' + (ma ? ' data-p15-ma="' + esc(ma) + '"' : '')
   + (nhan ? ' aria-label="' + esc(nhan) + '" title="' + esc(nhan) + '"' : '') + '>' + (ic ? icoMau(ICON[ic], cls.includes('btn-chinh') ? 'currentColor' : 'var(--chu)', 16) : '')
   + (chu ? esc(chu) : '') + '</button>';
+const p15NutQr = (cls, ma, chu) => p15Nut(cls, 'qr', ma, 'qr-code', chu, chu ? '' : CHU_P15.qr).replace('<button ', '<button aria-expanded="false" ');   // bấm → mở / đóng khối mã
+const p15HtmlQr = (ma, svg) => '<div class="p15-qr" role="group" aria-label="' + esc(CHU_P15.qrTieu) + '"><div class="p15-qr-ma">' + svg + '</div>'   // ô mã nền trắng 148 (390: 124)
+  + '<div class="p15-qr-chu"><b>' + esc(CHU_P15.qrTieu) + '</b><span>' + esc(CHU_P15.qrGiai) + '</span>' + p15Nut('btn btn-phu', 'taiQr', ma, 'download', CHU_P15.taiQr) + '</div></div>';
 const p15Mo1 = (u, cls, nhan, chu) => '<a class="' + cls + '" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"' + (nhan ? ' aria-label="' + esc(nhan)
   + '" title="' + esc(nhan) + '"' : '') + '>' + icoMau(ICON['external-link'], 'var(--chu)', 16) + (chu ? esc(chu) : '') + '</a>';
 const p15Dau = (ic, tieu, them = '') => '<div class="hop p15-hop" role="dialog" aria-modal="true" aria-labelledby="p15-t"><div class="hop-dau">'
@@ -2346,8 +2359,8 @@ function p15HtmlHop(x) {   // TC_chiase: câu giải thích · ô link · Chép 
   if (!x) return h + '<p class="phu">' + esc(CHU_P15.dangTao) + '</p></div></div>';
   const u = p15Url(x);
   return h + '<input class="p15-o" type="text" readonly value="' + esc(u) + '" aria-label="' + esc(C[0]) + '">'
-    + '<div class="p15-hang">' + p15Nut('btn btn-chinh', 'chep', x.ma_lienket, 'copy', C[2]) + p15Mo1(u, 'btn btn-phu', '', C[3]) + '</div>'
-    + '<div class="p15-hang">' + p15Nut('btn btn-phu', 'capNhat', x.hoithoai_id, 'refresh-cw', C[4]) + p15Nut('btn btn-phu p15-thu', 'thuHoi', x.ma_lienket, '', C[5]) + '</div>'
+    + '<div class="p15-nhom"><div class="p15-hang">' + p15Nut('btn btn-chinh', 'chep', x.ma_lienket, 'copy', C[2]) + p15Mo1(u, 'btn btn-phu', '', C[3]) + p15NutQr('btn btn-phu p15-qr-nut', x.ma_lienket, CHU_P15.qr) + '</div>'
+    + '<div class="p15-hang">' + p15Nut('btn btn-phu', 'capNhat', x.hoithoai_id, 'refresh-cw', C[4]) + p15Nut('btn btn-phu p15-thu', 'thuHoi', x.ma_lienket, '', C[5]) + '</div></div>'   // .p15-nhom: 390 lưới 02 cột (CDO QR390-VE)
     + '<button type="button" class="p15-ds" data-p15="ds">' + esc(C[6]) + '</button></div></div>'; }
 function p15HtmlDs(ds) {   // TC_dslink: tiêu đề + số link (cụm số không tách) · câu cảnh báo · mỗi dòng tên, giờ tạo, lượt xem + 04 nút
   const C = CHU_TC['3c'], B = CHU_TC['3b'];
@@ -2357,7 +2370,7 @@ function p15HtmlDs(ds) {   // TC_dslink: tiêu đề + số link (cụm số kh�
   h += ds.map(x => { const xem = x.luotxem ? C[6].replace('{nn}', p14Hai(x.luotxem)) + ' · ' + C[7].replace('{nn}', p14Hai(x.luotxem_7ngay || 0)) : C[8];
     return '<div class="p15-dong">' + icoMau(ICON['message-square'], 'var(--phu)', 16) + '<div class="p15-chu"><b>' + esc(x.nhan || '') + '</b><span>'
       + esc(C[5].replace('{giờ}', luc(x.tao_luc)) + ' · ' + xem) + '</span></div><div class="p15-nut">' + p15Nut('nut-ico p15-ico', 'chep', x.ma_lienket, 'copy', '', B[2])
-      + p15Mo1(p15Url(x), 'nut-ico p15-ico', B[3], '') + p15Nut('nut-ico p15-ico', 'sua', x.ma_lienket, 'pencil', '', CHU_P15.sua)
+      + p15Mo1(p15Url(x), 'nut-ico p15-ico', B[3], '') + p15NutQr('nut-ico p15-ico p15-qr-nut', x.ma_lienket, '') + p15Nut('nut-ico p15-ico', 'sua', x.ma_lienket, 'pencil', '', CHU_P15.sua)
       + p15Nut('btn btn-phu p15-thu', 'thuHoi', x.ma_lienket, '', C[9]) + '</div></div>'; }).join('');
   return h + '</div></div>'; }
 const p15HtmlThuHoi = x => p15Dau('link', CHU_TC['3c'][0]) + '<div class="hop-than t13">' + esc(CHU_TC['3c'][1].replace('{tên}', x.nhan || '')) + '</div>'   // TC_thuhoi
@@ -2383,6 +2396,18 @@ async function p15Mo(ht) {   // menu ⋯ "Chia sẻ link"
     if (!x) { x = await api('/trochuyen/' + encodeURIComponent(ht) + '/chiase', {}); P15.ds.unshift(x); }
     p15Hop(p15HtmlHop(x), '[data-p15="chep"]');
   } catch (e) { dongHop(); if (e.status !== 401) bao(cau(e.message), 'loi'); } }
+async function p15Qr(ma) {   // hộp chia sẻ: khối chen dưới hàng nút 1; Quản lý link: khối ngay dưới dòng. Bấm lại → đóng
+  const n = document.querySelector('#h-p15 [data-p15="qr"][data-p15-ma="' + CSS.escape(ma) + '"]'), vo = n && (n.closest('.p15-dong') || n.closest('.p15-hang'));
+  if (!vo) return; const dong = vo.classList.contains('p15-dong'), cu = dong ? vo.querySelector('.p15-qr') : vo.nextElementSibling;
+  if (n.getAttribute('aria-expanded') === 'true') { if (cu && cu.classList.contains('p15-qr')) cu.remove(); n.setAttribute('aria-expanded', 'false'); return; }
+  const svg = (await api('/chiase/' + encodeURIComponent(ma) + '/qr')).qr_svg;   // máy chủ dựng mã (A43), chỉ chủ link đang sống
+  if (!n.isConnected) return; vo.insertAdjacentHTML(dong ? 'beforeend' : 'afterend', p15HtmlQr(ma, svg)); n.setAttribute('aria-expanded', 'true'); }
+function p15TaiQr(ma, x) {   // "Tải ảnh QR": tệp .svg từ chính mã đang hiện, thêm nền trắng (máy quét đọc được trên nền tối); 0 thư viện
+  const n = document.querySelector('#h-p15 [data-p15="taiQr"][data-p15-ma="' + CSS.escape(ma) + '"]'), m = n && n.closest('.p15-qr').querySelector('.p15-qr-ma svg');
+  if (!m) return; const a = document.createElement('a');
+  const u = URL.createObjectURL(new Blob([m.outerHTML.replace(/^<svg([^>]*)>/, '<svg$1><rect width="100%" height="100%" fill="white"/>')], {type: 'image/svg+xml'}));
+  a.href = u; a.download = 'ma-qr-' + String((x && x.duongdan) || ma).replace(/^\/s\//, '') + '.svg'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 1000); }
 async function p15Bam(d) {
   const k = d.p15, ma = d.p15Ma, x = p15Tim(ma);
   try {
@@ -2392,11 +2417,16 @@ async function p15Bam(d) {
     else if (k === 'thuHoi') { if (x) p15Hop(p15HtmlThuHoi(x), '[data-p15="thuHoiThat"]'); }
     else if (k === 'thuHoiThat') { await api('/chiase/' + encodeURIComponent(ma) + '/thuhoi', {}); bao(CHU_P15.daThuHoi, 'xong'); await p15MoDs(); }
     else if (k === 'ds') await p15MoDs();
+    else if (k === 'qr') await p15Qr(ma);
+    else if (k === 'taiQr') p15TaiQr(ma, x);
     else if (k === 'sua') { if (x) p15Hop(p15HtmlSua(x), '#p15-nhan'); }
     else if (k === 'luu') { const n = $('#p15-nhan'), dc = $('#p15-dc'), cu = x ? (x.duongdan === '/s/' + x.ma_lienket ? '' : String(x.duongdan || '').slice(3)) : null;
       const bn = n ? n.value : null, bd = dc ? dc.value : null;   // QA KT-0110-C6A-01: không đổi gì → không gọi, không báo "đã lưu"
       if (x && (bn === null || bn.trim() === (x.nhan || '')) && (bd === null || bd.trim() === cu)) { await p15MoDs(); return true; }
-      await api('/chiase/' + encodeURIComponent(ma) + '/doi', {nhan: bn, duongdan: bd}); bao(CHU_P15.daLuu, 'xong'); await p15MoDs(); }
+      const gui = {};   // QA KT-0110-C6B-01 (CDA mục 24): chỉ gửi trường đã đổi – tên không đổi giữ trống (theo tên cuộc)
+      if (bn !== null && (!x || bn.trim() !== (x.nhan || ''))) gui.nhan = bn;
+      if (bd !== null && (!x || bd.trim() !== cu)) gui.duongdan = bd;
+      await api('/chiase/' + encodeURIComponent(ma) + '/doi', gui); bao(CHU_P15.daLuu, 'xong'); await p15MoDs(); }
     else return false;
   } catch (e) { if (e.status !== 401) bao(cau(e.message), 'loi'); }
   return true; }

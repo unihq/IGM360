@@ -147,6 +147,30 @@ def danh_sach(nguoidung_id: str, thumuc=None) -> list[dict]:
     return [_ra(x, thumuc, " ".join(str(t or "").split())[:NHAN_TOI_DA] or None) for x, t in ds]
 
 
+def qr(ma: str, nguoidung_id: str, goc: str, thumuc=None) -> dict:
+    """QĐ730 (CPO QD730-HOI-TL hướng A; CDA QD730-SOAT-KQ): mã QR của 01 link đang sống của chính người dùng, cuộc trong
+    `TRANGTHAI_XEM` (Đã xóa → 404, QĐ729; Lưu trữ vẫn có). Nội dung = `goc` (`request.base_url`: https + tên miền đang mở, như
+    `api._duong_ve`) + đường link = đúng link nút "Chép link". Chỉ đọc, chỉ trả `qr_svg`; không có → LookupError (404)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        hang = _doc(cn, "ma_lienket = ? AND nguoi_tao = ? AND thuhoi_luc IS NULL", (ma, nguoidung_id))
+        tt = hang and cn.execute("SELECT trangthai FROM hoithoai WHERE id = ?", (hang["hoithoai_id"],)).fetchone()
+    finally:
+        cn.close()
+    if not tt or tt[0] not in TRANGTHAI_XEM:
+        raise LookupError("khong_co")
+    return {"qr_svg": _svg_qr(goc.rstrip("/") + _duongdan(hang))}
+
+
+def _svg_qr(noi_dung: str) -> str:
+    """segno có sẵn (requirements.txt), cùng thông số `totp.qr_svg`; `make_qr` – luôn QR thường, không ra Micro QR (CDA NÊN)."""
+    import io
+    import segno
+    ra = io.BytesIO()
+    segno.make_qr(noi_dung, error="m").save(ra, kind="svg", scale=5, border=2, dark="#1F2329", xmldecl=False)
+    return ra.getvalue().decode()
+
+
 def _sua(ma: str, nguoidung_id: str, lam, thumuc=None):
     """01 giao dịch `BEGIN IMMEDIATE`: link đang sống của chính người dùng, không có → LookupError (404)."""
     cn = ketnoi.mo("Bot", thumuc)
@@ -327,7 +351,11 @@ def _o_bang(dong: str) -> list[str]:
     return [o.strip() for o in dong.strip().strip("|").split("|")]
 
 
-def md_html(chu: str) -> str:
+TRICH_TOI_DA = 8   # QA KT-0110-C6A-03: trích dẫn ">" lồng tối đa 08 tầng; sâu hơn gộp phẳng – không đệ quy theo độ sâu
+_DAU_TRICH = re.compile(r"(?:\s*>)+\s?")
+
+
+def md_html(chu: str, _tang: int = 0) -> str:
     dong, ra, i = chu.replace("\r\n", "\n").split("\n"), [], 0
     doan: list[str] = []
 
@@ -384,7 +412,11 @@ def md_html(chu: str) -> str:
             while i < len(dong) and dong[i].startswith(">"):
                 trich.append(dong[i][1:].lstrip())
                 i += 1
-            ra.append("<blockquote>" + md_html("\n".join(trich)) + "</blockquote>")
+            if _tang + 1 >= TRICH_TOI_DA:   # tầng cuối: bỏ mọi dấu ">" còn lại, hiện chữ phẳng (tuyến tính)
+                phang = [_DAU_TRICH.sub("", x, count=1) if x.lstrip().startswith(">") else x for x in trich]
+                ra.append("<blockquote><p>" + "<br>".join(_dong(x) for x in phang if x.strip()) + "</p></blockquote>")
+            else:
+                ra.append("<blockquote>" + md_html("\n".join(trich), _tang + 1) + "</blockquote>")
             continue
         if not d.strip():
             xong_doan()

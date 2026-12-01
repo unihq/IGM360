@@ -360,3 +360,46 @@ class KiemLuotAC6a(NenP15):   # QA LUOTA-C6A (30fafc7) KT-0110-C6A-01, -02; CPO 
         self.assertIn("<strong>đậm</strong>", chiase.md_html("**đậm**"))                            # vẫn vẽ đúng mẫu thường
         self.assertIn('href="https://vi.example/a_b"', chiase.md_html("[x](https://vi.example/a_b)"))
         self.assertIn("<em>nghiêng</em>", chiase.md_html("_nghiêng_ và *x*"))
+
+
+class KiemSuaC6b(NenP15):
+    """QA LUOTA-C6B (CPO SUA-C6B): KT-0110-C6A-03 trích dẫn lồng sâu + đầu báo mọi phản hồi /s/; KT-0110-C6B-01 tên trống giữ NULL."""
+
+    def test_kt_c6a_03_trich_sau(self):   # 1.000 và 10.000 tầng ">" → 200, < 1 giây, lồng tối đa TRICH_TOI_DA tầng
+        import time
+        from fastapi.testclient import TestClient
+        from maychu import khoidong
+        for sau in (1000, 10000):
+            ht = self.cuoc(f"Trích {sau}")
+            self.tin(ht, "Hỏi")
+            self.tin(ht, ">" * sau + " a", vai="ai")
+            ma = chiase.tao(ht, self.ng, self.dl)["ma_lienket"]
+            t = time.perf_counter()
+            r = TestClient(khoidong.app, raise_server_exceptions=False).get("/s/" + ma, headers=UA)
+            self.assertLess(time.perf_counter() - t, 1.0, sau)
+            self.assertEqual(r.status_code, 200, sau)
+            self.assertEqual(r.text.count("<blockquote>"), chiase.TRICH_TOI_DA, sau)
+            self.assertIn("<p>a</p></blockquote>", r.text)
+
+    def test_kt_c6a_03_loi_du_dau_bao(self):   # dựng trang lỗi → 500 vẫn đủ no-store / CSP sandbox / noindex
+        from fastapi.testclient import TestClient
+        from maychu import khoidong
+        ht = self.cuoc("Lỗi dựng")
+        self.tin(ht, "Hỏi")
+        ma = chiase.tao(ht, self.ng, self.dl)["ma_lienket"]
+        k = TestClient(khoidong.app, raise_server_exceptions=False)
+        for ham in ("trang", "tim_cong_khai"):
+            with mock.patch.object(chiase, ham, side_effect=RuntimeError("hỏng")), self.assertLogs("maychu.khoidong", "ERROR"):
+                r = k.get("/s/" + ma, headers=UA)
+            self.assertEqual(r.status_code, 500, ham)
+            self.assertEqual((r.headers.get("cache-control"), r.headers.get("content-security-policy"), r.headers.get("x-robots-tag")),
+                             ("no-store", chiase.CSP, chiase.ROBOTS), ham)
+
+    def test_kt_c6b_01_chi_sua_dia_chi_giu_ten_theo_cuoc(self):   # chỉ gửi địa chỉ → nhan vẫn NULL → đổi tên cuộc, link hiện tên mới
+        c, ht = self.khach(), self.cuoc("Tên cũ")
+        self.tin(ht, "Hỏi")
+        ma = self.post(c, f"/trochuyen/{ht}/chiase")["ma_lienket"]
+        self.post(c, f"/chiase/{ma}/doi", {"duongdan": "dia-chi-y"})
+        self.assertIsNone(self.h18(ma, "nhan"))
+        self.dat(ht, tieude="Tên mới")
+        self.assertEqual([x["nhan"] for x in c.get("/api/chiase").json()["ds"]], ["Tên mới"])

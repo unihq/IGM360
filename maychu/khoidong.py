@@ -204,10 +204,14 @@ def trang_chiase(khoa: str, request: Request) -> Response:
     ua = request.headers.get("user-agent", "")
     if chiase.la_may_chan(ua, request.headers.get("signature-agent")):
         return Response("403", status_code=403, media_type="text/plain", headers=dau)
-    hang = chiase.tim_cong_khai(khoa)
-    if not hang:
-        return HTMLResponse(chiase.trang_khong_co(), status_code=404, headers=dau)
-    html = chiase.trang(hang)   # dựng trang TRƯỚC, đếm SAU: bộ đếm lỗi không bao giờ làm hỏng trang (CDA mục 22 N-C6a-1)
+    try:   # QA KT-0110-C6A-03: lỗi dựng trang → 500 vẫn đủ no-store / CSP / noindex (không để lớp lỗi chung trả thiếu đầu báo)
+        hang = chiase.tim_cong_khai(khoa)
+        if not hang:
+            return HTMLResponse(chiase.trang_khong_co(), status_code=404, headers=dau)
+        html = chiase.trang(hang)   # dựng trang TRƯỚC, đếm SAU: bộ đếm lỗi không bao giờ làm hỏng trang (CDA mục 22 N-C6a-1)
+    except Exception:   # noqa: BLE001
+        logging.getLogger(__name__).exception("dựng trang link chia sẻ lỗi")
+        return Response("500", status_code=500, media_type="text/plain", headers=dau)
     if "prefetch" not in (request.headers.get("sec-purpose", "") + request.headers.get("purpose", "")).lower():
         try:
             chiase.dem_xem(hang, api._ip(request), ua, request.cookies.get(api.COOKIE))
