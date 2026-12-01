@@ -159,6 +159,8 @@ class KiemT605(NenT604):
             trochuyen.tep_ai(t1, 5, self.ng, self.dl)
         con = lambda: [x["con"] for x in next(t for t in trochuyen.xem(ht, self.ng, self.dl)["tinnhan"] if t["id"] == t1)["tep"]]
         self.assertEqual(con(), [True, True])                                                     # thẻ tệp phần mềm: còn (bản giữ cùng link)
+        with mock.patch.object(trochuyen, "_ban_giu_link", side_effect=AssertionError("mở Bot mỗi tệp")):   # CDA mục 35 NÊN:
+            self.assertEqual(con(), [True, True])                                                 # xem đọc id link sống 01 lần
         self.post(c, f"/chiase/{ma}/thuhoi")                                                      # link thu hồi → thư mục mất → đã dọn
         self.assertEqual(con(), [False, False])
         with self.assertRaises(trochuyen.LoiDuyet) as e:

@@ -808,11 +808,13 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
                             f" WHERE hoithoai_id = ?{dk} ORDER BY luc DESC, rowid DESC LIMIT ?",
                             (hoithoai_id, *ts, gioihan + 1)).fetchall()
             con_cu = len(ds) > gioihan
+            song = [x[0] for x in cn.execute("SELECT id FROM chiase_lienket WHERE hoithoai_id = ? AND thuhoi_luc IS NULL",
+                                             (hoithoai_id,))] if any(r[1] == "ai" and r[7] for r in ds) else []   # QĐ740 (CDA mục 35 NÊN): 01 lần
             tin = []
             for r in reversed(ds[:gioihan]):
                 t = dict(zip(("id", "vai", "noidung", "nhatky_ai_id", "luc", "trangthai"), r[:6]), phu=_doc_phu(r[6]))
                 if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
-                    t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0])
+                    t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0], link_song=song)
                 tin.append(t)
             ket = [p for p in (_doc_phu(r[0]) for r in cn.execute(   # tin kết quả Lưu / Từ chối của CẢ cuộc (không chỉ trang này)
                 "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
@@ -1016,7 +1018,7 @@ def _tep_da_cho(luot_goc: str, thumuc=None) -> list[dict] | None:
     return ra or None
 
 
-def _tep_tin_ai(phu, tep_json: str, thumuc=None, tin_id: str | None = None) -> list[dict]:
+def _tep_tin_ai(phu, tep_json: str, thumuc=None, tin_id: str | None = None, link_song: list | None = None) -> list[dict]:
     """Tệp của tin AI cho giao diện: {ten (tên hiện = phần cuối), co, con (còn trên đĩa – R10; QĐ740: hoặc còn bản giữ cùng link
     đang sống), xem (A37 nhận – QĐ710), qua_lon (> 5 MB – R12)}. Không trả đường dẫn, băm."""
     try:
@@ -1032,7 +1034,7 @@ def _tep_tin_ai(phu, tep_json: str, thumuc=None, tin_id: str | None = None) -> l
         if not isinstance(t, dict):
             continue
         p = _tep_trong(goc, t.get("ten")) if goc is not None and goc.is_dir() else None
-        con = bool(p and p.is_file()) or bool(tin_id and _ban_giu_link(tin_id, i, thumuc))   # QĐ740: A36 / A37 đọc được bản link
+        con = bool(p and p.is_file()) or bool(tin_id and _ban_giu_trong(link_song or [], tin_id, i, thumuc))   # QĐ740: A36 / A37 đọc được bản link
         ten = re.split(r"[\\/]", str(t.get("ten") or ""))[-1]
         co = t.get("co") or 0
         ra.append({"ten": ten, "co": co, "con": con, "xem": Path(ten).suffix.lower() in DUOI_XEM,
@@ -1311,7 +1313,6 @@ def tep_ai(tin_id: str, so, nguoidung_id: str, thumuc=None, xem: bool = False) -
 
 def _ban_giu_link(tin_id: str, so, thumuc=None) -> Path | None:
     """QĐ740: bản `<mã tin>_<số>` trong thư mục của 01 link ĐANG SỐNG (thuhoi_luc trống) của cuộc chứa tin; không có → None."""
-    from maychu.hethong.mohinh import chiase
     try:
         so = int(so)
     except (TypeError, ValueError):
@@ -1322,8 +1323,14 @@ def _ban_giu_link(tin_id: str, so, thumuc=None) -> Path | None:
                                        " WHERE t.id = ? AND c.thuhoi_luc IS NULL", (tin_id,))]
     finally:
         cn.close()
-    for i in ds:
-        p = chiase.thumuc_tep(i, thumuc) / f"{tin_id}_{so}"
+    return _ban_giu_trong(ds, tin_id, so, thumuc)
+
+
+def _ban_giu_trong(id_links: list, tin_id: str, so: int, thumuc=None) -> Path | None:
+    """Bản `<mã tin>_<số>` (tệp thật, không liên kết mềm) trong thư mục 01 trong các link đang sống `id_links` – không mở Bot."""
+    from maychu.hethong.mohinh import chiase
+    for i in id_links:
+        p = chiase.thumuc_tep(i, thumuc) / f"{tin_id}_{int(so)}"
         if p.is_file() and not p.is_symlink():
             return p
     return None
