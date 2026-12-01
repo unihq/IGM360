@@ -38,7 +38,7 @@ _COT = ("id", "hoithoai_id", "ma_lienket", "duongdan_tuchon", "nhan", "moc_tin_i
 
 CHU = {
     "dai": "Địa chỉ link cần từ 03 đến 64 ký tự.",   # TAM P15-06 – chờ anh chốt (QĐ648)
-    "trung": "Địa chỉ này đã có link khác dùng. Chọn địa chỉ khác.",   # TAM P15-07 – chờ anh chốt (QĐ648)
+    "trung": "Địa chỉ đã dùng, chọn địa chỉ khác",   # TAM QĐ733 (thay P15-07) – chờ anh chốt (QĐ648)
     "nhan": "Tên quá dài",   # QĐ208 #18 (cùng câu đổi tên cuộc)
     "khong_ton_tai": "Link không tồn tại",   # TAM P15-14 – chờ anh chốt (QĐ648)
     "khong_ton_tai_2": "Link đã bị thu hồi hoặc không đúng. Hỏi lại người gửi link.",   # TAM P15-14
@@ -47,7 +47,7 @@ CHU = {
 
 
 class TrungDuongDan(ValueError):
-    """A22: địa chỉ tự đặt trùng mã / địa chỉ của 01 link KHÁC đang sống → 409 (link đã thu hồi trả lại địa chỉ)."""
+    """A22: địa chỉ tự đặt trùng mã / địa chỉ của 01 dòng H18 KHÁC, kể cả link đã thu hồi → 409 (QĐ733)."""
 
 
 def chuan_dia_chi(chu: str | None) -> str:
@@ -103,15 +103,15 @@ def _doc(cn, dk: str, ts: tuple) -> dict | None:
 
 
 def _dia_chi_trung(cn, dia_chi: str, tru_id: str | None = None) -> bool:
-    """N-C6-3 đính chính: địa chỉ (chữ thường) trùng mã (so chữ thường) hoặc địa chỉ của 01 link KHÁC đang sống."""
-    return bool(cn.execute("SELECT 1 FROM chiase_lienket WHERE thuhoi_luc IS NULL AND id IS NOT ? AND (lower(ma_lienket) = ?"
-                           " OR duongdan_tuchon = ?)", (tru_id, dia_chi, dia_chi)).fetchone())
+    """QĐ733 (đính chính lại N-C6-3, CDA phiếu 23 mục 28): địa chỉ (chữ thường) trùng mã (so chữ thường) hoặc địa chỉ của MỌI dòng
+    H18 KHÁC, kể cả link đã thu hồi (giữ chỗ – link mới cùng cuộc cũng không lấy lại); chỉ trả lại khi cuộc gốc xóa hẳn (xoa_han)."""
+    return bool(cn.execute("SELECT 1 FROM chiase_lienket WHERE id IS NOT ? AND (lower(ma_lienket) = ? OR duongdan_tuchon = ?)",
+                           (tru_id, dia_chi, dia_chi)).fetchone())
 
 
 def _ma_trung(cn, ma: str) -> bool:
-    """Mã mới không trùng mã của mọi dòng (UNIQUE) và không trùng địa chỉ của link đang sống."""
-    return bool(cn.execute("SELECT 1 FROM chiase_lienket WHERE ma_lienket = ? OR (thuhoi_luc IS NULL AND duongdan_tuchon = ?)",
-                           (ma, ma.lower())).fetchone())
+    """Mã mới không trùng mã (UNIQUE) và không trùng địa chỉ của MỌI dòng, kể cả link đã thu hồi (QĐ733)."""
+    return bool(cn.execute("SELECT 1 FROM chiase_lienket WHERE ma_lienket = ? OR duongdan_tuchon = ?", (ma, ma.lower())).fetchone())
 
 
 def tao(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
@@ -177,7 +177,7 @@ def thuhoi(ma: str, nguoidung_id: str, thumuc=None) -> dict:
 
 def doi(ma: str, nguoidung_id: str, nhan: str | None = None, duongdan: str | None = None, thumuc=None) -> dict:
     """A22: tên link (gộp khoảng trắng, ≤ 120; trống = theo tên cuộc) + địa chỉ tự đặt chuẩn hóa `chuan_dia_chi` (chữ thường, số,
-    gạch nối), 3–64 sau chuẩn hóa (trống = bỏ, chỉ còn mã). Trùng mã / địa chỉ của 01 link KHÁC đang sống → TrungDuongDan (409);
+    gạch nối), 3–64 sau chuẩn hóa (trống = bỏ, chỉ còn mã). Trùng mã / địa chỉ của 01 dòng KHÁC, kể cả đã thu hồi → TrungDuongDan (409, QĐ733);
     đổi địa chỉ thì địa chỉ cũ trả lại (404). Lỗi thì không đổi gì (N-C6-3 đính chính – CDA phiếu 23 mục 21)."""
     doi_nhan, doi_dc = nhan is not None, duongdan is not None   # QA KT-0110-C6A-01: gửi chuỗi TRỐNG = xóa (không bị bỏ qua như None)
     if doi_nhan:

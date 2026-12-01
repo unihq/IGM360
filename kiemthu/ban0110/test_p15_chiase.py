@@ -3,8 +3,8 @@ CPO CUM6-SOAT-TL: HC-04 TẠM – cuộc ở mục Đã xóa → `/s/` 404, khô
 
 - T6-01 (`test_pd51_chiase`): tạo 02 lần cùng cuộc → cùng mã, mốc dời tới tin cuối; 01 cuộc 01 link (cả khi gọi song song –
   N-C6-2); thu hồi → 404, tạo lại → mã mới; đổi tên + địa chỉ tự đặt chuẩn hóa kiểu slug 3–64 (dưới 03 ký tự → 400; trùng mã /
-  địa chỉ của link KHÁC đang sống → 409; tra không phân biệt hoa thường; đổi / thu hồi trả lại địa chỉ – N-C6-3 đính chính CDA
-  phiếu 23 mục 21); cuộc người khác / `daxoa` → 404; 401 chưa đăng nhập; POST thiếu đầu báo → 403.
+  địa chỉ của link KHÁC đang sống → 409; tra không phân biệt hoa thường; đổi địa chỉ trả lại địa chỉ cũ – N-C6-3 đính chính CDA
+  phiếu 23 mục 21; QĐ733: địa chỉ + mã của link ĐÃ THU HỒI giữ chỗ → 409); cuộc người khác / `daxoa` → 404; 401 chưa đăng nhập; POST thiếu đầu báo → 403.
 - T6-02 (`test_pd52_trang_cong_khai`): `/s/{mã}` ngoài `/api`, miễn đăng nhập; CSP `sandbox` riêng không bị lớp chung đè
   (N-C6-1), `noindex`, 0 `<script`, 0 tin hệ thống / thẻ / bước công cụ / khối ẩn / tin lỗi, tin sau mốc không có (so số giây +
   rowid – N-C6-5); máy tìm kiếm / máy AI → 403; thu hồi → 404; chế độ an toàn chặn (503); đếm 02 lần / 30 phút = 01, 0 IP gốc,
@@ -15,6 +15,7 @@ CPO CUM6-SOAT-TL: HC-04 TẠM – cuộc ở mục Đã xóa → `/s/` 404, khô
 import json
 import re
 import threading
+from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
@@ -22,7 +23,7 @@ from kiemthu.ban0110.test_p14_maychu import NenP14
 from kiemthu.ban0110.test_pd106_luu_kynang import H
 from maychu.dulieu import ketnoi, maso
 from maychu.hethong import antoan
-from maychu.hethong.mohinh import chiase
+from maychu.hethong.mohinh import chiase, trochuyen
 
 GOC = Path(__file__).resolve().parents[2]
 UA = {"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/131.0"}
@@ -99,8 +100,17 @@ class KiemT601(NenP15):
         moi = self.post(c, f"/trochuyen/{ht}/chiase")["ma_lienket"]                            # N-C6-2: tạo lại → mã mới
         self.assertNotEqual(moi, ma)
         self.assertEqual(self.so_dong(ht), (2, 1))
-        self.assertEqual(self.post(c, f"/chiase/{moi}/doi", {"duongdan": "ty-gia-moi"})["duongdan"], "/s/ty-gia-moi")   # địa chỉ của link đã thu hồi dùng lại được
-        self.assertEqual(k.get("/s/ty-gia-moi", headers=UA).status_code, 200)
+        # QĐ733 (anh "Chọn B" 01/12 08:29; đính chính N-C6-3): địa chỉ + mã của link ĐÃ THU HỒI giữ chỗ → 409, câu TẠM
+        r = c.post(f"/api/chiase/{moi}/doi", json={"duongdan": "ty-gia-moi"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, "Địa chỉ đã dùng, chọn địa chỉ khác"))
+        with closing(ketnoi.mo("Bot", self.dl)) as cn:                                       # mã link đã thu hồi đúng dạng địa chỉ
+            cn.execute("UPDATE chiase_lienket SET ma_lienket = 'ma-cu-thu-hoi-0123456789' WHERE ma_lienket = ?", (ma,))
+            cn.commit()
+        self.post(c, f"/chiase/{moi}/doi", {"duongdan": "MA CU THU HOI 0123456789"}, 409)
+        self.assertIsNone(self.h18(moi, "duongdan_tuchon"))                                    # lỗi không đổi gì
+        self.assertEqual(k.get("/s/ty-gia-moi", headers=UA).status_code, 404)                  # địa chỉ giữ chỗ vẫn không mở
+        self.assertEqual(self.post(c, f"/chiase/{moi}/doi", {"duongdan": "ty-gia-moi-2"})["duongdan"], "/s/ty-gia-moi-2")
+        self.assertEqual(k.get("/s/ty-gia-moi-2", headers=UA).status_code, 200)
         # người khác / daxoa → 404
         khac = maso.tao()
         ht_khac = self.cuoc("Lạ", ng=khac)
@@ -120,6 +130,25 @@ class KiemT601(NenP15):
         self.assertEqual(k.get("/api/chiase").status_code, 401)
         r = k.post(f"/api/trochuyen/{ht}/chiase", json={})
         self.assertEqual((r.status_code, r.json()["detail"]), (403, "Thiếu dấu của trang IGM360"))
+
+    def test_qd733_giu_cho_toi_khi_xoa_han(self):   # CDA phiếu 23 mục 28: giải phóng chỉ khi cuộc gốc xóa hẳn (xoa_han xóa H18)
+        c, k = self.khach(), self.cong()
+        hta, htb = self.cuoc("Cuộc A"), self.cuoc("Cuộc B")
+        for ht in (hta, htb):
+            self.tin(ht, "Hỏi")
+        ma_a, ma_b = (self.post(c, f"/trochuyen/{ht}/chiase")["ma_lienket"] for ht in (hta, htb))
+        self.post(c, f"/chiase/{ma_a}/doi", {"duongdan": "dia-chi-x"})
+        self.post(c, f"/chiase/{ma_a}/thuhoi")
+        self.post(c, f"/chiase/{ma_b}/doi", {"duongdan": "dia-chi-x"}, 409)                     # link khác đặt lại x
+        ma_a2 = self.post(c, f"/trochuyen/{hta}/chiase")["ma_lienket"]
+        self.post(c, f"/chiase/{ma_a2}/doi", {"duongdan": "dia-chi-x"}, 409)                    # link mới CÙNG cuộc cũng không lấy lại
+        for duong in ("/s/dia-chi-x", "/s/" + ma_a):
+            self.assertEqual(k.get(duong, headers=UA).status_code, 404, duong)
+        self.post(c, f"/chiase/{ma_a2}/thuhoi")
+        self.dat(hta, trangthai="daxoa")
+        trochuyen.xoa_han(hta, self.dl)                                                          # xóa hẳn cuộc A → H18 của A mất
+        self.assertEqual(self.post(c, f"/chiase/{ma_b}/doi", {"duongdan": "dia-chi-x"})["duongdan"], "/s/dia-chi-x")
+        self.assertEqual(k.get("/s/dia-chi-x", headers=UA).status_code, 200)
 
     def test_n_c6_2_song_song(self):   # hoithoai_id không UNIQUE → tạo trong BEGIN IMMEDIATE: 08 lần gọi cùng lúc → 01 dòng
         ht = self.cuoc("Song song")
