@@ -11,8 +11,8 @@
 
 ## 3. Luật bắt buộc
 
-- Mọi đường gọi cần đăng nhập dùng `Depends(can_dang_nhap)`; chỉ vài đường công khai đã chốt (sức khỏe, trang về của đăng nhập Drive, trang link chia sẻ `/s/{mã}` – F09).
-- Trang link chia sẻ `/s/{mã}` (0.11.0 P15, QĐ439, F09): đặt ở `maychu/khoidong.py` ngoài `/api`, miễn đăng nhập, chỉ đọc; máy chủ dựng HTML 0 script; CSP `sandbox` riêng (đường nằm trong `DUONG_DAU_RIENG`, lớp `dau_bao_ve` không đè), `X-Robots-Tag: noindex`, máy tìm kiếm / máy AI → 403; chế độ an toàn vẫn chặn (không thêm `/s` vào đường mở).
+- Mọi đường gọi cần đăng nhập dùng `Depends(can_dang_nhap)`; chỉ vài đường công khai đã chốt (sức khỏe, trang về của đăng nhập Drive, trang link chia sẻ `/s/{mã}` – F09; tải / xem tệp AI tạo của trang đó `/s/{mã}/tep/{k}`, `/s/{mã}/xem/{k}` – QĐ731 T6-04).
+- Trang link chia sẻ `/s/{mã}` (0.11.0 P15, QĐ439, F09): đặt ở `maychu/khoidong.py` ngoài `/api`, miễn đăng nhập, chỉ đọc; máy chủ dựng HTML 0 script; CSP `sandbox allow-downloads` riêng (T6-04: chỉ thêm cờ tải xuống, KHÔNG allow-scripts / allow-popups – "Xem" mở thẻ hiện tại; tệp xem dùng CSP_XEM_TRANG / CSP_XEM_SVG như A37; `k` chỉ là số thứ tự tệp, không nhận đường / mã tin) (đường nằm trong `DUONG_DAU_RIENG`, lớp `dau_bao_ve` không đè), `X-Robots-Tag: noindex`, máy tìm kiếm / máy AI → 403; chế độ an toàn vẫn chặn (không thêm `/s` vào đường mở).
 - Mã phiên ở cookie HttpOnly, SameSite=Strict, Secure.
 - Đường ghi (POST) yêu cầu đầu báo của giao diện; không thêm đường ghi bằng GET. Ngoại lệ duy nhất: `GET /s/{mã}` ghi bằng GET đúng 01 việc – đếm lượt xem vào H18 `luotxem_json` (`{tong, khach, cuoi, ngay, gan_day}`, băm HMAC muối HKDF, 0 IP gốc; CDA N-C6-4 + đính chính mục 21); đếm SAU khi dựng trang, lỗi bộ đếm chỉ ghi nhật ký – trang không bao giờ 500 vì đếm (CDA mục 22).
 - Luồng sự kiện (N0): `GET /api/trochuyen/luot/{id}/sukien` chỉ đọc, `text/event-stream`, `Cache-Control: no-cache`; không thêm lớp nén cho đường này.
