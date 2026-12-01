@@ -147,7 +147,10 @@ def danh_sach(nguoidung_id: str, thumuc=None) -> list[dict]:
     return [_ra(x, thumuc, " ".join(str(t or "").split())[:NHAN_TOI_DA] or None) for x, t in ds]
 
 
-def qr(ma: str, nguoidung_id: str, goc: str, thumuc=None) -> dict:
+QR_IN = 10   # QĐ739: ảnh .png tải về – mỗi ô 10 px (đủ nét khi in)
+
+
+def qr(ma: str, nguoidung_id: str, goc: str, thumuc=None, kieu: str = "svg") -> dict:
     """QĐ730 (CPO QD730-HOI-TL hướng A; CDA QD730-SOAT-KQ): mã QR của 01 link đang sống của chính người dùng, cuộc trong
     `TRANGTHAI_XEM` (Đã xóa → 404, QĐ729; Lưu trữ vẫn có). Nội dung = `goc` (`request.base_url`: https + tên miền đang mở, như
     `api._duong_ve`) + đường link = đúng link nút "Chép link". Chỉ đọc, chỉ trả `qr_svg`; không có → LookupError (404)."""
@@ -159,6 +162,8 @@ def qr(ma: str, nguoidung_id: str, goc: str, thumuc=None) -> dict:
         cn.close()
     if not tt or tt[0] not in TRANGTHAI_XEM:
         raise LookupError("khong_co")
+    if kieu == "png":   # QĐ739: tệp .png tải về, tên ma-qr-<địa chỉ hoặc mã>.png (TẠM P15-18)
+        return {"png": _png_qr(goc.rstrip("/") + _duongdan(hang)), "ten": "ma-qr-" + (hang["duongdan_tuchon"] or hang["ma_lienket"]) + ".png"}
     return {"qr_svg": _svg_qr(goc.rstrip("/") + _duongdan(hang))}
 
 
@@ -169,6 +174,15 @@ def _svg_qr(noi_dung: str) -> str:
     ra = io.BytesIO()
     segno.make_qr(noi_dung, error="m").save(ra, kind="svg", scale=5, border=2, dark="#1F2329", xmldecl=False)
     return ra.getvalue().decode()
+
+
+def _png_qr(noi_dung: str) -> bytes:
+    """QĐ739 (anh "Chọn B" HC-15): ảnh .png nền trắng, mỗi ô `QR_IN` px, cùng mã / màu như `_svg_qr`; segno có sẵn, 0 thư viện."""
+    import io
+    import segno
+    ra = io.BytesIO()
+    segno.make_qr(noi_dung, error="m").save(ra, kind="png", scale=QR_IN, border=2, dark="#1F2329", light="white")
+    return ra.getvalue()
 
 
 def _sua(ma: str, nguoidung_id: str, lam, thumuc=None):

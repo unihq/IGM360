@@ -179,7 +179,7 @@ class KiemQrGd(unittest.TestCase):
     def test_pd52_qr_khoi(self):
         self.assertIn("api('/chiase/' + encodeURIComponent(ma) + '/qr')", self.p15)              # tải khi bấm, không dựng N mã
         for v in ("<div class=\"p15-qr-ma\">' + svg + '</div>", "esc(CHU_P15.qrTieu)", "esc(CHU_P15.qrGiai)",
-                  "p15Nut('btn btn-phu', 'taiQr', ma, 'download', CHU_P15.taiQr)", "{type: 'image/svg+xml'}", "fill=\"white\"", "'.svg'"):
+                  "p15Nut('btn btn-phu', 'taiQr', ma, 'download', CHU_P15.taiQr)", "'/qr?kieu=png'", "'.png'"):   # QĐ739: tải .png
             self.assertIn(v, self.p15)
         css = {".p15-qr-nut[aria-expanded=\"true\"]{background:var(--xam)}",
                ".p15-qr{display:flex;gap:16px;align-items:center;border:1px solid var(--ke);border-radius:10px;padding:14px}",

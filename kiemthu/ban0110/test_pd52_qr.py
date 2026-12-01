@@ -7,7 +7,9 @@
   có QR; chưa đăng nhập → 401; `Cache-Control: no-store`; 0 ghi (H18 không đổi, 0 F04).
 """
 import re
+import struct
 import unittest
+import zlib
 
 import segno
 
@@ -113,3 +115,62 @@ class KiemPD52QR(NenP15):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def o_png(du: bytes):
+    """Giải PNG segno (bảng màu 1 bit, lọc 0 / 2): đọc tâm từng ô → tập ô tối (màu #1F2329), cỡ ảnh, cỡ ô."""
+    assert du.startswith(b"\x89PNG\r\n\x1a\n")
+    i, nen, bang, idat = 8, None, [], b""
+    while i < len(du):
+        n, loai = struct.unpack(">I4s", du[i:i + 8])
+        than = du[i + 8:i + 8 + n]
+        if loai == b"IHDR":
+            nen = struct.unpack(">IIBBBBB", than)
+        elif loai == b"PLTE":
+            bang = [than[j:j + 3] for j in range(0, n, 3)]
+        elif loai == b"IDAT":
+            idat += than
+        i += 12 + n
+    rong, cao, sau_bit, kieu_mau = nen[:4]
+    assert (sau_bit, kieu_mau) == (1, 3), nen
+    toi = bang.index(bytes.fromhex("1F2329"))
+    tho, dong = zlib.decompress(idat), (rong + 7) // 8
+    hang, truoc = [], bytes(dong)
+    for r in range(cao):
+        loc, du_hang = tho[r * (dong + 1)], tho[r * (dong + 1) + 1:(r + 1) * (dong + 1)]
+        assert loc in (0, 2), loc                                                              # segno: lọc 0 (thường) / 2 (chép hàng trên)
+        du_hang = du_hang if loc == 0 else bytes((x + y) & 255 for x, y in zip(du_hang, truoc))
+        hang.append(du_hang)
+        truoc = du_hang
+    px = lambda x, y: (hang[y][x // 8] >> (7 - x % 8)) & 1
+    return hang, rong, cao, toi, px
+
+
+class KiemQD739Png(KiemPD52QR):
+    """QĐ739: GET /api/chiase/{mã}/qr?kieu=png → image/png nền trắng, scale ≥ 10, tên ma-qr-<địa chỉ hoặc mã>.png (TẠM P15-18)."""
+
+    def test_qd739_png(self):
+        c, ht, ma = self.link()
+        for duong, ten, url in ((ma, ma, ma), ("bao-cao-qr", "bao-cao-qr", "bao-cao-qr")):
+            if duong != ma:
+                self.post(c, f"/chiase/{ma}/doi", {"duongdan": duong})
+            r = c.get(f"/api/chiase/{ma}/qr?kieu=png")
+            self.assertEqual((r.status_code, r.headers["content-type"]), (200, "image/png"))
+            self.assertIn("no-store", r.headers["cache-control"])
+            self.assertEqual(r.headers["content-disposition"], f'attachment; filename="ma-qr-{ten}.png"')
+            hang, rong, cao, toi, px = o_png(r.content)
+            q = segno.make_qr("http://testserver/s/" + url, error="m")
+            self.assertGreaterEqual(chiase.QR_IN, 10)
+            self.assertEqual((rong, cao), q.symbol_size(scale=chiase.QR_IN, border=VIEN))
+            k = chiase.QR_IN
+            o = {(y // k, x // k) for y in range(k // 2, cao, k) for x in range(k // 2, rong, k) if px(x, y) == toi}
+            self.assertEqual(o, o_ma_tran("http://testserver/s/" + url)[0])                     # từng ô khớp ma trận segno
+            self.assertNotEqual(px(1, 1), toi)                                                    # viền ngoài nền trắng
+
+    def test_qd739_png_404(self):
+        c, ht, ma = self.link()
+        self.post(c, f"/chiase/{ma}/thuhoi")
+        r = c.get(f"/api/chiase/{ma}/qr?kieu=png")
+        self.assertEqual(r.status_code, 404)
+        r = c.get(f"/api/chiase/{ma}/qr?kieu=gif")
+        self.assertIn(r.status_code, (404, 422))

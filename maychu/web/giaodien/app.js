@@ -2404,12 +2404,9 @@ async function p15Qr(ma) {   // hộp chia sẻ: khối chen dưới hàng nút 
   if (n.getAttribute('aria-expanded') === 'true') { if (cu && cu.classList.contains('p15-qr')) cu.remove(); n.setAttribute('aria-expanded', 'false'); return; }
   const svg = (await api('/chiase/' + encodeURIComponent(ma) + '/qr')).qr_svg;   // máy chủ dựng mã (A43), chỉ chủ link đang sống
   if (!n.isConnected) return; vo.insertAdjacentHTML(dong ? 'beforeend' : 'afterend', p15HtmlQr(ma, svg)); n.setAttribute('aria-expanded', 'true'); }
-function p15TaiQr(ma, x) {   // "Tải ảnh QR": tệp .svg từ chính mã đang hiện, thêm nền trắng (máy quét đọc được trên nền tối); 0 thư viện
-  const n = document.querySelector('#h-p15 [data-p15="taiQr"][data-p15-ma="' + CSS.escape(ma) + '"]'), m = n && n.closest('.p15-qr').querySelector('.p15-qr-ma svg');
-  if (!m) return; const a = document.createElement('a');
-  const u = URL.createObjectURL(new Blob([m.outerHTML.replace(/^<svg([^>]*)>/, '<svg$1><rect width="100%" height="100%" fill="white"/>')], {type: 'image/svg+xml'}));
-  a.href = u; a.download = 'ma-qr-' + String((x && x.duongdan) || ma).replace(/^\/s\//, '') + '.svg'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(u), 1000); }
+function p15TaiQr(ma, x) {   // QĐ739: "Tải ảnh QR" = tệp .png nền trắng máy chủ dựng (đủ nét khi in); tên ma-qr-<địa chỉ hoặc mã>.png (TẠM P15-18)
+  const a = document.createElement('a'); a.href = '/api/chiase/' + encodeURIComponent(ma) + '/qr?kieu=png';
+  a.download = 'ma-qr-' + String((x && x.duongdan) || ma).replace(/^\/s\//, '') + '.png'; document.body.appendChild(a); a.click(); a.remove(); }
 async function p15Bam(d) {
   const k = d.p15, ma = d.p15Ma, x = p15Tim(ma);
   try {

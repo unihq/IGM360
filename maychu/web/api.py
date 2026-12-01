@@ -6,6 +6,7 @@ Bảo vệ: mã phiên ở cookie HttpOnly, SameSite=Strict, Secure; mọi lện
 import asyncio
 import json
 import os
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
@@ -1114,11 +1115,14 @@ def ds_chiase(p: dict = Depends(can_dang_nhap)):
 
 
 @router.get("/chiase/{ma}/qr")
-def qr_chiase(ma: str, request: Request, p: dict = Depends(can_dang_nhap)):
+def qr_chiase(ma: str, request: Request, kieu: Literal["svg", "png"] = "svg", p: dict = Depends(can_dang_nhap)):
     """QĐ730: {qr_svg} – mã QR của link = base_url + đường link (trùng "Chép link"); chỉ chủ, link sống, cuộc không ở Đã xóa;
-    0 ghi, 0 F04; `no-store` (CDA QD730-SOAT-KQ)."""
+    0 ghi, 0 F04; `no-store` (CDA QD730-SOAT-KQ). QĐ739: `?kieu=png` → tệp .png nền trắng tải về `ma-qr-<địa chỉ hoặc mã>.png`."""
     from maychu.hethong.mohinh import chiase
-    kq = _lienket(lambda: chiase.qr(ma, p["nguoidung_id"], str(request.base_url)))
+    kq = _lienket(lambda: chiase.qr(ma, p["nguoidung_id"], str(request.base_url), kieu=kieu))
+    if kieu == "png":
+        return Response(kq["png"], media_type="image/png", headers={"Cache-Control": "no-store",
+                        "Content-Disposition": f'attachment; filename="{kq["ten"]}"'})
     return JSONResponse(kq, headers={"Cache-Control": "no-store"})
 
 
