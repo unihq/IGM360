@@ -1122,7 +1122,7 @@ def qr_chiase(ma: str, request: Request, kieu: Literal["svg", "png"] = "svg", p:
     kq = _lienket(lambda: chiase.qr(ma, p["nguoidung_id"], str(request.base_url), kieu=kieu))
     if kieu == "png":
         return Response(kq["png"], media_type="image/png", headers={"Cache-Control": "no-store",
-                        "Content-Disposition": f'attachment; filename="{kq["ten"]}"'})
+                        "Content-Disposition": ten_tai_ve(kq["ten"])})   # CDA SOAT-QD734-QD739 NÊN: cùng cách A36
     return JSONResponse(kq, headers={"Cache-Control": "no-store"})
 
 

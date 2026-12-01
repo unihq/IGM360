@@ -157,7 +157,7 @@ class KiemQD739Png(KiemPD52QR):
             r = c.get(f"/api/chiase/{ma}/qr?kieu=png")
             self.assertEqual((r.status_code, r.headers["content-type"]), (200, "image/png"))
             self.assertIn("no-store", r.headers["cache-control"])
-            self.assertEqual(r.headers["content-disposition"], f'attachment; filename="ma-qr-{ten}.png"')
+            self.assertEqual(r.headers["content-disposition"], f"attachment; filename*=UTF-8''ma-qr-{ten}.png")   # CDA NÊN: như A36
             hang, rong, cao, toi, px = o_png(r.content)
             q = segno.make_qr("http://testserver/s/" + url, error="m")
             self.assertGreaterEqual(chiase.QR_IN, 10)
