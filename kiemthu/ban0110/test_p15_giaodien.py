@@ -217,7 +217,7 @@ class KiemQD732Gd(unittest.TestCase):
         self.assertIn("'<span class=\"p15-ten-hang\"><b>' + esc(x.nhan || '') + '</b>' + p15NhanTt(x) + '</span>", ds)
         self.assertIn("x.trangthai_cuoc === 'daxoa'", self.p15)
         self.assertIn("x.trangthai_cuoc === 'luutru'", self.p15)
-        for v in (".p15-ten-hang{display:flex;align-items:center;gap:8px;min-width:0}", ".p15-ten-hang>b{min-width:0;flex:0 1 auto}",
+        for v in (".p15-ten-hang{display:flex;align-items:center;gap:8px;min-width:0;", ".p15-ten-hang>b{min-width:0;flex:0 1 auto}",
                   ".p15-tt{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;border:1px solid var(--ke);"
                   "background:var(--khoi);font-size:12px;font-weight:600;line-height:1;color:var(--phu);white-space:nowrap}",
                   ".p15-tt.xoa{color:var(--xem);border-color:var(--xem)}"):
@@ -232,5 +232,5 @@ class KiemQD743Gd(unittest.TestCase):
 class KiemSua743Gd(unittest.TestCase):
     def test_sua743_dong_deu_khong_nho(self):   # CPO SUA-QD743-1PX (QA LUOTA-C56-LAI): mọi dòng cao bằng nhau; 390 "Thu hồi" không nhô
         html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
-        self.assertIn(".p15-ten-hang{min-height:22px}", html)                     # dòng không nhãn cao bằng dòng có nhãn (22)
+        self.assertIn(".p15-ten-hang{display:flex;align-items:center;gap:8px;min-width:0;min-height:22px}", html)   # dòng đều (22); 01 luật / lớp (G01)
         self.assertIn(".mb .p15-nut .p15-thu{flex:0 1 auto;min-width:0}", html)    # 390: 26 + 4 × 44 + 4 × 8 + 85 = 319 > 318 → co 01 px
