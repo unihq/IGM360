@@ -78,7 +78,7 @@ console.log(JSON.stringify(ra));""")
         self.assertNotIn("hu-cham", kq[7])
         self.assertNotIn("hu-vet", kq[7])
         self.assertEqual(c[8], c[7])
-        self.assertEqual(c[9], "Đang chạy công cụ (03 bước)Tìm tệp76 giây")
+        self.assertEqual(c[9], "Đang chạy công cụ (03 bước)Tìm trong tệp76 giây")   # QĐ749: Grep "Tìm trong tệp"
         self.assertEqual(c[10], "Đã chạy 03 bước · 76 giây")
         self.assertEqual(kq[11], "")
         self.assertEqual(c[12], "Đang suy nghĩ…")
@@ -107,7 +107,7 @@ console.log(JSON.stringify(ra));""")
     def test_pd56_ten_buoc(self):
         kq = chay(r"""console.log(JSON.stringify(['Read', 'Grep', 'Glob', 'WebSearch', 'web_search', 'webSearch', 'WebFetch', 'Write',
   'Edit', 'command_execution', 'commandExecution', 'mcp_tool_call', 'LaCongCu', 'đọc kỹ năng phan-tich', 'đọc lại lượt 03–05', ''].map(huTen)));""")
-        self.assertEqual(kq, ["Đọc tệp", "Tìm tệp", "Tìm tệp", "Tra web", "Tra web", "Tra web", "Mở trang web", "Ghi tệp", "Sửa tệp",
+        self.assertEqual(kq, ["Đọc tệp", "Tìm trong tệp", "Tìm tệp", "Tra web", "Tra web", "Tra web", "Mở trang web", "Ghi tệp", "Sửa tệp",
                               "Chạy lệnh", "Chạy lệnh", "Dùng công cụ", "Dùng công cụ", "đọc kỹ năng phan-tich", "đọc lại lượt 03–05",
                               "Dùng công cụ"])
 

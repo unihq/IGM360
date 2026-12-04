@@ -2446,7 +2446,7 @@ async function nutP15(t, d) { return 'p15' in d ? p15Bam(d) : false; }
 // Ký tự mốc riêng U+E000 / U+E001 trong chữ AI bị bỏ trước khi vẽ (không giả được chỗ chèn). Lồng trích dẫn / danh sách tối đa 08 tầng.
 // Phần lấy từ mã nguồn bên thứ ba (commit af8ab1be; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/chat-render.js, dashboard/chat-acts.js – viết lại, không chép nguyên văn.
 const CHU_KHOI = {lenh: 'Lệnh', chepLenh: 'Sao chép lệnh', chepBang: 'Sao chép bảng', daChep: '✓ Đã chép',   // QĐ468 (ghim – test_pd55_chep)
-  ma: 'Mã', chepMa: 'Sao chép mã'};   // + câu chép lỗi QĐ468 viết tại chỗ dùng (mdChepKhoi – mẫu xưng hô PD09)   // TẠM P16-01 (Danhsach_Chu_Tam_0110 mục 1m) – chờ anh chốt (QĐ648)
+  ma: 'Mã', chepMa: 'Sao chép mã'};   // + câu chép lỗi QĐ468 viết tại chỗ dùng (mdChepKhoi – mẫu xưng hô PD09)   // QĐ748 (anh duyệt P16-01, 04/12 23:11)
 const MD_LENH = /^(bash|sh|shell|zsh|fish|console|terminal|powershell|pwsh|ps1?|cmd|bat|batch)$/;   // QĐ468: khối lệnh → nhãn "Lệnh"
 const MD_TEN = {py: 'Python', python: 'Python', js: 'JavaScript', javascript: 'JavaScript', mjs: 'JavaScript', ts: 'TypeScript',
   typescript: 'TypeScript', json: 'JSON', sql: 'SQL', html: 'HTML', css: 'CSS', xml: 'XML', yaml: 'YAML', yml: 'YAML', csv: 'CSV',
@@ -2648,13 +2648,13 @@ async function napTroChuyen() {
 // đổi theo SỰ KIỆN, không theo mốc giây: vừa gửi "Đang suy nghĩ…" → có bước công cụ "Đang chạy công cụ (nn bước)" + bước mới nhất
 // (kèm tham số rút gọn, chỉ lúc đang chạy, không lưu) → chữ đầu tiên "Đã chạy nn bước · nn giây" (giây đứng yên) → xong ✓ (tin đã lưu).
 // Số giây = đồng hồ thật từ lúc bong bóng mở (hiện từ giây 03 như bản vẽ). Tải lại cuộc: chỉ tên bước từ phu.buoc, không có số giây.
-// Chữ: CHU_TC '5', '6', '14' (QĐ455); tên bước QĐ571, QĐ208; TẠM P16-06, P16-07, P16-08 (CPO T705-CHU-KQ). QĐ461 0 ô biểu tượng AI, QĐ462 0 con trỏ.
-const HU_TEN = {Read: 'Đọc tệp', Grep: 'Tìm tệp' /* TẠM P16-06 */, Glob: 'Tìm tệp' /* TẠM P16-06 */, WebSearch: 'Tra web', web_search: 'Tra web',
-  webSearch: 'Tra web', WebFetch: 'Mở trang web' /* TẠM P16-07 */, Write: 'Ghi tệp', Edit: 'Sửa tệp', MultiEdit: 'Sửa tệp', file_change: 'Sửa tệp',
+// Chữ: CHU_TC '5', '6', '14' (QĐ455); tên bước QĐ571, QĐ208, QĐ749 (anh duyệt P16-06, P16-07, P16-08 04/12 23:19). QĐ461 0 ô biểu tượng AI, QĐ462 0 con trỏ.
+const HU_TEN = {Read: 'Đọc tệp', Grep: 'Tìm trong tệp', Glob: 'Tìm tệp', WebSearch: 'Tra web', web_search: 'Tra web',
+  webSearch: 'Tra web', WebFetch: 'Mở trang web', Write: 'Ghi tệp', Edit: 'Sửa tệp', MultiEdit: 'Sửa tệp', file_change: 'Sửa tệp',
   fileChange: 'Sửa tệp', Bash: 'Chạy lệnh', command_execution: 'Chạy lệnh', commandExecution: 'Chạy lệnh'};
 const HU = {t0: 0, n: 0, cuoi: null, dang: 'nghi', dung: 0, nhip: null, hen: 0, xong: {}};
 const huTen = t => { t = String(t ?? ''); return Object.prototype.hasOwnProperty.call(HU_TEN, t) ? HU_TEN[t]
-  : /[^\x00-\x7f]/.test(t) ? t : 'Dùng công cụ'; };   // tên tiếng Việt của IGM360 giữ nguyên; tên lạ, công cụ MCP → TẠM P16-08
+  : /[^\x00-\x7f]/.test(t) ? t : 'Dùng công cụ'; };   // tên tiếng Việt của IGM360 giữ nguyên; tên lạ, công cụ MCP → "Dùng công cụ" (QĐ749)
 const huSo = (mau, n) => mau.replace('{nn} ', hai(n) + ' ');   // "05 bước", "12 giây": số và đơn vị không ngắt dòng
 const huGiay = () => Math.max(0, Math.floor((Date.now() - HU.t0) / 1000));
 const huGio = () => { const g = huGiay(); return g >= 3 ? huSo(CHU_TC['6'][3], g) : ''; };
