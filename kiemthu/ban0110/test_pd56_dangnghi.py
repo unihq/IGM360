@@ -148,14 +148,24 @@ console.log(JSON.stringify([tai_lai, vua_xong, huTin({id: 't3', phu: {}}) + huNg
         self.assertLess(tin.index("huTin(x)"), tin.index("veMd(x.noidung)"))
         self.assertLess(tin.index("veMd(x.noidung)"), tin.index("huNguon(x)"))
         self.assertIn("@media (prefers-reduced-motion:reduce){.hu-cham i,.hu-vet{animation:none}"
-                      ".hu-vet{-webkit-text-fill-color:var(--phu);background:none}.hu-cham i{opacity:1}}", html)
+                      ".hu-vet{-webkit-text-fill-color:var(--hu-chu);background:none}.hu-cham i{opacity:1}}", html)
 
-    def test_pd56_mau(self):
-        """QĐ562: 0 biến màu mới; chữ trạng thái --phu, đỉnh vệt --chu – tương phản ≥ 4,5:1 trên nền khung Sáng / Tối."""
+    def test_pd56_vung_bam_cham(self):
+        """CDO SOAT-T705-GD (1): link trong "Nguồn" cao ≥ 24 (máy tính) / 44 (điện thoại); (2) 03 chấm --xanh-chu (Tối 6,53:1)."""
         html = kn_node.doc("index.html")
         css = html[html.index("/* 0.11.0 P16 T7-05"):html.index("/* het T7-05 */")]
-        self.assertIsNone(re.search(r"--[a-z0-9-]+\s*:", css))                               # 0 khai báo biến mới
-        self.assertIn("linear-gradient(90deg,var(--phu) 0%,var(--phu) 38%,var(--chu) 50%,var(--phu) 62%,var(--phu) 100%)", css)
+        self.assertIn(".hu-nguon .hu-ds a{display:inline-flex;align-items:center;min-height:24px}", css)
+        self.assertIn(".mb .hu-mo,.mb .hu-nguon .hu-ds a{min-height:44px}", css)
+        self.assertIn(".hu-cham i{width:5px;height:5px;border-radius:50%;background:var(--xanh-chu);", css)
+        self.assertNotIn("var(--xanh)", css)
+
+    def test_pd56_mau(self):
+        """CPO chốt B (SUA-T705-GD (3)): chữ / đỉnh vệt = 02 màu Quychuan 442 (bản vẽ QĐ472) ở Sáng, Tối = --phu / --chu;
+        khai báo ở :root / html.toi (khối T7-05 không khai biến); ≥ 4,5:1 trên --khoi, --xam, --phong; đỉnh vệt sáng hơn chữ."""
+        html = kn_node.doc("index.html")
+        css = html[html.index("/* 0.11.0 P16 T7-05"):html.index("/* het T7-05 */")]
+        self.assertIsNone(re.search(r"--[a-z0-9-]+\s*:", css))                               # khối T7-05 không khai biến
+        self.assertIn("linear-gradient(90deg,var(--hu-chu) 0%,var(--hu-chu) 38%,var(--hu-vet) 50%,var(--hu-chu) 62%,var(--hu-chu) 100%)", css)
 
         def bien(khoi_css):
             return dict(re.findall(r"--([a-z0-9-]+):(#[0-9A-Fa-f]{6})", khoi_css))
@@ -170,11 +180,13 @@ console.log(JSON.stringify([tai_lai, vua_xong, huTin({id: 't3', phu: {}}) + huNg
         def tp(a, b):
             x, y = sorted((sang_do(a), sang_do(b)), reverse=True)
             return (x + 0.05) / (y + 0.05)
-        for b in (sang, toi):
+        self.assertEqual((sang["hu-chu"], sang["hu-vet"]), ("#555B64", "#6B7078"))          # Quychuan 442
+        self.assertEqual((toi["hu-chu"], toi["hu-vet"]), (toi["phu"], toi["chu"]))           # Tối giữ bản dựng
+        for b in (sang, {**sang, **toi}):
+            self.assertGreater(sang_do(b["hu-vet"]), sang_do(b["hu-chu"]))                   # vệt SÁNG hơn chữ
             for nen in ("khoi", "xam", "phong"):
-                for mau in ("phu", "chu"):
-                    if nen in b:
-                        self.assertGreaterEqual(tp(b[mau], b[nen]), 4.5, (mau, nen, b[mau], b[nen]))
+                for mau in ("hu-chu", "hu-vet"):
+                    self.assertGreaterEqual(tp(b[mau], b[nen]), 4.5, (mau, nen, b[mau], b[nen]))
 
 
 if __name__ == "__main__":
