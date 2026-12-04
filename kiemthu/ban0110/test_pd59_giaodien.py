@@ -142,6 +142,12 @@ class KiemPD59NoiSuKien(unittest.TestCase):
         self.assertIn("if (ev.target.closest && ev.target.closest('#h-tua [data-dong]')) setTimeout(tdVeNut, 0);", td)
         self.assertLess(self.js.index("// <TUADUNG> "), self.js.index("if (ev.key === 'Escape') { dongHop(); dongTha(); ve(); }"))
 
+    def test_pd59_hop_390_giua_man(self):
+        """CDO SOAT-T708 T1: điện thoại hộp tua lại là thẻ giữa màn như hộp xóa (ảnh TC_tua_390, Quychuan dòng 439) – 0 tấm trượt đáy."""
+        html = kn_node.doc("index.html")
+        self.assertIn(".mb #h-tua{align-items:center;padding:16px}", html)   # cùng số luật .mb #h-p14xoa (bài P14 giữ nguyên)
+        self.assertIn(".mb #h-tua .hop{height:auto;max-height:90%;border-radius:14px}", html)
+
 
 @unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
 class KiemPD59DuongThat(NenTua):

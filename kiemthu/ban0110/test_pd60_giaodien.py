@@ -119,6 +119,12 @@ class KiemPD60NoiSuKien(unittest.TestCase):
         self.assertEqual(luat(self.html, ".tn-dung"), ["display:flex;align-items:center;gap:6px;font-size:13px;color:var(--phu)"])
         self.assertIn(".mb .tc-dung-nhan{display:none!important}", self.html)    # điện thoại: không rê chuột, không phím Esc
 
+    def test_pd60_nut_tron_390_44(self):
+        """CPO SUA-T708-1 (2): điện thoại nút tròn ô nhập (Gửi, Dừng) 44 × 44 – ảnh TC_dung_390 (QĐ448), P16_trich_390 (QĐ747),
+        Quychuan dòng 447 (≥ 44); máy tính giữ 38 (điểm 36 / 38 ở Hàng chờ anh)."""
+        self.assertEqual(luat(self.html, ".mb .nut-tron"), ["width:44px;height:44px"])
+        self.assertIn(".nut-tron{width:38px;height:38px;", self.html)
+
 
 @unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
 class KiemPD60DuongThat(NenDung):
