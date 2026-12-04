@@ -46,11 +46,11 @@ class KiemPD54Md(unittest.TestCase):
         """Thoát ký tự trước; link chỉ http(s) / mailto, tab mới noopener; bảng → <table> + nút chép; khối mã có nhãn + nút chép."""
         k = ve("<script>alert(1)</script> & <img src=x onerror=alert(1)>",
                "[a](javascript:alert(1)) [d](data:text/html,x) [v](vbscript:x) [r](/duong/noi-bo)",
-               "[b](https://x.vn/a?b=1&c=2) [m](mailto:ke@x.vn)",
+               "[b](https://x.test/a?b=1&c=2) [m](mailto:ke@x.test)",
                "| Sàn | Phí sàn | Số đơn |\n|---|---:|:---:|\n| Shopee | 12.400.000 | 1.236 |\n| TikTok Shop | 8.700.000 | 842 |",
                "```python\nprint('<b>')\n```\n\n```bash\nls -la\n```\n\n```\nSKU-01\n```",
-               "Xem https://x.vn/a_(b), rồi https://y.vn.",
-               "0 [x](https://a.vn) `0`")
+               "Xem https://x.test/a_(b), rồi https://y.test.",
+               "0 [x](https://a.test) `0`")
         self.assertNotIn("<script", k[0])
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;img", k[0])
         for h in k:
@@ -58,8 +58,8 @@ class KiemPD54Md(unittest.TestCase):
             self.assertNotRegex(h, r"href=\"(?!https?:|mailto:)", h)              # 0 link ngoài http(s) / mailto
         self.assertNotIn("<a ", k[1])
         self.assertIn("a", k[1])
-        self.assertIn('<a href="https://x.vn/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">b</a>', k[2])
-        self.assertIn('<a href="mailto:ke@x.vn" target="_blank" rel="noopener noreferrer">m</a>', k[2])
+        self.assertIn('<a href="https://x.test/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">b</a>', k[2])
+        self.assertIn('<a href="mailto:ke@x.test" target="_blank" rel="noopener noreferrer">m</a>', k[2])
         b = k[3]
         self.assertEqual(b.count("<table>"), 1)
         self.assertEqual(len(re.findall(r"<th[ >]", b)), 3)
@@ -76,8 +76,8 @@ class KiemPD54Md(unittest.TestCase):
         self.assertIn('<span class="mk-km-ten">Mã</span>', m)                      # TẠM P16-01: khối không ghi ngôn ngữ
         self.assertIn("<pre>print(&#39;&lt;b&gt;&#39;)</pre>", m)
         self.assertEqual(m.count('class="mk-km"'), 3)
-        self.assertIn('<a href="https://x.vn/a_(b)" target="_blank" rel="noopener noreferrer">https://x.vn/a_(b)</a>,', k[5])
-        self.assertIn('<a href="https://y.vn" target="_blank" rel="noopener noreferrer">https://y.vn</a>.', k[5])
+        self.assertIn('<a href="https://x.test/a_(b)" target="_blank" rel="noopener noreferrer">https://x.test/a_(b)</a>,', k[5])
+        self.assertIn('<a href="https://y.test" target="_blank" rel="noopener noreferrer">https://y.test</a>.', k[5])
         self.assertEqual(k[6].count("<a "), 1)                                     # ký tự mốc riêng trong chữ AI bị bỏ – không chèn lại
         self.assertNotRegex(k[6], "[]")
 
@@ -114,7 +114,7 @@ const mau = [
   ('**a *b ~~c `d [e](f ' + '|'.repeat(5)).repeat(2500),
   ('| a | b |\n|---|---|\n' + '| x | y |\n'.repeat(5000)),
   '```\n' + 'x'.repeat(59990),
-  ('[' .repeat(30000)) + '](https://a.vn)' + ('('.repeat(29000)),
+  ('[' .repeat(30000)) + '](https://a.test)' + ('('.repeat(29000)),
   ('<!--' + '-'.repeat(10)).repeat(4000) + 'onerror=x <script>',
 ];
 const ra = mau.map(m => { const t = Date.now(); const h = veMd(m.slice(0, 60000)); return [Date.now() - t, h.length, /<script|\son[a-z]+\s*=/i.test(h.replace(/&[a-z]+;/g, ''))]; });
@@ -125,11 +125,11 @@ console.log(JSON.stringify([sau(veMd(Array.from({length: 40}, (_, i) => ' '.repe
   sau(veMd('>'.repeat(40) + ' x'), 'blockquote')]));""")
         url = chay(r"""
 const t = Date.now(), h = veMd('https://a.example/' + ')'.repeat(60000)), ms = Date.now() - t;
-console.log(JSON.stringify([ms, h.indexOf('<a href="https://a.example/"'), veMd('x https://a.vn/b_(c)_(d)).'), veMd('(https://a.vn/b)')]));""")
+console.log(JSON.stringify([ms, h.indexOf('<a href="https://a.example/"'), veMd('x https://a.test/b_(c)_(d)).'), veMd('(https://a.test/b)')]));""")
         self.assertLess(url[0], 50, url[0])                                         # CDA N-T704-1: cắt ")" thừa bậc 1 (đếm 01 lần)
         self.assertGreaterEqual(url[1], 0)
-        self.assertIn('href="https://a.vn/b_(c)_(d)"', url[2])                      # ngoặc cân bằng vẫn giữ, ")" thừa + "." bỏ
-        self.assertIn('href="https://a.vn/b"', url[3])
+        self.assertIn('href="https://a.test/b_(c)_(d)"', url[2])                      # ngoặc cân bằng vẫn giữ, ")" thừa + "." bỏ
+        self.assertIn('href="https://a.test/b"', url[3])
         self.assertEqual(sau, [8, 9])                                               # lồng tối đa 08 tầng danh sách; trích dẫn 08 + 01
         for ms, dai, la in kq:
             self.assertLess(ms, 1000, kq)
