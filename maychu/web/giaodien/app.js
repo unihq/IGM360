@@ -2666,6 +2666,37 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
   const tn = e.closest('#ds-tin .tn'); document.querySelectorAll('#ds-tin .tn.mo').forEach(o => { if (o !== tn) o.classList.remove('mo'); });
   if (tn) tn.classList.toggle('mo');
 });
+// Cụm b – khối trích trên ô nhập (QĐ747 bản vẽ P16_trich_*: ngay trên ô nhập, cách 8 px, cùng mép trái / phải; nền --xam, bo 8, 0 vạch trái;
+// icon ngoặc kép + chữ cắt 02 dòng + nút ✕ "Bỏ trích dẫn"; chữ QĐ748 P16-02, P16-03). Gửi: chữ trích thành dòng "> " trước câu hỏi
+// (cách lưu trích dẫn trong nội dung tin – không thêm cột; học chat-quote.js 18–31). Bấm chữ trích → nhảy về tin gốc, nháy 1,2 giây (PD58).
+const TT = {trich: null}, TT_TRICH_MAX = 1200, CHU_TRICH = {bo: 'Bỏ trích dẫn', dai: 'Trích dẫn quá dài, chỉ giữ 1.200 ký tự đầu.'};   // QĐ748
+function ttTrichHtml(q) {
+  return '<div class="tt-trich" id="tc-trich"><span class="tt-trich-ico">' + icoMau(ICON.quote, 'var(--phu)', 16) + '</span>'
+    + '<button type="button" class="tt-trich-chu" data-trich-nhay="' + esc(q.id) + '"><span>' + esc(q.chu) + '</span></button>'
+    + '<button type="button" class="nut-ico nho tt-trich-bo" aria-label="' + CHU_TRICH.bo + '" title="' + CHU_TRICH.bo + '" data-trich-bo>' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>';
+}
+function ttVeTrich() {   // vẽ / gỡ khối ngay trước ô nhập (#p08 .tc-nhap) – chỉ khi có trang
+  if (typeof document === 'undefined' || !document.querySelector) return;
+  const cu = document.querySelector('#tc-trich'); if (cu) cu.remove();
+  const n = document.querySelector('#p08 .tc-nhap'); if (TT.trich && n) n.insertAdjacentHTML('beforebegin', ttTrichHtml(TT.trich));
+}
+function ttTrich(id) {   // bấm "Trích dẫn để hỏi tiếp": giữ ≤ 1.200 ký tự (đếm theo ký tự thật, không cắt đôi emoji)
+  const x = (D.tin || []).find(y => y.id === id); if (!x) return;
+  const k = Array.from(String(x.noidung || '')); if (k.length > TT_TRICH_MAX) bao(CHU_TRICH.dai, 'thongtin');
+  TT.trich = {id: x.id, chu: k.slice(0, TT_TRICH_MAX).join('')}; ttVeTrich();
+  if (typeof document !== 'undefined' && document.querySelector) { const o = document.querySelector('#tc-o'); if (o) o.focus(); }
+}
+function ttBoTrich() { TT.trich = null; ttVeTrich(); }
+function ttGhep(nd) {   // gửi tin: "> dòng trích" + dòng trống + câu hỏi; câu rỗng → không gửi, giữ khối
+  if (!nd || !TT.trich) return nd;
+  const q = TT.trich.chu.split('\n').map(l => '> ' + l).join('\n'); ttBoTrich(); return q + '\n\n' + nd;
+}
+function ttNhay(id) {   // nhảy về tin gốc (tin đang có trong khung) + nháy 1,2 giây; thôi theo đáy (PD57)
+  const e = document.querySelector('#ds-tin .tn[data-tin="' + CSS.escape(id) + '"]'); if (!e) return;
+  if (typeof CU === 'object') CU.theo = false;
+  e.scrollIntoView({block: 'center', behavior: 'smooth'}); e.classList.remove('nhay'); void e.offsetWidth; e.classList.add('nhay');
+  setTimeout(() => e.classList.remove('nhay'), 1200);
+}
 const ttChep = () => CHU_TC['11'][4];   // chữ ĐÃ DUYỆT '11' "Sao chép" cho nút chép dòng mô hình (khối chưa nạp → giữ chữ cũ "Chép")
 // </THAOTAC>
 function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
@@ -2847,7 +2878,8 @@ function cuonDo(ev) {   // sự kiện cuộn của đúng vùng tin: đo lại 
   CU.theo = cuonGan(c); if (CU.theo) CU.moi = false; cuonVeNut(); cuonMep(); }
 document.addEventListener('scroll', cuonDo, true);
 // </CUON>
-async function moHt(id) { boLuot(); if (XT && XT.ht !== id) dongXem();   // 0.11.0 PD84: sang cuộc khác thì đóng khung xem
+async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTrich();   // T7-07: sang cuộc khác bỏ khối trích
+  if (XT && XT.ht !== id) dongXem();   // 0.11.0 PD84: sang cuộc khác thì đóng khung xem
   const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id; P14.tinCu = !!d.con_cu;   // P14 T5-05: 30 tin cuối + còn tin cũ
   D.nenBat = !!d.nen_bat; D.htNen = d.nen !== false; p13NutTc();   // 0.11.0 P13 T3-06: cờ toàn hệ thống + công tắc tự tóm của cuộc
   $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh(); if (typeof p14HenDoc === 'function') p14HenDoc(id);   // P14 PD50: tự đọc sau 400 ms
@@ -2857,7 +2889,8 @@ async function moHt(id) { boLuot(); if (XT && XT.ht !== id) dongXem();   // 0.11
     if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: mở cuộc đang chạy → đáy có bong bóng đang trả lời
     theoLuot(d.luot_dang, d.tinnhan, ghimKhoa()); } }
 async function guiTin(chu) {
-  const o = $('#tc-o'), nd = (chu ?? o.value).trim(); if (!nd || S.tc === 'dang') return;
+  const o = $('#tc-o'); if (S.tc === 'dang') return;
+  const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd) return;   // T7-07 PD58: ghép khối trích
   o.value = ''; const cu = D.tin && D.htId ? D.tin : [], toi = tinHtml({vai: 'nguoi', noidung: nd});
   $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); S.tc = 'dang'; ve();
   const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight;   // vừa gửi: đưa tới đáy
@@ -3898,6 +3931,9 @@ document.addEventListener('click', async ev => {
   if ('chepKhoi' in d) { mdChepKhoi(t); return; }   // 0.11.0 T7-04 PD55: nút chép khối mã / lệnh / bảng
   if ('huMo' in d) { huMo(t); return; }   // 0.11.0 T7-05 PD56: mở / gập danh sách bước, nguồn
   if ('cuonDay' in d) { cuonDay(true); return; }
+  if (d.trichTin) { ttTrich(d.trichTin); return; }   // 0.11.0 T7-07 PD58 cụm b: khối trích trên ô nhập
+  if ('trichBo' in d) { ttBoTrich(); const o = $('#tc-o'); if (o) o.focus(); return; }
+  if (d.trichNhay) { ttNhay(d.trichNhay); return; }
   if ('cxMo' in d) { ttMoCx(t); return; }   // 0.11.0 T7-07 PD58: mở 06 cảm xúc
   if (d.cx && d.cxTin) { t.closest('.tt-cx-ds').hidden = true; await ttCx(d.cxTin, d.cx); return; }   // T7-07 PD58: A25   // 0.11.0 T7-06 PD57: nút tròn / "Tin mới" → về đáy
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();
@@ -4019,7 +4055,7 @@ document.addEventListener('click', async ev => {
     document.body.appendChild(a); a.click(); a.remove(); }
   else if (d.xtXem) moXem(d.xtXem, d.xtSo, d.xtTen);   // 0.11.0 PD84: Xem trang web AI tạo (A37)
   else if ('xtDong' in d) dongXem();   // ✕ / ‹ (X04, X09)
-  else if ('tcMoi' in d) { boLuot(); dongXem(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
+  else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { await guiTin(); return; }

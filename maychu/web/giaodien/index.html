@@ -543,6 +543,16 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tt-cx-ds button{width:32px;height:32px;border:0;background:none;border-radius:50%;font-size:18px;line-height:1;cursor:pointer}
 .tt-cx-ds button[aria-pressed="true"]{background:var(--xam)}
 .mb .tn.mo .tn-hang .nut-ico,.mb .tn.mo .tn-meta .nut-ico,.mb .tt-cx-ds button{width:44px;height:44px}
+/* 0.11.0 P16 T7-07 PD58 cụm b: khối trích trên ô nhập (QĐ747 P16_trich_*: cùng mép trái / phải .tc-nhap, cách 8; nền --xam, bo 8, 0 vạch trái) */
+.tt-trich{display:flex;align-items:flex-start;gap:10px;box-sizing:border-box;margin:0 24px 8px;max-width:860px;align-self:center;width:calc(100% - 48px);padding:8px 6px 8px 12px;border-radius:8px;background:var(--xam);color:var(--phu);font-size:13px;line-height:1.5}
+.mb .tt-trich{margin:0 12px 8px;width:calc(100% - 24px)}
+.tt-trich-ico{display:inline-flex;margin-top:2px;flex:none}
+.tt-trich-chu{flex:1;min-width:0;border:0;background:none;padding:0;font:inherit;color:var(--chu);text-align:left;cursor:pointer}
+.tt-trich-chu>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+.tt-trich-bo{margin:-4px 0;flex:none}
+.mb .tt-trich-bo{width:44px;height:44px}
+@keyframes tt-nhay{0%,40%{box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.35)}100%{box-shadow:0 0 0 3px rgba(var(--xanh-rgb),0)}}
+.tn.nhay>.tn-noi{animation:tt-nhay 1.2s ease-out}
 .nut-ico.nho{width:28px;height:28px}
 .tep{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ke);background:var(--khoi);border-radius:8px;padding:4px 8px;font-size:12px;align-self:flex-start}
 /* 0.11.0 P16 T7-05 PD56 – hiệu ứng "đang nghĩ" HU2 (QĐ472; bản bấm thử 61.Trochuyen_AI_Toiuu/2.Hieuung_Suynghi Hieuung_Chuxam_Vetsang_Banthu.html):

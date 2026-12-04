@@ -138,6 +138,44 @@ class KiemPD58HangNut(unittest.TestCase):
                       "    + (typeof ttAi === 'function' ? ttAi(x) : '') + '</div></div></div>'", th)
 
 
+@unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
+class KiemPD58Trich(unittest.TestCase):
+    """Cụm b – khối trích trên ô nhập (QĐ747 bản vẽ P16_trich_*; chữ QĐ748 P16-02 "Bỏ trích dẫn", P16-03 câu cắt > 1.200)."""
+
+    def test_pd58_trich_cat_1200(self):
+        """Trích dẫn 1.201 ký tự → giữ 1.200 + câu báo (Phieudung PD58); ≤ 1.200 → giữ nguyên, 0 câu báo; emoji không bị cắt đôi."""
+        kq = chay("D.tin = [{id: 'a1', vai: 'ai', noidung: 'x'.repeat(1201)}, {id: 'q1', vai: 'nguoi', noidung: 'Câu ngắn'},"
+                  " {id: 'e1', vai: 'ai', noidung: '😀'.repeat(1300)}];"
+                  " ttTrich('a1'); const a = TT.trich; ttTrich('q1'); const b = TT.trich; const bao1 = BAO.length; ttTrich('e1');"
+                  " ttTrich('khong'); console.log(JSON.stringify({a: [a.id, a.chu.length], b, bao1, BAO, e: Array.from(TT.trich.chu).length,"
+                  " e_dung: Array.from(TT.trich.chu).every(c => c === '😀')}));")
+        self.assertEqual(kq["a"], ["a1", 1200])
+        self.assertEqual(kq["b"], {"id": "q1", "chu": "Câu ngắn"})
+        self.assertEqual(kq["bao1"], 1)
+        self.assertEqual(kq["BAO"], [["Trích dẫn quá dài, chỉ giữ 1.200 ký tự đầu.", "thongtin"]] * 2)
+        self.assertEqual((kq["e"], kq["e_dung"]), (1200, True))
+
+    def test_pd58_trich_html(self):
+        """Khối: icon ngoặc kép + chữ (bấm nhảy về tin gốc) + nút ✕ "Bỏ trích dẫn"; chữ thoát ký tự."""
+        h = chay("console.log(JSON.stringify(ttTrichHtml({id: 'q\"1', chu: '<b>x</b>'})));")
+        self.assertIn('class="tt-trich"', h)
+        self.assertIn("lucide-quote", h)
+        self.assertIn('data-trich-nhay="q&quot;1"', h)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", h)
+        self.assertIn('aria-label="Bỏ trích dẫn" title="Bỏ trích dẫn" data-trich-bo', h)
+        self.assertNotIn("<b>x</b>", h)
+
+    def test_pd58_trich_ghep_khi_gui(self):
+        """Gửi: chữ trích thành dòng "> " trước câu hỏi, cách 01 dòng trống; gửi xong bỏ khối; câu rỗng → 0 gửi, giữ khối."""
+        kq = chay("TT.trich = {id: 'a1', chu: 'Dòng 1\\nDòng 2'}; const r0 = ttGhep(''); const con = !!TT.trich;"
+                  " const r1 = ttGhep('Câu hỏi'); const r2 = ttGhep('Câu khác'); console.log(JSON.stringify([r0, con, r1, TT.trich, r2]));")
+        self.assertEqual(kq, ["", True, "> Dòng 1\n> Dòng 2\n\nCâu hỏi", None, "Câu khác"])
+        js = kn_node.doc("app.js")
+        g = js[js.index("async function guiTin(chu) {"):]
+        self.assertIn("nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim();", g[:400])
+        self.assertIn("if (typeof ttBoTrich === 'function') ttBoTrich();", js[js.index("async function moHt(id) {"):][:200])
+
+
 class KiemPD58Css(unittest.TestCase):
     def setUp(self):
         self.html = kn_node.doc("index.html")
@@ -150,6 +188,18 @@ class KiemPD58Css(unittest.TestCase):
         self.assertIn("#app:not(.mb) .tn.toi:hover .tn-hang,.tn.toi:focus-within .tn-hang,.tn.toi.mo .tn-hang{opacity:1;pointer-events:auto}",
                       self.html)
         self.assertEqual(luat(self.html, ".tn.toi"), ["flex-direction:column;align-items:flex-end;gap:4px"])
+
+    def test_pd58_trich_css(self):
+        """QĐ747: nền --xam, bo 8, cách ô nhập 8 px, CÙNG mép trái / phải ô nhập (.tc-nhap lề 24 / điện thoại 12, rộng tối đa 860)."""
+        self.assertEqual(luat(self.html, ".tt-trich"), ["display:flex;align-items:flex-start;gap:10px;box-sizing:border-box;"
+                         "margin:0 24px 8px;max-width:860px;align-self:center;width:calc(100% - 48px);padding:8px 6px 8px 12px;"
+                         "border-radius:8px;background:var(--xam);color:var(--phu);font-size:13px;line-height:1.5"])
+        self.assertEqual(luat(self.html, ".mb .tt-trich"), ["margin:0 12px 8px;width:calc(100% - 24px)"])
+        self.assertIn(".tc-nhap{display:flex;align-items:center;gap:8px;margin:0 24px 20px;border:1px solid var(--vien);border-radius:14px;"
+                      "padding:6px 6px 6px 8px;max-width:860px;align-self:center;width:calc(100% - 48px)}", self.html)
+        self.assertIn(".mb .tc-nhap{margin:0 12px 14px;width:calc(100% - 24px)}", self.html)
+        self.assertIn("@keyframes tt-nhay{", self.html)                                        # bấm khối trích → tin gốc nháy 1,2 giây
+        self.assertIn(".tn.nhay>.tn-noi{animation:tt-nhay 1.2s ease-out}", self.html)
 
     def test_pd58_qd575_dien_thoai(self):
         """0 vạch trái (QĐ575) ở mọi luật mới T7-07; nút điện thoại ≥ 44 (Tasklist T7-07 tiêu chí)."""
