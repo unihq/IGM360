@@ -2670,9 +2670,27 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 // icon ngoặc kép + chữ cắt 02 dòng + nút ✕ "Bỏ trích dẫn"; chữ QĐ748 P16-02, P16-03). Gửi: chữ trích thành dòng "> " trước câu hỏi
 // (cách lưu trích dẫn trong nội dung tin – không thêm cột; học chat-quote.js 18–31). Bấm chữ trích → nhảy về tin gốc, nháy 1,2 giây (PD58).
 const TT = {trich: null}, TT_TRICH_MAX = 1200, CHU_TRICH = {bo: 'Bỏ trích dẫn', dai: 'Trích dẫn quá dài, chỉ giữ 1.200 ký tự đầu.'};   // QĐ748
+// L3 (CPO L3-CHOT, QĐ747 ảnh P16_trich): khối trích chỉ VẼ chữ thường – bỏ ký hiệu markdown (rào mã, kẻ ngang, dòng kẻ bảng, tiêu đề,
+// trích, gạch đầu dòng, ô bảng → " · ", liên kết / ảnh → chữ, mã, đậm, gạch, nghiêng); TT.trich.chu và chữ gửi AI (ttGhep) giữ nguyên gốc.
+// Nghiêng chỉ bỏ khi dấu * / _ không dính chữ số, chữ cái hai bên (giữ ten_tep_moi, 3*4).
+const ttMdChu = s => String(s ?? '')
+  .replace(/^[ \t]*(?:`{3,}|~{3,}).*$/gm, '')
+  .replace(/^[ \t|:-]*-{3,}[ \t|:-]*$/gm, '')
+  .replace(/^[ \t]*([*_])(?:[ \t]*\1){2,}[ \t]*$/gm, '')
+  .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, '')
+  .replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
+  .replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gm, '')
+  .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (m, g) => g.split('|').map(x => x.trim()).join(' · '))
+  .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
+  .replace(/`+([^`\n]+?)`+/g, '$1')
+  .replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, '$2')
+  .replace(/~~(?=\S)([^\n]*?\S)~~/g, '$1')
+  .replace(/(?<![\p{L}\p{N}*])\*(?=\S)([^*\n]*?\S)\*(?![\p{L}\p{N}*])/gu, '$1')
+  .replace(/(?<![\p{L}\p{N}_])_(?=\S)([^_\n]*?\S)_(?![\p{L}\p{N}_])/gu, '$1')
+  .replace(/\n{3,}/g, '\n\n').trim();
 function ttTrichHtml(q) {
   return '<div class="tt-trich" id="tc-trich"><span class="tt-trich-ico">' + icoMau(ICON.quote, 'var(--phu)', 16) + '</span>'
-    + '<button type="button" class="tt-trich-chu" data-trich-nhay="' + esc(q.id) + '"><span>' + esc(q.chu) + '</span></button>'
+    + '<button type="button" class="tt-trich-chu" data-trich-nhay="' + esc(q.id) + '"><span>' + esc(ttMdChu(q.chu)) + '</span></button>'
     + '<button type="button" class="nut-ico nho tt-trich-bo" aria-label="' + CHU_TRICH.bo + '" title="' + CHU_TRICH.bo + '" data-trich-bo>' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>';
 }
 function ttVeTrich() {   // vẽ / gỡ khối ngay trước ô nhập (#p08 .tc-nhap) – chỉ khi có trang

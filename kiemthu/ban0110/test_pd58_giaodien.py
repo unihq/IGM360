@@ -165,6 +165,24 @@ class KiemPD58Trich(unittest.TestCase):
         self.assertIn('aria-label="Bỏ trích dẫn" title="Bỏ trích dẫn" data-trich-bo', h)
         self.assertNotIn("<b>x</b>", h)
 
+    def test_pd58_trich_bo_ky_hieu_md(self):
+        """L3 (CPO L3-CHOT, QĐ747 ảnh P16_trich): khối trích chỉ VẼ chữ thường – bỏ ký hiệu markdown; chữ gửi AI giữ nguyên gốc."""
+        goc = ("Hôm qua nạp **12 lô**, lỗi `ma_loi` ở [kho Hà Nội](https://vd.vn/kho).\n# Tổng hợp\n- mục *một*\n2. mục __hai__\n"
+               "> dòng trích\n~~bỏ~~ _nghiêng_ ten_tep_moi 3*4 = 12\n---\n| Cột A | Cột B |\n|---|:-:|\n| 01 | 02 |\n```python\nx = 1\n```")
+        kq = chay("D.tin = [{id: 'a1', vai: 'ai', noidung: " + json.dumps(goc, ensure_ascii=False) + "}]; ttTrich('a1');"
+                  " const h = ttTrichHtml(TT.trich); const chu = TT.trich.chu; const g = ttGhep('Câu hỏi');"
+                  " console.log(JSON.stringify({h, chu, g, rong: ttMdChu(''), nul: ttMdChu(null)}));")
+        hien = re.search(r'<button type="button" class="tt-trich-chu"[^>]*><span>(.*?)</span>', kq["h"], re.S).group(1)
+        self.assertEqual(hien, "Hôm qua nạp 12 lô, lỗi ma_loi ở kho Hà Nội.\nTổng hợp\nmục một\nmục hai\ndòng trích\n"
+                               "bỏ nghiêng ten_tep_moi 3*4 = 12\n\nCột A · Cột B\n\n01 · 02\n\nx = 1")
+        for k in ("**", "`", "](", "~~", "# ", "> ", "|", "---"):
+            self.assertNotIn(k, hien)
+        self.assertEqual(kq["chu"], goc)                                                     # TT.trich giữ chữ gốc
+        self.assertEqual(kq["g"], "\n".join("> " + l for l in goc.split("\n")) + "\n\nCâu hỏi")   # gửi AI: chữ gốc
+        self.assertEqual((kq["rong"], kq["nul"]), ("", ""))
+        h2 = chay("console.log(JSON.stringify(ttTrichHtml({id: 'q1', chu: '**<b>x</b>**'})));")
+        self.assertIn("<span>&lt;b&gt;x&lt;/b&gt;</span>", h2)                               # bỏ ký hiệu rồi vẫn thoát ký tự
+
     def test_pd58_trich_ghep_khi_gui(self):
         """Gửi: chữ trích thành dòng "> " trước câu hỏi, cách 01 dòng trống; gửi xong bỏ khối; câu rỗng → 0 gửi, giữ khối."""
         kq = chay("TT.trich = {id: 'a1', chu: 'Dòng 1\\nDòng 2'}; const r0 = ttGhep(''); const con = !!TT.trich;"
