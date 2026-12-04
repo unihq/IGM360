@@ -150,6 +150,15 @@ console.log(JSON.stringify([tai_lai, vua_xong, huTin({id: 't3', phu: {}}) + huNg
         self.assertIn("@media (prefers-reduced-motion:reduce){.hu-cham i,.hu-vet{animation:none}"
                       ".hu-vet{-webkit-text-fill-color:var(--hu-chu);background:none}.hu-cham i{opacity:1}}", html)
 
+    def test_pd56_khoi_thang_mep_chu_ai(self):
+        """Lỗi GitHub a7c99a3 (M26 mép lệch 42 px): bỏ ô biểu tượng AI (QĐ461) thì khối đi kèm tin AI (thẻ duyệt .xd-tin,
+        thẻ đề xuất .dxk-tin, dòng báo .tg-dong) không còn lùi 42 px (icon 30 + khe 12) – thẳng mép chữ tin AI."""
+        html = kn_node.doc("index.html")
+        for lop in ("xd-tin", "dxk-tin", "tg-dong"):
+            luat = re.findall(r"(?<![\w-])\." + lop + r"\{([^}]*)\}", html)
+            self.assertTrue(luat, lop)
+            self.assertEqual([x for x in luat if re.search(r"(?:padding|margin)-left:(?!0[;}]|0$)", x)], [], lop)   # 0 lề trái khác 0
+
     def test_pd56_vung_bam_cham(self):
         """CDO SOAT-T705-GD (1): link trong "Nguồn" cao ≥ 24 (máy tính) / 44 (điện thoại); (2) 03 chấm --xanh-chu (Tối 6,53:1)."""
         html = kn_node.doc("index.html")
