@@ -60,12 +60,12 @@ class KiemPD56DocDan(unittest.TestCase):
         doc = congai._doc_dan_claude(n)
         dai = "dự báo   thời tiết\nHà Nội\t" + "x" * 200
         dong = [*khoi_cong_cu(1, "tu_1", "WebSearch", {"query": "dự báo thời tiết Hà Nội tuần này"}),
-                ket_qua("tu_1", links("https://a.vn/x", "https://b.vn/y?z=1", "javascript:alert(1)", "ftp://c.vn",
-                                      "https://a.vn/x", "https://d.vn/" + "p" * 600)),
-                *khoi_cong_cu(2, "tu_2", "WebFetch", {"url": "https://c.vn/trang/dai?a=1", "prompt": "tóm tắt"}),
+                ket_qua("tu_1", links("https://a.test/x", "https://b.test/y?z=1", "javascript:alert(1)", "ftp://c.test",
+                                      "https://a.test/x", "https://d.test/" + "p" * 600)),
+                *khoi_cong_cu(2, "tu_2", "WebFetch", {"url": "https://c.test/trang/dai?a=1", "prompt": "tóm tắt"}),
                 *khoi_cong_cu(3, "tu_3", "Read", {"file_path": "/dulieu/bimat/bao_cao.xlsx"}),
-                ket_qua("tu_3", "nội dung có https://khong-lay.vn"),
-                ket_qua("tu_1", links("https://con.vn"), cha="tu_9"),
+                ket_qua("tu_3", "nội dung có https://khong-lay.test"),
+                ket_qua("tu_1", links("https://con.test"), cha="tu_9"),
                 *khoi_cong_cu(4, "tu_4", "Grep", {"pattern": dai}),
                 *khoi_cong_cu(5, "tu_5", "Glob", {}),
                 dong_su_kien(6, "content_block_start", content_block={"type": "text", "text": ""}),
@@ -74,7 +74,7 @@ class KiemPD56DocDan(unittest.TestCase):
             doc(d)
         buoc = [(l, d) for l, d in g.ds if l in ("buoc", "buoc_ct")]
         self.assertEqual(buoc[:6], [("buoc", {"ten": "WebSearch"}), ("buoc_ct", {"ten": "WebSearch", "ct": "dự báo thời tiết Hà Nội tuần này"}),
-                                    ("buoc", {"ten": "WebFetch"}), ("buoc_ct", {"ten": "WebFetch", "ct": "c.vn"}),
+                                    ("buoc", {"ten": "WebFetch"}), ("buoc_ct", {"ten": "WebFetch", "ct": "c.test"}),
                                     ("buoc", {"ten": "Read"}), ("buoc_ct", {"ten": "Read", "ct": "bao_cao.xlsx"})])   # tên tệp, 0 đường dẫn
         ct = buoc[7][1]["ct"]
         self.assertEqual(buoc[6], ("buoc", {"ten": "Grep"}))
@@ -83,7 +83,7 @@ class KiemPD56DocDan(unittest.TestCase):
         self.assertTrue(ct.endswith("…"))
         self.assertEqual(buoc[8], ("buoc", {"ten": "Glob"}))                                # tham số trống → 0 buoc_ct
         self.assertEqual(len(buoc), 9)
-        self.assertEqual(n.nguon, ["https://a.vn/x", "https://b.vn/y?z=1", "https://c.vn/trang/dai?a=1"])
+        self.assertEqual(n.nguon, ["https://a.test/x", "https://b.test/y?z=1", "https://c.test/trang/dai?a=1"])
         self.assertEqual(n.chu_da_co(), "Trả lời")
 
     def test_pd56_nguon_tran_20(self):
@@ -96,7 +96,7 @@ class KiemPD56DocDan(unittest.TestCase):
 
     def test_pd56_lam_lai_bo_nguon(self):
         n, _g = self.nghe()
-        n.them_nguon("https://a.vn")
+        n.them_nguon("https://a.test")
         n.them_chu("x")
         n.lam_lai()
         self.assertEqual(n.nguon, [])                                                       # nguồn trước đã bỏ – theo nguồn trả lời
@@ -111,14 +111,14 @@ class KiemPD56DocDan(unittest.TestCase):
         self.assertEqual([l for l, _ in g.ds], ["buoc", "lam_lai"])
         n.lam_lai()
         self.assertEqual([l for l, _ in g.ds], ["buoc", "lam_lai"])                         # đã bỏ rồi: không phát lặp
-        n.them_nguon("https://a.vn")
+        n.them_nguon("https://a.test")
         n.lam_lai()
         self.assertEqual((g.ds[-1][0], n.nguon), ("lam_lai", []))
 
     def test_pd56_url_dau_cau_multiedit(self):
         """CDA NÊN mục 43: link trong chữ bỏ dấu câu cuối, ")" thừa; giữ ")" cân; MultiEdit hiện tên tệp."""
-        self.assertEqual(congai._url_ket_qua("xem https://c.vn/3). và https://vi.wikipedia.org/wiki/A_(b), https://d.vn/x?y=1!"),
-                         ["https://c.vn/3", "https://vi.wikipedia.org/wiki/A_(b)", "https://d.vn/x?y=1"])
+        self.assertEqual(congai._url_ket_qua("xem https://c.test/3). và https://vi.example.org/wiki/A_(b), https://d.test/x?y=1!"),
+                         ["https://c.test/3", "https://vi.example.org/wiki/A_(b)", "https://d.test/x?y=1"])
         self.assertEqual(congai.chi_tiet_buoc("MultiEdit", {"file_path": "D:\\kho\\bi_mat\\ke_hoach.md"}), "ke_hoach.md")
 
     def test_pd56_codex(self):
@@ -161,15 +161,15 @@ class KiemPD56Luu(Nen):
             for i in range(25):
                 n.buoc("WebSearch" if i % 2 else "X" * 60)
                 n.phat("buoc_ct", ten="WebSearch", ct="câu tìm bí mật")
-            n.them_nguon("https://a.vn/1")
-            n.them_nguon("https://b.vn/2")
+            n.them_nguon("https://a.test/1")
+            n.them_nguon("https://b.test/2")
         ai = self.chay(lam)
         p = ai[0]["phu"]
         self.assertEqual(p["buoc"]["so"], 25)
         self.assertEqual(len(p["buoc"]["ten"]), 20)
         self.assertEqual(p["buoc"]["ten"][:2], ["X" * 40, "WebSearch"])                     # ≤ 40 ký tự
         self.assertEqual(set(p["buoc"]), {"so", "ten"})
-        self.assertEqual(p["nguon_web"], ["https://a.vn/1", "https://b.vn/2"])
+        self.assertEqual(p["nguon_web"], ["https://a.test/1", "https://b.test/2"])
         tho = self.sql("Bot", "SELECT phu_json FROM tinnhan WHERE vai = 'ai'")[0][0]
         self.assertNotIn("câu tìm bí mật", tho)                                            # CPO T705-CHU-KQ (2): 0 tham số trong H08
         self.assertEqual(ai[0]["noidung"], "Trả lời đủ")
@@ -180,8 +180,8 @@ class KiemPD56Luu(Nen):
             n.lam_lai()                                                                     # lần thử nguồn 1 (congai._thu)
             n.buoc("WebSearch")
             n.buoc("WebFetch")
-            n.them_nguon("https://a.vn/1")
-            n.them_nguon("https://b.vn/2")
+            n.them_nguon("https://a.test/1")
+            n.them_nguon("https://b.test/2")
             n.lam_lai()                                                                     # nguồn 1 hỏng, 0 chữ → sang nguồn 2
             n.buoc("Read")
         p = self.chay(lam)[0]["phu"]
@@ -224,12 +224,12 @@ class KiemPD56Luu(Nen):
     def test_pd56_dung_giua_chung(self):
         def lam(n):
             n.buoc("WebSearch")
-            n.them_nguon("https://a.vn/1")
+            n.them_nguon("https://a.test/1")
             n.them_chu("Phần đầu")
         ai = self.chay(lam, dung=True)
         self.assertEqual(ai[0]["trangthai"], "dung")
         self.assertEqual(ai[0]["phu"]["buoc"], {"so": 1, "ten": ["WebSearch"]})
-        self.assertEqual(ai[0]["phu"]["nguon_web"], ["https://a.vn/1"])
+        self.assertEqual(ai[0]["phu"]["nguon_web"], ["https://a.test/1"])
 
 
 if __name__ == "__main__":

@@ -116,12 +116,12 @@ console.log(JSON.stringify(ra));""")
         "Nguồn · n" gập sẵn dưới câu trả lời, link http(s) hiện tên miền (Diem_Thietke nhóm 5.2), mở thẻ mới noopener; tin không bước, không nguồn → 0 khối."""
         kq = chay(r"""
 const ten = Array.from({length: 20}, (_, i) => i % 2 ? 'WebSearch' : 'Read');
-const x = {id: 't1', phu: {buoc: {so: 25, ten}, nguon_web: ['https://a.vn/x?b=1&c=2', 'javascript:alert(1)', 'https://b.vn/"><script>']}};
+const x = {id: 't1', phu: {buoc: {so: 25, ten}, nguon_web: ['https://a.test/x?b=1&c=2', 'javascript:alert(1)', 'https://b.test/"><script>']}};
 const tai_lai = huTin(x) + huNguon(x);
 huBatDau(); BAY += 12400; huSuKien({loai: 'buoc', ten: 'Read'}); huSuKien({loai: 'chu', them: 'a'}); huXong({id: 't2'});
 const vua_xong = huTin({id: 't2', phu: {buoc: {so: 1, ten: ['Read']}}});
 console.log(JSON.stringify([tai_lai, vua_xong, huTin({id: 't3', phu: {}}) + huNguon({id: 't3', phu: {}}), huTin({id: 't4'}) + huNguon({id: 't4'}),
-  huTin({id: 't5', phu: {nguon_web: ['https://c.vn/']}})]));""")
+  huTin({id: 't5', phu: {nguon_web: ['https://c.test/']}})]));""")
         h = kq[0]
         self.assertIn('class="hu-xong"', h)                                                    # ✓ xanh lá
         self.assertIn("Đã chạy 25" + NB + "bước", h)
@@ -131,7 +131,7 @@ console.log(JSON.stringify([tai_lai, vua_xong, huTin({id: 't3', phu: {}}) + huNg
         ds = h[h.index('<div class="hu-ds" hidden>'):]
         self.assertEqual(ds[:ds.index("</div>")].count("<li>"), 20)
         self.assertIn("Nguồn · 02", chu(h))                                                    # CHU_TC '14' – 01 link xấu bị bỏ
-        self.assertIn('<a href="https://a.vn/x?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">a.vn</a>', h)
+        self.assertIn('<a href="https://a.test/x?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">a.test</a>', h)
         self.assertNotIn("javascript:", h)
         self.assertNotIn("<script", h)
         self.assertIn("Đã chạy 01" + NB + "bước · 12" + NB + "giây", kq[1])
