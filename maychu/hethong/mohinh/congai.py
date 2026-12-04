@@ -612,6 +612,42 @@ class ChanCongCu(DaDung):
         super().__init__(CHU_CHAN_CONGCU.format(ten=self.ten))
 
 
+# T7-05 PD56 (CDA phiếu 23 mục 38.4 điểm 3): nguồn web ≤ 20 url http(s) ≤ 500 ký tự; chi tiết bước lúc chạy ≤ 80 ký tự
+NGUON_TOIDA, NGUON_DAI, CT_DAI = 20, 500, 80
+_RE_NGUON = re.compile(r"https?://[^\s\"'<>\\]+", re.I)
+_RE_DIEU_KHIEN = re.compile(r"[\x00-\x1f\x7f-\x9f​-‏ -‮⁦-⁩]")
+_CT_KHOA = {"WebSearch": "query", "web_search": "query", "webSearch": "query", "Grep": "pattern", "Glob": "pattern",
+            "command_execution": "command", "commandExecution": "command", "Bash": "command"}
+_CT_TEP = ("Read", "Write", "Edit")
+
+
+def chi_tiet_buoc(ten, thamso) -> str:
+    """Chữ sau tên bước ("Tra web: {câu tìm}"): câu tìm, mẫu tìm, lệnh; trang web → tên miền; tệp → TÊN tệp (không đường dẫn).
+    Gộp khoảng trắng, bỏ ký tự điều khiển / đảo chiều, ≤ CT_DAI ký tự (cắt thì kết thúc "…"). Không có → ''."""
+    t = thamso if isinstance(thamso, dict) else {}
+    if ten == "WebFetch":
+        from urllib.parse import urlsplit
+        try:
+            v = urlsplit(str(t.get("url") or "")).hostname or ""
+        except ValueError:
+            v = ""
+    elif ten in _CT_TEP:
+        v = re.split(r"[\\/]", str(t.get("file_path") or ""))[-1]
+    else:
+        v = t.get(_CT_KHOA.get(str(ten), ""), "")
+        v = " ".join(map(str, v)) if isinstance(v, list) else str(v or "")
+    v = " ".join(_RE_DIEU_KHIEN.sub(" ", v).split())
+    return v if len(v) <= CT_DAI else v[:CT_DAI - 1] + "…"
+
+
+def _url_ket_qua(noidung) -> list[str]:
+    """Địa chỉ trong `tool_result` của WebSearch: chuỗi "Links: [...]" (CLI 2.1.332) hoặc mảng khối chữ / khối search_result."""
+    if isinstance(noidung, list):
+        return [u for k in noidung if isinstance(k, dict)
+                for u in ([k["source"]] if isinstance(k.get("source"), str) else _url_ket_qua(k.get("text")))]
+    return _RE_NGUON.findall(noidung) if isinstance(noidung, str) else []
+
+
 class Nghe:
     """Người nghe 01 lượt: nhận mẩu chữ, bước đang chạy; giữ cờ dừng. `phat(loai, **du)` do sổ lượt cung cấp."""
 
@@ -620,6 +656,7 @@ class Nghe:
         self.dung = threading.Event()
         self.chan: str | None = None   # PD35: tên công cụ lạ làm máy chủ dừng lượt (None = Dừng do người bấm)
         self.chu: list[str] = []   # chữ đã phát của nguồn đang trả lời (bỏ khi sang nguồn kế; phần đã có khi Dừng)
+        self.nguon: list[str] = []   # T7-05 PD56: địa chỉ nguồn web của nguồn đang trả lời (≤ NGUON_TOIDA, http(s), ≤ 500 ký tự)
 
     def them_chu(self, them: str) -> None:
         if them:
@@ -629,10 +666,22 @@ class Nghe:
     def buoc(self, ten: str) -> None:
         self.phat("buoc", ten=ten)
 
+    def buoc_ct(self, ten: str, thamso) -> None:
+        """T7-05 PD56 (QĐ472, CPO T705-CHU-KQ (2)): chi tiết bước lúc đang chạy – chỉ phát ra trang, KHÔNG lưu H08."""
+        ct = chi_tiet_buoc(ten, thamso)
+        if ct:
+            self.phat("buoc_ct", ten=ten, ct=ct)
+
+    def them_nguon(self, url) -> None:
+        u = str(url or "").strip()
+        if len(self.nguon) < NGUON_TOIDA and len(u) <= NGUON_DAI and _RE_NGUON.fullmatch(u) and u not in self.nguon:
+            self.nguon.append(u)
+
     def lam_lai(self) -> None:
         """CDA (5): nguồn trước đã đẩy chữ rồi không trả lời xong → trang bỏ phần đã hiện."""
         if self.chu:
             self.chu.clear()
+            self.nguon.clear()   # T7-05: nguồn web theo nguồn AI đã trả lời
             self.phat("lam_lai")
 
     def chu_da_co(self) -> str:
@@ -729,12 +778,25 @@ def _chay_dan(lenh: list, env: dict, vao: str | None, giay: int, nghe: "Nghe", m
 
 def _doc_dan_claude(nghe: "Nghe"):
     """Dòng `stream_event` (cờ `--include-partial-messages`): mẩu `text_delta` của câu chính → `chu`; công cụ → `buoc`.
-    Mẩu của tác tử con (`parent_tool_use_id`) bỏ qua. Chữ lưu cuối lượt vẫn lấy từ dòng `result` như cũ."""
+    Mẩu của tác tử con (`parent_tool_use_id`) bỏ qua. Chữ lưu cuối lượt vẫn lấy từ dòng `result` như cũ.
+    T7-05 PD56: tham số khối công cụ (mẩu `input_json_delta`) gom tới `content_block_stop` → `buoc_ct`; WebFetch → nguồn web;
+    dòng `user` có `tool_result` của khối WebSearch → địa chỉ trong kết quả vào nguồn web."""
+    mo: dict = {}      # index khối công cụ đang mở → [tên, mẩu tham số]
+    web: set = set()   # id khối WebSearch đã gọi
+
     def doc(dong: str) -> None:
         if nghe.chan is not None:   # T2-07 (g) (CDA N4, CPO T2-07-N4): đã chặn công cụ lạ – mẩu chữ sau đó không lên trang
             return
         o = json.loads(dong)
-        if o.get("type") != "stream_event" or o.get("parent_tool_use_id"):
+        if o.get("parent_tool_use_id"):
+            return
+        if o.get("type") == "user":
+            for k in ((o.get("message") or {}).get("content") or []):
+                if isinstance(k, dict) and k.get("type") == "tool_result" and k.get("tool_use_id") in web:
+                    for u in _url_ket_qua(k.get("content")):
+                        nghe.them_nguon(u)
+            return
+        if o.get("type") != "stream_event":
             return
         ev = o.get("event") or {}
         if ev.get("type") == "content_block_start":
@@ -745,11 +807,27 @@ def _doc_dan_claude(nghe: "Nghe"):
                 nghe.dung.set()
                 return
             if khoi.get("type") in ("tool_use", "server_tool_use"):
-                nghe.buoc(str(khoi.get("name") or ""))
+                ten = str(khoi.get("name") or "")
+                nghe.buoc(ten)
+                mo[ev.get("index")] = [ten, []]
+                if ten == "WebSearch":
+                    web.add(khoi.get("id"))
             elif khoi.get("type") == "text" and nghe.chu:
                 nghe.them_chu("\n\n")   # khối chữ mới sau khi dùng công cụ: sang đoạn mới
         elif ev.get("type") == "content_block_delta" and (ev.get("delta") or {}).get("type") == "text_delta":
             nghe.them_chu(str(ev["delta"].get("text") or ""))
+        elif ev.get("type") == "content_block_delta" and (ev.get("delta") or {}).get("type") == "input_json_delta":
+            if ev.get("index") in mo:
+                mo[ev["index"]][1].append(str(ev["delta"].get("partial_json") or ""))
+        elif ev.get("type") == "content_block_stop" and ev.get("index") in mo:
+            ten, manh = mo.pop(ev["index"])
+            try:
+                ts = json.loads("".join(manh) or "{}")
+            except ValueError:
+                ts = {}
+            nghe.buoc_ct(ten, ts)
+            if ten == "WebFetch" and isinstance(ts, dict):
+                nghe.them_nguon(ts.get("url"))
     return doc
 
 
@@ -764,6 +842,7 @@ def _doc_dan_codex(nghe: "Nghe"):
             nghe.them_chu(str(it.get("text") or ""))
         elif t == "item.started" and it.get("type") in ("command_execution", "web_search", "mcp_tool_call"):
             nghe.buoc(str(it.get("type")))
+            nghe.buoc_ct(str(it.get("type")), it)   # T7-05 PD56: lệnh / câu tìm nếu bản Codex có gửi; thiếu thì không phát
     return doc
 
 
@@ -1109,6 +1188,7 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                         nghe.buoc(congcu.chu_buoc(it) if congcu is not None else kynang.CC_BUOC[1])
                     else:
                         nghe.buoc(str(it["type"]))
+                        nghe.buoc_ct(str(it["type"]), it)   # T7-05 PD56: lệnh / câu tìm khi app-server gửi kèm
                 elif pt == "item/completed" and (p.get("item") or {}).get("type") == "dynamicToolCall":
                     if congcu is not None:
                         congcu.xong(p["item"])

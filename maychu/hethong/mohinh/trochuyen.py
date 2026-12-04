@@ -598,8 +598,23 @@ def _bu_dau_cuoc(hoithoai_id: str, tin: list, thumuc=None, ket_them=()) -> bool:
     return bu
 
 
+BUOC_TOIDA, BUOC_TEN_DAI = 20, 40   # T7-05 PD56 (CDA phiếu 23 mục 38.4 điểm 3): `phu.buoc.ten` ≤ 20 tên ≤ 40 ký tự
+
+
+def _tom_buoc(lt) -> dict:
+    """T7-05 PD56: {buoc: {so, ten}, nguon_web} của nguồn AI đã trả lời – bước sau lần `lam_lai` cuối của sổ sự kiện lượt; 0 tham
+    số (`buoc_ct` chỉ để hiện lúc chạy – CPO T705-CHU-KQ (2)). Không bước / không nguồn → không có khóa."""
+    ev = list(lt.su_kien)
+    cuoi = max((i for i, e in enumerate(ev) if e.get("loai") == "lam_lai"), default=-1)
+    ten = [str(e.get("ten") or "")[:BUOC_TEN_DAI] for e in ev[cuoi + 1:] if e.get("loai") == "buoc"]
+    p = {"buoc": {"so": len(ten), "ten": ten[:BUOC_TOIDA]}} if ten else {}
+    if lt.nghe is not None and lt.nghe.nguon:
+        p["nguon_web"] = list(lt.nghe.nguon)
+    return p
+
+
 def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung_id: str | None = None,
-             luot_goc: str | None = None, co_tep: bool = False, web_cu: bool = False) -> dict:
+             luot_goc: str | None = None, co_tep: bool = False, web_cu: bool = False, phu_buoc: dict | None = None) -> dict:
     """`luot_goc` (P19 PD83, C4): lượt chạy tiếp sau khi bấm duyệt – tin AI ghi `tep_json` = tệp đã được cho phép ghi / sửa
     trong chuỗi lượt (tên TƯƠNG ĐỐI + cỡ + băm SHA-256) và `phu` {luot_goc} để A36 / A37 tìm thư mục lượt."""
     tep_ai = _tep_da_cho(luot_goc, thumuc) if luot_goc and "loi" not in kq else None
@@ -622,6 +637,7 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
         bo = _bo_luot(kq.get("lichsu"))
         if bo:
             phu["bo_luot"] = bo
+        phu.update(phu_buoc or {})   # T7-05 PD56: số bước + tên bước + nguồn web – tải lại cuộc vẫn thấy
         tl = _ghi_tin(cn, hoithoai_id, "ai", chu, kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id,
                       **({"tep": tep_ai} if tep_ai else {}), **({"phu": phu} if phu else {}))
         if boc[1] is not None or boc[2]:   # P21 PD104: 01 tin hệ thống / lượt; `_tra_loi` trả thêm `tin_them`
@@ -707,7 +723,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             try:
                 tl = _ghi_tin(cn, lt.hoithoai_id, "ai",   # PD08: lượt dừng giữa chừng không ghi hồ sơ; P21 PD100 (f):
                               _tach_chon_nhanh(_tach_khoi_kynang(_tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe else "")[0])[0])[0],   # khối dở
-                              trangthai="dung", tra_loi_cho=hoi["id"])   # bị cắt, 0 đề xuất, 0 tin báo (CDA 16.1 (3))
+                              trangthai="dung", tra_loi_cho=hoi["id"],   # bị cắt, 0 đề xuất, 0 tin báo (CDA 16.1 (3))
+                              **({"phu": pb} if (pb := _tom_buoc(lt)) else {}))   # T7-05 PD56: số bước đã chạy tới lúc dừng
             finally:
                 cn.close()
             chan = isinstance(e, congai.ChanCongCu)   # PD35: máy chủ dừng vì công cụ lạ – F04 chặn đã ghi ở `congai`
@@ -730,7 +747,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             lt.phat("xong", tra_loi=tl, **({"tin_ai": tin_ai} if tin_ai else {}))   # C2: không thêm loại sự kiện
             return
         tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id, luot_goc,
-                      co_tep=co_tep, web_cu=web_cu)   # P21 PD105 (b): lượt có tệp đính kèm / chuỗi đã tra web
+                      co_tep=co_tep, web_cu=web_cu,   # P21 PD105 (b): lượt có tệp đính kèm / chuỗi đã tra web
+                      phu_buoc=_tom_buoc(lt))         # T7-05 PD56
         ly_g02 = (kq["loi"] if kq.get("chan_congcu") else "không nguồn AI nào trả lời") if "loi" in kq else None   # C1
         luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", ly_g02, thumuc)
         if "loi" not in kq and kq.get("lichsu"):   # P13 T3-02: tóm nền sau lượt (cờ BẬT, nguồn có công cụ, > N)

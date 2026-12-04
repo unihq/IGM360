@@ -2570,14 +2570,13 @@ function mdChay(tt, chu) {   // phần đã chốt vẽ 01 lần (them), phần 
   if (k > tt.chu.length) { them = veMd(chu.slice(tt.chu.length, k)); tt.chu = chu.slice(0, k); }
   return {them, duoi: veMd(chu.slice(tt.chu.length)), lai};
 }
-function mdVeChay(noi, chu) {   // bong bóng đang chảy: .mk-xong chỉ nối thêm khối đã xong; .mk-duoi vẽ lại; con trỏ ở cuối (QĐ355 – T7-05 bỏ)
+function mdVeChay(noi, chu) {   // bong bóng đang chảy: .mk-xong chỉ nối thêm khối đã xong; .mk-duoi vẽ lại; 0 con trỏ (QĐ462, T7-05)
   let x = noi.querySelector('.mk-xong'), d = noi.querySelector('.mk-duoi');
   if (!x || !d || !noi._md) { noi.innerHTML = '<div class="md mk-xong"></div><div class="md mk-duoi"></div>'; x = noi.querySelector('.mk-xong'); d = noi.querySelector('.mk-duoi'); noi._md = {chu: ''}; }
   const r = mdChay(noi._md, chu);
   if (r.lai) x.innerHTML = '';
   if (r.them) x.insertAdjacentHTML('beforeend', r.them);
-  const tro = '<span class="dang-viet"></span>';
-  d.innerHTML = r.duoi.endsWith('</p>') ? r.duoi.slice(0, -4) + tro + '</p>' : r.duoi + '<p>' + tro + '</p>';
+  d.innerHTML = r.duoi;
 }
 const mdTsv = hang => hang.map(r => r.map(c => String(c ?? '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t')).join('\n');   // QĐ467: Tab giữa ô, mỗi hàng 01 dòng
 function chep(chu, mt) {   // PD55: 01 hàm chép chung – clipboard khi isSecureContext; dự phòng ô chữ ẩn + execCommand; trả Promise<true|false>, không ném
@@ -2624,9 +2623,11 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
   if (x.phu && (x.phu.loai === 'de_xuat_kynang' || x.phu.loai === 'ket_dexuat_kynang')) return dxkHtml(x);   // 0.11.0 P21 T4-08 (PD113): thẻ đề xuất kỹ năng – trước nhánh hethong (0 khối lỗi, 0 "Mở Mô hình AI")
   if (x.vai === 'hethong') return '<div class="tn-bao do">' + ICON['circle-alert'] + '<span class="f1">' + cum(x.noidung) + '</span>'
     + (x.phu && x.phu.loai === 'luot_cat' ? '' : '<button class="btn btn-phu nho" data-trang="13">Mở Mô hình AI</button>') + '</div>';   // QĐ350
-  return '<div class="tn ai"><div class="tn-ico">' + (ICON.tn_ai || ICON.sparkles) + '</div><div class="tn-noi">'
+  return '<div class="tn ai"><div class="tn-noi">'   // 0.11.0 T7-05: QĐ461 bỏ ô biểu tượng AI
+    + (typeof huTin === 'function' ? huTin(x) : '')   // PD56: ✓ "Đã chạy nn bước" gập sẵn
     + (typeof veMd === 'function' ? '<div class="mk">' + veMd(x.noidung) + '</div>'   // 0.11.0 T7-04 PD54: markdown (khối <MD>)
       : cum(x.noidung).split(/\n{2,}/).map(o => '<p>' + o.replace(/\n/g, '<br>') + '</p>').join(''))
+    + (typeof huNguon === 'function' ? huNguon(x) : '')   // PD56: "Nguồn · nn" gập sẵn dưới câu trả lời
     + (typeof xdChip === 'function' ? xdChip(x) : '')   // 0.11.0 PD85: chip tệp AI tạo (Tải về; trang web thêm Xem)
     + (x.ghim_hong || x.md_hong ? '<div class="tn-meta mh-vang"' + ((x.ghim_hong || x.md_hong || {}).loi_ct ? ' title="' + esc((x.ghim_hong || x.md_hong).loi_ct) + '"' : '') + '>' + icoMau(ICON['circle-alert'], 'var(--xem)', 13) + '<span>' + chuGhimHong(x) + '</span></div>' : '')
     + '<div class="tn-meta"' + (tieuTraLoi(x) ? ' title="' + esc(tieuTraLoi(x)) + '"' : '') + '>' + cum(nhanTraLoi(x)) + '<button class="nut-ico nho" title="Chép" data-chep-tin="' + esc(x.id) + '">' + ICON.copy + '</button></div></div></div>';
@@ -2642,26 +2643,84 @@ async function napTroChuyen() {
     await napDsMh(); veNutMh();   // QĐ178 (Z10): bỏ ô chọn nguồn đầu cuộc, nút chọn mô hình dưới khung nhập
   } catch (e) { if (e.status && e.status !== 401) bao(cau(e.message), 'loi'); }
 }
+// <HU2> 0.11.0 P16 T7-05 PD56: hiệu ứng "đang nghĩ" HU2 (QĐ472; bản bấm thử 61.Trochuyen_AI_Toiuu/2.Hieuung_Suynghi) – 04 giai đoạn
+// đổi theo SỰ KIỆN, không theo mốc giây: vừa gửi "Đang suy nghĩ…" → có bước công cụ "Đang chạy công cụ (nn bước)" + bước mới nhất
+// (kèm tham số rút gọn, chỉ lúc đang chạy, không lưu) → chữ đầu tiên "Đã chạy nn bước · nn giây" (giây đứng yên) → xong ✓ (tin đã lưu).
+// Số giây = đồng hồ thật từ lúc bong bóng mở (hiện từ giây 03 như bản vẽ). Tải lại cuộc: chỉ tên bước từ phu.buoc, không có số giây.
+// Chữ: CHU_TC '5', '6', '14' (QĐ455); tên bước QĐ571, QĐ208; TẠM P16-06, P16-07, P16-08 (CPO T705-CHU-KQ). QĐ461 0 ô biểu tượng AI, QĐ462 0 con trỏ.
+const HU_TEN = {Read: 'Đọc tệp', Grep: 'Tìm tệp' /* TẠM P16-06 */, Glob: 'Tìm tệp' /* TẠM P16-06 */, WebSearch: 'Tra web', web_search: 'Tra web',
+  webSearch: 'Tra web', WebFetch: 'Mở trang web' /* TẠM P16-07 */, Write: 'Ghi tệp', Edit: 'Sửa tệp', MultiEdit: 'Sửa tệp', file_change: 'Sửa tệp',
+  fileChange: 'Sửa tệp', Bash: 'Chạy lệnh', command_execution: 'Chạy lệnh', commandExecution: 'Chạy lệnh'};
+const HU = {t0: 0, n: 0, cuoi: null, dang: 'nghi', dung: 0, nhip: null, hen: 0, xong: {}};
+const huTen = t => { t = String(t ?? ''); return Object.prototype.hasOwnProperty.call(HU_TEN, t) ? HU_TEN[t]
+  : /[^\x00-\x7f]/.test(t) ? t : 'Dùng công cụ'; };   // tên tiếng Việt của IGM360 giữ nguyên; tên lạ, công cụ MCP → TẠM P16-08
+const huSo = (mau, n) => mau.replace('{nn} ', hai(n) + ' ');   // "05 bước", "12 giây": số và đơn vị không ngắt dòng
+const huGiay = () => Math.max(0, Math.floor((Date.now() - HU.t0) / 1000));
+const huGio = () => { const g = huGiay(); return g >= 3 ? huSo(CHU_TC['6'][3], g) : ''; };
+const huChev = () => '<span class="hu-chev">' + icoMau(ICON['chevron-right'], 'var(--phu)', 14) + '</span>';
+function huDung() { clearTimeout(HU.hen); HU.hen = 0; HU.nhip = null; }
+function huHen() { clearTimeout(HU.hen); if (!HU.nhip) return;   // khớp mốc giây tròn tính từ lúc gửi; đang viết thì giây đứng yên
+  HU.hen = setTimeout(() => { if (HU.dang !== 'viet' && HU.nhip) HU.nhip(); huHen(); }, 1000 - (Date.now() - HU.t0) % 1000 + 5); }
+function huBatDau() { huDung(); HU.t0 = Date.now(); HU.n = 0; HU.cuoi = null; HU.dang = 'nghi'; HU.dung = 0; }
+function huChay(nhip) { HU.nhip = typeof nhip === 'function' ? nhip : null; huHen(); }   // nhip: gọi mỗi giây tròn để đổi số giây
+function huSuKien(e) {   // trả true khi dòng trạng thái cần vẽ lại
+  if (!e) return false;
+  if (e.loai === 'buoc') { HU.n++; HU.cuoi = {ten: String(e.ten ?? ''), ct: ''}; HU.dang = 'cc'; return true; }
+  if (e.loai === 'buoc_ct') { if (HU.cuoi && HU.cuoi.ten === String(e.ten ?? '') && !HU.cuoi.ct) { HU.cuoi.ct = String(e.ct ?? ''); return true; } return false; }
+  if (e.loai === 'lam_lai') { HU.n = 0; HU.cuoi = null; HU.dang = 'nghi'; return true; }   // đổi nguồn: bỏ bước của nguồn trước
+  if (e.loai === 'chu' && HU.dang !== 'viet') { HU.dang = 'viet'; HU.dung = huGiay(); return true; }
+  return false;
+}
+function huDau() {   // dòng trạng thái trên bong bóng đang chạy
+  const T6 = CHU_TC['6'], dong = chu => '<div class="hu"><span aria-hidden="true" class="hu-cham"><i></i><i></i><i></i></span><span class="hu-vet">'
+    + esc(chu) + '</span>' + (huGio() ? '<span class="hu-gio">' + huGio() + '</span>' : '') + '</div>';
+  if (HU.dang === 'viet') return HU.n ? '<div class="hu-buoc">' + huChev() + '<span>' + huSo(T6[2], HU.n) + ' · ' + huSo(T6[3], HU.dung) + '</span></div>' : '';
+  if (HU.dang === 'cc' && HU.cuoi) return '<div class="hu-buoc">' + huChev() + '<span>' + huSo(T6[0], HU.n) + '</span></div>'
+    + dong(huTen(HU.cuoi.ten) + (HU.cuoi.ct ? ': ' + HU.cuoi.ct : ''));
+  return dong(CHU_TC['5'][0]);
+}
+function huXong(tl) { huDung(); if (tl && tl.id && HU.n) HU.xong[tl.id] = HU.dang === 'viet' ? HU.dung : huGiay(); }   // số giây chỉ giữ trong phiên
+const huKhoi = (dau, ds) => '<div class="hu-khoi"><button type="button" class="hu-mo" aria-expanded="false" data-hu-mo>' + dau
+  + '</button><div class="hu-ds" hidden><ul>' + ds.join('') + '</ul></div></div>';
+function huTin(x) {   // tin đã lưu: ✓ "Đã chạy nn bước" gập sẵn, mở ra danh sách TÊN bước (0 tham số)
+  const b = x && x.phu && x.phu.buoc; if (!b || !(b.so > 0)) return '';
+  const g = HU.xong[x.id], ten = Array.isArray(b.ten) ? b.ten : [];
+  return huKhoi('<span class="hu-xong">' + icoMau(ICON.check, 'var(--dat)', 14) + '</span>' + huChev() + '<span>' + huSo(CHU_TC['6'][2], b.so)
+    + (g != null ? ' · ' + huSo(CHU_TC['6'][3], g) : '') + '</span>', ten.map(t => '<li>' + esc(huTen(t)) + '</li>'));
+}
+function huNguon(x) {   // "Nguồn · nn" gập sẵn dưới câu trả lời; link hiện tên miền (Diem_Thietke nhóm 5.2), mở thẻ mới
+  const ds = (x && x.phu && Array.isArray(x.phu.nguon_web) ? x.phu.nguon_web : []).map(u => { if (typeof u !== 'string' || !/^https?:\/\/\S+$/i.test(u)) return '';
+    try { return '<li><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(new URL(u).hostname) + '</a></li>'; } catch (e) { return ''; } }).filter(Boolean);
+  return ds.length ? huKhoi(huChev() + '<span>' + CHU_TC['14'][0] + ' · ' + hai(ds.length) + '</span>', ds) : '';
+}
+function huMo(nut) { const k = nut.closest('.hu-khoi'), d = k && k.querySelector('.hu-ds'); if (!d) return;
+  const mo = nut.getAttribute('aria-expanded') !== 'true'; nut.setAttribute('aria-expanded', String(mo)); d.hidden = !mo; }
+// </HU2>
 // <LUOT> N0 (QĐ344, QĐ352, QĐ355; CDO HINH-TC45 H1–H9; CDA T1–T4, M2, N3): lượt trả lời chạy nền + chữ chạy dần.
 // Gửi `nen: true` → máy chủ trả ngay mã lượt; trang nghe luồng sự kiện (EventSource, tự nối lại kèm Last-Event-ID).
 // Đóng, tải lại trang không dừng lượt; mở lại cuộc còn lượt chạy thì nối lại (`luot_dang`). Không lưu gì ở trình duyệt.
 const LUOT = {es: null, id: null, chu: '', hen: 0};
 function boLuot() { if (LUOT.es) LUOT.es.close(); if (LUOT.hen) cancelAnimationFrame(LUOT.hen);
+  if (typeof huDung === 'function') huDung();   // 0.11.0 T7-05: tắt đồng hồ giây HU2
   LUOT.es = null; LUOT.id = null; LUOT.chu = ''; LUOT.hen = 0; }
-// H1: bong bóng trả lời có sẵn, mở ngay khi gửi; trước chữ đầu tiên chỉ có con trỏ. H7: aria-busy. H9: chưa có dòng dưới.
-const htmlChay = () => '<div class="tn ai" id="tn-chay" aria-busy="true"><div class="tn-ico">' + (ICON.tn_ai || ICON.sparkles)
-  + '</div><div class="tn-noi"><p><span class="dang-viet"></span></p></div></div>';
-// H2–H4, T4: chữ qua cum() (thoát chữ), tách đoạn như tin đã xong; con trỏ .dang-viet::after ở cuối (H3: span rỗng, chữ giữ
-// màu chính). H5: chỉ bám đáy khi đang ở đáy (≤ 40 px).
+// H1: bong bóng trả lời có sẵn, mở ngay khi gửi. H7: aria-busy. H9: chưa có dòng dưới.
+// 0.11.0 T7-05 PD56: bong bóng mở = đồng hồ HU2 bắt đầu; .hu-dau dòng trạng thái (khối <HU2>), .hu-chu chữ chạy dần; QĐ461 0 ô biểu tượng AI, QĐ462 0 con trỏ.
+const htmlChay = () => { if (typeof huBatDau === 'function') huBatDau();
+  return '<div class="tn ai" id="tn-chay" aria-busy="true"><div class="tn-noi"><div class="hu-dau">' + (typeof huDau === 'function' ? huDau() : '')
+    + '</div><div class="hu-chu"></div></div></div>'; };
+const huVe = () => { const b = $('#tn-chay'), d = b && b.querySelector('.hu-dau'); if (d && typeof huDau === 'function') d.innerHTML = huDau(); };
+const huNhip = () => { const b = $('#tn-chay'), d = b && b.querySelector('.hu-dau'); if (!d) return;   // mỗi giây chỉ đổi số giây – vệt sáng chạy liền
+  const g = d.querySelector('.hu-gio'), s = huGio(); if (g) g.textContent = s; else if (s) huVe(); };
+// H2–H4, T4: chữ qua cum() (thoát chữ), tách đoạn như tin đã xong. H5: chỉ bám đáy khi đang ở đáy (≤ 40 px).
 // SUA-H5 (CDO BT-N0 BT04): vùng cuộn thật – .tc-than khi có thanh cuộn riêng (sau QĐ317 B1), chưa có thì cả trang.
 const vungCuon = () => { const c = $('.tc-than'); if (c && c.scrollHeight > c.clientHeight) return c;   // KH-090 2.2 (b): khổ máy tính trang cuộn ở .cuon-trong
   const v = S.xem !== 'mb' && $('#app .cuon-trong'); return v && v.scrollHeight > v.clientHeight ? v : (document.scrollingElement || document.documentElement); };
 function veChay() { LUOT.hen = 0; const b = $('#tn-chay'), c = vungCuon(); if (!b) return;
   if (typeof mdVeChay === 'function') { const o_day = !c || c.scrollHeight - c.scrollTop - c.clientHeight <= 40;   // 0.11.0 T7-04 PD54: vẽ dần markdown
-    mdVeChay(b.querySelector('.tn-noi'), boKhoiAn(LUOT.chu)); if (c && o_day) c.scrollTop = c.scrollHeight; return; }
+    mdVeChay(b.querySelector('.hu-chu'), boKhoiAn(LUOT.chu)); if (c && o_day) c.scrollTop = c.scrollHeight; return; }
   const day = !c || c.scrollHeight - c.scrollTop - c.clientHeight <= 40, doan = cum(boKhoiAn(LUOT.chu)).split(/\n{2,}/);
-  b.querySelector('.tn-noi').innerHTML = doan.map((o, i) => (o.trim() === '\u0004' ? (typeof dxkDongChay === 'function' ? dxkDongChay() : '') : '<p>' + o.replace(/\n/g, '<br>')   // P21 PD112: khối kỹ năng → K01
-    + (i === doan.length - 1 ? '<span class="dang-viet"></span>' : '') + '</p>')).join('');
+  b.querySelector('.hu-chu').innerHTML = doan.map(o => (o.trim() === '\u0004' ? (typeof dxkDongChay === 'function' ? dxkDongChay() : '') : '<p>' + o.replace(/\n/g, '<br>')   // P21 PD112: khối kỹ năng → K01
+    + '</p>')).join('');
   if (c && day) c.scrollTop = c.scrollHeight; }
 // PD08 (F04 CDA): khối ẩn <!--IGM360_XUNGHO {json}--> máy chủ bỏ trước khi lưu tin; lúc chữ chạy dần cũng không hiện
 // 0.11.0 P21 PD112: + khối `igm360-kynang` (cả khi chưa đóng) → 01 dòng K01 (dxkAnChay – khối <DXK>)
@@ -2678,10 +2737,13 @@ async function xongLuot(ds, tl, gh) {   // T1, T2: thay toàn bộ phần đang 
   try { await napDsHt(); } catch (e) { /* danh sách cuộc cập nhật ở lần sau */ } }   // P14 T5-05: giữ số đang hiện + chỗ cuộn
 function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id;
   const es = new EventSource('/api/trochuyen/luot/' + encodeURIComponent(id) + '/sukien'); LUOT.es = es;
+  if (typeof huChay === 'function') huChay(huNhip);   // 0.11.0 T7-05: đồng hồ giây HU2 (giữ mốc lúc bong bóng mở)
+  const hu = e => { if (typeof huSuKien === 'function' && huSuKien(e)) huVe(); };   // PD56: buoc, buoc_ct, chữ đầu, đổi nguồn → vẽ lại dòng trạng thái
   es.onmessage = m => { if (LUOT.id !== id) return; let e; try { e = JSON.parse(m.data); } catch (_) { return; }
-    if (e.loai === 'chu') { LUOT.chu += e.them || ''; henVe(); }
-    else if (e.loai === 'lam_lai') { LUOT.chu = ''; henVe(); }                          // T3, H8: xóa sạch chữ dở
-    else if (e.loai === 'xong' || e.loai === 'dung') { boLuot(); xongLuot(ds, e.tra_loi, gh); }
+    if (e.loai === 'chu') { LUOT.chu += e.them || ''; hu(e); henVe(); }
+    else if (e.loai === 'lam_lai') { LUOT.chu = ''; hu(e); henVe(); }                   // T3, H8: xóa sạch chữ dở
+    else if (e.loai === 'buoc' || e.loai === 'buoc_ct') hu(e);
+    else if (e.loai === 'xong' || e.loai === 'dung') { if (typeof huXong === 'function') huXong(e.tra_loi); boLuot(); xongLuot(ds, e.tra_loi, gh); }
     else if (e.loai === 'loi') { boLuot(); if (D.htId) moHt(D.htId); } };              // N3, M2: tải lại cuộc, không để chữ dở
   // QĐ358 N2 câu 2: luồng đóng → tự tải lại hội thoại; chỉ khi tải lại cũng lỗi mới hỏi lại luồng để lấy câu báo của máy chủ
   es.onerror = () => { if (es.readyState === 2 && LUOT.id === id) { boLuot(); if (D.htId) moHt(D.htId).catch(async () => {
@@ -3737,6 +3799,7 @@ document.addEventListener('click', async ev => {
   const t = ev.target.closest('button'); if (!t) { if (!ev.target.closest('.tha')) dongTha(); return; }
   const d = t.dataset;
   if ('chepKhoi' in d) { mdChepKhoi(t); return; }   // 0.11.0 T7-04 PD55: nút chép khối mã / lệnh / bảng
+  if ('huMo' in d) { huMo(t); return; }   // 0.11.0 T7-05 PD56: mở / gập danh sách bước, nguồn
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();
   if (d.set) { const [k, v] = d.set.split(':'); S[k] = v; }
   else if (D.anToan && ((d.trang && d.trang !== '09') || (d.tab && d.tab !== 'capnhat'))) { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37

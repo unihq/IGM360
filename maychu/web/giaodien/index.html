@@ -473,7 +473,6 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tn{display:flex;gap:12px}
 .tn.toi{justify-content:flex-end}
 .tn.toi .tn-noi{background:var(--xam);border-radius:14px 4px 14px 14px;padding:10px 14px;max-width:70%;display:flex;flex-direction:column;gap:6px}
-.tn-ico{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--ai-1),var(--ai-2));display:flex;align-items:center;justify-content:center;flex:none}
 .tn.ai .tn-noi{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .tn-noi p{margin:0}
 /* 0.11.0 P16 T7-04 PD54, PD55 – markdown trong tin AI (khối <MD> app.js; bản vẽ TẠM CDO 85.Banve_P16 P16_md_*, CDO đính chính SOAT-T704-GD: tiêu đề h1, h2 16/600, h3–h6 14/600 – 06 cỡ Quychuan Phần 3;
@@ -525,10 +524,35 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tn-meta{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--phu)}
 .nut-ico.nho{width:28px;height:28px}
 .tep{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ke);background:var(--khoi);border-radius:8px;padding:4px 8px;font-size:12px;align-self:flex-start}
-.dang-viet{color:var(--phu)}
-.dang-viet::after{content:'';display:inline-block;width:8px;height:14px;background:var(--xanh);margin-left:4px;vertical-align:middle;animation:nhay 1s infinite}
-@keyframes nhay{50%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.dang-viet::after{animation:none}}   /* H6 (QĐ355): con trỏ đứng yên */
+/* 0.11.0 P16 T7-05 PD56 – hiệu ứng "đang nghĩ" HU2 (QĐ472; bản bấm thử 61.Trochuyen_AI_Toiuu/2.Hieuung_Suynghi Hieuung_Chuxam_Vetsang_Banthu.html):
+   03 chấm xanh 5 px + chữ trạng thái có vệt sáng 2,2 giây + giây 12 px; dòng bước 13 px; QĐ461 bỏ ô biểu tượng AI, QĐ462 bỏ con trỏ;
+   QĐ562 0 biến màu mới: chữ --phu, đỉnh vệt --chu (≥ 4,5:1 cả Sáng / Tối); ✓ --dat; nút gập 44 px ở điện thoại. */
+.hu-dau{display:flex;flex-direction:column;gap:4px;align-self:stretch;min-width:0}
+.hu-dau:empty{display:none}
+.hu-chu{display:contents}
+.hu{display:flex;align-items:center;gap:10px;min-height:28px;min-width:0}
+.hu-cham{display:inline-flex;gap:3px;flex:none}
+.hu-cham i{width:5px;height:5px;border-radius:50%;background:var(--xanh);opacity:.35;animation:hu-cham 1.2s ease-in-out infinite}
+.hu-cham i:nth-child(2){animation-delay:.18s}.hu-cham i:nth-child(3){animation-delay:.36s}
+@keyframes hu-cham{30%{opacity:1;transform:translateY(-3px)}}
+.hu-vet{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--phu);background:linear-gradient(90deg,var(--phu) 0%,var(--phu) 38%,var(--chu) 50%,var(--phu) 62%,var(--phu) 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:hu-vet 2.2s linear infinite}
+@keyframes hu-vet{from{background-position:100% 0}to{background-position:0 0}}
+.hu-gio{font-size:12px;color:var(--phu);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.hu-buoc,.hu-mo{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--phu);min-height:24px}
+.hu-khoi{display:flex;flex-direction:column;gap:4px;align-self:stretch;min-width:0}
+.hu-mo{border:0;background:none;padding:0;font-family:inherit;cursor:pointer;text-align:left;align-self:flex-start}
+.hu-mo:hover{color:var(--chu)}
+.hu-chev,.hu-xong{display:inline-flex;flex:none}
+.hu-chev{transition:transform .15s}
+.hu-mo[aria-expanded="true"] .hu-chev{transform:rotate(90deg)}
+.hu-ds{font-size:13px;color:var(--phu);padding-left:20px}
+.hu-ds ul{margin:0;padding-left:18px}
+.hu-ds li+li{margin-top:2px}
+.hu-ds a{color:var(--xanh-chu);text-decoration:none}
+.mb .hu-mo{min-height:44px}
+@media (prefers-reduced-motion:reduce){.hu-cham i,.hu-vet{animation:none}.hu-vet{-webkit-text-fill-color:var(--phu);background:none}.hu-cham i{opacity:1}}
+@media (prefers-reduced-motion:reduce){.hu-chev{transition:none}}
+/* het T7-05 */
 .tn-bao{display:flex;align-items:center;gap:10px;border:1px solid var(--vien-xem);border-radius:10px;padding:10px 14px;font-size:13px;flex-wrap:wrap}
 .tn-bao.do{border-color:var(--canh)}
 .tc-rong{align-items:center;text-align:center;padding:40px 0}

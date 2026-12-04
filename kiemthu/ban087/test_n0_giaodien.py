@@ -53,7 +53,9 @@ class KiemGiaoDienLuot(unittest.TestCase):
     def test_h1_h7_h9_bong_bong_mo_ngay_chi_co_con_tro(self):
         h = self.chay("", "htmlChay()")
         self.assertIn('class="tn ai" id="tn-chay" aria-busy="true"', h)        # H1, H7
-        self.assertIn('<p><span class="dang-viet"></span></p>', h)              # H2: chỉ con trỏ trước chữ đầu
+        self.assertIn('<div class="hu-chu"></div>', h)                          # H2 (0.11.0 T7-05: QĐ461, QĐ462 – 0 ô biểu tượng, 0 con trỏ)
+        self.assertNotIn("dang-viet", h)
+        self.assertNotIn("tn-ico", h)
         self.assertNotIn("tn-meta", h)                                            # H9: chưa có dòng mô hình, nút Chép
         self.assertFalse("Đang trả lời…" in self.app + self.html)                # H9: bỏ bong bóng mẫu tĩnh
 
@@ -61,7 +63,7 @@ class KiemGiaoDienLuot(unittest.TestCase):
         kq = self.chay("LUOT.chu = '<b>x</b> & 1\\n\\nĐoạn 02'; henVe(); henVe(); const so = khung_hinh.length; chay_khung();",
                        "[so, noi.innerHTML]")
         self.assertEqual(kq[0], 1)                                                # H4: gộp mẩu, vẽ 01 lần mỗi khung hình
-        self.assertEqual(kq[1], '<p>&lt;b&gt;x&lt;/b&gt; &amp; 1</p><p>Đoạn 02<span class="dang-viet"></span></p>')
+        self.assertEqual(kq[1], '<p>&lt;b&gt;x&lt;/b&gt; &amp; 1</p><p>Đoạn 02</p>')   # 0.11.0 T7-05 QĐ462: 0 con trỏ
         self.assertNotIn('<p class="dang-viet"', kq[1])                           # H3: không tô cả đoạn màu chữ phụ
 
     def test_h5_chi_bam_day_khi_dang_o_day(self):
@@ -185,7 +187,7 @@ class KiemGiaoDienLuot(unittest.TestCase):
         self.assertIn("if (duong === '/trochuyen' && than) than = {...than, nen: true};", self.app)
         self.assertIn("if (d.luot_dang) {", self.app)                             # mở lại cuộc còn lượt chạy: nối lại
         self.assertIn("else if ('tcMoi' in d) { boLuot();", self.app)
-        self.assertIn("@media (prefers-reduced-motion:reduce){.dang-viet::after{animation:none}}", self.html)   # H6
+        self.assertIn("@media (prefers-reduced-motion:reduce){.hu-cham i,.hu-vet{animation:none}", self.html)   # H6 (0.11.0 T7-05: HU2 thay con trỏ)
         self.assertNotIn("localStorage", self.luot)
 
 
