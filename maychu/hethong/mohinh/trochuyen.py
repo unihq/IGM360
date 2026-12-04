@@ -404,7 +404,8 @@ def _chon_hop_le(o) -> list | None:
 def _tach_chon_nhanh(chu):
     """0.11.0 P16 T7-03 (PD58; CDA phiếu 23 mục 38.4 điểm 2, L-P16-9): bỏ MỌI khối `<!--IGM360_CHONNHANH [json]-->` khỏi chữ →
     (chữ còn lại, lựa chọn của khối hợp lệ cuối cùng hoặc None). Đọc mảng JSON bằng `raw_decode` nên "-->" nằm TRONG lựa chọn không
-    cắt nhầm; JSON hỏng / thiếu "-->" (khối hở – lượt bị dừng giữa khối) → bỏ tới hết chữ. Chữ không có khối → nguyên văn."""
+    cắt nhầm; JSON hỏng mà có "-->" → bỏ đúng khối tới "-->" đầu tiên, 0 lựa chọn, giữ chữ sau (SUA-C7A-1, QA LUOTA-C7A, CPO chốt);
+    thiếu "-->" (khối hở – lượt bị dừng giữa khối) → bỏ tới hết chữ. Chữ không có khối → nguyên văn."""
     if not isinstance(chu, str) or NHAN_CN not in chu:
         return chu, None
     giu, ds, i, doc = [], None, 0, json.JSONDecoder()
@@ -418,11 +419,15 @@ def _tach_chon_nhanh(chu):
         k += len(chu[k:]) - len(chu[k:].lstrip())
         try:
             o, het = doc.raw_decode(chu, k)
+            m = re.match(r"\s*-->", chu[het:])
         except ValueError:
-            break
-        m = re.match(r"\s*-->", chu[het:])
-        if m is None:
-            break
+            m = None
+        if m is None:   # JSON hỏng / rác trước "-->" → bỏ tới "-->" đầu tiên (0 lựa chọn); không có "-->" → khối hở, bỏ tới hết chữ
+            d = chu.find("-->", k)
+            if d < 0:
+                break
+            i = d + 3
+            continue
         ds = _chon_hop_le(o) or ds
         i = het + m.end()
     return "".join(giu).rstrip(), ds

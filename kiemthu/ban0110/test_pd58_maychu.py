@@ -161,6 +161,12 @@ class KiemPD58ChonNhanh(NenCX):
             (f'Trả lời\n{k}', ("Trả lời", None)),
             (f'Trả lời\n{k}{{"a": 1}}-->', ("Trả lời", None)),                                     # không phải mảng
             (f'Trả lời\n{k}[]-->', ("Trả lời", None)),
+            # SUA-C7A-1 (QA LUOTA-C7A, CPO chốt; CDA 38.4 (2) "bỏ khối khỏi noidung"): JSON hỏng mà có "-->" → chỉ bỏ đúng khối,
+            # giữ chữ phía sau; khối hỏng 0 lựa chọn, khối hợp lệ khác vẫn lấy
+            (f'Trước\n{k}["a", --> Sau khối', ("Trước\n Sau khối", None)),
+            (f'Trước {k}["a"] rác --> Sau', ("Trước  Sau", None)),                                # JSON đúng nhưng rác trước "-->"
+            (f'A {k}["x", --> B {k}["Có"]--> C', ("A  B  C", ["Có"])),
+            (f'A {k}["x", --> B {k}["y"', ("A  B", None)),                                        # khối sau hở → bỏ tới hết chữ
         ]
         for vao, ra in ca:
             self.assertEqual(trochuyen._tach_chon_nhanh(vao), ra, vao)
