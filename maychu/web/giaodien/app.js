@@ -2626,7 +2626,7 @@ ICON['thumbs-up'] = ICON['thumbs-up'] || svgLucide('thumbs-up', ['M7 10v12',
 ICON.list = ICON.list || svgLucide('list', ['M3 12h.01', 'M3 18h.01', 'M3 6h.01', 'M8 12h13', 'M8 18h13', 'M8 6h13']);
 const TT_THU = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];   // theo getUTCDay(); cùng chữ THU máy chủ (T7-03)
 const ttGio = iso => { const h = hien(iso || ''); if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(h)) return '';
-  return h.slice(11, 16) + ' · ' + TT_THU[new Date(h.slice(0, 10) + 'T00:00:00Z').getUTCDay()]; };   // "21:04 · Thứ Tư" theo múi đã chọn (QĐ636)
+  return gio(h) + ' · ' + TT_THU[new Date(ngay(h).split('/').reverse().join('-') + 'T00:00:00Z').getUTCDay()]; };   // "21:04 · Thứ Tư" theo múi đã chọn (QĐ636); dùng gio / ngay có sẵn – không tự cắt chuỗi (bài ban0100 test_muigio CDA 5.5)
 const TT_CX = [['like', '👍'], ['love', '❤️'], ['haha', '😂'], ['wow', '😮'], ['sad', '😢'], ['angry', '😡']];   // A25: 06 giá trị máy chủ nhận
 const TT_CX_TEN = 'Thích · Yêu thích · Haha · Ngạc nhiên · Buồn · Phẫn nộ'.split(' · ');   // QĐ748 (anh duyệt P16-05, 04/12 23:11)
 const ttNut = (ico, nhan, data) => '<button class="nut-ico nho tt-nut" aria-label="' + nhan + '" title="' + nhan + '" ' + data + '>' + icoMau(ICON[ico], 'var(--phu)', 15) + '</button>';
