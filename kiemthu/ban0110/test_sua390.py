@@ -50,6 +50,13 @@ class KiemSua390(unittest.TestCase):
         than = ham(self.js, "p14MbDs")
         self.assertIn("if (P14.mbDs && $('#app.mb')) window.scrollTo({top: 0, behavior: 'instant'});", than)   # cuộn mượt bị ngắt khi vẽ lại danh sách (CTO đo: 344 → 60)
         self.assertEqual(than.count("scrollTo"), 1)
+        # Theo đáy (T7-06 PD57) không kéo trang khi điện thoại đang ở màn danh sách (CTO đo: ResizeObserver đưa 0 → 60); máy tính giữ.
+        self.assertIn("const cuonDsMb = () => typeof P14 === 'object' && P14.mbDs && !!$('#app.mb');", self.js)
+        self.assertIn("if (CU.theo && !(typeof P14 === 'object' && P14.dangTin) && !cuonDsMb()) { const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight; }",
+                      self.js)
+        day = ham(self.js, "cuonDay")
+        self.assertLess(day.index("if (cuonDsMb()) return;"), day.index("if (CU.theo) { if (c) c.scrollTop = c.scrollHeight; }"))
+        self.assertGreater(day.index("if (cuonDsMb()) return;"), day.index("if (ep) { CU.theo = true; CU.moi = false; }"))   # trạng thái vẫn ghi
 
     def test_390c_nut_mo_hinh_44(self):
         """(c) Điện thoại: nút chọn mô hình cao 44, bo tròn 22 (nửa chiều cao như bản gốc 30 / 15); máy tính giữ 24 (QĐ751)."""

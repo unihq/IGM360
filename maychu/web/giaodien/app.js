@@ -2953,6 +2953,7 @@ const CUON_GAN = 90, CHU_CUON = {nhan: 'Tin mới nhất', moi: 'Tin mới'};   
 const CU = {theo: true, moi: false, dang: null, ro: null};
 const cuonCach = c => c ? Math.max(0, c.scrollHeight - c.scrollTop - c.clientHeight) : 0;
 const cuonGan = c => cuonCach(c) <= CUON_GAN;
+const cuonDsMb = () => typeof P14 === 'object' && P14.mbDs && !!$('#app.mb');   // 0.11.0 sửa 390 (CPO QD747-T707 b): điện thoại đang ở màn danh sách → không theo đáy (trang cuộn chung, kéo nút Trò chuyện mới xuống dưới thanh trên)
 function cuonVeNut() {   // 03 dáng: ẩn (đang theo đáy) · tròn mũi tên · "Tin mới"; chỉ viết lại khi đổi dáng
   const n = $('#tc-xuong'); if (!n) return;
   const dang = CU.theo ? 'an' : CU.moi ? 'moi' : 'tron'; if (dang === CU.dang) return; CU.dang = dang;
@@ -2964,10 +2965,11 @@ function cuonMep() {   // mép nhạt chỉ khi .tc-than là vùng cuộn thật
   t.classList.toggle('mep-tren', rieng && t.scrollTop > 1); t.classList.toggle('mep-duoi', rieng && cuonCach(t) > 1); }
 function cuonRo() {   // gắn 01 lần: khung tin, khối ô nhập đổi cỡ → giữ đáy khi đang theo
   if (CU.ro || typeof ResizeObserver !== 'function') return;
-  CU.ro = new ResizeObserver(() => { if (CU.theo && !(typeof P14 === 'object' && P14.dangTin)) { const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight; } cuonMep(); });
+  CU.ro = new ResizeObserver(() => { if (CU.theo && !(typeof P14 === 'object' && P14.dangTin) && !cuonDsMb()) { const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight; } cuonMep(); });
   ['.tc-than', '.tc-day'].forEach(s => { const e = $(s); if (e) CU.ro.observe(e); }); }
 function cuonDay(ep) {   // có nội dung mới; ep = gửi tin / mở cuộc / bấm nút → về đáy và theo đáy
   cuonRo(); const c = vungCuon(); if (ep) { CU.theo = true; CU.moi = false; }
+  if (cuonDsMb()) return;   // điện thoại màn danh sách: tin vẫn chạy ngầm, không kéo trang; mở lại cuộc thì veTin đưa về đáy
   if (CU.theo) { if (c) c.scrollTop = c.scrollHeight; } else CU.moi = true;
   cuonVeNut(); cuonMep(); }
 const cuonMoi = () => { if (!CU.theo) { CU.moi = true; cuonVeNut(); } };   // tin xong khi đang đọc phía trên
