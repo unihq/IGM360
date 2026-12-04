@@ -386,6 +386,8 @@ def _hoc_xungho(chu: str, nguoidung_id: str | None, thumuc=None) -> tuple[str, d
 
 NHAN_CN = "<!--IGM360_CHONNHANH"   # F04 CDA (SOAT-PD-0110): khối ẩn nút chọn nhanh cuối câu trả lời
 CN_SO, CN_DAI = 4, 40               # PD58: ≤ 04 lựa chọn, mỗi lựa chọn ≤ 40 ký tự (như mã gốc `chat-ask.js` MAX_OPTS / MAX_LABEL)
+CN_CUA_SO = 8000                    # CDA mục 44 NÊN 2: mảng lựa chọn đọc trong ≤ 8.000 ký tự sau nhãn (04 × 40 ký tự còn dư nhiều)
+_RE_CN_TRANG, _RE_CN_DONG = re.compile(r"\s*"), re.compile(r"\s*-->")
 
 
 def _chon_hop_le(o) -> list | None:
@@ -415,21 +417,21 @@ def _tach_chon_nhanh(chu):
             giu.append(chu[i:])
             break
         giu.append(chu[i:j])
-        k = j + len(NHAN_CN)
-        k += len(chu[k:]) - len(chu[k:].lstrip())
-        try:
-            o, het = doc.raw_decode(chu, k)
-            m = re.match(r"\s*-->", chu[het:])
+        k = _RE_CN_TRANG.match(chu, j + len(NHAN_CN)).end()
+        try:   # CDA NÊN 2 (mục 44): đọc trong cửa sổ ≤ CN_CUA_SO, không cắt chuỗi từ k tới hết – mẫu xấu nhiều khối không bậc 2
+            o, het = doc.raw_decode(chu[k:k + CN_CUA_SO])
+            het += k
         except ValueError:
-            m = None
+            o, het = None, None
+        m = _RE_CN_DONG.match(chu, het) if het is not None else None
         if m is None:   # JSON hỏng / rác trước "-->" → bỏ tới "-->" đầu tiên (0 lựa chọn); không có "-->" → khối hở, bỏ tới hết chữ
-            d = chu.find("-->", k)
+            d = chu.find("-->", k if het is None else het)   # CDA NÊN 1: JSON đọc được thì tìm "-->" SAU mảng (bỏ qua "-->" trong lựa chọn)
             if d < 0:
                 break
             i = d + 3
             continue
         ds = _chon_hop_le(o) or ds
-        i = het + m.end()
+        i = m.end()
     return "".join(giu).rstrip(), ds
 
 

@@ -167,9 +167,20 @@ class KiemPD58ChonNhanh(NenCX):
             (f'Trước {k}["a"] rác --> Sau', ("Trước  Sau", None)),                                # JSON đúng nhưng rác trước "-->"
             (f'A {k}["x", --> B {k}["Có"]--> C', ("A  B  C", ["Có"])),
             (f'A {k}["x", --> B {k}["y"', ("A  B", None)),                                        # khối sau hở → bỏ tới hết chữ
+            (f'A {k}["a-->b"] rác -->Sau', ("A Sau", None)),                                      # CDA mục 44 NÊN 1: "-->" trong lựa chọn + rác
         ]
         for vao, ra in ca:
             self.assertEqual(trochuyen._tach_chon_nhanh(vao), ra, vao)
+
+    def test_pd58_chonnhanh_mau_xau(self):
+        """CDA mục 44 NÊN 2 (CPO NEN-44, cùng mức "mẫu xấu < 1 giây" của T7-04): 20.000 khối hỏng + 400.000 ký tự; 20.000 khối đúng."""
+        import time
+        k = "<!--IGM360_CHONNHANH "
+        for vao in ((k + '["a", -->x\n') * 20000 + "y\n" * 200000, (k + '["Có"]-->x\n') * 20000 + "y\n" * 200000):
+            t = time.perf_counter()
+            chu, ds = trochuyen._tach_chon_nhanh(vao)
+            self.assertLess(time.perf_counter() - t, 1.0)
+            self.assertEqual(chu.count("x"), 20000)
 
 
 class KiemPD58CauDan(NenCX):
