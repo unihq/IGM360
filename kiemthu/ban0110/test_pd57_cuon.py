@@ -132,7 +132,11 @@ console.log(JSON.stringify(ra));
         css = khoi(html, "/* 0.11.0 P16 T7-06", "/* het T7-06 */")
         self.assertIn("width:40px;height:40px;padding:0;border-radius:20px;background:var(--khoi);border:1px solid var(--ke);", css)
         self.assertIn(".tc-xuong.moi{width:auto;height:36px;padding:0 14px;border-radius:18px;font-size:13px;color:var(--xanh-chu)}", css)
-        self.assertIn(".mb .tc-xuong{width:44px;height:44px;border-radius:22px}", css)
+        self.assertIn(".mb .tc-xuong{width:44px;height:44px;border-radius:22px;bottom:calc(100% + 22px)}", css)
+        # CDO SOAT-T706-GD-KQ (1): đáy nút cách mép trên khung ô nhập 30 px mọi khổ (ảnh duyệt TC_xuong_1440_sang 30 px);
+        # máy tính .tc-nhap sát mép .tc-day; điện thoại thanh có đệm trên 8 px nên 30 - 8 = 22 tính từ mép trong .tc-day
+        self.assertIn("bottom:calc(100% + 30px)", css)
+        self.assertIn("padding:8px 0 4px", re.search(r"\.mb #p08 \.tc-day\{[^}]*\}", html).group(0))
         self.assertIsNone(re.search(r"#[0-9A-Fa-f]{3,6}\b|--[a-z0-9-]+\s*:", css))   # 0 mã màu, 0 biến mới
 
     def test_pd57_khong_dai(self):
