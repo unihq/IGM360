@@ -1,0 +1,177 @@
+"""Bài kiểm 0.11.0 P16 T7-07 – PD58 giao diện (BV #14, #15, #17, #20, #21; QĐ434, QĐ575; bản vẽ đã duyệt 68.Banve_Trochuyen_0110
+TC_thaotac – giờ "21:04 · Thứ Tư" hiện sẵn (CPO 18:32), TC_moc, P16_trich; chữ ĐÃ DUYỆT CHU_TC '11', '13'; QĐ748 (P16-02, P16-03, P16-05);
+Phieudung_0110 PD58; Tasklist cụm ⑦ T7-07).
+
+Cụm a: hàng nút dưới tin – tin người dùng "giờ · Thứ" + Trích dẫn + Sao chép (tua lại là T7-08); tin AI lúc nghỉ giữ dòng
+"mô hình [chép]", rê chuột / chạm thì hiện giờ, Trích dẫn, nút Bày tỏ cảm xúc (06 cảm xúc qua A25 – T7-03). Chạy khối `// <THAOTAC>`
+thật bằng node; 01 bài đi đường thật: thân A25 do hàm giao diện tạo → POST lên máy chủ thật (QĐ738 (1)).
+"""
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from kiemthu.ban0110 import kn_node
+from kiemthu.ban0110.test_pd58_maychu import H, NenCX
+
+
+def khoi(js, dau, cuoi):
+    i = js.index(dau)
+    return js[i:js.index(cuoi, i) + len(cuoi)]
+
+
+GIA = r"""
+const GOI = []; let TRA = null, LOI = null;
+async function api(duong, than) { GOI.push([duong, than]); if (LOI) throw LOI; return TRA || {bieutuong: than && than.bieutuong}; }
+const BAO = []; function bao(c, k) { BAO.push([c, k]); }
+const D = {tin: []};
+const crypto = globalThis.crypto || require('crypto').webcrypto;
+"""
+
+
+def chay(ma_sau: str, js=None):
+    js = js if js is not None else kn_node.doc("app.js")
+    i = js.index("const svgLucide = ")
+    ma = (kn_node.doc("icon.js") + "\n" + GIA + kn_node.dau_app(js)
+          + js[i:js.index("</svg>';", i) + len("</svg>';")] + "\n"
+          + "const CHU_TC = " + chu_tc(js) + ";\n"
+          + khoi(js, "// <THAOTAC> ", "// </THAOTAC>") + "\n" + ma_sau)
+    with tempfile.TemporaryDirectory() as tm:
+        p = Path(tm) / "tt.js"
+        p.write_text(ma, encoding="utf-8")
+        r = subprocess.run([kn_node.NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(r.stdout.strip().split("\n")[-1])
+
+
+def chu_tc(js):
+    i = js.index("const CHU_TC = ") + len("const CHU_TC = ")
+    sau, sau_ngoac = 0, i
+    for k in range(i, len(js)):
+        if js[k] == "{":
+            sau += 1
+        elif js[k] == "}":
+            sau -= 1
+            if not sau:
+                sau_ngoac = k + 1
+                break
+    return js[i:sau_ngoac]
+
+
+def luat(html, chon):
+    return re.findall(r"(?:^|[}\n])\s*" + re.escape(chon) + r"\{([^}]*)\}", html)
+
+
+TOI = {"id": "q1", "vai": "nguoi", "noidung": "Hôm qua nạp bao nhiêu lô, lỗi gì?", "luc": "2026-11-25T21:04:00+07:00"}
+AI = {"id": "a1", "vai": "ai", "noidung": "Hôm qua nạp 12 lô.", "luc": "2026-11-25T21:04:30+07:00", "camxuc": None}
+
+
+@unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
+class KiemPD58HangNut(unittest.TestCase):
+    def test_pd58_gio_thu(self):
+        """Giờ "HH:MM · Thứ X" theo múi đã chọn (QĐ636); 25/11/2026 là Thứ Tư (bản vẽ TC_thaotac); Chủ Nhật cùng chữ THU máy chủ T7-03."""
+        kq = chay("console.log(JSON.stringify([ttGio('2026-11-25T21:04:00+07:00'), ttGio('2026-11-29T08:05:00+07:00'),"
+                  " ttGio('2026-11-25T23:30:00Z'), ttGio(''), ttGio(null)]));")
+        self.assertEqual(kq[:2], ["21:04 · Thứ Tư", "08:05 · Chủ Nhật"])
+        self.assertEqual(kq[2], "06:30 · Thứ Năm")          # 23:30 UTC = 06:30 hôm sau giờ VN
+        self.assertEqual(kq[3:], ["", ""])
+
+    def test_pd58_hang_tin_nguoi(self):
+        """Tin người dùng: giờ + Trích dẫn để hỏi tiếp + Sao chép (chữ '11'); 0 nút tua lại (T7-08); id thoát ký tự."""
+        kq = chay("console.log(JSON.stringify([ttHang(" + json.dumps(TOI) + "), ttHang({id: 'x\"<', vai: 'nguoi', noidung: 'a'})]));")
+        h = kq[0]
+        self.assertIn('class="tn-hang"', h)
+        self.assertIn('<span class="tt-gio">21:04 · Thứ Tư</span>', h)
+        self.assertIn('aria-label="Trích dẫn để hỏi tiếp"', h)
+        self.assertIn('data-trich-tin="q1"', h)
+        self.assertIn('aria-label="Sao chép"', h)
+        self.assertIn('data-chep-tin="q1"', h)
+        self.assertNotIn("Tua lại", h)
+        self.assertLess(h.index("tt-gio"), h.index("data-trich-tin"))
+        self.assertLess(h.index("data-trich-tin"), h.index("data-chep-tin"))
+        self.assertNotIn("tt-gio", kq[1])                   # không có giờ → không có ô giờ
+        self.assertIn('data-chep-tin="x&quot;&lt;"', kq[1])
+
+    def test_pd58_them_tin_ai(self):
+        """Tin AI: giờ, Trích dẫn, khoảng giãn, nút Bày tỏ cảm xúc + 06 cảm xúc (QĐ748) – đã chọn thì hiện đúng cảm xúc."""
+        kq = chay("console.log(JSON.stringify([ttAi(" + json.dumps(AI) + "), ttAi(" + json.dumps({**AI, "camxuc": "love"}) + ")]));")
+        h, h2 = kq
+        for k in ('<span class="tt-gio">21:04 · Thứ Tư</span>', 'data-trich-tin="a1"', 'class="tt-gian"', 'aria-label="Bày tỏ cảm xúc"',
+                  'data-cx-mo="a1"', 'aria-expanded="false"'):
+            self.assertIn(k, h)
+        self.assertEqual(re.findall(r'data-cx="(\w+)"', h), ["like", "love", "haha", "wow", "sad", "angry"])
+        self.assertEqual(re.findall(r'data-cx="\w+" data-cx-tin="a1" aria-label="([^"]+)"', h),
+                         ["Thích", "Yêu thích", "Haha", "Ngạc nhiên", "Buồn", "Phẫn nộ"])
+        self.assertEqual(h.count('aria-pressed="true"'), 0)
+        self.assertIn("lucide-thumbs-up", h.split('class="tt-cx-ds"')[0])          # chưa chọn → icon ngón cái
+        self.assertEqual(h2.count('aria-pressed="true"'), 1)
+        self.assertIn('data-cx="love" data-cx-tin="a1" aria-label="Yêu thích" aria-pressed="true"', h2)
+        self.assertIn("❤️", h2.split('class="tt-cx-ds"')[0])                        # đã chọn → hiện đúng cảm xúc
+        self.assertIn("hidden", h.split('class="tt-cx-ds"')[1][:20])                 # danh sách 06 cảm xúc ẩn tới khi bấm
+
+    def test_pd58_cam_xuc_goi_a25(self):
+        """Bấm cảm xúc → A25 {bieutuong, ma_gui} mã mới mỗi lần [0-9A-Za-z_-]{16,40}; bấm lại cảm xúc đang chọn → null (bỏ); lỗi → báo."""
+        kq = chay("D.tin = [" + json.dumps(AI) + "]; (async () => { await ttCx('a1', 'wow'); const c1 = D.tin[0].camxuc;"
+                  " await ttCx('a1', 'wow'); const c2 = D.tin[0].camxuc;"
+                  " LOI = new Error('Cảm xúc đang được cập nhật'); await ttCx('a1', 'sad'); const c3 = D.tin[0].camxuc;"
+                  " await ttCx('khong', 'like');"
+                  " console.log(JSON.stringify({GOI, c1, c2, c3, BAO})); })();")
+        self.assertEqual([g[0] for g in kq["GOI"]], ["/trochuyen/tin/a1/camxuc"] * 3)
+        self.assertEqual([g[1]["bieutuong"] for g in kq["GOI"]], ["wow", None, "sad"])
+        ma = [g[1]["ma_gui"] for g in kq["GOI"]]
+        self.assertTrue(all(re.fullmatch(r"[0-9A-Za-z_-]{16,40}", m) for m in ma), ma)
+        self.assertEqual(len(set(ma)), 3)                     # mỗi lần bấm 01 mã mới (gửi lại cùng mã máy chủ trả giá trị cũ)
+        self.assertEqual((kq["c1"], kq["c2"], kq["c3"]), ("wow", None, None))
+        self.assertEqual(kq["BAO"], [["Cảm xúc đang được cập nhật.", "loi"]])
+
+    def test_pd58_tinhtml_gan_hang(self):
+        """tinHtml: tin người dùng có hàng nút sau bong bóng; tin AI giữ dòng ghim test_y29 + thêm phần ẩn sau nút Sao chép; data-tin để nhảy."""
+        js = kn_node.doc("app.js")
+        th = js[js.index("function tinHtml(x) {"):js.index("function veTin(ds, giu)")]
+        self.assertIn("'<div class=\"tn toi\" data-tin=\"' + esc(x.id) + '\"><div class=\"tn-noi\">'", th)
+        self.assertIn("(typeof ttHang === 'function' ? ttHang(x) : '')", th)
+        self.assertIn("'<div class=\"tn ai\" data-tin=\"' + esc(x.id) + '\"><div class=\"tn-noi\">'", th)
+        self.assertIn("aria-label=\"' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '\" data-chep-tin=\"' + esc(x.id) + '\">' + ICON.copy + '</button>'\n"
+                      "    + (typeof ttAi === 'function' ? ttAi(x) : '') + '</div></div></div>'", th)
+
+
+class KiemPD58Css(unittest.TestCase):
+    def setUp(self):
+        self.html = kn_node.doc("index.html")
+
+    def test_pd58_an_khi_nghi(self):
+        """QĐ434: hàng nút ẩn lúc nghỉ, hiện khi rê chuột (máy tính) / chạm (.mo – điện thoại) / tiêu điểm phím."""
+        self.assertEqual(luat(self.html, ".tn-hang"), ["display:flex;align-items:center;gap:2px;font-size:12px;color:var(--phu);"
+                                                       "opacity:0;pointer-events:none"])
+        self.assertEqual(luat(self.html, ".tn-meta .tt-gio,.tn-meta .tt-nut,.tn-meta .tt-gian,.tn-meta .tt-cx"), ["display:none"])
+        self.assertIn("#app:not(.mb) .tn.toi:hover .tn-hang,.tn.toi:focus-within .tn-hang,.tn.toi.mo .tn-hang{opacity:1;pointer-events:auto}",
+                      self.html)
+        self.assertEqual(luat(self.html, ".tn.toi"), ["flex-direction:column;align-items:flex-end;gap:4px"])
+
+    def test_pd58_qd575_dien_thoai(self):
+        """0 vạch trái (QĐ575) ở mọi luật mới T7-07; nút điện thoại ≥ 44 (Tasklist T7-07 tiêu chí)."""
+        moi = re.findall(r"[^{}]*\.(?:tn-hang|tt-[a-z-]+)[^{}]*\{[^}]*\}", self.html)
+        self.assertTrue(moi)
+        self.assertEqual([x for x in moi if re.search(r"border-left|border-inline-start|inset", x)], [])
+        self.assertIn(".mb .tn.mo .tn-hang .nut-ico,.mb .tn.mo .tn-meta .nut-ico,.mb .tt-cx-ds button{width:44px;height:44px}", self.html)
+
+
+@unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
+class KiemPD58DuongThat(NenCX):
+    """Hợp đồng 02 đầu A25 (QĐ738 (1)): thân do hàm giao diện ttCx tạo → POST nguyên thân lên máy chủ thật → 200, H21 có dòng."""
+
+    def test_pd58_a25_giao_dien_that(self):
+        _ht, _t, a = self.cuoc_ai()
+        kq = chay("D.tin = [{id: " + json.dumps(a) + ", vai: 'ai', camxuc: null}];"
+                  " (async () => { await ttCx(" + json.dumps(a) + ", 'haha'); console.log(JSON.stringify(GOI)); })();")
+        duong, than = kq[0]
+        r = self.khach().post("/api" + duong, json=than, headers=H)
+        self.assertEqual((r.status_code, r.json()), (200, {"bieutuong": "haha"}), r.text)
+        self.assertEqual([(x[1], x[3]) for x in self.h21()], [(a, "haha")])
+
+
+if __name__ == "__main__":
+    unittest.main()

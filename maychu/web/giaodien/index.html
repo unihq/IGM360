@@ -473,7 +473,7 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tc-than{flex:1;padding:24px;display:flex;flex-direction:column;gap:18px;max-width:860px;width:100%;margin:0 auto}
 .tc-than>div:not([hidden]){display:flex;flex-direction:column;gap:18px}
 .tn{display:flex;gap:12px}
-.tn.toi{justify-content:flex-end}
+.tn.toi{flex-direction:column;align-items:flex-end;gap:4px}
 .tn.toi .tn-noi{background:var(--xam);border-radius:14px 4px 14px 14px;padding:10px 14px;max-width:70%;display:flex;flex-direction:column;gap:6px}
 .tn.ai .tn-noi{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .tn-noi p{margin:0}
@@ -524,6 +524,25 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .mk-nc{width:44px;height:44px}.mb .mk-km-dau{height:48px}.mb .mk-bg thead th{height:52px}
 .mb .mk-bg th:last-child,.mb .mk-bg td:last-child{padding-right:72px}
 .tn-meta{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--phu)}
+/* 0.11.0 P16 T7-07 PD58 cụm a: hàng nút dưới tin (QĐ434 ẩn lúc nghỉ, hiện khi rê chuột / chạm / tiêu điểm phím; bản vẽ TC_thaotac; QĐ575 0 vạch trái) */
+.tn-hang{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--phu);opacity:0;pointer-events:none}
+#app:not(.mb) .tn.toi:hover .tn-hang,.tn.toi:focus-within .tn-hang,.tn.toi.mo .tn-hang{opacity:1;pointer-events:auto}
+.tt-gio{padding:0 6px;white-space:nowrap}
+.tn-meta .tt-gio,.tn-meta .tt-nut,.tn-meta .tt-gian,.tn-meta .tt-cx{display:none}
+#app:not(.mb) .tn.ai:hover .tn-meta,.tn.ai:focus-within .tn-meta,.tn.ai.mo .tn-meta{align-self:stretch}
+#app:not(.mb) .tn.ai:hover .tn-meta .tt-gio,.tn.ai:focus-within .tn-meta .tt-gio,.tn.ai.mo .tn-meta .tt-gio{display:inline;order:-4}
+#app:not(.mb) .tn.ai:hover .tn-meta .tt-nut,.tn.ai:focus-within .tn-meta .tt-nut,.tn.ai.mo .tn-meta .tt-nut{display:inline-flex;order:-3}
+#app:not(.mb) .tn.ai:hover .tn-meta>[data-chep-tin],.tn.ai:focus-within .tn-meta>[data-chep-tin],.tn.ai.mo .tn-meta>[data-chep-tin]{order:-2}
+#app:not(.mb) .tn.ai:hover .tn-meta .tt-gian,.tn.ai:focus-within .tn-meta .tt-gian,.tn.ai.mo .tn-meta .tt-gian{display:block;flex:1;order:-1}
+#app:not(.mb) .tn.ai:hover .tn-meta .tt-cx,.tn.ai:focus-within .tn-meta .tt-cx,.tn.ai.mo .tn-meta .tt-cx{display:inline-flex;order:1}
+.tt-cx{position:relative;align-items:center;margin-left:8px}
+.tn-meta .tt-cx-nut{width:30px;height:30px;border:1px solid var(--ke);border-radius:50%}
+.tt-cx-chon{font-size:15px;line-height:1}
+.tt-cx-ds{position:absolute;right:0;bottom:36px;z-index:9;display:flex;gap:4px;background:var(--khoi);border:1px solid var(--ke);border-radius:20px;padding:4px 6px;box-shadow:0 4px 12px rgba(var(--bong),.15)}
+.tt-cx-ds[hidden]{display:none}
+.tt-cx-ds button{width:32px;height:32px;border:0;background:none;border-radius:50%;font-size:18px;line-height:1;cursor:pointer}
+.tt-cx-ds button[aria-pressed="true"]{background:var(--xam)}
+.mb .tn.mo .tn-hang .nut-ico,.mb .tn.mo .tn-meta .nut-ico,.mb .tt-cx-ds button{width:44px;height:44px}
 .nut-ico.nho{width:28px;height:28px}
 .tep{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ke);background:var(--khoi);border-radius:8px;padding:4px 8px;font-size:12px;align-self:flex-start}
 /* 0.11.0 P16 T7-05 PD56 – hiệu ứng "đang nghĩ" HU2 (QĐ472; bản bấm thử 61.Trochuyen_AI_Toiuu/2.Hieuung_Suynghi Hieuung_Chuxam_Vetsang_Banthu.html):
