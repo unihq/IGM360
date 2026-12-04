@@ -2460,11 +2460,13 @@ const mdLink = (u, nhan) => /^(https?:\/\/|mailto:)/i.test(u) ? '<a href="' + es
 // chữ nhấn trên chữ ĐÃ thoát (cum: thoát + số liền chữ): **đậm** / __đậm__, *nghiêng*, ~~gạch~~ (không nhận _nghiêng_: tên_tệp)
 const mdNhan = t => cum(t).replace(/\*\*(?=\S)([^*]*?\S)\*\*/g, '<strong>$1</strong>').replace(/__(?=\S)([^_]*?\S)__/g, '<strong>$1</strong>')
   .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/g, '$1<em>$2</em>').replace(/~~(?=\S)([^~]*?\S)~~/g, '<del>$1</del>');
-function mdUrl(u) {   // link trần: bỏ dấu câu cuối; ")" cuối chỉ bỏ khi thừa
-  let i = u.length;
-  while (i > 0) { const c = u[i - 1], t = u.slice(0, i);
-    if (c === ')' && t.split('(').length >= t.split(')').length) break;
-    if (!'.,;:!?\'")]'.includes(c)) break; i--; }
+function mdUrl(u) {   // link trần: bỏ dấu câu cuối; ")" cuối chỉ bỏ khi thừa (CDA N-T704-1: đếm ngoặc 01 lần, bỏ ")" thì trừ đếm)
+  let i = u.length, mo = 0, dong = 0;
+  for (const c of u) { if (c === '(') mo++; else if (c === ')') dong++; }
+  while (i > 0) { const c = u[i - 1];
+    if (c === ')' && mo >= dong) break;
+    if (!'.,;:!?\'")]'.includes(c)) break;
+    if (c === ')') dong--; i--; }
   return [u.slice(0, i), u.slice(i)];
 }
 function mdDong(s) {   // chữ trong dòng (01 khối): mã `…`, dấu \ thoát, link [chữ](url), link trần, chữ nhấn; xuống dòng → <br>

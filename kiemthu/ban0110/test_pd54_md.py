@@ -123,6 +123,13 @@ console.log(JSON.stringify(ra));""")
 const sau = (h, the) => { let d = 0, m = 0; for (const x of h.matchAll(new RegExp('<(/?)' + the + '[ >]', 'g'))) { d += x[1] ? -1 : 1; m = Math.max(m, d); } return m; };
 console.log(JSON.stringify([sau(veMd(Array.from({length: 40}, (_, i) => ' '.repeat(i * 2) + '- mục ' + i).join('\n')), 'ul'),
   sau(veMd('>'.repeat(40) + ' x'), 'blockquote')]));""")
+        url = chay(r"""
+const t = Date.now(), h = veMd('https://a.example/' + ')'.repeat(60000)), ms = Date.now() - t;
+console.log(JSON.stringify([ms, h.indexOf('<a href="https://a.example/"'), veMd('x https://a.vn/b_(c)_(d)).'), veMd('(https://a.vn/b)')]));""")
+        self.assertLess(url[0], 50, url[0])                                         # CDA N-T704-1: cắt ")" thừa bậc 1 (đếm 01 lần)
+        self.assertGreaterEqual(url[1], 0)
+        self.assertIn('href="https://a.vn/b_(c)_(d)"', url[2])                      # ngoặc cân bằng vẫn giữ, ")" thừa + "." bỏ
+        self.assertIn('href="https://a.vn/b"', url[3])
         self.assertEqual(sau, [8, 9])                                               # lồng tối đa 08 tầng danh sách; trích dẫn 08 + 01
         for ms, dai, la in kq:
             self.assertLess(ms, 1000, kq)
