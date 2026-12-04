@@ -631,6 +631,9 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 /* Ô chọn mô hình màn 08, hộp "Đổi" màn 13 (QĐ178–QĐ183, bản vẽ Z10, Z10b) */
 .tc-duoi{display:flex;align-items:center;gap:8px;margin:-12px 24px 16px;max-width:860px;align-self:center;width:calc(100% - 48px)}
 .mb .tc-duoi{margin:-6px 12px 10px;width:calc(100% - 24px)}
+/* 0.11.0 KT-0110-C7B-01 (QĐ744, CPO SUA-C7B-01): máy tính – hàng chọn mô hình luôn cao 30 (rỗng 0 · chữ 18 · nút mô hình 30 trước đây đẩy ô nhập 815 / 797 / 785);
+   lề dưới 16 → 4 giữ khối ô nhập cao 94 = hàng chân cột danh sách → mép trên ô nhập 797 (1440 × 900) / 665 (1024 × 768) ở mọi trạng thái. Điện thoại giữ. */
+#app:not(.mb) .tc-duoi{height:30px;margin-bottom:4px}
 .mh-chon{position:relative;display:inline-flex}
 .mh-nut{height:30px;padding:0 10px;border:1px solid var(--ke);border-radius:15px;background:var(--khoi);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .mh-nut:hover,.mh-nut.mo{border-color:var(--vien)}

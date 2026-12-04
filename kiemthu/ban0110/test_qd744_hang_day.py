@@ -39,6 +39,28 @@ class KiemQD744HangDay(unittest.TestCase):
         self.assertIn(".mb #p08.ds-mb .tc-chan{position:sticky;bottom:60px;z-index:39;background:var(--khoi)}", self.html)
         self.assertEqual([x for x in re.findall(r"[^{}]*\.tc-chan[^{}]*\{[^}]*\}", self.html) if "height" in x], [])
 
+    def test_c7b01_hai_trang_thai_nguon(self):
+        """KT-0110-C7B-01 (QA lượt ⑦b, CPO SUA-C7B-01): máy tính – khối ô nhập cao 94 dù hàng chọn mô hình rỗng (0), chữ (18) hay nút (30).
+
+        CTO đo 0ed7052 (1440 × 900): rỗng → ô nhập 815, chữ 18 → 797, nút 30 → 785 (QA). Sau sửa hàng luôn cao 30, lề dưới 4.
+        """
+        self.assertEqual(luat(self.html, "#app:not(.mb) .tc-duoi"), ["height:30px;margin-bottom:4px"])
+        self.assertIn(".tc-duoi{display:flex;align-items:center;gap:8px;margin:-12px 24px 16px;max-width:860px;align-self:center;"
+                      "width:calc(100% - 48px)}", self.html)                                  # lề trên -12 giữ; điện thoại giữ
+        self.assertIn(".mb .tc-duoi{margin:-6px 12px 10px;width:calc(100% - 24px)}", self.html)
+        self.assertIn(".tc-nhap{display:flex;align-items:center;gap:8px;margin:0 24px 20px;", self.html)
+        o_nhap, le_nhap, le_tren, hang, le_duoi = 52, 20, -12, 30, 4                          # ô nhập 52 (CTO đo)
+        for noi_dung in (0, 18, 30):                                                             # rỗng · chữ · nút mô hình
+            self.assertEqual(o_nhap + le_nhap + le_tren + max(hang, noi_dung) + le_duoi, 94)     # = .tc-chan 94 → mép trên trùng
+
+    def test_m26_mo_the_thoi_theo_day(self):
+        """GitHub #271 M26 (390): bấm Xem toàn văn / Thu gọn thẻ đề xuất kỹ năng → thôi theo đáy TRƯỚC khi vẽ lại thẻ (PD57 không kéo thẻ)."""
+        js = kn_node.doc("app.js")
+        i = js.index("else if (d.dxkMo) {")
+        doan = js[i:js.index("else if (d.dxkTep)", i)]
+        self.assertLess(doan.index("CU.theo = false;"), doan.index("dxkVeLai(d.dxkMo);"))
+        self.assertIn("c.scrollTop += the1.getBoundingClientRect().top - t0;", doan)          # giữ đầu thẻ đứng yên (M26) như cũ
+
 
 if __name__ == "__main__":
     unittest.main()
