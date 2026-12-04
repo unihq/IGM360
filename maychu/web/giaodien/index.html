@@ -507,14 +507,15 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mk-nc:hover{color:var(--chu)}
 .mk-nc.da{width:auto;padding:0 8px;font-size:12px;font-weight:600;color:var(--xanh-chu);white-space:nowrap}
 .mk-bg{position:relative;border:1px solid var(--ke);border-radius:10px;overflow:hidden;min-width:0;max-width:100%}
-.mk-bg>.mk-nc{position:absolute;right:4px;top:4px;z-index:1;background:var(--xam);box-shadow:0 0 0 4px var(--xam)}
-.mk-bg>.mk-nc::before{content:'';position:absolute;top:-4px;bottom:-4px;right:calc(100% + 4px);width:16px;background:linear-gradient(to right,transparent,var(--xam));pointer-events:none}
+.mk-bg>.mk-nc{position:absolute;right:4px;top:4px;z-index:1;background:var(--xam);box-shadow:0 0 0 4px var(--xam);border-radius:0;clip-path:inset(-4px -4px -3px -24px)}
+.mk-bg>.mk-nc::before{content:'';position:absolute;top:-4px;bottom:-3px;right:calc(100% + 4px);width:16px;background:linear-gradient(to right,transparent,var(--xam));pointer-events:none}
 .mk-bg-cuon{overflow-x:auto}
 .mk-bg table{border-collapse:collapse;width:100%;font-size:13px}
 .mk-bg th,.mk-bg td{padding:7px 12px;text-align:left;border-bottom:1px solid var(--ke);vertical-align:top;overflow-wrap:normal}
 .mk-bg th{white-space:nowrap}
-.mk-bg td{min-width:6em;max-width:320px}
-.mk-bg thead th{background:var(--xam);height:36px;font-weight:600}
+.mk-bg td{white-space:nowrap;min-width:6em}
+.mk-bg td.dai{white-space:normal;min-width:16em;max-width:320px}
+.mk-bg thead th{background:var(--xam);height:36px;font-weight:600;vertical-align:middle}
 .mk-bg th:last-child,.mk-bg td:last-child{padding-right:56px}
 .mk-bg tr:last-child td{border-bottom:0}
 .mk-bg .so{text-align:right;font-variant-numeric:tabular-nums}.mk-bg .giua{text-align:center}

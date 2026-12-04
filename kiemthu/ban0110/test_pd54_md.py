@@ -170,7 +170,7 @@ class KiemPD54Css(unittest.TestCase):
         moi = [(s.strip(), t) for s, t in luat if re.search(r"\.mk(?:[-\s.:>{]|$)", s)]
         self.assertGreater(len(moi), 15)
         for s, t in moi:
-            self.assertNotRegex(t, r"border-left|border-inline-start|inset", s)
+            self.assertNotRegex(t, r"border-left|border-inline-start|box-shadow:[^;]*inset", s)   # clip-path:inset() không phải vạch
             self.assertNotRegex(t, r"border:\s*[^;]*;?.*border-left", s)
 
     def test_pd54_nut_bang_khong_de(self):
@@ -182,9 +182,13 @@ class KiemPD54Css(unittest.TestCase):
         self.assertIn("position:absolute", nut[0])
         self.assertIn("background:var(--xam)", nut[0])
         self.assertIn("box-shadow:0 0 0 4px var(--xam)", nut[0])            # lấp khe 4px quanh nút (right / top 4px)
+        # CDO SOAT-T704-GD-KQ (C): nền che chỉ trong hàng tiêu đề – cắt 03 px dưới nút (máy tính 4 + 28 + 3 = 35 < 36; điện thoại
+        # 4 + 44 + 3 = 51 < 52 – chừa đường kẻ dưới hàng), góc vuông (0 lộ góc bo nền nút)
+        self.assertIn("border-radius:0", nut[0])
+        self.assertIn("clip-path:inset(-4px -4px -3px -24px)", nut[0])
         mo = [t for s, t in luat if s.strip() == ".mk-bg>.mk-nc::before"]   # CDO SOAT-T704-GD (3), CPO chốt QĐ678: mép trái mờ dần 16 px
         self.assertEqual(len(mo), 1)
-        for c in ("position:absolute", "top:-4px", "bottom:-4px", "right:calc(100% + 4px)", "width:16px",
+        for c in ("position:absolute", "top:-4px", "bottom:-3px", "right:calc(100% + 4px)", "width:16px",
                   "linear-gradient(to right,transparent,var(--xam))", "pointer-events:none"):
             self.assertIn(c, mo[0])
 
@@ -197,8 +201,14 @@ class KiemPD54Css(unittest.TestCase):
         co = {int(x) for s, t in qt.items() if re.search(r"\.mk(?:[-\s.:>]|$)", s) for x in re.findall(r"font-size:(\d+)px", t)}
         self.assertLessEqual(co, {28, 20, 16, 14, 13, 12})                        # 0 cỡ ngoài 06 cỡ
         self.assertIn("white-space:nowrap", qt[".mk-bg th"])
+        self.assertIn("white-space:nowrap", qt[".mk-bg td"])                      # CDO SOAT-T704-GD-KQ (A): "Giá trị 01" 01 dòng
         self.assertIn("min-width:6em", qt[".mk-bg td"])
-        self.assertIn("max-width:320px", qt[".mk-bg td"])
+        self.assertEqual(qt[".mk-bg td.dai"], "white-space:normal;min-width:16em;max-width:320px")   # ô > 40 ký tự
+        self.assertIn("vertical-align:middle", qt[".mk-bg thead th"])             # (B): thẳng hàng nút chép
+        b = ve("| Tên | Ghi chú | Số |\n|---|---|---:|\n| A | " + "x" * 41 + " | " + "9" * 41 + " |\n| B | " + "y" * 40 + " | 1 |")[0]
+        self.assertIn('<td class="dai">' + "x" * 41 + "</td>", b)
+        self.assertIn('<td class="so dai">', b)
+        self.assertIn("<td>" + "y" * 40 + "</td>", b)                             # đúng 40 ký tự: không gắn lớp
         # cột cuối chừa chỗ nút + viền bóng 4 + vùng mờ 16: máy tính 4 + 28 + 4 + 16 = 52 ≤ 56; điện thoại 4 + 44 + 4 + 16 = 68 ≤ 72
         self.assertEqual(qt[".mk-bg th:last-child,.mk-bg td:last-child"], "padding-right:56px")
         self.assertEqual(qt[".mb .mk-bg th:last-child,.mb .mk-bg td:last-child"], "padding-right:72px")

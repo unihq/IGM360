@@ -2494,7 +2494,8 @@ function mdBang(dau, can, than) {   // bảng: cột ":--:" giữa, "--:" phải
   const lop = k => can[k] ? ' class="' + can[k] + '"' : '';
   return '<div class="mk-bg">' + mdNut('bg', CHU_KHOI.chepBang) + '<div class="mk-bg-cuon"><table><thead><tr>'
     + dau.map((c, k) => '<th' + lop(k) + '>' + mdDong(c) + '</th>').join('') + '</tr></thead><tbody>'
-    + than.map(r => '<tr>' + dau.map((_, k) => '<td' + lop(k) + '>' + mdDong(r[k] ?? '') + '</td>').join('') + '</tr>').join('')
+    + than.map(r => '<tr>' + dau.map((_, k) => { const o = String(r[k] ?? ''), l = [can[k], o.length > 40 ? 'dai' : ''].filter(Boolean).join(' ');   // CDO: ô > 40 ký tự được xuống dòng
+      return '<td' + (l ? ' class="' + l + '"' : '') + '>' + mdDong(o) + '</td>'; }).join('') + '</tr>').join('')
     + '</tbody></table></div></div>';
 }
 function mdDsCay(dong) {   // dòng danh sách → cây theo thụt lề (tối đa MD_SAU tầng)
