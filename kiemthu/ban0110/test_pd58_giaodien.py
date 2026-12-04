@@ -240,7 +240,7 @@ class KiemPD58ChonNhanhGd(unittest.TestCase):
         """Bản vẽ chat.js dòng 196: viền trên --ke, đệm trên 10, khe 08; nhãn viền --ke bo 6, chữ --phu 700 – cỡ 11 của bản vẽ → 12
         (Quychuan 06 cỡ, như CPO SUA-T707-1 (b)); "Ý khác…" chữ --phu; điện thoại nút ≥ 44 (Quychuan dòng 447); 0 vạch trái."""
         html = kn_node.doc("index.html")
-        self.assertEqual(luat(html, ".tt-cn"), ["border-top:1px solid var(--ke);padding-top:10px;display:flex;flex-direction:column;gap:8px"])
+        self.assertEqual(luat(html, ".tt-cn"), ["align-self:stretch;border-top:1px solid var(--ke);padding-top:10px;display:flex;flex-direction:column;gap:8px"])
         self.assertEqual(luat(html, ".tt-cn-dau"), ["display:flex;gap:8px;align-items:center;font-size:13px"])
         self.assertEqual(luat(html, ".tt-cn-nhan"), ["flex:none;font-size:12px;font-weight:700;color:var(--phu);border:1px solid var(--ke);"
                                                      "border-radius:6px;padding:1px 6px"])
