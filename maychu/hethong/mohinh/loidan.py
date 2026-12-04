@@ -150,7 +150,7 @@ THU = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ 
 
 def dong_ngay_gio(thumuc: Path | None = None) -> str:
     """Lớp (5): ngày giờ theo múi đã chọn (QĐ636), đi riêng ở đầu tin. T7-03: định dạng như mã gốc `server/main.py` 37107–37108
-    ("{Thứ}, dd/mm/YYYY HH:MM ({tên múi})", tên múi `localefmt.py` 139–140) + giữ độ lệch UTC (CPO T703-HOI-TL)."""
+    ("{Thứ}, dd/mm/YYYY HH:MM ({tên múi})", tên múi theo tệp định dạng ngày giờ của mã gốc 139–140) + giữ độ lệch UTC (CPO T703-HOI-TL)."""
     try:
         bay = muigio.bay_chon(thumuc)
     except Exception:  # noqa: BLE001 - chưa đọc được múi đã chọn: dùng giờ lưu +07:00

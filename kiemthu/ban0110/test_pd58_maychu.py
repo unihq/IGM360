@@ -39,6 +39,14 @@ class NenCX(NenP14):
         t = self.tin(ht, "Câu hỏi")
         return ht, t, self.tin(ht, "Trả lời", "ai", tra_loi_cho=t)
 
+    def bot_ghi(self, sql, ts=()):
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            cn.execute(sql, ts)
+            cn.commit()
+        finally:
+            cn.close()
+
     def h21(self):
         return self.bot("SELECT id, tinnhan_id, nguoidung_id, bieutuong, ghichu FROM tinnhan_camxuc ORDER BY rowid")
 
@@ -51,8 +59,12 @@ class KiemPD58CamXuc(NenCX):
         self.assertEqual(self.h21(), [(m1, a, self.ng, "like", None)])
         self.assertEqual(trochuyen.cam_xuc(a, self.ng, "love", m1, self.dl), {"bieutuong": "like"})   # gửi lại cùng mã: 0 ghi
         self.assertEqual(self.h21(), [(m1, a, self.ng, "like", None)])
-        self.assertEqual(trochuyen.cam_xuc(a, self.ng, "love", m2, self.dl), {"bieutuong": "love"})   # đổi
-        self.assertEqual(self.h21(), [(m2, a, self.ng, "love", None)])
+        tao = self.bot("SELECT tao_luc FROM tinnhan_camxuc")[0][0]
+        self.bot_ghi("UPDATE tinnhan_camxuc SET ghichu = 'ly do', trangthai_xuly = 'moi' WHERE id = ?", (m1,))   # cột 0.14.0 (giả)
+        self.assertEqual(trochuyen.cam_xuc(a, self.ng, "love", m2, self.dl), {"bieutuong": "love"})   # đổi: chép sang id mới
+        self.assertEqual(self.h21(), [(m2, a, self.ng, "love", "ly do")])                               # giữ ghichu, 01 dòng
+        self.assertEqual(self.bot("SELECT tao_luc, trangthai_xuly FROM tinnhan_camxuc"), [(tao, "moi")])   # giữ tao_luc + cột khác
+        self.bot_ghi("UPDATE tinnhan_camxuc SET ghichu = NULL, trangthai_xuly = NULL WHERE id = ?", (m2,))
         self.assertEqual(trochuyen.cam_xuc(a, self.ng, None, m3, self.dl), {"bieutuong": None})       # bỏ = trống, giữ dòng
         self.assertEqual(self.h21(), [(m3, a, self.ng, None, None)])
         self.assertIsNone(next(t for t in trochuyen.xem(ht, self.ng, self.dl)["tinnhan"] if t["id"] == a).get("camxuc"))

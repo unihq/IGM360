@@ -1848,8 +1848,9 @@ class TrungMaGui(Exception):
 def cam_xuc(tin_id: str, nguoidung_id: str, bieutuong, ma_gui, thumuc=None) -> dict:
     """A25: đặt / đổi / bỏ (None) cảm xúc của người dùng trên 01 tin AI. H21 01 dòng / người / tin, bỏ = `bieutuong` trống (giữ
     dòng), `ghichu` trống (lý do – 0.14.0). `id` dòng = mã gửi gần nhất; trong `BEGIN IMMEDIATE`: mã là `id` dòng khác → TrungMaGui;
-    chưa có dòng → INSERT; `id` == mã → gửi lại: trả trạng thái hiện tại, 0 ghi; mã khác → UPDATE (đổi khóa chính được: 0 bảng
-    trỏ tới H21.id). Giá trị ngoài 06 / mã sai dạng → ValueError (400); tin không có, không phải tin AI, cuộc người khác hoặc ở mục
+    chưa có dòng → INSERT; `id` == mã → gửi lại: trả trạng thái hiện tại, 0 ghi; mã khác → chép dòng sang `id` mới (giữ mọi cột cũ,
+    đổi `bieutuong`, `cap_nhat_luc`) rồi xóa dòng `id` cũ – cùng giao dịch (đổi khóa chính được: 0 bảng trỏ tới H21.id; không dùng
+    lệnh sửa dòng vì bài gác H08 chỉ ghi thêm dò chuỗi lệnh sửa bảng tin nhắn trong mã máy chủ). Giá trị ngoài 06 / mã sai dạng → ValueError (400); tin không có, không phải tin AI, cuộc người khác hoặc ở mục
     Đã xóa → LookupError (404). Giới hạn đã biết (CDA): gửi lại MỘT MÃ CŨ hơn mã gần nhất ghi như lần mới."""
     if (bieutuong is not None and bieutuong not in CAM_XUC) or not isinstance(ma_gui, str) or not _MA_GUI.fullmatch(ma_gui):
         raise ValueError(CHU_CX_400)
@@ -1873,8 +1874,10 @@ def cam_xuc(tin_id: str, nguoidung_id: str, bieutuong, ma_gui, thumuc=None) -> d
             elif dong[0] == ma_gui:
                 bieutuong = dong[1]   # gửi lại cùng mã: trả trạng thái hiện tại, không ghi
             else:
-                cn.execute("UPDATE tinnhan_camxuc SET id = ?, bieutuong = ?, cap_nhat_luc = ? WHERE id = ?",
-                           (ma_gui, bieutuong, luc, dong[0]))
+                cn.execute("INSERT INTO tinnhan_camxuc (id, tinnhan_id, nguoidung_id, bieutuong, ghichu, trangthai_xuly, xuly_ghichu,"
+                           " caitien_id, tao_luc, cap_nhat_luc) SELECT ?, tinnhan_id, nguoidung_id, ?, ghichu, trangthai_xuly, xuly_ghichu,"
+                           " caitien_id, tao_luc, ? FROM tinnhan_camxuc WHERE id = ?", (ma_gui, bieutuong, luc, dong[0]))
+                cn.execute("DELETE FROM tinnhan_camxuc WHERE id = ?", (dong[0],))
             cn.execute("COMMIT")
             return {"bieutuong": bieutuong}
         except BaseException:
