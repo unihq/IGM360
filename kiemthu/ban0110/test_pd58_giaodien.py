@@ -238,6 +238,24 @@ class KiemPD58Css(unittest.TestCase):
         self.assertIn("@keyframes tt-nhay{", self.html)                                        # bấm khối trích → tin gốc nháy 1,2 giây
         self.assertIn(".tn.nhay>.tn-noi{animation:tt-nhay 1.2s ease-out}", self.html)
 
+    def test_pd58_bo_trich_390_44(self):
+        """CDO SOAT-T707-ABC-KQ L1 (CPO SUA-T707-1 (a), Quychuan dòng 447): nút bỏ trích điện thoại 44 – luật cũ ".mb .tt-trich-bo"
+        (0,2,0) đứng trước ".nut-ico.nho{28}" (0,2,0) nên bị đè, đo 28 × 28. Luật 44 phải mạnh hơn (0,3,0)."""
+        self.assertEqual(luat(self.html, ".mb .tt-trich .tt-trich-bo"), ["width:44px;height:44px"])
+        self.assertEqual(luat(self.html, ".mb .tt-trich-bo"), [])
+        self.assertIn('class="nut-ico nho tt-trich-bo"', kn_node.doc("app.js"))                  # nút vẫn mang .nho (28 ở máy tính)
+        self.assertIn(".nut-ico.nho{width:28px;height:28px}", self.html)
+
+    def test_pd58_sau_co_chu(self):
+        """CPO SUA-T707-1 (b) (Quychuan dòng 110, 121 – chỉ 06 cỡ 28 · 20 · 16 · 14 · 13 · 12): chữ đầu tấm trượt mốc 16 (bản vẽ ghi 15 – CDO nhận lỗi);
+        mọi luật CHỮ mới T7-07 không dùng cỡ khác. Biểu tượng cảm xúc (.tt-cx-*: 15 đã chọn, 18 bảng chọn) là hình theo bản vẽ chat.js
+        dòng 149, 306 – không phải chữ, không xét ở đây."""
+        self.assertEqual(luat(self.html, ".tt-truot-dau"), ["display:flex;align-items:center;padding:8px 16px 8px 20px;font-size:16px"])
+        moi = [x for x in re.findall(r"[^{}]*\.(?:tn-hang|tt-[a-z-]+)[^{}]*\{[^}]*\}", self.html) if ".tt-cx-" not in x.split("{")[0]]
+        self.assertGreater(len(moi), 10)
+        co = {int(x) for luat_moi in moi for x in re.findall(r"font-size:(\d+)px", luat_moi)}
+        self.assertLessEqual(co, {28, 20, 16, 14, 13, 12}, co)
+
     def test_pd58_qd575_dien_thoai(self):
         """0 vạch trái (QĐ575) ở mọi luật mới T7-07; nút điện thoại ≥ 44 (Tasklist T7-07 tiêu chí)."""
         moi = re.findall(r"[^{}]*\.(?:tn-hang|tt-[a-z-]+)[^{}]*\{[^}]*\}", self.html)
