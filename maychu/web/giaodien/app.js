@@ -2691,11 +2691,70 @@ function ttGhep(nd) {   // gửi tin: "> dòng trích" + dòng trống + câu h�
   if (!nd || !TT.trich) return nd;
   const q = TT.trich.chu.split('\n').map(l => '> ' + l).join('\n'); ttBoTrich(); return q + '\n\n' + nd;
 }
-function ttNhay(id) {   // nhảy về tin gốc (tin đang có trong khung) + nháy 1,2 giây; thôi theo đáy (PD57)
-  const e = document.querySelector('#ds-tin .tn[data-tin="' + CSS.escape(id) + '"]'); if (!e) return;
+function ttNhay(id) { const e = document.querySelector('#ds-tin .tn[data-tin="' + CSS.escape(id) + '"]'); if (e) ttNhayE(e); }
+function ttNhayE(e) {   // cuộn tin vào giữa vùng tin + nháy 1,2 giây (Phieudung PD58); thôi theo đáy (PD57)
   if (typeof CU === 'object') CU.theo = false;
   e.scrollIntoView({block: 'center', behavior: 'smooth'}); e.classList.remove('nhay'); void e.offsetWidth; e.classList.add('nhay');
   setTimeout(() => e.classList.remove('nhay'), 1200);
+}
+// Cụm c – thanh mốc câu hỏi (BV #14; TC_moc đã duyệt; Quychuan "Thanh mốc câu hỏi"; chữ ĐÃ DUYỆT CHU_TC '13'). Mốc = câu hỏi người dùng
+// đang có trong khung (mốc câu trả lời đã ghim – P18 PD67); ≥ 02 mốc mới hiện. Máy tính: vạch ở lề phải 28 px của vùng tin, rê giữ 260 ms
+// hiện danh sách 340; điện thoại / khổ < 860: nút "≡ nn/nn" ở đầu màn mở tấm trượt đáy. Bấm mốc → cuộn tới câu + nháy 1,2 giây.
+// Học chat-marks.js 85–100, 173–187 (chỉ đọc).
+const TT_MOC_GIU = 260;
+const ttMocChu = nd => { const d = String(nd || '').split('\n'); let i = 0; while (i < d.length && /^> ?/.test(d[i])) i++;
+  const con = d.slice(i).join(' ').replace(/\s+/g, ' ').trim(); return con || d.map(l => l.replace(/^> ?/, '')).join(' ').replace(/\s+/g, ' ').trim(); };
+const ttMocDs = (ds, dang, lop) => '<div class="' + lop + '">' + ds.map((c, i) => '<button type="button" class="tt-moc-muc' + (i === dang ? ' on' : '') + '" data-moc="' + i + '">' + esc(c) + '</button>').join('') + '</div>';
+const ttMocVach = (n, dang) => n < 2 ? '' : '<div class="tt-moc" id="tc-moc" tabindex="0" role="button" aria-label="' + CHU_TC['13'][0] + '">'
+  + Array.from({length: n}, (_, i) => '<i' + (i === dang ? ' class="on"' : '') + '></i>').join('') + '</div>';
+const ttMocNut = (n, dang) => n < 2 ? '' : '<button type="button" class="nut-ico tt-moc-nut" id="tc-moc-nut" aria-label="' + CHU_TC['13'][0] + '" title="' + CHU_TC['13'][0]
+  + '" data-moc-mo>' + icoMau(ICON.list, 'var(--phu)', 16) + '<span>' + hai(dang + 1) + '/' + hai(n) + '</span></button>';
+const ttHep = () => (typeof S === 'object' && S.xem === 'mb') || window.innerWidth < 860;
+function ttMocDang() {   // câu đang xem = câu cuối có đầu tin nằm trên 1/3 vùng tin; ở đáy → câu cuối
+  const ds = TT.moc || [], c = typeof vungCuon === 'function' ? vungCuon() : null; if (!ds.length || !c) return 0;
+  if (Math.max(0, c.scrollHeight - c.scrollTop - c.clientHeight) <= 2) return ds.length - 1;
+  const goc = c === document.scrollingElement ? 0 : c.getBoundingClientRect().top, moc = goc + c.clientHeight / 3;
+  let k = 0; ds.forEach((e, i) => { if (e.getBoundingClientRect().top <= moc) k = i; }); return k;
+}
+function ttMocDong() { ['#tc-moc-ds', '.tt-nen', '.tt-truot'].forEach(q => document.querySelectorAll(q).forEach(e => e.remove())); clearTimeout(TT.mocHen); }
+function ttVeMoc() {   // vẽ lại theo các câu hỏi đang có trong #ds-tin (gọi khi danh sách tin đổi, khi đổi cỡ cửa sổ)
+  if (typeof document === 'undefined') return;
+  const giua = document.querySelector('#p08 .tc-giua'), than = document.querySelector('#p08 .tc-than'), dau = document.querySelector('#p08 .tc-dau');
+  ['#tc-moc', '#tc-moc-nut', '#tc-moc-ds'].forEach(q => { const e = document.querySelector(q); if (e) e.remove(); });
+  if (!giua || !than || !dau) return;
+  TT.moc = [...document.querySelectorAll('#ds-tin > .tn.toi')]; const n = TT.moc.length, hep = ttHep(), dang = ttMocDang();
+  than.classList.toggle('co-moc', n >= 2 && !hep); if (n < 2) return;
+  if (hep) { const t = dau.querySelector('#tc-tieude'); (t || dau.lastElementChild).insertAdjacentHTML('afterend', ttMocNut(n, dang)); return; }
+  giua.insertAdjacentHTML('beforeend', ttMocVach(n, dang));
+  const v = document.querySelector('#tc-moc'); v.style.right = Math.round(giua.getBoundingClientRect().right - than.getBoundingClientRect().right + 24) + 'px';
+  const mo = () => { clearTimeout(TT.mocHen); TT.mocHen = setTimeout(ttMocMoDs, TT_MOC_GIU); };
+  const thoi = () => { clearTimeout(TT.mocHen); TT.mocHen = setTimeout(() => { const l = document.querySelector('#tc-moc-ds'); if (l && !l.matches(':hover')) l.remove(); }, 200); };
+  v.addEventListener('pointerenter', mo); v.addEventListener('focus', mo); v.addEventListener('pointerleave', thoi);
+  v.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ttMocMoDs(); } });
+}
+function ttMocMoDs() {   // danh sách nổi 340 bên trái vạch (bản vẽ TC_moc: lệch phải 30, trên 14)
+  const v = document.querySelector('#tc-moc'), giua = document.querySelector('#p08 .tc-giua'); if (!v || !giua || document.querySelector('#tc-moc-ds')) return;
+  giua.insertAdjacentHTML('beforeend', ttMocDs(TT.moc.map(e => ttMocChu(e.querySelector('.tn-noi') ? e.querySelector('.tn-noi').innerText : '')), ttMocDang(), 'tt-moc-ds'));
+  const l = giua.lastElementChild; l.id = 'tc-moc-ds'; l.style.right = (parseFloat(v.style.right) + 30) + 'px';
+  l.addEventListener('pointerleave', () => { TT.mocHen = setTimeout(() => { if (!v.matches(':hover')) l.remove(); }, 200); });
+}
+function ttMocTruot() {   // điện thoại: tấm trượt đáy "Câu hỏi trong cuộc trò chuyện"
+  ttMocDong(); const ds = TT.moc.map(e => ttMocChu(e.querySelector('.tn-noi') ? e.querySelector('.tn-noi').innerText : ''));
+  $('#h-them').insertAdjacentHTML('afterend', '<div class="tt-nen"></div><div class="tt-truot" role="dialog" aria-label="' + CHU_TC['13'][0] + '"><div class="tt-truot-dau"><b>' + CHU_TC['13'][0]
+    + '</b><button type="button" class="nut-ico" aria-label="Đóng" data-moc-dong>' + icoMau(ICON.x, 'var(--phu)', 18) + '</button></div>' + ttMocDs(ds, ttMocDang(), 'tt-truot-ds') + '</div>');
+}
+function ttMocNhay(i) { ttMocDong(); const e = (TT.moc || [])[i]; if (e) ttNhayE(e); }
+function ttMocCapNhat() {   // cuộn: chỉ đổi câu đang xem
+  const k = ttMocDang(), v = document.querySelector('#tc-moc'), nut = document.querySelector('#tc-moc-nut span');
+  if (v) [...v.children].forEach((e, i) => e.classList.toggle('on', i === k));
+  if (nut) nut.textContent = hai(k + 1) + '/' + hai((TT.moc || []).length);
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  let hen = 0; const sau = f => { if (!hen) hen = requestAnimationFrame(() => { hen = 0; f(); }); };
+  document.addEventListener('scroll', () => sau(ttMocCapNhat), true);
+  window.addEventListener('resize', () => sau(ttVeMoc));
+  document.addEventListener('click', ev => { if (ev.target && ev.target.classList && ev.target.classList.contains('tt-nen')) ttMocDong(); });
+  const ds = document.querySelector('#ds-tin'); if (ds && typeof MutationObserver === 'function') new MutationObserver(() => sau(ttVeMoc)).observe(ds, {childList: true});
 }
 const ttChep = () => CHU_TC['11'][4];   // chữ ĐÃ DUYỆT '11' "Sao chép" cho nút chép dòng mô hình (khối chưa nạp → giữ chữ cũ "Chép")
 // </THAOTAC>
@@ -3934,6 +3993,9 @@ document.addEventListener('click', async ev => {
   if (d.trichTin) { ttTrich(d.trichTin); return; }   // 0.11.0 T7-07 PD58 cụm b: khối trích trên ô nhập
   if ('trichBo' in d) { ttBoTrich(); const o = $('#tc-o'); if (o) o.focus(); return; }
   if (d.trichNhay) { ttNhay(d.trichNhay); return; }
+  if ('moc' in d) { ttMocNhay(+d.moc); return; }   // T7-07 PD58 cụm c: thanh mốc
+  if ('mocMo' in d) { ttMocTruot(); return; }
+  if ('mocDong' in d) { ttMocDong(); return; }
   if ('cxMo' in d) { ttMoCx(t); return; }   // 0.11.0 T7-07 PD58: mở 06 cảm xúc
   if (d.cx && d.cxTin) { t.closest('.tt-cx-ds').hidden = true; await ttCx(d.cxTin, d.cx); return; }   // T7-07 PD58: A25   // 0.11.0 T7-06 PD57: nút tròn / "Tin mới" → về đáy
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();

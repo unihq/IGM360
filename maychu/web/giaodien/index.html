@@ -553,6 +553,23 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .tt-trich-bo{width:44px;height:44px}
 @keyframes tt-nhay{0%,40%{box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.35)}100%{box-shadow:0 0 0 3px rgba(var(--xanh-rgb),0)}}
 .tn.nhay>.tn-noi{animation:tt-nhay 1.2s ease-out}
+/* 0.11.0 P16 T7-07 PD58 cụm c: thanh mốc câu hỏi (TC_moc; Quychuan: lề phải 28 px, vạch màu viền / đang xem màu xanh dài hơn; danh sách 340; 0 vạch trái) */
+#p08 .tc-giua{position:relative}
+#app:not(.mb) #p08 .tc-than.co-moc{padding-right:52px}
+.tt-moc{position:absolute;top:84px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:9px;width:28px;box-sizing:border-box;padding:6px 4px;border-radius:6px;cursor:pointer}
+.tt-moc i{display:block;width:12px;height:2px;border-radius:1px;background:var(--vien)}
+.tt-moc i.on{width:20px;background:var(--xanh)}
+.tt-moc-ds{position:absolute;top:70px;z-index:30;width:340px;max-height:60vh;overflow-y:auto;box-sizing:border-box;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);padding:6px}
+.tt-moc-muc{display:block;width:100%;box-sizing:border-box;border:0;background:none;font:inherit;font-size:13px;color:var(--chu);text-align:left;padding:8px 10px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.tt-moc-muc.on{background:var(--xam);font-weight:600;color:var(--xanh-chu)}
+.tc-dau .tt-moc-nut{display:inline-flex;align-items:center;gap:6px;width:auto;height:36px;padding:0 10px;border:1px solid var(--ke);border-radius:8px;font-size:13px;color:var(--chu);flex:none}
+.mb .tc-dau .tt-moc-nut{height:44px;min-width:44px}
+.tt-nen{position:fixed;inset:0;background:rgba(var(--bong),.35);z-index:55}
+.tt-truot{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:70vh;overflow-y:auto;background:var(--khoi);border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(var(--bong),.2);padding:8px 0 20px}
+.tt-truot-dau{display:flex;align-items:center;padding:8px 16px 8px 20px;font-size:15px}
+.tt-truot-dau b{flex:1}
+.tt-truot-dau .nut-ico{width:44px;height:44px}
+.tt-truot .tt-moc-muc{min-height:44px;padding:0 20px;font-size:14px;border-radius:0}
 .nut-ico.nho{width:28px;height:28px}
 .tep{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ke);background:var(--khoi);border-radius:8px;padding:4px 8px;font-size:12px;align-self:flex-start}
 /* 0.11.0 P16 T7-05 PD56 – hiệu ứng "đang nghĩ" HU2 (QĐ472; bản bấm thử 61.Trochuyen_AI_Toiuu/2.Hieuung_Suynghi Hieuung_Chuxam_Vetsang_Banthu.html):

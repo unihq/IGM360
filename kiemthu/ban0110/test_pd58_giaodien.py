@@ -176,6 +176,43 @@ class KiemPD58Trich(unittest.TestCase):
         self.assertIn("if (typeof ttBoTrich === 'function') ttBoTrich();", js[js.index("async function moHt(id) {"):][:200])
 
 
+@unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
+class KiemPD58Moc(unittest.TestCase):
+    """Cụm c – thanh mốc câu hỏi (BV #14; TC_moc đã duyệt; Quychuan "Thanh mốc câu hỏi"; chữ ĐÃ DUYỆT CHU_TC '13')."""
+
+    def test_pd58_moc_chu(self):
+        """Chữ mốc: bỏ phần trích "> " đầu câu (cụm b), gộp khoảng trắng; thoát ký tự ở danh sách."""
+        kq = chay("console.log(JSON.stringify([ttMocChu('> Dòng trích\\n> dòng 2\\n\\nHôm qua   nạp\\nbao nhiêu lô?'), ttMocChu('Câu thường'),"
+                  " ttMocChu('> chỉ trích'), ttMocDs(['<b>a</b>', 'b'], 1, 'tt-moc-ds')]));")
+        self.assertEqual(kq[:3], ["Hôm qua nạp bao nhiêu lô?", "Câu thường", "chỉ trích"])
+        self.assertIn("&lt;b&gt;a&lt;/b&gt;", kq[3])
+        self.assertEqual(re.findall(r'class="(tt-moc-muc[^"]*)" data-moc="(\d)"', kq[3]), [("tt-moc-muc", "0"), ("tt-moc-muc on", "1")])
+
+    def test_pd58_moc_hai_tro_len(self):
+        """≥ 02 câu hỏi mới hiện: máy tính vạch (câu đang xem dài, xanh); điện thoại nút "≡ nn/nn" nhãn '13'."""
+        kq = chay("console.log(JSON.stringify([ttMocVach(1, 0), ttMocVach(3, 2), ttMocNut(1, 0), ttMocNut(3, 1)]));")
+        self.assertEqual((kq[0], kq[2]), ("", ""))
+        self.assertEqual(kq[1].count("<i"), 3)
+        self.assertEqual(re.findall(r"<i( class=\"on\")?", kq[1]), ["", "", ' class="on"'])
+        self.assertIn('aria-label="Câu hỏi trong cuộc trò chuyện"', kq[1])
+        self.assertIn('aria-label="Câu hỏi trong cuộc trò chuyện"', kq[3])
+        self.assertIn("lucide-list", kq[3])
+        self.assertIn("<span>02/03</span>", kq[3])
+        self.assertIn("data-moc-mo", kq[3])
+
+    def test_pd58_moc_css(self):
+        """Lề phải 28 px cho thanh mốc (Quychuan dòng 445, M13 ca f): .tc-than đệm phải 24 + 28 khi có mốc; vạch #858B94 (--vien) / #1456F0 (--xanh)."""
+        html = kn_node.doc("index.html")
+        self.assertEqual(luat(html, "#app:not(.mb) #p08 .tc-than.co-moc"), ["padding-right:52px"])
+        self.assertIn(".tc-than{flex:1;padding:24px;", html)
+        self.assertEqual(luat(html, ".tt-moc i"), ["display:block;width:12px;height:2px;border-radius:1px;background:var(--vien)"])
+        self.assertEqual(luat(html, ".tt-moc i.on"), ["width:20px;background:var(--xanh)"])
+        self.assertEqual(luat(html, ".tt-moc-muc.on"), ["background:var(--xam);font-weight:600;color:var(--xanh-chu)"])
+        js = kn_node.doc("app.js")
+        self.assertIn("TT_MOC_GIU = 260", js)                                                   # Phieudung PD58: giữ 260 ms mới hiện danh sách
+        self.assertIn("setTimeout(() => e.classList.remove('nhay'), 1200);", js)                 # nháy 1,2 giây
+
+
 class KiemPD58Css(unittest.TestCase):
     def setUp(self):
         self.html = kn_node.doc("index.html")
@@ -205,7 +242,7 @@ class KiemPD58Css(unittest.TestCase):
         """0 vạch trái (QĐ575) ở mọi luật mới T7-07; nút điện thoại ≥ 44 (Tasklist T7-07 tiêu chí)."""
         moi = re.findall(r"[^{}]*\.(?:tn-hang|tt-[a-z-]+)[^{}]*\{[^}]*\}", self.html)
         self.assertTrue(moi)
-        self.assertEqual([x for x in moi if re.search(r"border-left|border-inline-start|inset", x)], [])
+        self.assertEqual([x for x in moi if re.search(r"border-left|border-inline-start|box-shadow:[^;}]*inset", x)], [])
         self.assertIn(".mb .tn.mo .tn-hang .nut-ico,.mb .tn.mo .tn-meta .nut-ico,.mb .tt-cx-ds button{width:44px;height:44px}", self.html)
 
 
