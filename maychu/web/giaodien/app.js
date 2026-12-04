@@ -2314,6 +2314,7 @@ const p14HtmlTim = kq => !(kq.ketqua || []).length ? '<div class="t12 phu ht-ron
 // AI = màn danh sách (ô lọc, ô tìm, thư mục, nhóm ngày, hàng chân); bấm 01 cuộc / Trò chuyện mới → màn cuộc; nút `message-square` trái tên
 // cuộc (nhãn đọc "Danh sách cuộc trò chuyện" – CHU_TC '20'[5], QĐ455) → về danh sách; vùng bấm ≥ 44 (Quychuan 5.19). Máy tính không đổi.
 function p14MbDs(bat) { P14.mbDs = !!bat; const p = $('#p08'); if (p) p.classList.toggle('ds-mb', P14.mbDs);
+  if (P14.mbDs && $('#app.mb')) window.scrollTo(0, 0);   // 0.11.0 sửa 390 (CPO QD747-T707 b): từ màn cuộc đã cuộn về danh sách → trang về đầu, nút Trò chuyện mới không nằm dưới thanh trên
   const td = $('#tc-tieude'); if (!$('#tc-vds') && td) td.insertAdjacentHTML('beforebegin', '<button type="button" class="nut-ico tc-vds" id="tc-vds" data-p14-vds aria-label="'
     + esc(CHU_TC['20'][5]) + '" title="' + esc(CHU_TC['20'][5]) + '">' + icoMau(ICON['message-square'], 'var(--chu)', 20) + '</button>'); }
 const p14HtmlDong = x => '<div class="ht-hang' + (x.id === D.htId ? ' on' : '') + (P14.menu === x.id && $('#tha-ht') && !$('#tha-ht').hidden ? ' mo' : '')
