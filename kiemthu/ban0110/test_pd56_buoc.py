@@ -101,6 +101,26 @@ class KiemPD56DocDan(unittest.TestCase):
         n.lam_lai()
         self.assertEqual(n.nguon, [])                                                       # nguồn trước đã bỏ – theo nguồn trả lời
 
+    def test_pd56_lam_lai_khi_chi_co_buoc(self):
+        """CDA N-T705-1: nguồn trước chỉ mới chạy bước / gom link (0 chữ) rồi hỏng → vẫn bỏ + phát `lam_lai`; chưa có gì → 0 sự kiện."""
+        n, g = self.nghe()
+        n.lam_lai()
+        self.assertEqual(g.ds, [])                                                          # lần thử nguồn đầu: không phát
+        n.buoc("WebSearch")
+        n.lam_lai()
+        self.assertEqual([l for l, _ in g.ds], ["buoc", "lam_lai"])
+        n.lam_lai()
+        self.assertEqual([l for l, _ in g.ds], ["buoc", "lam_lai"])                         # đã bỏ rồi: không phát lặp
+        n.them_nguon("https://a.vn")
+        n.lam_lai()
+        self.assertEqual((g.ds[-1][0], n.nguon), ("lam_lai", []))
+
+    def test_pd56_url_dau_cau_multiedit(self):
+        """CDA NÊN mục 43: link trong chữ bỏ dấu câu cuối, ")" thừa; giữ ")" cân; MultiEdit hiện tên tệp."""
+        self.assertEqual(congai._url_ket_qua("xem https://c.vn/3). và https://vi.wikipedia.org/wiki/A_(b), https://d.vn/x?y=1!"),
+                         ["https://c.vn/3", "https://vi.wikipedia.org/wiki/A_(b)", "https://d.vn/x?y=1"])
+        self.assertEqual(congai.chi_tiet_buoc("MultiEdit", {"file_path": "D:\\kho\\bi_mat\\ke_hoach.md"}), "ke_hoach.md")
+
     def test_pd56_codex(self):
         n, g = self.nghe()
         doc = congai._doc_dan_codex(n)
@@ -153,6 +173,20 @@ class KiemPD56Luu(Nen):
         tho = self.sql("Bot", "SELECT phu_json FROM tinnhan WHERE vai = 'ai'")[0][0]
         self.assertNotIn("câu tìm bí mật", tho)                                            # CPO T705-CHU-KQ (2): 0 tham số trong H08
         self.assertEqual(ai[0]["noidung"], "Trả lời đủ")
+
+    def test_pd56_nguon_hong_truoc_chu_dau(self):
+        """CDA N-T705-1 (phiếu 23 mục 43): nguồn 1 chạy 02 bước + 02 link rồi hỏng TRƯỚC chữ đầu → tin của nguồn 2 chỉ 01 bước, 0 link."""
+        def lam(n):
+            n.lam_lai()                                                                     # lần thử nguồn 1 (congai._thu)
+            n.buoc("WebSearch")
+            n.buoc("WebFetch")
+            n.them_nguon("https://a.vn/1")
+            n.them_nguon("https://b.vn/2")
+            n.lam_lai()                                                                     # nguồn 1 hỏng, 0 chữ → sang nguồn 2
+            n.buoc("Read")
+        p = self.chay(lam)[0]["phu"]
+        self.assertEqual(p["buoc"], {"so": 1, "ten": ["Read"]})
+        self.assertNotIn("nguon_web", p)
 
     def test_pd56_khong_buoc(self):
         ai = self.chay(lambda n: None)

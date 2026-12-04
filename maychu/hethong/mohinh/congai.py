@@ -618,7 +618,7 @@ _RE_NGUON = re.compile(r"https?://[^\s\"'<>\\]+", re.I)
 _RE_DIEU_KHIEN = re.compile(r"[\x00-\x1f\x7f-\x9f​-‏ -‮⁦-⁩]")
 _CT_KHOA = {"WebSearch": "query", "web_search": "query", "webSearch": "query", "Grep": "pattern", "Glob": "pattern",
             "command_execution": "command", "commandExecution": "command", "Bash": "command"}
-_CT_TEP = ("Read", "Write", "Edit")
+_CT_TEP = ("Read", "Write", "Edit", "MultiEdit")   # CDA NÊN (mục 43): MultiEdit cũng có file_path
 
 
 def chi_tiet_buoc(ten, thamso) -> str:
@@ -645,7 +645,19 @@ def _url_ket_qua(noidung) -> list[str]:
     if isinstance(noidung, list):
         return [u for k in noidung if isinstance(k, dict)
                 for u in ([k["source"]] if isinstance(k.get("source"), str) else _url_ket_qua(k.get("text")))]
-    return _RE_NGUON.findall(noidung) if isinstance(noidung, str) else []
+    return [_bo_dau_cuoi(u) for u in _RE_NGUON.findall(noidung)] if isinstance(noidung, str) else []
+
+
+def _bo_dau_cuoi(u: str) -> str:
+    """CDA NÊN (mục 43): link trong chữ – bỏ dấu câu cuối; ")" cuối chỉ bỏ khi thừa (như mdUrl ở giao diện, đếm ngoặc 01 lần)."""
+    mo, dong, i = u.count("("), u.count(")"), len(u)
+    while i:
+        c = u[i - 1]
+        if (c == ")" and mo >= dong) or c not in ".,;:!?)]":
+            break
+        dong -= c == ")"
+        i -= 1
+    return u[:i]
 
 
 class Nghe:
@@ -657,6 +669,7 @@ class Nghe:
         self.chan: str | None = None   # PD35: tên công cụ lạ làm máy chủ dừng lượt (None = Dừng do người bấm)
         self.chu: list[str] = []   # chữ đã phát của nguồn đang trả lời (bỏ khi sang nguồn kế; phần đã có khi Dừng)
         self.nguon: list[str] = []   # T7-05 PD56: địa chỉ nguồn web của nguồn đang trả lời (≤ NGUON_TOIDA, http(s), ≤ 500 ký tự)
+        self.co_buoc = False   # T7-05: nguồn đang trả lời đã chạy ≥ 01 bước
 
     def them_chu(self, them: str) -> None:
         if them:
@@ -664,6 +677,7 @@ class Nghe:
             self.phat("chu", them=them)
 
     def buoc(self, ten: str) -> None:
+        self.co_buoc = True   # CDA N-T705-1: nguồn hỏng TRƯỚC chữ đầu vẫn phải bỏ bước của nó
         self.phat("buoc", ten=ten)
 
     def buoc_ct(self, ten: str, thamso) -> None:
@@ -678,10 +692,12 @@ class Nghe:
             self.nguon.append(u)
 
     def lam_lai(self) -> None:
-        """CDA (5): nguồn trước đã đẩy chữ rồi không trả lời xong → trang bỏ phần đã hiện."""
-        if self.chu:
+        """CDA (5): nguồn trước đã đẩy chữ rồi không trả lời xong → trang bỏ phần đã hiện.
+        T7-05 (CDA N-T705-1): cả khi nguồn trước chỉ mới chạy bước / gom link (0 chữ) – bỏ cả 03 và phát `lam_lai`."""
+        if self.chu or self.nguon or self.co_buoc:
             self.chu.clear()
             self.nguon.clear()   # T7-05: nguồn web theo nguồn AI đã trả lời
+            self.co_buoc = False
             self.phat("lam_lai")
 
     def chu_da_co(self) -> str:
