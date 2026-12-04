@@ -93,6 +93,14 @@ def lay(luot_id: str, nguoidung_id: str) -> Luot | None:
     return lt if lt is not None and lt.nguoidung_id == nguoidung_id else None
 
 
+def bo_su_kien(ds_luot) -> None:
+    """0.11.0 P16 T7-02 (PD59, CDA bảng 9 bước 11): bỏ sự kiện của các lượt đã xong khỏi sổ – trình duyệt nối lại không được
+    phát lại chữ đã tua lại (xóa)."""
+    with _KHOA:
+        for k in ds_luot:
+            _DA_XONG.pop(k, None)
+
+
 def dang_chay_cua(hoithoai_id: str) -> str | None:
     with _KHOA:
         return next((k for k, v in _DANG.items() if v.hoithoai_id == hoithoai_id), None)

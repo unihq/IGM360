@@ -1030,12 +1030,31 @@ def trangthai_trochuyen(ma: str, body: ViecCuoc, p: dict = Depends(can_dang_nhap
             kq = _menu(lambda: trochuyen.xoa_vinh_vien(ma, p["nguoidung_id"]))
         except trochuyen.DangChayXoa:
             raise HTTPException(409, CHU_XVV_DANG_CHAY) from None
+        except trochuyen.BiChan as e:   # T7-02: chờ kiểm sau cập nhật (NÊN CDA phiếu 23 mục 38.4)
+            raise HTTPException(409, CHU_BI_CHAN[e.ma]) from None
         ghi_f04("trochuyen", "xoa_vinh_vien", f"cuộc {ma}", nguoi_id=p["nguoidung_id"])   # không tên, không nội dung
         return kq
     return _menu(lambda: trochuyen.doi_trangthai(ma, p["nguoidung_id"], body.viec))
 
 
 CHU_XVV_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi xóa vĩnh viễn."   # TAM T507-6 – chờ anh chốt (QĐ648)
+CHU_BI_CHAN = {   # TAM T7-02 – chờ anh chốt (QĐ648; Tasklist cụm ⑦ "Chữ TẠM")
+    "dang_chay": "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi tua lại.",
+    "cho_duyet": "Cuộc này đang chờ duyệt một thao tác. Duyệt hoặc từ chối xong rồi tua lại.",
+    "cho_kiem": "Phần mềm đang cập nhật. Thử lại sau khi cập nhật xong.",
+    "tacdong": "Câu trả lời từ đây đã làm thay đổi dữ liệu nên không tua lại được.",
+}
+
+
+@router.post("/trochuyen/tin/{tin_id}/tualai")
+def tua_lai(tin_id: str, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P16 T7-02 – A24 (PD59, BV #19): xóa hẳn câu hỏi `tin_id` + mọi tin sau. 200 {"da_xoa": n} · 400 (không phải câu
+    hỏi) · 404 (không có / người khác / cuộc Đã xóa) · 409 (đang trả lời, chờ duyệt, chờ kiểm sau cập nhật, đã thay đổi dữ liệu).
+    F04 01 dòng do `trochuyen.tua_lai` ghi."""
+    try:
+        return _menu(lambda: trochuyen.tua_lai(tin_id, p["nguoidung_id"]))
+    except trochuyen.BiChan as e:
+        raise HTTPException(409, CHU_BI_CHAN[e.ma]) from None
 
 
 @router.post("/trochuyen/{ma}/doc")

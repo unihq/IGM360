@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import sqlite3
 import tempfile
 import threading
@@ -1564,11 +1565,23 @@ class DangChayXoa(Exception):
     """T5-07: cuộc đang có lượt AI chạy → không xóa vĩnh viễn (409)."""
 
 
+class BiChan(Exception):
+    """0.11.0 P16 T7-02 (PD59; CDA bảng 9 bước 0–1, phiếu 23 mục 38.1 L-P16-5, 38.4 điểm 4): thao tác xóa hẳn bị chặn (409).
+    `ma`: dang_chay (lượt AI đang chạy) · cho_duyet (tin xin duyệt còn chờ) · cho_kiem (chờ kiểm sau cập nhật) · tacdong (H20)."""
+
+    def __init__(self, ma: str):
+        super().__init__(ma)
+        self.ma = ma
+
+
 def xoa_vinh_vien(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
     """QĐ727 T5-07 "Xóa vĩnh viễn" cuộc ở mục Đã xóa (CDA phiếu 23 mục 25; CPO QD727-PT-TL – A08 thêm việc, KHÔNG thêm vào VIEC_TT).
     Bước 1 – khóa trong `BEGIN IMMEDIATE` (`_sua_cuoc`, kiểm chủ): không ở 'daxoa' → LookupError (404); có lượt AI đang chạy →
     DangChayXoa (409); đạt thì đặt `xoa_luc` = mốc 0 → "Lấy lại" bị khóa ngay (quá 30 ngày → 410) và nếu bước 2 lỗi thì vòng dọn
-    mỗi giờ `don_cuoc_da_xoa` làm nốt (không cần cột "đang xóa"). Bước 2 – `xoa_han` Y NGUYÊN (ngoài Bot trước, Bot 06 bước)."""
+    mỗi giờ `don_cuoc_da_xoa` làm nốt (không cần cột "đang xóa"). Bước 2 – `xoa_han` Y NGUYÊN (ngoài Bot trước, Bot 06 bước).
+    T7-02: đang chờ kiểm sau cập nhật → BiChan('cho_kiem') (409)."""
+    from maychu.hethong import antoan
+
     def lam(cn, h):
         if h["trangthai"] != "daxoa":
             raise LookupError("khong_co")
@@ -1576,6 +1589,8 @@ def xoa_vinh_vien(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
             raise LookupError("khong_co")   # QA KT-0110-C56 (CDA SUA-C56-GOIY): mốc 0 = lượt khác đã nhận xóa → 404, 0 F04, 0 xoa_han
         if luot.dang_chay_cua(hoithoai_id):
             raise DangChayXoa("dang_chay")
+        if antoan.dang_cho_kiem(thumuc):   # T7-02 – NÊN CDA phiếu 23 mục 38.4 điểm 4: khe chờ kiểm sau cập nhật
+            raise BiChan("cho_kiem")
         cn.execute("UPDATE hoithoai SET xoa_luc = ? WHERE id = ?", (muigio.tu_so_giay(0), hoithoai_id))
         return True
     _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc, cho_daxoa=True)
@@ -1585,6 +1600,188 @@ def xoa_vinh_vien(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
         logging.getLogger(__name__).warning("xóa vĩnh viễn cuộc %s: bước xóa hẳn lỗi – vòng dọn sẽ làm nốt", hoithoai_id, exc_info=True)
         return {"xoa_vinh_vien": True, "cho_don": True}
     return {"xoa_vinh_vien": True}
+
+
+# ---------------- 0.11.0 P16 T7-02 – PD59 tua lại (QĐ450; CDA Bando mục 9 bảng 13 bước + phiếu 23 mục 38.1 L-P16-1…7) ----------------
+# Không xóa được (L-P16-7 – ghi cho câu xác nhận, CDO): bản sao lưu trên máy 03 ngày (`saoluu.GIU_SO_NGAY`) và bản lâu dài mã hóa
+# trên Drive, gồm cả CSDL lẫn bản tệp giữ cùng link `chiase_tep` (QĐ741); nội dung đã gửi tới hãng AI (và Microsoft nếu đã đọc thành
+# tiếng) theo chính sách của hãng. G04 (số đo, tiền – không chữ) và G02 (chỉ mã tin hỏi) giữ (CDA bảng 9).
+def _g02_dangchay(hoithoai_id: str, thumuc=None) -> bool:
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        return cn.execute("SELECT 1 FROM viecnen WHERE loai = ? AND trangthai = 'dangchay' AND khoa_chongtrung = ?",
+                          (luot.LOAI, luot.LOAI + ":" + hoithoai_id)).fetchone() is not None
+    finally:
+        cn.close()
+
+
+def _con_cho_duyet(cn, hoithoai_id: str) -> bool:
+    """L-P16-5: tin xin duyệt sau cùng của cuộc còn là tin sau cùng cùng `dau` (chưa có tin kết quả) – như `_bo_cho_duyet`."""
+    r = cn.execute("SELECT id, phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?"
+                   " ORDER BY luc DESC, rowid DESC LIMIT 1", (hoithoai_id, '%"loai": "' + PHU_XIN + '"%')).fetchone()
+    phu = _doc_phu(r[1]) if r else None
+    if not phu or phu.get("loai") != PHU_XIN:
+        return False
+    ds = _tin_cung_dau(cn, hoithoai_id, phu.get("dau"))
+    return bool(ds) and ds[-1] == r[0]
+
+
+def _luot_cua_tin(hoithoai_id: str, ds_tin: set, phu_luot: set, thumuc=None) -> set:
+    """L-P16-3: mã lượt có tin ∈ D – G02 của cuộc có `tin_hoi_id` ∈ D (kèm `luot_goc` của lượt chạy tiếp) + `phu.luot_goc` của D."""
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        ds = cn.execute("SELECT id, ketqua_json FROM viecnen WHERE loai = ? AND khoa_chongtrung = ?",
+                        (luot.LOAI, luot.LOAI + ":" + hoithoai_id)).fetchall()
+    finally:
+        cn.close()
+    ra = set(phu_luot)
+    for ma, kq in ds:
+        try:
+            d = json.loads(kq) if kq else {}
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get("tin_hoi_id") in ds_tin:
+            ra.add(ma)
+            if isinstance(d.get("luot_goc"), str):
+                ra.add(d["luot_goc"])
+    return {m for m in ra if isinstance(m, str) and m}
+
+
+def _don_sau_tua(hoithoai_id: str, d: dict, thumuc=None) -> None:
+    """Bước 10–11 (SAU COMMIT – hệ tệp không nằm trong giao dịch). Lỗi 01 phần chỉ ghi log, không làm hỏng lần tua (tin đã xóa);
+    phần còn sót: vòng mỗi giờ `chiase.dong_bo_tep` (thư mục link thu hồi), `loidan.don_tam_luot` (03 ngày), hạn đề xuất kỹ năng."""
+    from maychu.hethong.mohinh import chiase
+    viec = []
+    for ma in d["link_thuhoi"]:   # bước 4: link vừa thu hồi → xóa cả thư mục bản giữ (như A21)
+        viec.append(lambda ma=ma: chiase.xoa_tep_link(ma, thumuc, nem=True))
+    for ma in d["link"] - d["link_thuhoi"]:   # L-P16-2: bản giữ của tin ∈ D ở mọi link còn lại (sống + đã thu hồi trước)
+        def xoa_ban(ma=ma):
+            g = chiase.thumuc_tep(ma, thumuc)
+            if g.is_dir() and not g.is_symlink():
+                for tin in d["ai"]:
+                    for p in g.glob(f"{tin}_*"):
+                        p.unlink(missing_ok=True)
+        viec.append(xoa_ban)
+    for m in d["luot"]:   # L-P16-3: thư mục lượt (tệp đính kèm, tệp AI tạo, `_lichsu/`) + dấu duyệt `_duyet/<lượt>/`
+        def xoa_luot(m=m):
+            for g in (loidan.thumuc_luot(m, thumuc), loidan.thumuc_duyet(m, thumuc)):
+                if g.is_symlink():
+                    g.unlink()
+                elif g.is_dir():
+                    shutil.rmtree(g)
+        viec.append(xoa_luot)
+    for m in d["ma_dx"]:   # L-P16-4: tệp đề xuất + tệp dấu kết quả – `bu_ket_dxk` không ghi bù lại tin vào cuộc
+        def xoa_dx(m=m):
+            for p in (kynang._duong_dx_kn(m, thumuc), kynang._duong_dau_ket(m, thumuc)):
+                if p is not None:
+                    p.unlink(missing_ok=True)
+        viec.append(xoa_dx)
+    viec.append(lambda: _xoa_phien_cuoc(hoithoai_id, thumuc))   # L-P16-5 (QĐ728): H14 + tệp phiên theo cờ
+    for v in viec:
+        try:
+            v()
+        except Exception:  # noqa: BLE001
+            log.warning("Tua lại: chưa dọn xong 01 phần tệp sau khi xóa tin", exc_info=True)
+    luot.bo_su_kien(d["luot"])   # bước 11
+
+
+def tua_lai(tin_id: str, nguoidung_id: str, thumuc=None) -> dict:
+    """A24 (PD59, BV #19): xóa hẳn tin hỏi `tin_id` + mọi tin sau (D, thứ tự số giây của `luc`, rowid) – ngoại lệ QĐ450 của
+    "H08 chỉ ghi thêm". Bước 0: tin / cuộc không có, của người khác, cuộc Đã xóa → LookupError (404); tin không phải câu hỏi →
+    ValueError (400); lượt đang chạy (sổ bộ nhớ / G02 'dangchay'), tin xin duyệt còn chờ, chờ kiểm sau cập nhật → BiChan (409).
+    Bước 1: H20 gắn tin ∈ D → BiChan('tacdong'). Bước 2–9: `secure_delete` + 01 `BEGIN IMMEDIATE` (giữ khóa Bot suốt lúc xóa);
+    lỗi → ROLLBACK, 0 dòng, 0 tệp mất. Bước 10–11 sau COMMIT (`_don_sau_tua`). Bước 12: F04 01 dòng (không nội dung)."""
+    from maychu.hethong import antoan, nhatky
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("PRAGMA secure_delete = ON")   # bước 2: chữ đã xóa ghi đè số 0, không nằm lại trong trang trống
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            r = cn.execute(f"SELECT hoithoai_id, vai, {_GIAY.format('luc')}, rowid FROM tinnhan WHERE id = ?", (tin_id,)).fetchone()
+            if not r or not r[0]:
+                raise LookupError("khong_co")
+            ht = r[0]
+            _cuoc_cua(cn, ht, nguoidung_id)
+            if cn.execute("SELECT trangthai FROM hoithoai WHERE id = ?", (ht,)).fetchone()[0] == "daxoa":
+                raise LookupError("khong_co")   # L-P16-6 (QĐ727, QĐ729): cuộc ở mục Đã xóa → 404 như mọi thao tác
+            if r[1] != "nguoi":
+                raise ValueError(CHU_TUA_400)
+            if luot.dang_chay_cua(ht) or _g02_dangchay(ht, thumuc):
+                raise BiChan("dang_chay")
+            if _con_cho_duyet(cn, ht):
+                raise BiChan("cho_duyet")
+            if antoan.dang_cho_kiem(thumuc):
+                raise BiChan("cho_kiem")
+            cn.execute("CREATE TEMP TABLE IF NOT EXISTS _tua (id TEXT PRIMARY KEY)")
+            cn.execute("DELETE FROM _tua")
+            ds = cn.execute(f"SELECT id, vai, tep_json, phu_json, giongnoi_id FROM tinnhan WHERE hoithoai_id = ? AND"
+                            f" ({_GIAY.format('luc')} > ? OR ({_GIAY.format('luc')} = ? AND rowid >= ?))"
+                            f" ORDER BY {_GIAY.format('luc')}, rowid", (ht, r[2], r[2], r[3])).fetchall()
+            cn.executemany("INSERT INTO _tua (id) VALUES (?)", [(x[0],) for x in ds])
+            D = "(SELECT id FROM _tua)"
+            if cn.execute(f"SELECT 1 FROM tacdong_ai WHERE tinnhan_id IN {D} LIMIT 1").fetchone():
+                raise BiChan("tacdong")   # bước 1: không xóa dấu vết thay đổi dữ liệu
+            luc = muigio.gio_luu()
+            cn.execute(f"UPDATE hoithoai SET tomtat = NULL, tomtat_den_tin_id = NULL, cap_nhat_luc = ? WHERE id = ?"
+                       f" AND tomtat_den_tin_id IN {D}", (luc, ht))   # bước 3
+            con = cn.execute(f"SELECT id FROM tinnhan WHERE hoithoai_id = ? AND id NOT IN {D}"
+                             f" ORDER BY {_GIAY.format('luc')} DESC, rowid DESC LIMIT 1", (ht,)).fetchone()
+            thuhoi = set()
+            for ma, song in cn.execute(f"SELECT id, thuhoi_luc IS NULL FROM chiase_lienket WHERE moc_tin_id IN {D}").fetchall():
+                if song and con:   # bước 4: link sống → dời mốc về tin cuối còn lại
+                    cn.execute("UPDATE chiase_lienket SET moc_tin_id = ?, cap_nhat_luc = ? WHERE id = ?", (con[0], luc, ma))
+                elif song:         # hết tin → thu hồi
+                    cn.execute("UPDATE chiase_lienket SET moc_tin_id = NULL, thuhoi_luc = ?, cap_nhat_luc = ? WHERE id = ?",
+                               (luc, luc, ma))
+                    thuhoi.add(ma)
+                else:              # L-P16-1: link đã thu hồi (QĐ733) → mốc trống
+                    cn.execute("UPDATE chiase_lienket SET moc_tin_id = NULL WHERE id = ?", (ma,))
+            link = {x[0] for x in cn.execute("SELECT id FROM chiase_lienket WHERE hoithoai_id = ?", (ht,))}
+            for b in ("tinnhan_dau", "tinnhan_camxuc"):   # bước 5
+                cn.execute(f"DELETE FROM {b} WHERE tinnhan_id IN {D}")
+            for x in ds:   # bước 6
+                timchu.xoa_tin(cn, x[0])
+            giong = [(x[4],) for x in ds if x[4]]
+            # bước 7: 01 lệnh xóa cả D – SQLite kiểm khóa ngoại tự trỏ `tra_loi_cho` ở CUỐI lệnh (mọi tin trỏ vào D cũng ∈ D: D là
+            # đuôi cuộc) → không cần đặt trống trước, giữ luật R8 "0 lệnh sửa H08" (bài `test_pd81_h08_chi_ghi_them`)
+            cn.execute(f"DELETE FROM tinnhan WHERE id IN {D}")
+            cn.executemany("DELETE FROM giongnoi_luot WHERE id = ?", giong)   # bước 8: chữ đã nói
+            cn.execute(f"DELETE FROM giongnoi_luot WHERE tin_id IN {D}")
+            cn.execute("DELETE FROM _tua")
+            cn.execute("COMMIT")   # bước 9
+        except BaseException:
+            if cn.in_transaction:
+                cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+    so_tep, phu_luot, ma_dx = 0, set(), set()
+    for _id, _vai, tep_json, phu_json, _g in ds:
+        try:
+            tep = json.loads(tep_json) if tep_json else []
+        except ValueError:
+            tep = []
+        so_tep += len(tep) if isinstance(tep, list) else 0
+        phu = _doc_phu(phu_json) or {}
+        if isinstance(phu.get("luot_goc"), str):
+            phu_luot.add(phu["luot_goc"])
+        if phu.get("loai") in (PHU_DXK, PHU_KET_DXK) and isinstance(phu.get("ma_dx"), str):
+            ma_dx.add(phu["ma_dx"])
+    try:
+        ds_luot = _luot_cua_tin(ht, {x[0] for x in ds}, phu_luot, thumuc)
+    except Exception:  # noqa: BLE001
+        log.warning("Tua lại: chưa đọc được G02 để dọn thư mục lượt", exc_info=True)
+        ds_luot = set(phu_luot)
+    _don_sau_tua(ht, {"link": link, "link_thuhoi": thuhoi, "ai": [x[0] for x in ds if x[1] == "ai"], "luot": ds_luot,
+                      "ma_dx": ma_dx}, thumuc)
+    try:   # bước 12: cuộc, số tin, số tệp – không nội dung
+        nhatky.ghi(luot.LOAI, "tua_lai", f"cuộc {ht} · {len(ds):02d} tin · {so_tep:02d} tệp", nguoi_id=nguoidung_id, thumuc=thumuc)
+    except Exception:  # noqa: BLE001
+        log.warning("Tua lại: chưa ghi được F04", exc_info=True)
+    return {"da_xoa": len(ds)}
+
+
+CHU_TUA_400 = "Chỉ tua lại được từ câu hỏi."   # TAM T7-02 – chờ anh chốt (QĐ648)
 
 
 def danh_dau_doc(hoithoai_id: str, nguoidung_id: str, doc: bool, thumuc=None) -> dict:
@@ -1800,7 +1997,11 @@ def xoa_han(hoithoai_id: str, thumuc=None) -> None:
 
 def don_cuoc_da_xoa(thumuc=None) -> int:
     """Vòng dọn mỗi giờ (`giamsat/lich.py`): cuộc 'daxoa' có `xoa_luc` cách bây giờ ≥ 30 ngày (so SỐ GIÂY – chuỗi có thể
-    viết theo độ lệch khác) → `xoa_han`. Lỗi 01 cuộc không chặn cuộc khác (lượt sau thử lại). Trả số cuộc đã xóa hẳn."""
+    viết theo độ lệch khác) → `xoa_han`. Lỗi 01 cuộc không chặn cuộc khác (lượt sau thử lại). Trả số cuộc đã xóa hẳn.
+    T7-02 (NÊN CDA phiếu 23 mục 38.4 điểm 4): đang chờ kiểm sau cập nhật → bỏ qua lượt này (lượt mỗi giờ sau làm)."""
+    from maychu.hethong import antoan
+    if antoan.dang_cho_kiem(thumuc):
+        return 0
     bay = muigio.bay().timestamp()
     cn = ketnoi.mo("Bot", thumuc)
     try:
