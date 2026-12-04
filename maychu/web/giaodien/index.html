@@ -565,9 +565,11 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .tt-trich .tt-trich-bo{width:44px;height:44px}
 @keyframes tt-nhay{0%,40%{box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.35)}100%{box-shadow:0 0 0 3px rgba(var(--xanh-rgb),0)}}
 .tn.nhay>.tn-noi{animation:tt-nhay 1.2s ease-out}
-/* 0.11.0 P16 T7-07 PD58 cụm c: thanh mốc câu hỏi (TC_moc; Quychuan: lề phải 28 px, vạch màu viền / đang xem màu xanh dài hơn; danh sách 340; 0 vạch trái) */
+/* 0.11.0 P16 T7-07 PD58 cụm c: thanh mốc câu hỏi (TC_moc; vạch màu viền / đang xem màu xanh dài hơn; danh sách 340; 0 vạch trái).
+   QĐ753 (ảnh 419 A, thay lề 28 của Quychuan cũ; số khe CDO đo bản vẽ VE-0110): bong bóng → vạch đang xem 1440 = 19, 1280 / 1024 = 16.
+   Đệm phải = hộp mốc cách mép 24 + đệm hộp 04 + vạch 20 + khe: tối thiểu 64 (khe 16); cột tin 860 canh giữa như .tc-than máy tính, cộng 40 → 1440 (vùng tin 914) = 67 (khe 19) */
 #p08 .tc-giua{position:relative}
-#app:not(.mb) #p08 .tc-than.co-moc{padding-right:52px}
+#app:not(.mb) #p08 .tc-than.co-moc{padding-right:max(64px,calc((100% - 860px)/2 + 40px))}
 .tt-moc{position:absolute;top:84px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:9px;width:28px;box-sizing:border-box;padding:6px 4px;border-radius:6px;cursor:pointer}
 .tt-moc i{display:block;width:12px;height:2px;border-radius:1px;background:var(--vien)}
 .tt-moc i.on{width:20px;background:var(--xanh)}

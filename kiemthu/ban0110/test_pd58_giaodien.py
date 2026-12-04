@@ -307,9 +307,10 @@ class KiemPD58Moc(unittest.TestCase):
         self.assertIn("data-moc-mo", kq[3])
 
     def test_pd58_moc_css(self):
-        """Lề phải 28 px cho thanh mốc (Quychuan dòng 445, M13 ca f): .tc-than đệm phải 24 + 28 khi có mốc; vạch #858B94 (--vien) / #1456F0 (--xanh)."""
+        """Lề phải cho thanh mốc: .tc-than đệm phải theo khổ khi có mốc (QĐ753 ảnh 419 A: khe 19 / 16 tới vạch – thay 24 + 28 theo Quychuan dòng 445 cũ;
+        hình học ở test_sua_moc753); vạch #858B94 (--vien) / #1456F0 (--xanh)."""
         html = kn_node.doc("index.html")
-        self.assertEqual(luat(html, "#app:not(.mb) #p08 .tc-than.co-moc"), ["padding-right:52px"])
+        self.assertEqual(luat(html, "#app:not(.mb) #p08 .tc-than.co-moc"), ["padding-right:max(64px,calc((100% - 860px)/2 + 40px))"])   # QĐ753 (trước 52)
         self.assertIn(".tc-than{flex:1;padding:24px;", html)
         self.assertEqual(luat(html, ".tt-moc i"), ["display:block;width:12px;height:2px;border-radius:1px;background:var(--vien)"])
         self.assertEqual(luat(html, ".tt-moc i.on"), ["width:20px;background:var(--xanh)"])
