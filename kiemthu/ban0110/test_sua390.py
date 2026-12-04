@@ -2,6 +2,8 @@
 Quychuan 5.19 (vùng bấm điện thoại ≥ 44); Quychuan dòng 110, 121 (06 cỡ chữ 28 / 20 / 16 / 14 / 13 / 12). Máy tính không đổi.
 
 (a) Hàng ô lọc + nút thư mục màn danh sách 390 ở 24–366 (cha .tc-trai đệm 12 + lề .tc-loc 12) → 12–378 trùng ô tìm (CDO đo 0ed7052).
+    CPO SUA390-THEM (TC_thumuc_390; Quychuan 447): hàng lọc 127–171 → 122–166 (cách nút Trò chuyện mới 10 = lề 4 + khe 6);
+    ô tìm cao 38 (181–219) → 44 (176–220).
 (b) Nút "Trò chuyện mới" màn danh sách 390 "không thấy" (ảnh CDO T709_ds_390): nút VẪN CÓ nhưng trang còn cuộn 60 px từ màn cuộc
     (CTO đo 519e5b1: html.scrollTop = 60, nút top 8 nằm dưới thanh trên 0–56). Có từ f6dbd4c (0.11.0 P14 cụm 5b, thêm p14MbDs) –
     không có ở 0.10.1. Sửa: điện thoại về màn danh sách thì cuộn trang về đầu ngay (behavior instant – cuộn mượt bị ngắt, kẹt 60).
@@ -41,9 +43,15 @@ class KiemSua390(unittest.TestCase):
 
     def test_390a_hang_loc_tham_mep_o_tim(self):
         """(a) Điện thoại: .tc-loc bỏ lề trái phải (cha đã đệm 12) → 12–378 như ô tìm; máy tính giữ luật riêng."""
-        self.assertEqual(luat(self.html, ".mb #p08 .tc-loc"), ["margin:9px 0 0"])
+        self.assertEqual(luat(self.html, ".mb #p08 .tc-loc"), ["margin:4px 0 0"])   # nút 68–112 + khe 6 + lề 4 → 122
         self.assertEqual(luat(self.html, "#app:not(.mb) #p08 .tc-loc"), ["margin:9px 12px 0"])
         self.assertIn(".mb #p08.ds-mb .tc-trai{display:flex;width:100%;border:0;padding:12px 12px 0;gap:6px}", self.html)
+
+    def test_390a_o_tim_44(self):
+        """(a) Điện thoại: ô tìm cao 44 (Quychuan 447); lề .tim 4 + khe 6 → 176–220; máy tính giữ 40, .tim dùng chung giữ 38."""
+        self.assertEqual(luat(self.html, ".mb #p08 #tc-tim"), ["height:44px"])
+        self.assertEqual(luat(self.html, ".tim"), ["height:38px;margin:4px 0 6px"])
+        self.assertEqual(luat(self.html, "#app:not(.mb) #p08 #tc-tim"), ["flex:none;height:40px;margin:9px 12px 6px;width:auto"])
 
     def test_390b_ve_danh_sach_cuon_dau(self):
         """(b) p14MbDs(true) ở điện thoại cuộn trang về đầu – nút "Trò chuyện mới" không nằm dưới thanh trên; máy tính không cuộn."""
