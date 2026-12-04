@@ -2444,6 +2444,7 @@ async function nutP15(t, d) { return 'p15' in d ? p15Bam(d) : false; }
 // `dashboard/chat-acts.js` 104–130 hàm chép chung). Mọi chữ AI qua esc() / cum() TRƯỚC khi gắn thẻ; chỉ có thẻ do khối này sinh;
 // link chỉ http(s): / mailto:, mở thẻ mới rel=noopener. Không công thức, sơ đồ (trái CSP script-src 'self' – khoidong.py).
 // Ký tự mốc riêng U+E000 / U+E001 trong chữ AI bị bỏ trước khi vẽ (không giả được chỗ chèn). Lồng trích dẫn / danh sách tối đa 08 tầng.
+// Phần lấy từ mã nguồn bên thứ ba (commit af8ab1be; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/chat-render.js, dashboard/chat-acts.js – viết lại, không chép nguyên văn.
 const CHU_KHOI = {lenh: 'Lệnh', chepLenh: 'Sao chép lệnh', chepBang: 'Sao chép bảng', daChep: '✓ Đã chép',   // QĐ468 (ghim – test_pd55_chep)
   ma: 'Mã', chepMa: 'Sao chép mã'};   // + câu chép lỗi QĐ468 viết tại chỗ dùng (mdChepKhoi – mẫu xưng hô PD09)   // TẠM P16-01 (Danhsach_Chu_Tam_0110 mục 1m) – chờ anh chốt (QĐ648)
 const MD_LENH = /^(bash|sh|shell|zsh|fish|console|terminal|powershell|pwsh|ps1?|cmd|bat|batch)$/;   // QĐ468: khối lệnh → nhãn "Lệnh"
