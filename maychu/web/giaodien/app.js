@@ -2417,7 +2417,7 @@ function p15TaiQr(ma, x) {   // QĐ739: "Tải ảnh QR" = tệp .png nền tr�
 async function p15Bam(d) {
   const k = d.p15, ma = d.p15Ma, x = p15Tim(ma);
   try {
-    if (k === 'chep') { if (x) { try { await navigator.clipboard.writeText(p15Url(x)); bao(CHU_P15.daChep, 'xong'); } catch (e) { /* trình duyệt chặn chép */ } } }
+    if (k === 'chep') { if (x && await chep(p15Url(x))) bao(CHU_P15.daChep, 'xong'); }   // T7-04 PD55: hàm chép chung (dự phòng execCommand)
     else if (k === 'capNhat') { const y = await api('/trochuyen/' + encodeURIComponent(ma) + '/chiase', {});
       P15.ds = (P15.ds || []).filter(z => z.ma_lienket !== y.ma_lienket).concat([y]); p15Hop(p15HtmlHop(y)); bao(CHU_P15.daCapNhat, 'xong'); }
     else if (k === 'thuHoi') { if (x) p15Hop(p15HtmlThuHoi(x), '[data-p15="thuHoiThat"]'); }
@@ -2438,6 +2438,166 @@ async function p15Bam(d) {
   return true; }
 async function nutP15(t, d) { return 'p15' in d ? p15Bam(d) : false; }
 // </P15>
+// <MD> 0.11.0 P16 T7-04 – PD54 bộ vẽ markdown trong tin AI, PD55 nút sao chép từng khối (QĐ433, QĐ465, QĐ467, QĐ468, QĐ575; BV số 11,
+// 11b; bản vẽ TẠM CDO 85.Banve_P16 P16_md_*). 0 thư viện. Học và viết lại từ mã gốc (tailieu/Songuongoc.md – `dashboard/chat-render.js`
+// 61–69 thoát chữ, lọc link; 601–640 bảng; 694–791 chữ trong dòng, khối, danh sách; 834–871 điểm cắt khi chữ đang chảy;
+// `dashboard/chat-acts.js` 104–130 hàm chép chung). Mọi chữ AI qua esc() / cum() TRƯỚC khi gắn thẻ; chỉ có thẻ do khối này sinh;
+// link chỉ http(s): / mailto:, mở thẻ mới rel=noopener. Không công thức, sơ đồ (trái CSP script-src 'self' – khoidong.py).
+// Ký tự mốc riêng U+E000 / U+E001 trong chữ AI bị bỏ trước khi vẽ (không giả được chỗ chèn). Lồng trích dẫn / danh sách tối đa 08 tầng.
+const CHU_KHOI = {lenh: 'Lệnh', chepLenh: 'Sao chép lệnh', chepBang: 'Sao chép bảng', daChep: '✓ Đã chép',   // QĐ468 (ghim – test_pd55_chep)
+  ma: 'Mã', chepMa: 'Sao chép mã'};   // + câu chép lỗi QĐ468 viết tại chỗ dùng (mdChepKhoi – mẫu xưng hô PD09)   // TẠM P16-01 (Danhsach_Chu_Tam_0110 mục 1m) – chờ anh chốt (QĐ648)
+const MD_LENH = /^(bash|sh|shell|zsh|fish|console|terminal|powershell|pwsh|ps1?|cmd|bat|batch)$/;   // QĐ468: khối lệnh → nhãn "Lệnh"
+const MD_TEN = {py: 'Python', python: 'Python', js: 'JavaScript', javascript: 'JavaScript', mjs: 'JavaScript', ts: 'TypeScript',
+  typescript: 'TypeScript', json: 'JSON', sql: 'SQL', html: 'HTML', css: 'CSS', xml: 'XML', yaml: 'YAML', yml: 'YAML', csv: 'CSV',
+  md: 'Markdown', markdown: 'Markdown', vba: 'VBA', vb: 'VBA', java: 'Java', go: 'Go', php: 'PHP', c: 'C', cpp: 'C++', cs: 'C#',
+  csharp: 'C#', rust: 'Rust', rs: 'Rust', r: 'R', dax: 'DAX'};
+const MD_SAU = 8, MD_DS = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+const MD_TICH = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"'
+  + ' stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';   // Lucide check (ISC – tailieu/Giayphep_Icon_Lucide.txt)
+const mdNut = (k, nhan) => '<button type="button" class="mk-nc" data-chep-khoi="' + k + '" title="' + esc(nhan) + '" aria-label="'
+  + esc(nhan) + '">' + ICON.copy + '</button>';
+const mdLink = (u, nhan) => /^(https?:\/\/|mailto:)/i.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + nhan + '</a>' : nhan;
+// chữ nhấn trên chữ ĐÃ thoát (cum: thoát + số liền chữ): **đậm** / __đậm__, *nghiêng*, ~~gạch~~ (không nhận _nghiêng_: tên_tệp)
+const mdNhan = t => cum(t).replace(/\*\*(?=\S)([^*]*?\S)\*\*/g, '<strong>$1</strong>').replace(/__(?=\S)([^_]*?\S)__/g, '<strong>$1</strong>')
+  .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/g, '$1<em>$2</em>').replace(/~~(?=\S)([^~]*?\S)~~/g, '<del>$1</del>');
+function mdUrl(u) {   // link trần: bỏ dấu câu cuối; ")" cuối chỉ bỏ khi thừa
+  let i = u.length;
+  while (i > 0) { const c = u[i - 1], t = u.slice(0, i);
+    if (c === ')' && t.split('(').length >= t.split(')').length) break;
+    if (!'.,;:!?\'")]'.includes(c)) break; i--; }
+  return [u.slice(0, i), u.slice(i)];
+}
+function mdDong(s) {   // chữ trong dòng (01 khối): mã `…`, dấu \ thoát, link [chữ](url), link trần, chữ nhấn; xuống dòng → <br>
+  const ph = [], dat = h => '' + (ph.push(h) - 1) + '';
+  let h = String(s).replace(/`([^`\n]+)`/g, (_, c) => dat('<code>' + esc(c) + '</code>'))
+    .replace(/\\([\\`*_{}[\]()#+\-.!>~|])/g, (_, c) => dat(esc(c)))
+    .replace(/\[([^[\]\n]+)\]\(\s*<?([^\s()<>]*(?:\([^\s()]*\)[^\s()<>]*)*)>?(?:\s+"[^"\n]*")?\s*\)/g, (_, t, u) => dat(mdLink(u, mdNhan(t))))
+    .replace(/\bhttps?:\/\/[^\s<>[\]"'`]+/g, x => { const [u, sau] = mdUrl(x); return u.length > 8 ? dat(mdLink(u, esc(u))) + sau : x; });
+  h = mdNhan(h).replace(/\n/g, '<br>');
+  for (let k = 0; k < 4 && h.indexOf('') >= 0; k++) h = h.replace(/(\d+)/g, (_, i) => ph[+i] ?? '');
+  return h;
+}
+function mdKhoiMa(info, ma) {   // khối mã: nhãn ngôn ngữ (lệnh → "Lệnh", không ghi → "Mã") + nút chép (SC_* QĐ467)
+  const l = String(info || '').toLowerCase(), lenh = MD_LENH.test(l);
+  const ten = lenh ? CHU_KHOI.lenh : /^(text|txt|plain|plaintext)?$/.test(l) ? CHU_KHOI.ma : MD_TEN[l] || (l.charAt(0).toUpperCase() + l.slice(1)).slice(0, 24);
+  return '<div class="mk-km"><div class="mk-km-dau"><span class="mk-km-ten">' + esc(ten) + '</span>' + mdNut('km', lenh ? CHU_KHOI.chepLenh : CHU_KHOI.chepMa)
+    + '</div><pre>' + esc(ma) + '</pre></div>';
+}
+function mdO(l) {   // ô của 01 hàng bảng; "\|" là dấu | trong ô
+  let t = l.trim(); if (t[0] === '|') t = t.slice(1); if (t.endsWith('|') && !t.endsWith('\\|')) t = t.slice(0, -1);
+  return t.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+}
+const mdKe = l => l.indexOf('-') >= 0 && mdO(l).every(c => /^:?-+:?$/.test(c));
+function mdBang(dau, can, than) {   // bảng: cột ":--:" giữa, "--:" phải (số); nút chép ở góc phải hàng tiêu đề (QĐ467); bảng rộng cuộn ngang trong khối
+  const lop = k => can[k] ? ' class="' + can[k] + '"' : '';
+  return '<div class="mk-bg">' + mdNut('bg', CHU_KHOI.chepBang) + '<div class="mk-bg-cuon"><table><thead><tr>'
+    + dau.map((c, k) => '<th' + lop(k) + '>' + mdDong(c) + '</th>').join('') + '</tr></thead><tbody>'
+    + than.map(r => '<tr>' + dau.map((_, k) => '<td' + lop(k) + '>' + mdDong(r[k] ?? '') + '</td>').join('') + '</tr>').join('')
+    + '</tbody></table></div></div>';
+}
+function mdDsCay(dong) {   // dòng danh sách → cây theo thụt lề (tối đa MD_SAU tầng)
+  const it = [];
+  dong.forEach(l => { const m = MD_DS.exec(l);
+    if (m) { let nd = m[3], tich = null; const c = /^\[([ xX])\]\s+(.*)$/.exec(nd); if (c) { tich = c[1] !== ' '; nd = c[2]; }
+      it.push({lui: m[1].replace(/\t/g, '    ').length, so: /\d/.test(m[2]) ? parseInt(m[2], 10) : 0, tich, dong: [nd], con: []}); }
+    else if (it.length) it[it.length - 1].dong.push(l.trim()); });
+  const goc = {con: [], lui: -1}, ngan = [goc];
+  it.forEach(x => { while (ngan.length > 1 && x.lui <= ngan[ngan.length - 1].lui) ngan.pop();
+    if (ngan.length > MD_SAU) ngan.length = MD_SAU;
+    ngan[ngan.length - 1].con.push(x); ngan.push(x); });
+  return goc.con;
+}
+function mdDsHtml(ds) {   // ô tích 16 px: đã xong = ô --xanh + ✓ trắng, chữ --phu; chưa xong = ô viền (bản vẽ TẠM CDO P16_md)
+  if (!ds.length) return '';
+  const ol = ds[0].so > 0, the = ol ? 'ol' : 'ul';
+  return '<' + the + (ol && ds[0].so !== 1 ? ' start="' + ds[0].so + '"' : '') + (ds.some(x => x.tich !== null) ? ' class="mk-tich-ds"' : '') + '>'
+    + ds.map(x => { const nd = mdDong(x.dong.join(' ')), con = mdDsHtml(x.con);
+      return x.tich === null ? '<li>' + nd + con + '</li>' : '<li class="mk-tich' + (x.tich ? ' xong' : '') + '"><span class="mk-o' + (x.tich ? ' co' : '')
+        + '">' + (x.tich ? MD_TICH : '') + '</span><span>' + nd + '</span>' + con + '</li>'; }).join('') + '</' + the + '>';
+}
+function mdRaoDong(l, rao) { const t = l.trim(); return /^ {0,3}\S/.test(l) && t.length >= rao.length && t === rao[0].repeat(t.length); }
+function mdTieuDe(t) {   // bỏ dấu # đóng cuối tiêu đề ("## Tên ##") – vòng lặp, không biểu thức chính quy (tránh chậm với chữ xấu)
+  let i = t.length; while (i > 0 && t[i - 1] === '#') i--;
+  return i < t.length && (i === 0 || /\s/.test(t[i - 1])) ? t.slice(0, i).trimEnd() : t;
+}
+function mdKhoi(dong, sau) {   // khối: rào mã, tiêu đề, đường kẻ, trích dẫn, bảng, danh sách, đoạn
+  const ra = [], n = dong.length; let i = 0, doan = [];
+  const xa = () => { if (doan.length) { ra.push('<p>' + mdDong(doan.join('\n')) + '</p>'); doan = []; } };
+  while (i < n) { const l = dong[i]; let m;
+    if (!l.trim()) { xa(); i++; continue; }
+    if (l.trim() === '\u0004') { xa(); ra.push(typeof dxkDongChay === 'function' ? dxkDongChay() : ''); i++; continue; }   // P21 PD112: khối kỹ năng đang chảy → K01
+    if ((m = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(l))) { xa(); const ma = []; i++;
+      while (i < n && !mdRaoDong(dong[i], m[1])) ma.push(dong[i++]);
+      i++; ra.push(mdKhoiMa(m[2], ma.join('\n'))); continue; }   // chưa có rào đóng (đang chảy) → phần còn lại là mã
+    if ((m = /^ {0,3}(#{1,6})\s+(.*)$/.exec(l))) { xa(); const c = m[1].length; ra.push('<h' + c + '>' + mdDong(mdTieuDe(m[2].trim())) + '</h' + c + '>'); i++; continue; }
+    if (/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(l)) { xa(); ra.push('<hr>'); i++; continue; }
+    if (/^ {0,3}>/.test(l)) { xa(); const q = [];
+      while (i < n && /^ {0,3}>/.test(dong[i])) q.push(dong[i++].replace(/^ {0,3}> ?/, ''));
+      ra.push('<blockquote>' + (sau < MD_SAU ? mdKhoi(q, sau + 1) : '<p>' + mdDong(q.join('\n')) + '</p>') + '</blockquote>'); continue; }
+    if (l.indexOf('|') >= 0 && i + 1 < n && mdKe(dong[i + 1])) { xa();
+      const dau = mdO(l), can = mdO(dong[i + 1]).map(c => /^:-+:$/.test(c) ? 'giua' : /-:$/.test(c) ? 'so' : ''), than = []; i += 2;
+      while (i < n && dong[i].indexOf('|') >= 0 && dong[i].trim()) than.push(mdO(dong[i++]));
+      ra.push(mdBang(dau, can, than)); continue; }
+    if (MD_DS.test(l)) { xa(); const b = [];
+      while (i < n) { const d = dong[i];
+        if (MD_DS.test(d) || /^\s+\S/.test(d)) { b.push(d); i++; continue; }
+        if (!d.trim() && i + 1 < n && (MD_DS.test(dong[i + 1]) || /^\s+\S/.test(dong[i + 1]))) { i++; continue; }
+        break; }
+      ra.push(mdDsHtml(mdDsCay(b))); continue; }
+    doan.push(l); i++; }
+  xa();
+  return ra.join('');
+}
+const veMd = chu => mdKhoi(String(chu ?? '').replace(/[]/g, '').replace(/\r\n?/g, '\n').split('\n'), 0);
+function mdCat(chu) {   // vẽ dần: vị trí cắt – đầu 01 dòng sau dòng trống, ngoài rào mã, không phải dòng danh sách / thụt lề (đoạn trước đã xong)
+  const n = chu.length; let i = 0, cat = 0, rao = '', trong = false;
+  while (i < n) { const e = chu.indexOf('\n', i), l = chu.slice(i, e < 0 ? n : e), dau = i;
+    if (rao) { if (e >= 0 && mdRaoDong(l, rao)) rao = ''; }
+    else if (!l.trim()) { if (e >= 0) trong = true; }
+    else { if (trong && !/^(\s|[-*+](\s|$)|\d{1,9}([.)](\s|$)|$))/.test(l)) cat = dau;
+      const m = e >= 0 && /^ {0,3}(`{3,}|~{3,})/.exec(l); if (m) rao = m[1];
+      trong = false; }
+    if (e < 0) break; i = e + 1; }
+  return cat;
+}
+function mdChay(tt, chu) {   // phần đã chốt vẽ 01 lần (them), phần đuôi vẽ lại mỗi khung hình (duoi); chữ không nối tiếp phần đã chốt → vẽ lại
+  chu = String(chu ?? ''); const lai = !chu.startsWith(tt.chu); if (lai) tt.chu = '';
+  const k = mdCat(chu); let them = '';
+  if (k > tt.chu.length) { them = veMd(chu.slice(tt.chu.length, k)); tt.chu = chu.slice(0, k); }
+  return {them, duoi: veMd(chu.slice(tt.chu.length)), lai};
+}
+function mdVeChay(noi, chu) {   // bong bóng đang chảy: .mk-xong chỉ nối thêm khối đã xong; .mk-duoi vẽ lại; con trỏ ở cuối (QĐ355 – T7-05 bỏ)
+  let x = noi.querySelector('.mk-xong'), d = noi.querySelector('.mk-duoi');
+  if (!x || !d || !noi._md) { noi.innerHTML = '<div class="md mk-xong"></div><div class="md mk-duoi"></div>'; x = noi.querySelector('.mk-xong'); d = noi.querySelector('.mk-duoi'); noi._md = {chu: ''}; }
+  const r = mdChay(noi._md, chu);
+  if (r.lai) x.innerHTML = '';
+  if (r.them) x.insertAdjacentHTML('beforeend', r.them);
+  const tro = '<span class="dang-viet"></span>';
+  d.innerHTML = r.duoi.endsWith('</p>') ? r.duoi.slice(0, -4) + tro + '</p>' : r.duoi + '<p>' + tro + '</p>';
+}
+const mdTsv = hang => hang.map(r => r.map(c => String(c ?? '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t')).join('\n');   // QĐ467: Tab giữa ô, mỗi hàng 01 dòng
+function chep(chu, mt) {   // PD55: 01 hàm chép chung – clipboard khi isSecureContext; dự phòng ô chữ ẩn + execCommand; trả Promise<true|false>, không ném
+  mt = mt || {}; const s = String(chu ?? ''), doc = mt.doc || (typeof document !== 'undefined' ? document : null);
+  const nav = mt.nav || (typeof navigator !== 'undefined' ? navigator : null), win = mt.win || (typeof window !== 'undefined' ? window : {});
+  const duPhong = () => { try { if (!doc || !doc.body || !doc.createElement) return false; const o = doc.createElement('textarea'); let ok = false;
+      o.value = s; o.setAttribute('readonly', ''); o.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; doc.body.appendChild(o); o.select();
+      try { ok = doc.execCommand('copy') !== false; } catch (e) { ok = false; }
+      o.remove(); return ok; } catch (e) { return false; } };
+  try { if (nav && nav.clipboard && nav.clipboard.writeText && win.isSecureContext) return Promise.resolve(nav.clipboard.writeText(s)).then(() => true, duPhong); }
+  catch (e) { /* trình duyệt chặn → ô chữ ẩn */ }
+  return Promise.resolve().then(duPhong);
+}
+async function mdChepKhoi(nut) {   // nút chép khối mã / lệnh / bảng: xong → "✓ Đã chép" 1,5 giây; lỗi → 01 dòng hướng dẫn dưới khối (QĐ467, QĐ468)
+  const k = nut.closest('.mk-km, .mk-bg'); if (!k) return;
+  const chu = k.classList.contains('mk-bg') ? mdTsv([...k.querySelectorAll('tr')].map(r => [...r.children].map(o => o.textContent)))
+    : ((k.querySelector('pre') || {}).textContent || '');
+  const loi = k.nextElementSibling; if (loi && loi.classList && loi.classList.contains('mk-loi')) loi.remove();
+  if (await chep(chu)) { nut.classList.add('da'); nut.innerHTML = esc(CHU_KHOI.daChep); clearTimeout(nut._hen);
+    nut._hen = setTimeout(() => { nut.classList.remove('da'); nut.innerHTML = ICON.copy; }, 1500); }
+  else k.insertAdjacentHTML('afterend', '<div class="mk-loi" role="status">'
+    + esc((typeof xh === 'function' ? xh : String)('Chưa chép được. {Gọi} bôi đen rồi nhấn Ctrl+C.')) + '</div>');   // QĐ468; "Bạn" theo hồ sơ (QĐ598)
+}
+// </MD>
 // ---- Màn 08 Trò chuyện AI
 function nhomNgay(iso) { const d = hien(iso || '').slice(0, 10), h = homNay(), q = new Date(Date.parse(h) - 86400e3).toISOString().slice(0, 10), t = new Date(Date.parse(h) - 6 * 86400e3).toISOString().slice(0, 10);
   const N = CHU_TC['1']; return d === h ? N[1] : d === q ? N[2] : d >= t ? N[3] : N[4]; }   // PD14: nhãn QĐ455 dòng 1 + "CŨ HƠN" QĐ546 (14); 07 ngày = hôm nay lùi 06 ngày
@@ -2460,7 +2620,9 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
   if (x.phu && (x.phu.loai === 'de_xuat_kynang' || x.phu.loai === 'ket_dexuat_kynang')) return dxkHtml(x);   // 0.11.0 P21 T4-08 (PD113): thẻ đề xuất kỹ năng – trước nhánh hethong (0 khối lỗi, 0 "Mở Mô hình AI")
   if (x.vai === 'hethong') return '<div class="tn-bao do">' + ICON['circle-alert'] + '<span class="f1">' + cum(x.noidung) + '</span>'
     + (x.phu && x.phu.loai === 'luot_cat' ? '' : '<button class="btn btn-phu nho" data-trang="13">Mở Mô hình AI</button>') + '</div>';   // QĐ350
-  return '<div class="tn ai"><div class="tn-ico">' + (ICON.tn_ai || ICON.sparkles) + '</div><div class="tn-noi">' + cum(x.noidung).split(/\n{2,}/).map(o => '<p>' + o.replace(/\n/g, '<br>') + '</p>').join('')
+  return '<div class="tn ai"><div class="tn-ico">' + (ICON.tn_ai || ICON.sparkles) + '</div><div class="tn-noi">'
+    + (typeof veMd === 'function' ? '<div class="mk">' + veMd(x.noidung) + '</div>'   // 0.11.0 T7-04 PD54: markdown (khối <MD>)
+      : cum(x.noidung).split(/\n{2,}/).map(o => '<p>' + o.replace(/\n/g, '<br>') + '</p>').join(''))
     + (typeof xdChip === 'function' ? xdChip(x) : '')   // 0.11.0 PD85: chip tệp AI tạo (Tải về; trang web thêm Xem)
     + (x.ghim_hong || x.md_hong ? '<div class="tn-meta mh-vang"' + ((x.ghim_hong || x.md_hong || {}).loi_ct ? ' title="' + esc((x.ghim_hong || x.md_hong).loi_ct) + '"' : '') + '>' + icoMau(ICON['circle-alert'], 'var(--xem)', 13) + '<span>' + chuGhimHong(x) + '</span></div>' : '')
     + '<div class="tn-meta"' + (tieuTraLoi(x) ? ' title="' + esc(tieuTraLoi(x)) + '"' : '') + '>' + cum(nhanTraLoi(x)) + '<button class="nut-ico nho" title="Chép" data-chep-tin="' + esc(x.id) + '">' + ICON.copy + '</button></div></div></div>';
@@ -2491,6 +2653,8 @@ const htmlChay = () => '<div class="tn ai" id="tn-chay" aria-busy="true"><div cl
 const vungCuon = () => { const c = $('.tc-than'); if (c && c.scrollHeight > c.clientHeight) return c;   // KH-090 2.2 (b): khổ máy tính trang cuộn ở .cuon-trong
   const v = S.xem !== 'mb' && $('#app .cuon-trong'); return v && v.scrollHeight > v.clientHeight ? v : (document.scrollingElement || document.documentElement); };
 function veChay() { LUOT.hen = 0; const b = $('#tn-chay'), c = vungCuon(); if (!b) return;
+  if (typeof mdVeChay === 'function') { const o_day = !c || c.scrollHeight - c.scrollTop - c.clientHeight <= 40;   // 0.11.0 T7-04 PD54: vẽ dần markdown
+    mdVeChay(b.querySelector('.tn-noi'), boKhoiAn(LUOT.chu)); if (c && o_day) c.scrollTop = c.scrollHeight; return; }
   const day = !c || c.scrollHeight - c.scrollTop - c.clientHeight <= 40, doan = cum(boKhoiAn(LUOT.chu)).split(/\n{2,}/);
   b.querySelector('.tn-noi').innerHTML = doan.map((o, i) => (o.trim() === '\u0004' ? (typeof dxkDongChay === 'function' ? dxkDongChay() : '') : '<p>' + o.replace(/\n/g, '<br>')   // P21 PD112: khối kỹ năng → K01
     + (i === doan.length - 1 ? '<span class="dang-viet"></span>' : '') + '</p>')).join('');
@@ -3568,6 +3732,7 @@ document.addEventListener('click', async ev => {
   if (ev.target.classList && ev.target.classList.contains('lop')) { dongHop(); return; }
   const t = ev.target.closest('button'); if (!t) { if (!ev.target.closest('.tha')) dongTha(); return; }
   const d = t.dataset;
+  if ('chepKhoi' in d) { mdChepKhoi(t); return; }   // 0.11.0 T7-04 PD55: nút chép khối mã / lệnh / bảng
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();
   if (d.set) { const [k, v] = d.set.split(':'); S[k] = v; }
   else if (D.anToan && ((d.trang && d.trang !== '09') || (d.tab && d.tab !== 'capnhat'))) { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
@@ -3630,7 +3795,7 @@ document.addEventListener('click', async ev => {
   else if ('cnHuy' in d) { await chonDrive(false); return; }
   else if ('cnKetnoi' in d) { dongHop(); S.trang = '11'; ve(); return; }
   else if ('mdGt' in d) { moMdGt(); return; }
-  else if ('mdChep' in d) { try { await navigator.clipboard.writeText(CHU_Z15.lenh); bao(CHU_Z15.daChep, 'xong'); } catch (e) { bao(CHU_Z15.chepLoi, 'thongtin'); } return; }   // N34
+  else if ('mdChep' in d) { if (await chep(CHU_Z15.lenh)) bao(CHU_Z15.daChep, 'xong'); else bao(CHU_Z15.chepLoi, 'thongtin'); return; }   // N34
   else if ('cncho' in d) { await capNhat('cho'); }
   else if ('gd' in d) { const g = t.nextElementSibling; g.hidden = !g.hidden; }
   else if ('giu' in d) { try { const k = await api('/phien/giahan', {}); D.hetLuc = k.het_luc; S.k = 'binhthuong';
@@ -3672,8 +3837,8 @@ document.addEventListener('click', async ev => {
   else if (d.goithu) { t.disabled = true; const t0 = Date.now();
     try { const k = await api('/mohinh/' + encodeURIComponent(d.goithu) + '/goithu', {}); bao('Gọi thử đạt: ' + (tenNguon(timNguon(d.goithu)) || k.nguon) + ' trả lời sau ' + soVN(Math.round((Date.now() - t0) / 100) / 10) + ' giây.', 'xong'); }
     catch (e) { bao('Gọi thử chưa đạt: ' + cau(e.message), 'loi'); } t.disabled = false; await napMoHinh(); return; }
-  else if (d.chep) { try { await navigator.clipboard.writeText(d.chep); bao('Đã chép mã thiết bị.', 'xong'); } catch (e) { bao((typeof xh === 'function' ? xh : String)('{Gọi} chép tay mã ') + d.chep + '.', 'thongtin'); } }
-  else if (d.chepTin) { const x = (D.tin || []).find(y => y.id === d.chepTin); if (x) { try { await navigator.clipboard.writeText(x.noidung); bao('Đã chép câu trả lời.', 'xong'); } catch (e) { /* */ } } }
+  else if (d.chep) { if (await chep(d.chep)) bao('Đã chép mã thiết bị.', 'xong'); else bao((typeof xh === 'function' ? xh : String)('{Gọi} chép tay mã ') + d.chep + '.', 'thongtin'); }
+  else if (d.chepTin) { const x = (D.tin || []).find(y => y.id === d.chepTin); if (x && await chep(x.noidung)) bao('Đã chép câu trả lời.', 'xong'); }   // T7-04 PD55
   else if ('tcThu' in d) { datThu(true, $('#p08')); if (XT) veXem(XT.muon); }   // 0.10.1 PD11 (QĐ427): thu cột hội thoại thành dải 56 px
   else if ('tcMo' in d) { datThu(false, $('#p08')); veCot(); if (XT) veXem(XT.muon); }   // QĐ716: khung xem đang mở → tính lại chia đôi / phủ
   else if ('tcTimdai' in d) { datThu(false, $('#p08')); veCot(); if (XT) veXem(XT.muon); const i = $('#tc-tim input'); if (i) i.focus(); }   // CDO F7: mở cột + con trỏ vào ô tìm

@@ -476,6 +476,48 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tn-ico{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--ai-1),var(--ai-2));display:flex;align-items:center;justify-content:center;flex:none}
 .tn.ai .tn-noi{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .tn-noi p{margin:0}
+/* 0.11.0 P16 T7-04 PD54, PD55 – markdown trong tin AI (khối <MD> app.js; bản vẽ TẠM CDO 85.Banve_P16 P16_md_*: tiêu đề h2 17/700, h3 15/600;
+   ô tích 16; khối mã / bảng theo SC_* QĐ467: viền --ke bo 10, đầu khối 36 (điện thoại 48), nhãn 12/600 --phu, nút chép chỉ hình 28 (điện thoại 44);
+   khối trích QĐ575: nền --xam, bo 8, 0 vạch trái). Bảng / khối mã rộng cuộn ngang TRONG khối (M05). */
+.mk{display:flex;flex-direction:column;gap:8px;align-self:stretch;min-width:0;overflow-wrap:anywhere}
+.mk:empty{display:none}
+.mk h1,.mk h2,.mk h3,.mk h4,.mk h5,.mk h6{margin:4px 0 0;color:var(--chu);line-height:1.4}
+.mk h1{font-size:18px;font-weight:700}.mk h2{font-size:17px;font-weight:700}.mk h3{font-size:15px;font-weight:600;line-height:1.45}
+.mk h4,.mk h5,.mk h6{font-size:14px;font-weight:600}
+.mk ul,.mk ol{margin:0;padding-left:22px}
+.mk li+li{margin-top:2px}
+.mk ul.mk-tich-ds{list-style:none;padding-left:0}
+.mk li.mk-tich{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+.mk li.mk-tich>ul,.mk li.mk-tich>ol{flex:1 0 100%;padding-left:48px}
+.mk-o{flex:none;width:16px;height:16px;margin-top:3px;border:1.5px solid var(--vien);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--chu-tren-nut);background:var(--khoi)}
+.mk-o.co{background:var(--xanh);border-color:var(--xanh)}
+.mk-o svg{width:12px;height:12px}
+.mk li.xong>span:not(.mk-o){color:var(--phu)}
+.mk blockquote{margin:0;padding:8px 12px;border-radius:8px;background:var(--xam);color:var(--chu)}
+.mk blockquote>*+*{margin-top:8px}
+.mk blockquote p{margin:0}
+.mk hr{border:0;border-top:1px solid var(--ke);margin:4px 0;width:100%}
+.mk code{font:13px/1.5 Consolas,'Cascadia Mono',monospace;background:var(--xam);border-radius:4px;padding:1px 4px}
+.mk a{color:var(--xanh-chu);text-decoration:none;border-bottom:1px solid rgba(var(--xanh-rgb),.35)}
+.mk-km{border:1px solid var(--ke);border-radius:10px;background:var(--xam);min-width:0;max-width:100%}
+.mk-km-dau{display:flex;align-items:center;justify-content:space-between;height:36px;padding:0 4px 0 12px;border-bottom:1px solid var(--ke)}
+.mk-km-ten{font-size:12px;color:var(--phu);font-weight:600}
+.mk-km pre{margin:0;padding:12px 14px;overflow-x:auto;font:13px/1.55 Consolas,'Cascadia Mono',monospace;color:var(--chu);white-space:pre;overflow-wrap:normal}
+.mk-nc{width:28px;height:28px;border:0;border-radius:6px;background:none;display:inline-flex;align-items:center;justify-content:center;color:var(--phu);flex:none;cursor:pointer}
+.mk-nc:hover{color:var(--chu)}
+.mk-nc.da{width:auto;padding:0 8px;font-size:12px;font-weight:600;color:var(--xanh-chu);white-space:nowrap}
+.mk-bg{position:relative;border:1px solid var(--ke);border-radius:10px;overflow:hidden;min-width:0;max-width:100%}
+.mk-bg>.mk-nc{position:absolute;right:4px;top:4px;z-index:1;background:var(--xam);box-shadow:0 0 0 4px var(--xam)}
+.mk-bg-cuon{overflow-x:auto}
+.mk-bg table{border-collapse:collapse;width:100%;font-size:13px}
+.mk-bg th,.mk-bg td{padding:7px 12px;text-align:left;border-bottom:1px solid var(--ke);vertical-align:top;overflow-wrap:normal}
+.mk-bg thead th{background:var(--xam);height:36px;font-weight:600}
+.mk-bg th:last-child,.mk-bg td:last-child{padding-right:44px}
+.mk-bg tr:last-child td{border-bottom:0}
+.mk-bg .so{text-align:right;font-variant-numeric:tabular-nums}.mk-bg .giua{text-align:center}
+.mk-loi{font-size:12px;color:var(--phu)}
+.mb .mk-nc{width:44px;height:44px}.mb .mk-km-dau{height:48px}.mb .mk-bg thead th{height:52px}
+.mb .mk-bg th:last-child,.mb .mk-bg td:last-child{padding-right:56px}
 .tn-meta{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--phu)}
 .nut-ico.nho{width:28px;height:28px}
 .tep{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ke);background:var(--khoi);border-radius:8px;padding:4px 8px;font-size:12px;align-self:flex-start}
