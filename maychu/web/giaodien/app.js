@@ -3956,7 +3956,7 @@ document.addEventListener('click', async ev => {
   else if (d.xdDuyet) { await duyetTin(d.xdDuyet, d.xdCho === '1', t); return; }   // 0.11.0 PD85: Cho phép 01 lần / Từ chối → A35
   else if (d.dxkLuu || d.dxkTuchoi) { await dxkBam(d.dxkLuu || d.dxkTuchoi, d.dxkLuu ? 'luu' : 'tuchoi', t); return; }   // 0.11.0 P21: A41 / A42
   else if (d.dxkMo) { const c = vungCuon(), q = '[data-dxk="' + d.dxkMo + '"]', the0 = document.querySelector(q), t0 = the0 ? the0.getBoundingClientRect().top : 0;   // K07 Xem toàn văn / Thu gọn
-    CU.theo = false;   // M26 (GitHub #271): người dùng mở / thu thẻ để đọc → thôi theo đáy, bộ giữ đáy PD57 không kéo thẻ đi
+    CU.theo = false;   // M26 (GitHub lượt 271): người dùng mở / thu thẻ để đọc → thôi theo đáy, bộ giữ đáy PD57 không kéo thẻ đi
     D.dxkMo = D.dxkMo || {}; D.dxkMo[d.dxkMo] = !D.dxkMo[d.dxkMo]; dxkVeLai(d.dxkMo);
     const the1 = document.querySelector(q); if (c && the0 && the1) c.scrollTop += the1.getBoundingClientRect().top - t0; }   // M26: đầu thẻ đứng yên, thân mở xuống dưới (vùng cuộn đang bám đáy)
   else if (d.dxkTep) { const a = document.createElement('a'); a.href = '/api/kynang/' + encodeURIComponent(d.dxkTep) + '/tep'; a.download = '';   // A12 Tải bản đang dùng
