@@ -2673,6 +2673,7 @@ const TT = {trich: null}, TT_TRICH_MAX = 1200, CHU_TRICH = {bo: 'Bỏ trích d�
 // L3 (CPO L3-CHOT, QĐ747 ảnh P16_trich): khối trích chỉ VẼ chữ thường – bỏ ký hiệu markdown (rào mã, kẻ ngang, dòng kẻ bảng, tiêu đề,
 // trích, gạch đầu dòng, ô bảng → " · ", liên kết / ảnh → chữ, mã, đậm, gạch, nghiêng); TT.trich.chu và chữ gửi AI (ttGhep) giữ nguyên gốc.
 // Nghiêng chỉ bỏ khi dấu * / _ không dính chữ số, chữ cái hai bên (giữ ten_tep_moi, 3*4).
+// L3b (CPO L3B-CHOT, ảnh P16_trich – bản vẽ nối bằng dấu cách): khi vẽ, mọi xuống dòng / khoảng trắng liền nhau → 01 dấu cách (như thanh mốc).
 const ttMdChu = s => String(s ?? '')
   .replace(/^[ \t]*(?:`{3,}|~{3,}).*$/gm, '')
   .replace(/^[ \t|:-]*-{3,}[ \t|:-]*$/gm, '')
@@ -2690,7 +2691,7 @@ const ttMdChu = s => String(s ?? '')
   .replace(/\n{3,}/g, '\n\n').trim();
 function ttTrichHtml(q) {
   return '<div class="tt-trich" id="tc-trich"><span class="tt-trich-ico">' + icoMau(ICON.quote, 'var(--phu)', 16) + '</span>'
-    + '<button type="button" class="tt-trich-chu" data-trich-nhay="' + esc(q.id) + '"><span>' + esc(ttMdChu(q.chu)) + '</span></button>'
+    + '<button type="button" class="tt-trich-chu" data-trich-nhay="' + esc(q.id) + '"><span>' + esc(ttMdChu(q.chu).replace(/\s+/g, ' ')) + '</span></button>'
     + '<button type="button" class="nut-ico nho tt-trich-bo" aria-label="' + CHU_TRICH.bo + '" title="' + CHU_TRICH.bo + '" data-trich-bo>' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>';
 }
 function ttVeTrich() {   // vẽ / gỡ khối ngay trước ô nhập (#p08 .tc-nhap) – chỉ khi có trang

@@ -173,13 +173,16 @@ class KiemPD58Trich(unittest.TestCase):
                   " const h = ttTrichHtml(TT.trich); const chu = TT.trich.chu; const g = ttGhep('Câu hỏi');"
                   " console.log(JSON.stringify({h, chu, g, rong: ttMdChu(''), nul: ttMdChu(null)}));")
         hien = re.search(r'<button type="button" class="tt-trich-chu"[^>]*><span>(.*?)</span>', kq["h"], re.S).group(1)
-        self.assertEqual(hien, "Hôm qua nạp 12 lô, lỗi ma_loi ở kho Hà Nội.\nTổng hợp\nmục một\nmục hai\ndòng trích\n"
-                               "bỏ nghiêng ten_tep_moi 3*4 = 12\n\nCột A · Cột B\n\n01 · 02\n\nx = 1")
-        for k in ("**", "`", "](", "~~", "# ", "> ", "|", "---"):
+        # L3b (CPO L3B-CHOT, ảnh P16_trich: chữ chạy liền 02 dòng, bản vẽ p16ve.js 59 nối bằng dấu cách): xuống dòng → 01 dấu cách
+        self.assertEqual(hien, "Hôm qua nạp 12 lô, lỗi ma_loi ở kho Hà Nội. Tổng hợp mục một mục hai dòng trích "
+                               "bỏ nghiêng ten_tep_moi 3*4 = 12 Cột A · Cột B 01 · 02 x = 1")
+        for k in ("**", "`", "](", "~~", "# ", "> ", "|", "---", "\n", "  "):
             self.assertNotIn(k, hien)
         self.assertEqual(kq["chu"], goc)                                                     # TT.trich giữ chữ gốc
         self.assertEqual(kq["g"], "\n".join("> " + l for l in goc.split("\n")) + "\n\nCâu hỏi")   # gửi AI: chữ gốc
         self.assertEqual((kq["rong"], kq["nul"]), ("", ""))
+        dt = chay("console.log(JSON.stringify(ttTrichHtml({id: 'a2', chu: " + json.dumps("Đã nạp 12 lô (05 ngày).\n\nLô lỗi đang ở mục Chờ duyệt.\n", ensure_ascii=False) + "})));")
+        self.assertIn("<span>Đã nạp 12 lô (05 ngày). Lô lỗi đang ở mục Chờ duyệt.</span>", dt)   # tin có đoạn trống → chạy liền
         h2 = chay("console.log(JSON.stringify(ttTrichHtml({id: 'q1', chu: '**<b>x</b>**'})));")
         self.assertIn("<span>&lt;b&gt;x&lt;/b&gt;</span>", h2)                               # bỏ ký hiệu rồi vẫn thoát ký tự
 
