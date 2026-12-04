@@ -1858,13 +1858,13 @@ def tua_lai(tin_id: str, nguoidung_id: str, thumuc=None) -> dict:
     return {"da_xoa": len(ds)}
 
 
-CHU_TUA_400 = "Chỉ tua lại được từ câu hỏi."   # TAM T7-02 – chờ anh chốt (QĐ648)
+CHU_TUA_400 = 'Chỉ tua lại được từ câu hỏi. Bấm "Tua lại từ câu này" dưới câu hỏi cần sửa.'   # QĐ752 (anh duyệt cột A 04/12/2026 23:48)
 
 
 # ---------------- 0.11.0 P16 T7-03 – PD58 cảm xúc A25 (QĐ434; CDA phiếu 23 mục 38.2 L-P16-8, 38.4 điểm 1; CPO H-P16-1-TL) ----------------
 CAM_XUC = ("like", "love", "haha", "wow", "sad", "angry")   # 06 cảm xúc như mã gốc `dashboard/reactions.js` 35–42
 _MA_GUI = re.compile(r"[0-9A-Za-z_-]{16,40}")
-CHU_CX_400 = "Cảm xúc không hợp lệ."   # TAM T7-03 – chờ anh chốt (QĐ648)
+CHU_CX_400 = "Chưa ghi được cảm xúc này. Tải lại trang rồi chọn lại."   # QĐ752
 
 
 class TrungMaGui(Exception):

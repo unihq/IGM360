@@ -1051,7 +1051,7 @@ class CamXuc(BaseModel):
     ma_gui: str | None = None
 
 
-CHU_CX_409 = "Lần bấm này trùng mã với một cảm xúc khác. Tải lại trang rồi bấm lại."   # TAM T7-03 – chờ anh chốt (QĐ648)
+CHU_CX_409 = "Chưa ghi được cảm xúc. Tải lại trang rồi bấm lại."   # QĐ752
 
 
 @router.post("/trochuyen/tin/{tin_id}/camxuc")
