@@ -136,15 +136,29 @@ def them_dan_duyet(codinh: str | None) -> str:
     return "\n\n".join(x for x in (codinh or "", CHU_DAN_DUYET + "\n" + CHU_DAN_HTML) if x)
 
 
+# 0.11.0 P16 T7-03 (CPO T703-HOI-TL; QĐ434 "như mã gốc", BV #21): câu dặn AI xuất khối nút chọn nhanh – rút gọn từ mã gốc (Sổ nguồn gốc)
+# `server/background_prompt.py` 75–80 (khối ẩn hỏi của mã gốc sau 01 câu hỏi, ≤ 04 lựa chọn, không có "Khác"); tên khối theo F04
+# CDA. Đứng ngay sau K19 trong phần cố định của lượt TRÒ CHUYỆN (giữ từng byte giữa các lượt; không vào bộ quy tắc của anh).
+CHU_DAN_CHONNHANH = (
+    "Khi câu trả lời kết thúc bằng 01 câu hỏi để người dùng chọn hướng làm tiếp, được thêm ngay sau câu hỏi đúng 01 khối ẩn để"
+    " giao diện hiện nút chọn nhanh: <!--IGM360_CHONNHANH [\"Lựa chọn 1\", \"Lựa chọn 2\"]--> – từ 02 đến 04 lựa chọn, mỗi"
+    " lựa chọn tối đa 40 ký tự, không thêm lựa chọn kiểu \"Ý khác\" (giao diện tự có). Không dùng khối này trong trường hợp khác.")
+CHU_DAN_TC = CHU_DAN_KYNANG + "\n\n" + CHU_DAN_CHONNHANH   # phần dặn riêng lượt trò chuyện: K19 rồi câu dặn chọn nhanh
+
+THU = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật")   # như mã gốc `server/main.py` 37093
+
+
 def dong_ngay_gio(thumuc: Path | None = None) -> str:
-    """Lớp (5): ngày giờ theo múi đã chọn (QĐ636), đi riêng ở đầu tin."""
+    """Lớp (5): ngày giờ theo múi đã chọn (QĐ636), đi riêng ở đầu tin. T7-03: định dạng như mã gốc `server/main.py` 37107–37108
+    ("{Thứ}, dd/mm/YYYY HH:MM ({tên múi})", tên múi `localefmt.py` 139–140) + giữ độ lệch UTC (CPO T703-HOI-TL)."""
     try:
         bay = muigio.bay_chon(thumuc)
     except Exception:  # noqa: BLE001 - chưa đọc được múi đã chọn: dùng giờ lưu +07:00
         bay = muigio.bay()
     lech = bay.strftime("%z")
     lech = f"UTC{lech[:3]}:{lech[3:]}" if lech else "UTC+07:00"
-    return f"Ngày giờ hiện tại: {bay.strftime('%d/%m/%Y %H:%M')} ({lech})"
+    ten = getattr(bay.tzinfo, "key", None)   # ZoneInfo có tên (Asia/Ho_Chi_Minh); múi dự phòng cố định thì chỉ có độ lệch
+    return f"Ngày giờ hiện tại: {THU[bay.weekday()]}, {bay.strftime('%d/%m/%Y %H:%M')} ({ten + ', ' if ten else ''}{lech})"
 
 
 def ghep(loai_viec: str | None, nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
@@ -153,7 +167,7 @@ def ghep(loai_viec: str | None, nguoi_id: str | None = None, thumuc: Path | None
     quytac = nap_quytac(loai_viec, thumuc) or ""
     # P21 T4-07 PD111 (QĐ711 (1); D5, D8 A; CPO Q27-DAT): lượt trò chuyện – đoạn dặn soạn kỹ năng K19 đứng SAU lõi, TRƯỚC danh
     # sách kỹ năng (Q27) – ưu tiên hơn Q27; dùng chung Claude + Codex (exec, app-server) + khóa API; giữ từng byte giữa các lượt
-    dan_kn = CHU_DAN_KYNANG if loai_viec == "trochuyen" else ""
+    dan_kn = CHU_DAN_TC if loai_viec == "trochuyen" else ""   # T7-03: + câu dặn chọn nhanh ngay sau K19
     lop1 = "\n\n".join(x for x in (quytac, dan_kn, nap_kynang(loai_viec, thumuc) or "") if x)   # (1) = lõi + K19 + danh sách
     lop = [lop1, nap_hoso(nguoi_id, thumuc) or "", nap_rieng(loai_viec, thumuc) or ""]
     return {"codinh": "\n\n".join(x for x in lop if x), "dong": dong_ngay_gio(thumuc), "mac_dinh": not quytac}

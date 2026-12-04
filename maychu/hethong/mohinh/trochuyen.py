@@ -384,6 +384,50 @@ def _hoc_xungho(chu: str, nguoidung_id: str | None, thumuc=None) -> tuple[str, d
         return chu, None
 
 
+NHAN_CN = "<!--IGM360_CHONNHANH"   # F04 CDA (SOAT-PD-0110): khối ẩn nút chọn nhanh cuối câu trả lời
+CN_SO, CN_DAI = 4, 40               # PD58: ≤ 04 lựa chọn, mỗi lựa chọn ≤ 40 ký tự (như mã gốc `chat-ask.js` MAX_OPTS / MAX_LABEL)
+
+
+def _chon_hop_le(o) -> list | None:
+    if not isinstance(o, list):
+        return None
+    ra = []
+    for x in o:
+        s = " ".join(x.split())[:CN_DAI] if isinstance(x, str) else ""
+        if s:
+            ra.append(s)
+        if len(ra) == CN_SO:
+            break
+    return ra or None
+
+
+def _tach_chon_nhanh(chu):
+    """0.11.0 P16 T7-03 (PD58; CDA phiếu 23 mục 38.4 điểm 2, L-P16-9): bỏ MỌI khối `<!--IGM360_CHONNHANH [json]-->` khỏi chữ →
+    (chữ còn lại, lựa chọn của khối hợp lệ cuối cùng hoặc None). Đọc mảng JSON bằng `raw_decode` nên "-->" nằm TRONG lựa chọn không
+    cắt nhầm; JSON hỏng / thiếu "-->" (khối hở – lượt bị dừng giữa khối) → bỏ tới hết chữ. Chữ không có khối → nguyên văn."""
+    if not isinstance(chu, str) or NHAN_CN not in chu:
+        return chu, None
+    giu, ds, i, doc = [], None, 0, json.JSONDecoder()
+    while True:
+        j = chu.find(NHAN_CN, i)
+        if j < 0:
+            giu.append(chu[i:])
+            break
+        giu.append(chu[i:j])
+        k = j + len(NHAN_CN)
+        k += len(chu[k:]) - len(chu[k:].lstrip())
+        try:
+            o, het = doc.raw_decode(chu, k)
+        except ValueError:
+            break
+        m = re.match(r"\s*-->", chu[het:])
+        if m is None:
+            break
+        ds = _chon_hop_le(o) or ds
+        i = het + m.end()
+    return "".join(giu).rstrip(), ds
+
+
 def _tach_khoi_kynang(chu):
     """PD100 (T4-01; D2, D12): bóc khối `igm360-kynang` khỏi chữ → (chữ còn lại, thân khối đầu hoặc None, mã báo hoặc None,
     số khối). Khối đầu thiếu dấu đóng → (chữ tới trước dòng mở, None, 'thieu_dong', 1). Khối thứ 02 trở đi (đủ hay hở – hở thì
@@ -571,8 +615,10 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
                             trangthai="loi", tra_loi_cho=tin_hoi_id)
         chu, xungho = _hoc_xungho(kq["chu"], nguoidung_id, thumuc)   # PD08: bỏ khối ẩn TRƯỚC khi lưu tin
         boc = _boc_kynang(chu, kq.get("chu_du"))   # P21 PD100: cắt khối kỹ năng TRƯỚC khi ghi H08 + chỉ mục tìm chữ
-        chu = boc[0]
+        chu, chon = _tach_chon_nhanh(boc[0])   # T7-03 PD58: khối nút chọn nhanh không vào H08 / chỉ mục / lịch sử gửi AI
         phu = {"luot_goc": luot_goc} if tep_ai else {}
+        if chon:
+            phu["chon_nhanh"] = chon   # CDA 38.4 điểm 2: lựa chọn ở `phu_json` của chính tin AI – tải lại cuộc vẫn có
         bo = _bo_luot(kq.get("lichsu"))
         if bo:
             phu["bo_luot"] = bo
@@ -660,7 +706,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             cn = ketnoi.mo("Bot", thumuc)
             try:
                 tl = _ghi_tin(cn, lt.hoithoai_id, "ai",   # PD08: lượt dừng giữa chừng không ghi hồ sơ; P21 PD100 (f):
-                              _tach_khoi_kynang(_tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe else "")[0])[0],   # khối dở
+                              _tach_chon_nhanh(_tach_khoi_kynang(_tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe else "")[0])[0])[0],   # khối dở
                               trangthai="dung", tra_loi_cho=hoi["id"])   # bị cắt, 0 đề xuất, 0 tin báo (CDA 16.1 (3))
             finally:
                 cn.close()
@@ -812,8 +858,12 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
             song = [x[0] for x in cn.execute("SELECT id FROM chiase_lienket WHERE hoithoai_id = ? AND thuhoi_luc IS NULL",
                                              (hoithoai_id,))] if any(r[1] == "ai" and r[7] for r in ds) else []   # QĐ740 (CDA mục 35 NÊN): 01 lần
             tin = []
+            cx = dict(cn.execute("SELECT tinnhan_id, bieutuong FROM tinnhan_camxuc WHERE nguoidung_id = ? AND tinnhan_id IN"
+                                 " (SELECT id FROM tinnhan WHERE hoithoai_id = ?)", (nguoidung_id, hoithoai_id)))   # T7-03 A25
             for r in reversed(ds[:gioihan]):
                 t = dict(zip(("id", "vai", "noidung", "nhatky_ai_id", "luc", "trangthai"), r[:6]), phu=_doc_phu(r[6]))
+                if r[1] == "ai":
+                    t["camxuc"] = cx.get(r[0])   # cảm xúc của người xem (None = chưa đặt / đã bỏ)
                 if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
                     t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0], link_song=song)
                 tin.append(t)
@@ -1086,6 +1136,7 @@ def _ghi_xin_duyet(lt, hoi: dict, kq: dict, thumuc, luot_goc: str, nguon_cu: boo
         pass
     chu = _tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe is not None else (kq.get("chu") or ""))[0]
     chu = _tach_khoi_kynang(chu)[0]   # P21 PD100: khối kỹ năng không vào H08 (lượt dừng chờ duyệt – không tạo đề xuất)
+    chu = _tach_chon_nhanh(chu)[0]    # T7-03 PD58: khối nút chọn nhanh không vào H08
     cn = ketnoi.mo("Bot", thumuc)
     try:
         cn.execute("BEGIN IMMEDIATE")
@@ -1782,6 +1833,56 @@ def tua_lai(tin_id: str, nguoidung_id: str, thumuc=None) -> dict:
 
 
 CHU_TUA_400 = "Chỉ tua lại được từ câu hỏi."   # TAM T7-02 – chờ anh chốt (QĐ648)
+
+
+# ---------------- 0.11.0 P16 T7-03 – PD58 cảm xúc A25 (QĐ434; CDA phiếu 23 mục 38.2 L-P16-8, 38.4 điểm 1; CPO H-P16-1-TL) ----------------
+CAM_XUC = ("like", "love", "haha", "wow", "sad", "angry")   # 06 cảm xúc như mã gốc `dashboard/reactions.js` 35–42
+_MA_GUI = re.compile(r"[0-9A-Za-z_-]{16,40}")
+CHU_CX_400 = "Cảm xúc không hợp lệ."   # TAM T7-03 – chờ anh chốt (QĐ648)
+
+
+class TrungMaGui(Exception):
+    """A25: mã gửi đã là mã của dòng cảm xúc khác (khác tin / khác người) → 409 (như mã gốc nonce của tin khác)."""
+
+
+def cam_xuc(tin_id: str, nguoidung_id: str, bieutuong, ma_gui, thumuc=None) -> dict:
+    """A25: đặt / đổi / bỏ (None) cảm xúc của người dùng trên 01 tin AI. H21 01 dòng / người / tin, bỏ = `bieutuong` trống (giữ
+    dòng), `ghichu` trống (lý do – 0.14.0). `id` dòng = mã gửi gần nhất; trong `BEGIN IMMEDIATE`: mã là `id` dòng khác → TrungMaGui;
+    chưa có dòng → INSERT; `id` == mã → gửi lại: trả trạng thái hiện tại, 0 ghi; mã khác → UPDATE (đổi khóa chính được: 0 bảng
+    trỏ tới H21.id). Giá trị ngoài 06 / mã sai dạng → ValueError (400); tin không có, không phải tin AI, cuộc người khác hoặc ở mục
+    Đã xóa → LookupError (404). Giới hạn đã biết (CDA): gửi lại MỘT MÃ CŨ hơn mã gần nhất ghi như lần mới."""
+    if (bieutuong is not None and bieutuong not in CAM_XUC) or not isinstance(ma_gui, str) or not _MA_GUI.fullmatch(ma_gui):
+        raise ValueError(CHU_CX_400)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            r = cn.execute("SELECT t.vai, h.nguoidung_id, h.trangthai FROM tinnhan t JOIN hoithoai h ON h.id = t.hoithoai_id"
+                           " WHERE t.id = ? AND h.loai = 'troly'", (tin_id,)).fetchone()
+            if not r or r[0] != "ai" or r[1] != nguoidung_id or r[2] == "daxoa":
+                raise LookupError("khong_co")
+            cu = cn.execute("SELECT tinnhan_id, nguoidung_id FROM tinnhan_camxuc WHERE id = ?", (ma_gui,)).fetchone()
+            if cu and (cu[0] != tin_id or cu[1] != nguoidung_id):
+                raise TrungMaGui("trung")
+            dong = cn.execute("SELECT id, bieutuong FROM tinnhan_camxuc WHERE tinnhan_id = ? AND nguoidung_id = ?"
+                              " ORDER BY rowid LIMIT 1", (tin_id, nguoidung_id)).fetchone()
+            luc = muigio.gio_luu()
+            if dong is None:
+                cn.execute("INSERT INTO tinnhan_camxuc (id, tinnhan_id, nguoidung_id, bieutuong, tao_luc, cap_nhat_luc)"
+                           " VALUES (?, ?, ?, ?, ?, ?)", (ma_gui, tin_id, nguoidung_id, bieutuong, luc, luc))
+            elif dong[0] == ma_gui:
+                bieutuong = dong[1]   # gửi lại cùng mã: trả trạng thái hiện tại, không ghi
+            else:
+                cn.execute("UPDATE tinnhan_camxuc SET id = ?, bieutuong = ?, cap_nhat_luc = ? WHERE id = ?",
+                           (ma_gui, bieutuong, luc, dong[0]))
+            cn.execute("COMMIT")
+            return {"bieutuong": bieutuong}
+        except BaseException:
+            if cn.in_transaction:
+                cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
 
 
 def danh_dau_doc(hoithoai_id: str, nguoidung_id: str, doc: bool, thumuc=None) -> dict:

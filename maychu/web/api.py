@@ -1046,6 +1046,24 @@ CHU_BI_CHAN = {   # TAM T7-02 – chờ anh chốt (QĐ648; Tasklist cụm ⑦ "
 }
 
 
+class CamXuc(BaseModel):
+    bieutuong: str | None = None
+    ma_gui: str | None = None
+
+
+CHU_CX_409 = "Lần bấm này trùng mã với một cảm xúc khác. Tải lại trang rồi bấm lại."   # TAM T7-03 – chờ anh chốt (QĐ648)
+
+
+@router.post("/trochuyen/tin/{tin_id}/camxuc")
+def cam_xuc(tin_id: str, body: CamXuc, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P16 T7-03 – A25 (PD58, BV #17): body {bieutuong: 01 trong 06 | null, ma_gui} → 200 {"bieutuong": …} · 400 (giá trị
+    ngoài 06, mã sai dạng) · 404 (không phải tin AI của cuộc mình, cuộc Đã xóa) · 409 (mã đã dùng cho tin / người khác)."""
+    try:
+        return _menu(lambda: trochuyen.cam_xuc(tin_id, p["nguoidung_id"], body.bieutuong, body.ma_gui))
+    except trochuyen.TrungMaGui:
+        raise HTTPException(409, CHU_CX_409) from None
+
+
 @router.post("/trochuyen/tin/{tin_id}/tualai")
 def tua_lai(tin_id: str, p: dict = Depends(can_dang_nhap)):
     """0.11.0 P16 T7-02 – A24 (PD59, BV #19): xóa hẳn câu hỏi `tin_id` + mọi tin sau. 200 {"da_xoa": n} · 400 (không phải câu
