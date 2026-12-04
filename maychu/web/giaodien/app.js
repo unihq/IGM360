@@ -2632,9 +2632,9 @@ const TT_CX = [['like', '👍'], ['love', '❤️'], ['haha', '😂'], ['wow', '
 const TT_CX_TEN = 'Thích · Yêu thích · Haha · Ngạc nhiên · Buồn · Phẫn nộ'.split(' · ');   // QĐ748 (anh duyệt P16-05, 04/12 23:11)
 const ttNut = (ico, nhan, data) => '<button class="nut-ico nho tt-nut" aria-label="' + nhan + '" title="' + nhan + '" ' + data + '>' + icoMau(ICON[ico], 'var(--phu)', 15) + '</button>';
 const ttO = x => x.luc && ttGio(x.luc) ? '<span class="tt-gio">' + ttGio(x.luc) + '</span>' : '';
-function ttHang(x) {   // tin người dùng: giờ · Trích dẫn · Sao chép (nút tua lại – T7-08)
+function ttHang(x) {   // tin người dùng: giờ · Tua lại (T7-08, bản vẽ tc0110.js dòng 374) · Trích dẫn · Sao chép
   const C = CHU_TC['11'], id = esc(x.id);
-  return '<div class="tn-hang">' + ttO(x) + ttNut('quote', C[3], 'data-trich-tin="' + id + '"') + ttNut('copy', C[4], 'data-chep-tin="' + id + '"') + '</div>';
+  return '<div class="tn-hang">' + ttO(x) + ttNut('rotate-ccw', C[2], 'data-tua-tin="' + id + '"') + ttNut('quote', C[3], 'data-trich-tin="' + id + '"') + ttNut('copy', C[4], 'data-chep-tin="' + id + '"') + '</div>';
 }
 function ttCxHtml(x) {   // nút Bày tỏ cảm xúc (đã chọn → hiện đúng cảm xúc) + 06 cảm xúc ẩn tới khi bấm
   const C = CHU_TC['11'], id = esc(x.id), co = TT_CX.find(c => c[0] === x.camxuc), nhan = C[7].replace(/ \(.*\)$/, '');
@@ -2797,6 +2797,74 @@ function ttCnHtml(x, ds) {
 const ttCnBo = () => document.querySelectorAll('#ds-tin .tt-cn').forEach(e => e.remove());   // đang gửi câu mới → bỏ nút của tin AI cũ
 const ttChep = () => CHU_TC['11'][4];   // chữ ĐÃ DUYỆT '11' "Sao chép" cho nút chép dòng mô hình (khối chưa nạp → giữ chữ cũ "Chép")
 // </THAOTAC>
+// <TUADUNG> 0.11.0 P16 T7-08 PD59 + PD60 (BV #19, #22; QĐ409, QĐ450; bản vẽ đã duyệt 68.Banve_Trochuyen_0110 tc0110.js dòng 368 (dòng
+// "Đã dừng trả lời."), 374 (nút Tua lại dưới tin người dùng), 399–404 (nút dừng kiểu Claude Code), 441–442 (hộp tua lại); chữ ĐÃ DUYỆT
+// CHU_TC '4c', '7', '8' (QĐ455); câu 409 / 404 / 400 do máy chủ trả – QĐ750, QĐ752, QĐ358; A23, A24 của T7-01, T7-02).
+// Hộp tua lại cùng kiểu hộp xóa đã duyệt (p14HopXoa): tiêu điểm vào "Hủy"; Esc / Hủy / ✕ trả tiêu điểm về nút đã mở (SUA-T507).
+// CPO T708-LAMRO-CHOT: dòng "Đã dừng trả lời." cho mọi tin AI 'dung' trừ tin kế tiếp là tin xin duyệt (lượt dừng chờ duyệt);
+// "Thử lại" ('8' ô 2) thuộc khối lỗi – không làm ở đây.
+// Học JAVIS dashboard/app.js 87–117 (stopCurrent: dừng đúng lượt đang xem), 3604–3628 (tuaLai: hỏi trước, lỗi đang chạy báo câu riêng,
+// xong thì mở lại cuộc + đặt câu hỏi vào ô nhập) – chỉ đọc, viết lại (QĐ434); không lấy confirm() / alert() (hộp trong trang).
+const TD = {nut: null, tua: false, dungId: null};
+const TD_VUONG = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2.5" fill="var(--xanh-chu)"/></svg>';
+const tdCoTrang = () => typeof document !== 'undefined' && !!document.querySelector;
+// PD60 – dòng đã dừng: (a) người bấm Dừng, (b) máy chủ chặn công cụ lạ → hiện; (c) dừng chờ duyệt (tin kế tiếp xin_duyet) → không
+const tdDaDung = (x, ds, i) => !!x && x.vai === 'ai' && x.trangthai === 'dung'
+  && !(ds && i != null && ds[i + 1] && ds[i + 1].phu && ds[i + 1].phu.loai === 'xin_duyet');
+const tdDungHtml = () => '<div class="tn-dung">' + icoMau(ICON.square, 'var(--phu)', 12) + '<span>' + esc(CHU_TC['8'][0]) + '</span></div>';
+// PD60 – nút Dừng + phím Esc
+const tdDangDung = () => !!TD.dungId && TD.dungId === LUOT.id;   // đã gửi lệnh dừng, chờ sự kiện `dung` của luồng
+const tdNutHtml = dang => dang ? icoMau(ICON.loader, 'var(--xanh-chu)', 16) : TD_VUONG;
+const tdNhanHtml = () => esc(CHU_TC['7'][0]) + '<kbd>' + esc(CHU_TC['7'][1]) + '</kbd>';
+function tdVeNutDung() {
+  if (!tdCoTrang()) return; const n = $('#tc-dung'); if (!n) return; const dang = tdDangDung();
+  n.disabled = dang; n.innerHTML = tdNutHtml(dang); n.setAttribute('aria-label', CHU_TC['7'][0] + ' (' + CHU_TC['7'][1] + ')');
+  const nh = n.nextElementSibling; if (nh) nh.innerHTML = tdNhanHtml(); }
+async function tdDung() {   // A23: dừng đúng lượt đang xem; kết quả về qua luồng sự kiện (`dung` → xongLuot vẽ tin đã lưu)
+  const id = LUOT.id; if (!id || S.tc !== 'dang' || tdDangDung()) return;
+  TD.dungId = id; tdVeNutDung();
+  try { await api('/trochuyen/luot/' + encodeURIComponent(id) + '/dung', {}); }
+  catch (e) { TD.dungId = null; tdVeNutDung(); bao(cau(e.message), 'loi'); } }
+if (tdCoTrang() && document.addEventListener) document.addEventListener('keydown', ev => {   // đăng ký TRƯỚC bộ Esc chung (cuối tệp)
+  if (ev.key !== 'Escape' || ev.defaultPrevented || S.tc !== 'dang' || !LUOT.id) return;
+  const p = $('#p08'); if (!p || p.hidden) return;
+  if ($$('.lop').some(e => !e.hidden) || $$('.tha').some(e => !e.hidden)) return;   // đang mở hộp / bảng thả: Esc đóng nó trước
+  ev.preventDefault(); tdDung(); });
+// PD59 – nút Tua lại + hộp hỏi
+function tdHopHtml(id) {
+  const C = CHU_TC['4c'];
+  return '<div class="hop" role="dialog" aria-modal="true" aria-labelledby="tua-t"><div class="hop-dau">' + icoMau(ICON['rotate-ccw'], 'var(--chu)', 18)
+    + '<b id="tua-t" class="f1">' + esc(C[0]) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_TC['20'][6]) + '">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>'
+    + '<div class="hop-than t13">' + esc(C[1]) + '</div><div class="hop-chan"><button type="button" class="btn btn-phu" data-dong>' + esc(C[2]) + '</button>'
+    + '<button type="button" class="btn btn-chinh" data-tua-ok="' + esc(id) + '">' + icoMau(ICON['rotate-ccw'], 'currentColor', 16) + esc(C[3]) + '</button></div></div>';
+}
+function tdHopTua(id, nut) {
+  TD.nut = nut || null; const h = tdHopHtml(id);
+  const e = $('#h-tua'); if (e) e.innerHTML = h; else { const k = $('#khung'); if (!k) return; k.insertAdjacentHTML('beforeend', '<div class="lop" id="h-tua" hidden>' + h + '</div>'); }
+  mo('h-tua'); const n = $('#h-tua .hop-chan [data-dong]'); if (n) n.focus(); }   // không lấy lại được → tiêu điểm vào "Hủy" (WCAG 2.4.3)
+function tdVeNut() {   // đóng hộp → tiêu điểm về nút Tua lại đã mở (hàng nút hiện khi tin có tiêu điểm – :focus-within)
+  const n = TD.nut; TD.nut = null; if (n && n.isConnected && n.focus) n.focus(); }
+if (tdCoTrang() && document.addEventListener) {
+  document.addEventListener('keydown', ev => {
+    const h = $('#h-tua'); if (ev.key !== 'Escape' || !h || h.hidden) return; ev.preventDefault(); dongHop(); tdVeNut(); });
+  document.addEventListener('click', ev => {
+    if (ev.target.closest && ev.target.closest('#h-tua [data-dong]')) setTimeout(tdVeNut, 0); }); }
+// Câu hỏi đã gửi kèm trích dẫn (ttGhep: "> dòng" + dòng trống + câu hỏi) → tách lại: phần trích về khối trích, câu hỏi về ô nhập
+const tdTach = s => { const m = /^((?:>[^\n]*\n)+)\n([\s\S]*)$/.exec(String(s ?? ''));
+  return m ? {trich: m[1].replace(/\n$/, '').split('\n').map(l => l.replace(/^> ?/, '')).join('\n'), hoi: m[2]} : {trich: null, hoi: String(s ?? '')}; };
+function tdVeONhap(nd) {
+  const k = tdTach(nd); if (k.trich != null) { TT.trich = {id: '', chu: k.trich}; ttVeTrich(); }
+  if (!tdCoTrang()) return; const o = $('#tc-o'); if (o) { o.value = k.hoi; o.focus(); } }
+async function tdTua(id) {   // A24: xóa hẳn câu hỏi + mọi tin sau (máy chủ chặn 409 khi đang trả lời / chờ duyệt / chờ kiểm / AI đã đổi dữ liệu)
+  const x = (D.tin || []).find(y => y.id === id); if (!x || TD.tua) return;
+  TD.tua = true; dongHop();
+  try { await api('/trochuyen/tin/' + encodeURIComponent(id) + '/tualai', {}); }
+  catch (e) { bao(cau(e.message), 'loi'); return; }
+  finally { TD.tua = false; }
+  if (D.htId) await moHt(D.htId);
+  tdVeONhap(x.noidung); }
+if (tdCoTrang()) tdVeNutDung();
+// </TUADUNG>
 function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
   if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + '<div class="tn toi" data-tin="' + esc(x.id) + '"><div class="tn-noi">' + esc(x.noidung).replace(/\n/g, '<br>') + '</div>'
     + (typeof ttHang === 'function' ? ttHang(x) : '') + '</div>';   // T7-07 PD58: hàng nút dưới tin (data-tin: nhảy về tin gốc)
@@ -2809,6 +2877,7 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
     + (typeof huTin === 'function' ? huTin(x) : '')   // PD56: ✓ "Đã chạy nn bước" gập sẵn
     + (typeof veMd === 'function' ? '<div class="mk">' + veMd(x.noidung) + '</div>'   // 0.11.0 T7-04 PD54: markdown (khối <MD>)
       : cum(x.noidung).split(/\n{2,}/).map(o => '<p>' + o.replace(/\n/g, '<br>') + '</p>').join(''))
+    + (typeof tdDaDung === 'function' && tdDaDung(x, arguments[2], arguments[1]) ? tdDungHtml() : '')   // T7-08 PD60: "Đã dừng trả lời." (bản vẽ dòng 368)
     + (typeof huNguon === 'function' ? huNguon(x) : '')   // PD56: "Nguồn · nn" gập sẵn dưới câu trả lời
     + (typeof xdChip === 'function' ? xdChip(x) : '')   // 0.11.0 PD85: chip tệp AI tạo (Tải về; trang web thêm Xem)
     + (typeof ttCnHtml === 'function' ? ttCnHtml(x, arguments[2]) : '')   // T7-07 PD58 cụm d: nút chọn nhanh – chỉ tin AI cuối
@@ -2924,7 +2993,7 @@ async function xongLuot(ds, tl, gh) {   // T1, T2: thay toàn bộ phần đang 
   ghiHong(tl, gh); veTin([...ds, tl, ...(tl && tl.tin_them ? [tl.tin_them] : [])], !day); veNutMh();   // P21 PD112: + tin đề xuất kỹ năng (PD104)
   if (!day && typeof cuonMoi === 'function') cuonMoi();   // T7-06 PD57: câu trả lời xong khi đang đọc phía trên → nút "Tin mới"
   try { await napDsHt(); } catch (e) { /* danh sách cuộc cập nhật ở lần sau */ } }   // P14 T5-05: giữ số đang hiện + chỗ cuộn
-function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id;
+function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id; if (typeof tdVeNutDung === 'function') tdVeNutDung();   // T7-08: lượt mới – nút Dừng về ô vuông
   const es = new EventSource('/api/trochuyen/luot/' + encodeURIComponent(id) + '/sukien'); LUOT.es = es;
   if (typeof huChay === 'function') huChay(huNhip);   // 0.11.0 T7-05: đồng hồ giây HU2 (giữ mốc lúc bong bóng mở)
   const hu = e => { if (typeof huSuKien === 'function' && huSuKien(e)) huVe(); };   // PD56: buoc, buoc_ct, chữ đầu, đổi nguồn → vẽ lại dòng trạng thái
@@ -4040,6 +4109,9 @@ document.addEventListener('click', async ev => {
   if ('moc' in d) { ttMocNhay(+d.moc); return; }   // T7-07 PD58 cụm c: thanh mốc
   if ('mocMo' in d) { ttMocTruot(); return; }
   if ('mocDong' in d) { ttMocDong(); return; }
+  if (d.tuaTin) { tdHopTua(d.tuaTin, t); return; }   // 0.11.0 T7-08 PD59: hộp tua lại
+  if (d.tuaOk) { await tdTua(d.tuaOk); return; }
+  if ('tcDung' in d) { await tdDung(); return; }   // 0.11.0 T7-08 PD60: nút Dừng
   if ('cxMo' in d) { ttMoCx(t); return; }   // 0.11.0 T7-07 PD58: mở 06 cảm xúc
   if (d.cx && d.cxTin) { t.closest('.tt-cx-ds').hidden = true; await ttCx(d.cxTin, d.cx); return; }   // T7-07 PD58: A25   // 0.11.0 T7-06 PD57: nút tròn / "Tin mới" → về đáy
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();

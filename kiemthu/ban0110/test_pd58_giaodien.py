@@ -80,7 +80,7 @@ class KiemPD58HangNut(unittest.TestCase):
         self.assertEqual(kq[3:], ["", ""])
 
     def test_pd58_hang_tin_nguoi(self):
-        """Tin người dùng: giờ + Trích dẫn để hỏi tiếp + Sao chép (chữ '11'); 0 nút tua lại (T7-08); id thoát ký tự."""
+        """Tin người dùng: giờ + Tua lại (T7-08 – test_pd59_giaodien) + Trích dẫn để hỏi tiếp + Sao chép (chữ '11'); id thoát ký tự."""
         kq = chay("console.log(JSON.stringify([ttHang(" + json.dumps(TOI) + "), ttHang({id: 'x\"<', vai: 'nguoi', noidung: 'a'})]));")
         h = kq[0]
         self.assertIn('class="tn-hang"', h)
@@ -89,7 +89,7 @@ class KiemPD58HangNut(unittest.TestCase):
         self.assertIn('data-trich-tin="q1"', h)
         self.assertIn('aria-label="Sao chép"', h)
         self.assertIn('data-chep-tin="q1"', h)
-        self.assertNotIn("Tua lại", h)
+        self.assertIn('data-tua-tin="q1"', h)                    # T7-08 thêm nút Tua lại (trước: 0 nút ở T7-07)
         self.assertLess(h.index("tt-gio"), h.index("data-trich-tin"))
         self.assertLess(h.index("data-trich-tin"), h.index("data-chep-tin"))
         self.assertNotIn("tt-gio", kq[1])                   # không có giờ → không có ô giờ
