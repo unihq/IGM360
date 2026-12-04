@@ -217,6 +217,18 @@ class KiemPD58ChonNhanhGd(unittest.TestCase):
         self.assertEqual(kq[2:6], [None, None, None, None])
         self.assertEqual(kq[6], 80)                                                               # 40 emoji = 80 đơn vị UTF-16, không cắt đôi
 
+    def test_pd58_cn_h_loc_dao_chieu(self):
+        """CPO T707-D-LOC (CDA 45.2 NÊN): giao diện bỏ ký tự điều khiển / đảo chiều ở 03 khóa như máy chủ (`congai._RE_DIEU_KHIEN`) –
+        tin mảng cũ lưu từ 3713562 chưa lọc."""
+        kq = chay(self.DS + r" console.log(JSON.stringify(ttCnDoc({chon_nhanh: {nhan: 'AB‮C‏D', cau_hoi: 'x\u0007y⁦z w',"
+                  r" lua_chon: ['m‮n', '​']}})));")
+        self.assertEqual(kq, {"nhan": "AB C D", "cau_hoi": "x y z w", "lua_chon": ["m n"]})
+        from maychu.hethong.mohinh import congai
+        js = kn_node.doc("app.js")
+        mau = re.search(r"const TT_CN_DK = /(\[[^\]]*\])/g;", js).group(1)
+        gd = re.compile(mau)                                                                      # \x, \u – Python đọc như JS
+        self.assertEqual([c for c in range(0x2100) if gd.match(chr(c))], [c for c in range(0x2100) if congai._RE_DIEU_KHIEN.match(chr(c))])
+
     def test_pd58_cn_h_chi_tin_ai_cuoi(self):
         kq = chay(self.DS + " const a = ds(['Có']); const b = ds(['Có'], [{id: 'q2', vai: 'nguoi', noidung: 'Tiếp'}]);"
                   " const c = ds(['Có'], [{id: 'a2', vai: 'ai', noidung: 'Sau'}]);"

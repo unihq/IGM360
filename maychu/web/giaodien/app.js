@@ -2759,7 +2759,8 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 // Cụm d – nút chọn nhanh (BV #21; chữ ĐÃ DUYỆT CHU_TC '10'; CDA phiếu 23 mục 45 (4)): đọc 02 dạng `phu.chon_nhanh` – mảng (tin lưu
 // trước cụm d) / đối tượng {nhan, cau_hoi, lua_chon}; kiểm kiểu, cắt lại trần như máy chủ (phòng dữ liệu sửa tay); chỉ tin AI CUỐI vẽ.
 const TT_CN = {nhan: 20, cau_hoi: 200, lua: 40, so: 4};
-const ttCnChu = (x, n) => typeof x === 'string' ? Array.from(x.replace(/\s+/g, ' ').trim()).slice(0, n).join('') : '';
+const TT_CN_DK = /[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g;   // = congai._RE_DIEU_KHIEN máy chủ (CDA 45.2 NÊN, CPO T707-D-LOC)
+const ttCnChu = (x, n) => typeof x === 'string' ? Array.from(x.replace(TT_CN_DK, ' ').replace(/\s+/g, ' ').trim()).slice(0, n).join('') : '';
 function ttCnDoc(phu) {
   const v = phu && phu.chon_nhanh, o = Array.isArray(v) ? {lua_chon: v} : (v && typeof v === 'object' ? v : null); if (!o) return null;
   const ds = Array.isArray(o.lua_chon) ? o.lua_chon.map(x => ttCnChu(x, TT_CN.lua)).filter(Boolean).slice(0, TT_CN.so) : [];
