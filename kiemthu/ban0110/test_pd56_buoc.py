@@ -188,6 +188,34 @@ class KiemPD56Luu(Nen):
         self.assertEqual(p["buoc"], {"so": 1, "ten": ["Read"]})
         self.assertNotIn("nguon_web", p)
 
+    def test_pd56_noi_lai_giay(self):
+        """CDA N-T705-2, CPO chốt B: sự kiện mang `ms` từ lúc bắt đầu lượt; màn xem trả `luot_dang_ms` (chỉ bộ nhớ) – tải lại ở
+        giây 20 → trang tính 20 ± 1 giây; lượt xong → None."""
+        vao, ra = threading.Event(), threading.Event()
+
+        def goi(cau, **k):
+            n = congai._NGHE.get()
+            n.buoc("Read")
+            vao.set()
+            ra.wait(10)
+            n.them_chu("Trả lời")
+            return dict(TL)
+        self.enterContext(mock.patch.object(congai, "goi", side_effect=goi))
+        kq = trochuyen.bat_luot(None, self.ng, "Câu 01", self.dl)
+        self.assertTrue(vao.wait(5))
+        lt = luot.lay(kq["luot_id"], self.ng)
+        lt.bat_mono -= 20                                                                   # lượt đã chạy 20 giây
+        x = trochuyen.xem(kq["hoithoai_id"], self.ng, self.dl)
+        self.assertEqual(x["luot_dang"], kq["luot_id"])
+        self.assertTrue(20000 <= x["luot_dang_ms"] < 21000, x["luot_dang_ms"])
+        ra.set()
+        self.cho_xong(kq["luot_id"])
+        ev = lt.doi(0, 0)
+        self.assertTrue(all(isinstance(e["ms"], int) for e in ev))
+        self.assertEqual([e["ms"] for e in ev], sorted(e["ms"] for e in ev))                 # tăng dần theo thứ tự phát
+        self.assertGreaterEqual(next(e for e in ev if e["loai"] == "chu")["ms"], 20000)
+        self.assertIsNone(trochuyen.xem(kq["hoithoai_id"], self.ng, self.dl)["luot_dang_ms"])
+
     def test_pd56_khong_buoc(self):
         ai = self.chay(lambda n: None)
         self.assertNotIn("buoc", ai[0].get("phu") or {})

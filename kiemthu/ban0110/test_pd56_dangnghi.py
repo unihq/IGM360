@@ -86,6 +86,24 @@ console.log(JSON.stringify(ra));""")
             self.assertNotIn("dang-viet", h)                                                   # QĐ462: 0 con trỏ
             self.assertNotIn("tn-ico", h)                                                      # QĐ461: 0 ô biểu tượng AI
 
+    def test_pd56_noi_lai_giay(self):
+        """CPO chốt B (CDA N-T705-2): tải lại ở giây 20 → hiện 20 giây (± 1); sự kiện phát lại mang `ms` → giây đứng yên đúng lúc
+        chữ đầu thật, không phải lúc phát lại; mở lại cuộc truyền `luot_dang_ms` vào bong bóng đang chạy."""
+        kq = chay(r"""
+const ra = [];
+huBatDau(20000); ra.push(huDau());                                                       // tải lại ở giây 20
+huSuKien({loai: 'buoc', ten: 'Read', ms: 4000}); huSuKien({loai: 'chu', them: 'x', ms: 15400}); ra.push(huDau());   // phát lại
+BAY += 3000; ra.push(huDau());
+huBatDau(-5); ra.push(huDau()); huBatDau('x'); ra.push(huDau());                         // số hỏng → tính từ bây giờ
+console.log(JSON.stringify(ra));""")
+        c = [chu(h) for h in kq]
+        self.assertEqual(c[0], "Đang suy nghĩ…20 giây")
+        self.assertEqual(c[1], "Đã chạy 01 bước · 15 giây")
+        self.assertEqual(c[2], c[1])
+        self.assertEqual(c[3:], ["Đang suy nghĩ…", "Đang suy nghĩ…"])
+        js = kn_node.doc("app.js")
+        self.assertIn("htmlChay(d.luot_dang_ms)", js[js.index("async function moHt(id)"):js.index("async function guiTin(chu)")])
+
     def test_pd56_ten_buoc(self):
         kq = chay(r"""console.log(JSON.stringify(['Read', 'Grep', 'Glob', 'WebSearch', 'web_search', 'webSearch', 'WebFetch', 'Write',
   'Edit', 'command_execution', 'commandExecution', 'mcp_tool_call', 'LaCongCu', 'đọc kỹ năng phan-tich', 'đọc lại lượt 03–05', ''].map(huTen)));""")

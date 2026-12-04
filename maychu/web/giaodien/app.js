@@ -2661,14 +2661,16 @@ const huChev = () => '<span class="hu-chev">' + icoMau(ICON['chevron-right'], 'v
 function huDung() { clearTimeout(HU.hen); HU.hen = 0; HU.nhip = null; }
 function huHen() { clearTimeout(HU.hen); if (!HU.nhip) return;   // khớp mốc giây tròn tính từ lúc gửi; đang viết thì giây đứng yên
   HU.hen = setTimeout(() => { if (HU.dang !== 'viet' && HU.nhip) HU.nhip(); huHen(); }, 1000 - (Date.now() - HU.t0) % 1000 + 5); }
-function huBatDau() { huDung(); HU.t0 = Date.now(); HU.n = 0; HU.cuoi = null; HU.dang = 'nghi'; HU.dung = 0; }
+function huBatDau(daMs) {   // daMs: số ms lượt đã chạy (màn xem `luot_dang_ms` – nối lại / tải lại giữa chừng giữ đúng số giây; CPO chốt B)
+  huDung(); HU.t0 = Date.now() - (Number(daMs) > 0 ? Number(daMs) : 0); HU.n = 0; HU.cuoi = null; HU.dang = 'nghi'; HU.dung = 0; }
 function huChay(nhip) { HU.nhip = typeof nhip === 'function' ? nhip : null; huHen(); }   // nhip: gọi mỗi giây tròn để đổi số giây
 function huSuKien(e) {   // trả true khi dòng trạng thái cần vẽ lại
   if (!e) return false;
   if (e.loai === 'buoc') { HU.n++; HU.cuoi = {ten: String(e.ten ?? ''), ct: ''}; HU.dang = 'cc'; return true; }
   if (e.loai === 'buoc_ct') { if (HU.cuoi && HU.cuoi.ten === String(e.ten ?? '') && !HU.cuoi.ct) { HU.cuoi.ct = String(e.ct ?? ''); return true; } return false; }
   if (e.loai === 'lam_lai') { HU.n = 0; HU.cuoi = null; HU.dang = 'nghi'; return true; }   // đổi nguồn: bỏ bước của nguồn trước
-  if (e.loai === 'chu' && HU.dang !== 'viet') { HU.dang = 'viet'; HU.dung = huGiay(); return true; }
+  if (e.loai === 'chu' && HU.dang !== 'viet') { HU.dang = 'viet';   // sự kiện mang `ms` từ lúc bắt đầu lượt: phát lại khi nối lại vẫn đúng giây
+    HU.dung = Number.isFinite(e.ms) && e.ms >= 0 ? Math.floor(e.ms / 1000) : huGiay(); return true; }
   return false;
 }
 function huDau() {   // dòng trạng thái trên bong bóng đang chạy
@@ -2705,7 +2707,7 @@ function boLuot() { if (LUOT.es) LUOT.es.close(); if (LUOT.hen) cancelAnimationF
   LUOT.es = null; LUOT.id = null; LUOT.chu = ''; LUOT.hen = 0; }
 // H1: bong bóng trả lời có sẵn, mở ngay khi gửi. H7: aria-busy. H9: chưa có dòng dưới.
 // 0.11.0 T7-05 PD56: bong bóng mở = đồng hồ HU2 bắt đầu; .hu-dau dòng trạng thái (khối <HU2>), .hu-chu chữ chạy dần; QĐ461 0 ô biểu tượng AI, QĐ462 0 con trỏ.
-const htmlChay = () => { if (typeof huBatDau === 'function') huBatDau();
+const htmlChay = daMs => { if (typeof huBatDau === 'function') huBatDau(daMs);   // daMs: lượt đã chạy (nối lại) – CPO chốt B
   return '<div class="tn ai" id="tn-chay" aria-busy="true"><div class="tn-noi"><div class="hu-dau">' + (typeof huDau === 'function' ? huDau() : '')
     + '</div><div class="hu-chu"></div></div></div>'; };
 const huVe = () => { const b = $('#tn-chay'), d = b && b.querySelector('.hu-dau'); if (d && typeof huDau === 'function') d.innerHTML = huDau(); };
@@ -2758,7 +2760,7 @@ async function moHt(id) { boLuot(); if (XT && XT.ht !== id) dongXem();   // 0.11
   $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh(); if (typeof p14HenDoc === 'function') p14HenDoc(id);   // P14 PD50: tự đọc sau 400 ms
   if (typeof p14MbDs === 'function') p14MbDs(false);   // P14 điện thoại: sang màn cuộc
   if (typeof p14KhoaNhap === 'function') p14KhoaNhap({id, trangthai: d.trangthai, xoa_luc: d.xoa_luc});   // P14 2c: cuộc đã xóa chỉ đọc (HC-02)
-  if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay()); S.tc = 'dang'; ve();   // nối lại lượt đang chạy
+  if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay(d.luot_dang_ms)); S.tc = 'dang'; ve();   // nối lại lượt đang chạy (T7-05: giữ số giây đã chạy)
     theoLuot(d.luot_dang, d.tinnhan, ghimKhoa()); } }
 async function guiTin(chu) {
   const o = $('#tc-o'), nd = (chu ?? o.value).trim(); if (!nd || S.tc === 'dang') return;

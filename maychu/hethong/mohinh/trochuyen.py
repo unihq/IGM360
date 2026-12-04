@@ -897,7 +897,8 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
     _trangthai_dxk(tin, thumuc, ket, hoithoai_id=hoithoai_id)
     # P13 T3-06: `nen` = công tắc tự tóm của cuộc (mặc định bật); `nen_bat` = cờ toàn hệ thống (TẮT → giao diện ẩn công tắc,
     # không vẽ dòng "Đã tóm") – CPO CUM3-BOSUNG
-    return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": luot.dang_chay_cua(hoithoai_id),
+    ld = luot.dang_chay_cua(hoithoai_id)
+    return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": ld, "luot_dang_ms": luot.da_chay_ms(ld),   # T7-05 (CPO B)
             "nen": nen, "nen_bat": bool(lichsu.NEN_BAT), "con_cu": con_cu, "trangthai": tt or "dung", "xoa_luc": xoa_luc}
 
 

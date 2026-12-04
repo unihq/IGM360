@@ -39,6 +39,7 @@ class Luot:
         self.dieu = threading.Condition()
         self.ket_thuc = False
         self.xong_mono = 0.0
+        self.bat_mono = time.monotonic()   # 0.11.0 T7-05 (CPO chốt B, CDA N-T705-2): mốc bắt đầu lượt – chỉ bộ nhớ, 0 bảng 0 cột
         self.nghe = None          # congai.Nghe khi có người nghe
         self.ket_qua = None       # dict trả cho `trochuyen.gui` (đường đồng bộ)
         self.loi_ngoai = None     # lỗi không lường trước của luồng nền (đường đồng bộ ném lại)
@@ -46,10 +47,14 @@ class Luot:
 
     def phat(self, loai: str, **du) -> None:
         with self.dieu:
-            self.su_kien.append({"so": len(self.su_kien) + 1, "loai": loai, **du})
+            self.su_kien.append({"so": len(self.su_kien) + 1, "loai": loai, **du, "ms": self.da_chay_ms()})   # T7-05: ms từ lúc bắt đầu lượt
             if loai in KET_THUC:
                 self.ket_thuc, self.xong_mono = True, time.monotonic()
             self.dieu.notify_all()
+
+    def da_chay_ms(self) -> int:
+        """Số ms từ lúc bắt đầu lượt (đồng hồ đơn điệu) – trang tính số giây "đang nghĩ" đúng cả khi tải lại giữa chừng (QĐ472)."""
+        return max(0, int((time.monotonic() - self.bat_mono) * 1000))
 
     def doi(self, tu: int, giay: float) -> list[dict]:
         """Sự kiện có số > `tu`; chưa có thì chờ tối đa `giay` giây."""
@@ -104,6 +109,13 @@ def bo_su_kien(ds_luot) -> None:
 def dang_chay_cua(hoithoai_id: str) -> str | None:
     with _KHOA:
         return next((k for k, v in _DANG.items() if v.hoithoai_id == hoithoai_id), None)
+
+
+def da_chay_ms(luot_id: str | None) -> int | None:
+    """0.11.0 T7-05 (CPO chốt B): số ms lượt đang chạy đã chạy – màn xem trả kèm `luot_dang` để nối lại giữ đúng số giây."""
+    with _KHOA:
+        lt = _DANG.get(luot_id) if luot_id else None
+    return lt.da_chay_ms() if lt is not None else None
 
 
 def dang_trong_so(luot_id: str) -> bool:
