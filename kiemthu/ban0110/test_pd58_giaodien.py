@@ -167,7 +167,7 @@ class KiemPD58Trich(unittest.TestCase):
 
     def test_pd58_trich_bo_ky_hieu_md(self):
         """L3 (CPO L3-CHOT, QĐ747 ảnh P16_trich): khối trích chỉ VẼ chữ thường – bỏ ký hiệu markdown; chữ gửi AI giữ nguyên gốc."""
-        goc = ("Hôm qua nạp **12 lô**, lỗi `ma_loi` ở [kho Hà Nội](https://vd.vn/kho).\n# Tổng hợp\n- mục *một*\n2. mục __hai__\n"
+        goc = ("Hôm qua nạp **12 lô**, lỗi `ma_loi` ở [kho Hà Nội](https://a.test/kho).\n# Tổng hợp\n- mục *một*\n2. mục __hai__\n"
                "> dòng trích\n~~bỏ~~ _nghiêng_ ten_tep_moi 3*4 = 12\n---\n| Cột A | Cột B |\n|---|:-:|\n| 01 | 02 |\n```python\nx = 1\n```")
         kq = chay("D.tin = [{id: 'a1', vai: 'ai', noidung: " + json.dumps(goc, ensure_ascii=False) + "}]; ttTrich('a1');"
                   " const h = ttTrichHtml(TT.trich); const chu = TT.trich.chu; const g = ttGhep('Câu hỏi');"
