@@ -182,6 +182,26 @@ class KiemPD54Css(unittest.TestCase):
         self.assertIn("position:absolute", nut[0])
         self.assertIn("background:var(--xam)", nut[0])
         self.assertIn("box-shadow:0 0 0 4px var(--xam)", nut[0])            # lấp khe 4px quanh nút (right / top 4px)
+        mo = [t for s, t in luat if s.strip() == ".mk-bg>.mk-nc::before"]   # CDO SOAT-T704-GD (3), CPO chốt QĐ678: mép trái mờ dần 16 px
+        self.assertEqual(len(mo), 1)
+        for c in ("position:absolute", "top:-4px", "bottom:-4px", "right:calc(100% + 4px)", "width:16px",
+                  "linear-gradient(to right,transparent,var(--xam))", "pointer-events:none"):
+            self.assertIn(c, mo[0])
+
+    def test_pd54_co_chu_bang(self):
+        """CDO SOAT-T704-GD (1), (2): tiêu đề theo 06 cỡ Quychuan Phần 3 (h1, h2 16/600; h3–h6 14/600); ô bảng không ngắt giữa cụm."""
+        css = kn_node.doc("index.html")
+        qt = {s.strip(): t for s, t in re.findall(r"([^{}]+)\{([^{}]*)\}", css)}
+        self.assertEqual(qt[".mk h1,.mk h2"], "font-size:16px;font-weight:600")
+        self.assertEqual(qt[".mk h3,.mk h4,.mk h5,.mk h6"], "font-size:14px;font-weight:600")
+        co = {int(x) for s, t in qt.items() if re.search(r"\.mk(?:[-\s.:>]|$)", s) for x in re.findall(r"font-size:(\d+)px", t)}
+        self.assertLessEqual(co, {28, 20, 16, 14, 13, 12})                        # 0 cỡ ngoài 06 cỡ
+        self.assertIn("white-space:nowrap", qt[".mk-bg th"])
+        self.assertIn("min-width:6em", qt[".mk-bg td"])
+        self.assertIn("max-width:320px", qt[".mk-bg td"])
+        # cột cuối chừa chỗ nút + viền bóng 4 + vùng mờ 16: máy tính 4 + 28 + 4 + 16 = 52 ≤ 56; điện thoại 4 + 44 + 4 + 16 = 68 ≤ 72
+        self.assertEqual(qt[".mk-bg th:last-child,.mk-bg td:last-child"], "padding-right:56px")
+        self.assertEqual(qt[".mb .mk-bg th:last-child,.mb .mk-bg td:last-child"], "padding-right:72px")
 
 
 @unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
