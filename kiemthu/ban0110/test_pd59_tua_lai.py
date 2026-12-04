@@ -18,6 +18,7 @@ L-P16-7 (bản sao lưu `chiase_tep` không xóa được) là ghi chú cho câu
 0 CLI thật, 0 mạng, dữ liệu tạm.
 """
 import json
+import unittest
 import os
 import uuid
 from pathlib import Path
@@ -28,7 +29,7 @@ from maychu.dulieu import ketnoi, maso
 from maychu.hethong import antoan, capnhat
 from maychu.hethong.mohinh import chiase, kynang, loidan, luot, phien_cli, trochuyen
 
-CHU_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi tua lại."   # TAM T7-02 – chờ anh chốt (QĐ648)
+CHU_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi tua lại."   # QĐ750 (anh 04/12/2026 23:24)
 
 
 class NenTua(NenP14):
@@ -310,6 +311,26 @@ class KiemChoKiem(NenTua):
         self.assertEqual(r.status_code, 409)
         antoan.ghi(self.dl, yeu_cau=None)
         self.assertEqual(trochuyen.don_cuoc_da_xoa(self.dl), 1)
+
+
+
+class KiemQD750ChuBiChan(unittest.TestCase):
+    """QĐ750 (anh 04/12/2026 23:24): 04 câu báo tua lại; cho_duyet ghép {gọi} (QĐ598); cho_kiem dùng chung Tua lại + Xóa vĩnh viễn."""
+
+    def test_qd750_chu(self):
+        from maychu.dulieu import hoso
+        from maychu.web import api
+        self.assertEqual(api.CHU_BI_CHAN, {
+            "dang_chay": "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi tua lại.",
+            "cho_duyet": "Cuộc đang có yêu cầu chờ {gọi} duyệt. Cho phép hoặc từ chối yêu cầu đó rồi tua lại.",
+            "cho_kiem": "Phần mềm đang cập nhật hoặc đang tự kiểm sau cập nhật. Thử lại khi xong.",
+            "tacdong": "Từ câu này, AI đã thay đổi dữ liệu nên không tua lại được. Hỏi tiếp bên dưới hoặc mở Trò chuyện mới."})
+        self.assertEqual(hoso.ghep_xungho(api.CHU_BI_CHAN["cho_duyet"], {"goi": "anh", "xung": "em"}),
+                         "Cuộc đang có yêu cầu chờ anh duyệt. Cho phép hoặc từ chối yêu cầu đó rồi tua lại.")
+        self.assertIn("chờ bạn duyệt", hoso.ghep_xungho(api.CHU_BI_CHAN["cho_duyet"]))       # chưa có hồ sơ → "bạn"
+        ma = Path(api.__file__).read_text(encoding="utf-8")
+        self.assertEqual(ma.count("raise HTTPException(409, hoso.ghep_xungho(CHU_BI_CHAN[e.ma], _hs(p))) from None"), 2)   # Tua lại + Xóa vĩnh viễn
+        self.assertNotIn("CHU_BI_CHAN[e.ma]) from None", ma.replace("_hs(p))) from None", ""))
 
 
 if __name__ == "__main__":

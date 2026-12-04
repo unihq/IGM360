@@ -1031,18 +1031,18 @@ def trangthai_trochuyen(ma: str, body: ViecCuoc, p: dict = Depends(can_dang_nhap
         except trochuyen.DangChayXoa:
             raise HTTPException(409, CHU_XVV_DANG_CHAY) from None
         except trochuyen.BiChan as e:   # T7-02: chờ kiểm sau cập nhật (NÊN CDA phiếu 23 mục 38.4)
-            raise HTTPException(409, CHU_BI_CHAN[e.ma]) from None
+            raise HTTPException(409, hoso.ghep_xungho(CHU_BI_CHAN[e.ma], _hs(p))) from None
         ghi_f04("trochuyen", "xoa_vinh_vien", f"cuộc {ma}", nguoi_id=p["nguoidung_id"])   # không tên, không nội dung
         return kq
     return _menu(lambda: trochuyen.doi_trangthai(ma, p["nguoidung_id"], body.viec))
 
 
 CHU_XVV_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi xóa vĩnh viễn."   # TAM T507-6 – chờ anh chốt (QĐ648)
-CHU_BI_CHAN = {   # TAM T7-02 – chờ anh chốt (QĐ648; Tasklist cụm ⑦ "Chữ TẠM")
+CHU_BI_CHAN = {   # QĐ750 (anh duyệt 04/12/2026 23:24, CPO QD750); {gọi} ghép theo QĐ598 tại chỗ báo (hoso.ghep_xungho, mặc định "bạn")
     "dang_chay": "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi tua lại.",
-    "cho_duyet": "Cuộc này đang chờ duyệt một thao tác. Duyệt hoặc từ chối xong rồi tua lại.",
-    "cho_kiem": "Phần mềm đang cập nhật. Thử lại sau khi cập nhật xong.",
-    "tacdong": "Câu trả lời từ đây đã làm thay đổi dữ liệu nên không tua lại được.",
+    "cho_duyet": "Cuộc đang có yêu cầu chờ {gọi} duyệt. Cho phép hoặc từ chối yêu cầu đó rồi tua lại.",
+    "cho_kiem": "Phần mềm đang cập nhật hoặc đang tự kiểm sau cập nhật. Thử lại khi xong.",   # dùng chung Tua lại + Xóa vĩnh viễn
+    "tacdong": "Từ câu này, AI đã thay đổi dữ liệu nên không tua lại được. Hỏi tiếp bên dưới hoặc mở Trò chuyện mới.",
 }
 
 
@@ -1072,7 +1072,7 @@ def tua_lai(tin_id: str, p: dict = Depends(can_dang_nhap)):
     try:
         return _menu(lambda: trochuyen.tua_lai(tin_id, p["nguoidung_id"]))
     except trochuyen.BiChan as e:
-        raise HTTPException(409, CHU_BI_CHAN[e.ma]) from None
+        raise HTTPException(409, hoso.ghep_xungho(CHU_BI_CHAN[e.ma], _hs(p))) from None
 
 
 @router.post("/trochuyen/{ma}/doc")
