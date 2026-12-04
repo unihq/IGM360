@@ -12,6 +12,7 @@
   "{Thứ}, dd/mm/YYYY HH:MM ({tên múi}, UTC±hh:mm)".
 0 CLI thật, 0 mạng, dữ liệu tạm.
 """
+import json
 import re
 import threading
 from datetime import datetime
@@ -147,25 +148,30 @@ class KiemPD58CamXuc(NenCX):
         self.assertIn(api.can_dang_nhap, [x.call for x in rt.dependant.dependencies])
 
 
+def M(ds, nhan="", cau_hoi=""):
+    """Khung `phu.chon_nhanh` (CDA phiếu 23 mục 45, CPO chốt B): {nhãn, câu hỏi, lựa chọn}; khối mảng kiểu cũ → nhãn, câu hỏi rỗng."""
+    return {"nhan": nhan, "cau_hoi": cau_hoi, "lua_chon": ds}
+
+
 class KiemPD58ChonNhanh(NenCX):
     def test_pd58_chonnhanh_tach(self):
         k = "<!--IGM360_CHONNHANH "
         ca = [
             ("Trả lời", ("Trả lời", None)),                                                      # không có khối
-            (f'Trả lời\n\n{k}["Có", "Không"]-->', ("Trả lời", ["Có", "Không"])),
-            (f'Trả lời\n{k}["1", "2", "3", "4", "5"]-->\n', ("Trả lời", ["1", "2", "3", "4"])),   # > 04 → 04
-            (f'Trả lời {k}["  a   b  ", "", 7, "' + "x" * 45 + '"]-->', ("Trả lời", ["a b", "x" * 40])),
-            (f'Trả lời\n{k}["a-->b", "c"]-->', ("Trả lời", ["a-->b", "c"])),                     # "-->" giả trong lựa chọn
+            (f'Trả lời\n\n{k}["Có", "Không"]-->', ("Trả lời", M(["Có", "Không"]))),
+            (f'Trả lời\n{k}["1", "2", "3", "4", "5"]-->\n', ("Trả lời", M(["1", "2", "3", "4"]))),   # > 04 → 04
+            (f'Trả lời {k}["  a   b  ", "", 7, "' + "x" * 45 + '"]-->', ("Trả lời", M(["a b", "x" * 40]))),
+            (f'Trả lời\n{k}["a-->b", "c"]-->', ("Trả lời", M(["a-->b", "c"]))),                     # "-->" giả trong lựa chọn
             (f'Trả lời\n{k}["a", -->', ("Trả lời", None)),                                         # JSON hỏng
             (f'Trả lời\n{k}["a", "b"', ("Trả lời", None)),                                         # khối hở (dừng giữa khối)
             (f'Trả lời\n{k}', ("Trả lời", None)),
-            (f'Trả lời\n{k}{{"a": 1}}-->', ("Trả lời", None)),                                     # không phải mảng
+            (f'Trả lời\n{k}{{"a": 1}}-->', ("Trả lời", None)),                                     # đối tượng thiếu lua_chon
             (f'Trả lời\n{k}[]-->', ("Trả lời", None)),
             # SUA-C7A-1 (QA LUOTA-C7A, CPO chốt; CDA 38.4 (2) "bỏ khối khỏi noidung"): JSON hỏng mà có "-->" → chỉ bỏ đúng khối,
             # giữ chữ phía sau; khối hỏng 0 lựa chọn, khối hợp lệ khác vẫn lấy
             (f'Trước\n{k}["a", --> Sau khối', ("Trước\n Sau khối", None)),
             (f'Trước {k}["a"] rác --> Sau', ("Trước  Sau", None)),                                # JSON đúng nhưng rác trước "-->"
-            (f'A {k}["x", --> B {k}["Có"]--> C', ("A  B  C", ["Có"])),
+            (f'A {k}["x", --> B {k}["Có"]--> C', ("A  B  C", M(["Có"]))),
             (f'A {k}["x", --> B {k}["y"', ("A  B", None)),                                        # khối sau hở → bỏ tới hết chữ
             (f'A {k}["a-->b"] rác -->Sau', ("A Sau", None)),                                      # CDA mục 44 NÊN 1: "-->" trong lựa chọn + rác
         ]
@@ -183,12 +189,59 @@ class KiemPD58ChonNhanh(NenCX):
             self.assertEqual(chu.count("x"), 20000)
 
 
+class KiemPD58ChonNhanhKhung(NenCX):
+    """T7-07 cụm d – CDA phiếu 23 mục 45 (CPO chốt B; chữ duyệt '10' "{NHÃN} {câu hỏi}"): khối {nhan, cau_hoi, lua_chon}. Bài (a)–(g);
+    lưu H08 ở KiemPD58ChonNhanhLuot; (h) ở test_pd58_giaodien; (i) = test_pd58_chonnhanh_tach + _mau_xau giữ xanh."""
+    K = "<!--IGM360_CHONNHANH "
+
+    def tach(self, khoi, sau="-->"):
+        return trochuyen._tach_chon_nhanh("Trả lời\n\n" + self.K + khoi + sau)
+
+    def test_pd58_cn_a_du_ba_khoa(self):
+        self.assertEqual(self.tach('{"nhan": "ĐỊA ĐIỂM", "cau_hoi": "Bạn muốn xem nơi nào?", "lua_chon": ["Hà Nội", "Đà Nẵng"]}'),
+                         ("Trả lời", M(["Hà Nội", "Đà Nẵng"], "ĐỊA ĐIỂM", "Bạn muốn xem nơi nào?")))
+
+    def test_pd58_cn_b_cat_tran(self):
+        _, o = self.tach(json.dumps({"nhan": "N" * 30, "cau_hoi": "C" * 300, "lua_chon": ["L" * 50]}, ensure_ascii=False))
+        self.assertEqual((o["nhan"], o["cau_hoi"], o["lua_chon"]), ("N" * 20, "C" * 200, ["L" * 40]))
+        self.assertEqual((trochuyen.CN_NHAN, trochuyen.CN_CAU, trochuyen.CN_DAI, trochuyen.CN_SO), (20, 200, 40, 4))
+        _, o = self.tach(r'{"nhan": "  ĐỊA \n  ĐIỂM ", "cau_hoi": "a\t\tb", "lua_chon": ["x"]}')   # gộp khoảng trắng
+        self.assertEqual((o["nhan"], o["cau_hoi"]), ("ĐỊA ĐIỂM", "a b"))
+
+    def test_pd58_cn_c_mang_kieu_cu(self):
+        self.assertEqual(self.tach('["Có", "Không"]'), ("Trả lời", M(["Có", "Không"])))
+
+    def test_pd58_cn_d_thieu_lua_chon(self):
+        for khoi in ('{"nhan": "A", "cau_hoi": "B"}', '{"nhan": "A", "lua_chon": []}', '{"lua_chon": [1, 2, null]}',
+                     '{"lua_chon": ["", "   "]}', '{"lua_chon": "Có"}', '"chuỗi"', "12", "null"):
+            self.assertEqual(self.tach(khoi), ("Trả lời", None), khoi)                           # chữ vẫn bỏ khối, 0 khóa
+        self.assertEqual(self.tach('{"nhan": "A"', sau=""), ("Trả lời", None))                  # khối hở
+
+    def test_pd58_cn_e_sai_kieu(self):
+        _, o = self.tach('{"nhan": 5, "cau_hoi": ["x"], "lua_chon": ["Có"], "la": "bỏ", "desc": 1}')
+        self.assertEqual(o, M(["Có"]))                                                           # khóa lạ bỏ, không lưu
+
+    def test_pd58_cn_f_dau_dong_trong_cau_hoi(self):
+        self.assertEqual(trochuyen._tach_chon_nhanh(
+            'Đầu ' + self.K + '{"nhan": "A-->", "cau_hoi": "x --> y", "lua_chon": ["a-->b"]}--> Sau'),
+            ("Đầu  Sau", M(["a-->b"], "A-->", "x --> y")))
+
+    def test_pd58_cn_g_ky_tu_dao_chieu(self):
+        _, o = self.tach(json.dumps({"nhan": "AB‮C‏D", "cau_hoi": "x\u0007y⁦z", "lua_chon": ["m‮n"]}))
+        self.assertEqual(o, M(["m n"], "AB C D", "x y z"))
+
+    def test_pd58_cn_khoi_hop_le_cuoi(self):
+        chu, o = trochuyen._tach_chon_nhanh('A ' + self.K + '{"nhan": "1", "lua_chon": ["x"]}--> B ' + self.K
+                                            + '["y"]--> C ' + self.K + '{"nhan": "3"}-->')
+        self.assertEqual((chu, o), ("A  B  C", M(["y"])))   # khối cuối 0 lựa chọn → giữ khối hợp lệ cuối
+
+
 class KiemPD58CauDan(NenCX):
     def test_pd58_cau_dan_chonnhanh(self):
         """CPO T703-HOI-TL (QĐ434, BV #21; mã gốc `server/background_prompt.py` 75–80): câu dặn AI xuất khối chọn nhanh nằm ở
         phần cố định của lượt TRÒ CHUYỆN, ngay sau K19 (giữ từng byte giữa các lượt); việc khác không có."""
         dan = loidan.CHU_DAN_CHONNHANH
-        self.assertIn("<!--IGM360_CHONNHANH [", dan)
+        self.assertIn('<!--IGM360_CHONNHANH {"nhan": ', dan)
         self.assertEqual(loidan.CHU_DAN_TC, loidan.CHU_DAN_KYNANG + "\n\n" + dan)
         cd = loidan.ghep("trochuyen", None, self.dl)["codinh"]
         self.assertEqual(cd.count(dan), 1)
@@ -223,9 +276,17 @@ class KiemPD58ChonNhanhLuot(Nen):
         ai = [t for t in self.tin() if t[1] == "ai"]
         self.assertEqual([t[2] for t in ai], ["Chọn một hướng."])                                # chữ lưu 0 khối ẩn
         tin = [t for t in trochuyen.xem(ht, self.ng, self.dl)["tinnhan"] if t["vai"] == "ai"]
-        self.assertEqual(tin[0]["phu"]["chon_nhanh"], ["Làm tiếp", "Dừng lại khoảnhkhắcđộcnhất"])  # tải lại vẫn có
+        self.assertEqual(tin[0]["phu"]["chon_nhanh"], M(["Làm tiếp", "Dừng lại khoảnhkhắcđộcnhất"]))  # tải lại vẫn có
         self.assertEqual(self.sql("Bot", "SELECT COUNT(*) FROM tinnhan_tim WHERE tinnhan_tim MATCH 'khoảnhkhắcđộcnhất'"), [(0,)])
         self.assertEqual(self.sql("Bot", "SELECT COUNT(*) FROM tinnhan WHERE noidung LIKE '%IGM360_%'"), [(0,)])
+
+    def test_pd58_chonnhanh_khung_moi(self):
+        """T7-07 cụm d (CDA mục 45): đường thật bat_luot → H08 `phu_json` lưu đúng 03 khóa (khóa lạ bỏ); chữ lưu, chỉ mục tìm chữ 0 khối."""
+        ht = self.chay('Chọn hướng.\n\n<!--IGM360_CHONNHANH {"nhan": "HƯỚNG LÀM", "cau_hoi": "Làm gì tiếp nhỉ?",'
+                       ' "lua_chon": ["Tiếp tục", "Dừng"], "khac": 1}-->')
+        tin = [t for t in trochuyen.xem(ht, self.ng, self.dl)["tinnhan"] if t["vai"] == "ai"]
+        self.assertEqual((tin[0]["noidung"], tin[0]["phu"]["chon_nhanh"]), ("Chọn hướng.", M(["Tiếp tục", "Dừng"], "HƯỚNG LÀM", "Làm gì tiếp nhỉ?")))
+        self.assertEqual(self.sql("Bot", "SELECT COUNT(*) FROM tinnhan WHERE noidung LIKE '%IGM360_%' OR noidung LIKE '%nhỉ%'"), [(0,)])
 
     def test_pd58_chonnhanh_dung_giua_khoi(self):
         """L-P16-9: bấm Dừng khi khối đang hở → phần chữ đã có lưu sạch, không có khóa `chon_nhanh`."""

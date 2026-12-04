@@ -386,8 +386,15 @@ def _hoc_xungho(chu: str, nguoidung_id: str | None, thumuc=None) -> tuple[str, d
 
 NHAN_CN = "<!--IGM360_CHONNHANH"   # F04 CDA (SOAT-PD-0110): khối ẩn nút chọn nhanh cuối câu trả lời
 CN_SO, CN_DAI = 4, 40               # PD58: ≤ 04 lựa chọn, mỗi lựa chọn ≤ 40 ký tự (như mã gốc `chat-ask.js` MAX_OPTS / MAX_LABEL)
-CN_CUA_SO = 8000                    # CDA mục 44 NÊN 2: mảng lựa chọn đọc trong ≤ 8.000 ký tự sau nhãn (04 × 40 ký tự còn dư nhiều)
+CN_NHAN, CN_CAU = 20, 200          # T7-07 cụm d (CDA phiếu 23 mục 45): nhãn ≤ 20 ký tự (02–04 tiếng – QĐ136), câu hỏi ≤ 200 ký tự
+CN_CUA_SO = 8000                    # CDA mục 44 NÊN 2: khối đọc trong ≤ 8.000 ký tự sau nhãn (20 + 200 + 04 × 40 ký tự còn dư nhiều)
 _RE_CN_TRANG, _RE_CN_DONG = re.compile(r"\s*"), re.compile(r"\s*-->")
+
+
+def _chu_cn(x, tran) -> str:
+    """Chuỗi trong khối chọn nhanh: bỏ ký tự điều khiển / đảo chiều (dùng chung `congai._RE_DIEU_KHIEN`), gộp khoảng trắng, cắt trần.
+    Không phải chuỗi → ''."""
+    return " ".join(congai._RE_DIEU_KHIEN.sub(" ", x).split())[:tran] if isinstance(x, str) else ""
 
 
 def _chon_hop_le(o) -> list | None:
@@ -395,7 +402,7 @@ def _chon_hop_le(o) -> list | None:
         return None
     ra = []
     for x in o:
-        s = " ".join(x.split())[:CN_DAI] if isinstance(x, str) else ""
+        s = _chu_cn(x, CN_DAI)
         if s:
             ra.append(s)
         if len(ra) == CN_SO:
@@ -403,9 +410,23 @@ def _chon_hop_le(o) -> list | None:
     return ra or None
 
 
+def _khoi_cn(o) -> dict | None:
+    """T7-07 cụm d (CDA phiếu 23 mục 45, CPO chốt B – chữ duyệt '10' "{NHÃN} {câu hỏi}"; như mã gốc `chat-ask.js` 30–75 cắt ở tầng dữ
+    liệu): khối → {nhan, cau_hoi, lua_chon}. Mảng (kiểu cũ) → nhãn, câu hỏi rỗng; đối tượng → 03 khóa, khóa lạ bỏ, sai kiểu → '';
+    kiểu khác hoặc 0 lựa chọn hợp lệ → None (cả khối không lưu)."""
+    if isinstance(o, list):
+        nhan, cau, ds = "", "", _chon_hop_le(o)
+    elif isinstance(o, dict):
+        nhan, cau, ds = _chu_cn(o.get("nhan"), CN_NHAN), _chu_cn(o.get("cau_hoi"), CN_CAU), _chon_hop_le(o.get("lua_chon"))
+    else:
+        return None
+    return {"nhan": nhan, "cau_hoi": cau, "lua_chon": ds} if ds else None
+
+
 def _tach_chon_nhanh(chu):
-    """0.11.0 P16 T7-03 (PD58; CDA phiếu 23 mục 38.4 điểm 2, L-P16-9): bỏ MỌI khối `<!--IGM360_CHONNHANH [json]-->` khỏi chữ →
-    (chữ còn lại, lựa chọn của khối hợp lệ cuối cùng hoặc None). Đọc mảng JSON bằng `raw_decode` nên "-->" nằm TRONG lựa chọn không
+    """0.11.0 P16 T7-03 (PD58; CDA phiếu 23 mục 38.4 điểm 2, L-P16-9): bỏ MỌI khối `<!--IGM360_CHONNHANH {json}-->` khỏi chữ →
+    (chữ còn lại, {nhan, cau_hoi, lua_chon} của khối hợp lệ cuối cùng hoặc None – T7-07 cụm d, CDA mục 45; khối mảng kiểu cũ vẫn
+    đọc). Đọc JSON bằng `raw_decode` nên "-->" nằm TRONG nhãn / câu hỏi / lựa chọn không
     cắt nhầm; JSON hỏng mà có "-->" → bỏ đúng khối tới "-->" đầu tiên, 0 lựa chọn, giữ chữ sau (SUA-C7A-1, QA LUOTA-C7A, CPO chốt);
     thiếu "-->" (khối hở – lượt bị dừng giữa khối) → bỏ tới hết chữ. Chữ không có khối → nguyên văn."""
     if not isinstance(chu, str) or NHAN_CN not in chu:
@@ -430,7 +451,7 @@ def _tach_chon_nhanh(chu):
                 break
             i = d + 3
             continue
-        ds = _chon_hop_le(o) or ds
+        ds = _khoi_cn(o) or ds
         i = m.end()
     return "".join(giu).rstrip(), ds
 

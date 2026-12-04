@@ -139,10 +139,13 @@ def them_dan_duyet(codinh: str | None) -> str:
 # 0.11.0 P16 T7-03 (CPO T703-HOI-TL; QĐ434 "như mã gốc", BV #21): câu dặn AI xuất khối nút chọn nhanh – rút gọn từ mã gốc (Sổ nguồn gốc)
 # `server/background_prompt.py` 75–80 (khối ẩn hỏi của mã gốc sau 01 câu hỏi, ≤ 04 lựa chọn, không có "Khác"); tên khối theo F04
 # CDA. Đứng ngay sau K19 trong phần cố định của lượt TRÒ CHUYỆN (giữ từng byte giữa các lượt; không vào bộ quy tắc của anh).
+# T7-07 cụm d (CDA phiếu 23 mục 45, CPO chốt B): khối {nhãn, câu hỏi, lựa chọn} như mã gốc `chat-ask.js` {header, question, options}.
 CHU_DAN_CHONNHANH = (
     "Khi câu trả lời kết thúc bằng 01 câu hỏi để người dùng chọn hướng làm tiếp, được thêm ngay sau câu hỏi đúng 01 khối ẩn để"
-    " giao diện hiện nút chọn nhanh: <!--IGM360_CHONNHANH [\"Lựa chọn 1\", \"Lựa chọn 2\"]--> – từ 02 đến 04 lựa chọn, mỗi"
-    " lựa chọn tối đa 40 ký tự, không thêm lựa chọn kiểu \"Ý khác\" (giao diện tự có). Không dùng khối này trong trường hợp khác.")
+    " giao diện hiện nút chọn nhanh: <!--IGM360_CHONNHANH {\"nhan\": \"ĐỊA ĐIỂM\", \"cau_hoi\": \"Câu hỏi ngắn\", \"lua_chon\":"
+    " [\"Lựa chọn 1\", \"Lựa chọn 2\"]}--> – nhãn 02 đến 04 tiếng viết hoa, tối đa 20 ký tự; câu hỏi nhắc lại ngắn, tối đa 200"
+    " ký tự; từ 02 đến 04 lựa chọn, mỗi lựa chọn tối đa 40 ký tự, không thêm lựa chọn kiểu \"Ý khác\" (giao diện tự có)."
+    " Không dùng khối này trong trường hợp khác.")
 CHU_DAN_TC = CHU_DAN_KYNANG + "\n\n" + CHU_DAN_CHONNHANH   # phần dặn riêng lượt trò chuyện: K19 rồi câu dặn chọn nhanh
 
 THU = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật")   # như mã gốc `server/main.py` 37093
