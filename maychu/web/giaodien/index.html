@@ -1414,6 +1414,21 @@ body.dien-thoai #app.mb{overflow:visible}
 /* SOAT-GD-0101 (02): đệm đáy #app = đúng cao thanh tab (--cao-tab đo thật) – ở cuối cuộc và khi cuộn, đáy khối nhập cùng 01 chỗ (QĐ677).
    SOAT-GD-0101b (L02-05PX): thanh tab cố định cao 60 (nội dung 59,5) – số nguyên, chiều cao trang không bị làm tròn, khít 0 px */
 .mb #p08 .tc-day{position:sticky;bottom:var(--cao-tab,0px);z-index:30;background:var(--khoi);border-top:1px solid var(--ke);padding:8px 0 4px}
+/* 0.11.0 P16 T7-06 PD57 – nút về tin mới nhất + mép nhạt (khối <CUON> app.js; bản vẽ đã duyệt 68.Banve_Trochuyen_0110 TC_xuong,
+   TC_xuong_moi): nút giữa khung, nổi trên khối ô nhập; tròn 40 viền --ke nền --khoi bóng nhẹ, mũi tên --chu 18; có tin mới thành nút 36 bo 18
+   "Tin mới" 13/600 --xanh-chu; điện thoại 44. Mép nhạt 16 px bằng mặt nạ (chỉ độ trong, 0 màu) khi .tc-than tự cuộn và còn nội dung phía đó.
+   Đợt này 0 dải 36 px, trần 1024 giữ 280 (Phieudung PD57; dải + trần 244 + M19 chuyển đợt 3). */
+#p08 .tc-day{position:relative}
+.tc-xuong{position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);z-index:5;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:40px;height:40px;padding:0;border-radius:20px;background:var(--khoi);border:1px solid var(--ke);box-shadow:0 4px 12px rgba(var(--bong),.12);color:var(--chu);cursor:pointer}
+.tc-xuong[hidden]{display:none}
+.tc-xuong.moi{width:auto;height:36px;padding:0 14px;border-radius:18px;font-size:13px;color:var(--xanh-chu)}
+.tc-xuong.moi b{font-weight:600}
+.mb .tc-xuong{width:44px;height:44px;border-radius:22px}
+.mb .tc-xuong.moi{width:auto;height:44px}
+#app:not(.mb) #p08 .tc-than.mep-tren{-webkit-mask-image:linear-gradient(to bottom,transparent 0,black 16px);mask-image:linear-gradient(to bottom,transparent 0,black 16px)}
+#app:not(.mb) #p08 .tc-than.mep-duoi{-webkit-mask-image:linear-gradient(to bottom,black calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to bottom,black calc(100% - 16px),transparent 100%)}
+#app:not(.mb) #p08 .tc-than.mep-tren.mep-duoi{-webkit-mask-image:linear-gradient(to bottom,transparent 0,black 16px,black calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,black 16px,black calc(100% - 16px),transparent 100%)}
+/* het T7-06 */
 /* 0.10.1 P3 – cột hội thoại kéo độ rộng, thu gọn (QĐ426, QĐ427, QĐ672; Quychuan dòng 418; VE0101_11, _13): độ rộng --tc-cot đặt trên #p08
    (240 / 260 / 420, chừa khung chat ≥ 480); vạch kéo 2 px bo 1 giữa khe 08, rê / kéo / chọn phím hiện màu chính; thu gọn: dải 56 px còn
    03 nút (Mở lại cột · Trò chuyện mới · tìm – QĐ686). Chỉ máy tính. */
@@ -2270,7 +2285,7 @@ body.dien-thoai #app.mb{overflow:visible}
       <div class="mau"><button class="chip" data-tc-mau>Hôm qua nạp bao nhiêu lô, lỗi gì?</button><button class="chip" data-tc-mau>Mục Chờ duyệt còn việc nào trên 01&nbsp;triệu?</button><button class="chip" data-tc-mau>Tỷ giá MYR tuần này</button><button class="chip" data-tc-mau>Mã sàn nào chưa ghép SKU?</button></div></div></div>
           <div data-s="tc:co dang" id="ds-tin"></div>
         </div>
-        <div class="tc-day"><div class="tc-nhap"><input id="tc-o" placeholder="Hỏi về số liệu, mục Chờ duyệt, mục Bộ mã chung…">
+        <div class="tc-day"><button type="button" class="tc-xuong" id="tc-xuong" data-cuon-day hidden></button><div class="tc-nhap"><input id="tc-o" placeholder="Hỏi về số liệu, mục Chờ duyệt, mục Bộ mã chung…">
           <button class="nut-tron" data-s="tc:co rong" data-tc-gui><svg
   style="flex:none;vertical-align:middle;color:var(--chu-tren-nut)" class="lucide lucide-arrow-up"
   xmlns="http://www.w3.org/2000/svg"
