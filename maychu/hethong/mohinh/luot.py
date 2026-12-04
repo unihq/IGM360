@@ -103,6 +103,21 @@ def dang_trong_so(luot_id: str) -> bool:
         return luot_id in _DANG
 
 
+def dung(luot_id: str, nguoidung_id: str) -> dict:
+    """0.11.0 P16 T7-01 (PD60, A23): người bấm Dừng. Chỉ đặt cờ `Nghe.dung` – luồng đọc CLI (`congai._chay_dan` /
+    `_chay_as`, chờ chỗ) thấy cờ thì ngắt cả nhóm tiến trình (`dung_nhom`) và ném `DaDung`; nhánh `DaDung` có sẵn của
+    `trochuyen._chay_luot` ghi phần chữ đã có `trangthai='dung'`, G02 'huy', F04 01 dòng, phát sự kiện `dung`.
+    Lượt của người khác / không có → LookupError (404); lượt đã xong hoặc không có người nghe (đường đồng bộ) → ValueError
+    (409). Bấm lại khi lượt chưa kịp dừng: đặt lại cờ, không ghi thêm."""
+    lt = lay(luot_id, nguoidung_id)
+    if lt is None:
+        raise LookupError("khong_co")
+    if lt.ket_thuc or lt.nghe is None or not dang_trong_so(luot_id):
+        raise ValueError("da_xong")
+    lt.nghe.dung.set()
+    return {"trangthai": "dung"}
+
+
 # ---------------- G02 ----------------
 def mo_g02(luot_id: str, hoithoai_id: str, tin_hoi_id: str, thumuc=None, them: dict | None = None) -> str | None:
     """Ghi 01 dòng G02 `dangchay`. Cuộc đang có lượt chạy (cùng `khoa_chongtrung`) thì không ghi, trả mã lượt đó.

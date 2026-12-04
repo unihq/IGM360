@@ -1250,13 +1250,29 @@ def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
         raise HTTPException(404, str(e))
 
 
+CHU_LUOT_HET = "Câu trả lời này đã xong hoặc không còn chạy. {Gọi} mở lại hội thoại để xem"   # QĐ358 (N2 câu 2), không dấu chấm cuối
+
+
+@router.post("/trochuyen/luot/{luot_id}/dung")
+def dung_luot(luot_id: str, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P16 T7-01 – A23 (PD60, BV #22): người bấm Dừng lượt đang trả lời. 200 {"trangthai": "dung"}; lượt của người
+    khác / không có → 404; lượt đã xong → 409 (cùng câu QĐ358 – 0 chữ mới). Kết quả dừng đi qua luồng sự kiện (`dung`);
+    F04 01 dòng do nhánh `DaDung` ghi (không ghi thêm ở đây)."""
+    try:
+        return luot.dung(luot_id, p["nguoidung_id"])
+    except LookupError:
+        raise HTTPException(404, hoso.ghep_xungho(CHU_LUOT_HET, _hs(p))) from None
+    except ValueError:
+        raise HTTPException(409, hoso.ghep_xungho(CHU_LUOT_HET, _hs(p))) from None
+
+
 @router.get("/trochuyen/luot/{luot_id}/sukien")
 async def su_kien_luot(luot_id: str, request: Request, tu: int = 0, p: dict = Depends(can_dang_nhap)):
     """Luồng sự kiện (SSE) của 01 lượt: bat_dau, cho, chu, buoc, lam_lai, xong, dung, loi. Có số thứ tự (`id:`), phát
     lại từ `tu` hoặc `Last-Event-ID`; 15 giây không có gì thì gửi 01 dòng giữ kết nối. Lượt của người khác: 404."""
     lt = luot.lay(luot_id, p["nguoidung_id"])
     if lt is None:
-        raise HTTPException(404, hoso.ghep_xungho("Câu trả lời này đã xong hoặc không còn chạy. {Gọi} mở lại hội thoại để xem", _hs(p)))   # QĐ358 (N2 câu 2), không dấu chấm cuối
+        raise HTTPException(404, hoso.ghep_xungho(CHU_LUOT_HET, _hs(p)))
     try:
         tu = max(tu, int(request.headers.get("last-event-id") or 0))
     except ValueError:
