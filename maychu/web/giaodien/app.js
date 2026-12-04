@@ -2680,7 +2680,7 @@ function huDau() {   // dòng trạng thái trên bong bóng đang chạy
   return dong(CHU_TC['5'][0]);
 }
 function huXong(tl) { huDung(); if (tl && tl.id && HU.n) HU.xong[tl.id] = HU.dang === 'viet' ? HU.dung : huGiay(); }   // số giây chỉ giữ trong phiên
-const huKhoi = (dau, ds) => '<div class="hu-khoi"><button type="button" class="hu-mo" aria-expanded="false" data-hu-mo>' + dau
+const huKhoi = (dau, ds, lop) => '<div class="hu-khoi' + (lop ? ' ' + lop : '') + '"><button type="button" class="hu-mo" aria-expanded="false" data-hu-mo>' + dau
   + '</button><div class="hu-ds" hidden><ul>' + ds.join('') + '</ul></div></div>';
 function huTin(x) {   // tin đã lưu: ✓ "Đã chạy nn bước" gập sẵn, mở ra danh sách TÊN bước (0 tham số)
   const b = x && x.phu && x.phu.buoc; if (!b || !(b.so > 0)) return '';
@@ -2691,7 +2691,7 @@ function huTin(x) {   // tin đã lưu: ✓ "Đã chạy nn bước" gập sẵn
 function huNguon(x) {   // "Nguồn · nn" gập sẵn dưới câu trả lời; link hiện tên miền (Diem_Thietke nhóm 5.2), mở thẻ mới
   const ds = (x && x.phu && Array.isArray(x.phu.nguon_web) ? x.phu.nguon_web : []).map(u => { if (typeof u !== 'string' || !/^https?:\/\/\S+$/i.test(u)) return '';
     try { return '<li><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(new URL(u).hostname) + '</a></li>'; } catch (e) { return ''; } }).filter(Boolean);
-  return ds.length ? huKhoi(huChev() + '<span>' + CHU_TC['14'][0] + ' · ' + hai(ds.length) + '</span>', ds) : '';
+  return ds.length ? huKhoi(huChev() + '<span>' + CHU_TC['14'][0] + ' · ' + hai(ds.length) + '</span>', ds, 'hu-nguon') : '';   // nút viền như TC_xuong (BV đã duyệt)
 }
 function huMo(nut) { const k = nut.closest('.hu-khoi'), d = k && k.querySelector('.hu-ds'); if (!d) return;
   const mo = nut.getAttribute('aria-expanded') !== 'true'; nut.setAttribute('aria-expanded', String(mo)); d.hidden = !mo; }
