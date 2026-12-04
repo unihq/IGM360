@@ -42,16 +42,26 @@ class KiemQD744HangDay(unittest.TestCase):
     def test_c7b01_hai_trang_thai_nguon(self):
         """KT-0110-C7B-01 (QA lượt ⑦b, CPO SUA-C7B-01): máy tính – khối ô nhập cao 94 dù hàng chọn mô hình rỗng (0), chữ (18) hay nút (30).
 
-        CTO đo 0ed7052 (1440 × 900): rỗng → ô nhập 815, chữ 18 → 797, nút 30 → 785 (QA). Sau sửa hàng luôn cao 30, lề dưới 4.
+        CTO đo 0ed7052 (1440 × 900): rỗng → ô nhập 815, chữ 18 → 797, nút 30 → 785 (QA). Sửa lần 01 (3fec179): hàng luôn cao 30, lề dưới 4.
+        QĐ751 (anh "Chọn B" 04/12/2026 23:46; đích CDO 91.Soatcheo_C7B01): hàng cao 24, lề trên -12, lề dưới 10, canh trên; nút mô hình
+        cao 24 đệm ngang 8 → ô nhập 797 / 665 mọi trạng thái; nút 857–881 (khe 08 trên / 10 dưới); dòng "Chưa có nguồn AI…" 857–875.
         """
-        self.assertEqual(luat(self.html, "#app:not(.mb) .tc-duoi"), ["height:30px;margin-bottom:4px"])
+        self.assertEqual(luat(self.html, "#app:not(.mb) .tc-duoi"),
+                         ["height:24px;margin-top:-12px;margin-bottom:10px;align-items:flex-start"])
+        self.assertEqual(luat(self.html, "#app:not(.mb) .tc-duoi .mh-nut"), ["height:24px;padding:0 8px"])
+        self.assertIn(".mh-nut{height:30px;padding:0 10px;", self.html)                             # điện thoại: SUA-390-MH44 làm riêng
         self.assertIn(".tc-duoi{display:flex;align-items:center;gap:8px;margin:-12px 24px 16px;max-width:860px;align-self:center;"
                       "width:calc(100% - 48px)}", self.html)                                  # lề trên -12 giữ; điện thoại giữ
         self.assertIn(".mb .tc-duoi{margin:-6px 12px 10px;width:calc(100% - 24px)}", self.html)
         self.assertIn(".tc-nhap{display:flex;align-items:center;gap:8px;margin:0 24px 20px;", self.html)
-        o_nhap, le_nhap, le_tren, hang, le_duoi = 52, 20, -12, 30, 4                          # ô nhập 52 (CTO đo)
-        for noi_dung in (0, 18, 30):                                                             # rỗng · chữ · nút mô hình
+        o_nhap, le_nhap, le_tren, hang, le_duoi = 52, 20, -12, 24, 10                         # ô nhập 52 (CTO đo)
+        for noi_dung in (0, 18, 24):                                                             # rỗng · chữ · nút mô hình 24
             self.assertEqual(o_nhap + le_nhap + le_tren + max(hang, noi_dung) + le_duoi, 94)     # = .tc-chan 94 → mép trên trùng
+        for mep_nhap in (797, 665):                                                              # 1440 × 900 · 1024 × 768
+            tren = mep_nhap + o_nhap + le_nhap + le_tren                                         # canh trên: nút, chữ bắt đầu cùng mép
+            self.assertEqual(tren - (mep_nhap + o_nhap), 8)                                      # khe 08 dưới ô nhập
+            self.assertEqual(mep_nhap + 94 - (tren + 24), 10)                                    # khe 10 dưới nút
+        self.assertEqual((797 + 60, 797 + 60 + 24, 797 + 60 + 18), (857, 881, 875))             # đích CDO: nút 857–881, chữ 857–875
 
     def test_m26_mo_the_thoi_theo_day(self):
         """GitHub #271 M26 (390): bấm Xem toàn văn / Thu gọn thẻ đề xuất kỹ năng → thôi theo đáy TRƯỚC khi vẽ lại thẻ (PD57 không kéo thẻ)."""
