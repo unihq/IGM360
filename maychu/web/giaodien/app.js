@@ -2730,7 +2730,8 @@ const ttMocVach = (n, dang) => n < 2 ? '' : '<div class="tt-moc" id="tc-moc" tab
 const ttMocNut = (n, dang) => n < 2 ? '' : '<button type="button" class="nut-ico tt-moc-nut" id="tc-moc-nut" aria-label="' + CHU_TC['13'][0] + '" title="' + CHU_TC['13'][0]
   + '" data-moc-mo>' + icoMau(ICON.list, 'var(--phu)', 16) + '<span>' + hai(dang + 1) + '/' + hai(n) + '</span></button>';
 const ttHep = () => (typeof S === 'object' && S.xem === 'mb') || window.innerWidth < 860;
-// QĐ753 (ảnh 419 A): hộp mốc cách mép trong vùng tin 24 px, tính cả khi vùng tin có thanh cuộn (cuon = offsetWidth − clientWidth)
+// QĐ753 (ảnh 419 A): hộp mốc cách mép trong vùng tin 24 px, tính cả khi vùng tin có thanh cuộn (cuon = offsetWidth − clientWidth);
+// giuaPhai = mép trong viền khung giữa (khối chứa của hộp tuyệt đối – .tc-giua viền 01 px, trước tính từ mép ngoài nên lùi 01 px)
 // → khe bong bóng ↔ vạch mốc luôn bằng đệm phải .tc-than.co-moc (67) − 24 − 04 − 20 = 19 px, ở mọi khổ máy tính.
 const TT_MOC_LE = 24;
 const ttMocPhai = (giuaPhai, thanPhai, cuon) => Math.round(giuaPhai - thanPhai + (cuon || 0) + TT_MOC_LE);
@@ -2750,7 +2751,7 @@ function ttVeMoc() {   // vẽ lại theo các câu hỏi đang có trong #ds-ti
   than.classList.toggle('co-moc', n >= 2 && !hep); if (n < 2) return;
   if (hep) { const t = dau.querySelector('#tc-tieude'); (t || dau.lastElementChild).insertAdjacentHTML('afterend', ttMocNut(n, dang)); return; }
   giua.insertAdjacentHTML('beforeend', ttMocVach(n, dang));
-  const v = document.querySelector('#tc-moc'); v.style.right = ttMocPhai(giua.getBoundingClientRect().right, than.getBoundingClientRect().right, than.offsetWidth - than.clientWidth) + 'px';
+  const v = document.querySelector('#tc-moc'); v.style.right = ttMocPhai(giua.getBoundingClientRect().left + giua.clientLeft + giua.clientWidth, than.getBoundingClientRect().right, than.offsetWidth - than.clientWidth) + 'px';
   const mo = () => { clearTimeout(TT.mocHen); TT.mocHen = setTimeout(ttMocMoDs, TT_MOC_GIU); };
   const thoi = () => { clearTimeout(TT.mocHen); TT.mocHen = setTimeout(() => { const l = document.querySelector('#tc-moc-ds'); if (l && !l.matches(':hover')) l.remove(); }, 200); };
   v.addEventListener('pointerenter', mo); v.addEventListener('focus', mo); v.addEventListener('pointerleave', thoi);

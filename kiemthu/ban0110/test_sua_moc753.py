@@ -82,6 +82,14 @@ class KiemSuaMoc753(unittest.TestCase):
                     self.assertGreater(h["hop_trai"], h["bong_phai"], h)
                     self.assertLessEqual(h["hop_phai"], h["mep_cuon"], h)
 
+    def test_moc753_mep_trong_vien(self):
+        """Hộp mốc là khối tuyệt đối trong .tc-giua (viền 01 px): right tính từ mép TRONG viền khung giữa và mép trong thanh cuộn.
+        Đo máy thử 1292438 khi còn lấy mép ngoài: khe 18 / 15 / 15 – thiếu đúng 01 px viền ở cả 03 khổ."""
+        js = kn_node.doc("app.js")
+        self.assertIn("v.style.right = ttMocPhai(giua.getBoundingClientRect().left + giua.clientLeft + giua.clientWidth, "
+                      "than.getBoundingClientRect().right, than.offsetWidth - than.clientWidth) + 'px';", js)
+        self.assertNotIn("Math.round(giua.getBoundingClientRect().right - than.getBoundingClientRect().right + 24)", js)
+
     def test_moc753_chi_may_tinh(self):
         """Điện thoại không đổi: lề chỉ áp #app:not(.mb); điện thoại vùng tin giữ đệm 14."""
         html = kn_node.doc("index.html")
