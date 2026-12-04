@@ -177,6 +177,79 @@ class KiemPD58Trich(unittest.TestCase):
 
 
 @unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
+class KiemPD58ChonNhanhGd(unittest.TestCase):
+    """Cụm d – nút chọn nhanh (BV #21; chữ ĐÃ DUYỆT CHU_TC '10' "{NHÃN} {câu hỏi}", "{lựa chọn}", "Ý khác…"; CDA phiếu 23 mục 45 (h)):
+    đọc 02 dạng `phu.chon_nhanh` (mảng cũ / đối tượng mới), kiểm kiểu, cắt lại trần; chỉ tin AI cuối vẽ; 03 khóa qua esc."""
+    DS = "const ds = (pcn, them) => [{id: 'q1', vai: 'nguoi', noidung: 'Hỏi'}, {id: 'a1', vai: 'ai', noidung: 'Đáp', phu: {chon_nhanh: pcn}}].concat(them || []);"
+
+    def ve(self, pcn, them="null"):
+        return chay(self.DS + f" const d = ds({pcn}, {them}); console.log(JSON.stringify(ttCnHtml(d[1], d)));")
+
+    def test_pd58_cn_h_mang_cu(self):
+        h = self.ve("['Có', 'Không']")
+        self.assertEqual(re.findall(r'data-cn="([^"]*)"', h), ["Có", "Không"])
+        self.assertNotIn("tt-cn-dau", h)                                                        # 0 hàng nhãn
+        self.assertIn('data-cn-khac>Ý khác…</button>', h)                                       # chữ duyệt '10'[2]
+
+    def test_pd58_cn_h_doi_tuong(self):
+        h = self.ve("{nhan: 'ĐỊA ĐIỂM', cau_hoi: 'Bạn muốn xem nơi nào?', lua_chon: ['Hà Nội', 'Đà Nẵng']}")
+        self.assertIn('<div class="tt-cn-dau"><span class="tt-cn-nhan">ĐỊA ĐIỂM</span><span>Bạn muốn xem nơi nào?</span></div>', h)
+        self.assertEqual(re.findall(r'data-cn="([^"]*)"', h), ["Hà Nội", "Đà Nẵng"])
+        h = self.ve("{nhan: '', cau_hoi: 'Chỉ câu hỏi', lua_chon: ['x']}")
+        self.assertIn('<div class="tt-cn-dau"><span>Chỉ câu hỏi</span></div>', h)               # có 01 trong 02 → vẫn vẽ hàng
+        h = self.ve("{nhan: 'NHÃN', lua_chon: ['x']}")
+        self.assertIn('<div class="tt-cn-dau"><span class="tt-cn-nhan">NHÃN</span></div>', h)
+
+    def test_pd58_cn_h_thoat_ky_tu(self):
+        x = "'<img src=x onerror=alert(1)>'"
+        h = self.ve("{nhan: " + x + ", cau_hoi: " + x + ", lua_chon: [" + x + "]}")
+        self.assertNotIn("<img", h)
+        self.assertEqual(h.count("&lt;img src=x onerror=alert(1)&gt;"), 3)
+
+    def test_pd58_cn_h_sai_kieu_cat_tran(self):
+        """Dữ liệu sửa tay: kiểu sai → ''; > trần → cắt lại (nhãn 20, câu hỏi 200, lựa chọn 04 × 40); 0 lựa chọn hợp lệ → không vẽ."""
+        kq = chay(self.DS + " console.log(JSON.stringify([ttCnDoc({chon_nhanh: {nhan: 5, cau_hoi: ['x'], lua_chon: ['a', 7, '', 'b']}}),"
+                  " ttCnDoc({chon_nhanh: {nhan: 'N'.repeat(30), cau_hoi: 'C'.repeat(300), lua_chon: ['1', '2', '3', '4', '5', 'L'.repeat(50)]}}),"
+                  " ttCnDoc({chon_nhanh: {nhan: 'A', lua_chon: [1, null]}}), ttCnDoc({chon_nhanh: 'Có'}), ttCnDoc({}), ttCnDoc(null),"
+                  " ttCnDoc({chon_nhanh: ['😀'.repeat(45)]}).lua_chon[0].length]));")
+        self.assertEqual(kq[0], {"nhan": "", "cau_hoi": "", "lua_chon": ["a", "b"]})
+        self.assertEqual((len(kq[1]["nhan"]), len(kq[1]["cau_hoi"]), kq[1]["lua_chon"]), (20, 200, ["1", "2", "3", "4"]))
+        self.assertEqual(kq[2:6], [None, None, None, None])
+        self.assertEqual(kq[6], 80)                                                               # 40 emoji = 80 đơn vị UTF-16, không cắt đôi
+
+    def test_pd58_cn_h_chi_tin_ai_cuoi(self):
+        kq = chay(self.DS + " const a = ds(['Có']); const b = ds(['Có'], [{id: 'q2', vai: 'nguoi', noidung: 'Tiếp'}]);"
+                  " const c = ds(['Có'], [{id: 'a2', vai: 'ai', noidung: 'Sau'}]);"
+                  " console.log(JSON.stringify([ttCnHtml(a[1], a), ttCnHtml(b[1], b), ttCnHtml(c[1], c), ttCnHtml(a[1])]));")
+        self.assertIn('class="tt-cn"', kq[0])
+        self.assertEqual(kq[1:], ["", "", ""])                                                   # có tin sau / không có danh sách → không vẽ
+
+    def test_pd58_cn_h_gan_tinhtml_gui(self):
+        """tinHtml gọi ttCnHtml(x, arguments[2]) sau chip tệp; bấm lựa chọn gửi đúng chữ như tin người dùng; "Ý khác…" đưa con trỏ vào ô nhập;
+        đang gửi thì bỏ hàng nút của tin AI cũ."""
+        js = kn_node.doc("app.js")
+        th = js[js.index("function tinHtml(x) {"):js.index("function veTin(ds, giu)")]
+        self.assertLess(th.index("xdChip(x)"), th.index("(typeof ttCnHtml === 'function' ? ttCnHtml(x, arguments[2]) : '')"))
+        self.assertLess(th.index("ttCnHtml(x, arguments[2])"), th.index("'<div class=\"tn-meta\""))
+        self.assertIn("if ('cn' in d) { guiTin(d.cn); return; }", js)
+        self.assertIn("if ('cnKhac' in d) { const o = $('#tc-o'); if (o) o.focus(); return; }", js)
+        g = js[js.index("async function guiTin(chu) {"):]
+        self.assertIn("$('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); if (typeof ttCnBo === 'function') ttCnBo();", g[:900])
+
+    def test_pd58_cn_css(self):
+        """Bản vẽ chat.js dòng 196: viền trên --ke, đệm trên 10, khe 08; nhãn viền --ke bo 6, chữ --phu 700 – cỡ 11 của bản vẽ → 12
+        (Quychuan 06 cỡ, như CPO SUA-T707-1 (b)); "Ý khác…" chữ --phu; điện thoại nút ≥ 44 (Quychuan dòng 447); 0 vạch trái."""
+        html = kn_node.doc("index.html")
+        self.assertEqual(luat(html, ".tt-cn"), ["border-top:1px solid var(--ke);padding-top:10px;display:flex;flex-direction:column;gap:8px"])
+        self.assertEqual(luat(html, ".tt-cn-dau"), ["display:flex;gap:8px;align-items:center;font-size:13px"])
+        self.assertEqual(luat(html, ".tt-cn-nhan"), ["flex:none;font-size:12px;font-weight:700;color:var(--phu);border:1px solid var(--ke);"
+                                                     "border-radius:6px;padding:1px 6px"])
+        self.assertEqual(luat(html, ".tt-cn-ds"), ["display:flex;flex-wrap:wrap;gap:8px"])
+        self.assertEqual(luat(html, ".tt-cn-khac"), ["color:var(--phu)"])
+        self.assertEqual(luat(html, ".mb .tt-cn .chip"), ["height:44px"])
+
+
+@unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
 class KiemPD58Moc(unittest.TestCase):
     """Cụm c – thanh mốc câu hỏi (BV #14; TC_moc đã duyệt; Quychuan "Thanh mốc câu hỏi"; chữ ĐÃ DUYỆT CHU_TC '13')."""
 

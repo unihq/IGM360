@@ -142,9 +142,9 @@ def them_dan_duyet(codinh: str | None) -> str:
 # T7-07 cụm d (CDA phiếu 23 mục 45, CPO chốt B): khối {nhãn, câu hỏi, lựa chọn} như mã gốc `chat-ask.js` {header, question, options}.
 CHU_DAN_CHONNHANH = (
     "Khi câu trả lời kết thúc bằng 01 câu hỏi để người dùng chọn hướng làm tiếp, được thêm ngay sau câu hỏi đúng 01 khối ẩn để"
-    " giao diện hiện nút chọn nhanh: <!--IGM360_CHONNHANH {\"nhan\": \"ĐỊA ĐIỂM\", \"cau_hoi\": \"Câu hỏi ngắn\", \"lua_chon\":"
-    " [\"Lựa chọn 1\", \"Lựa chọn 2\"]}--> – nhãn 02 đến 04 tiếng viết hoa, tối đa 20 ký tự; câu hỏi nhắc lại ngắn, tối đa 200"
-    " ký tự; từ 02 đến 04 lựa chọn, mỗi lựa chọn tối đa 40 ký tự, không thêm lựa chọn kiểu \"Ý khác\" (giao diện tự có)."
+    " giao diện hiện nút chọn nhanh: <!--IGM360_CHONNHANH {\"nhan\": \"<nhãn 02–04 tiếng theo nội dung câu hỏi>\", \"cau_hoi\":"
+    " \"<câu hỏi ngắn>\", \"lua_chon\": [\"Lựa chọn 1\", \"Lựa chọn 2\"]}--> – nhãn viết hoa, tối đa 20 ký tự; câu hỏi tối đa 200"
+    " ký tự; 02–04 lựa chọn, mỗi lựa chọn tối đa 40 ký tự, không thêm lựa chọn kiểu \"Ý khác\" (giao diện tự có)."
     " Không dùng khối này trong trường hợp khác.")
 CHU_DAN_TC = CHU_DAN_KYNANG + "\n\n" + CHU_DAN_CHONNHANH   # phần dặn riêng lượt trò chuyện: K19 rồi câu dặn chọn nhanh
 

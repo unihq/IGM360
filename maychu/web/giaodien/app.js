@@ -2756,6 +2756,24 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', ev => { if (ev.target && ev.target.classList && ev.target.classList.contains('tt-nen')) ttMocDong(); });
   const ds = document.querySelector('#ds-tin'); if (ds && typeof MutationObserver === 'function') new MutationObserver(() => sau(ttVeMoc)).observe(ds, {childList: true});
 }
+// Cụm d – nút chọn nhanh (BV #21; chữ ĐÃ DUYỆT CHU_TC '10'; CDA phiếu 23 mục 45 (4)): đọc 02 dạng `phu.chon_nhanh` – mảng (tin lưu
+// trước cụm d) / đối tượng {nhan, cau_hoi, lua_chon}; kiểm kiểu, cắt lại trần như máy chủ (phòng dữ liệu sửa tay); chỉ tin AI CUỐI vẽ.
+const TT_CN = {nhan: 20, cau_hoi: 200, lua: 40, so: 4};
+const ttCnChu = (x, n) => typeof x === 'string' ? Array.from(x.replace(/\s+/g, ' ').trim()).slice(0, n).join('') : '';
+function ttCnDoc(phu) {
+  const v = phu && phu.chon_nhanh, o = Array.isArray(v) ? {lua_chon: v} : (v && typeof v === 'object' ? v : null); if (!o) return null;
+  const ds = Array.isArray(o.lua_chon) ? o.lua_chon.map(x => ttCnChu(x, TT_CN.lua)).filter(Boolean).slice(0, TT_CN.so) : [];
+  return ds.length ? {nhan: ttCnChu(o.nhan, TT_CN.nhan), cau_hoi: ttCnChu(o.cau_hoi, TT_CN.cau_hoi), lua_chon: ds} : null;
+}
+function ttCnHtml(x, ds) {
+  if (!Array.isArray(ds) || ds[ds.length - 1] !== x) return '';   // chỉ tin AI cuối (đã có tin sau / tải thêm tin cũ → không vẽ)
+  const c = ttCnDoc(x.phu); if (!c) return '';
+  const dau = c.nhan || c.cau_hoi ? '<div class="tt-cn-dau">' + (c.nhan ? '<span class="tt-cn-nhan">' + esc(c.nhan) + '</span>' : '')
+    + (c.cau_hoi ? '<span>' + esc(c.cau_hoi) + '</span>' : '') + '</div>' : '';   // hàng "{NHÃN} {câu hỏi}" khi có ít nhất 01 trong 02
+  return '<div class="tt-cn">' + dau + '<div class="tt-cn-ds">' + c.lua_chon.map(l => '<button type="button" class="chip" data-cn="' + esc(l) + '">'
+    + esc(l) + '</button>').join('') + '<button type="button" class="chip tt-cn-khac" data-cn-khac>' + CHU_TC['10'][2] + '</button></div></div>';
+}
+const ttCnBo = () => document.querySelectorAll('#ds-tin .tt-cn').forEach(e => e.remove());   // đang gửi câu mới → bỏ nút của tin AI cũ
 const ttChep = () => CHU_TC['11'][4];   // chữ ĐÃ DUYỆT '11' "Sao chép" cho nút chép dòng mô hình (khối chưa nạp → giữ chữ cũ "Chép")
 // </THAOTAC>
 function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
@@ -2772,6 +2790,7 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
       : cum(x.noidung).split(/\n{2,}/).map(o => '<p>' + o.replace(/\n/g, '<br>') + '</p>').join(''))
     + (typeof huNguon === 'function' ? huNguon(x) : '')   // PD56: "Nguồn · nn" gập sẵn dưới câu trả lời
     + (typeof xdChip === 'function' ? xdChip(x) : '')   // 0.11.0 PD85: chip tệp AI tạo (Tải về; trang web thêm Xem)
+    + (typeof ttCnHtml === 'function' ? ttCnHtml(x, arguments[2]) : '')   // T7-07 PD58 cụm d: nút chọn nhanh – chỉ tin AI cuối
     + (x.ghim_hong || x.md_hong ? '<div class="tn-meta mh-vang"' + ((x.ghim_hong || x.md_hong || {}).loi_ct ? ' title="' + esc((x.ghim_hong || x.md_hong).loi_ct) + '"' : '') + '>' + icoMau(ICON['circle-alert'], 'var(--xem)', 13) + '<span>' + chuGhimHong(x) + '</span></div>' : '')
     + '<div class="tn-meta"' + (tieuTraLoi(x) ? ' title="' + esc(tieuTraLoi(x)) + '"' : '') + '>' + cum(nhanTraLoi(x)) + '<button class="nut-ico nho" title="' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '" aria-label="' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '" data-chep-tin="' + esc(x.id) + '">' + ICON.copy + '</button>'
     + (typeof ttAi === 'function' ? ttAi(x) : '') + '</div></div></div>';   // T7-07 PD58: giờ, Trích dẫn, cảm xúc (ẩn lúc nghỉ)
@@ -2951,7 +2970,7 @@ async function guiTin(chu) {
   const o = $('#tc-o'); if (S.tc === 'dang') return;
   const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd) return;   // T7-07 PD58: ghép khối trích
   o.value = ''; const cu = D.tin && D.htId ? D.tin : [], toi = tinHtml({vai: 'nguoi', noidung: nd});
-  $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); S.tc = 'dang'; ve();
+  $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); if (typeof ttCnBo === 'function') ttCnBo(); S.tc = 'dang'; ve();
   const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight;   // vừa gửi: đưa tới đáy
   if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: gửi tin → theo đáy lại, ẩn nút
   try { const ht0 = D.htId, gh = ghimKhoa();   // QĐ180: mỗi tin gửi kèm khóa mô hình ghim (trình duyệt nhớ)
@@ -3990,6 +4009,8 @@ document.addEventListener('click', async ev => {
   if ('chepKhoi' in d) { mdChepKhoi(t); return; }   // 0.11.0 T7-04 PD55: nút chép khối mã / lệnh / bảng
   if ('huMo' in d) { huMo(t); return; }   // 0.11.0 T7-05 PD56: mở / gập danh sách bước, nguồn
   if ('cuonDay' in d) { cuonDay(true); return; }
+  if ('cn' in d) { guiTin(d.cn); return; }   // T7-07 PD58 cụm d: bấm lựa chọn = gửi đúng chữ như tin người dùng
+  if ('cnKhac' in d) { const o = $('#tc-o'); if (o) o.focus(); return; }   // "Ý khác…": người dùng tự gõ
   if (d.trichTin) { ttTrich(d.trichTin); return; }   // 0.11.0 T7-07 PD58 cụm b: khối trích trên ô nhập
   if ('trichBo' in d) { ttBoTrich(); const o = $('#tc-o'); if (o) o.focus(); return; }
   if (d.trichNhay) { ttNhay(d.trichNhay); return; }

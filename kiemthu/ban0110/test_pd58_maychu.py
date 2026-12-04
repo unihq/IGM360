@@ -242,6 +242,13 @@ class KiemPD58CauDan(NenCX):
         phần cố định của lượt TRÒ CHUYỆN, ngay sau K19 (giữ từng byte giữa các lượt); việc khác không có."""
         dan = loidan.CHU_DAN_CHONNHANH
         self.assertIn('<!--IGM360_CHONNHANH {"nhan": ', dan)
+        # CPO T707-D-DAN (QĐ723; CDA 45.1 ghi chú): ví dụ nhãn trung tính – không còn "ĐỊA ĐIỂM" (AI dễ lặp); dài thêm ≤ 150 ký tự so với
+        # câu dặn T7-03 (356 ký tự); vẫn nói trần nhãn 20, câu hỏi 200, lựa chọn 40
+        self.assertNotIn("ĐỊA ĐIỂM", dan)
+        self.assertIn('"nhan": "<nhãn 02–04 tiếng theo nội dung câu hỏi>"', dan)
+        self.assertLessEqual(len(dan) - 356, 150)
+        for tran in ("tối đa 20 ký tự", "tối đa 200 ký tự", "tối đa 40 ký tự"):
+            self.assertIn(tran, dan)
         self.assertEqual(loidan.CHU_DAN_TC, loidan.CHU_DAN_KYNANG + "\n\n" + dan)
         cd = loidan.ghep("trochuyen", None, self.dl)["codinh"]
         self.assertEqual(cd.count(dan), 1)

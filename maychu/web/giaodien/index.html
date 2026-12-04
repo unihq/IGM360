@@ -543,6 +543,13 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tt-cx-ds button{width:32px;height:32px;border:0;background:none;border-radius:50%;font-size:18px;line-height:1;cursor:pointer}
 .tt-cx-ds button[aria-pressed="true"]{background:var(--xam)}
 .mb .tn.mo .tn-hang .nut-ico,.mb .tn.mo .tn-meta .nut-ico,.mb .tt-cx-ds button{width:44px;height:44px}
+/* 0.11.0 P16 T7-07 PD58 cụm d: nút chọn nhanh cuối tin AI (bản vẽ chat.js dòng 196; nhãn cỡ 11 của bản vẽ → 12 theo Quychuan 06 cỡ) */
+.tt-cn{border-top:1px solid var(--ke);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.tt-cn-dau{display:flex;gap:8px;align-items:center;font-size:13px}
+.tt-cn-nhan{flex:none;font-size:12px;font-weight:700;color:var(--phu);border:1px solid var(--ke);border-radius:6px;padding:1px 6px}
+.tt-cn-ds{display:flex;flex-wrap:wrap;gap:8px}
+.tt-cn-khac{color:var(--phu)}
+.mb .tt-cn .chip{height:44px}
 /* 0.11.0 P16 T7-07 PD58 cụm b: khối trích trên ô nhập (QĐ747 P16_trich_*: cùng mép trái / phải .tc-nhap, cách 8; nền --xam, bo 8, 0 vạch trái) */
 .tt-trich{display:flex;align-items:flex-start;gap:10px;box-sizing:border-box;margin:0 24px 8px;max-width:860px;align-self:center;width:calc(100% - 48px);padding:8px 6px 8px 12px;border-radius:8px;background:var(--xam);color:var(--phu);font-size:13px;line-height:1.5}
 .mb .tt-trich{margin:0 12px 8px;width:calc(100% - 24px)}
