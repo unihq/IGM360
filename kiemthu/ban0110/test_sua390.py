@@ -4,7 +4,7 @@ Quychuan 5.19 (vùng bấm điện thoại ≥ 44); Quychuan dòng 110, 121 (06 
 (a) Hàng ô lọc + nút thư mục màn danh sách 390 ở 24–366 (cha .tc-trai đệm 12 + lề .tc-loc 12) → 12–378 trùng ô tìm (CDO đo 0ed7052).
 (b) Nút "Trò chuyện mới" màn danh sách 390 "không thấy" (ảnh CDO T709_ds_390): nút VẪN CÓ nhưng trang còn cuộn 60 px từ màn cuộc
     (CTO đo 519e5b1: html.scrollTop = 60, nút top 8 nằm dưới thanh trên 0–56). Có từ f6dbd4c (0.11.0 P14 cụm 5b, thêm p14MbDs) –
-    không có ở 0.10.1. Sửa: điện thoại về màn danh sách thì cuộn trang về đầu.
+    không có ở 0.10.1. Sửa: điện thoại về màn danh sách thì cuộn trang về đầu ngay (behavior instant – cuộn mượt bị ngắt, kẹt 60).
 (c) Nút chọn mô hình .mh-nut ở 390 cao 30 → 44.
 (d) 02 cỡ chữ lệch sinh ở 0.11.0: .ht-nhan 11 → 12 (8bcedef P14); .xt-go-tieude 15 / 700 → 16 / 600 (1ea71ab P19).
 """
@@ -48,7 +48,7 @@ class KiemSua390(unittest.TestCase):
     def test_390b_ve_danh_sach_cuon_dau(self):
         """(b) p14MbDs(true) ở điện thoại cuộn trang về đầu – nút "Trò chuyện mới" không nằm dưới thanh trên; máy tính không cuộn."""
         than = ham(self.js, "p14MbDs")
-        self.assertIn("if (P14.mbDs && $('#app.mb')) window.scrollTo(0, 0);", than)
+        self.assertIn("if (P14.mbDs && $('#app.mb')) window.scrollTo({top: 0, behavior: 'instant'});", than)   # cuộn mượt bị ngắt khi vẽ lại danh sách (CTO đo: 344 → 60)
         self.assertEqual(than.count("scrollTo"), 1)
 
     def test_390c_nut_mo_hinh_44(self):
