@@ -2803,8 +2803,8 @@ const ttChep = () => CHU_TC['11'][4];   // chữ ĐÃ DUYỆT '11' "Sao chép" c
 // Hộp tua lại cùng kiểu hộp xóa đã duyệt (p14HopXoa): tiêu điểm vào "Hủy"; Esc / Hủy / ✕ trả tiêu điểm về nút đã mở (SUA-T507).
 // CPO T708-LAMRO-CHOT: dòng "Đã dừng trả lời." cho mọi tin AI 'dung' trừ tin kế tiếp là tin xin duyệt (lượt dừng chờ duyệt);
 // "Thử lại" ('8' ô 2) thuộc khối lỗi – không làm ở đây.
-// Học JAVIS dashboard/app.js 87–117 (stopCurrent: dừng đúng lượt đang xem), 3604–3628 (tuaLai: hỏi trước, lỗi đang chạy báo câu riêng,
-// xong thì mở lại cuộc + đặt câu hỏi vào ô nhập) – chỉ đọc, viết lại (QĐ434); không lấy confirm() / alert() (hộp trong trang).
+// Học từ mã gốc (tailieu/Songuongoc.md): dashboard/app.js 87–117 (dừng đúng lượt đang xem), 3604–3628 (hỏi trước, lỗi đang chạy báo câu
+// riêng, xong thì mở lại cuộc + đặt câu hỏi vào ô nhập) – chỉ đọc, viết lại (QĐ434); không lấy confirm() / alert() (hộp trong trang).
 const TD = {nut: null, tua: false, dungId: null};
 const TD_VUONG = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2.5" fill="var(--xanh-chu)"/></svg>';
 const tdCoTrang = () => typeof document !== 'undefined' && !!document.querySelector;
