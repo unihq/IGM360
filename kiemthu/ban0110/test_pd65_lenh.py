@@ -206,6 +206,12 @@ class KiemGoiY(unittest.TestCase):
         d = g.index("$('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay();")
         self.assertIn("if (typeof gyBo === 'function') gyBo();", g[d:d + 300])
         self.assertIn("else if ('tcGui' in d) { if (typeof lhGui === 'function' && lhGui(($('#tc-o') || {}).value)) return; await guiTin(); return; }", js)
+        # CDA SOAT-T807-S2 NÊN (CPO áp): nút "Gửi sau lượt này" cũng chạy lệnh "/" đủ tại chỗ (không vào hàng chờ, không gửi AI);
+        # nhánh lệnh đứng TRƯỚC nhánh tcXep cũ (dòng cũ giữ nguyên – bài pd62 t804 dòng 182)
+        lx = "else if ('tcXep' in d && typeof lhGui === 'function' && lhGui(($('#tc-o') || {}).value)) return;"
+        self.assertIn(lx, js)
+        self.assertLess(js.index(lx), js.index("else if ('tcXep' in d) { await guiTin(); return; }"))
+        self.assertGreater(js.index(lx), js.index("else if ('tcGui' in d)"))
         self.assertIn("gyBo()", js[js.index("async function moHt(id) {"):][:300])
         self.assertIn("gyBo()", js[js.index("else if ('tcMoi' in d)"):][:120])
         self.assertIn("gySauLuot(pX)", js[js.index("const pX = xongLuot(ds, e.tra_loi, gh);"):][:400])

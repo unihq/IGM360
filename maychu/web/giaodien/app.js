@@ -4994,6 +4994,7 @@ document.addEventListener('click', async ev => {
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { if (typeof lhGui === 'function' && lhGui(($('#tc-o') || {}).value)) return; await guiTin(); return; }   // T8-07 PD65
+  else if ('tcXep' in d && typeof lhGui === 'function' && lhGui(($('#tc-o') || {}).value)) return;   // T8-07 PD65 (CDA SOAT-T807-S2 NÊN): lệnh "/" đủ chạy tại chỗ, không vào hàng chờ
   else if ('tcXep' in d) { await guiTin(); return; }   // 0.11.0 T8-04: nút "Gửi sau lượt này" (guiTin → hcXep khi đang chạy)
   else if (d.hcHuy) { await hcHuy(d.hcHuy); return; }   // 0.11.0 T8-04: Hủy câu chờ
   else if ('luumk' in d) { await doiMatKhau(); return; }
