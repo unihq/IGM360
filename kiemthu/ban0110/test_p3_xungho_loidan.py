@@ -22,6 +22,7 @@ from maychu.dulieu import hoso, ketnoi, khoitao, maso, songuoi
 from maychu.hethong import capnhat
 from maychu.hethong.mohinh import congai, loidan, luot, trochuyen
 from maychu.hethong.mohinh import danhmuc_mohinh as dm
+from maychu.hethong.mohinh import nangcli
 from kiemthu.ban075.test_y31 import Nen as NenCong
 
 GOC = Path(__file__).resolve().parents[2]
@@ -431,6 +432,7 @@ class KiemPD10(unittest.TestCase):
 # ---------------- PD11, PD12 ----------------
 class NenGoi(NenCong):
     def setUp(self):
+        self.enterContext(mock.patch.object(nangcli, "ban_trong_goi", return_value=None))   # SUA-MOC-AI (CPO cách A): móc GOI_AI_THAT – không chạy `claude --version` thật (nangcli.ban_trong_goi gọi tên trần); đặt trước mọi lần dm.danh_sach
         super().setUp()
         self.enterContext(mock.patch.dict(os.environ, {"IGM360_THUMUC_CLAUDE": str(self.g / "claude"), "IGM360_LICH": "tat"}))
         self.dl = self.g / "dulieu"
