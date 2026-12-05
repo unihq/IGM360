@@ -3287,7 +3287,8 @@ function tkTai(t) {   // A04: POST /api/trochuyen/tep, thân = byte tệp, đầ
     if (x.upload) x.upload.onprogress = e => { if (!e.lengthComputable) return; const bay = Date.now(); if (bay - lan < 250) return; lan = bay;
       t.nn = Math.min(99, Math.floor(e.loaded * 100 / Math.max(1, e.total))); tkVeThe(t); };
     x.onload = () => { if (t.xhr !== x) return xong(); t.xhr = null; let d = null; try { d = JSON.parse(x.responseText); } catch (e) { d = null; }
-      if (x.status === 200 && d && d.ma_tep) { t.ma = d.ma_tep; t.co = d.co ?? t.co; t.nn = 100; } else t.loi = true;
+      if (x.status === 200 && d && d.ma_tep) { t.ma = d.ma_tep; t.co = d.co ?? t.co; t.nn = 100;
+        if (typeof d.ten === 'string' && d.ten) t.ten = d.ten; } else t.loi = true;   // CDA mục 58: tên máy chủ đã làm sạch (như sau khi tải lại)
       if (x.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
       tkVeThe(t); xong(); };
     x.onerror = () => { if (t.xhr === x) { t.xhr = null; t.loi = true; tkVeThe(t); } xong(); };

@@ -168,9 +168,12 @@ class KiemBoCauDuLieu(NenP13):
 
 class KiemA8GhiNguon(unittest.TestCase):
     def tep_ma(self):
-        ra = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "maychu"], cwd=GOC,
-                            capture_output=True, text=True, encoding="utf-8")
-        if ra.returncode != 0 or not ra.stdout:   # thư mục không có .git (bản archive chạy trong hộp Linux): đọc thẳng cây tệp
+        try:
+            ra = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "maychu"], cwd=GOC,
+                                capture_output=True, text=True, encoding="utf-8")
+        except FileNotFoundError:   # hộp không có lệnh git (CDA SOAT-T805 mục 58, CPO 18:46): như bản archive
+            ra = None
+        if ra is None or ra.returncode != 0 or not ra.stdout:   # thư mục không có .git (bản archive chạy trong hộp Linux): đọc thẳng cây tệp
             return sorted(p.relative_to(GOC).as_posix() for p in (GOC / "maychu").rglob("*.py") if "__pycache__" not in p.parts)
         return [d for d in ra.stdout.splitlines() if d.endswith(".py")]
 
