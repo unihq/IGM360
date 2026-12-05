@@ -42,6 +42,11 @@ jobs:
           # 0.8.0: số bài ghi thành chú thích của lần chạy (đọc được qua API công khai, không cần đăng nhập GitHub).
           # Chỉ lấy 02 dòng tổng kết cuối của unittest ("Ran N tests …" rồi "OK…"/"FAILED…").
           echo "::notice title=Ket qua bai kiem::$(grep -E '^(Ran [0-9]+ tests?|OK|FAILED)' /tmp/ketqua_kiem.txt | tail -n 2 | tr '\n' ' ')"
+          # KQ-296 (CPO chọn A): tên bài hỏng thành chú thích công khai (đọc không cần đăng nhập) – chỉ dòng "FAIL: …" / "ERROR: …"
+          # của unittest (tên bài + lớp), tối đa 10 dòng, mỗi dòng ≤ 200 ký tự, bỏ "::"; 0 bài hỏng thì không ghi. `|| true`: bước
+          # chạy bằng bash -eo pipefail, grep không thấy dòng nào trả mã 1.
+          hong="$( { grep -aE '^(FAIL|ERROR): ' /tmp/ketqua_kiem.txt || true; } | head -n 10 | cut -c1-200 | sed 's/::/ /g' | tr '\n' ';')"
+          if [ -n "$hong" ]; then echo "::notice title=Bai hong::${hong}"; fi
           khoa="$(python -c 'import secrets; print(secrets.token_hex(16))')"   # mã ngẫu nhiên mỗi lượt
           echo "::stop-commands::${khoa}"
           cat /tmp/in_ra_kiem.txt /tmp/ketqua_kiem.txt   # in để xem; dòng lệnh "::…::" trong đây không còn tác dụng
