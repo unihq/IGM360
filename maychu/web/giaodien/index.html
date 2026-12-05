@@ -1224,12 +1224,13 @@ nav.menu .logo{gap:14px;padding-left:20px}
    rê / kéo / focus: vạch 2 px --xanh (kiểu .tc-vach 0.10.1, không nút kéo – C13). Thân khung nền --khoi; Tối: khung (color-scheme dark)
    khác trang (light) nên trình duyệt tự lót nền trắng sau trang như bản vẽ – 0 mã màu viết thẳng. Đặt trước khối khung 0.9.0: lớp mờ
    QĐ715 cần transition .12s (CDO 5.428), khối 0.9.0 giữ 0 chuyển động. */
-#app:not(.mb) #p08.xt-chia .tc-giua{display:grid;grid-template-columns:minmax(0,1fr) 8px var(--xt-rong,400px);grid-template-rows:auto minmax(0,1fr) auto}
+#app:not(.mb) #p08.xt-chia .tc-giua{display:grid;grid-template-columns:minmax(0,1fr) 8px var(--xt-rong,400px);grid-template-rows:auto auto minmax(0,1fr) auto}   /* T9-03a: hàng 2 = thanh ghim */
 #app:not(.mb) #p08.xt-chia .tc-giua>.tc-dau{grid-column:1;grid-row:1}
-#app:not(.mb) #p08.xt-chia .tc-giua>.tc-than{grid-column:1;grid-row:2}
-#app:not(.mb) #p08.xt-chia .tc-giua>.tc-day{grid-column:1;grid-row:3}
-#app:not(.mb) #p08.xt-chia .tc-giua>.xt-vach{grid-column:2;grid-row:1/4}
-#app:not(.mb) #p08.xt-chia .tc-giua>.xt-khung{grid-column:3;grid-row:1/4}
+#app:not(.mb) #p08.xt-chia .tc-giua>.tc-ghim{grid-column:1;grid-row:2}
+#app:not(.mb) #p08.xt-chia .tc-giua>.tc-than{grid-column:1;grid-row:3}
+#app:not(.mb) #p08.xt-chia .tc-giua>.tc-day{grid-column:1;grid-row:4}
+#app:not(.mb) #p08.xt-chia .tc-giua>.xt-vach{grid-column:2;grid-row:1/5}
+#app:not(.mb) #p08.xt-chia .tc-giua>.xt-khung{grid-column:3;grid-row:1/5}
 #app:not(.mb) #p08.xt-phu .tc-giua{position:relative}
 #app:not(.mb) #p08.xt-phu .xt-khung{position:absolute;inset:0;z-index:20;border-radius:11px}
 .mb #p08.xt-mo .xt-khung{position:fixed;inset:0;z-index:92;border-radius:0}
@@ -1664,6 +1665,25 @@ body.dien-thoai #app.mb{overflow:visible}
 #app:not(.mb) #p08 .tc-than.mep-duoi{-webkit-mask-image:linear-gradient(to bottom,black calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to bottom,black calc(100% - 16px),transparent 100%)}
 #app:not(.mb) #p08 .tc-than.mep-tren.mep-duoi{-webkit-mask-image:linear-gradient(to bottom,transparent 0,black 16px,black calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,black 16px,black calc(100% - 16px),transparent 100%)}
 /* het T7-06 */
+/* 0.11.0 P18 T9-03a – thanh ghim tin PD67 J04 (BV #16 = VE-0110 'thaotac'; CDO 112.Sansang_T903 số đo 1440 x 544–1340 y 89–134, 1024
+   x 541–927, 390 x 14–376 y 121–182; CPO HOI-T903a-VITRI chọn A): ngoài vùng cuộn, ngay sau .tc-dau, ngang theo cột tin (lề như .tc-than);
+   chữ "Tin nhắn" 13 đậm --xanh-chu, chữ ghim 01 dòng cắt "…", "+{n} ghim" chữ 12 --phu (QĐ760: T9-03a dạng chữ); ⋯ 28 (điện thoại 44);
+   menu dùng .tcm-menu (rộng 180, mục 36 / 44; "Bỏ ghim" màu chữ thường QĐ761). 0 vạch mép trái (QĐ575). Nháy tin ghim 02 giây (M2). */
+.tc-ghim{position:relative;display:flex;align-items:center;gap:8px;flex:none;background:var(--khoi);border-bottom:1px solid var(--ke);padding:8px 24px;font-size:13px}
+.tc-ghim[hidden]{display:none}
+.tc-ghim>b{color:var(--xanh-chu);font-weight:600;white-space:nowrap}
+.tc-ghim .gt-chu{flex:1;min-width:0;height:28px;line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;background:none;border:0;padding:0;font:inherit;color:var(--chu);cursor:pointer}   /* vùng bấm 28 = nút ⋯ (bộ đo chung G-NUT) */
+.tc-ghim .gt-chu.mat{color:var(--phu)}
+.tc-ghim .gt-them{font-size:12px;color:var(--phu);white-space:nowrap}
+.tc-ghim .gt-ba{width:28px;height:28px;flex:none}
+.tc-ghim .gt-menu{right:24px;top:calc(100% - 4px);min-width:180px}
+#app:not(.mb) #p08 .tc-ghim{margin:24px var(--gt-phai,max(24px,calc((100% - 860px)/2))) 0 var(--gt-trai,max(24px,calc((100% - 860px)/2)))}   /* cách đầu màn 24 (112: y 89); --gt-trai / --gt-phai = mép #ds-tin (gtDatTren) */
+.mb #p08 .tc-ghim{position:sticky;top:var(--tc-ghim-tren,121px);z-index:38;margin:0 14px;padding:8px 10px}
+.mb .tc-ghim .gt-ba{width:44px;height:44px}
+.mb .tc-ghim .gt-chu{height:44px;line-height:44px}
+.mb .tc-ghim .gt-menu{right:10px}
+.tn.nhay2>.tn-noi{animation:tt-nhay 2s ease-out}
+/* het T9-03a */
 /* 0.10.1 P3 – cột hội thoại kéo độ rộng, thu gọn (QĐ426, QĐ427, QĐ672; Quychuan dòng 418; VE0101_11, _13): độ rộng --tc-cot đặt trên #p08
    (240 / 260 / 420, chừa khung chat ≥ 480); vạch kéo 2 px bo 1 giữa khe 08, rê / kéo / chọn phím hiện màu chính; thu gọn: dải 56 px còn
    03 nút (Mở lại cột · Trò chuyện mới · tìm – QĐ686). Chỉ máy tính. */
@@ -2498,6 +2518,7 @@ body.dien-thoai #app.mb{overflow:visible}
 </svg><input placeholder="Tìm hội thoại cũ"></div><div id="ds-ht"></div><div class="tc-dai"><div class="tc-dai-dau"><button class="tc-nut" data-tc-mo><i data-ic="panel-left-open"></i></button></div><button class="tc-nut" data-tc-moi aria-label="Trò chuyện mới" title="Trò chuyện mới"><i data-ic="message-square-plus"></i></button><button class="tc-nut" data-tc-timdai><i data-ic="search"></i></button></div></div><div class="tc-vach" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="240" aria-valuemax="420" aria-valuenow="260"></div>
       <div class="tc-giua">
         <div class="tc-dau"><b class="f1 nw" id="tc-tieude">Trò chuyện mới</b></div>
+        <div class="tc-ghim" id="tc-ghim" hidden></div>
         <div class="tc-than">
           <div data-s="tc:rong"><div class="tc-rong"><div class="vong-rong"><svg
   style="flex:none;vertical-align:middle;color:var(--xanh-chu)" class="lucide lucide-sparkles"

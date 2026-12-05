@@ -2048,9 +2048,9 @@ async function p14Them() {   // 20 cuộc kế; lỗi → giữ số cũ (lần 
     return; }
   if (P14.dang || !P14.con) return; P14.dang = true; P14.so += P14_TRANG;
   try { await napDsHt(); } catch (e) { P14.so -= P14_TRANG; if (e.status !== 401) bao(cau(e.message), 'loi'); } finally { P14.dang = false; } }
-async function p14TinCu() {   // PD48: 30 tin cũ hơn tin đầu đang hiện; cuộc đổi giữa chừng → bỏ kết quả
+async function p14TinCu(gioihan) {   // PD48: 30 tin cũ hơn tin đầu đang hiện; cuộc đổi giữa chừng → bỏ kết quả; T9-03a nhảy tới ghim: 200 / lần
   const id = D.htId; if (P14.dangTin || !P14.tinCu || !id || !(D.tin || []).length) return; P14.dangTin = true;
-  try { const d = await api('/trochuyen/' + encodeURIComponent(id) + '?truoc=' + encodeURIComponent(D.tin[0].id) + '&gioihan=' + P14_TIN);
+  try { const d = await api('/trochuyen/' + encodeURIComponent(id) + '?truoc=' + encodeURIComponent(D.tin[0].id) + '&gioihan=' + (gioihan || P14_TIN));
     if (D.htId !== id) return;
     const c = vungCuon(), k = $('#ds-tin'), neo = k && k.firstElementChild, moi = d.tinnhan || [], ds = [...moi, ...D.tin];
     P14.tinCu = !!d.con_cu;
@@ -2677,7 +2677,8 @@ function ttCxHtml(x) {   // nút Bày tỏ cảm xúc (đã chọn → hiện đ
       + (c[0] === x.camxuc) + '">' + c[1] + '</button>').join('') + '</span></span>';
 }
 function ttAi(x) {   // tin AI: thêm sau nút Sao chép của dòng mô hình – lúc nghỉ ẩn (CSS), rê / chạm: giờ · Trích dẫn · Sao chép ··· mô hình · cảm xúc
-  return ttO(x) + ttNut('quote', CHU_TC['11'][3], 'data-trich-tin="' + esc(x.id) + '"') + '<i class="tt-gian"></i>' + ttCxHtml(x);
+  return ttO(x) + ttNut('quote', CHU_TC['11'][3], 'data-trich-tin="' + esc(x.id) + '"') + (typeof gtNut === 'function' ? gtNut(x) : '')   // T9-03a: Ghim tin
+    + '<i class="tt-gian"></i>' + ttCxHtml(x);
 }
 const ttMa = () => { const a = crypto.getRandomValues(new Uint8Array(20)), b = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-';
   return Array.from(a, n => b[n & 63]).join(''); };   // mã chống gửi trùng A25 – mỗi lần bấm 01 mã mới (20 ký tự)
@@ -2903,6 +2904,102 @@ async function tdTua(id) {   // A24: xóa hẳn câu hỏi + mọi tin sau (máy
   tdVeONhap(x.noidung); }
 if (tdCoTrang()) tdVeNutDung();
 // </TUADUNG>
+// <GHIMTIN> 0.11.0 P18 T9-03a – PD67 J04 ghim tin, phần giao diện a (QĐ557 J04; BV #16 = bản vẽ VE-0110 trạng thái 'thaotac'; CDO
+// 112.Sansang_T903 (06 trạng thái TẠM: khong · mot · dai · menu_thanh · loi · mat_thanh); chữ QĐ568 (8), (9), (10) = CHU_G1; lỗi khác TẠM
+// P14-03 CHU_P14B.loi; QĐ759–QĐ762; CDA phiếu 23 mục 70.3). Máy chủ T9-02: A29 POST /trochuyen/tin/{id}/ghim {ghim} → {ghim} · 409 {ma}
+// `ghim_day` | `chi_tra_loi` · 404; A30 GET /trochuyen/{ma}/ghim → {ds:[{tin_id, chu, dat_luc}]} (mới nhất trước); A12 cờ `ghim` ở tin `ai`.
+// Nút "Ghim tin" chỉ ở tin `ai` có chữ (M3 = B); tin đã ghim → icon pin-off --xanh-chu, nhãn "Bỏ ghim", aria-pressed (QĐ571 (3)).
+// Thanh: 0 ghim → ẩn; ghim mới nhất + "+{n} ghim" dạng CHỮ khi ≥ 02 ghim (QĐ760: T9-03b đổi thành nút mở danh sách); ⋯ "Tùy chọn ghim"
+// → menu chỉ "Bỏ ghim" (ghim đầu – học pin-bar của mã tham khảo); bấm chữ ghim → nhảy tới tin, nháy 02 giây (M2; nháy khác giữ 1,2 giây);
+// tin chưa tải → lật trang `truoc` (PD48) tới khi thấy / hết lịch sử; không còn → chữ ghim màu --phu + hộp báo thông tin QĐ568 (9).
+// Không lưu ghim ở trình duyệt (0 localStorage); chữ ghim qua esc(); trang chỉ đọc khóa `ma` của 409.
+const GT = {ds: [], ht: null, dang: false, mat: null}, GT_LAT_TOI_DA = 20;   // lật trang tối đa 20 lần × 200 tin (CDA 70.3: có điểm dừng)
+const gtCo = x => !!x && x.vai === 'ai' && String(x.noidung || '').trim() !== '';   // M3 = B: tin AI đã lưu, có chữ
+const gtChu = s => ttMdChu(s).replace(/\s+/g, ' ').trim();   // chữ thường 01 dòng (như khối trích L3b)
+const gtViec = bo => (bo ? CHU_G1['9'][6] : CHU_G1['8'][0]).toLowerCase();   // {việc} của TẠM P14-03 = chữ nút viết thường
+function gtNut(x) {   // nút trong hàng thao tác tin AI (cùng cỡ nút Trích dẫn: 28 × 28, điện thoại 44 × 44)
+  if (!gtCo(x)) return '';
+  const on = !!x.ghim, nhan = on ? CHU_G1['9'][6] : CHU_G1['8'][0];
+  return '<button class="nut-ico nho tt-nut gt-nut" aria-label="' + esc(nhan) + '" title="' + esc(nhan) + '" aria-pressed="' + on + '" data-ghim-tin="' + esc(x.id) + '">'
+    + icoMau(ICON[on ? 'pin-off' : 'pin'], on ? 'var(--xanh-chu)' : 'var(--phu)', 15) + '</button>';
+}
+function gtVeNut(x) {   // vẽ lại 01 nút, giữ tiêu điểm bàn phím
+  const o = document.querySelector('.tn[data-tin="' + CSS.escape(x.id) + '"] [data-ghim-tin]'); if (!o) return;
+  const tieu = document.activeElement === o; o.outerHTML = gtNut(x);
+  if (tieu) { const n = document.querySelector('.tn[data-tin="' + CSS.escape(x.id) + '"] [data-ghim-tin]'); if (n) n.focus(); }
+}
+function gtLoi(e, bo) {   // 409 ghim_day → chữ (10); 404 (tin / cuộc không còn) → chữ (9) + nạp lại; khác → TẠM P14-03
+  if (e.status === 401) return;
+  if (e.status === 409 && e.ma === 'ghim_day') { bao(CHU_G1['10'][0], 'loi'); return; }
+  if (e.status === 404) { bao(CHU_G1['9'][8], 'thongtin'); gtNap(); return; }
+  bao(CHU_P14B.loi.replace('{việc}', gtViec(bo)), 'loi');
+}
+async function gtGhim(id, ghim) {   // A29 – nút ở tin và mục "Bỏ ghim" của thanh
+  if (GT.dang) return; GT.dang = true; const x = (D.tin || []).find(y => y.id === id);
+  try { const r = await api('/trochuyen/tin/' + encodeURIComponent(id) + '/ghim', {ghim: !!ghim}); if (x) { x.ghim = !!(r && r.ghim); gtVeNut(x); } }
+  catch (e) { gtLoi(e, !ghim); return; }
+  finally { GT.dang = false; }
+  await gtNap();
+}
+async function gtNap() {   // A30 của cuộc đang mở; đổi cuộc giữa chừng → bỏ kết quả; lỗi đọc → không vẽ thanh (màn giữ nguyên)
+  const id = D.htId; GT.mat = null;
+  if (!id) { GT.ds = []; GT.ht = null; gtVe(); return; }
+  try { const d = await api('/trochuyen/' + encodeURIComponent(id) + '/ghim'); if (D.htId !== id) return; GT.ds = (d && d.ds) || []; }
+  catch (e) { if (D.htId !== id) return; GT.ds = []; }
+  GT.ht = id; gtVe();
+}
+function gtVe() {
+  const b = typeof document !== 'undefined' && document.querySelector && document.querySelector('#tc-ghim'); if (!b) return;
+  const ds = GT.ht === D.htId ? GT.ds : [], C = CHU_G1['9'];
+  if (!ds.length) { b.hidden = true; b.innerHTML = ''; return; }
+  const g = ds[0], chu = gtChu(g.chu), mat = GT.mat === g.tin_id;
+  b.hidden = false;
+  b.innerHTML = icoMau(ICON.pin, 'var(--xanh-chu)', 15) + '<b>' + esc(C[0]) + '</b>'
+    + '<button type="button" class="gt-chu' + (mat ? ' mat' : '') + '" data-ghim-di="' + esc(g.tin_id) + '" aria-label="' + esc(C[7].replace('{chữ}', chu)) + '">' + esc(chu) + '</button>'
+    + (ds.length > 1 ? '<span class="gt-them">' + esc(C[1].replace('{n}', hai(ds.length - 1))) + '</span>' : '')
+    + '<button type="button" class="nut-ico gt-ba" aria-label="' + esc(C[4]) + '" title="' + esc(C[4]) + '" aria-haspopup="menu" aria-expanded="false" data-ghim-ba>'
+    + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button>'
+    + '<div class="tcm-menu gt-menu" role="menu" aria-label="' + esc(C[4]) + '" hidden><button type="button" role="menuitem" data-ghim-bo="' + esc(g.tin_id) + '">'
+    + icoMau(ICON['pin-off'], 'var(--chu)', 16) + '<span>' + esc(C[6]) + '</span></button></div>';
+  gtDatTren();
+}
+function gtDatTren() {   // điện thoại: dính ngay dưới đầu màn cuộc (56 + cao .tc-dau – xuống dòng thì cao đổi); máy tính: ngang đúng cột
+  // tin #ds-tin (cột 860 canh giữa, thanh mốc co-moc thêm đệm phải, thanh cuộn của .tc-than làm cột hẹp lại – thanh ghim nằm ngoài
+  // .tc-than nên đo mép thật, CDO số đo 112: 1440 x 544–1340, 1024 x 541–927 theo cột tin)
+  const b = document.querySelector('#tc-ghim'), d = document.querySelector('#p08 .tc-dau'); if (!b || !d || !b.style) return;
+  b.style.setProperty('--tc-ghim-tren', (56 + d.getBoundingClientRect().height) + 'px');   // G02: số thô, không offsetHeight
+  const t = document.querySelector('#ds-tin'), h = document.querySelector('#p08 .tc-than');
+  if (!t || !h || !t.getBoundingClientRect || !t.offsetWidth) return;
+  const a = t.getBoundingClientRect(), c = h.getBoundingClientRect();
+  b.style.setProperty('--gt-trai', Math.max(0, a.left - c.left) + 'px'); b.style.setProperty('--gt-phai', Math.max(0, c.right - a.right) + 'px');
+}
+function gtMenu(mo) {   // ⋯ "Tùy chọn ghim": mở / đóng menu thanh; Esc và bấm ngoài đóng, trả tiêu điểm về nút ⋯
+  const m = document.querySelector('#tc-ghim .gt-menu'), n = document.querySelector('#tc-ghim [data-ghim-ba]'); if (!m || !n) return;
+  m.hidden = !mo; n.setAttribute('aria-expanded', String(!!mo));
+  if (mo) { const i = m.querySelector('[role="menuitem"]'); if (i) i.focus(); }
+}
+async function gtDi(id) {   // nhảy tới tin đã ghim: đã tải → cuộn + nháy 02 giây; chưa tải → lật trang `truoc`; hết lịch sử → báo (9)
+  const tim = () => document.querySelector('#ds-tin .tn[data-tin="' + CSS.escape(id) + '"]');
+  const ht = D.htId; let e = tim();
+  for (let i = 0; !e && i < GT_LAT_TOI_DA && P14.tinCu && D.htId === ht; i++) { await p14TinCu(200); e = tim(); }
+  if (D.htId !== ht) return;
+  if (!e) { GT.mat = id; gtVe(); bao(CHU_G1['9'][8], 'thongtin'); return; }
+  if (typeof CU === 'object') CU.theo = false;
+  e.scrollIntoView({block: 'center', behavior: 'smooth'}); e.classList.remove('nhay', 'nhay2'); void e.offsetWidth; e.classList.add('nhay2');
+  setTimeout(() => e.classList.remove('nhay2'), 2000);
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', ev => {   // bấm ngoài menu thanh → đóng
+    const e = ev.target; if (!e || !e.closest || e.closest('#tc-ghim .gt-menu,[data-ghim-ba]')) return;
+    const m = document.querySelector('#tc-ghim .gt-menu:not([hidden])'); if (m) gtMenu(false); });
+  document.addEventListener('keydown', ev => {   // Esc: đóng menu thanh (trước bộ Esc chung – không dừng lượt)
+    if (ev.key !== 'Escape' || !document.querySelector('#tc-ghim .gt-menu:not([hidden])')) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); gtMenu(false); const n = document.querySelector('#tc-ghim [data-ghim-ba]'); if (n) n.focus(); }, true);
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => { if (GT.ds.length) gtDatTren(); });
+  const dsTin = document.querySelector && document.querySelector('#ds-tin');   // cột tin đổi rộng (thanh cuộn hiện / ẩn, thanh mốc) → đo lại
+  if (dsTin && typeof ResizeObserver === 'function') new ResizeObserver(() => { if (GT.ds.length) gtDatTren(); }).observe(dsTin);
+}
+// </GHIMTIN>
 function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
   if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + '<div class="tn toi" data-tin="' + esc(x.id) + '"><div class="tn-noi">' + esc(x.noidung).replace(/\n/g, '<br>') + '</div>'
     + (typeof tkTinHtml === 'function' ? tkTinHtml(x) : '')   // T8-05 PD61: thẻ tệp của tin (CSS order:-1 → hiện trên bong bóng)
@@ -3103,6 +3200,7 @@ async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTri
   if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay(d.luot_dang_ms)); S.tc = 'dang'; ve();   // nối lại lượt đang chạy (T7-05: giữ số giây đã chạy)
     if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: mở cuộc đang chạy → đáy có bong bóng đang trả lời
     theoLuot(d.luot_dang, d.tinnhan, ghimKhoa()); }
+  if (typeof gtNap === 'function') gtNap();   // 0.11.0 T9-03a: thanh ghim của cuộc (A30) – mở cuộc, tua lại, tải lại
   if (typeof hcTuXem === 'function') hcTuXem(id, d); }   // 0.11.0 T8-04 A26: hàng chờ + the_he của cuộc
 // <ONHAP> 0.11.0 P17 T8-01 – ô nhập Trò chuyện: PD62 (BV #29) phím Enter, gõ dấu, màn chạm, ô tự cao; PD70 hộp báo trên ô nhập.
 // Học và viết lại từ mã gốc (tailieu/Songuongoc.md – dashboard/chat-acts.js 132–157: Enter gửi, Shift+Enter xuống dòng, không gửi khi
@@ -4895,6 +4993,10 @@ document.addEventListener('click', async ev => {
   if (d.tuaOk) { await tdTua(d.tuaOk); return; }
   if ('tcDung' in d) { await tdDung(); return; }   // 0.11.0 T7-08 PD60: nút Dừng
   if ('cxMo' in d) { ttMoCx(t); return; }   // 0.11.0 T7-07 PD58: mở 06 cảm xúc
+  if (d.ghimTin) { const x = (D.tin || []).find(y => y.id === d.ghimTin); await gtGhim(d.ghimTin, !(x && x.ghim)); return; }   // 0.11.0 T9-03a: A29
+  if (d.ghimDi) { await gtDi(d.ghimDi); return; }   // T9-03a: bấm chữ ghim trên thanh
+  if ('ghimBa' in d) { gtMenu(t.getAttribute('aria-expanded') !== 'true'); return; }   // T9-03a: ⋯ Tùy chọn ghim
+  if (d.ghimBo) { gtMenu(false); await gtGhim(d.ghimBo, false); return; }   // T9-03a: Bỏ ghim (ghim đầu)
   if (d.cx && d.cxTin) { t.closest('.tt-cx-ds').hidden = true; await ttCx(d.cxTin, d.cx); return; }   // T7-07 PD58: A25   // 0.11.0 T7-06 PD57: nút tròn / "Tin mới" → về đáy
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();
   if (d.set) { const [k, v] = d.set.split(':'); S[k] = v; }
@@ -5015,7 +5117,7 @@ document.addEventListener('click', async ev => {
     document.body.appendChild(a); a.click(); a.remove(); }
   else if (d.xtXem) moXem(d.xtXem, d.xtSo, d.xtTen);   // 0.11.0 PD84: Xem trang web AI tạo (A37)
   else if ('xtDong' in d) dongXem();   // ✕ / ‹ (X04, X09)
-  else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof gyBo === 'function') gyBo(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; D.mucMoi = null; D.nhanhMoi = false; HD.mo = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
+  else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof gyBo === 'function') gyBo(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; D.mucMoi = null; D.nhanhMoi = false; HD.mo = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); if (typeof gtNap === 'function') gtNap(); $('#tc-o').focus(); }
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { if (typeof lhGui === 'function' && lhGui(($('#tc-o') || {}).value)) return; await guiTin(); return; }   // T8-07 PD65
