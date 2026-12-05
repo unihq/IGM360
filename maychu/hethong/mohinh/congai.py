@@ -1682,12 +1682,14 @@ def chu_rong(rg: dict) -> str:
     return CHU_RONG.format(hang=rg["hang"], mohinh=ten) if ten else CHU_RONG.replace(" ({mohinh})", "").format(hang=rg["hang"])
 
 
-def _ghi_hoi_lai(nguon: str, mohinh: str | None, ma_g04: str | None, co_chu: bool, thumuc=None) -> None:
+def _ghi_hoi_lai(nguon: str, mohinh: str | None, ma_g04: str | None, co_chu: bool, thumuc=None, hang: str | None = None) -> None:
     """PD66 (CDA (e)): 01 dòng F04 cho lượt đã hỏi lại – `<nguồn> (<mô hình>)@<mã G04>`, 0 chữ người dùng / chữ AI; ghi ở
-    `_thu` sau dòng G04 của lần thử. Lỗi ghi không làm hỏng lượt."""
+    `_thu` sau dòng G04 của lần thử. Lỗi ghi không làm hỏng lượt. Mô hình ghi tên hiển thị; không rõ → bỏ cả " (…)" (CPO, QA C9
+    – cùng luật câu (11))."""
     try:
         from maychu.hethong import nhatky
-        nhatky.ghi(F04_HOI_LAI["congcu"], F04_HOI_LAI["lenhcon"], f"{nguon} ({mohinh or ''})@{ma_g04 or ''}",
+        ten = ten_mh_hien(mohinh, hang)
+        nhatky.ghi(F04_HOI_LAI["congcu"], F04_HOI_LAI["lenhcon"], f"{nguon}{f' ({ten})' if ten else ''}@{ma_g04 or ''}",
                    ketqua="dat" if co_chu else "loi", thumuc=thumuc)
     except Exception:  # noqa: BLE001
         pass
@@ -2413,7 +2415,7 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     except Exception as e:  # noqa: BLE001 - lỗi 01 nguồn thì thử nguồn sau
         ma_loi = _ghi_g04(d, None, "loi", int((time.monotonic() - t0) * 1000), viecnen_id, thumuc)
         if isinstance(e, LuotRong):   # T9-01 PD66 (CDA (e)): đã hỏi lại 01 lần, vẫn rỗng – F04 'loi' kèm mã G04
-            _ghi_hoi_lai(d["ten"], e.mohinh, ma_loi, False, thumuc)
+            _ghi_hoi_lai(d["ten"], e.mohinh, ma_loi, False, thumuc, e.hang)
         bo_qua.append({"nguon": ten, "lydo": che(str(e))[:200], **({"loi": e.ngan, "loi_ct": e.ct} if isinstance(e, LoiAI) else {}),
                        **({"rong": {"hang": e.hang, "mohinh": e.mohinh}} if isinstance(e, LuotRong) else {})})   # T9-01 PD66
         return "lỗi"
@@ -2426,7 +2428,8 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     kq["nhatky_ai_id"] = _ghi_g04(d, kq, "xong", ms, viecnen_id, thumuc,
                                   lydo=("cho_duyet:" + ten_sach(cd.get("ten"))) if cd else None)
     if kq.pop("hoi_lai", None):   # T9-01 PD66 (CDA (e)): lượt rỗng đã hỏi lại 01 lần và có chữ – F04 'dat' kèm mã G04
-        _ghi_hoi_lai(d["ten"], kq.get("mohinh_bao") or ma_mh, kq["nhatky_ai_id"], True, thumuc)
+        _ghi_hoi_lai(d["ten"], kq.get("mohinh_bao") or ma_mh, kq["nhatky_ai_id"], True, thumuc,
+                     "Claude" if d.get("hang") == "anthropic" or (d.get("ma") or "").startswith("goi_claude") else d.get("hang"))
     _ghi_log_token(d, kq)   # P13 (E): 01 dòng nhật ký máy chủ / lượt được – lượt trò chuyện lẫn việc nền
     if ls is not None:   # P13: `trochuyen.sau_luot` xét tóm nền theo N / công cụ của nguồn vừa trả lời
         kq["lichsu"] = {k: v for k, v in (dang.get("thay") or ls).items() if k != "chu"}   # C3a-TL (2): bản exec dựng lại

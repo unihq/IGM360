@@ -323,9 +323,21 @@ class KiemJ03MoiNguon(NenRong):
         self.assertEqual(kq["chu"], "ok")
         f = f04_hoi_lai(self.dl)                                                           # CDA (e): nguồn / mô hình / mã G04
         self.assertEqual([(c, k) for c, _, k in f], [("congai", "loi"), ("congai", "dat")])
-        self.assertRegex(f[0][1], r"^Tên lưu goi_claude_01 \(claude-gia\)@\S+$")
-        self.assertEqual(f[1][1], "Tên lưu goi_claude_02 (claude-gia)@" + str(kq["nhatky_ai_id"]))
+        self.assertRegex(f[0][1], r"^Tên lưu goi_claude_01 \(Gia\)@\S+$")                     # CPO (QA C9): tên hiển thị như câu (11)
+        self.assertEqual(f[1][1], "Tên lưu goi_claude_02 (Gia)@" + str(kq["nhatky_ai_id"]))
         self.assertTrue(all("Câu hỏi" not in x[1] and "ok" not in x[1] for x in f))
+
+    def test_f04_khong_ro_mo_hinh_bo_ngoac(self):
+        """CPO (QA LUOTA-C9-T901-MC ghi nhận): không rõ mô hình (Claude không có dòng system/init – M8) → F04 bỏ cả " (…)",
+        không ghi "()" – cùng luật câu (11) NÊN 2."""
+        self.nguon("goi_claude_01", "goi", 1, "anthropic")
+        chi_kq = lambda chu: dong({"type": "result", "subtype": "success", "is_error": False, "result": chu,   # noqa: E731
+                                   "usage": {"input_tokens": 3, "output_tokens": 1}, "total_cost_usd": 0.0})
+        self.ra = [chi_kq(""), chi_kq("ok")]
+        kq = self.goi()
+        self.assertEqual(kq.get("chu"), "ok", kq)
+        f = f04_hoi_lai(self.dl)
+        self.assertEqual(f, [("congai", "Tên lưu goi_claude_01@" + str(kq["nhatky_ai_id"]), "dat")])
 
     def test_rong_va_loi_khac_giu_cau_chung(self):
         self.nguon("goi_claude_01", "goi", 1, "anthropic")
