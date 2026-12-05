@@ -35,7 +35,8 @@ BONG = {".the", "#app:not(.mb) nav.menu .muc.on", "#app:not(.mb) .vung", "#app:n
         "#app:not(.mb) #p08 .tc-trai,#app:not(.mb) #p08 .tc-giua", ".lop .o-nhap:focus-within",
         ".mg-p",   # 0.10.0: bảng chọn múi giờ nổi trên khối (bản DM Chung_Banthu ĐẠT, QĐ636)
         "#p27 .kn-bao",   # 0.11.0 T2-07 (h): hộp báo nhanh màn 27 "bóng mềm" như hộp báo nhanh chung (QĐ667, Quychuan 5.10; CPO T2-07-D-TL)
-        ".tc-xuong"}   # 0.11.0 P16 T7-06 PD57: nút về tin mới nhất nổi trên khối ô nhập – bóng theo bản vẽ đã duyệt tc0110.js dòng 287 (CPO HOI-T706-BONG-TL; thêm mục theo bản vẽ, không nới quy tắc)
+        ".tc-xuong",   # 0.11.0 P16 T7-06 PD57: nút về tin mới nhất nổi trên khối ô nhập – bóng theo bản vẽ đã duyệt tc0110.js dòng 287 (CPO HOI-T706-BONG-TL; thêm mục theo bản vẽ, không nới quy tắc)
+        ".gt-ds"}   # 0.11.0 P18 T9-03b: danh sách ghim nổi đè chỗ thanh ghim – CPO HOI-T903b-BONG – bản vẽ 105 .vt-ds
 
 
 def quy_tac(css):

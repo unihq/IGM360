@@ -1697,6 +1697,35 @@ body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-giua{fl
 body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-than{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 #tc-tieude{overflow:hidden;text-overflow:ellipsis}   /* HC-P17-14 (a), Quychuan 132, 449, 450: như .td8-dong .f1 – tên cuộc cắt "…", không vẽ chồng nút mốc */
 /* het T9-04 */
+/* 0.11.0 P18 T9-03b – danh sách ghim + mốc ghim (QĐ760 nút "+{n} ghim" viền --ke bo 6, cao 28 / 44, chevron-down 14; QĐ761 "Bỏ ghim" chữ
+   thường; QĐ762 câu tin mất hiện luôn; QĐ759 B mốc ghim icon 12 --xanh-chu; VT-08 TẠM CDO 105 ds / menu / mat: danh sách đè đúng chỗ thanh,
+   cùng rộng, cao ≤ min(60vh, 440), dòng 40 (điện thoại 52), menu 180; CDO 119.Ve_M4B). 0 vạch mép trái (QĐ575), 0 chuyển động. */
+.tc-ghim .gt-them{height:28px;padding:0 6px 0 8px;border:1px solid var(--ke);border-radius:6px;background:var(--khoi);display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:12px;color:var(--phu);flex:none;cursor:pointer}
+.tc-ghim .gt-them[aria-expanded="true"]{background:var(--xam)}
+.gt-ds{position:absolute;top:0;left:0;right:0;z-index:6;display:flex;flex-direction:column;max-height:min(60vh,440px);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15)}
+.gt-dau{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 4px 16px;background:var(--xam);border-bottom:1px solid var(--ke);border-radius:12px 12px 0 0}
+.gt-dau b{font-size:14px;font-weight:700;color:var(--chu)}
+.gt-thu{height:28px;padding:0 8px;border:0;border-radius:6px;background:none;display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:13px;color:var(--phu);cursor:pointer}
+.gt-list{overflow:auto;padding:2px 6px}
+.gt-dong{position:relative;display:flex;align-items:center;gap:6px;min-width:0}
+.gt-dong+.gt-dong{border-top:1px solid var(--ke)}
+.gt-di{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--chu);text-align:left;cursor:pointer}
+.gt-di .x{min-width:0;display:flex;flex-direction:column;line-height:1.4}
+.gt-di .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gt-di .g{font-size:12px;color:var(--phu)}
+.gt-dong.mat .l{color:var(--phu)}
+.gt-dong .gt-ba{width:28px;height:28px;flex:none}
+.gt-dong .gt-menu{right:0;top:calc(100% - 4px);min-width:180px}
+.gt-ds:has(.gt-menu:not([hidden])),.gt-list:has(.gt-menu:not([hidden])){overflow:visible;max-height:none}   /* menu dòng cuối không bị cắt (học pin-bar.css) */
+.mb .tc-ghim .gt-them,.mb .gt-thu{height:44px;min-width:44px}
+.mb .gt-dong .gt-ba{width:44px;height:44px}
+.mb .gt-di{min-height:44px}
+.tt-moc .g{display:flex;justify-content:flex-end;width:12px;height:12px;color:var(--xanh-chu)}
+.tt-moc .g.on{width:20px}
+.tt-moc .g svg{width:12px;height:12px}
+.tt-moc-muc .gm{display:inline-flex;vertical-align:-2px;margin-right:6px;color:var(--xanh-chu)}
+.tt-moc-muc .gm svg{width:13px;height:13px}
+/* het T9-03b */
 /* 0.10.1 P3 – cột hội thoại kéo độ rộng, thu gọn (QĐ426, QĐ427, QĐ672; Quychuan dòng 418; VE0101_11, _13): độ rộng --tc-cot đặt trên #p08
    (240 / 260 / 420, chừa khung chat ≥ 480); vạch kéo 2 px bo 1 giữa khe 08, rê / kéo / chọn phím hiện màu chính; thu gọn: dải 56 px còn
    03 nút (Mở lại cột · Trò chuyện mới · tìm – QĐ686). Chỉ máy tính. */

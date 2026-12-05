@@ -133,10 +133,10 @@ class KiemThanhGhim(unittest.TestCase):
         self.assertNotIn("gt-them", h)                                                # 01 ghim: không có "+{n} ghim"
         self.assertEqual(b["style"].get("--tc-ghim-tren"), "121px")                   # 56 + cao .tc-dau
 
-    def test_nhieu_ghim_dang_chu(self):
+    def test_nhieu_ghim_nut_mo_danh_sach(self):
         h = self.ve([{"tin_id": "t%d" % i, "chu": "Tin %d" % i} for i in range(3)])["innerHTML"]
-        self.assertIn('<span class="gt-them">+02 ghim</span>', h)                    # QĐ760: T9-03a dạng CHỮ, không phải nút
-        self.assertNotIn("<button type=\"button\" class=\"gt-them", h)
+        self.assertIn('<button type="button" class="gt-them" aria-expanded="false" data-ghim-ds>+02 ghim', h)   # QĐ760: T9-03b là nút (CPO HOI-T903b (1))
+        self.assertNotIn('<span class="gt-them">', h)                               # CPO HOI-T903b (1): hết dạng chữ của T9-03a
         self.assertIn('data-ghim-di="t0"', h)                                         # ghim mới nhất (A30 xếp mới trước)
 
     def test_menu_chi_bo_ghim(self):
