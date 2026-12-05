@@ -278,7 +278,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
 
 
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
-             nghe: bool = True, tep: list | None = None, muc: str | None = None) -> dict:
+             nghe: bool = True, tep: list | None = None, muc: str | None = None, nhanh: bool = False) -> dict:
     """Mở 01 lượt: ghi G02 `dangchay` → tin hỏi (thứ tự CDA (4)) rồi chạy nền, trả ngay {hoithoai_id, hoi, luot_id}.
     `nghe`: lượt có người nghe (trang mở luồng sự kiện) thì đọc dần đầu ra CLI. Cuộc đang có lượt chạy thì trả lượt đó.
     0.11.0 PD16, PD17: `tep` = mã tệp đã tải lên (A04) → tạo thư mục lượt, chuyển tệp vào, ghi `tep_json` của tin hỏi."""
@@ -290,6 +290,8 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         raise ChoCapNhat(hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT, hoso.cua_nguoidung(nguoidung_id, thumuc)))   # QĐ598 mẫu
     if hoithoai_id is None and muc is not None and (not isinstance(muc, str) or muc not in MUC_HOP_LE):
         raise TuyChonSai("muc_khong_hop_le", CHU_MUC_SAI)   # 0.11.0 T8-03 (CPO T803-HOI-2-KQ): 400 trước mọi ghi
+    if hoithoai_id is None and not isinstance(nhanh, bool):   # T8-06: Trả lời nhanh chọn trước tin đầu – chỉ true / false
+        raise TuyChonSai("khoa_khong_hop_le", CHU_TC_SAI)
     ds_tep = _tep_cho(nguoidung_id, tep, thumuc)   # PD17: thiếu tệp → 400 trước khi mở lượt
     n_ts = lichsu.n_thongso(thumuc)   # P13 T3-01: Thông số N (đọc trước giao dịch `Bot`)
     if hoithoai_id is not None:
@@ -333,7 +335,8 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
             cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc, mohinh_ghim,"
                        " tuychon_ghim_json) VALUES (?, 'troly', ?, ?, 'dung', ?, ?, ?, ?)",
                        (hoithoai_id, nguoidung_id, _ten_tu_dat(noidung), bay, bay, mohinh_id,
-                        json.dumps({KHOA_MUC: muc}) if muc else None))   # PD50; T8-02 M1 A; T8-03: mức cuộc mới cùng lúc INSERT
+                        json.dumps({**({KHOA_MUC: muc} if muc else {}), **({KHOA_NHANH: True} if nhanh else {})})
+                        if muc or nhanh else None))   # PD50; T8-02 M1 A; T8-03: mức cuộc mới cùng lúc INSERT; T8-06: Trả lời nhanh
         goi_ls = lichsu.doc_goi(cn, hoithoai_id, thumuc=thumuc)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
         hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
                        tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
@@ -681,6 +684,8 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
         if bo:
             phu["bo_luot"] = bo
         phu.update(phu_buoc or {})   # T7-05 PD56: số bước + tên bước + nguồn web – tải lại cuộc vẫn thấy
+        if kq.get("tocdo") in ("nhanh", "chuan"):
+            phu["tocdo"] = kq["tocdo"]   # T8-06 (CDA 46.3): vắng khi tắt – không thêm dữ liệu thừa vào mọi tin
         tl = _ghi_tin(cn, hoithoai_id, "ai", chu, kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id,
                       **({"tep": tep_ai} if tep_ai else {}), **({"phu": phu} if phu else {}))
         if boc[1] is not None or boc[2]:   # P21 PD104: 01 tin hệ thống / lượt; `_tra_loi` trả thêm `tin_them`
@@ -758,6 +763,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 them["lichsu"] = ls
             if not tiep:
                 them["muc_cuoc"] = _muc_cuoc(lt.hoithoai_id, thumuc)   # P13 T3-07 PD44: cuộc đã chọn mức thì giữ
+            them["nhanh"] = _nhanh_cuoc(lt.hoithoai_id, thumuc)   # T8-06 (QĐ457 theo cuộc): đọc H07 lúc chạy lượt
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
                             ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
                             hoithoai_id=lt.hoithoai_id, mohinh_id=mohinh_id)   # PD35: nguồn chuông   # CDA (1): không viecnen_id; PD10, PD11
@@ -891,10 +897,10 @@ def _mo_cau_cho(hoithoai_id: str, thumuc=None) -> dict | None:
 
 
 def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
-        tep: list | None = None, muc: str | None = None) -> dict:
+        tep: list | None = None, muc: str | None = None, nhanh: bool = False) -> dict:
     """Đường đồng bộ (không người nghe): mở lượt rồi chờ xong, trả {hoithoai_id, hoi, tra_loi} như trước N0.
     `mohinh_id`: mô hình anh ghim cho cuộc này (GĐ 1 trình duyệt nhớ, gửi kèm mỗi tin; QĐ180). `tep`: PD17."""
-    kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False, tep=tep, muc=muc)
+    kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False, tep=tep, muc=muc, nhanh=nhanh)
     lt = luot.lay(kq["luot_id"], nguoidung_id)
     if lt is None or kq.get("trung"):
         raise DangTraLoi(hoso.ghep_xungho("AI đang trả lời câu hỏi trước. {Gọi} gửi câu mới khi câu trả lời xong",   # QĐ358 (N2 câu 1)
@@ -1118,6 +1124,22 @@ def _muc_cuoc(hoithoai_id: str | None, thumuc=None) -> str | None:
         return None
     v = tc.get(KHOA_MUC) if isinstance(tc, dict) else None
     return v if isinstance(v, str) and v else None
+
+
+def _nhanh_cuoc(hoithoai_id: str | None, thumuc=None) -> bool:
+    """T8-06: Trả lời nhanh của cuộc (H07 `tuychon_ghim_json` khóa `KHOA_NHANH` = true) – vắng / lỗi đọc → False (QĐ453 mặc định tắt)."""
+    if not hoithoai_id:
+        return False
+    try:
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            r = cn.execute("SELECT tuychon_ghim_json FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+        finally:
+            cn.close()
+        tc = json.loads(r[0]) if r and r[0] else {}
+    except (ValueError, OSError, sqlite3.Error):
+        return False
+    return isinstance(tc, dict) and tc.get(KHOA_NHANH) is True
 
 
 def _cuoc_cua(cn, hoithoai_id: str, nguoidung_id: str) -> None:

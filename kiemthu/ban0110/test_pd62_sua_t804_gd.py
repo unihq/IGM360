@@ -83,7 +83,8 @@ class KiemGoi(unittest.TestCase):
     def test_hcxep_409_day_goi_chua_bao(self):
         js = kn_node.doc("app.js")
         x = js[js.index("async function hcXep(chu) {"):js.index("async function hcHuy(ma) {")]
-        self.assertIn("if (e.ma === 'hangcho_day') bao(CHU_HC.day, 'loi');\n    if (e.ma === 'hangcho_day') hcChuaBao();", x)
+        # đổi theo CPO SUA-N3-T804 (Lịch sử 18:16; CPO N3-1-DUYET): 409 đầy → tải lại hàng máy chủ rồi mới báo + chừa chỗ
+        self.assertIn("if (e.ma === 'hangcho_day') { await hcNap(); bao(CHU_HC.day, 'loi'); hcChuaBao(); }", x)
         self.assertNotIn("setTimeout", ham(js, "hcChuaBao"))   # QĐ419, QĐ667: hộp báo lỗi không tự tắt
 
 

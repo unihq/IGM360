@@ -53,6 +53,11 @@ BI_DANH_BAN = {   # bí danh → [(bản Claude Code từ, mã đầy đủ)], m
     "sonnet": (("2.1.284", "claude-sonnet-5-5"), ("2.1.197", "claude-sonnet-5")),
     "haiku": (("2.1.293", "claude-haiku-5-5"), ("0", "claude-haiku-4-5")),
     "fable": (("2.1.321", "claude-fable-5-2"), ("2.1.257", "claude-fable-5-1"), ("0", "claude-fable-5"))}
+# 0.11.0 P17 T8-06 R6-1 (QĐ453 "chỉ hiện khi mô hình hỗ trợ"; CDA phiếu 23 mục 55.1): mô hình Claude có chế độ nhanh – theo mã
+# THẬT sau khi đổi bí danh (`mh_claude_that`). Nguồn: code.claude.com/docs/en/fast-mode.md dòng 15 (Fable 5.2, Opus 5.5,
+# Opus 5), dòng 19, 70 (Opus 4.8 bị API từ chối từ 30/11/2026 – KHÔNG có trong bảng), đọc 05/12/2026.
+NHANH_CLAUDE = frozenset({"claude-fable-5-2", "claude-opus-5-5", "claude-opus-5"})
+NHANH_CODEX = "priority"   # R6-6: `service_tiers[].id` của mô hình Codex có Trả lời nhanh (models_cache.json)
 NHO_GIAY = 24 * 3600
 # 0.11.0 P13 T3-01 (QĐ725; CDA PTD-23 mục 10 (5)): cửa sổ dùng được (token) ghi vào G08 `khanang_json` khóa `cua_so` lúc nạp.
 # Claude: 1.000.000 (01 hằng duy nhất); Codex: `context_window` × `effective_context_window_percent` / 100 (thiếu % thì 95)
@@ -473,7 +478,8 @@ def danh_sach(thumuc=None, nap_nen: bool = True) -> dict:
                     g["_ma"][ma]["ids"].append(i)
                 else:
                     nac, md = _muc_mh(k, d, ma, nho)   # T8-03: nấc + mức mặc định (HC-P17-4 C)
-                    g["_ma"][ma] = {"khoa": khoa_mh(k, ma), "ma": ma, "id": i, "ids": [i], "muc": nac, "muc_macdinh": md}
+                    g["_ma"][ma] = {"khoa": khoa_mh(k, ma), "ma": ma, "id": i, "ids": [i], "muc": nac, "muc_macdinh": md,
+                                   "nhanh": _nhanh_mh(k, d, ma, nho)}   # T8-06: công tắc Trả lời nhanh chỉ hiện khi true (06-3)
                     g["mohinh"].append(g["_ma"][ma])
             g["dang_tai"] = g["dang_tai"] or d["id"] in _DANG_TAI
         _danh_dau_claude(nhom, nguon, thumuc)
@@ -549,6 +555,52 @@ def _codex_muc(taikhoan: int) -> dict[str, tuple[list[str], str | None]]:
 def muc_md_codex(taikhoan: int, slug: str | None) -> str | None:
     """Mức gửi rõ khi cuộc chưa chọn mức (HC-P17-4 C) – lượt Codex: `default_reasoning_level` của mô hình; không khai → None."""
     return _codex_muc(taikhoan).get(slug or "", ([], None))[1]
+
+
+def nhanh_claude_mh(ma: str | None, ban: str | None) -> bool:
+    """T8-06 R6-1: mô hình gói Claude `ma` (bí danh đổi theo bản Claude Code `ban`) có chế độ nhanh. Không rõ mô hình → False."""
+    return mh_claude_that(ma, ban) in NHANH_CLAUDE if ma else False
+
+
+def nhanh_claude(ma: str | None, thumuc=None) -> bool:
+    """Lượt Claude: như `nhanh_claude_mh`, bản Claude Code đọc lúc gọi (chỉ khi `ma` là bí danh)."""
+    m = (ma or "").split("[")[0].strip().lower()
+    return nhanh_claude_mh(ma, _ban_claude(thumuc) if m in BI_DANH_BAN else None)
+
+
+def _codex_nhanh(taikhoan: int) -> set[str]:
+    """T8-06 R6-6: slug mô hình Codex có `service_tiers[].id == "priority"` trong `models_cache.json` (cùng chỗ `_codex_muc`
+    đọc). Tệp thiếu / hỏng / khóa sai kiểu → tập rỗng (không gửi "fast")."""
+    tm = dangnhap_goi.thu_muc("chatgpt", taikhoan)
+    goc = tm or Path(os.environ.get("CODEX_HOME") or os.environ.get("IGM360_THUMUC_CHATGPT",
+                                                                     dangnhap_goi.GOI["chatgpt"]["thumuc"]))
+    try:
+        ds = (json.loads((goc / "models_cache.json").read_text(encoding="utf-8")) or {}).get("models") or []
+    except (OSError, ValueError, AttributeError):
+        return set()
+    return {m["slug"] for m in ds if isinstance(m, dict) and isinstance(m.get("slug"), str)
+            and isinstance(m.get("service_tiers"), list)
+            and any(isinstance(x, dict) and x.get("id") == NHANH_CODEX for x in m["service_tiers"])}
+
+
+def nhanh_codex(taikhoan: int, slug: str | None) -> bool:
+    """Lượt Codex: mô hình `slug` của tài khoản có tốc độ "priority". Không rõ mô hình → False."""
+    return bool(slug) and slug in _codex_nhanh(taikhoan)
+
+
+def _nhanh_mh(loai: str, d: dict, ma: str, nho: dict) -> bool:
+    """T8-06 (06-3): khóa `nhanh` của 01 mô hình cho GET /mohinh/danhsach. Gói Claude: bảng R6-1; gói ChatGPT: R6-6 (đọc
+    01 lần / tài khoản qua `nho`); nguồn khác (khóa API, chạy trên máy): False."""
+    if loai == "goi_claude":
+        if "ban" not in nho:
+            nho["ban"] = _ban_claude(nho.get("thumuc"))
+        return nhanh_claude_mh(ma, nho["ban"])
+    g = _goi_cua(d) if loai == "goi_chatgpt" else None
+    if not g:
+        return False
+    if ("nhanh", g[1]) not in nho:
+        nho[("nhanh", g[1])] = _codex_nhanh(g[1])
+    return ma in nho[("nhanh", g[1])]
 
 
 def _muc_mh(loai: str, d: dict, ma: str, nho: dict) -> tuple[list[str], str | None]:

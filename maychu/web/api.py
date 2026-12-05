@@ -11,7 +11,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi
@@ -908,6 +908,7 @@ class TinMoi(BaseModel):
     nen: bool = False   # N0: giao diện gửi true → lượt chạy nền, trả ngay luot_id; không gửi → trả lời đồng bộ như trước
     tep: list[str] = []   # 0.11.0 PD17 (A31): mã tệp đã tải lên qua A04, chuyển vào thư mục lượt
     muc: str | None = None   # 0.11.0 T8-03: mức suy nghĩ chọn trước tin đầu – chỉ cuộc mới (cuộc đã có đổi qua A27)
+    nhanh: StrictBool = False   # 0.11.0 T8-06: Trả lời nhanh chọn trước tin đầu – chỉ cuộc mới; chỉ nhận true / false
 
 
 @router.post("/trochuyen/tep")
@@ -1297,10 +1298,14 @@ def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
     Không có `nen` → đường đồng bộ cũ, trả {hoithoai_id, hoi, tra_loi} như trước N0 (giữ người gọi cũ)."""
     try:
         if body.nen:
-            return trochuyen.bat_luot(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id,
-                                      tep=body.tep, muc=body.muc)
-        return trochuyen.gui(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id, tep=body.tep,
-                             muc=body.muc)
+            kq = trochuyen.bat_luot(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id,
+                                    tep=body.tep, muc=body.muc, nhanh=body.nhanh)
+        else:
+            kq = trochuyen.gui(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id, tep=body.tep,
+                               muc=body.muc, nhanh=body.nhanh)
+        if body.nhanh and body.hoithoai_id is None and not kq.get("trung"):   # T8-06: bảng 12 – như A27 bật Trả lời nhanh
+            ghi_f04(luot.LOAI, "tra_loi_nhanh", f"bật trả lời nhanh@{kq['hoithoai_id']}", nguoi_id=p["nguoidung_id"])
+        return kq
     except trochuyen.ChoCapNhat as e:   # QĐ347 H1, QĐ352: giao diện hiện câu báo trong khung chat, giữ câu hỏi ở ô nhập
         return JSONResponse({"detail": str(e), "ma": "cho_capnhat"}, status_code=409)
     except trochuyen.DangTraLoi as e:   # N2: gửi trùng lượt là 409, không phải 404

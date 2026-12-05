@@ -48,6 +48,7 @@ const cau = s => /[.!?…]$/.test(String(s).trim()) ? s : s + '.';   // câu bá
 async function api(duong, than) {
   let r;
   if (duong === '/trochuyen' && than && typeof mucThem === 'function') than = mucThem(than);   // T8-03: tin đầu cuộc mới kèm mức suy nghĩ đã chọn (khối <HANGDUOI>)
+  if (duong === '/trochuyen' && than && typeof nhanhThem === 'function') than = nhanhThem(than);   // T8-06: tin đầu cuộc mới kèm Trả lời nhanh (khối <NHANH>)
   if (typeof tkThan === 'function' && than) than = tkThan(duong, than);   // T8-05 PD61: mã tệp kèm tin A31 / câu chờ A26 (khối <TEPDK>)
   if (duong === '/trochuyen' && than) than = {...than, nen: true};   // N0 (QĐ344, QĐ355): gửi tin trò chuyện luôn mở lượt chạy nền
   try {
@@ -1457,7 +1458,8 @@ const ghimKhoa = () => { const v = ghimId(); if (!v || v.includes('|')) return v
 // nguồn duy nhất. D.tcGhim[cuộc] = khóa máy chủ trả (null = chưa ghim). KHO_GHIM chỉ còn là khóa chờ chuyển của bản trước: mở
 // cuộc có khóa cũ mà máy chủ CHƯA ghim → gửi A27, CHỈ xóa khi A27 trả 200 (máy chủ đã ghim → bỏ khóa cũ); lỗi → giữ khóa, thử lại lần mở sau (phiếu dựng dòng 499).
 function ghimMay(ht, tc) { if (!ht) return; (D.tcGhim = D.tcGhim || {})[ht] = tc && tc.mohinh_id ? tc.mohinh_id : null;
-  (D.tcMuc = D.tcMuc || {})[ht] = tc && tc.muc ? tc.muc : null; }   // T8-03: mức suy nghĩ của cuộc (H07 tuychon_ghim_json – khối <HANGDUOI>)
+  (D.tcMuc = D.tcMuc || {})[ht] = tc && tc.muc ? tc.muc : null;   // T8-03: mức suy nghĩ của cuộc (H07 tuychon_ghim_json – khối <HANGDUOI>)
+  if (tc && 'nhanh' in tc) (D.tcNhanh = D.tcNhanh || {})[ht] = tc.nhanh === true; }   // T8-06: Trả lời nhanh của cuộc (khối <NHANH>)
 async function ghimGui(ht, k, baoLoi) {   // true = máy chủ đã ghi; chọn ở khung chat (baoLoi): hiện ngay, lỗi thì trả lại ghim cũ
   const cu = D.tcGhim && ht in D.tcGhim ? D.tcGhim[ht] : undefined; if (baoLoi) ghimMay(ht, {mohinh_id: k});
   try { const kq = await api('/trochuyen/' + encodeURIComponent(ht) + '/tuychon', {mohinh_id: k || null});
@@ -2913,6 +2915,7 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
     + (typeof xdChip === 'function' ? xdChip(x) : '')   // 0.11.0 PD85: chip tệp AI tạo (Tải về; trang web thêm Xem)
     + (typeof ttCnHtml === 'function' ? ttCnHtml(x, arguments[2]) : '')   // T7-07 PD58 cụm d: nút chọn nhanh – chỉ tin AI cuối
     + (x.ghim_hong || x.md_hong ? '<div class="tn-meta mh-vang"' + ((x.ghim_hong || x.md_hong || {}).loi_ct ? ' title="' + esc((x.ghim_hong || x.md_hong).loi_ct) + '"' : '') + '>' + icoMau(ICON['circle-alert'], 'var(--xem)', 13) + '<span>' + chuGhimHong(x) + '</span></div>' : '')
+    + (typeof nhanhTin === 'function' ? nhanhTin(x) : '')   // T8-06 06-4: "Hãng chưa nhận Trả lời nhanh…" (phu.tocdo chuan)
     + '<div class="tn-meta"' + (tieuTraLoi(x) ? ' title="' + esc(tieuTraLoi(x)) + '"' : '') + '>' + cum(nhanTraLoi(x)) + '<button class="nut-ico nho" title="' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '" aria-label="' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '" data-chep-tin="' + esc(x.id) + '">' + ICON.copy + '</button>'
     + (typeof ttAi === 'function' ? ttAi(x) : '') + '</div></div></div>';   // T7-07 PD58: giờ, Trích dẫn, cảm xúc (ẩn lúc nghỉ)
 }
@@ -3184,8 +3187,8 @@ async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặ
   let kq;
   try { kq = await api('/trochuyen/' + encodeURIComponent(id) + '/cho', {noidung: nd}); }
   catch (e) { if (chu == null) { o.value = nd; cao(); }   // mọi lỗi: câu trở lại ô nhập (như guiTin)
-    if (e.ma === 'hangcho_day') bao(CHU_HC.day, 'loi');
-    if (e.ma === 'hangcho_day') hcChuaBao();   // N2: câu chờ cuối + Hủy nằm trên hộp báo
+    if (e.ma === 'hangcho_day') { await hcNap(); bao(CHU_HC.day, 'loi'); hcChuaBao(); }   // N3 (CPO SUA-N3-T804): hàng theo máy chủ
+    // (thẻ khác vừa thêm câu) RỒI mới báo + chừa chỗ (N2: câu chờ cuối + Hủy nằm trên hộp báo)
     else bao(cau(e.message), 'loi'); return; }
   if (typeof ttCnBo === 'function') ttCnBo();
   HC.chu[kq.cho_id] = nd; if (tg && typeof tkXong === 'function') tkXong();
@@ -3198,8 +3201,10 @@ function hcChuaBao() {   // N2 (CPO SUA-T804-GD; hộp báo lỗi giữ tới kh
   const b = $('#tb-msg'), d = $('#hc-ds'), c = d && d.lastElementChild;
   if (!b || b.hidden || !c || typeof b.getBoundingClientRect !== 'function') return;
   const de = () => Math.ceil(c.getBoundingClientRect().bottom + 8 - b.getBoundingClientRect()['top']);
+  const n = $('#p08 .tc-day'), y = () => (n && n.getBoundingClientRect ? n.getBoundingClientRect()['top'] : 0), y0 = y();   // N3: ô nhập đứng yên
   let them = parseFloat(d.style['paddingBottom']) || 0;
-  for (let i = 0; i < 3 && de() > 0; i++) { them += de(); d.style['paddingBottom'] = them + 'px'; if (typeof cuonDay === 'function') cuonDay(true); }
+  for (let i = 0; i < 3 && de() > 0; i++) { const cu = them; them += de(); d.style['paddingBottom'] = them + 'px'; if (typeof cuonDay === 'function') cuonDay(true);
+    if (Math.abs(y() - y0) > 0.5) { them = cu; d.style['paddingBottom'] = cu ? cu + 'px' : ''; if (typeof cuonDay === 'function') cuonDay(true); break; } }   // cuộc ngắn: chừa chỗ chỉ đẩy ô nhập → trả lại
   if (!them || hcChuaBao.mo || typeof MutationObserver !== 'function') return;
   hcChuaBao.mo = new MutationObserver(() => { if (!b.hidden) return; d.style['paddingBottom'] = ''; hcChuaBao.mo.disconnect(); hcChuaBao.mo = null; });
   hcChuaBao.mo.observe(b, {attributes: true, attributeFilter: ['hidden']}); }
@@ -3453,7 +3458,8 @@ function mucHop(x) {   // hộp "Mức suy nghĩ" (TC_muc; TH_mo khi chưa chọ
       + '" tabindex="-1" aria-label="' + esc(mucTen(k)) + '"><i></i></button>').join('') + '</div>'
     + '<div class="muc-nhan t12 phu"><span>Nhanh' + NB + 'hơn</span><b>' + (i >= 0 ? esc(mucTen(dang)) + (dang === x.md ? ' <span class="phu">·' + NB
       + CHU_TC['15'][4] + '</span>' : '') : esc(CHU_HD.theoHangGiua)) + '</b><span>Kỹ' + NB + 'hơn</span></div>'
-    + '<div class="t12 phu">' + CHU_TC['15'][5] + (x.tenNg ? ' ·' + NB + esc(x.tenNg) : '') + '</div></div>'; }
+    + '<div class="t12 phu">' + CHU_TC['15'][5] + (x.tenNg ? ' ·' + NB + esc(x.tenNg) : '') + '</div>'
+    + (typeof nhanhCo === 'function' && nhanhCo(x) ? nhanhHang(x) : '') + '</div>'; }   // T8-06: công tắc Trả lời nhanh (06-3: ẩn khi mô hình không hỗ trợ)
 function hmHop(x) {   // hộp "Hạn mức gói" (TC_hanmuc)
   const n = x.ng || {}, d = CHU_TC['16'];
   const dong = (ten, pt, dl) => typeof pt !== 'number' ? '' : '<div class="hm-dong"><span>' + nbsp(ten) + '</span><span class="hm-thanh"><i style="width:'
@@ -3464,10 +3470,12 @@ function hmHop(x) {   // hộp "Hạn mức gói" (TC_hanmuc)
 function veHangDuoi() {   // vẽ 02 chip sau nút chọn mô hình (#mh-chat) – gọi từ veNutMh
   const em = $('#muc-chat'), eh = $('#hm-chat'); if (!em || !eh || !em.insertAdjacentHTML) return;
   const x = hdChon(), khoa = !x.nac.length, chon = mucDang();
+  const nh = typeof nhanhCo === 'function' && nhanhCo(x) && nhanhDang();   // T8-06 06-5 (TẠM cách A): icon zap 14 trước chữ chip khi bật
   const ten = !khoa && chon ? mucTen(chon) : !khoa && x.md ? mucTen(x.md) : CHU_HD.theoHang;
   em.hidden = !x.g;
   em.innerHTML = !x.g ? '' : '<button type="button" class="mh-nut muc-nut' + (HD.mo === 'muc' ? ' mo' : '') + '" data-mucnut aria-label="' + CHU_TC['15'][0] + ': '
-    + esc(ten) + '"' + (khoa ? ' aria-disabled="true" aria-describedby="muc-khoa-nhan"' : ' aria-expanded="' + (HD.mo === 'muc') + '"') + '>' + esc(ten)
+    + esc(ten) + (nh ? ' ·' + NB + CHU_G1['1'][0] : '') + '"' + (khoa ? ' aria-disabled="true" aria-describedby="muc-khoa-nhan"' : ' aria-expanded="' + (HD.mo === 'muc') + '"') + '>'
+    + (nh ? icoMau(ICON.zap, 'var(--xem)', 14) : '') + esc(ten)
     + icoMau(ICON['chevron-down'], 'var(--phu)', 14) + '</button>'
     + (khoa ? '<span class="tc-nhan-noi" role="tooltip" id="muc-khoa-nhan">' + esc(lienCum(CHU_HD.khoa)) + '</span>' : HD.mo === 'muc' ? mucHop(x) : '');
   const v = vongHm(x.ng); eh.hidden = !v;
@@ -3478,6 +3486,36 @@ function hdKeo(e) {   // hộp nổi tràn mép phải cửa sổ (đo 1024: tr�
   const n = e.querySelector && e.querySelector('.tc-noi'); if (!n || !n.getBoundingClientRect) return;
   const du = n.getBoundingClientRect().right - (innerWidth - 8); if (du > 0) n.style.left = -Math.ceil(du) + 'px'; }
 function hdDong() { if (!HD.mo) return; HD.mo = null; veHangDuoi(); }
+// <NHANH> 0.11.0 P17 T8-06 PD64 (QĐ453, QĐ457; chữ QĐ568 (1)–(4); bản vẽ TC_muc tc0110.js 434 biến thể c20; CDO 99.Ra_C8C 06-1…06-5;
+// HC-P17-8 A): Trả lời nhanh theo cuộc – H07 khóa `nhanh` (A27; cuộc mới: tin đầu mang `nhanh`, mặc định tắt). Công tắc chỉ hiện khi
+// mô hình có (`nhanh` của GET /mohinh/danhsach). Tin AI chạy tốc độ thường dù đã bật (`phu.tocdo` = "chuan") → dòng QĐ568 (4).
+const CHU_NH = {loiLuu: () => (typeof xh === 'function' ? xh : String)('Chưa lưu được tùy chọn của cuộc này. {Gọi} thử lại.'),   // TẠM P17-22 (A27 lỗi máy chủ; đọc lại lỗi – HC-P17-8)
+  giuaCuoc: 'Bật giữa cuộc: lượt đầu tính tín dụng cho cả nội dung đã trò chuyện.'};   // TẠM P17-23 (HC-P17-9; chỉ Claude, cuộc đã có tin)
+const nhanhDang = () => !!(D.htId ? D.tcNhanh && D.tcNhanh[D.htId] : D.nhanhMoi);
+const nhanhCo = x => !!(x && x.m && x.m.nhanh === true);
+const nhanhThem = than => (!than || than.hoithoai_id || !D.nhanhMoi ? than : {...than, nhanh: true});
+const nhanhLoi = e => (e && e.status >= 500 ? CHU_NH.loiLuu() : cau(e.message));
+function nhanhHang(x) {   // TC_muc c20: viền trên, zap 16 --xem, chữ (1) + dòng phụ (2) Claude / (3) ChatGPT, công tắc
+  const cl = !(x.g && x.g.nhom === 'goi_chatgpt'), bat = nhanhDang();
+  const giua = cl && D.htId && (D.tin || []).length ? '<br><span class="phu t12">' + esc(CHU_NH.giuaCuoc) + '</span>' : '';
+  return '<div class="muc-nhanh">' + icoMau(ICON.zap, 'var(--xem)', 16) + '<span class="f1"><b>' + CHU_G1['1'][0] + '</b><br><span class="phu t12">'
+    + esc(CHU_G1[cl ? '2' : '3'][0]) + '</span>' + giua + '</span><button type="button" class="gat-o nut-gat" data-nhanh role="switch" aria-checked="' + bat
+    + '" aria-label="' + CHU_G1['1'][0] + '"><input type="checkbox" tabindex="-1"' + (bat ? ' checked' : '') + '><span class="gat"></span></button></div>'; }
+async function nhanhChon(v) {   // true = đã nhận (cuộc mới: giữ ở trang tới tin đầu; cuộc đã có: A27 đã ghi H07); lỗi → giữ lựa chọn cũ
+  const ht = D.htId; if (!ht) { D.nhanhMoi = !!v; return true; }
+  const tc = D.tcNhanh = D.tcNhanh || {}, cu = !!tc[ht]; tc[ht] = !!v;
+  try { const kq = await api('/trochuyen/' + encodeURIComponent(ht) + '/tuychon', {nhanh: !!v});
+    tc[ht] = kq && kq.tuychon ? kq.tuychon.nhanh === true : !!v; return true; }
+  catch (e) { tc[ht] = cu; bao(nhanhLoi(e), 'loi'); return false; } }
+const nhanhTin = x => (x && x.phu && x.phu.tocdo === 'chuan'   // 06-4 (TẠM cách A): dòng nhỏ dưới câu trả lời của lượt đó; mở lại cuộc vẫn thấy
+  ? '<div class="tn-meta tn-tocdo">' + icoMau(ICON['info'], 'var(--phu)', 13) + '<span>' + cum(CHU_G1['4'][0]) + '</span></div>' : '');
+async function nhanhThe() {   // HC-P17-8 A: thẻ hiện lại → đọc lại tùy chọn H07 của cuộc đang mở (GET gioihan=1), vẽ lại chip
+  if (typeof document === 'undefined' || document.hidden || !D.htId) return;
+  const ht = D.htId;
+  try { const d = await api('/trochuyen/' + encodeURIComponent(ht) + '?gioihan=1'); if (D.htId !== ht || !d) return;
+    ghimMay(ht, d.tuychon); if (typeof veNutMh === 'function') veNutMh(); else veHangDuoi(); }
+  catch (e) { if (e.status && e.status !== 401) bao(CHU_NH.loiLuu(), 'loi'); } }
+// </NHANH>
 // ---- micro (TC_mic, TC_khongmic)
 const MIC_TRAN = 5 * 60 * 1000, MIC_CHO_HET = 1500, MIC_LAI_TOIDA = 200;
 const MIC = {R: null, r: null};
@@ -3542,8 +3580,10 @@ function hdGan() {   // gắn 01 lần: nút micro, chip, phím
   const mh = document.getElementById('mh-chat');   // 02 chip đứng sau nút mô hình (khung index.html giữ nguyên – bài Y31)
   if (mh && !document.getElementById('muc-chat')) mh.insertAdjacentHTML('afterend', '<div class="mh-chon" id="muc-chat" hidden></div><div class="mh-chon" id="hm-chat" hidden></div>');
   document.addEventListener('click', ev => {
-    const t = ev.target.closest ? ev.target.closest('[data-mic],[data-michuy],[data-micdung],[data-mucnut],[data-mucnac],[data-hmnut]') : null;
+    const t = ev.target.closest ? ev.target.closest('[data-mic],[data-michuy],[data-micdung],[data-mucnut],[data-mucnac],[data-hmnut],[data-nhanh]') : null;
     if (!t) { if (HD.mo && !(ev.target.closest && ev.target.closest('.tc-noi'))) hdDong(); return; }
+    if (t.hasAttribute('data-nhanh')) { const p = nhanhChon(t.getAttribute('aria-checked') !== 'true'); veHangDuoi();   // T8-06: hiện ngay, lỗi thì trả lại
+      p.then(() => { veHangDuoi(); const n = document.querySelector('[data-nhanh]'); if (n) n.focus(); }); return; }
     if (t.hasAttribute('data-mic')) { micBat(window); return; }
     if (t.hasAttribute('data-michuy')) { micHuy(); return; }
     if (t.hasAttribute('data-micdung')) { micDung(); return; }
@@ -3551,6 +3591,7 @@ function hdGan() {   // gắn 01 lần: nút micro, chip, phím
     if (t.hasAttribute('data-hmnut')) { HD.mo = HD.mo === 'hm' ? null : 'hm'; veHangDuoi();
       if (HD.mo === 'hm') api('/mohinh').then(md => { D.md = md; veHangDuoi(); }).catch(() => {}); return; }   // số hạn mức mới nhất
     if (t.hasAttribute('data-mucnac')) mucChon(t.dataset.mucnac).then(() => { veHangDuoi(); const s = document.querySelector('[data-muctruc]'); if (s) s.focus(); }); });
+  document.addEventListener('visibilitychange', nhanhThe);   // HC-P17-8 A
   document.addEventListener('keydown', ev => {
     if (MIC.R && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target && ev.target.id !== 'tc-o') { ev.preventDefault(); micPhim(true); return; }
     if (ev.key === 'Escape' && HD.mo) { hdDong(); return; }
@@ -3580,6 +3621,7 @@ async function guiTin(chu) {
     if (!D.htId) $('#tc-tieude').textContent = nd.slice(0, 80);
     D.htId = kq.hoithoai_id; if (!ht0) { (D.tcGhim = D.tcGhim || {})[D.htId] = D.ghimMoi || null; D.ghimMoi = null; }   // T8-02 M1 A: máy chủ ghi lúc INSERT
     if (!ht0) { (D.tcMuc = D.tcMuc || {})[D.htId] = D.mucMoi || null; D.mucMoi = null; }   // T8-03: mức gửi kèm tin đầu, máy chủ ghi lúc INSERT
+    if (!ht0) { (D.tcNhanh = D.tcNhanh || {})[D.htId] = !!D.nhanhMoi; D.nhanhMoi = false; }   // T8-06: Trả lời nhanh gửi kèm tin đầu
     if (!ht0) { D.htNen = true; p13NutTc(); }   // 0.11.0 P13 T3-06: cuộc mới – công tắc tự tóm mặc định bật
     theoLuot(kq.luot_id, [...cu, kq.hoi || {vai: 'nguoi', noidung: nd}], gh); }
   catch (e) {
@@ -4744,7 +4786,7 @@ document.addEventListener('click', async ev => {
     document.body.appendChild(a); a.click(); a.remove(); }
   else if (d.xtXem) moXem(d.xtXem, d.xtSo, d.xtTen);   // 0.11.0 PD84: Xem trang web AI tạo (A37)
   else if ('xtDong' in d) dongXem();   // ✕ / ‹ (X04, X09)
-  else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; D.mucMoi = null; HD.mo = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
+  else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; D.mucMoi = null; D.nhanhMoi = false; HD.mo = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { await guiTin(); return; }

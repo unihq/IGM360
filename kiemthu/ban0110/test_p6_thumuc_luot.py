@@ -286,7 +286,10 @@ class KiemPD18(NenGoi):
             congai.goi("x", loai_viec="dexuat")                                    # lượt khác: không công cụ
             l = self.lenh[-1]
             self.assertEqual(co(l, "--tools"), "")
-            self.assertNotIn("--settings", l)
+            # 0.11.0 T8-06 (M2 A, phiếu 23 R6-2, QĐ453 việc nền không chạy nhanh; kiemthu/AGENTS.md dòng 24 – đổi theo QĐ, CPO
+            # T806-1-DUYET): lượt nền chỉ có đúng 01 cờ --settings tắt nhanh – không tệp cài đặt, không quyền công cụ nào khác
+            self.assertEqual(co(l, "--settings"), '{"fastMode":false}')
+            self.assertEqual(l.count("--settings"), 1)
             # câu gửi kèm danh sách tệp; Claude không nhận chữ chèn của Codex
             congai.goi("Câu hỏi", loai_viec="trochuyen", ma_luot=ma, tep={"ds": "DS-TEP", "chen": "CHEN-CODEX"})
             self.assertTrue(self.vao[-1].endswith("Câu hỏi\n\nDS-TEP"), self.vao[-1])
