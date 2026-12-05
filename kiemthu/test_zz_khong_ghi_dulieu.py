@@ -53,6 +53,32 @@ class KiemKhongGhiDulieuThat(unittest.TestCase):
         self.assertEqual([x[1] for x in moi], ["npm"])
         self.assertTrue(moi[0][0].endswith("test_moc_bat_duoc_lan_chay_npm"))
 
+    def test_moc_bat_duoc_lan_goi_ai_that(self):
+        """SUA-MOC-AI: móc bắt lần chạy CLI AI thật gọi tên trần, kể cả máy không cài; CLI giả trong thư mục tạm và
+        đường không có trên máy thì không tính. Phần 01 gọi thẳng sự kiện kiểm (không tạo tiến trình); phần 02 chạy
+        thật qua subprocess với tệp chạy không có (args[0] là tên trần) nên không chạy gì."""
+        import subprocess
+        import sys
+        truoc = len(kiemthu.GOI_AI_THAT)
+        with tempfile.TemporaryDirectory() as tam:
+            gia = os.path.join(tam, "claude")                                    # CLI giả của bài kiểm: không tính
+            open(gia, "w", encoding="utf-8").close()
+            khongco = os.path.join(os.path.abspath(os.sep), "khong_co_igm360", "codex")   # ngoài thư mục tạm, không có
+            for exe, args in (("claude", ["claude", "-p", "x"]), ("codex", ["codex", "exec", "x"]),
+                              (None, '"claude.exe" -p x'), (None, "codex.cmd exec x"),
+                              (gia, [gia, "-p"]), (khongco, [khongco, "exec"]), ("node", ["node", "a.js"])):
+                sys.audit("subprocess.Popen", exe, args, None, None)
+            with self.assertRaises(OSError):
+                subprocess.run(["claude", "--version"], executable=os.path.join(tam, "khongco", "x"), capture_output=True)
+        moi = kiemthu.GOI_AI_THAT[truoc:]
+        del kiemthu.GOI_AI_THAT[truoc:]                                          # lượt thử móc, không phải bài gọi thật
+        self.assertEqual([x[1] for x in moi], ["claude", "codex", "claude.exe", "codex.cmd", "claude"])
+        self.assertTrue(all(x[0].endswith("test_moc_bat_duoc_lan_goi_ai_that") for x in moi))
+
+    def test_zz_khong_bai_nao_goi_ai_that(self):
+        ds = sorted(set(kiemthu.GOI_AI_THAT))
+        self.assertEqual(ds, [], "Bài kiểm chạy CLI AI thật (claude, codex):\n" + "\n".join(f"  {b} · {t}" for b, t in ds))
+
     def test_zz_khong_bai_nao_chay_npm_that(self):
         ds = sorted(set(kiemthu.GOI_NPM_THAT))
         self.assertEqual(ds, [], "Bài kiểm chạy npm thật:\n" + "\n".join(f"  {b} · {t}" for b, t in ds))

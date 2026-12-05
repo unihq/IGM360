@@ -21,6 +21,7 @@ from kiemthu.ban0110.khung_p7 import tep_kynang
 from maychu.dulieu import ketnoi, maso
 from maychu.hethong.mohinh import kynang, loidan, quytac, trochuyen
 from maychu.hethong.mohinh import danhmuc_mohinh as dm
+from maychu.hethong.mohinh import nangcli
 
 DAU = "Bước riêng-thân-zq7"
 H = {"X-IGM360": "1"}
@@ -39,6 +40,7 @@ def khoi(ma="soan-thu", ten="Soạn thử", than=None, **kw):
 
 class NenLuu(NenP13):
     def setUp(self):
+        self.enterContext(mock.patch.object(nangcli, "ban_trong_goi", return_value=None))   # SUA-MOC-AI (CPO cách A): móc GOI_AI_THAT – không chạy `claude --version` thật (nangcli.ban_trong_goi gọi tên trần); đặt trước mọi lần dm.danh_sach
         super().setUp()
         self.nguon_claude()
         dm.danh_sach()
