@@ -1022,7 +1022,8 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
     ld = luot.dang_chay_cua(hoithoai_id)
     return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": ld, "luot_dang_ms": luot.da_chay_ms(ld),   # T7-05 (CPO B)
             "nen": nen, "nen_bat": bool(lichsu.NEN_BAT), "con_cu": con_cu, "trangthai": tt or "dung", "xoa_luc": xoa_luc,
-            "tuychon": tc, "hang_cho": hangcho.ds(hoithoai_id), "the_he": hangcho.THE_HE}   # T8-04 A26 (CDA 46.4)
+            "tuychon": tc, "hang_cho": [] if tt == "daxoa" else hangcho.ds(hoithoai_id),   # N-T804-1: cuộc Đã xóa 0 câu chờ
+            "the_he": hangcho.THE_HE}   # T8-04 A26 (CDA 46.4)
 
 
 def _trangthai_dxk(tin: list, thumuc=None, ket_them=(), hoithoai_id: str | None = None) -> None:
@@ -1894,7 +1895,10 @@ def doi_trangthai(hoithoai_id: str, nguoidung_id: str, viec: str, thumuc=None) -
         cn.execute(f"UPDATE hoithoai SET trangthai = ?, {', '.join(k + ' = ?' for k in cot)} WHERE id = ?",
                    (moi, *cot.values(), hoithoai_id))
         return {"trangthai": moi, **cot}
-    return _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc, cho_daxoa=viec == "khoi_phuc")
+    kq = _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc, cho_daxoa=viec == "khoi_phuc")
+    if moi == "daxoa":   # N-T804-1 (CDA phiếu 23 mục 57; QĐ727, QĐ729, L-P16-6): cuộc Đã xóa → bỏ hàng chờ gõ chen trong bộ nhớ
+        hangcho.bo_cuoc(hoithoai_id)
+    return kq
 
 
 class DangChayXoa(Exception):
@@ -1930,6 +1934,7 @@ def xoa_vinh_vien(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
         cn.execute("UPDATE hoithoai SET xoa_luc = ? WHERE id = ?", (muigio.tu_so_giay(0), hoithoai_id))
         return True
     _sua_cuoc(hoithoai_id, nguoidung_id, lam, thumuc, cho_daxoa=True)
+    hangcho.bo_cuoc(hoithoai_id)   # N-T804-1: phòng mục lọt vào hàng sau khi chuyển Đã xóa
     try:
         xoa_han(hoithoai_id, thumuc)
     except Exception:   # noqa: BLE001 – đã khóa (mốc 0): vòng dọn mỗi giờ xóa nốt
