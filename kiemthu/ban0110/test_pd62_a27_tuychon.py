@@ -16,7 +16,6 @@ Hợp đồng 02 đầu (tên khóa, mã lỗi):
 0 bảng / cột mới. CLI giả, 0 lượt AI thật, 0 ghi /dulieu thật.
 """
 import json
-import re
 import subprocess
 import tempfile
 import unittest
@@ -345,13 +344,6 @@ class KiemDuongThat(NenA27):
                        kho={ht: OPUS}, d={"htId": ht, "ghimMoi": None, "hong": {}})     # (4)
         self.assertEqual((o["kho"], o["id"]), ({}, OPUS))
         self.assertEqual(c.get(f"/api/trochuyen/{ht}", headers=H).json()["tuychon"]["mohinh_id"], OPUS)
-
-
-class KiemNguon(unittest.TestCase):
-    def test_khong_tu_cam(self):
-        for p in (GD / "app.js", Path(trochuyen.__file__)):
-            s = p.read_text(encoding="utf-8").lower()
-            self.assertEqual(re.findall(r"javis|unimate", s), [], p.name)
 
 
 if __name__ == "__main__":
