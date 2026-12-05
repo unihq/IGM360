@@ -200,7 +200,8 @@ function bao(t, loai) {
   e.setAttribute('role', loi ? 'alert' : 'status');
   const v = S.xem !== 'mb' && $('#app .vung'), r = v && v.getBoundingClientRect();
   e.style['left'] = r && r.width ? Math.round(r.left + r.width / 2) + 'px' : '';
-  e.style['bottom'] = viTriBao();
+  const cn = typeof datCaoNhap === 'function' ? datCaoNhap() : 0; e.classList.toggle('tren-nhap', cn > 0);   // 0.11.0 T8-01 PD70: màn 08 – trên ô nhập
+  e.style['bottom'] = cn > 0 ? '' : viTriBao();
   e.hidden = false; clearTimeout(bao.h); if (!giu) bao.h = setTimeout(() => { e.hidden = true; }, 3200);
 }
 function xacnhan(tieu, chu, nut, cb, ico) { const dau = $('#h-xacnhan .hop-dau svg');
@@ -2859,7 +2860,7 @@ const tdTach = s => { const m = /^((?:>[^\n]*\n)+)\n([\s\S]*)$/.exec(String(s ??
   return m ? {trich: m[1].replace(/\n$/, '').split('\n').map(l => l.replace(/^> ?/, '')).join('\n'), hoi: m[2]} : {trich: null, hoi: String(s ?? '')}; };
 function tdVeONhap(nd) {
   const k = tdTach(nd); if (k.trich != null) { TT.trich = {id: '', chu: k.trich}; ttVeTrich(); }
-  if (!tdCoTrang()) return; const o = $('#tc-o'); if (o) { o.value = k.hoi; o.focus(); } }
+  if (!tdCoTrang()) return; const o = $('#tc-o'); if (o) { o.value = k.hoi; if (typeof onCao === 'function') onCao(o); o.focus(); } }
 async function tdTua(id) {   // A24: xóa hẳn câu hỏi + mọi tin sau (máy chủ chặn 409 khi đang trả lời / chờ duyệt / chờ kiểm / AI đã đổi dữ liệu)
   const x = (D.tin || []).find(y => y.id === id); if (!x || TD.tua) return;
   TD.tua = true; dongHop();
@@ -3063,26 +3064,58 @@ async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTri
   if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay(d.luot_dang_ms)); S.tc = 'dang'; ve();   // nối lại lượt đang chạy (T7-05: giữ số giây đã chạy)
     if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: mở cuộc đang chạy → đáy có bong bóng đang trả lời
     theoLuot(d.luot_dang, d.tinnhan, ghimKhoa()); } }
+// <ONHAP> 0.11.0 P17 T8-01 – ô nhập Trò chuyện: PD62 (BV #29) phím Enter, gõ dấu, màn chạm, ô tự cao; PD70 hộp báo trên ô nhập.
+// Học và viết lại từ mã gốc (tailieu/Songuongoc.md – dashboard/chat-acts.js 132–157: Enter gửi, Shift+Enter xuống dòng, không gửi khi
+// đang gõ dấu – isComposing, keyCode 229, tự theo compositionstart / compositionend vì trình duyệt báo isComposing không chắc –,
+// màn chạm (pointer: coarse, không theo bề rộng) Enter xuống dòng; dashboard/app.js 4999–5011: ô cao theo chữ, trần 40% cửa sổ).
+// Phần lấy từ mã nguồn bên thứ ba (commit b03b0ef; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md) – viết lại, không chép nguyên văn.
+const ON = {go: false};   // đang gõ dấu trong #tc-o
+const onCham = w => { try { return !!(w && w.matchMedia && w.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } };
+function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
+  if (!ev || dangGo || ev.isComposing || ev.keyCode === 229) return false;
+  if (ev.key !== 'Enter' || ev.shiftKey) return false;
+  return !onCham(w); }
+const onTran = h => Math.round(h * 0.4);
+function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộn trong ô
+  if (!o || !o.style) return; const tran = onTran(innerHeight);
+  o.style.height = 'auto'; o.style.height = Math.min(o.scrollHeight, tran) + 'px'; o.style.overflowY = o.scrollHeight > tran ? 'auto' : 'hidden'; }
+// PD70 (CDO 5.399 f, 5.401; Quychuan dòng 211 khe 08): --cao-nhap = từ đáy cửa sổ tới mép trên khối ô nhập .tc-day màn 08, đo
+// getBoundingClientRect (số thô – G02); hộp báo có lớp tren-nhap đặt đáy cao hơn 08 px (index.html #tb-msg.tren-nhap), máy tính và điện
+// thoại. 0 = màn 08 không hiện / khối không hiện → bao() giữ viTriBao() như cũ.
+function caoNhap() {
+  const p = $('#p08'), d = p && !p.hidden && $('#p08 .tc-day'); if (!d || !d.getBoundingClientRect) return 0;
+  const r = d.getBoundingClientRect(); return r.height ? Math.max(0, innerHeight - r['top']) : 0; }
+function datCaoNhap() { const c = caoNhap(); if (c) document.documentElement.style.setProperty('--cao-nhap', c + 'px'); return c; }
+function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, khối ô nhập / cửa sổ đổi cỡ → đặt lại --cao-nhap
+  if (onGan.xong) return; onGan.xong = true;
+  document.addEventListener('compositionstart', ev => { if (ev.target && ev.target.id === 'tc-o') ON.go = true; });
+  document.addEventListener('compositionend', ev => { if (ev.target && ev.target.id === 'tc-o') ON.go = false; });
+  document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'tc-o') onCao(ev.target); });
+  if (typeof ResizeObserver === 'function') { const d = $('#p08 .tc-day'); if (d) new ResizeObserver(datCaoNhap).observe(d); }
+  if (typeof addEventListener === 'function') addEventListener('resize', datCaoNhap); }
+// </ONHAP>
 async function guiTin(chu) {
   const o = $('#tc-o'); if (S.tc === 'dang') return;
+  const cao = () => { if (typeof onCao === 'function') onCao(o); };   // 0.11.0 T8-01 PD62: chữ vào / ra ô → đặt lại cao ô
   const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd) return;   // T7-07 PD58: ghép khối trích
-  o.value = ''; const cu = D.tin && D.htId ? D.tin : [], toi = tinHtml({vai: 'nguoi', noidung: nd});
+  o.value = ''; cao(); const cu = D.tin && D.htId ? D.tin : [], toi = tinHtml({vai: 'nguoi', noidung: nd});
   $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); if (typeof ttCnBo === 'function') ttCnBo(); S.tc = 'dang'; ve();
   const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight;   // vừa gửi: đưa tới đáy
   if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: gửi tin → theo đáy lại, ẩn nút
   try { const ht0 = D.htId, gh = ghimKhoa();   // QĐ180: mỗi tin gửi kèm khóa mô hình ghim (trình duyệt nhớ)
     const kq = await api('/trochuyen', {hoithoai_id: D.htId, noidung: nd, mohinh_id: gh});   // api() thêm nen: true
-    if (kq.trung) { o.value = nd; await moHt(kq.hoithoai_id); return; }   // N5 (CDA, cách a): cuộc đang có lượt chạy (mở ở 02 nơi) → trả câu hỏi về ô nhập, vẽ cuộc thật, nối vào lượt đang chạy
+    if (kq.trung) { o.value = nd; cao(); await moHt(kq.hoithoai_id); return; }   // N5 (CDA, cách a): cuộc đang có lượt chạy (mở ở 02 nơi) → trả câu hỏi về ô nhập, vẽ cuộc thật, nối vào lượt đang chạy
     if (!D.htId) $('#tc-tieude').textContent = nd.slice(0, 80);
     D.htId = kq.hoithoai_id; if (!ht0 && D.ghimMoi) { luuGhim(D.htId, D.ghimMoi); D.ghimMoi = null; }
     if (!ht0) { D.htNen = true; p13NutTc(); }   // 0.11.0 P13 T3-06: cuộc mới – công tắc tự tóm mặc định bật
     theoLuot(kq.luot_id, [...cu, kq.hoi || {vai: 'nguoi', noidung: nd}], gh); }
   catch (e) {
+    o.value = nd; cao();   // 0.11.0 T8-01: mọi nhánh lỗi trả câu hỏi về ô nhập → đặt lại cao ô (nhánh dưới gán lại cùng chữ)
     if (e.ma === 'cho_capnhat') { $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChoCn(e.message);
       o.value = nd; S.tc = 'co'; ve(); return; }
     // SUA-BT7 (CDO BT25): mọi lỗi gửi (409, mất kết nối, 500…) – vẽ lại như trước khi gửi (bỏ câu hỏi, bong bóng đang chạy),
     // câu hỏi trở lại ô nhập như H1, N5, QĐ358 N2 câu 1; chữ báo giữ nguyên
-    $('#ds-tin').innerHTML = cu.map(tinHtml).join(''); o.value = nd;
+    $('#ds-tin').innerHTML = cu.map(tinHtml).join(''); o.value = nd; cao();
     S.tc = cu.length ? 'co' : 'rong'; ve(); bao(cau(e.message), 'loi'); }
 }
 
@@ -4256,7 +4289,7 @@ document.addEventListener('keydown', ev => { const e = ev.target;
   if (e.classList && e.classList.contains('o6') && ev.key === 'Backspace' && !e.value && e.previousElementSibling) e.previousElementSibling.focus();
   if (ev.key === 'Enter' && S.g === '01') { if (S.dn === 'matkhau' || S.dn === 'sai' || S.dn === 'hethan') dangNhap();
     else { const n = $('[data-s="dn:' + S.dn + '"] [data-xacnhan]'); if (n) xacNhanMa(n); } }
-  if (ev.key === 'Enter' && e.id === 'tc-o') guiTin();
+  if (e.id === 'tc-o' && onEnterGui(ev, ON.go, window)) { ev.preventDefault(); guiTin(); }   // 0.11.0 T8-01 PD62: khối <ONHAP>
   if (ev.key === 'Enter' && e.id === 'ma-claude') danMaClaude();
   if (ev.key === 'Escape') { dongHop(); dongTha(); ve(); } });
 document.addEventListener('input', ev => { if (ev.target.closest && ev.target.closest('#tc-tim')) { if (typeof p14GoTim === 'function') p14GoTim(); else veDsHt(); } });   // P14 2d: tìm ở máy chủ, chờ 280 ms
@@ -4266,5 +4299,6 @@ setInterval(() => {   // phiên 30 ngày (QĐ90): báo trước 05 phút; khóa 
   if ((S.dn === 'khoa' || S.dn === 'khoatk') && D.khoaDen && Date.now() / 1000 >= D.khoaDen) { S.dn = 'matkhau'; D.khoaDen = 0; ve(); }
 }, 20000);
 
+onGan();
 ve();
 api('/toi').then(vaoPhanMem).catch(() => { S.g = '01'; ve(); });

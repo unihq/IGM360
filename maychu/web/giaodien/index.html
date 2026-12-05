@@ -282,6 +282,9 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .lop.keo .hop{width:100%;height:92%;border-radius:18px 18px 0 0}
 .thongbao{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(var(--bong),.15);z-index:120;font-size:14px;max-width:min(520px,90vw)}
 .mb .thongbao{position:fixed;left:16px;right:16px;bottom:76px;transform:none;max-width:none}
+/* 0.11.0 P17 T8-01 PD70 (CDO 5.399 f, 5.401; Quychuan dòng 211): màn 08 – đáy hộp báo cách mép trên khối ô nhập 08 px, máy tính + điện thoại;
+   --cao-nhap do app.js datCaoNhap() đặt (khối <ONHAP>); chỉ đổi vị trí, không đổi giao diện hộp báo (QĐ413, QĐ575) */
+#tb-msg.tren-nhap{bottom:calc(var(--cao-nhap,0px) + 8px)}
 .hb-dong{width:24px;height:24px;flex:none;margin-right:-6px}.mb .hb-dong{width:44px;height:44px;margin:-10px -12px -10px 0}   /* QĐ419: ✕ "Đóng" vùng bấm ≥ 24 (điện thoại ≥ 44) */
 
 .dt #tieude-tren{visibility:hidden}
@@ -625,6 +628,8 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mau{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:520px}
 .tc-nhap{display:flex;align-items:center;gap:8px;margin:0 24px 20px;border:1px solid var(--vien);border-radius:14px;padding:6px 6px 6px 8px;max-width:860px;align-self:center;width:calc(100% - 48px)}
 .tc-nhap input{flex:1;border:0;outline:0;font-size:14px;min-width:0;background:transparent;color:var(--chu)}   /* 0.10.1 (CPO QĐ687 kèm): chế độ Tối ô gõ hết nền xám của trình duyệt (color-scheme:dark) – lỗi có từ 0.10.0 */
+/* 0.11.0 P17 T8-01 PD62 (BV #29): ô nhập nhiều dòng – 01 dòng cao 20 (khối ô nhập giữ cao 52 như ô cũ), app.js onCao() nâng tới 40% cửa sổ */
+.tc-nhap textarea{flex:1;border:0;outline:0;font:inherit;font-size:14px;line-height:20px;height:20px;min-width:0;padding:0;margin:0;resize:none;overflow-y:hidden;background:transparent;color:var(--chu)}
 .nut-tron{width:38px;height:38px;border-radius:50%;background:var(--xanh);display:flex;align-items:center;justify-content:center;flex:none}
 .mb .nut-tron{width:44px;height:44px}   /* 0.11.0 T7-08 (CPO SUA-T708-1 (2)): điện thoại nút Gửi / Dừng 44 × 44 – TC_dung_390 (QĐ448), P16_trich_390 (QĐ747), Quychuan dòng 447 */
 .nut-tron.dung{background:transparent;border:0}   /* 0.11.0 T7-08 PD60 (QĐ409, bản vẽ tc0110.js dòng 399–404): ô vuông xanh, không nền */
@@ -2361,7 +2366,7 @@ body.dien-thoai #app.mb{overflow:visible}
       <div class="mau"><button class="chip" data-tc-mau>Hôm qua nạp bao nhiêu lô, lỗi gì?</button><button class="chip" data-tc-mau>Mục Chờ duyệt còn việc nào trên 01&nbsp;triệu?</button><button class="chip" data-tc-mau>Tỷ giá MYR tuần này</button><button class="chip" data-tc-mau>Mã sàn nào chưa ghép SKU?</button></div></div></div>
           <div data-s="tc:co dang" id="ds-tin"></div>
         </div>
-        <div class="tc-day"><button type="button" class="tc-xuong" id="tc-xuong" data-cuon-day hidden></button><div class="tc-nhap"><input id="tc-o" placeholder="Hỏi về số liệu, mục Chờ duyệt, mục Bộ mã chung…">
+        <div class="tc-day"><button type="button" class="tc-xuong" id="tc-xuong" data-cuon-day hidden></button><div class="tc-nhap"><textarea id="tc-o" rows="1" placeholder="Hỏi về số liệu, mục Chờ duyệt, mục Bộ mã chung…"></textarea>
           <button class="nut-tron" data-s="tc:co rong" data-tc-gui><svg
   style="flex:none;vertical-align:middle;color:var(--chu-tren-nut)" class="lucide lucide-arrow-up"
   xmlns="http://www.w3.org/2000/svg"
