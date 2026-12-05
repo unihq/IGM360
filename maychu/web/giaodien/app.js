@@ -3485,7 +3485,13 @@ function veHangDuoi() {   // vẽ 02 chip sau nút chọn mô hình (#mh-chat) �
   hdKeo(em); hdKeo(eh); }
 function hdKeo(e) {   // hộp nổi tràn mép phải cửa sổ (đo 1024: tràn 30) → kéo sang trái, cách mép 08
   const n = e.querySelector && e.querySelector('.tc-noi'); if (!n || !n.getBoundingClientRect) return;
-  const du = n.getBoundingClientRect().right - (innerWidth - 8); if (du > 0) n.style.left = -Math.ceil(du) + 'px'; }
+  const du = n.getBoundingClientRect().right - (innerWidth - 8); if (du > 0) n.style.left = -Math.ceil(du) + 'px';
+  // T8-06 L1 (CDO SOAT-T806-GD-KQ): hộp mở lên bị thanh đầu cuộc .tc-dau (dính trên) che tiêu đề (đo 390, cuộc ngắn: đỉnh 14,5 <
+  // đáy thanh 109) → đủ chỗ dưới nút thì mở xuống, cách nút 06 (cùng khe mở lên); không đủ thì giữ mở lên. 0 chữ mới
+  const r = n.getBoundingClientRect(), nut = e.querySelector('button'), dau = $('#p08 .tc-dau');
+  const day = dau && dau.getBoundingClientRect ? dau.getBoundingClientRect()['bottom'] : 0;
+  if (nut && r['top'] < day + 8 && nut.getBoundingClientRect()['bottom'] + 6 + r.height <= innerHeight - 8) {
+    n.style['bottom'] = 'auto'; n.style['top'] = 'calc(100% + 6px)'; } }
 function hdDong() { if (!HD.mo) return; HD.mo = null; veHangDuoi(); }
 // <NHANH> 0.11.0 P17 T8-06 PD64 (QĐ453, QĐ457; chữ QĐ568 (1)–(4); bản vẽ TC_muc tc0110.js 434 biến thể c20; CDO 99.Ra_C8C 06-1…06-5;
 // HC-P17-8 A): Trả lời nhanh theo cuộc – H07 khóa `nhanh` (A27; cuộc mới: tin đầu mang `nhanh`, mặc định tắt). Công tắc chỉ hiện khi
