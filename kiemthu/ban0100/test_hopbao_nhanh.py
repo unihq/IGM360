@@ -46,7 +46,7 @@ class KiemHopBao(unittest.TestCase):
         thieu = [a.strip()[:70] for a in ds if not re.search(r",\s*'(loi|xong|thongtin)'\s*$", a.strip())]
         self.assertEqual(thieu, [])
         dem = {k: sum(1 for a in ds if a.strip().endswith(f"'{k}'")) for k in ("loi", "xong", "thongtin")}
-        self.assertEqual(dem["thongtin"], 13)   # +01 P17 T8-04 (CPO T804-DEM-DUYET): hcTuXem – câu chờ mất khi máy chủ khởi động lại (P17-06); danh sách gửi DM vẽ icon (HOPBAO-TAM); +01 QĐ718 (CDA L-P8-1-CDA (3)): moCuocTb – cuộc đã xóa báo nhẹ; +01 QĐ748 P16-03 (T7-07 cụm b, CPO T707-BAICU-DUYET): ttTrich – trích > 1.200 báo nhẹ
+        self.assertEqual(dem["thongtin"], 14)   # +01 P17 T8-05 (CPO T804-DEM-DUYET): tkChan – chờ tệp tải xong rồi gửi (P17-04); +01 P17 T8-04 (CPO T804-DEM-DUYET): hcTuXem – câu chờ mất khi máy chủ khởi động lại (P17-06); danh sách gửi DM vẽ icon (HOPBAO-TAM); +01 QĐ718 (CDA L-P8-1-CDA (3)): moCuocTb – cuộc đã xóa báo nhẹ; +01 QĐ748 P16-03 (T7-07 cụm b, CPO T707-BAICU-DUYET): ttTrich – trích > 1.200 báo nhẹ
 
     def test_hinh_theo_quychuan(self):
         i = self.js.index("function bao(t, loai) {")
