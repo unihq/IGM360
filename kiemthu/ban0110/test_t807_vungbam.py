@@ -69,6 +69,19 @@ class KiemVungBam(unittest.TestCase):
         i = self.js.index("o.addEventListener('scroll', () => {")
         self.assertIn("gyDatVung()", self.js[i:i + 200])
 
+    def test_tran_cuon_day_thay_dau(self):
+        """L-T807-TRANCUON (CTO phát hiện khi đo, CPO giao sửa trong T8-07): ô đã cao tới trần 40% (QĐ757) mà phần xám xuống thêm
+        dòng → dòng đó ngoài vùng cuộn của ô (scrollHeight chỉ tính chữ đã gõ), cuộn đáy không thấy ">". Sửa: ô ở trần và phần xám
+        cao hơn chữ đã gõ → đệm dưới ô thêm đúng phần dư (lớp gương giữ đệm gốc); gợi ý ẩn / gõ tiếp → bỏ đệm, tính lại."""
+        i = self.js.index("function onCao(o) {")
+        oncao = self.js[i:self.js.index("\n// PD70", i)]
+        self.assertIn("delete o.dataset.gyPb", oncao)                                   # mỗi lần tính lại: bỏ đệm cũ trước khi đo
+        self.assertIn("o.style.paddingBottom = (", oncao)
+        self.assertIn("gy > chu", oncao)                                                # chỉ khi phần xám cao hơn chữ đã gõ
+        self.assertIn("can > tran", oncao)                                              # chỉ khi ô ở trần (không đổi trần 40%)
+        self.assertIn("onTran(innerHeight)", oncao)
+        self.assertIn("o.dataset.gyPb", self.gyve)                                      # lớp gương chép đệm GỐC (không vòng lặp cao)
+
     def test_khong_hex_khong_chu_moi(self):
         v = luat(self.html, ".gy-vung")[0] + "".join(luat(self.html, ".mb .gy-vung"))
         self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}\b", v))

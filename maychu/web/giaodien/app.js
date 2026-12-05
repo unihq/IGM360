@@ -3112,10 +3112,13 @@ function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
 const onTran = h => Math.round(h * 0.4);   // trần 40% cửa sổ – QĐ757 (anh chọn B, 05/12/2026)
 function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộn trong ô
   if (!o || !o.style) return; const gy = typeof gyCan === 'function' ? gyCan(o) : 0;   // T8-07 PD63: đang hiện gợi ý câu tiếp → cao theo phần xám
+  if (o.dataset && o.dataset.gyPb !== undefined) { o.style.paddingBottom = ''; delete o.dataset.gyPb; }   // L-T807-TRANCUON: bỏ đệm cũ trước khi đo
   if (!o.value && !gy) { o.style.height = ''; o.style.overflowY = ''; return; }   // ô trống: 01 dòng (CSS) – chữ gợi ý dài không kéo ô cao (đo 390: 40)
   const tran = onTran(innerHeight);
-  o.style.height = 'auto'; const can = Math.max(o.value ? o.scrollHeight : 0, gy);
-  o.style.height = Math.min(can, tran) + 'px'; o.style.overflowY = can > tran ? 'auto' : 'hidden'; }
+  o.style.height = 'auto'; const chu = o.value ? o.scrollHeight : 0, can = Math.max(chu, gy);
+  o.style.height = Math.min(can, tran) + 'px'; o.style.overflowY = can > tran ? 'auto' : 'hidden';
+  if (can > tran && gy > chu && o.dataset) {   // L-T807-TRANCUON: ô ở trần (QĐ757) mà phần xám cao hơn chữ đã gõ → đệm dưới thêm phần dư để cuộn đáy thấy ">"
+    const pb = parseFloat(getComputedStyle(o).paddingBottom) || 0; o.dataset.gyPb = pb; o.style.paddingBottom = (pb + gy - chu) + 'px'; } }
 // PD70 (CDO 5.399 f, 5.401; Quychuan dòng 211 khe 08): --cao-nhap = từ đáy cửa sổ tới mép trên khối ô nhập .tc-day màn 08, đo
 // getBoundingClientRect (số thô – G02); hộp báo có lớp tren-nhap đặt đáy cao hơn 08 px (index.html #tb-msg.tren-nhap), máy tính và điện
 // thoại. 0 = màn 08 không hiện / khối không hiện → hộp báo giữ cách đặt cũ của viTriBao.
@@ -3483,6 +3486,7 @@ function gyVe() {
   const cs = getComputedStyle(o);
   ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']
     .forEach(p => { l.style[p] = cs[p]; });
+  if (o.dataset.gyPb !== undefined) l.style.paddingBottom = o.dataset.gyPb + 'px';   // L-T807-TRANCUON: lớp gương giữ đệm GỐC (đệm thêm chỉ ở ô)
   l.hidden = false; l.style.width = o.clientWidth + 'px'; l.style.height = 'auto';
   GY.can = l.offsetHeight; GY.canCua = o.value; if (typeof onCao === 'function') onCao(o);   // phần xám dài → ô cao theo (onCao, trần 40% – QĐ757)
   l.style['top'] = (o.offsetTop + o.clientTop) + 'px'; l.style['left'] = (o.offsetLeft + o.clientLeft) + 'px';
