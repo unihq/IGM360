@@ -57,6 +57,14 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 40
+    # SUA-CI-40P (CPO 05/12/2026): lượt số 283 mất 33 phút 43 giây, sát giới hạn 40 → chia vòng đo thành 03 việc chạy song song
+    # (mỗi việc ≈ 11 phút đo, dư > 50% giới hạn), mỗi việc 01 máy thử riêng (maythu_ci.py PHAN_DO, SO_PHAN, NHOM_DO). Đủ 100% lượt
+    # đo: mỗi lượt thuộc đúng 01 phần (test_ci40_chia_do). fail-fast tắt: phần này đỏ không hủy phần khác, bảng tóm tắt đủ cả 03
+    # phần; 01 phần đỏ thì cả luồng đỏ như cũ.
+    strategy:
+      fail-fast: false
+      matrix:
+        phan: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -65,6 +73,8 @@ jobs:
       - name: Cài thư viện đã khai
         run: pip install -r requirements.txt
       - name: Đo giao diện
+        env:
+          PHAN_DO: ${{ matrix.phan }}/3
         run: python kiemthu/giaodien/maythu_ci.py
 
   dongimage:

@@ -66,6 +66,30 @@ LUOT = [
     ("M29", {"BAI": "M29", "KHO": "1440,1024,390", "CHEDO": "toi"}),
 ]
 
+# SUA-CI-40P (CPO 05/12/2026): máy GitHub chia vòng đo thành SO_PHAN việc chạy song song (dongimage.yml, ma trận "phan"), mỗi
+# việc 01 máy thử riêng, cùng phép đo, cùng ngưỡng chấm. Biến PHAN_DO = "k/3"; rỗng (máy anh) = chạy đủ LUOT như cũ.
+# Mỗi lượt thuộc đúng 01 phần (bài test_ci40_chia_do): bài ghi trong NHOM_DO → phần ghi ở đó, bài không ghi → phần 1. Cả lượt
+# Sáng và Tối của 01 bài cùng phần. Chia theo số giây đo từng lượt trên máy CTO 05/12/2026 (33 lượt, 382 ca, 2.023 giây): phần 1
+# ≈ 674 giây (M28 M02 M07 M25 M16 M15 M17 M12), phần 2 ≈ 672 giây, phần 3 ≈ 677 giây. Thêm lượt mới thì xếp vào phần nhẹ nhất
+# (cột "Giây" của bảng tóm tắt từng phần).
+PHAN_DO = os.environ.get("PHAN_DO", "")
+SO_PHAN = 3
+NHOM_DO = {"M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
+           "M05": 3, "M29": 3, "M01": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
+
+
+def luot_cua_phan(phan: str) -> list:
+    """Các lượt của 01 phần, giữ thứ tự LUOT. Sai cú pháp hoặc phần rỗng → dừng (không để việc đo xanh mà 0 lượt)."""
+    if not phan:
+        return list(LUOT)
+    k, _, n = phan.partition("/")
+    if n != str(SO_PHAN) or k not in {str(i) for i in range(1, SO_PHAN + 1)}:
+        raise SystemExit(f"PHAN_DO sai: {phan!r} (cần k/{SO_PHAN}, k từ 1 tới {SO_PHAN})")
+    ds = [x for x in LUOT if NHOM_DO.get(x[0], 1) == int(k)]
+    if not ds:
+        raise SystemExit(f"phần {phan} không có lượt nào")
+    return ds
+
 
 def gan(a, b, sai=0.5):
     return a is not None and b is not None and abs(a - b) <= sai
@@ -728,6 +752,7 @@ def xoa_m16(dl: Path) -> None:
 
 
 def main():
+    chon = luot_cua_phan(PHAN_DO)   # SUA-CI-40P: lượt của phần này (sai PHAN_DO thì dừng trước khi dựng máy thử)
     tam = Path(tempfile.mkdtemp(prefix="maythu-do-"))
     dl, ra = tam / "dulieu", tam / "ketqua"
     dl.mkdir()
@@ -737,7 +762,7 @@ def main():
                IGM360_ADMIN_USER=ten, IGM360_ADMIN_PASSWORD=mk)
     mc = subprocess.Popen([sys.executable, "-m", "uvicorn", "maychu.khoidong:app", "--host", "127.0.0.1", "--port", CONG], cwd=GOC, env=moi,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    dong_bang, loi_tong, ca_do = [], 0, []
+    dong_bang, loi_tong, ca_do, giay = [], 0, [], {}
     try:
         for _ in range(240):
             try:
@@ -761,6 +786,9 @@ def main():
         if any(x == "M25" for x, _ in LUOT):   # 0.11.0 P19 PD84: dữ liệu giả M25 (cuộc, tin AI, tệp trong thư mục lượt) trên thư mục tạm của lượt này
             gieo_m25(dl, phien, int(os.environ.get("CONG_NGHE", "8393")))
         for bai, bien in LUOT:
+            if (bai, bien) not in chon:   # SUA-CI-40P: lượt thuộc phần kia (dữ liệu M25 vẫn gieo theo đủ LUOT ở trên)
+                continue
+            t0 = time.monotonic()
             if bai in ("M04", "M16", "M17"):   # 0.11.0 P14: 500 cuộc + 01 cuộc 300 tin chỉ có trong lượt M16 / M17 (không đổi số đo bài khác)
                 gieo_m16(dl, phien)
             else:
@@ -770,6 +798,7 @@ def main():
             env = dict(os.environ, CONG=CONG, PHIEN=phien, TRINHDUYET=TRINHDUYET, KHONG_ANH="1", **bien)
             r = subprocess.run([NODE, str(DAY / "chay_do.mjs"), str(DAY / "ca_giaodien.mjs"), str(thu_muc)], env=env, capture_output=True, text=True,
                                encoding="utf-8", timeout=1800)
+            giay[nhan] = round(time.monotonic() - t0)   # SUA-CI-40P: giây của lượt (gồm gieo / dọn dữ liệu M16) để chia phần
             tep = thu_muc / "ketqua.json"
             if r.returncode != 0 or not tep.exists():
                 dong_bang.append((nhan, 0, 0, ["bộ đo không chạy xong: " + (r.stderr or "")[-200:].replace("\n", " ")]))
@@ -787,10 +816,12 @@ def main():
         except subprocess.TimeoutExpired:
             mc.kill()
         shutil.rmtree(tam, ignore_errors=True)
-    bang = ["## Đo giao diện như người dùng (0.10.1, QĐ683)", "", "| Bài | Số ca | Ca đạt | Lỗi (tối đa 03) |", "|---|---|---|---|"]
+    bang = ["## Đo giao diện như người dùng (0.10.1, QĐ683)" + (f" – phần {PHAN_DO}" if PHAN_DO else ""), "",
+            "| Bài | Số ca | Ca đạt | Giây | Lỗi (tối đa 03) |", "|---|---|---|---|---|"]
     for bai, so, dat, loi in dong_bang:
-        bang.append(f"| {bai} | {so} | {dat} | {'; '.join(x.replace('|', '/') for x in loi[:3]) or '0'} |")
+        bang.append(f"| {bai} | {so} | {dat} | {giay.get(bai, '')} | {'; '.join(x.replace('|', '/') for x in loi[:3]) or '0'} |")
     bang.append("")
+    bang.append(f"Tổng: {len(dong_bang)} lượt, {sum(x[1] for x in dong_bang)} ca, {sum(giay.values())} giây")
     bang.append("**KẾT LUẬN: " + ("ĐẠT" if not loi_tong else f"CHƯA ĐẠT – {loi_tong} bài có lỗi") + "**")
     noi = "\n".join(bang) + "\n"
     print(noi)
