@@ -3119,11 +3119,11 @@ function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, kh�
   if (typeof ResizeObserver === 'function') { const d = $('#p08 .tc-day'); if (d) new ResizeObserver(datCaoNhap).observe(d); }
   if (typeof addEventListener === 'function') addEventListener('resize', datCaoNhap); }
 // </ONHAP>
-// <HANGDUOI> 0.11.0 P17 T8-03 – hàng dưới ô nhập (PD62 BV #26 TC_muc, #27 TC_hanmuc, #28 TC_mic / TC_khongmic, #30b; QĐ441, QĐ455 dòng 16,
+// <HANGDUOI> 0.11.0 P17 T8-03 – hàng dưới ô nhập (PD62 BV #26 TC_muc, #27 TC_hanmuc, #28 TC_mic / TC_khongmic, mục 30b; QĐ441, QĐ455 dòng 16,
 // QĐ751; HC-P17-4 C – CPO T803-MUC-C; bản vẽ TẠM 95.Ra_P17 4.Banve_Theohang, 5.Banve_Mukhoa): chip mức suy nghĩ theo mô hình (nấc + mức
 // mặc định do máy chủ cấp ở /mohinh/danhsach; cuộc đã có đổi qua A27, cuộc mới gửi kèm tin đầu), vòng hạn mức (số lớn hơn của 05 giờ /
 // tuần), micro Web Speech vi-VN (không tự gửi, tự dừng 05 phút, Enter khi đang ghi → dừng + gửi, Hủy → trả chữ cũ).
-// Học và viết lại từ mã gốc (tailieu/Songuongoc.md – dashboard/effort-slider.js 13–16, 104–110, 139–150: thanh theo nấc, phím mũi tên,
+// Học và viết lại từ mã gốc (tailieu/Songuongoc.md – tệp thanh chọn mức của dashboard 13–16, 104–110, 139–150: thanh theo nấc, phím mũi tên,
 // khóa khi mô hình không cho chọn; plan-limit.js: vòng theo số cao hơn; dictate.js 409–460, 538–575: trình duyệt tự dừng thì nghe tiếp
 // (tối đa 200 lần), không đợi onend quá lâu, lỗi quyền micro là lỗi dừng hẳn). Không chép nguyên văn.
 const MUC_CHU = {minimal: 'Rất thấp', low: 'Thấp', medium: 'Vừa', high: 'Cao', xhigh: 'Rất cao', max: 'Tối đa',
@@ -3260,6 +3260,8 @@ function hdGan() {   // gắn 01 lần: nút micro, chip, phím
   const b = document.querySelector('[data-mic]'), g = document.getElementById('mic-ghi');
   if (b) { b.innerHTML = MIC_SVG.mic; b.setAttribute('aria-label', CHU_TC['20'][1]); b.classList.toggle('khong-mic', !micCo(window)); }   // TC_khongmic: không có nút
   if (g) g.innerHTML = micKhung();
+  const mh = document.getElementById('mh-chat');   // 02 chip đứng sau nút mô hình (khung index.html giữ nguyên – bài Y31)
+  if (mh && !document.getElementById('muc-chat')) mh.insertAdjacentHTML('afterend', '<div class="mh-chon" id="muc-chat" hidden></div><div class="mh-chon" id="hm-chat" hidden></div>');
   document.addEventListener('click', ev => {
     const t = ev.target.closest ? ev.target.closest('[data-mic],[data-michuy],[data-micdung],[data-mucnut],[data-mucnac],[data-hmnut]') : null;
     if (!t) { if (HD.mo && !(ev.target.closest && ev.target.closest('.tc-noi'))) hdDong(); return; }

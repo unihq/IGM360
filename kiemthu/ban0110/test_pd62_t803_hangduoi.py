@@ -142,6 +142,13 @@ class KiemMucChay(NenT803):
 
 
 class KiemGuiMucCuocMoi(NenT803):
+    def setUp(self):   # CLI giả suốt bài, chờ lượt nền xong rồi mới gỡ (G14: 0 lần gọi CLI thật)
+        super().setUp()
+        cm = self.cli_gia()
+        cm.__enter__()
+        self.addCleanup(cm.__exit__, None, None, None)
+        self.addCleanup(self.cho_nen)
+
     def gui(self, than):
         return self.khach().post("/api/trochuyen", json={"noidung": "Doanh thu tuần này", **than}, headers=H)
 
@@ -337,6 +344,13 @@ class KiemDuongThatMuc(NenT803):
     """QĐ738 (1): hàm trang thật → máy chủ thật. Cuộc mới: mucChon + mucThem của app.js dựng thân tin đầu → POST /trochuyen
     thật → H07 ghi mức lúc INSERT → GET trả tuychon.muc. Cuộc đã có: mucChon gửi A27 → POST thân đó lên A27 thật → 200 →
     đưa câu trả lời thật về trang → D.tcMuc = H07."""
+
+    def setUp(self):   # CLI giả suốt bài, chờ lượt nền xong rồi mới gỡ (G14: 0 lần gọi CLI thật)
+        super().setUp()
+        cm = self.cli_gia()
+        cm.__enter__()
+        self.addCleanup(cm.__exit__, None, None, None)
+        self.addCleanup(self.cho_nen)
 
     def test_muc_cuoc_moi_va_cuoc_da_co_duong_that(self):
         c = self.khach()
