@@ -7,8 +7,8 @@ dùng bấm Hủy để bỏ. Chỉ trong bộ nhớ (M4 A): máy chủ khởi �
 báo và giữ chữ để gửi lại. Mỗi cuộc ≤ 10 mục (trần của mã gốc – CDA PTD-23 mục 46.4); không trần độ dài riêng (M3 A – như tin gửi
 thẳng). Mục gắn `nguoidung_id`: người khác hủy → không thấy (404).
 """
-# Phần lấy từ mã nguồn bên thứ ba (commit af8ab1be – trùng từng byte bản b03b0ef; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md):
-# server/steer_inbox.py (hàng theo cuộc, trần 10 mục, lấy câu đầu khi lượt xong) – viết lại, không chép nguyên văn.
+# Phần lấy từ mã nguồn bên thứ ba (commit af8ab1be – trùng từng byte bản b03b0ef; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/steer_inbox.py
+# (hàng theo cuộc, trần 10 mục, lấy câu đầu khi lượt xong) – viết lại, không chép nguyên văn.
 from __future__ import annotations
 
 import itertools
