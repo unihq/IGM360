@@ -1,6 +1,6 @@
 """Bài kiểm SUA-CI-40P (CPO 05/12/2026) – chia vòng đo giao diện trên máy GitHub thành 03 việc song song.
 
-Lỗi gặp: việc dogiaodien lượt số 283 mất 33 phút 43 giây, giới hạn 40 phút (dongimage.yml). Cách sửa: ma trận "phan" [1, 2], mỗi việc
+Lỗi gặp: việc dogiaodien lượt số 283 mất 33 phút 43 giây, giới hạn 40 phút (dongimage.yml). Cách sửa: ma trận "phan" [1, 2, 3], mỗi việc
 chạy maythu_ci.py với PHAN_DO = "k/3" (02 phần ≈ 17 phút / phần, chưa dư 50%; 03 phần ≈ 11 phút). Điều kiện CPO: giữ đủ 100% lượt đo (tổng số lượt trước = sau), không bỏ ca, không giảm ngưỡng,
 không chỉ nới giới hạn, không đổi việc dongimage.
 """
