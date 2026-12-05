@@ -667,6 +667,64 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tc-nhap:has(#tc-o:not(:placeholder-shown)) .tc-dung-o{display:none}
 .tc-xep-o:hover .tc-dung-nhan,.tc-xep-o:focus-within .tc-dung-nhan{display:flex}
 /* </HANGCHO> */
+/* <TEPDK> 0.11.0 P17 T8-05 PD61 – nút "+", menu, thẻ tệp, lớp thả tệp, hộp đoạn dán dài (khối <TEPDK> app.js; bản vẽ QĐ448 TC_tep,
+   TC_teptin – tc0110.js 221–225, 230, 253, 267–271, 311–312, 407, 439; P17 ca_hc_p17_ve: phím tắt, hộp dán; QĐ754 phím tắt chỉ máy tính) */
+.tk-cong{width:36px;height:36px;border-radius:50%;border:1px solid var(--ke);background:none;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer;padding:0}
+.tk-cong:hover,.tk-cong:focus-visible,.tk-cong[aria-expanded="true"]{background:var(--xam)}
+.mb .tk-cong{width:44px;height:44px}
+.tc-nhap:has(#tk-ds:not([hidden])){flex-wrap:wrap}
+#tk-ds{flex:1 0 100%;order:-1;display:flex;flex-direction:column;gap:6px;padding:2px 0 4px;min-width:0;align-self:stretch}
+#tk-ds[hidden]{display:none}
+.tcm-tep{display:flex;flex-wrap:wrap;gap:6px}
+.tcm-the{display:flex;align-items:center;gap:8px;border:1px solid var(--ke);border-radius:10px;padding:6px 6px 6px 10px;font-size:12px;max-width:260px;min-width:0;background:var(--khoi);color:var(--chu)}
+.tcm-the .t{display:flex;flex-direction:column;min-width:0;flex:1}
+.tcm-the .t b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcm-the .phu{color:var(--phu)}
+.tcm-the.loi{border-color:var(--canh)}
+.tcm-the .tk-loi{color:var(--canh)}
+.tcm-tien{height:3px;background:var(--xam);border-radius:2px;margin-top:4px;overflow:hidden}
+.tcm-tien i{display:block;height:3px;background:var(--xanh)}
+.tcm-anh{width:40px;height:40px;border-radius:6px;background:var(--xam);border:1px solid var(--ke);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.tcm-anh.lon{width:160px;height:110px;flex-direction:column;gap:6px;color:var(--phu);font-size:12px;text-align:center;padding:8px}
+.tcm-anh.lon span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tcm-anh.lon b{font-weight:400;white-space:nowrap}
+.tk-go{width:28px;height:28px;border:0;background:none;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;padding:0}
+.tk-go:hover,.tk-go:focus-visible{background:var(--xam)}
+.tcm-btn{height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--ke);background:var(--khoi);color:var(--chu);font:inherit;font-size:14px;font-weight:600;cursor:pointer;flex:none}
+.tcm-btn.chinh{background:var(--xanh);border-color:var(--xanh);color:var(--chu-tren-nut)}
+.tcm-the .tk-lai{height:28px;font-size:12px;padding:0 8px}
+.tk-ghi{display:flex;gap:6px;align-items:flex-start;padding:0 6px;font-size:12px;color:var(--phu)}
+.tk-tin{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:6px;order:-1}
+.tcm-dung{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--phu);justify-content:flex-end;margin-top:6px}
+.tcm-menu{position:absolute;z-index:30;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);padding:6px;min-width:260px}
+.tcm-menu[hidden]{display:none}
+.tcm-menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;font-size:13px;padding:8px 10px;border-radius:6px;color:var(--chu);min-height:36px;text-align:left;cursor:pointer}
+.tcm-menu button:hover,.tcm-menu button:focus-visible{background:var(--xam);outline:0}
+.tcm-menu hr{border:0;border-top:1px solid var(--ke);margin:4px 0}
+.tcm-menu .tk-f{flex:1;min-width:0}
+.mb .tcm-menu button{min-height:44px}
+.p17-phim{border:1px solid var(--vien);border-radius:4px;padding:0 4px;font-size:12px;line-height:18px;color:var(--phu);flex:none}
+.mb .p17-phim,body.dien-thoai .p17-phim{display:none}
+.tk-tha{position:absolute;inset:8px;z-index:20;border:2px dashed var(--xanh-chu);border-radius:12px;background:rgba(var(--khoi-rgb),.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;color:var(--chu);text-align:center;padding:16px}
+.tk-tha[hidden]{display:none}
+.tk-tha b{font-size:18px;font-weight:600}
+.tk-tha span{font-size:13px;color:var(--phu)}
+.tcm-lop{position:fixed;inset:0;z-index:80;background:rgba(var(--bong),.35);display:flex;align-items:center;justify-content:center;padding:16px}
+.tcm-hop{background:var(--khoi);color:var(--chu);border-radius:12px;width:640px;max-width:100%;max-height:90%;display:flex;flex-direction:column;box-shadow:0 8px 24px rgba(var(--bong),.15)}
+.tcm-hop .d{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--ke);font-size:16px;font-weight:600}
+.tcm-hop .tk-f{flex:1;min-width:0}
+.tcm-hop .tk-x{width:32px;height:32px;border:0;background:none;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.tcm-hop .tk-x:hover,.tcm-hop .tk-x:focus-visible{background:var(--xam)}
+.tcm-hop .t{padding:16px 20px;font-size:13px;display:flex;flex-direction:column;min-height:0}
+.tk-xem{margin-top:10px;height:240px;resize:none;border:1px solid var(--ke);border-radius:8px;background:var(--xam);color:var(--chu);padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:14px;line-height:1.6;white-space:pre;overflow:auto}
+.tcm-hop .c{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--ke)}
+/* hộp đoạn dán gắn vào body (ngoài #app) → luật điện thoại theo body.dien-thoai (cùng điều kiện với .mb) */
+body.dien-thoai .tcm-hop{width:calc(100% - 32px);border-radius:14px}
+body.dien-thoai .tk-xem{height:200px}
+body.dien-thoai .tcm-hop .c{flex-direction:column-reverse}
+body.dien-thoai .tcm-hop .c .tcm-btn{width:100%;min-height:44px}
+body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
+/* </TEPDK> */
 
 /* 13 model */
 .goi3{align-items:stretch}   /* 0.10.1 PD21 (QĐ682): 03 thẻ nguồn AI cao bằng nhau */
