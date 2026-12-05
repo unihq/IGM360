@@ -4,7 +4,7 @@ Câu người dùng gõ khi AI đang trả lời được giữ ở đây, theo 
 "chờ" đầu tiên (ghi H08 lúc đó, không ghi lúc xếp). Lượt bị dừng / lỗi, hoặc tệp của câu đã bị dọn lúc tới lượt → các câu "chờ"
 chuyển "đã dừng" kèm mã dòng báo (CDA 50 điểm 3, 5): vẫn nằm trong hàng, vẫn tính vào trần 10, không bao giờ tự chạy, người
 dùng bấm Hủy để bỏ. Chỉ trong bộ nhớ (M4 A): máy chủ khởi động lại thì hàng rỗng và `THE_HE` đổi – trang thấy `the_he` khác thì
-báo và giữ chữ để gửi lại. Mỗi cuộc ≤ 10 mục (JAVIS steer_inbox MAX_PENDING); không trần độ dài riêng (M3 A – như tin gửi
+báo và giữ chữ để gửi lại. Mỗi cuộc ≤ 10 mục (trần của mã gốc – CDA PTD-23 mục 46.4); không trần độ dài riêng (M3 A – như tin gửi
 thẳng). Mục gắn `nguoidung_id`: người khác hủy → không thấy (404).
 """
 from __future__ import annotations

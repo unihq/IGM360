@@ -3135,17 +3135,18 @@ function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, kh�
 // dưới câu chờ, không nút gửi lại); MIT – tailieu/Giayphep_Benthuba.md. Viết lại, không chép nguyên văn.
 const HC = {ht: null, ds: [], chu: {}, theHe: null};
 const CHU_HC = {
-  day: 'Hàng chờ đã đủ 10 câu. {Gọi} hủy bớt câu chờ rồi gửi lại.',   // TẠM P17-21 cột A (CDO HOI-CHU-T804) – chờ anh ở đợt gom chữ (QĐ648)
+  get day() { return (typeof xh === 'function' ? xh : String)('Hàng chờ đã đủ 10 câu. {Gọi} hủy bớt câu chờ rồi gửi lại.'); },   // TẠM P17-21 cột A (CDO HOI-CHU-T804) – chờ anh ở đợt gom chữ (QĐ648)
   mat: 'Phần mềm vừa khởi động lại nên câu chờ gửi đã mất. Gõ lại câu nếu vẫn cần.',   // TẠM P17-06 cột A – chờ anh ở đợt gom chữ (QĐ648)
   loi: 'Chưa làm tin này: lượt trước bị lỗi',   // TẠM P17-20 (CPO CHU-T804) – chờ anh ở đợt gom chữ (QĐ648)
-  matTep: 'Tệp đính kèm không còn trên máy chủ, {gọi} tải lại tệp' };   // chữ có sẵn PD17 (máy chủ docchu CHU_DINHKEM mat_tep) – CDA 50 (3)
+  get matTep() { return (typeof xh === 'function' ? xh : String)('Tệp đính kèm không còn trên máy chủ, {gọi} tải lại tệp'); } };   // chữ có sẵn PD17 (máy chủ docchu CHU_DINHKEM mat_tep) – CDA 50 (3)
 const hcCho = () => !!D.htId && HC.ht === D.htId && HC.ds.some(x => x.trangthai === 'cho');
+const hcChen = () => S.tc === 'dang' || hcCho();   // guiTin: đang chạy / còn câu chờ → gửi là xếp hàng (A26)
 const hcHuyChu = () => { const h = String(CHU_TC['15b'][4]), m = h.match(/nhãn đọc: ([^)]+)\)/); return [h.split(' (')[0], m ? m[1] : h]; };
 function hcDong(x) {   // dòng dưới câu: chờ (15b) · đã dừng: dừng G1 (12) (CHU_G1, QĐ568) · lỗi P17-20 · tệp đã dọn PD17
   const C = CHU_TC['15b'];
   if (x.trangthai !== 'dung') return [ICON.clock, C[2] + ' · ' + C[3], 'var(--phu)'];
   if (x.ma_bao === 'loi') return [ICON['circle-alert'], CHU_HC.loi, 'var(--canh)'];   // bản vẽ TẠM DG_loi (CDO VE-T804-DUNG): màu cảnh báo
-  if (x.ma_bao === 'mat_tep') return [ICON['circle-alert'], (typeof xh === 'function' ? xh : String)(CHU_HC.matTep), 'var(--canh)'];   // DG_mattep
+  if (x.ma_bao === 'mat_tep') return [ICON['circle-alert'], CHU_HC.matTep, 'var(--canh)'];   // DG_mattep
   return [ICON.square, CHU_G1['12'][0], 'var(--phu)']; }   // DG_dung; câu sau câu lỗi tệp cũng mã 'dung' (CDA 50.1 (3))
 const HC_LIEN = ['bị dừng', 'bị lỗi', 'máy chủ', 'tải lại tệp'];   // CDO VE-T804-DUNG: khoảng trắng không ngắt trong cụm (chỉ chữ cố định)
 const hcLien = s => HC_LIEN.reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), String(s));
@@ -3179,7 +3180,7 @@ async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặ
   let kq;
   try { kq = await api('/trochuyen/' + encodeURIComponent(id) + '/cho', {noidung: nd}); }
   catch (e) { if (chu == null) { o.value = nd; cao(); }   // mọi lỗi: câu trở lại ô nhập (như guiTin)
-    if (e.ma === 'hangcho_day') bao((typeof xh === 'function' ? xh : String)(CHU_HC.day), 'loi');
+    if (e.ma === 'hangcho_day') bao(CHU_HC.day, 'loi');
     else bao(cau(e.message), 'loi'); return; }
   if (typeof ttCnBo === 'function') ttCnBo();
   HC.chu[kq.cho_id] = nd;
@@ -3365,9 +3366,9 @@ function hdGan() {   // gắn 01 lần: nút micro, chip, phím
 if (typeof document !== 'undefined') hdGan();
 // </HANGDUOI>
 async function guiTin(chu) {
-  const o = $('#tc-o'); if (S.tc === 'dang' || (typeof hcCho === 'function' && hcCho())) { if (typeof hcXep === 'function') await hcXep(chu); return; }   // 0.11.0 T8-04 A26: đang chạy / còn câu chờ → xếp hàng
+  const o = $('#tc-o'); if (typeof hcChen === 'function' && hcChen()) return hcXep(chu);   // T8-04 A26
   if (!chu && typeof micPhim === 'function' && micPhim(true)) return;
-  const cao = () => { if (typeof onCao === 'function') onCao(o); };   // 0.11.0 T8-01 PD62: chữ vào / ra ô → đặt lại cao ô
+  const cao = () => { if (typeof onCao === 'function') onCao(o); };   // T8-01 PD62 cao ô
   const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd) return;   // T7-07 PD58: ghép khối trích
   o.value = ''; cao(); const cu = D.tin && D.htId ? D.tin : [], toi = tinHtml({vai: 'nguoi', noidung: nd});
   $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); if (typeof ttCnBo === 'function') ttCnBo(); S.tc = 'dang'; ve();

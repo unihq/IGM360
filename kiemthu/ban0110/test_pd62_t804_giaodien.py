@@ -95,7 +95,7 @@ class KiemKhoiHangCho(unittest.TestCase):
 
     def test_chu_mat_tep_trung_may_chu(self):
         js = kn_node.doc("app.js")
-        self.assertIn("matTep: " + json.dumps(docchu.CHU_DINHKEM["mat_tep"], ensure_ascii=False).replace('"', "'"), js)
+        self.assertIn("get matTep() { return (typeof xh === 'function' ? xh : String)(" + json.dumps(docchu.CHU_DINHKEM["mat_tep"], ensure_ascii=False).replace('"', "'") + "); }", js)
 
     def test_cuoc_khac_khong_hien(self):
         o = chay("HC.ht = 'h2'; HC.ds = [{cho_id: 'a', noidung: 'A', trangthai: 'cho'}]; hcVe();")
@@ -170,8 +170,8 @@ class KiemNoiVaoTrang(unittest.TestCase):
     def test_noi_trang(self):
         js = kn_node.doc("app.js")
         g = js[js.index("async function guiTin(chu) {"):js.index("async function napTab()")]
-        self.assertTrue(g.split("\n")[1].startswith("  const o = $('#tc-o'); if (S.tc === 'dang' || (typeof hcCho === 'function' && hcCho()))"
-                                                    " { if (typeof hcXep === 'function') await hcXep(chu); return; }"), g[:300])
+        self.assertTrue(g.split("\n")[1].startswith("  const o = $('#tc-o'); if (typeof hcChen === 'function' && hcChen()) return hcXep(chu);"), g[:300])
+        self.assertIn("const hcChen = () => S.tc === 'dang' || hcCho();", js)
         self.assertIn("const pX = xongLuot(ds, e.tra_loi, gh);\n      if (typeof hcSauLuot === 'function') hcSauLuot(e, pX); }", js.replace("\r\n", "\n"))
         self.assertIn("  if (typeof hcTuXem === 'function') hcTuXem(id, d); }", js)
         self.assertIn("  if (typeof hcVe === 'function') hcVe();", js)
