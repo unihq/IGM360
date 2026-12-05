@@ -3135,7 +3135,7 @@ function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, kh�
 // dưới câu chờ, không nút gửi lại); MIT – tailieu/Giayphep_Benthuba.md. Viết lại, không chép nguyên văn.
 const HC = {ht: null, ds: [], chu: {}, theHe: null};
 const CHU_HC = {
-  day: 'Hàng chờ đã đủ 10 câu. {Gọi} hủy bớt câu chờ rồi gửi lại.',   // TẠM – chờ CDO / anh (CTO HOI-CHU-T804, QĐ648)
+  day: 'Hàng chờ đã đủ 10 câu. {Gọi} hủy bớt câu chờ rồi gửi lại.',   // TẠM P17-21 cột A (CDO HOI-CHU-T804) – chờ anh ở đợt gom chữ (QĐ648)
   mat: 'Phần mềm vừa khởi động lại nên câu chờ gửi đã mất. Gõ lại câu nếu vẫn cần.',   // TẠM P17-06 cột A – chờ anh ở đợt gom chữ (QĐ648)
   loi: 'Chưa làm tin này: lượt trước bị lỗi',   // TẠM P17-20 (CPO CHU-T804) – chờ anh ở đợt gom chữ (QĐ648)
   matTep: 'Tệp đính kèm không còn trên máy chủ, {gọi} tải lại tệp' };   // chữ có sẵn PD17 (máy chủ docchu CHU_DINHKEM mat_tep) – CDA 50 (3)
