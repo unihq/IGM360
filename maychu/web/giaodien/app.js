@@ -3175,7 +3175,7 @@ function hcTuXem(id, d) {   // màn xem (A26): hang_cho + the_he của cuộc `i
   HC.ht = id; HC.ds = moi; hcVe();
   if (mat.length) { const o = $('#tc-o'), chu = mat.map(x => HC.chu[x.cho_id] || x.noidung).join('\n\n');   // giữ chữ để gửi lại (Tasklist T8-04)
     if (o) { o.value = o.value ? chu + '\n\n' + o.value : chu; if (typeof onCao === 'function') onCao(o); }
-    bao(CHU_HC.mat, 'thongtin'); } }
+    bao(CHU_HC.mat, 'thongtin'); hcChuaBao(); } }   // N-C8B-1 B (CPO 18:50): P17-06 giữ tới ✕ – tin cuối nằm trên hộp như N2
 async function hcNap() { if (!D.htId) return; const id = D.htId;
   try { const d = await api('/trochuyen/' + encodeURIComponent(id)); if (D.htId === id) hcTuXem(id, d); } catch (e) { /* lần mở cuộc sau vẽ lại */ } }
 async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặc còn câu chờ) → cuối hàng
@@ -3198,7 +3198,7 @@ async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặ
   if (typeof cuonDay === 'function') cuonDay(true); }
 function hcChuaBao() {   // N2 (CPO SUA-T804-GD; hộp báo lỗi giữ tới khi bấm ✕ – QĐ419, QĐ667): hộp báo nằm trên dải ô nhập (T8-01) có thể
   // đè câu chờ cuối → chừa chỗ dưới hàng chờ rồi về đáy để câu cuối và nút Hủy nằm trên hộp (khe 8, đo đè M01 – QĐ681 (3)); hộp đóng → bỏ chỗ chừa
-  const b = $('#tb-msg'), d = $('#hc-ds'), c = d && d.lastElementChild;
+  const b = $('#tb-msg'), h = $('#hc-ds'), d = h && h.lastElementChild ? h : $('#ds-tin'), c = d && d.lastElementChild;   // hàng trống: dưới tin cuối (N-C8B-1)
   if (!b || b.hidden || !c || typeof b.getBoundingClientRect !== 'function') return;
   const de = () => Math.ceil(c.getBoundingClientRect().bottom + 8 - b.getBoundingClientRect()['top']);
   const n = $('#p08 .tc-day'), y = () => (n && n.getBoundingClientRect ? n.getBoundingClientRect()['top'] : 0), y0 = y();   // N3: ô nhập đứng yên
