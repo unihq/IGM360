@@ -132,6 +132,7 @@ class KiemCauQuaDai(NenP13):
             kq = congai.goi("Câu hỏi", loai_viec="trochuyen", mohinh_id=self.mh, thumuc=self.dl)
             self.assertEqual((kq["loi"], kq.get("qua_dai")), (mong, True))
             ht, _ = self.cuoc(2, dai=300)
+            trochuyen.dat_tuychon(ht, self.ng, {"mohinh_id": self.mh}, self.dl)   # T8-02 M1 A
             tl = trochuyen.gui(ht, self.ng, "Câu hỏi mới", self.dl, mohinh_id=self.mh)["tra_loi"]
         self.assertEqual((tl["vai"], tl["trangthai"], tl["noidung"]), ("hethong", "loi", mong))   # tin lượt hỏng, khuôn có sẵn
         with self.cli_gia(codex=het):                                               # không ghim: giữ chữ chung
