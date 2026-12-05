@@ -186,6 +186,20 @@ class KiemPD67GhimTin(NenGhim):
         with self.assertRaises(LookupError):
             trochuyen.ghim_tin(a, self.ng, True, False, self.dl)
 
+    def test_tua_lai_giu_ghim_truoc(self):
+        """CDA SOAT-T902 NÊN (1): tua tại câu hỏi SAU → ghim của tin trước điểm tua giữ nguyên, ghim của tin sau mất."""
+        ht, t, a = self.cuoc_ai()
+        t2 = self.tin(ht, "Câu hỏi 02")
+        a2 = self.tin(ht, "Trả lời 02", "ai", tra_loi_cho=t2)
+        trochuyen.ghim_tin(a, self.ng, True, False, self.dl)
+        trochuyen.ghim_tin(a2, self.ng, True, False, self.dl)
+        truoc = self.h13(a)
+        trochuyen.tua_lai(t2, self.ng, self.dl)
+        self.assertEqual(self.h13(a), truoc)
+        self.assertEqual(self.h13(a2), [])
+        self.assertEqual([x["tin_id"] for x in trochuyen.ds_ghim(ht, self.ng, self.dl)["ds"]], [a])
+        self.assertIs(next(x for x in trochuyen.xem(ht, self.ng, self.dl)["tinnhan"] if x["id"] == a)["ghim"], True)
+
     def test_dong_thoi_tran(self):
         """06 lần ghim cùng lúc khi cuộc còn đúng 02 chỗ → đúng 02 ghim mới, 04 lần `ghim_day` (giao dịch BEGIN IMMEDIATE)."""
         ht, ds = self.nhieu_ai(104)

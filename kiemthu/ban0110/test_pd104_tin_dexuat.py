@@ -145,11 +145,14 @@ class KiemPD104(NenTin):
         # (`UPDATE\s+tinnhan\b`, re.I): không bắt bảng khác cùng tiền tố – H13 `tinnhan_dau` bỏ ghim = điền `go_luc` (0.11.0 T9-02,
         # Bot.sql 211–218; CDA phiếu 23 mục 62.4 (5), 70 S8; CPO HOI-T902-UPDATE chọn A, 05/12/2026). Ý bài giữ nguyên.
         mau = re.compile(r"UPDATE\s+tinnhan\b", re.I)
-        r = subprocess.run(["git", "grep", "-n", "-i", "UPDATE", "--", "maychu"], cwd=GOC, capture_output=True, text=True,
-                           encoding="utf-8")
-        if r.returncode in (0, 1):
+        try:
+            r = subprocess.run(["git", "grep", "-n", "-i", "UPDATE", "--", "maychu"], cwd=GOC, capture_output=True, text=True,
+                               encoding="utf-8")
+        except FileNotFoundError:   # máy không có lệnh git (CDA SOAT-T902 NÊN (2)) → đọc thẳng cây tệp
+            r = None
+        if r is not None and r.returncode in (0, 1):
             self.assertEqual([d for d in r.stdout.splitlines() if mau.search(d)], [])
-        else:   # bản archive không có .git (hộp Linux): đọc thẳng cây tệp
+        else:   # bản archive không có .git (hộp Linux) / không có git: đọc thẳng cây tệp
             for p in (GOC / "maychu").rglob("*.py"):
                 self.assertIsNone(mau.search(p.read_text(encoding="utf-8")), p)
 
