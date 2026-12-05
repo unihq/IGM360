@@ -208,6 +208,10 @@ function bao(t, loai) {
   e.style['bottom'] = viTriBao();
   e.hidden = false; clearTimeout(bao.h); if (!giu) bao.h = setTimeout(() => { e.hidden = true; }, 3200);
 }
+function baoBoCuoc() {   // 0.11.0 P18 T9-06 T906-1 (HC-P18-1, CDO 121): đổi cuộc / Trò chuyện mới → hộp báo đang hiện của cuộc cũ ẩn
+  const e = typeof document !== 'undefined' && document.querySelector && document.querySelector('#tb-msg'); if (!e) return;
+  clearTimeout(bao.h); e.hidden = true;
+}
 function xacnhan(tieu, chu, nut, cb, ico) { const dau = $('#h-xacnhan .hop-dau svg');
   if (dau) { if (!xacnhan.goc) xacnhan.goc = dau.outerHTML; dau.outerHTML = ico ? icoMau(ICON[ico], 'var(--xanh-chu)', 20) : xacnhan.goc; }
   $('#h-xacnhan [data-tieu]').textContent = tieu; $('#xn-chu').innerHTML = chu;
@@ -3241,6 +3245,7 @@ function cuonDo(ev) {   // sự kiện cuộn của đúng vùng tin: đo lại 
 document.addEventListener('scroll', cuonDo, true);
 // </CUON>
 async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTrich();   // T7-07: sang cuộc khác bỏ khối trích
+  if (D.htId !== id) baoBoCuoc();   // 0.11.0 P18 T9-06 (HC-P18-1): sang cuộc khác ẩn hộp báo của cuộc cũ; tải lại cùng cuộc giữ
   if (typeof gyBo === 'function') gyBo();   // T8-07 PD63: sang cuộc khác / tải lại cuộc bỏ gợi ý
   if (XT && XT.ht !== id) dongXem();   // 0.11.0 PD84: sang cuộc khác thì đóng khung xem
   const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id; P14.tinCu = !!d.con_cu;   // P14 T5-05: 30 tin cuối + còn tin cũ
@@ -5174,7 +5179,7 @@ document.addEventListener('click', async ev => {
     document.body.appendChild(a); a.click(); a.remove(); }
   else if (d.xtXem) moXem(d.xtXem, d.xtSo, d.xtTen);   // 0.11.0 PD84: Xem trang web AI tạo (A37)
   else if ('xtDong' in d) dongXem();   // ✕ / ‹ (X04, X09)
-  else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof gyBo === 'function') gyBo(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; D.mucMoi = null; D.nhanhMoi = false; HD.mo = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); if (typeof gtNap === 'function') gtNap(); $('#tc-o').focus(); }
+  else if ('tcMoi' in d) { boLuot(); baoBoCuoc(); dongXem(); if (typeof gyBo === 'function') gyBo(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; D.mucMoi = null; D.nhanhMoi = false; HD.mo = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); if (typeof gtNap === 'function') gtNap(); $('#tc-o').focus(); }
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { if (typeof lhGui === 'function' && lhGui(($('#tc-o') || {}).value)) return; await guiTin(); return; }   // T8-07 PD65

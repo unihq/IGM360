@@ -1734,6 +1734,18 @@ body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-than{fl
 #p08 #mh-chat .mh-bang{left:auto;right:0;bottom:calc(100% + 14px)}
 .mh-tim:focus-within{border-color:var(--xanh-chu);box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.2)}
 /* het T9-05 */
+/* 0.11.0 P18 T9-06 vòng sửa (CDO 121.Sansang_T906): T906-2 (HC-P18-2, QĐ677, Quychuan 139) màn danh sách hội thoại điện thoại (#p08.ds-mb)
+   khóa khung như T9-04: .kh = cửa sổ − thanh tab, chuỗi min-height 0 tới #ds-ht cuộn trong khối (trang = cửa sổ, cuộn trang 0);
+   T906-3 (HC-P17-12, WCAG 2.4.7) ô "Tìm hội thoại cũ" có tiêu điểm: viền chọn như .mh-tim:focus-within (T9-05), khung không đổi cỡ. */
+body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])){height:calc(100vh - var(--cao-tab,60px));height:calc(100dvh - var(--cao-tab,60px));min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) .vung{min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) .cuon-trong{flex:1;min-height:0;display:flex;flex-direction:column}
+body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08{flex:1;min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08>.tc{flex:1;min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 .tc-trai{flex:1;min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#tc-tim:focus-within{border-color:var(--xanh-chu);box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.2)}
+/* het T9-06 */
 /* 0.10.1 P3 – cột hội thoại kéo độ rộng, thu gọn (QĐ426, QĐ427, QĐ672; Quychuan dòng 418; VE0101_11, _13): độ rộng --tc-cot đặt trên #p08
    (240 / 260 / 420, chừa khung chat ≥ 480); vạch kéo 2 px bo 1 giữa khe 08, rê / kéo / chọn phím hiện màu chính; thu gọn: dải 56 px còn
    03 nút (Mở lại cột · Trò chuyện mới · tìm – QĐ686). Chỉ máy tính. */
