@@ -713,9 +713,10 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .gy-lop[hidden]{display:none}
 .gy-con{color:var(--phu)}
 .gy-duoi{white-space:nowrap}
-.gy-di{position:relative;pointer-events:auto;border:0;background:none;padding:0;margin:0 0 0 2px;font:inherit;font-weight:700;line-height:inherit;color:var(--phu);cursor:pointer}
-.gy-di::after{content:'';position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%)}
-.mb .gy-di::after{width:44px;height:44px}
+.gy-di{margin:0 0 0 2px;font-weight:700;color:var(--phu)}
+.gy-vung{position:absolute;z-index:2;width:24px;height:24px;padding:0;margin:0;border:0;background:none;pointer-events:auto;cursor:pointer}   /* L-T807-VUNGBAM: vùng bấm ">" ngoài lớp gương (không bị cắt) */
+.gy-vung[hidden]{display:none}
+.mb .gy-vung{width:44px;height:44px}
 #tc-o.gy-co::placeholder{color:transparent}
 /* T8-07 PD65 HC17c: bảng lệnh "/" */
 .lh-bang{position:absolute;z-index:30;box-sizing:border-box;overflow-y:auto;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);padding:4px}

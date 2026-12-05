@@ -3459,7 +3459,7 @@ async function gyNot() {
   const f = (d && Array.isArray(d.goiy) && typeof d.goiy[0] === 'string') ? d.goiy[0] : ''; if (f && gyCon(go, f)) GY.live = f;
   gyVe(); gyHen(); }
 function gyAn() {
-  const l = GY.lop; if (l) l.hidden = true; const o = $('#tc-o'); if (!o) return;
+  const l = GY.lop; if (l) l.hidden = true; if (GY.vung) GY.vung.hidden = true; const o = $('#tc-o'); if (!o) return;
   if (GY.ph !== null) { o.placeholder = GY.ph; GY.ph = null; } o.classList.remove('gy-co');
   if (GY.can) { GY.can = 0; GY.canCua = null; if (typeof onCao === 'function') onCao(o); } }   // ô về cao theo chữ đã gõ
 function gyVe() {
@@ -3468,12 +3468,16 @@ function gyVe() {
   const k = o.parentElement; if (!k) return; let l = GY.lop;
   if (!l) { l = document.createElement('div'); l.className = 'gy-lop';
     l.innerHTML = '<span class="gy-da" aria-hidden="true"></span><span class="gy-con" aria-hidden="true"></span><span class="gy-duoi"><span class="gy-con"'
-      + ' aria-hidden="true"></span><button type="button" class="gy-di" tabindex="-1">&gt;</button></span>';
-    const b = l.querySelector('.gy-di'); b.addEventListener('mousedown', ev => ev.preventDefault());   // giữ con trỏ ở ô (điện thoại giữ bàn phím)
-    b.addEventListener('click', () => gyNhan(false)); GY.lop = l; }
-  const b = l.querySelector('.gy-di'); b.setAttribute('aria-label', CHU_GY.nhan); b.title = CHU_GY.nhan;
+      + ' aria-hidden="true"></span><span class="gy-di" aria-hidden="true">&gt;</span></span>';
+    GY.lop = l; }
+  let v = GY.vung;   // L-T807-VUNGBAM: vùng bấm ">" là nút riêng CẠNH lớp gương (lớp gương cắt theo khung ô)
+  if (!v) { v = document.createElement('button'); v.type = 'button'; v.className = 'gy-vung'; v.tabIndex = -1;
+    v.addEventListener('mousedown', ev => ev.preventDefault());   // giữ con trỏ ở ô (điện thoại giữ bàn phím)
+    v.addEventListener('click', () => gyNhan(false)); GY.vung = v; }
+  v.setAttribute('aria-label', CHU_GY.nhan); v.title = CHU_GY.nhan;
   if (l.parentElement !== k || l.previousElementSibling !== o) k.insertBefore(l, o.nextSibling);
-  const m = /^([\s\S]*?)(\S+\s*)$/.exec(con) || [con, con, ''], ds = l.querySelectorAll('.gy-con');   // ">" dính chữ cuối, không rơi xuống dòng riêng
+  if (v.parentElement !== k || v.previousElementSibling !== l) k.insertBefore(v, l.nextSibling);
+  const m = /^([\s\S]*?)(\S\s*)$/.exec(con) || [con, con, ''], ds = l.querySelectorAll('.gy-con');   // ">" dính 01 ký tự cuối (CDO (4): cả từ cuối dài → ">" ra ngoài ô)
   l.querySelector('.gy-da').textContent = o.value; ds[0].textContent = m[1]; ds[1].textContent = m[2];
   if (GY.ph === null) GY.ph = o.placeholder; o.placeholder = o.value ? GY.ph : f; o.classList.add('gy-co');   // máy đọc màn hình đọc gợi ý ở ô trống
   const cs = getComputedStyle(o);
@@ -3482,7 +3486,18 @@ function gyVe() {
   l.hidden = false; l.style.width = o.clientWidth + 'px'; l.style.height = 'auto';
   GY.can = l.offsetHeight; GY.canCua = o.value; if (typeof onCao === 'function') onCao(o);   // phần xám dài → ô cao theo (onCao, trần 40% – QĐ757)
   l.style['top'] = (o.offsetTop + o.clientTop) + 'px'; l.style['left'] = (o.offsetLeft + o.clientLeft) + 'px';
-  l.style.width = o.clientWidth + 'px'; l.style.height = o.clientHeight + 'px'; l.scrollTop = o.scrollTop; }
+  l.style.width = o.clientWidth + 'px'; l.style.height = o.clientHeight + 'px'; l.scrollTop = o.scrollTop;
+  gyDatVung(); }
+function gyDatVung() {   // L-T807-VUNGBAM: đặt vùng bấm theo ">" – gọi ở gyVe và lúc cuộn ô
+  const l = GY.lop, v = GY.vung, o = $('#tc-o'); if (!l || !v || !o) return;
+  if (l.hidden) { v.hidden = true; return; }
+  const q = l.querySelector('.gy-di').getBoundingClientRect(), ql = l.getBoundingClientRect(), qo = o.getBoundingClientRect();
+  const qk = o.parentElement.getBoundingClientRect(), gy = q['top'] + q.height / 2, gx = q.left + q.width / 2;
+  v.hidden = gy < ql['top'] || gy > ql['bottom'] || gx < ql.left || gx > ql['right'];   // ">" khuất khỏi ô (cuộn / ngang) → không có vùng bấm
+  if (v.hidden) return;
+  const w = v.offsetWidth, h = v.offsetHeight;   // CDO (2): ngang trong ô (không đè nút Thêm tệp / Ghi âm, khe 08 px), dọc trong khung ô nhập
+  const x = Math.min(Math.max(gx - w / 2, qo.left), qo['right'] - w), y = Math.min(Math.max(gy - h / 2, qk['top']), qk['bottom'] - h);
+  v.style['left'] = (l.offsetLeft + x - ql.left) + 'px'; v.style['top'] = (l.offsetTop + y - ql['top']) + 'px'; }
 function gyNhan(tu) {   // Tab / ">" nhận cả câu; tu = true (phím →): nhận 01 từ
   const o = $('#tc-o'), f = o ? gyChon(o.value) : '', con = f ? gyCon(o.value, f) : ''; if (!con) return false;
   const chu = tu ? f.slice(0, f.length - con.length + gyTu(con).length) : f;
@@ -3505,7 +3520,7 @@ document.addEventListener('keydown', ev => {   // Tab nhận cả câu · → �
 addEventListener('resize', () => { if (GY.lop && !GY.lop.hidden) gyVe(); });
 function gySauLuot(pX) {   // theoLuot: lượt xong, không còn lượt kế → SAU khi xongLuot vẽ xong mới hỏi A28 (không đua vẽ lại)
   const id = D.htId; if (!id) return; Promise.resolve(pX).catch(() => {}).then(() => { if (D.htId === id && !LUOT.id) gyHoi(id); }); }
-(() => { const o = $('#tc-o'); if (o) o.addEventListener('scroll', () => { if (GY.lop && !GY.lop.hidden) GY.lop.scrollTop = o.scrollTop; }); })();
+(() => { const o = $('#tc-o'); if (o) o.addEventListener('scroll', () => { if (GY.lop && !GY.lop.hidden) { GY.lop.scrollTop = o.scrollTop; gyDatVung(); } }); })();
 gyNap();
 // </GOIY>
 // <LENH> 0.11.0 P17 T8-07 – PD65 lệnh "/" (QĐ546 (8); R2: chỉ lệnh của bản có tính năng; QĐ756 bảng lệnh HC17c – bám mép trái
