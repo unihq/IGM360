@@ -98,6 +98,15 @@ class KiemPD62ONhap(unittest.TestCase):
         self.assertEqual(kq, [{"height": "100px", "overflowY": "hidden"}, {"height": "360px", "overflowY": "auto"},
                               {"height": "200px", "overflowY": "auto"}, {"height": "", "overflowY": ""}, "60px", None])
 
+    def test_l_c8a_1_doi_co_cua_so_giu_tran_40(self):
+        """L-C8A-1 (QA LUOTA-C8A-LOI, QĐ757): ô đang ở trần (900 → 360) rồi cửa sổ thu nhỏ còn 740 / 600 → ô về trần mới 296 / 240,
+        cuộn trong ô; cửa sổ cao lại 900 → 360; ô trống không đổi khi đổi cỡ; không có ô (màn khác) → không lỗi."""
+        kq = chay("onGan(); const o = {id: 'tc-o', value: 'x', style: {}, scrollHeight: 500}; PHAN['#tc-o'] = o; phat('input', o);"
+                  "const r = [o.style.height]; const doi = h => { innerHeight = h; NGHE['cuaso:resize'].forEach(f => f()); r.push(o.style.height, o.style.overflowY); };"
+                  "doi(740); doi(600); doi(900); o.value = ''; doi(500); r.push(o.style.height); delete PHAN['#tc-o']; doi(800);"
+                  "console.log(JSON.stringify(r));")
+        self.assertEqual(kq, ["360px", "296px", "auto", "240px", "auto", "360px", "auto", "", "", "", "", ""])
+
     def test_pd62_textarea_giu_id(self):
         """#tc-o là <textarea rows="1"> (giữ id, giữ chữ gợi ý cũ); 0 <input id="tc-o">."""
         h = kn_node.doc("index.html")

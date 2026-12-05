@@ -3111,13 +3111,15 @@ function caoNhap() {
   const p = $('#p08'), d = p && !p.hidden && $('#p08 .tc-day'); if (!d || !d.getBoundingClientRect) return 0;
   const r = d.getBoundingClientRect(); return r.height ? Math.max(0, innerHeight - r['top']) : 0; }
 function datCaoNhap() { const c = caoNhap(); if (c) document.documentElement.style.setProperty('--cao-nhap', c + 'px'); return c; }
+function onDoiCo() {   // L-C8A-1 (QA, QĐ757): cửa sổ đổi cỡ → tính lại cao ô theo trần 40% mới (mã gốc app.js 4999–5011 cũng tính lại), rồi --cao-nhap
+  onCao($('#tc-o')); datCaoNhap(); }
 function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, khối ô nhập / cửa sổ đổi cỡ → đặt lại --cao-nhap
   if (onGan.xong) return; onGan.xong = true;
   document.addEventListener('compositionstart', ev => { if (ev.target && ev.target.id === 'tc-o') ON.go = true; });
   document.addEventListener('compositionend', ev => { if (ev.target && ev.target.id === 'tc-o') ON.go = false; });
   document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'tc-o') onCao(ev.target); });
   if (typeof ResizeObserver === 'function') { const d = $('#p08 .tc-day'); if (d) new ResizeObserver(datCaoNhap).observe(d); }
-  if (typeof addEventListener === 'function') addEventListener('resize', datCaoNhap); }
+  if (typeof addEventListener === 'function') addEventListener('resize', onDoiCo); }
 // </ONHAP>
 // <HANGDUOI> 0.11.0 P17 T8-03 – hàng dưới ô nhập (PD62 BV #26 TC_muc, #27 TC_hanmuc, #28 TC_mic / TC_khongmic, mục 30b; QĐ441, QĐ455 dòng 16,
 // QĐ751; HC-P17-4 C – CPO T803-MUC-C; bản vẽ TẠM 95.Ra_P17 4.Banve_Theohang, 5.Banve_Mukhoa): chip mức suy nghĩ theo mô hình (nấc + mức
