@@ -1574,6 +1574,11 @@ function veNutMh() { const e = $('#mh-chat'); if (e) e.innerHTML = nutMh() + (MH
 function veLaiMh() { const b = MH.noi === 'md' ? $('#h-chonmh .mh-ds') : MH.noi === 'chat' ? $('#mh-chat .mh-ds') : null;
   if (b) b.innerHTML = dsMhHtml(MH.noi); if (MH.noi !== 'md') { const n = $('#mh-chat .mh-nut'); if (n) n.outerHTML = nutMh(); else veNutMh(); } }
 function dongMh() { MH.noi = null; MH.tim = ''; MH.mo = null; veNutMh(); }
+// L-T807-ESCMH (QA LUOTA-C9-T901-E; Quychuan dòng 447 – Esc đóng hộp / bảng đang mở trước, không dừng lượt; như tkDong menu nút +):
+// bộ chọn mô hình dưới ô nhập đang mở → Esc đóng, con trỏ về nút mở (bấm 01 lần là mở lại); pha bắt, chặn lan.
+if (document.addEventListener) document.addEventListener('keydown', ev => {
+  if (!(ev.key === 'Escape' && MH.noi === 'chat')) return;
+  ev.preventDefault(); ev.stopImmediatePropagation(); dongMh(); const n = $('#mh-chat .mh-nut'); if (n && n.focus) n.focus(); }, true);
 $('#h-them').insertAdjacentHTML('afterend', '<div class="lop" id="h-chonmh" hidden><div class="hop mh-hop"><div class="hop-dau">' + icoMau(ICON['brain-circuit'], 'var(--xanh-chu)', 20)
   + '<b class="f1 t16" id="mh-tieu">Chọn mô hình</b><button class="nut-ico" data-dong>' + icoMau(ICON.x, 'var(--phu)', 20) + '</button></div><div class="hop-than" id="mh-than13"></div></div></div>');
 document.addEventListener('click', async ev => {
