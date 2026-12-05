@@ -183,6 +183,7 @@ const MAU_BAO = {loi: ['circle-alert', 'var(--canh)'], xong: ['circle-check', 'v
 // dưới vùng nội dung trang), không vượt đáy khối, không che dải chân; điện thoại – trên thanh nút đáy, cách 08 px (không có thì
 // cách đáy 16 px + vùng an toàn – CSS). Thay số 28 / 76 px của 0.9.x.
 function viTriBao() {
+  if (typeof caoNhap === 'function' && caoNhap() > 0) return '';   // 0.11.0 T8-01 PD70: màn 08 – luật CSS #tb-msg.tren-nhap (--cao-nhap + 08 px)
   if (S.xem === 'mb') { const n = $('nav.tab-duoi'), r = n && n.getBoundingClientRect();
     return r && r.height && r['top'] < innerHeight ? (innerHeight - r['top'] + 8) + 'px' : ''; }
   const tr = $('#p' + S.trang), cd = S.trang === '09' && tr && [...tr.querySelectorAll('.cd-ct')].find(x => x.offsetParent);
@@ -201,7 +202,7 @@ function bao(t, loai) {
   const v = S.xem !== 'mb' && $('#app .vung'), r = v && v.getBoundingClientRect();
   e.style['left'] = r && r.width ? Math.round(r.left + r.width / 2) + 'px' : '';
   const cn = typeof datCaoNhap === 'function' ? datCaoNhap() : 0; e.classList.toggle('tren-nhap', cn > 0);   // 0.11.0 T8-01 PD70: màn 08 – trên ô nhập
-  e.style['bottom'] = cn > 0 ? '' : viTriBao();
+  e.style['bottom'] = viTriBao();
   e.hidden = false; clearTimeout(bao.h); if (!giu) bao.h = setTimeout(() => { e.hidden = true; }, 3200);
 }
 function xacnhan(tieu, chu, nut, cb, ico) { const dau = $('#h-xacnhan .hop-dau svg');
@@ -3068,7 +3069,7 @@ async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTri
 // Học và viết lại từ mã gốc (tailieu/Songuongoc.md – dashboard/chat-acts.js 132–157: Enter gửi, Shift+Enter xuống dòng, không gửi khi
 // đang gõ dấu – isComposing, keyCode 229, tự theo compositionstart / compositionend vì trình duyệt báo isComposing không chắc –,
 // màn chạm (pointer: coarse, không theo bề rộng) Enter xuống dòng; dashboard/app.js 4999–5011: ô cao theo chữ, trần 40% cửa sổ).
-// Phần lấy từ mã nguồn bên thứ ba (commit b03b0ef; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md) – viết lại, không chép nguyên văn.
+// Phần lấy từ mã nguồn bên thứ ba (commit af8ab1be – 02 tệp trùng từng byte bản b03b0ef; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md) – viết lại, không chép nguyên văn.
 const ON = {go: false};   // đang gõ dấu trong #tc-o
 const onCham = w => { try { return !!(w && w.matchMedia && w.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } };
 function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
@@ -3082,7 +3083,7 @@ function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộ
   o.style.height = 'auto'; o.style.height = Math.min(o.scrollHeight, tran) + 'px'; o.style.overflowY = o.scrollHeight > tran ? 'auto' : 'hidden'; }
 // PD70 (CDO 5.399 f, 5.401; Quychuan dòng 211 khe 08): --cao-nhap = từ đáy cửa sổ tới mép trên khối ô nhập .tc-day màn 08, đo
 // getBoundingClientRect (số thô – G02); hộp báo có lớp tren-nhap đặt đáy cao hơn 08 px (index.html #tb-msg.tren-nhap), máy tính và điện
-// thoại. 0 = màn 08 không hiện / khối không hiện → bao() giữ viTriBao() như cũ.
+// thoại. 0 = màn 08 không hiện / khối không hiện → hộp báo giữ cách đặt cũ của viTriBao.
 function caoNhap() {
   const p = $('#p08'), d = p && !p.hidden && $('#p08 .tc-day'); if (!d || !d.getBoundingClientRect) return 0;
   const r = d.getBoundingClientRect(); return r.height ? Math.max(0, innerHeight - r['top']) : 0; }

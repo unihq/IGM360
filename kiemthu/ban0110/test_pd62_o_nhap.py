@@ -131,8 +131,10 @@ class KiemG11BaoTrenONhap(unittest.TestCase):
         js = kn_node.doc("app.js")
         b = js[js.index("function bao(t, loai) {"):js.index("\n}\n", js.index("function bao(t, loai) {"))]
         self.assertIn("const cn = typeof datCaoNhap === 'function' ? datCaoNhap() : 0; e.classList.toggle('tren-nhap', cn > 0);", b)
-        self.assertIn("e.style['bottom'] = cn > 0 ? '' : viTriBao();", b)
-        self.assertNotIn("e.style['bottom'] = viTriBao();", b)
+        self.assertIn("e.style['bottom'] = viTriBao();", b)   # bài cũ ban0100 test_vi_tri_quychuan_208 dò nguyên dòng
+        v = js[js.index("function viTriBao() {"):js.index("\n}\n", js.index("function viTriBao() {"))]
+        self.assertTrue(v.startswith("function viTriBao() {\n  if (typeof caoNhap === 'function' && caoNhap() > 0) return '';"), v[:200])
+        self.assertIn("--cao-nhap:0px", h[h.index(":root{"):h.index("}", h.index(":root{"))])   # bài ban0100 test_hemau: biến dùng phải khai ở :root
 
     def test_g11_do_cao_nhap(self):
         """--cao-nhap = cửa sổ − mép trên .tc-day (getBoundingClientRect, số thô); màn 08 ẩn / khối không hiện → 0, không đặt biến."""
