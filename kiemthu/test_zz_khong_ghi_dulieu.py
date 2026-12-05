@@ -75,6 +75,17 @@ class KiemKhongGhiDulieuThat(unittest.TestCase):
         self.assertEqual([x[1] for x in moi], ["claude", "codex", "claude.exe", "codex.cmd", "claude"])
         self.assertTrue(all(x[0].endswith("test_moc_bat_duoc_lan_goi_ai_that") for x in moi))
 
+    def test_dau_lenh_duong_co_dau_cach(self):
+        """CDA SOAT-MOC-AI N-MOC-1: phần tử đầu danh sách giữ nguyên đường có dấu cách; chuỗi đã ghép vẫn lấy chữ đầu."""
+        BS = chr(92)
+        duong = "C:" + BS + "a b" + BS + "claude.cmd"
+        self.assertEqual(kiemthu._dau_lenh([duong]), duong)
+        self.assertEqual(kiemthu._dau_lenh((duong, "-p", "x")), duong)
+        self.assertEqual(kiemthu._dau_lenh(["D:/x y/codex", "exec"]), "D:/x y/codex")
+        self.assertEqual(kiemthu._dau_lenh('"' + duong + '" -p x'), duong)
+        self.assertEqual(kiemthu._dau_lenh("codex.cmd exec x"), "codex.cmd")
+        self.assertIsNone(kiemthu._dau_lenh([]))
+
     def test_zz_khong_bai_nao_goi_ai_that(self):
         ds = sorted(set(kiemthu.GOI_AI_THAT))
         self.assertEqual(ds, [], "Bài kiểm chạy CLI AI thật (claude, codex):\n" + "\n".join(f"  {b} · {t}" for b, t in ds))

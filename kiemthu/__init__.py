@@ -66,13 +66,17 @@ GOI_NPM_THAT: list[tuple[str, str]] = []   # (bài kiểm, lệnh): bài kiểm 
 
 
 def _dau_lenh(lenh) -> str | None:
-    """Tệp chạy của 01 lần Popen: phần tử đầu danh sách, hoặc chữ đầu của dòng lệnh Windows đã ghép."""
-    if isinstance(lenh, (list, tuple)) and lenh:
+    """Tệp chạy của 01 lần Popen: phần tử đầu danh sách (giữ nguyên, kể cả đường có dấu cách), hoặc chữ đầu của dòng lệnh
+    Windows đã ghép (đối số gốc là chuỗi)."""
+    tu_ds = isinstance(lenh, (list, tuple))
+    if tu_ds and lenh:
         lenh = lenh[0]
     if not isinstance(lenh, (str, bytes, os.PathLike)):
         return None
     s = os.fsdecode(os.fspath(lenh)).strip()
-    if isinstance(lenh, (str, bytes)) and (" " in s or s.startswith('"')):   # Windows: danh sách đã ghép thành 01 dòng lệnh
+    # CDA SOAT-MOC-AI N-MOC-1: chỉ cắt khi đối số gốc là chuỗi (Windows đã ghép thành 01 dòng lệnh); phần tử lấy từ danh sách
+    # là đường nguyên vẹn – cắt ở dấu cách làm lọt CLI thật nằm trong thư mục có dấu cách (C:/Users/<tên có dấu cách>/…)
+    if not tu_ds and isinstance(lenh, (str, bytes)) and (" " in s or s.startswith('"')):
         s = s[1:].split('"', 1)[0] if s.startswith('"') else s.split(" ", 1)[0]
     return s
 
