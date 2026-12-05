@@ -1005,10 +1005,12 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
             tin = []
             cx = dict(cn.execute("SELECT tinnhan_id, bieutuong FROM tinnhan_camxuc WHERE nguoidung_id = ? AND tinnhan_id IN"
                                  " (SELECT id FROM tinnhan WHERE hoithoai_id = ?)", (nguoidung_id, hoithoai_id)))   # T7-03 A25
+            gh = {x[0] for x in cn.execute(_SQL_GHIM.format(cot="d.tinnhan_id"), (hoithoai_id,))}   # T9-02 A12: 01 truy vấn / cuộc
             for r in reversed(ds[:gioihan]):
                 t = dict(zip(("id", "vai", "noidung", "nhatky_ai_id", "luc", "trangthai"), r[:6]), phu=_doc_phu(r[6]))
                 if r[1] == "ai":
                     t["camxuc"] = cx.get(r[0])   # cảm xúc của người xem (None = chưa đặt / đã bỏ)
+                    t["ghim"] = r[0] in gh       # PD67: mọi tin `ai` có khóa `ghim` (CDA 62.4 (7))
                 if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
                     t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0], link_song=song)
                 elif r[1] == "nguoi" and r[7]:   # 0.11.0 P17 T8-05 (CDA PT-T805-TEPTIN (b)): thẻ tệp đã gửi (TC_teptin)
@@ -2200,6 +2202,75 @@ def cam_xuc(tin_id: str, nguoidung_id: str, bieutuong, ma_gui, thumuc=None) -> d
             raise
     finally:
         cn.close()
+
+
+# ---------------- 0.11.0 P18 T9-02 – PD67 J04 ghim tin (QĐ557 J04; CDA phiếu 23 mục 62.2 M3 = B, 62.3 M7 = A, 62.4, 70) ----------------
+TRAN_GHIM = 100        # PD67: trần ghim hiệu lực / cuộc (G1)
+CHU_GHIM_TOI_DA = 600  # A30: chữ tin trên thanh ghim
+# ghim hiệu lực của 01 cuộc: JOIN H08 theo cuộc (ghim chỉ còn khi tin còn); H13 không có chỉ mục `tinnhan_id` – chấp nhận (M6, 62.4 (9))
+_SQL_GHIM = ("SELECT {cot} FROM tinnhan_dau d JOIN tinnhan t ON t.id = d.tinnhan_id"
+             " WHERE t.hoithoai_id = ? AND d.loai = 'ghim' AND d.go_luc IS NULL")
+
+
+class GhimLoi(Exception):
+    """A29 → 409 `{"detail": ma, "ma": ma}`: `chi_tra_loi` (tin không phải câu trả lời có chữ) · `ghim_day` (cuộc đủ 100 ghim)."""
+
+    def __init__(self, ma: str):
+        super().__init__(ma)
+        self.ma = ma
+
+
+def ghim_tin(tin_id: str, nguoidung_id: str, ghim, len_dau: bool = False, thumuc=None) -> dict:
+    """A29: ghim (`ghim` True) / bỏ ghim (False) / đưa lên đầu (`len_dau`) 01 tin AI. 01 `BEGIN IMMEDIATE`, đọc tin TRONG giao dịch
+    (không chen được với tua lại – khóa ngoại H13 → H08 không bị kích, CDA 70 S5): kiểm chủ như A25 (tin không có, người khác,
+    cuộc Đã xóa → LookupError 404) · tin không phải `ai` hoặc chữ rỗng → GhimLoi `chi_tra_loi` (M3 = B) · ghim lại tin đã ghim /
+    bỏ ghim tin chưa ghim → trả trạng thái hiện tại, 0 ghi (M5) · ghim mới khi cuộc đã có 100 ghim hiệu lực → GhimLoi `ghim_day`,
+    0 dòng · bỏ ghim = điền `go_luc` (giữ dòng, 0 xóa) · đưa lên đầu tin đã ghim = điền `go_luc` dòng cũ + 01 dòng mới (không tính
+    thêm vào trần); tin chưa ghim = ghim mới đứng đầu (áp trần – 62.4 (4), như mã tham khảo: ghim rồi đặt giờ mới). 0 dòng F04."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            r = cn.execute("SELECT t.vai, t.noidung, t.hoithoai_id, h.nguoidung_id, h.trangthai FROM tinnhan t"
+                           " JOIN hoithoai h ON h.id = t.hoithoai_id WHERE t.id = ? AND h.loai = 'troly'", (tin_id,)).fetchone()
+            if not r or r[3] != nguoidung_id or r[4] == "daxoa":
+                raise LookupError("khong_co")
+            if r[0] != "ai" or not str(r[1] or "").strip():
+                raise GhimLoi("chi_tra_loi")
+            cu = [x[0] for x in cn.execute("SELECT id FROM tinnhan_dau WHERE tinnhan_id = ? AND loai = 'ghim' AND go_luc IS NULL",
+                                           (tin_id,))]
+            co, moi = bool(cu), bool(len_dau or ghim)
+            if len_dau or moi != co:   # còn lại (M5): ghim lại tin đã ghim / bỏ ghim tin chưa ghim → 0 ghi
+                if moi and not co and cn.execute(_SQL_GHIM.format(cot="count(*)"), (r[2],)).fetchone()[0] >= TRAN_GHIM:
+                    raise GhimLoi("ghim_day")
+                luc = muigio.gio_luu()
+                for x in cu:
+                    cn.execute("UPDATE tinnhan_dau SET go_luc = ? WHERE id = ?", (luc, x))
+                if moi:
+                    cn.execute("INSERT INTO tinnhan_dau (id, tinnhan_id, loai, dat_luc, go_luc, nguoi_id)"
+                               " VALUES (?, ?, 'ghim', ?, NULL, ?)", (maso.tao(), tin_id, luc, nguoidung_id))
+                co = moi
+            cn.execute("COMMIT")
+            return {"ghim": co}
+        except BaseException:
+            if cn.in_transaction:
+                cn.execute("ROLLBACK")
+            raise
+    finally:
+        cn.close()
+
+
+def ds_ghim(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:
+    """A30: ghim hiệu lực của cuộc, mới nhất trước (số giây `dat_luc`, cùng giây → dòng ghi sau), ≤ 100, `chu` ≤ 600 ký tự. Kiểm chủ
+    như xem cuộc (`_cuoc_cua`): cuộc Đã xóa vẫn xem (chỉ đọc); không có / người khác → LookupError (404)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        _cuoc_cua(cn, hoithoai_id, nguoidung_id)
+        ds = cn.execute(_SQL_GHIM.format(cot=f"d.tinnhan_id, substr(t.noidung, 1, {CHU_GHIM_TOI_DA}), d.dat_luc")
+                        + f" ORDER BY {_GIAY.format('d.dat_luc')} DESC, d.rowid DESC LIMIT ?", (hoithoai_id, TRAN_GHIM)).fetchall()
+    finally:
+        cn.close()
+    return {"ds": [{"tin_id": a, "chu": b, "dat_luc": c} for a, b, c in ds]}
 
 
 def danh_dau_doc(hoithoai_id: str, nguoidung_id: str, doc: bool, thumuc=None) -> dict:

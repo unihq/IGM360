@@ -11,7 +11,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi
@@ -1065,6 +1065,37 @@ def cam_xuc(tin_id: str, body: CamXuc, p: dict = Depends(can_dang_nhap)):
         return _menu(lambda: trochuyen.cam_xuc(tin_id, p["nguoidung_id"], body.bieutuong, body.ma_gui))
     except trochuyen.TrungMaGui:
         raise HTTPException(409, CHU_CX_409) from None
+
+
+class GhimTin(BaseModel):
+    """A29 (CDA phiếu 23 mục 62.4 (3)): đúng 01 trong 02 dạng `{"ghim": bool}` · `{"len_dau": true}`; khóa lạ, cả 02 khóa,
+    `len_dau: false`, `null`, sai kiểu (chuỗi, số) → 422."""
+    model_config = ConfigDict(extra="forbid")
+    ghim: StrictBool | None = None
+    len_dau: StrictBool | None = None
+
+    @model_validator(mode="after")
+    def _mot_dang(self):
+        co = self.model_fields_set
+        if (co == {"ghim"} and self.ghim is not None) or (co == {"len_dau"} and self.len_dau is True):
+            return self
+        raise ValueError("than_ghim_sai")
+
+
+@router.post("/trochuyen/tin/{tin_id}/ghim")
+def ghim_tin_nhan(tin_id: str, body: GhimTin, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P18 T9-02 – A29 (PD67, QĐ557 J04): 200 {"ghim": bool} · 404 (tin không có / người khác / cuộc Đã xóa – câu
+    `CHU_KHONG_CO_TC`) · 409 {"detail", "ma"} `chi_tra_loi` | `ghim_day` (M7 = A, như `hangcho_day`) · 422 thân sai. 0 dòng F04."""
+    try:
+        return _menu(lambda: trochuyen.ghim_tin(tin_id, p["nguoidung_id"], body.ghim, bool(body.len_dau)))
+    except trochuyen.GhimLoi as e:
+        return JSONResponse({"detail": e.ma, "ma": e.ma}, status_code=409)
+
+
+@router.get("/trochuyen/{ma}/ghim")
+def ds_ghim_tin(ma: str, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P18 T9-02 – A30: 200 {"ds": [{"tin_id", "chu", "dat_luc"}]} (≤ 100, mới nhất trước; cuộc Đã xóa vẫn xem) · 404."""
+    return _menu(lambda: trochuyen.ds_ghim(ma, p["nguoidung_id"]))
 
 
 @router.post("/trochuyen/tin/{tin_id}/tualai")

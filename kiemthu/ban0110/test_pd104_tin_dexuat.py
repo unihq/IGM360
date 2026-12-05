@@ -141,14 +141,17 @@ class KiemPD104(NenTin):
         return [json.loads(r[2]) for r in self.h08(ht) if r[0] == "hethong"][-1]["ma_dx"]
 
     def test_pd104_khong_update_tinnhan(self):
-        # H08 chỉ ghi thêm (D7): mã máy chủ 0 câu `UPDATE tinnhan`
-        r = subprocess.run(["git", "grep", "-n", "UPDATE tinnhan", "--", "maychu"], cwd=GOC, capture_output=True, text=True,
+        # H08 chỉ ghi thêm (D7): mã máy chủ 0 lệnh UPDATE trên bảng H08 `tinnhan`. Mẫu như bài gác test_p19_duyet_ghitep
+        # (`UPDATE\s+tinnhan\b`, re.I): không bắt bảng khác cùng tiền tố – H13 `tinnhan_dau` bỏ ghim = điền `go_luc` (0.11.0 T9-02,
+        # Bot.sql 211–218; CDA phiếu 23 mục 62.4 (5), 70 S8; CPO HOI-T902-UPDATE chọn A, 05/12/2026). Ý bài giữ nguyên.
+        mau = re.compile(r"UPDATE\s+tinnhan\b", re.I)
+        r = subprocess.run(["git", "grep", "-n", "-i", "UPDATE", "--", "maychu"], cwd=GOC, capture_output=True, text=True,
                            encoding="utf-8")
         if r.returncode in (0, 1):
-            self.assertEqual(r.stdout, "")
+            self.assertEqual([d for d in r.stdout.splitlines() if mau.search(d)], [])
         else:   # bản archive không có .git (hộp Linux): đọc thẳng cây tệp
             for p in (GOC / "maychu").rglob("*.py"):
-                self.assertNotIn("UPDATE tinnhan", p.read_text(encoding="utf-8"), p)
+                self.assertIsNone(mau.search(p.read_text(encoding="utf-8")), p)
 
     def test_pd104_khong_vao_lich_su_ai(self):
         # CDA 16.1 (4): tin báo không vào gói lịch sử gửi AI / bản tóm / `_lichsu/hoithoai.md`
