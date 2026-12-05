@@ -1,8 +1,8 @@
 """Bài kiểm 0.11.0 P17 T8-05 – lỗi CDO XEP-N-T805 (05/12/2026 20:18; CPO giao sửa N1, N3, N5 cùng đợt t807).
 
-N1: hộp báo P17-04 "Chờ tệp tải lên xong rồi gửi…" (CHU_TK.cho) phải ẩn khi tệp tải xong, tin tự gửi (JAVIS app.js 1996–2014,
+N1: hộp báo P17-04 "Chờ tệp tải lên xong rồi gửi…" (CHU_TK.cho) phải ẩn khi tệp tải xong, tin tự gửi (mã tham khảo app.js 1996–2014,
     QĐ440 C); báo khác mới hơn thì giữ.
-N3: hàng thẻ tệp trên ô nhập `.tcm-tep` có trần cao 140 + cuộn trong (JAVIS style.css 2097–2100): 390, 05 thẻ + ô cao 40% không
+N3: hàng thẻ tệp trên ô nhập `.tcm-tep` có trần cao 140 + cuộn trong (mã tham khảo style.css 2097–2100): 390, 05 thẻ + ô cao 40% không
     lấn lên dưới thanh đầu cuộc.
 N5: bấm "Tải lại" ở thẻ lỗi → thẻ vẽ lại (nút cũ mất) → tiêu điểm về ô nhập (Quychuan dòng 441, WCAG 2.4.3 – CPO tự áp).
 Chạy `tkChan` thật của app.js bằng node với phần tử giả (0 trình duyệt, 0 máy chủ). Số đo thật 03 khổ: CDO, QA.
