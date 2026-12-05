@@ -642,6 +642,26 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tc-dung-o:hover .tc-dung-nhan,.tc-dung-o:focus-within .tc-dung-nhan{display:flex}
 .tc-dung-nhan kbd{border:1px solid var(--vien);border-radius:4px;padding:0 4px;font:inherit;font-size:12px;color:var(--phu)}
 .mb .tc-dung-nhan{display:none!important}
+/* <HANGCHO> 0.11.0 P17 T8-04 A26 (PD62, QĐ441 chữ 15b, J05; bản vẽ TC_xephang, TC_xephang1 – tc0110.js 365–366, 401–402; số đo CDO):
+   câu chờ viền 1 px nét đứt --vien, nền --khoi, bo, đệm như câu người dùng; dòng "Đang chờ" 12 màu phụ, icon 14, cách 04, canh phải; Hủy 12 chữ chính, bo 6,
+   đệm 0 / 8, cao 28 (điện thoại 44 × 44, dòng xuống 02 hàng); gõ khi đang chạy → nút Dừng đổi thành nút gửi "Gửi sau lượt này" + nhãn nổi (máy tính). 0 vạch trái (QĐ575) */
+#hc-ds:empty{display:none}
+#hc-ds:not(:empty){margin-top:18px;gap:18px}
+.hc-muc{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:70%}
+.hc-noi{background:var(--khoi);border:1px dashed var(--vien);border-radius:14px 4px 14px 14px;padding:10px 14px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hc-hang{display:flex;align-items:center;font-size:12px;color:var(--phu)}
+.hc-hang>span{padding:0 6px}
+.hc-huy{background:transparent;border:0;border-radius:6px;padding:0 8px;height:28px;font:inherit;font-size:12px;color:var(--chu);cursor:pointer}
+.hc-huy:hover,.hc-huy:focus-visible{background:var(--xam)}
+.mb .hc-muc{max-width:calc(100% - 8px)}
+.mb .hc-hang{flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
+.mb .hc-hang>span{flex-basis:calc(100% - 20px);text-align:right}
+.mb .hc-huy{min-width:44px;height:44px}
+.tc-xep-o{position:relative;display:none;flex:none}
+.tc-nhap:has(#tc-o:not(:placeholder-shown)) .tc-xep-o:not([hidden]){display:inline-flex}
+.tc-nhap:has(#tc-o:not(:placeholder-shown)) .tc-dung-o{display:none}
+.tc-xep-o:hover .tc-dung-nhan,.tc-xep-o:focus-within .tc-dung-nhan{display:flex}
+/* </HANGCHO> */
 
 /* 13 model */
 .goi3{align-items:stretch}   /* 0.10.1 PD21 (QĐ682): 03 thẻ nguồn AI cao bằng nhau */
@@ -2406,7 +2426,7 @@ body.dien-thoai #app.mb{overflow:visible}
 </svg></div><div class="t20 b7" data-xh="{Gọi} muốn hỏi gì?">Bạn muốn hỏi gì?</div>
       <div class="phu t13">AI đọc được số đã nạp, mục&nbsp;Chờ&nbsp;duyệt, mục&nbsp;Bộ&nbsp;mã&nbsp;chung, tỷ&nbsp;giá. Câu hỏi mẫu:</div>
       <div class="mau"><button class="chip" data-tc-mau>Hôm qua nạp bao nhiêu lô, lỗi gì?</button><button class="chip" data-tc-mau>Mục Chờ duyệt còn việc nào trên 01&nbsp;triệu?</button><button class="chip" data-tc-mau>Tỷ giá MYR tuần này</button><button class="chip" data-tc-mau>Mã sàn nào chưa ghép SKU?</button></div></div></div>
-          <div data-s="tc:co dang" id="ds-tin"></div>
+          <div data-s="tc:co dang" id="ds-tin"></div><div data-s="tc:co dang" id="hc-ds"></div>
         </div>
         <div class="tc-day"><button type="button" class="tc-xuong" id="tc-xuong" data-cuon-day hidden></button><div class="tc-nhap"><textarea id="tc-o" rows="1" placeholder="Hỏi về số liệu, mục Chờ duyệt, mục Bộ mã chung…"></textarea>
           <button type="button" class="mic-tron nut-mic khong-mic" data-mic></button><div id="mic-ghi" hidden></div>
@@ -2425,7 +2445,7 @@ body.dien-thoai #app.mb{overflow:visible}
   <path d="m5 12 7-7 7 7" />
   <path d="M12 19V5" />
 </svg></button>
-          <span class="tc-dung-o" data-s="tc:dang"><button type="button" class="nut-tron dung" id="tc-dung" data-tc-dung></button><span class="tc-dung-nhan" aria-hidden="true"></span></span></div>
+          <span class="tc-dung-o" data-s="tc:dang"><button type="button" class="nut-tron dung" id="tc-dung" data-tc-dung></button><span class="tc-dung-nhan" aria-hidden="true"></span></span><span class="tc-xep-o" data-s="tc:dang"><button type="button" class="nut-tron" id="tc-xep" data-tc-xep></button><span class="tc-dung-nhan" aria-hidden="true"></span></span></div>
         <div class="tc-duoi"><div class="mh-chon" id="mh-chat"></div></div></div>
       </div></div></div><div class="trang" id="p13" hidden>
       <div class="dau-trang"><div class="ico-tron"><svg

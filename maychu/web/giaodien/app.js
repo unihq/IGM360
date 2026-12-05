@@ -2915,6 +2915,7 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
     + (typeof ttAi === 'function' ? ttAi(x) : '') + '</div></div></div>';   // T7-07 PD58: giờ, Trích dẫn, cảm xúc (ẩn lúc nghỉ)
 }
 function veTin(ds, giu) { D.tin = ds; $('#ds-tin').innerHTML = ds.map(tinHtml).join(''); S.tc = ds.length ? 'co' : 'rong'; ve();
+  if (typeof hcVe === 'function') hcVe();   // 0.11.0 T8-04: câu chờ chỉ hiện ở đúng cuộc của nó (cuộc mới / cuộc khác → ẩn)
   if (ds.length && typeof P14 !== 'undefined' && P14.mbDs) p14MbDs(false);   // P14 điện thoại: có tin trong cuộc → màn cuộc
   const c = vungCuon(); if (c && !giu) c.scrollTop = c.scrollHeight;   // SUA-P3: vùng cuộn thật; `giu` = người đọc đã cuộn lên
   if (typeof cuonSau === 'function') cuonSau(giu); }   // T7-06 PD57: vẽ lại cả cuộc → theo đáy (không giữ) / chỉ cập nhật nút + mép (giữ)
@@ -3030,7 +3031,8 @@ function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id; if (typeof tdVeNutDung =
     if (e.loai === 'chu') { LUOT.chu += e.them || ''; hu(e); henVe(); }
     else if (e.loai === 'lam_lai') { LUOT.chu = ''; hu(e); henVe(); }                   // T3, H8: xóa sạch chữ dở
     else if (e.loai === 'buoc' || e.loai === 'buoc_ct') hu(e);
-    else if (e.loai === 'xong' || e.loai === 'dung') { if (typeof huXong === 'function') huXong(e.tra_loi); boLuot(); xongLuot(ds, e.tra_loi, gh); }
+    else if (e.loai === 'xong' || e.loai === 'dung') { if (typeof huXong === 'function') huXong(e.tra_loi); boLuot(); const pX = xongLuot(ds, e.tra_loi, gh);
+      if (typeof hcSauLuot === 'function') hcSauLuot(e, pX); }   // 0.11.0 T8-04: lượt kế của hàng chờ / câu chờ đổi trạng thái
     else if (e.loai === 'loi') { boLuot(); if (D.htId) moHt(D.htId); } };              // N3, M2: tải lại cuộc, không để chữ dở
   // QĐ358 N2 câu 2: luồng đóng → tự tải lại hội thoại; chỉ khi tải lại cũng lỗi mới hỏi lại luồng để lấy câu báo của máy chủ
   es.onerror = () => { if (es.readyState === 2 && LUOT.id === id) { boLuot(); if (D.htId) moHt(D.htId).catch(async () => {
@@ -3087,7 +3089,8 @@ async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTri
   if (typeof p14KhoaNhap === 'function') p14KhoaNhap({id, trangthai: d.trangthai, xoa_luc: d.xoa_luc});   // P14 2c: cuộc đã xóa chỉ đọc (HC-02)
   if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay(d.luot_dang_ms)); S.tc = 'dang'; ve();   // nối lại lượt đang chạy (T7-05: giữ số giây đã chạy)
     if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: mở cuộc đang chạy → đáy có bong bóng đang trả lời
-    theoLuot(d.luot_dang, d.tinnhan, ghimKhoa()); } }
+    theoLuot(d.luot_dang, d.tinnhan, ghimKhoa()); }
+  if (typeof hcTuXem === 'function') hcTuXem(id, d); }   // 0.11.0 T8-04 A26: hàng chờ + the_he của cuộc
 // <ONHAP> 0.11.0 P17 T8-01 – ô nhập Trò chuyện: PD62 (BV #29) phím Enter, gõ dấu, màn chạm, ô tự cao; PD70 hộp báo trên ô nhập.
 // Học và viết lại từ mã gốc (tailieu/Songuongoc.md – dashboard/chat-acts.js 132–157: Enter gửi, Shift+Enter xuống dòng, không gửi khi
 // đang gõ dấu – isComposing, keyCode 229, tự theo compositionstart / compositionend vì trình duyệt báo isComposing không chắc –,
@@ -3121,6 +3124,75 @@ function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, kh�
   if (typeof ResizeObserver === 'function') { const d = $('#p08 .tc-day'); if (d) new ResizeObserver(datCaoNhap).observe(d); }
   if (typeof addEventListener === 'function') addEventListener('resize', onDoiCo); }
 // </ONHAP>
+// <HANGCHO> 0.11.0 P17 T8-04 – A26 hàng chờ gõ chen (PD62, QĐ441, J05; CDA PTD-23 mục 46.4, 50, 50.1 – 04 điểm A; bản vẽ TC_xephang,
+// TC_xephang1). Gõ khi AI đang trả lời → nút Dừng đổi thành nút gửi "Gửi sau lượt này" (CSS :has – ô có chữ); Gửi / Enter → POST /cho, câu
+// hiện dưới khung tin, viền nét đứt, dòng "Đang chờ · sẽ gửi sau lượt này" + Hủy. Lượt xong → máy chủ tự mở lượt câu đầu (sự kiện `xong`
+// có `luot_tiep`) → trang tải lại cuộc để theo lượt mới. Lượt dừng / lỗi / tệp đã dọn → câu "đã dừng" (mã dòng báo `ma_bao`), không tự chạy,
+// Hủy được. Còn câu "chờ" mà máy rảnh (đang chờ duyệt) → tin mới cũng qua /cho (M5 A: 01 cửa, đúng thứ tự gõ). Máy chủ khởi động lại
+// (`the_he` đổi) mà câu chờ của trang không còn → hộp báo P17-06, chữ các câu đó trả về ô nhập để gửi lại. Hàng chỉ ở máy chủ (M4 A):
+// trang giữ toàn văn câu mình gõ trong bộ nhớ (HC.chu) để trả lại ô nhập, không lưu trình duyệt.
+// Học và viết lại từ mã gốc (tailieu/Songuongoc.md – server/steer_inbox.py 1–22, 95–135; dashboard/app.js 1432–1438, 3168–3181: dòng báo
+// dưới câu chờ, không nút gửi lại); MIT – tailieu/Giayphep_Benthuba.md. Viết lại, không chép nguyên văn.
+const HC = {ht: null, ds: [], chu: {}, theHe: null};
+const CHU_HC = {
+  day: 'Hàng chờ đã đủ 10 câu. {Gọi} hủy bớt câu chờ rồi gửi lại.',   // TẠM – chờ CDO / anh (CTO HOI-CHU-T804, QĐ648)
+  mat: 'Phần mềm vừa khởi động lại nên câu chờ gửi đã mất. Gõ lại câu nếu vẫn cần.',   // TẠM P17-06 cột A – chờ anh ở đợt gom chữ (QĐ648)
+  loi: 'Chưa làm tin này: lượt trước bị lỗi',   // TẠM P17-20 (CPO CHU-T804) – chờ anh ở đợt gom chữ (QĐ648)
+  matTep: 'Tệp đính kèm không còn trên máy chủ, {gọi} tải lại tệp' };   // chữ có sẵn PD17 (máy chủ docchu CHU_DINHKEM mat_tep) – CDA 50 (3)
+const hcCho = () => !!D.htId && HC.ht === D.htId && HC.ds.some(x => x.trangthai === 'cho');
+const hcHuyChu = () => { const h = String(CHU_TC['15b'][4]), m = h.match(/nhãn đọc: ([^)]+)\)/); return [h.split(' (')[0], m ? m[1] : h]; };
+function hcDong(x) {   // dòng dưới câu: chờ (15b) · đã dừng: dừng G1 (12) (CHU_G1, QĐ568) · lỗi P17-20 · tệp đã dọn PD17
+  const C = CHU_TC['15b'];
+  if (x.trangthai !== 'dung') return [ICON.clock, C[2] + ' · ' + C[3]];
+  if (x.ma_bao === 'loi') return [ICON['circle-alert'], CHU_HC.loi];
+  if (x.ma_bao === 'mat_tep') return [ICON['circle-alert'], (typeof xh === 'function' ? xh : String)(CHU_HC.matTep)];
+  return [ICON.square, CHU_G1['12'][0]]; }
+function hcHtml(x) {
+  const [ic, chu] = hcDong(x), [nhan, doc] = hcHuyChu();
+  return '<div class="hc-muc' + (x.trangthai === 'dung' ? ' dung' : '') + '" data-hc="' + esc(x.cho_id) + '"><div class="hc-noi">' + esc(x.noidung) + '</div>'
+    + '<div class="hc-hang">' + icoMau(ic, 'var(--phu)', 14) + '<span>' + esc(chu) + '</span><button type="button" class="hc-huy" data-hc-huy="' + esc(x.cho_id)
+    + '" aria-label="' + esc(doc) + '">' + esc(nhan) + '</button></div></div>'; }
+function hcVe() {
+  const e = $('#hc-ds'); if (!e) return;
+  e.innerHTML = HC.ht && HC.ht === D.htId ? HC.ds.map(hcHtml).join('') : '';
+  const n = $('#tc-xep'); if (n && !n.dataset.ve) { const C = CHU_TC['15b']; n.dataset.ve = '1';   // nút gửi khi đang chạy (TC_xephang1): mũi tên lên trắng
+    n.innerHTML = icoMau(ICON['arrow-up'], 'var(--chu-tren-nut)', 18); n.setAttribute('aria-label', C[0]);
+    const nh = n.nextElementSibling; if (nh) nh.textContent = C[0] + ' · ' + C[1]; }
+  if (e.innerHTML && typeof cuonDay === 'function') cuonDay(); }
+function hcTuXem(id, d) {   // màn xem (A26): hang_cho + the_he của cuộc `id`
+  if (!d) return; const cu = HC.ht === id ? HC.ds : [], doi = !!HC.theHe && !!d.the_he && d.the_he !== HC.theHe;
+  if (d.the_he) HC.theHe = d.the_he;
+  const moi = (d.hang_cho || []).map(x => ({...x, noidung: HC.chu[x.cho_id] || x.noidung_rut}));
+  const mat = doi ? cu.filter(x => !moi.some(y => y.cho_id === x.cho_id)) : [];
+  HC.ht = id; HC.ds = moi; hcVe();
+  if (mat.length) { const o = $('#tc-o'), chu = mat.map(x => HC.chu[x.cho_id] || x.noidung).join('\n\n');   // giữ chữ để gửi lại (Tasklist T8-04)
+    if (o) { o.value = o.value ? chu + '\n\n' + o.value : chu; if (typeof onCao === 'function') onCao(o); }
+    bao(CHU_HC.mat, 'thongtin'); } }
+async function hcNap() { if (!D.htId) return; const id = D.htId;
+  try { const d = await api('/trochuyen/' + encodeURIComponent(id)); if (D.htId === id) hcTuXem(id, d); } catch (e) { /* lần mở cuộc sau vẽ lại */ } }
+async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặc còn câu chờ) → cuối hàng
+  const o = $('#tc-o'), cao = () => { if (typeof onCao === 'function') onCao(o); };
+  const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd || !D.htId) return;
+  const id = D.htId; if (chu == null) { o.value = ''; cao(); }
+  let kq;
+  try { kq = await api('/trochuyen/' + encodeURIComponent(id) + '/cho', {noidung: nd}); }
+  catch (e) { if (chu == null) { o.value = nd; cao(); }   // mọi lỗi: câu trở lại ô nhập (như guiTin)
+    if (e.ma === 'hangcho_day') bao((typeof xh === 'function' ? xh : String)(CHU_HC.day), 'loi');
+    else bao(cau(e.message), 'loi'); return; }
+  if (typeof ttCnBo === 'function') ttCnBo();
+  HC.chu[kq.cho_id] = nd;
+  if (kq.luot_tiep) { if (D.htId === id) await moHt(id); return; }   // máy rảnh: máy chủ đã mở lượt câu "chờ" đầu → theo lượt đó
+  if (HC.ht !== id) { HC.ht = id; HC.ds = []; }
+  HC.ds.push({cho_id: kq.cho_id, noidung: nd, noidung_rut: nd, tep_so: 0, trangthai: 'cho'}); hcVe();
+  if (typeof cuonDay === 'function') cuonDay(true); }
+async function hcHuy(ma) {   // A26 POST /cho/{id}/huy – 404 / 409 da_chay: tải lại hàng của cuộc
+  try { await api('/trochuyen/cho/' + encodeURIComponent(ma) + '/huy', {}); HC.ds = HC.ds.filter(x => x.cho_id !== ma); delete HC.chu[ma]; hcVe(); }
+  catch (e) { await hcNap(); if (e.status !== 409 && e.status !== 404) bao(cau(e.message), 'loi'); } }
+function hcSauLuot(e, pX) {   // sự kiện kết thúc lượt, SAU khi xongLuot vẽ xong (không đua 02 lần vẽ lại): có `luot_tiep` → tải lại cuộc
+  // (theo lượt mới đã vào sổ – CDA 50.1 điểm 4); dừng / lỗi / xong mà còn câu → tải lại hàng (câu chuyển "đã dừng")
+  const id = D.htId, tiep = !!(e && e.luot_tiep); if (!id || (!tiep && !(HC.ht === id && HC.ds.length))) return;
+  Promise.resolve(pX).catch(() => {}).then(() => { if (D.htId !== id || LUOT.id) return; if (tiep) moHt(id); else hcNap(); }); }
+// </HANGCHO>
 // <HANGDUOI> 0.11.0 P17 T8-03 – hàng dưới ô nhập (PD62 BV #26 TC_muc, #27 TC_hanmuc, #28 TC_mic / TC_khongmic, mục 30b; QĐ441, QĐ455 dòng 16,
 // QĐ751; HC-P17-4 C – CPO T803-MUC-C; bản vẽ TẠM 95.Ra_P17 4.Banve_Theohang, 5.Banve_Mukhoa): chip mức suy nghĩ theo mô hình (nấc + mức
 // mặc định do máy chủ cấp ở /mohinh/danhsach; cuộc đã có đổi qua A27, cuộc mới gửi kèm tin đầu), vòng hạn mức (số lớn hơn của 05 giờ /
@@ -3291,7 +3363,7 @@ function hdGan() {   // gắn 01 lần: nút micro, chip, phím
 if (typeof document !== 'undefined') hdGan();
 // </HANGDUOI>
 async function guiTin(chu) {
-  const o = $('#tc-o'); if (S.tc === 'dang') return;
+  const o = $('#tc-o'); if (S.tc === 'dang' || (typeof hcCho === 'function' && hcCho())) { if (typeof hcXep === 'function') await hcXep(chu); return; }   // 0.11.0 T8-04 A26: đang chạy / còn câu chờ → xếp hàng
   if (!chu && typeof micPhim === 'function' && micPhim(true)) return;
   const cao = () => { if (typeof onCao === 'function') onCao(o); };   // 0.11.0 T8-01 PD62: chữ vào / ra ô → đặt lại cao ô
   const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd) return;   // T7-07 PD58: ghép khối trích
@@ -4474,6 +4546,8 @@ document.addEventListener('click', async ev => {
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { await guiTin(); return; }
+  else if ('tcXep' in d) { await guiTin(); return; }   // 0.11.0 T8-04: nút "Gửi sau lượt này" (guiTin → hcXep khi đang chạy)
+  else if (d.hcHuy) { await hcHuy(d.hcHuy); return; }   // 0.11.0 T8-04: Hủy câu chờ
   else if ('luumk' in d) { await doiMatKhau(); return; }
   else if ('luu2lop' in d) { await doiMay(); return; }
   if (t.id === 'xn-nut') { $('#h-xacnhan').hidden = true; const cb = D.xnCb; D.xnCb = null; if (cb) await cb(); }
