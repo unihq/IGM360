@@ -294,6 +294,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         try:
             if not _cua_dung(cn, hoithoai_id, nguoidung_id):   # T5-04 (CDA 16.1 (d)): cuộc 'daxoa' → 404 như không có
                 raise PermissionError("Không có cuộc trò chuyện này")
+            mohinh_id = _ghim_cuoc(cn, hoithoai_id)   # 0.11.0 T8-02 M1 A: cuộc đã có chạy theo H07, bỏ `mohinh_id` tin gửi
         finally:
             cn.close()
         dang = luot.dang_chay_cua(hoithoai_id)
@@ -301,6 +302,8 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
             return {"hoithoai_id": hoithoai_id, "hoi": None, "luot_id": dang, "trung": True}
         _bo_cho_duyet(hoithoai_id, thumuc)   # P19 PD81 (PTD-22 4.4 (3)): gửi tin mới khi đang chờ duyệt → 'bo_qua'
     moi = hoithoai_id is None
+    if moi:
+        mohinh_id = _ghim_moi(mohinh_id, thumuc)   # 0.11.0 T8-02 M1 A: tin đầu ghi H07 `mohinh_ghim` lúc INSERT
     hoithoai_id = hoithoai_id or maso.tao()
     lt = luot.Luot(maso.tao(), hoithoai_id, nguoidung_id)
     tin_hoi_id = maso.tao()
@@ -324,8 +327,9 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         cn.execute("BEGIN IMMEDIATE")   # Y40b L1: tạo cuộc (nếu mới) + tin hỏi + chỉ mục: 01 giao dịch
         if moi:
             bay = _bay_gio()
-            cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc)"
-                       " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", (hoithoai_id, nguoidung_id, _ten_tu_dat(noidung), bay, bay))   # PD50
+            cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc, mohinh_ghim)"
+                       " VALUES (?, 'troly', ?, ?, 'dung', ?, ?, ?)", (hoithoai_id, nguoidung_id, _ten_tu_dat(noidung), bay, bay,
+                                                                    mohinh_id))   # PD50; T8-02 M1 A
         goi_ls = lichsu.doc_goi(cn, hoithoai_id, thumuc=thumuc)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
         hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
                        tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
@@ -918,6 +922,7 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
                 (hoithoai_id, '%"loai": "' + PHU_KET_DXK + '"%'))) if isinstance(p, dict) and p.get("loai") == PHU_KET_DXK]
             td, tt, xoa_luc = cn.execute("SELECT tieude, trangthai, xoa_luc FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
             nen = _nen_cuoc(cn, hoithoai_id)
+            tc = tuychon(cn, hoithoai_id)   # 0.11.0 T8-02 A27: tùy chọn theo cuộc (H07)
         finally:
             cn.close()
         if lan or not _bu_dau_cuoc(hoithoai_id, tin, thumuc, ket):
@@ -927,7 +932,8 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
     # không vẽ dòng "Đã tóm") – CPO CUM3-BOSUNG
     ld = luot.dang_chay_cua(hoithoai_id)
     return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": ld, "luot_dang_ms": luot.da_chay_ms(ld),   # T7-05 (CPO B)
-            "nen": nen, "nen_bat": bool(lichsu.NEN_BAT), "con_cu": con_cu, "trangthai": tt or "dung", "xoa_luc": xoa_luc}
+            "nen": nen, "nen_bat": bool(lichsu.NEN_BAT), "con_cu": con_cu, "trangthai": tt or "dung", "xoa_luc": xoa_luc,
+            "tuychon": tc}
 
 
 def _trangthai_dxk(tin: list, thumuc=None, ket_them=(), hoithoai_id: str | None = None) -> None:
@@ -1004,7 +1010,7 @@ def _nen_cuoc(cn, hoithoai_id: str) -> bool:
     return not (isinstance(tc, dict) and tc.get("nen") is False)
 
 
-KHOA_MUC = "muc_suynghi"   # TẠM – chờ PD62 / CDA: khóa mức suy nghĩ cuộc đã chọn trong H07 `tuychon_ghim_json` (PTD-23 H7)
+KHOA_MUC = "muc_suynghi"   # PD62 (CDA PTD-23 mục 46.2; 0.11.0 T8-02 bỏ chữ tạm): khóa mức suy nghĩ cuộc đã chọn trong H07 `tuychon_ghim_json` – A27 ghi
 
 
 def _muc_cuoc(hoithoai_id: str | None, thumuc=None) -> str | None:
@@ -1048,6 +1054,122 @@ def dat_nen(hoithoai_id: str, nguoidung_id: str, bat: bool, thumuc=None) -> dict
     try:
         _cuoc_cua(cn, hoithoai_id, nguoidung_id)
         return {"hoithoai_id": hoithoai_id, "nen": lichsu.dat_nen(cn, hoithoai_id, bat)}
+    finally:
+        cn.close()
+
+
+# ---------------- 0.11.0 P17 T8-02: A27 tùy chọn theo cuộc (PD62; QĐ449, QĐ453, QĐ457; CDA PTD-23 mục 46.2, M1 A) ----------------
+KHOA_NHANH = "nhanh"   # QĐ453, QĐ457: Trả lời nhanh theo cuộc (bool); vắng = tắt – cuộc mới luôn tắt
+KHOA_TC = ("mohinh_id", "muc", "nhanh")   # khóa thân A27; khóa vắng = giữ nguyên, null = bỏ chọn
+MUC_HOP_LE = frozenset(congai.MUC_CLAUDE) | frozenset(congai.MUC_CODEX)   # QĐ441: mức Claude ∪ Codex ("none" không dùng)
+CHU_TC_SAI = "Tùy chọn không hợp lệ"   # TẠM (bảng CHU) – trang không gửi thân sai, câu chỉ hiện khi gọi đường thẳng
+CHU_MUC_SAI = "Mức suy nghĩ không hợp lệ"   # TẠM (bảng CHU) – như trên
+CHU_MH_SAI = "Mô hình không còn dùng được"   # dùng lại câu `danhmuc_mohinh.dat_macdinh`
+
+
+class TuyChonSai(ValueError):
+    """A27 400: `ma` = mã lỗi hợp đồng (mohinh_khong_hop_le · muc_khong_hop_le · khoa_khong_hop_le)."""
+
+    def __init__(self, ma: str, chu: str):
+        super().__init__(chu)
+        self.ma = ma
+
+
+def _mohinh_dung(gia_tri, thumuc=None) -> str:
+    """Khóa "loại|mã" của 01 mô hình đang bật (cùng luật `danhmuc_mohinh.dat_macdinh` nhánh `khoa`): nguồn cùng loại đang
+    dùng có dòng G08 đang dùng của mã đó. Dạng cũ (id G08 của 0.7.5) đổi sang khóa. Không đạt → TuyChonSai."""
+    from maychu.hethong.mohinh import dangnhap_goi, danhmuc_mohinh as dm
+    k = dm.chuan_khoa(gia_tri, thumuc) if isinstance(gia_tri, str) else None
+    if k:
+        loai, ma = dm.tach_khoa(k)
+        cn = ketnoi.mo("Viecnen", thumuc)
+        try:
+            cung = [d for d in dm._nguon_dung(cn) if dangnhap_goi.loai_nguon(d) == loai]
+        finally:
+            cn.close()
+        if ma and any(dm.dong_cua(d["id"], ma, thumuc) for d in cung):
+            return k
+    raise TuyChonSai("mohinh_khong_hop_le", CHU_MH_SAI)
+
+
+def _doc_tc(cn, hoithoai_id: str) -> tuple[str | None, dict]:
+    """(H07 `mohinh_ghim`, H07 `tuychon_ghim_json` dạng dict – hỏng / trống = {})."""
+    r = cn.execute("SELECT mohinh_ghim, tuychon_ghim_json FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+    try:
+        tc = json.loads(r[1]) if r and r[1] else {}
+    except ValueError:
+        tc = {}
+    return (r[0] if r and r[0] else None), (tc if isinstance(tc, dict) else {})
+
+
+def _tuychon_ra(mh: str | None, tc: dict) -> dict:
+    """Dạng trả A27 / `xem`: {mohinh_id, muc, nhanh}; giá trị hỏng → mặc định (None, None, False)."""
+    m = tc.get(KHOA_MUC)
+    return {"mohinh_id": mh, "muc": m if isinstance(m, str) and m in MUC_HOP_LE else None, "nhanh": tc.get(KHOA_NHANH) is True}
+
+
+def _ghim_cuoc(cn, hoithoai_id: str) -> str | None:
+    """M1 A (CDA PTD-23 mục 46.2): mô hình ghim của cuộc = H07 `mohinh_ghim` – nguồn duy nhất khi chạy lượt."""
+    r = cn.execute("SELECT mohinh_ghim FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+    return r[0] if r and r[0] else None
+
+
+def _ghim_moi(mohinh_id: str | None, thumuc=None) -> str | None:
+    """Tin đầu của cuộc mới: ghim gửi kèm → khóa "loại|mã" ghi vào H07 lúc INSERT (dạng cũ đổi sang khóa). Không đổi được →
+    giữ nguyên giá trị (lượt chạy báo `ghim_hong` như trước, không chặn tin đầu)."""
+    if not mohinh_id:
+        return None
+    try:
+        from maychu.hethong.mohinh import danhmuc_mohinh as dm
+        return dm.chuan_khoa(mohinh_id, thumuc) or mohinh_id
+    except (OSError, sqlite3.Error):
+        return mohinh_id
+
+
+def tuychon(cn, hoithoai_id: str) -> dict:
+    return _tuychon_ra(*_doc_tc(cn, hoithoai_id))
+
+
+def dat_tuychon(hoithoai_id: str, nguoidung_id: str, than, thumuc=None) -> dict:
+    """A27 – mô hình / mức suy nghĩ / Trả lời nhanh của 01 cuộc (H07 `mohinh_ghim` + `tuychon_ghim_json` khóa `muc_suynghi`,
+    `nhanh`; 0 cột). Chỉ người trong cuộc (`_cuoc_cua` → LookupError 404, xét TRƯỚC thân). Cả thân hợp lệ mới ghi; ghi theo
+    mẫu `lichsu.dat_nen`: BEGIN IMMEDIATE → đọc → gộp khóa (giữ `nen`, khóa khác) → UPDATE 01 lệnh → COMMIT.
+    Trả {"tuychon": {...}, "nhanh_doi": bool} – `nhanh_doi` để đường gọi ghi F04 (bảng 12)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        _cuoc_cua(cn, hoithoai_id, nguoidung_id)
+        if not isinstance(than, dict) or any(k not in KHOA_TC for k in than):
+            raise TuyChonSai("khoa_khong_hop_le", CHU_TC_SAI)
+        if "nhanh" in than and not isinstance(than["nhanh"], bool):
+            raise TuyChonSai("khoa_khong_hop_le", CHU_TC_SAI)
+        muc = than.get("muc")
+        if muc is not None and not (isinstance(muc, str) and muc in MUC_HOP_LE):
+            raise TuyChonSai("muc_khong_hop_le", CHU_MUC_SAI)
+        mh_moi = None
+        if than.get("mohinh_id") is not None:
+            mh_moi = _mohinh_dung(than["mohinh_id"], thumuc)
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            mh, tc = _doc_tc(cn, hoithoai_id)
+            nhanh_cu = tc.get(KHOA_NHANH) is True
+            if "mohinh_id" in than:
+                mh = mh_moi
+            if "muc" in than:
+                if muc is None:
+                    tc.pop(KHOA_MUC, None)
+                else:
+                    tc[KHOA_MUC] = muc
+            if "nhanh" in than:
+                tc[KHOA_NHANH] = than["nhanh"]
+            cn.execute("UPDATE hoithoai SET mohinh_ghim = ?, tuychon_ghim_json = ? WHERE id = ?",
+                       (mh, json.dumps(tc, ensure_ascii=False), hoithoai_id))
+            cn.execute("COMMIT")
+        except BaseException:
+            if cn.in_transaction:
+                cn.execute("ROLLBACK")
+            raise
+        ra = _tuychon_ra(mh, tc)
+        return {"tuychon": ra, "nhanh_doi": ra["nhanh"] != nhanh_cu}
     finally:
         cn.close()
 

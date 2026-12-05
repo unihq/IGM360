@@ -1444,12 +1444,29 @@ const KHO_GHIM = 'igm360.ghim_mohinh';
 const docGhim = () => { try { return JSON.parse(localStorage.getItem(KHO_GHIM) || '{}') || {}; } catch (e) { return {}; } };
 const luuGhim = (ht, id) => { try { const g = docGhim(); if (id) g[ht] = id; else delete g[ht]; localStorage.setItem(KHO_GHIM, JSON.stringify(g)); }
   catch (e) { /* trình duyệt chặn lưu: ghim chỉ còn tới khi tải lại trang */ } };
-const ghimId = () => (D.htId ? docGhim()[D.htId] : D.ghimMoi) || null;
+const ghimId = () => (D.htId ? (D.tcGhim && D.htId in D.tcGhim ? D.tcGhim[D.htId] : docGhim()[D.htId]) : D.ghimMoi) || null;   // T8-02: máy chủ (H07) trước
 // 0.7.6 (QĐ187, PTD-08): mô hình nhận diện bằng khóa "loại nguồn|mã mô hình" máy chủ cấp (`m.khoa`); giao diện không tự
 // ghép. Ghim dạng cũ (id G08 của 0.7.5, nằm trong `m.ids`) tra ra khóa rồi lưu lại.
 const timMh = k => { for (const g of (D.dsmh ? D.dsmh.nhom : [])) { const m = g.mohinh.find(x => x.khoa === k || (x.ids || []).includes(k)); if (m) return {g, m}; } return null; };
-const datGhim = k => { if (D.htId) luuGhim(D.htId, k); else D.ghimMoi = k; };
+const datGhim = k => { if (!D.htId) { D.ghimMoi = k; return Promise.resolve(true); }   // T8-02: cuộc đã có → A27 (khối <GHIMMAY>)
+  return typeof ghimGui === 'function' ? ghimGui(D.htId, k, true) : (luuGhim(D.htId, k), Promise.resolve(true)); };
 const ghimKhoa = () => { const v = ghimId(); if (!v || v.includes('|')) return v; const x = timMh(v); if (x) { datGhim(x.m.khoa); return x.m.khoa; } return v; };
+// <GHIMMAY> 0.11.0 P17 T8-02 – A27 (PD62; CDA PTD-23 mục 46.2, M1 A): ghim mô hình theo cuộc lưu ở máy chủ (H07 `mohinh_ghim`) –
+// nguồn duy nhất. D.tcGhim[cuộc] = khóa máy chủ trả (null = chưa ghim). KHO_GHIM chỉ còn là khóa chờ chuyển của bản trước: mở
+// cuộc có khóa cũ → gửi A27, CHỈ xóa khi A27 trả 200; lỗi → giữ khóa, thử lại lần mở sau (phiếu dựng dòng 499).
+function ghimMay(ht, tc) { if (ht) (D.tcGhim = D.tcGhim || {})[ht] = tc && tc.mohinh_id ? tc.mohinh_id : null; }
+async function ghimGui(ht, k, baoLoi) {   // true = máy chủ đã ghi; chọn ở khung chat (baoLoi): hiện ngay, lỗi thì trả lại ghim cũ
+  const cu = D.tcGhim && ht in D.tcGhim ? D.tcGhim[ht] : undefined; if (baoLoi) ghimMay(ht, {mohinh_id: k});
+  try { const kq = await api('/trochuyen/' + encodeURIComponent(ht) + '/tuychon', {mohinh_id: k || null});
+    ghimMay(ht, kq && kq.tuychon); luuGhim(ht, null); return true; }
+  catch (e) { if (baoLoi) { if (cu === undefined) delete D.tcGhim[ht]; else D.tcGhim[ht] = cu;
+      bao(cau(e.message), 'loi'); }
+    return false; } }
+async function ghimChuyen(ht, tc) {   // mở cuộc: nhận ghim máy chủ; còn khóa cũ ở trình duyệt thì chuyển lên (chạy ngầm)
+  ghimMay(ht, tc); const cu = docGhim()[ht]; if (!cu) return;
+  if (cu === D.tcGhim[ht]) { luuGhim(ht, null); return; }
+  if (await ghimGui(ht, cu, false) && D.htId === ht && typeof veNutMh === 'function') veNutMh(); }
+// </GHIMMAY>
 const nhomChinh = () => D.dsmh ? D.dsmh.nhom.find(n => n.chinh) || null : null;
 // Mặc định của 01 loại việc (Đ6): {g, m}; m trống = "mặc định của nguồn" g; chưa đặt hoặc cả nhóm đã mất = nguồn chính, m trống
 const mdLoai = lv => { const c = D.dsmh && (D.dsmh.macdinh_ct || {})[lv]; if (!c || c.mat) return null;
@@ -1567,7 +1584,7 @@ document.addEventListener('click', async ev => {
       MH.noi = null; MH.dich = null; MH.tim = ''; MH.mo = null; dongHop(); await napDsMh(); if (D.md) veMoHinh(); veNutMh();
       bao('Đã đổi mô hình cho "' + D.dsmh.loai_viec[lv] + '": ' + ten + ' · ' + tn + '.', 'xong'); return; }
     // QĐ705 (2) (sửa 01 ý QĐ190; PD90): chọn ở khung chat = CHỈ ghim cuộc đang mở; Trò chuyện AI chạy theo Thứ tự dùng
-    datGhim(x.m.khoa); delete D.hong[D.htId]; dongMh(); veNutMh();
+    const ok = await datGhim(x.m.khoa); if (!ok) return; delete D.hong[D.htId]; dongMh(); veNutMh();   // T8-02: A27 lỗi → giữ hộp chọn
     bao(CHU_TTD.R14.replace('{mô hình}', ten).replace('{nguồn}', tn), 'xong'); return; }
   if (d.mhmd) { const g = nhomMh(d.mhmd); if (!g) return; const tn = tenNguon(g).replace(/\u00a0/g, ' ');
     if (MH.noi === 'md') { const lv = MH.dich;   // S6: loại việc về "mặc định của nguồn" này
@@ -1575,7 +1592,7 @@ document.addEventListener('click', async ev => {
       MH.noi = null; MH.dich = null; MH.tim = ''; MH.mo = null; dongHop(); await napDsMh(); if (D.md) veMoHinh(); veNutMh();
       bao('Đã đặt "' + D.dsmh.loai_viec[lv] + '" về mặc định của nguồn ' + tn + '.', 'xong'); return; }
     // QĐ705 (2) (PD90): khung chat chọn dòng này = bỏ ghim cuộc này – cuộc chạy theo Thứ tự dùng
-    datGhim(null); delete D.hong[D.htId]; dongMh(); veNutMh();
+    const ok = await datGhim(null); if (!ok) return; delete D.hong[D.htId]; dongMh(); veNutMh();
     bao(CHU_TTD.R15, 'xong'); return; }
   if (d.doimd) { await napDsMh(); if (!D.dsmh) { bao((typeof xh === 'function' ? xh : String)('Chưa tải được danh sách mô hình, {gọi} thử lại.'), 'loi'); return; }
     MH.dich = d.doimd; MH.noi = 'md'; MH.tim = ''; MH.mo = null;
@@ -3058,6 +3075,7 @@ document.addEventListener('scroll', cuonDo, true);
 async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTrich();   // T7-07: sang cuộc khác bỏ khối trích
   if (XT && XT.ht !== id) dongXem();   // 0.11.0 PD84: sang cuộc khác thì đóng khung xem
   const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id; P14.tinCu = !!d.con_cu;   // P14 T5-05: 30 tin cuối + còn tin cũ
+  if (typeof ghimChuyen === 'function') ghimChuyen(id, d.tuychon);   // 0.11.0 T8-02 A27: ghim theo cuộc từ máy chủ, chuyển khóa cũ
   D.nenBat = !!d.nen_bat; D.htNen = d.nen !== false; p13NutTc();   // 0.11.0 P13 T3-06: cờ toàn hệ thống + công tắc tự tóm của cuộc
   $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh(); if (typeof p14HenDoc === 'function') p14HenDoc(id);   // P14 PD50: tự đọc sau 400 ms
   if (typeof p14MbDs === 'function') p14MbDs(false);   // P14 điện thoại: sang màn cuộc
@@ -3108,7 +3126,7 @@ async function guiTin(chu) {
     const kq = await api('/trochuyen', {hoithoai_id: D.htId, noidung: nd, mohinh_id: gh});   // api() thêm nen: true
     if (kq.trung) { o.value = nd; cao(); await moHt(kq.hoithoai_id); return; }   // N5 (CDA, cách a): cuộc đang có lượt chạy (mở ở 02 nơi) → trả câu hỏi về ô nhập, vẽ cuộc thật, nối vào lượt đang chạy
     if (!D.htId) $('#tc-tieude').textContent = nd.slice(0, 80);
-    D.htId = kq.hoithoai_id; if (!ht0 && D.ghimMoi) { luuGhim(D.htId, D.ghimMoi); D.ghimMoi = null; }
+    D.htId = kq.hoithoai_id; if (!ht0) { (D.tcGhim = D.tcGhim || {})[D.htId] = D.ghimMoi || null; D.ghimMoi = null; }   // T8-02 M1 A: máy chủ ghi lúc INSERT
     if (!ht0) { D.htNen = true; p13NutTc(); }   // 0.11.0 P13 T3-06: cuộc mới – công tắc tự tóm mặc định bật
     theoLuot(kq.luot_id, [...cu, kq.hoi || {vai: 'nguoi', noidung: nd}], gh); }
   catch (e) {

@@ -1268,6 +1268,28 @@ def nen_trochuyen(ma: str, body: CongTacNen, p: dict = Depends(can_dang_nhap)):
     return kq
 
 
+@router.post("/trochuyen/{ma}/tuychon")
+async def tuychon_trochuyen(ma: str, request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P17 T8-02 – A27 (PD62; CDA PTD-23 mục 46.2): {mohinh_id?, muc?, nhanh?} → 200 {tuychon: {mohinh_id, muc,
+    nhanh}}; khóa vắng = giữ nguyên, null = bỏ chọn. 400 {detail, ma: mohinh_khong_hop_le | muc_khong_hop_le |
+    khoa_khong_hop_le}; người ngoài cuộc / cuộc không có: 404 (CPO N-T306-1). F04 `trochuyen` / `tra_loi_nhanh` 01 dòng
+    khi Trả lời nhanh đổi (bảng 12); đổi mô hình / mức: 0 dòng."""
+    try:
+        than = await request.json()
+    except ValueError:
+        than = None
+    try:
+        kq = await asyncio.to_thread(trochuyen.dat_tuychon, ma, p["nguoidung_id"], than)
+    except LookupError:
+        raise HTTPException(404, CHU_KHONG_CO_TC) from None
+    except trochuyen.TuyChonSai as e:
+        return JSONResponse({"detail": str(e), "ma": e.ma}, status_code=400)
+    if kq["nhanh_doi"]:
+        ghi_f04(luot.LOAI, "tra_loi_nhanh", f"{'bật' if kq['tuychon']['nhanh'] else 'tắt'} trả lời nhanh@{ma}",
+                nguoi_id=p["nguoidung_id"])
+    return {"tuychon": kq["tuychon"]}
+
+
 @router.post("/trochuyen")
 def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
     """N0: `nen` = true → mở 01 lượt chạy nền, trả ngay {hoithoai_id, hoi, luot_id}, trang theo dõi qua luồng sự kiện.
