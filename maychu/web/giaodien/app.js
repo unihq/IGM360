@@ -47,6 +47,7 @@ const cau = s => /[.!?…]$/.test(String(s).trim()) ? s : s + '.';   // câu bá
 // ---- Gọi máy chủ
 async function api(duong, than) {
   let r;
+  if (duong === '/trochuyen' && than && typeof mucThem === 'function') than = mucThem(than);   // T8-03: tin đầu cuộc mới kèm mức suy nghĩ đã chọn (khối <HANGDUOI>)
   if (duong === '/trochuyen' && than) than = {...than, nen: true};   // N0 (QĐ344, QĐ355): gửi tin trò chuyện luôn mở lượt chạy nền
   try {
     r = await fetch('/api' + duong, {method: than === undefined ? 'GET' : 'POST', credentials: 'same-origin',
@@ -1454,7 +1455,8 @@ const ghimKhoa = () => { const v = ghimId(); if (!v || v.includes('|')) return v
 // <GHIMMAY> 0.11.0 P17 T8-02 – A27 (PD62; CDA PTD-23 mục 46.2, M1 A): ghim mô hình theo cuộc lưu ở máy chủ (H07 `mohinh_ghim`) –
 // nguồn duy nhất. D.tcGhim[cuộc] = khóa máy chủ trả (null = chưa ghim). KHO_GHIM chỉ còn là khóa chờ chuyển của bản trước: mở
 // cuộc có khóa cũ mà máy chủ CHƯA ghim → gửi A27, CHỈ xóa khi A27 trả 200 (máy chủ đã ghim → bỏ khóa cũ); lỗi → giữ khóa, thử lại lần mở sau (phiếu dựng dòng 499).
-function ghimMay(ht, tc) { if (ht) (D.tcGhim = D.tcGhim || {})[ht] = tc && tc.mohinh_id ? tc.mohinh_id : null; }
+function ghimMay(ht, tc) { if (!ht) return; (D.tcGhim = D.tcGhim || {})[ht] = tc && tc.mohinh_id ? tc.mohinh_id : null;
+  (D.tcMuc = D.tcMuc || {})[ht] = tc && tc.muc ? tc.muc : null; }   // T8-03: mức suy nghĩ của cuộc (H07 tuychon_ghim_json – khối <HANGDUOI>)
 async function ghimGui(ht, k, baoLoi) {   // true = máy chủ đã ghi; chọn ở khung chat (baoLoi): hiện ngay, lỗi thì trả lại ghim cũ
   const cu = D.tcGhim && ht in D.tcGhim ? D.tcGhim[ht] : undefined; if (baoLoi) ghimMay(ht, {mohinh_id: k});
   try { const kq = await api('/trochuyen/' + encodeURIComponent(ht) + '/tuychon', {mohinh_id: k || null});
@@ -1564,7 +1566,8 @@ const bangMhHtml = noi => '<div class="mh-bang" data-mhbang="' + noi + '"><label
   + (noi === 'chat' ? CHU_TTD.R16 : 'Mô hình mặc định cho loại việc này · chỉ hiện nguồn đã kết nối') + '</div>'
   + '<div class="mh-ds">' + dsMhHtml(noi) + '</div><div class="mh-chan"><button type="button" class="mh-nhom" data-trang="13" data-mhdong>'
   + icoMau(ICON.plus, 'var(--xanh-chu)', 16) + '<span style="color:var(--xanh-chu)">Thêm nguồn AI ở mục Mô hình AI</span></button></div></div>';
-function veNutMh() { const e = $('#mh-chat'); if (e) e.innerHTML = nutMh() + (MH.noi === 'chat' ? bangMhHtml('chat') : ''); }
+function veNutMh() { const e = $('#mh-chat'); if (e) e.innerHTML = nutMh() + (MH.noi === 'chat' ? bangMhHtml('chat') : '');
+  if (typeof veHangDuoi === 'function') veHangDuoi(); }   // T8-03: chip mức suy nghĩ + vòng hạn mức theo mô hình đang chọn
 function veLaiMh() { const b = MH.noi === 'md' ? $('#h-chonmh .mh-ds') : MH.noi === 'chat' ? $('#mh-chat .mh-ds') : null;
   if (b) b.innerHTML = dsMhHtml(MH.noi); if (MH.noi !== 'md') { const n = $('#mh-chat .mh-nut'); if (n) n.outerHTML = nutMh(); else veNutMh(); } }
 function dongMh() { MH.noi = null; MH.tim = ''; MH.mo = null; veNutMh(); }
@@ -3096,7 +3099,7 @@ function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
   if (!ev || dangGo || ev.isComposing || ev.keyCode === 229) return false;
   if (ev.key !== 'Enter' || ev.shiftKey) return false;
   return !onCham(w); }
-const onTran = h => Math.round(h * 0.4);
+const onTran = h => Math.round(h * 0.4);   // trần 40% cửa sổ – QĐ757 (anh chọn B, 05/12/2026)
 function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộn trong ô
   if (!o || !o.style) return; if (!o.value) { o.style.height = ''; o.style.overflowY = ''; return; }   // ô trống: 01 dòng (CSS) – chữ gợi ý dài không kéo ô cao (đo 390: 40)
   const tran = onTran(innerHeight);
@@ -3116,8 +3119,170 @@ function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, kh�
   if (typeof ResizeObserver === 'function') { const d = $('#p08 .tc-day'); if (d) new ResizeObserver(datCaoNhap).observe(d); }
   if (typeof addEventListener === 'function') addEventListener('resize', datCaoNhap); }
 // </ONHAP>
+// <HANGDUOI> 0.11.0 P17 T8-03 – hàng dưới ô nhập (PD62 BV #26 TC_muc, #27 TC_hanmuc, #28 TC_mic / TC_khongmic, #30b; QĐ441, QĐ455 dòng 16,
+// QĐ751; HC-P17-4 C – CPO T803-MUC-C; bản vẽ TẠM 95.Ra_P17 4.Banve_Theohang, 5.Banve_Mukhoa): chip mức suy nghĩ theo mô hình (nấc + mức
+// mặc định do máy chủ cấp ở /mohinh/danhsach; cuộc đã có đổi qua A27, cuộc mới gửi kèm tin đầu), vòng hạn mức (số lớn hơn của 05 giờ /
+// tuần), micro Web Speech vi-VN (không tự gửi, tự dừng 05 phút, Enter khi đang ghi → dừng + gửi, Hủy → trả chữ cũ).
+// Học và viết lại từ mã gốc (tailieu/Songuongoc.md – dashboard/effort-slider.js 13–16, 104–110, 139–150: thanh theo nấc, phím mũi tên,
+// khóa khi mô hình không cho chọn; plan-limit.js: vòng theo số cao hơn; dictate.js 409–460, 538–575: trình duyệt tự dừng thì nghe tiếp
+// (tối đa 200 lần), không đợi onend quá lâu, lỗi quyền micro là lỗi dừng hẳn). Không chép nguyên văn.
+const MUC_CHU = {minimal: 'Rất thấp', low: 'Thấp', medium: 'Vừa', high: 'Cao', xhigh: 'Rất cao', max: 'Tối đa',
+  ultra: 'Cực cao'};   // CHU_TC '15' + bản vẽ tc0110.js 204; minimal, ultra TẠM (P17-14, P17-15 – Danhsach_Chu_Tam mục 1n)
+const CHU_HD = {theoHang: 'Theo hãng',   // TẠM P17-16
+  theoHangGiua: 'Theo mức mặc định của hãng',   // TẠM P17-17
+  khoa: 'Mô hình này chưa báo các mức suy nghĩ. AI chạy theo mức của hãng.',   // TẠM P17-18
+  dungGhi: 'Dừng ghi',   // TẠM (nhãn đọc nút ■ khi đang ghi – bản vẽ TC_mic)
+  micKhongCo: 'Trình duyệt này chưa ghi âm thành chữ được. Dùng Chrome, Edge hoặc Safari bản mới.',   // TẠM P17-10 (1)
+  micRong: 'Chưa nghe ra chữ nào. Nói gần micro hơn rồi thử lại.',   // TẠM P17-10 (2)
+  micLoi: 'Ghi âm thành chữ bị lỗi. Thử lại.',   // TẠM P17-10 (3)
+  micChan: 'Trình duyệt chưa cho dùng micro'};   // đã duyệt QĐ569
+const mucTen = k => MUC_CHU[k] || CHU_HD.theoHang;
+const HD = {mo: null};   // hộp nổi đang mở: 'muc' | 'hm' | null
+const mucDang = () => (D.htId ? (D.tcMuc && D.htId in D.tcMuc ? D.tcMuc[D.htId] : null) : D.mucMoi) || null;
+const mucThem = than => (!than || than.hoithoai_id || !D.mucMoi ? than : {...than, muc: D.mucMoi});   // api(): tin đầu cuộc mới mang mức
+async function mucChon(k) {   // true = đã nhận (cuộc mới: giữ ở trang tới tin đầu; cuộc đã có: máy chủ đã ghi H07)
+  const ht = D.htId; if (!ht) { D.mucMoi = k || null; return true; }
+  const tc = D.tcMuc = D.tcMuc || {}, cu = ht in tc ? tc[ht] : undefined; tc[ht] = k || null;
+  try { const kq = await api('/trochuyen/' + encodeURIComponent(ht) + '/tuychon', {muc: k || null});
+    tc[ht] = kq && kq.tuychon ? kq.tuychon.muc : (k || null); return true; }
+  catch (e) { if (cu === undefined) delete tc[ht]; else tc[ht] = cu; bao(cau(e.message), 'loi'); return false; } }
+function vongHm(n) {   // QĐ455 dòng 16: vòng theo số cao hơn – dưới 50 xanh lá, 50–79 vàng, từ 80 đỏ; không có số nào → null (ẩn vòng)
+  const so = n ? [n.tyle_5gio, n.tyle_tuan].filter(x => typeof x === 'number' && isFinite(x)) : [];
+  if (!so.length) return null;
+  const pt = Math.max(0, Math.min(100, Math.round(Math.max(...so))));
+  return {pt, mau: mauHm(pt)}; }
+const mauHm = pt => (pt >= 80 ? 'var(--canh)' : pt >= 50 ? 'var(--xem)' : 'var(--dat)');
+const vongSvg = (pt, mau, co) => { const r = co / 2 - 3, cv = 2 * Math.PI * r, t = co / 2;   // bản vẽ tc0110.js 325
+  return '<svg width="' + co + '" height="' + co + '" viewBox="0 0 ' + co + ' ' + co + '" aria-hidden="true"><circle cx="' + t + '" cy="' + t + '" r="' + r
+    + '" fill="none" stroke="var(--xam)" stroke-width="3"/><circle cx="' + t + '" cy="' + t + '" r="' + r + '" fill="none" stroke="' + mau
+    + '" stroke-width="3" stroke-dasharray="' + (cv * pt / 100).toFixed(1) + ' ' + cv.toFixed(1) + '" transform="rotate(-90 ' + t + ' ' + t
+    + ')" stroke-linecap="round"/></svg>'; };
+function hdChon() {   // {g, m, nac, md, ten nguồn} của mô hình cuộc đang dùng
+  const c = D.dsmh && typeof dangChonChat === 'function' ? dangChonChat() : {};
+  const nac = c.m ? (c.m.muc || []) : c.g && c.g.nhom === 'goi_claude' ? ['low', 'medium', 'high', 'xhigh', 'max'] : [];
+  const ng = c.g && typeof timNguon === 'function' ? timNguon(c.g.nguon_id) : null;
+  return {g: c.g, m: c.m, nac, md: c.m ? c.m.muc_macdinh || null : null, ng, tenNg: ng && typeof tenNguon === 'function' ? tenNguon(ng) : ''}; }
+function mucHop(x) {   // hộp "Mức suy nghĩ" (TC_muc; TH_mo khi chưa chọn và mô hình không báo mặc định)
+  const chon = mucDang(), dang = chon && x.nac.includes(chon) ? chon : x.md, i = x.nac.indexOf(dang), n = x.nac.length;
+  const vt = j => (n > 1 ? 100 * j / (n - 1) : 0);
+  return '<div class="tc-noi muc-noi" role="dialog" aria-label="' + CHU_TC['15'][0] + '"><div class="tc-noi-tieu">' + CHU_TC['15'][0] + '</div>'
+    + '<div class="t12 phu">' + esc(CHU_TC['15'][1]) + '</div>'
+    + '<div class="muc-truc" role="slider" tabindex="0" data-muctruc aria-label="' + CHU_TC['15'][0] + '" aria-valuemin="0" aria-valuemax="' + (n - 1)
+    + '"' + (i >= 0 ? ' aria-valuenow="' + i + '" aria-valuetext="' + esc(mucTen(dang)) + '"' : ' aria-valuetext="' + esc(CHU_HD.theoHangGiua) + '"') + '>'
+    + '<i class="muc-nen"></i>' + (i > 0 ? '<i class="muc-day" style="width:' + vt(i) + '%"></i>' : '')
+    + x.nac.map((k, j) => '<button type="button" class="muc-nac' + (j === i ? ' on' : j < i ? ' qua' : '') + '" style="left:' + vt(j) + '%" data-mucnac="' + k
+      + '" tabindex="-1" aria-label="' + esc(mucTen(k)) + '"><i></i></button>').join('') + '</div>'
+    + '<div class="muc-nhan t12 phu"><span>Nhanh' + NB + 'hơn</span><b>' + (i >= 0 ? esc(mucTen(dang)) + (dang === x.md ? ' <span class="phu">·' + NB
+      + CHU_TC['15'][4] + '</span>' : '') : esc(CHU_HD.theoHangGiua)) + '</b><span>Kỹ' + NB + 'hơn</span></div>'
+    + '<div class="t12 phu">' + CHU_TC['15'][5] + (x.tenNg ? ' ·' + NB + esc(x.tenNg) : '') + '</div></div>'; }
+function hmHop(x) {   // hộp "Hạn mức gói" (TC_hanmuc)
+  const n = x.ng || {}, d = CHU_TC['16'];
+  const dong = (ten, pt, dl) => typeof pt !== 'number' ? '' : '<div class="hm-dong"><span>' + nbsp(ten) + '</span><span class="hm-thanh"><i style="width:'
+    + Math.max(0, Math.min(100, pt)) + '%;background:' + mauHm(pt) + '"></i></span><b>' + Math.round(pt) + '%</b></div>'
+    + (dl && typeof luc === 'function' ? '<div class="t12 phu hm-moi">' + esc(d[4].replace('{giờ}', luc(dl))) + '</div>' : '');
+  return '<div class="tc-noi hm-noi" role="dialog" aria-label="' + d[0] + '"><div class="tc-noi-tieu">' + d[0] + (x.tenNg ? ' ·' + NB + esc(x.tenNg) : '') + '</div>'
+    + dong(d[2], n.tyle_5gio, n.datlai_5gio_luc) + dong(d[3], n.tyle_tuan, n.datlai_tuan_luc) + '<div class="t12 phu hm-chu">' + esc(d[5]) + '</div></div>'; }
+function veHangDuoi() {   // vẽ 02 chip sau nút chọn mô hình (#mh-chat) – gọi từ veNutMh
+  const em = $('#muc-chat'), eh = $('#hm-chat'); if (!em || !eh || !em.insertAdjacentHTML) return;
+  const x = hdChon(), khoa = !x.nac.length, chon = mucDang();
+  const ten = !khoa && chon ? mucTen(chon) : !khoa && x.md ? mucTen(x.md) : CHU_HD.theoHang;
+  em.hidden = !x.g;
+  em.innerHTML = !x.g ? '' : '<button type="button" class="mh-nut muc-nut' + (HD.mo === 'muc' ? ' mo' : '') + '" data-mucnut aria-label="' + CHU_TC['15'][0] + ': '
+    + esc(ten) + '"' + (khoa ? ' aria-disabled="true" aria-describedby="muc-khoa-nhan"' : ' aria-expanded="' + (HD.mo === 'muc') + '"') + '>' + esc(ten)
+    + icoMau(ICON['chevron-down'], 'var(--phu)', 14) + '</button>'
+    + (khoa ? '<span class="tc-nhan-noi" role="tooltip" id="muc-khoa-nhan">' + esc(CHU_HD.khoa) + '</span>' : HD.mo === 'muc' ? mucHop(x) : '');
+  const v = vongHm(x.ng); eh.hidden = !v;
+  eh.innerHTML = !v ? '' : '<button type="button" class="mh-nut hm-nut' + (HD.mo === 'hm' ? ' mo' : '') + '" data-hmnut aria-expanded="' + (HD.mo === 'hm')
+    + '" aria-label="' + esc(CHU_TC['20'][3].replace('{nn}', v.pt)) + '">' + vongSvg(v.pt, v.mau, 22) + '</button>' + (HD.mo === 'hm' ? hmHop(x) : '');
+  hdKeo(em); hdKeo(eh); }
+function hdKeo(e) {   // hộp nổi tràn mép phải cửa sổ (đo 1024: tràn 30) → kéo sang trái, cách mép 08
+  const n = e.querySelector && e.querySelector('.tc-noi'); if (!n || !n.getBoundingClientRect) return;
+  const du = n.getBoundingClientRect().right - (innerWidth - 8); if (du > 0) n.style.left = -Math.ceil(du) + 'px'; }
+function hdDong() { if (!HD.mo) return; HD.mo = null; veHangDuoi(); }
+// ---- micro (TC_mic, TC_khongmic)
+const MIC_TRAN = 5 * 60 * 1000, MIC_CHO_HET = 1500, MIC_LAI_TOIDA = 200;
+const MIC = {R: null, r: null};
+const micCo = w => !!(w && (w.SpeechRecognition || w.webkitSpeechRecognition));
+function micChu() { return [MIC.goc, ...MIC.chot, MIC.tam].map(s => String(s || '').trim()).filter(Boolean).join(' '); }
+function micChay() {   // 01 lượt nghe; trình duyệt tự kết thúc (im lặng, ~01 phút) thì micHet nghe tiếp
+  const r = new MIC.R(); r.lang = 'vi-VN'; r.continuous = true; r.interimResults = true;
+  r.onresult = ev => { if (MIC.r !== r) return; let tam = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) MIC.chot.push(x[0].transcript); else tam += x[0].transcript; }
+    MIC.tam = tam; const o = $('#tc-o'); o.value = micChu(); onCao(o); };
+  r.onerror = ev => { if (MIC.r === r) MIC.loi = ev && ev.error; };
+  r.onend = () => { if (MIC.r === r) micHet(); };
+  MIC.r = r; try { r.start(); return true; } catch (e) { MIC.loi = MIC.loi || 'khac'; return false; } }
+function micBat(w) {   // true = đang ghi
+  if (MIC.R) return false;
+  const R = w && (w.SpeechRecognition || w.webkitSpeechRecognition); if (!R) return false;   // TC_khongmic: không có nút
+  Object.assign(MIC, {R, goc: $('#tc-o').value, chot: [], tam: '', loi: null, huy: false, gui: false, dung: false, lai: 0, bd: Date.now()});
+  MIC.hen = setTimeout(() => micDung(), MIC_TRAN);   // tự dừng 05 phút – không gửi
+  if (!micChay()) { micXong(); return false; }
+  veMic(true); return true; }
+function micHet() {   // trình duyệt báo hết 01 lượt nghe
+  const dung = MIC.dung || MIC.huy || (MIC.loi && !['no-speech', 'aborted'].includes(MIC.loi));
+  if (!dung && MIC.lai < MIC_LAI_TOIDA) { MIC.lai++; MIC.tam && MIC.chot.push(MIC.tam); MIC.tam = ''; MIC.loi = null; if (micChay()) return; }
+  micXong(); }
+function micDung(gui) {   // ■ / 05 phút / Enter (gui = true: dừng xong thì gửi)
+  if (!MIC.R) return false; if (gui) MIC.gui = true; if (MIC.dung) return true; MIC.dung = true;
+  MIC.henHet = setTimeout(micXong, MIC_CHO_HET);   // trình duyệt không trả onend: tự kết thúc, giữ chữ đã nghe
+  try { MIC.r && MIC.r.stop(); } catch (e) { micXong(); } return true; }
+function micHuy() { if (!MIC.R) return false; MIC.huy = true; MIC.henHet = setTimeout(micXong, MIC_CHO_HET);
+  try { MIC.r && MIC.r.abort(); } catch (e) { micXong(); } return true; }
+const micPhim = gui => (MIC.R ? micDung(gui) : false);   // Enter / Gửi khi đang ghi → dừng + gửi (gọi ở dòng 03 của guiTin; micXong gửi sau khi dừng xong)
+function micXong() {
+  if (!MIC.R) return; const {loi, huy, gui, r} = MIC, co = MIC.chot.some(s => String(s).trim()) || String(MIC.tam || '').trim();
+  clearTimeout(MIC.hen); clearTimeout(MIC.henHet); if (r) { r.onresult = r.onerror = r.onend = null; }
+  const o = $('#tc-o'); o.value = huy ? MIC.goc : micChu(); MIC.R = MIC.r = null; veMic(false); onCao(o);
+  if (huy) return;
+  if (loi === 'not-allowed' || loi === 'service-not-allowed') bao(CHU_HD.micChan, 'loi');
+  else if (loi && loi !== 'no-speech' && loi !== 'aborted') bao(CHU_HD.micLoi, 'loi');
+  else if (!co) bao(CHU_HD.micRong, 'loi');
+  if (gui) guiTin(); }
+function veMic(dang) {
+  const n = $('#p08 .tc-nhap'); if (n && n.classList) n.classList.toggle('ghi', !!dang);
+  const g = $('#mic-ghi'); if (g) g.hidden = !dang;
+  clearInterval(MIC.dem); const ve1 = () => { const gi = $('#mic-gio'), s = Math.floor((Date.now() - (MIC.bd || Date.now())) / 1000);
+    if (gi) gi.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  if (dang) { ve1(); MIC.dem = setInterval(ve1, 1000); }
+  if (!dang && typeof document !== 'undefined') { const o = document.getElementById('tc-o'); if (o) o.focus(); } }
+const MIC_SVG = {mic: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--phu)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg>',
+  x: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--phu)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+  vuong: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2.5" fill="var(--xanh-chu)"/></svg>'};   // Lucide mic, x (ISC) + ô vuông nút Dừng (bản vẽ tc0110.js 400)
+const MIC_SONG = [6, 12, 18, 10, 22, 14, 8, 16, 20, 12, 6, 10, 18, 14, 8, 12, 20, 16, 10, 6];   // bản vẽ TC_mic tc0110.js 406
+function micKhung() {   // dải ghi âm thay hàng ô nhập (bản vẽ TC_mic): dòng báo 17[1] + Hủy · Đang nghe… · sóng · giờ · ■
+  return '<div class="mic-bao t12 phu">' + icoMau(ICON.info, 'var(--phu)', 14) + '<span>' + esc(CHU_TC['17'][1]) + '</span></div>'
+    + '<div class="mic-hang"><button type="button" class="mic-tron" data-michuy aria-label="' + CHU_P14B.huy + '">' + MIC_SVG.x + '</button>'
+    + '<div class="mic-dang"><span>' + esc(CHU_TC['17'][0]) + '</span><div class="mic-song" aria-hidden="true">' + MIC_SONG.map(h => '<i style="height:' + h + 'px"></i>').join('')
+    + '</div><span class="t13 phu" id="mic-gio">0:00</span></div><button type="button" class="mic-tron" data-micdung aria-label="' + CHU_HD.dungGhi + '">' + MIC_SVG.vuong + '</button></div>'; }
+function hdGan() {   // gắn 01 lần: nút micro, chip, phím
+  if (hdGan.xong || typeof document === 'undefined' || !document.addEventListener) return; hdGan.xong = true;
+  const b = document.querySelector('[data-mic]'), g = document.getElementById('mic-ghi');
+  if (b) { b.innerHTML = MIC_SVG.mic; b.setAttribute('aria-label', CHU_TC['20'][1]); b.classList.toggle('khong-mic', !micCo(window)); }   // TC_khongmic: không có nút
+  if (g) g.innerHTML = micKhung();
+  document.addEventListener('click', ev => {
+    const t = ev.target.closest ? ev.target.closest('[data-mic],[data-michuy],[data-micdung],[data-mucnut],[data-mucnac],[data-hmnut]') : null;
+    if (!t) { if (HD.mo && !(ev.target.closest && ev.target.closest('.tc-noi'))) hdDong(); return; }
+    if (t.hasAttribute('data-mic')) { micBat(window); return; }
+    if (t.hasAttribute('data-michuy')) { micHuy(); return; }
+    if (t.hasAttribute('data-micdung')) { micDung(); return; }
+    if (t.hasAttribute('data-mucnut')) { if (t.getAttribute('aria-disabled') === 'true') return; HD.mo = HD.mo === 'muc' ? null : 'muc'; veHangDuoi(); return; }
+    if (t.hasAttribute('data-hmnut')) { HD.mo = HD.mo === 'hm' ? null : 'hm'; veHangDuoi();
+      if (HD.mo === 'hm') api('/mohinh').then(md => { D.md = md; veHangDuoi(); }).catch(() => {}); return; }   // số hạn mức mới nhất
+    if (t.hasAttribute('data-mucnac')) mucChon(t.dataset.mucnac).then(() => { veHangDuoi(); const s = document.querySelector('[data-muctruc]'); if (s) s.focus(); }); });
+  document.addEventListener('keydown', ev => {
+    if (MIC.R && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target && ev.target.id !== 'tc-o') { ev.preventDefault(); micPhim(true); return; }
+    if (ev.key === 'Escape' && HD.mo) { hdDong(); return; }
+    const s = ev.target && ev.target.closest ? ev.target.closest('[data-muctruc]') : null; if (!s) return;
+    const x = hdChon(), i = Math.max(0, x.nac.indexOf(mucDang() || x.md)), n = x.nac.length;
+    const j = {ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, Home: 0, End: n - 1}[ev.key];
+    if (j === undefined || !n) return; ev.preventDefault();
+    const k = x.nac[Math.max(0, Math.min(n - 1, j))]; mucChon(k).then(() => { veHangDuoi(); const t = document.querySelector('[data-muctruc]'); if (t) t.focus(); }); }); }
+if (typeof document !== 'undefined') hdGan();
+// </HANGDUOI>
 async function guiTin(chu) {
   const o = $('#tc-o'); if (S.tc === 'dang') return;
+  if (!chu && typeof micPhim === 'function' && micPhim(true)) return;
   const cao = () => { if (typeof onCao === 'function') onCao(o); };   // 0.11.0 T8-01 PD62: chữ vào / ra ô → đặt lại cao ô
   const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd) return;   // T7-07 PD58: ghép khối trích
   o.value = ''; cao(); const cu = D.tin && D.htId ? D.tin : [], toi = tinHtml({vai: 'nguoi', noidung: nd});
@@ -3130,6 +3295,7 @@ async function guiTin(chu) {
     if (kq.trung) { o.value = nd; cao(); await moHt(kq.hoithoai_id); return; }   // N5 (CDA, cách a): cuộc đang có lượt chạy (mở ở 02 nơi) → trả câu hỏi về ô nhập, vẽ cuộc thật, nối vào lượt đang chạy
     if (!D.htId) $('#tc-tieude').textContent = nd.slice(0, 80);
     D.htId = kq.hoithoai_id; if (!ht0) { (D.tcGhim = D.tcGhim || {})[D.htId] = D.ghimMoi || null; D.ghimMoi = null; }   // T8-02 M1 A: máy chủ ghi lúc INSERT
+    if (!ht0) { (D.tcMuc = D.tcMuc || {})[D.htId] = D.mucMoi || null; D.mucMoi = null; }   // T8-03: mức gửi kèm tin đầu, máy chủ ghi lúc INSERT
     if (!ht0) { D.htNen = true; p13NutTc(); }   // 0.11.0 P13 T3-06: cuộc mới – công tắc tự tóm mặc định bật
     theoLuot(kq.luot_id, [...cu, kq.hoi || {vai: 'nguoi', noidung: nd}], gh); }
   catch (e) {
@@ -4294,7 +4460,7 @@ document.addEventListener('click', async ev => {
     document.body.appendChild(a); a.click(); a.remove(); }
   else if (d.xtXem) moXem(d.xtXem, d.xtSo, d.xtTen);   // 0.11.0 PD84: Xem trang web AI tạo (A37)
   else if ('xtDong' in d) dongXem();   // ✕ / ‹ (X04, X09)
-  else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
+  else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; D.mucMoi = null; HD.mo = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
   else if ('tcGui' in d) { await guiTin(); return; }

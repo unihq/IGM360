@@ -1710,14 +1710,20 @@ def muc_luot(cau: str | None, muc_cuoc: str | None) -> dict:
     return {"chon": chon, "thap": loc_cau.cau_don_gian(cau)}
 
 
-def muc_claude() -> str | None:
-    """Mức `--effort` của lượt Claude: mức cuộc đã chọn (nếu Claude có nấc đó) > "low" khi câu đơn giản > không gắn."""
+def muc_claude(mohinh: str | None = None) -> str | None:
+    """Mức `--effort` của lượt Claude: mức cuộc đã chọn (nếu Claude có nấc đó) > "low" khi câu đơn giản > mức mặc định của
+    mô hình gửi rõ (0.11.0 T8-03 HC-P17-4 C – bảng tài liệu ở danhmuc_mohinh; mô hình không rõ → không gắn)."""
     m = _MUC.get()
     if not m:
         return None
     if m.get("chon") in MUC_CLAUDE:
         return m["chon"]
-    return MUC_CLAUDE[0] if m.get("thap") else None
+    if m.get("thap"):
+        return MUC_CLAUDE[0]
+    try:
+        return danhmuc_mohinh.muc_md_claude(mohinh)
+    except Exception:  # noqa: BLE001 - không tra được → giữ cách cũ (không gắn)
+        return None
 
 
 def muc_codex(taikhoan: int, mohinh: str | None) -> str | None:
@@ -1729,7 +1735,10 @@ def muc_codex(taikhoan: int, mohinh: str | None) -> str | None:
     if m.get("chon") in MUC_CODEX:
         return m["chon"]
     if not m.get("thap"):
-        return None
+        try:   # 0.11.0 T8-03 HC-P17-4 C: cuộc chưa chọn mức → gửi rõ `default_reasoning_level` của mô hình; không khai → không gắn
+            return danhmuc_mohinh.muc_md_codex(taikhoan, mohinh)
+        except Exception:  # noqa: BLE001
+            return None
     try:
         co = set(danhmuc_mohinh.muc_codex(taikhoan, mohinh))
     except Exception:  # noqa: BLE001 - không đọc được danh mục → giữ mặc định
@@ -1761,7 +1770,7 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
         lenh += ["--max-turns", "1", *CLAUDE_KHONG_CONGCU]   # QĐ374 (c)
     if mohinh:
         lenh += ["--model", mohinh]
-    muc = muc_claude() if cli is None else None   # P13 T3-07 PD44: câu đơn giản → Thấp; cuộc đã chọn mức → giữ
+    muc = muc_claude(mohinh) if cli is None else None   # P13 T3-07 PD44: câu đơn giản → Thấp; cuộc đã chọn mức → giữ; T8-03: mặc định mô hình
     if muc:
         lenh += ["--effort", muc]
     n = _NGHE.get() if cli is None else None   # N0: chỉ lượt trò chuyện có người nghe đọc dần

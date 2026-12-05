@@ -38,6 +38,21 @@ BI_DANH_CLAUDE = ("haiku", "sonnet", "opus", "fable")
 # (đọc 24/11/2026). CHỈ dùng dự phòng khi tệp danh mục để trống trường `min_claude_code_version`.
 BAN_TOI_THIEU_TAILIEU = {"claude-opus-5-5": "2.1.280", "claude-sonnet-5-5": "2.1.284", "claude-haiku-5-5": "2.1.293",
                          "claude-fable-5-2": "2.1.321"}
+# 0.11.0 P17 T8-03 HC-P17-4 C (CPO T803-MUC-C; CDA phiếu 23 mục 48): nấc và mức mặc định của mô hình Claude theo tài liệu
+# Anthropic code.claude.com/docs/en/model-config (đọc 05/12/2026): bảng "effort levels" (nấc theo mô hình); thứ tự mức bước 5
+# (Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 → medium; Opus 4.7 → xhigh; mô hình khác trong bảng → high); bí danh trên Anthropic
+# API theo "Version history" (bản Claude Code từ đó bí danh trỏ mô hình). Mô hình ngoài bảng: không có nấc, không gửi mức.
+_NAC_4 = ("low", "medium", "high", "max")
+MUC_MO_HINH_CLAUDE = {   # mã đầy đủ → (nấc, mức mặc định)
+    "claude-fable-5-2": (None, "medium"), "claude-opus-5-5": (None, "medium"), "claude-sonnet-5-5": (None, "medium"),
+    "claude-haiku-5-5": (None, "medium"), "claude-opus-4-7": (None, "xhigh"), "claude-fable-5-1": (None, "high"),
+    "claude-fable-5": (None, "high"), "claude-opus-5": (None, "high"), "claude-sonnet-5": (None, "high"),
+    "claude-opus-4-8": (None, "high"), "claude-opus-4-6": (_NAC_4, "high"), "claude-sonnet-4-6": (_NAC_4, "high")}
+BI_DANH_BAN = {   # bí danh → [(bản Claude Code từ, mã đầy đủ)], mới trước; cũ hơn bản cuối: tài liệu không ghi (Anthropic API) → không rõ
+    "opus": (("2.1.280", "claude-opus-5-5"), ("2.1.219", "claude-opus-5"), ("2.1.154", "claude-opus-4-8")),
+    "sonnet": (("2.1.284", "claude-sonnet-5-5"), ("2.1.197", "claude-sonnet-5")),
+    "haiku": (("2.1.293", "claude-haiku-5-5"), ("0", "claude-haiku-4-5")),
+    "fable": (("2.1.321", "claude-fable-5-2"), ("2.1.257", "claude-fable-5-1"), ("0", "claude-fable-5"))}
 NHO_GIAY = 24 * 3600
 # 0.11.0 P13 T3-01 (QĐ725; CDA PTD-23 mục 10 (5)): cửa sổ dùng được (token) ghi vào G08 `khanang_json` khóa `cua_so` lúc nạp.
 # Claude: 1.000.000 (01 hằng duy nhất); Codex: `context_window` × `effective_context_window_percent` / 100 (thiếu % thì 95)
@@ -444,6 +459,7 @@ def danh_sach(thumuc=None, nap_nen: bool = True) -> dict:
             nap(d, thumuc)
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
+        nho: dict = {"thumuc": thumuc}   # T8-03: bản Claude Code, models_cache.json – đọc 01 lần / lần lập danh sách
         nhom: dict[str, dict] = {}   # QĐ187: 01 nhóm mỗi loại nguồn, gộp mô hình mọi tài khoản cùng loại (theo thứ tự Đ5)
         for d in nguon:
             k = dangnhap_goi.loai_nguon(d)
@@ -456,7 +472,8 @@ def danh_sach(thumuc=None, nap_nen: bool = True) -> dict:
                 if ma in g["_ma"]:
                     g["_ma"][ma]["ids"].append(i)
                 else:
-                    g["_ma"][ma] = {"khoa": khoa_mh(k, ma), "ma": ma, "id": i, "ids": [i]}
+                    nac, md = _muc_mh(k, d, ma, nho)   # T8-03: nấc + mức mặc định (HC-P17-4 C)
+                    g["_ma"][ma] = {"khoa": khoa_mh(k, ma), "ma": ma, "id": i, "ids": [i], "muc": nac, "muc_macdinh": md}
                     g["mohinh"].append(g["_ma"][ma])
             g["dang_tai"] = g["dang_tai"] or d["id"] in _DANG_TAI
         _danh_dau_claude(nhom, nguon, thumuc)
@@ -464,6 +481,90 @@ def danh_sach(thumuc=None, nap_nen: bool = True) -> dict:
     finally:
         cn.close()
     return {"nhom": nhom, "macdinh": macdinh(thumuc), "macdinh_ct": macdinh_chi_tiet(thumuc), "loai_viec": LOAI_VIEC}
+
+
+def _ban_claude(thumuc=None) -> str | None:
+    from maychu.hethong.mohinh import nangcli
+    try:
+        return nangcli.ban_cli("claude", thumuc)[0]
+    except Exception:  # noqa: BLE001 - không đọc được bản → bí danh không rõ mô hình
+        return None
+
+
+def mh_claude_that(ma: str | None, ban: str | None) -> str | None:
+    """Mã đầy đủ mô hình Claude mà `ma` trỏ tới (bỏ đuôi "[1m]"); bí danh tra BI_DANH_BAN theo bản Claude Code; không rõ → None."""
+    from maychu.hethong.mohinh import nangcli
+    m = (ma or "").split("[")[0].strip().lower()
+    if m not in BI_DANH_BAN:
+        return m or None
+    if not ban:
+        return None
+    for tu, that in BI_DANH_BAN[m]:
+        if nangcli._khoa_so(ban) >= nangcli._khoa_so(tu):
+            return that
+    return None
+
+
+def muc_claude_mh(ma: str | None, ban: str | None) -> tuple[list[str], str | None]:
+    """(nấc thấp → cao, mức mặc định) của 01 mô hình gói Claude. Mô hình ngoài bảng tài liệu: ([], None) – không gửi mức;
+    bí danh chưa rõ mô hình (bản Claude Code không đọc được): 05 nấc, mặc định None (chip "Theo hãng")."""
+    from maychu.hethong.mohinh import congai
+    that = mh_claude_that(ma, ban)
+    if that is None:
+        return list(congai.MUC_CLAUDE), None
+    if that not in MUC_MO_HINH_CLAUDE:
+        return ([], None) if re.match(r"claude-(opus|sonnet|haiku|fable)-", that) else (list(congai.MUC_CLAUDE), None)
+    nac, md = MUC_MO_HINH_CLAUDE[that]
+    return list(nac or congai.MUC_CLAUDE), md
+
+
+def muc_md_claude(ma: str | None, thumuc=None) -> str | None:
+    """Mức gửi rõ khi cuộc chưa chọn mức (HC-P17-4 C) – lượt Claude."""
+    return muc_claude_mh(ma, _ban_claude(thumuc))[1] if ma else None
+
+
+def _codex_muc(taikhoan: int) -> dict[str, tuple[list[str], str | None]]:
+    """{slug: (nấc thấp → cao, mức mặc định)} đọc `models_cache.json` 01 lần: `supported_reasoning_levels` chỉ giữ nấc trong
+    `congai.MUC_CODEX` (bỏ "none", "persistent", chuỗi lạ); `default_reasoning_level` chỉ nhận khi nằm trong nấc đó."""
+    from maychu.hethong.mohinh import congai
+    tm = dangnhap_goi.thu_muc("chatgpt", taikhoan)
+    goc = tm or Path(os.environ.get("CODEX_HOME") or os.environ.get("IGM360_THUMUC_CHATGPT",
+                                                                     dangnhap_goi.GOI["chatgpt"]["thumuc"]))
+    try:
+        ds = (json.loads((goc / "models_cache.json").read_text(encoding="utf-8")) or {}).get("models") or []
+    except (OSError, ValueError, AttributeError):
+        return {}
+    kq = {}
+    for m in ds:
+        if not (isinstance(m, dict) and isinstance(m.get("slug"), str)):
+            continue
+        sl = m.get("supported_reasoning_levels")
+        co = {x.get("effort") if isinstance(x, dict) else x for x in sl} if isinstance(sl, list) else set()
+        nac = [x for x in congai.MUC_CODEX if x in co]
+        md = m.get("default_reasoning_level")
+        kq[m["slug"]] = (nac, md if isinstance(md, str) and md in nac else None)
+    return kq
+
+
+def muc_md_codex(taikhoan: int, slug: str | None) -> str | None:
+    """Mức gửi rõ khi cuộc chưa chọn mức (HC-P17-4 C) – lượt Codex: `default_reasoning_level` của mô hình; không khai → None."""
+    return _codex_muc(taikhoan).get(slug or "", ([], None))[1]
+
+
+def _muc_mh(loai: str, d: dict, ma: str, nho: dict) -> tuple[list[str], str | None]:
+    """0.11.0 P17 T8-03 (QĐ441 thang theo nguồn; CPO T803-HOI-KQ (1), T803-MUC-C (2)): (nấc, mức mặc định) của 01 mô hình
+    cho GET /mohinh/danhsach. Gói Claude: theo bảng tài liệu (`muc_claude_mh`). Gói ChatGPT: `models_cache.json` của tài khoản
+    (đọc 01 lần / tài khoản qua `nho`). Nguồn khác (khóa API, chạy trên máy): ([], None) – không hiện hộp mức."""
+    if loai == "goi_claude":
+        if "ban" not in nho:
+            nho["ban"] = _ban_claude(nho.get("thumuc"))
+        return muc_claude_mh(ma, nho["ban"])
+    g = _goi_cua(d) if loai == "goi_chatgpt" else None
+    if not g:
+        return [], None
+    if g[1] not in nho:
+        nho[g[1]] = _codex_muc(g[1])
+    return nho[g[1]].get(ma, ([], None))
 
 
 def mot(mohinh_id: str, thumuc=None) -> dict | None:

@@ -277,7 +277,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
 
 
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
-             nghe: bool = True, tep: list | None = None) -> dict:
+             nghe: bool = True, tep: list | None = None, muc: str | None = None) -> dict:
     """Mở 01 lượt: ghi G02 `dangchay` → tin hỏi (thứ tự CDA (4)) rồi chạy nền, trả ngay {hoithoai_id, hoi, luot_id}.
     `nghe`: lượt có người nghe (trang mở luồng sự kiện) thì đọc dần đầu ra CLI. Cuộc đang có lượt chạy thì trả lượt đó.
     0.11.0 PD16, PD17: `tep` = mã tệp đã tải lên (A04) → tạo thư mục lượt, chuyển tệp vào, ghi `tep_json` của tin hỏi."""
@@ -287,6 +287,8 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         raise ValueError("Chưa có nội dung")
     if capnhat.dang_cho():   # QĐ347 H1: 0 dòng G02, 0 tin
         raise ChoCapNhat(hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT, hoso.cua_nguoidung(nguoidung_id, thumuc)))   # QĐ598 mẫu
+    if hoithoai_id is None and muc is not None and (not isinstance(muc, str) or muc not in MUC_HOP_LE):
+        raise TuyChonSai("muc_khong_hop_le", CHU_MUC_SAI)   # 0.11.0 T8-03 (CPO T803-HOI-2-KQ): 400 trước mọi ghi
     ds_tep = _tep_cho(nguoidung_id, tep, thumuc)   # PD17: thiếu tệp → 400 trước khi mở lượt
     n_ts = lichsu.n_thongso(thumuc)   # P13 T3-01: Thông số N (đọc trước giao dịch `Bot`)
     if hoithoai_id is not None:
@@ -327,9 +329,10 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         cn.execute("BEGIN IMMEDIATE")   # Y40b L1: tạo cuộc (nếu mới) + tin hỏi + chỉ mục: 01 giao dịch
         if moi:
             bay = _bay_gio()
-            cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc, mohinh_ghim)"
-                       " VALUES (?, 'troly', ?, ?, 'dung', ?, ?, ?)", (hoithoai_id, nguoidung_id, _ten_tu_dat(noidung), bay, bay,
-                                                                    mohinh_id))   # PD50; T8-02 M1 A
+            cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc, mohinh_ghim,"
+                       " tuychon_ghim_json) VALUES (?, 'troly', ?, ?, 'dung', ?, ?, ?, ?)",
+                       (hoithoai_id, nguoidung_id, _ten_tu_dat(noidung), bay, bay, mohinh_id,
+                        json.dumps({KHOA_MUC: muc}) if muc else None))   # PD50; T8-02 M1 A; T8-03: mức cuộc mới cùng lúc INSERT
         goi_ls = lichsu.doc_goi(cn, hoithoai_id, thumuc=thumuc)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
         hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
                        tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
@@ -804,10 +807,10 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
 
 
 def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
-        tep: list | None = None) -> dict:
+        tep: list | None = None, muc: str | None = None) -> dict:
     """Đường đồng bộ (không người nghe): mở lượt rồi chờ xong, trả {hoithoai_id, hoi, tra_loi} như trước N0.
     `mohinh_id`: mô hình anh ghim cho cuộc này (GĐ 1 trình duyệt nhớ, gửi kèm mỗi tin; QĐ180). `tep`: PD17."""
-    kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False, tep=tep)
+    kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False, tep=tep, muc=muc)
     lt = luot.lay(kq["luot_id"], nguoidung_id)
     if lt is None or kq.get("trung"):
         raise DangTraLoi(hoso.ghep_xungho("AI đang trả lời câu hỏi trước. {Gọi} gửi câu mới khi câu trả lời xong",   # QĐ358 (N2 câu 1)

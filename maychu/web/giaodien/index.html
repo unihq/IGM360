@@ -714,6 +714,40 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mh-chon{position:relative;display:inline-flex}
 .mh-nut{height:30px;padding:0 10px;border:1px solid var(--ke);border-radius:15px;background:var(--khoi);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .mh-nut:hover,.mh-nut.mo{border-color:var(--vien)}
+/* 0.11.0 P17 T8-03 hàng dưới ô nhập (PD62 BV #26 TC_muc, #27 TC_hanmuc, #28 TC_mic / TC_khongmic; bản vẽ tc0110.js 272–289, 406–434; TẠM 95.Ra_P17 4.Banve_Theohang, 5.Banve_Mukhoa) */
+.mic-tron{width:38px;height:38px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.mic-tron:hover,.mic-tron:focus-visible{background:var(--xam)}
+.mb .mic-tron{width:44px;height:44px}
+.nut-mic.khong-mic{display:none}
+#mic-ghi{flex:1;align-self:stretch;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tc-nhap.ghi>:not(#mic-ghi){display:none!important}
+.mic-bao{display:flex;gap:6px;align-items:flex-start;padding:2px 6px 0;line-height:18px}
+.mic-hang{display:flex;align-items:center;gap:8px}
+.mic-dang{display:flex;align-items:center;gap:10px;min-height:36px;flex:1;min-width:0;font-size:14px;color:var(--chu)}
+.mic-song{flex:1;display:flex;align-items:center;gap:3px;height:24px;overflow:hidden}.mic-song i{width:3px;flex:none;border-radius:2px;background:var(--xanh)}
+.tc-duoi .mh-nut .phu{font-weight:400}
+.hm-nut{padding:0 6px!important;justify-content:center}.mb .hm-nut{min-width:44px}
+.muc-nut[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
+.tc-nhan-noi{position:absolute;bottom:calc(100% + 6px);right:0;width:max-content;max-width:280px;background:var(--khoi);color:var(--chu);border:1px solid var(--ke);box-shadow:0 4px 12px rgba(var(--bong),.15);font-size:12px;line-height:18px;border-radius:6px;padding:6px 8px;z-index:60;display:none;pointer-events:none}
+#muc-chat:hover .tc-nhan-noi,#muc-chat:focus-within .tc-nhan-noi{display:block}
+.mb .tc-nhan-noi{max-width:min(260px,calc(100vw - 24px));left:0;right:auto}   /* 390: canh phải chip sẽ tràn mép trái → canh mép trái hàng (cách mép màn 12) */
+.tc-noi{position:absolute;bottom:calc(100% + 6px);left:0;z-index:60;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);padding:12px;font-size:13px;color:var(--chu);display:flex;flex-direction:column;gap:4px}
+.tc-noi-tieu{font-weight:700}
+.muc-noi{width:400px}.hm-noi{width:300px}
+.mb .tc-duoi{position:relative}.mb #muc-chat,.mb #hm-chat{position:static}
+.mb .tc-noi{left:0;width:340px;max-width:100%}
+.muc-truc{position:relative;height:28px;margin:10px 14px 0;outline:0;border-radius:14px}
+.muc-truc:focus-visible{box-shadow:0 0 0 2px var(--xanh)}
+.muc-nen,.muc-day{position:absolute;left:0;top:12px;height:4px;border-radius:2px}.muc-nen{right:0;background:var(--xam)}.muc-day{background:var(--xanh)}
+.muc-nac{position:absolute;top:0;width:28px;height:28px;margin-left:-14px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.muc-nac i{width:8px;height:8px;border-radius:50%;background:var(--chu-tren-nut);border:1px solid var(--vien);box-sizing:border-box}
+.muc-nac.qua i{background:var(--xanh-chu);border-color:var(--xanh-chu)}
+.muc-nac.on i{width:20px;height:20px;background:var(--xanh-chu);border:3px solid var(--khoi);box-shadow:0 0 0 1px var(--xanh-chu),0 2px 6px rgba(var(--bong),.25)}
+.mb .muc-truc{height:44px}.mb .muc-nen,.mb .muc-day{top:20px}.mb .muc-nac{width:44px;height:44px;margin-left:-22px}
+.muc-nhan{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:6px 0 4px}.muc-nhan b{color:var(--chu);font-weight:600;white-space:nowrap}
+.hm-dong{display:flex;align-items:center;gap:10px;margin-top:8px}.hm-dong>span:first-child{width:88px;flex:none}.hm-dong b{width:40px;text-align:right;font-weight:600}
+.hm-thanh{flex:1;height:6px;background:var(--xam);border-radius:3px;overflow:hidden}.hm-thanh i{display:block;height:6px;border-radius:3px}
+.hm-chu{margin-top:8px;line-height:18px}
 .mb .mh-nut{height:44px;border-radius:22px}   /* 0.11.0 SUA-390-MH44 (Quychuan 5.19 vùng bấm điện thoại 44): nút chọn mô hình 30 → 44, bo nửa chiều cao */
 .mh-cham{width:8px;height:8px;border-radius:4px;background:var(--dat);flex:none}
 .mh-bang{position:absolute;bottom:38px;left:0;width:330px;max-height:440px;overflow:auto;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.14);padding:6px;z-index:60}
@@ -2369,6 +2403,7 @@ body.dien-thoai #app.mb{overflow:visible}
           <div data-s="tc:co dang" id="ds-tin"></div>
         </div>
         <div class="tc-day"><button type="button" class="tc-xuong" id="tc-xuong" data-cuon-day hidden></button><div class="tc-nhap"><textarea id="tc-o" rows="1" placeholder="Hỏi về số liệu, mục Chờ duyệt, mục Bộ mã chung…"></textarea>
+          <button type="button" class="mic-tron nut-mic khong-mic" data-mic></button><div id="mic-ghi" hidden></div>
           <button class="nut-tron" data-s="tc:co rong" data-tc-gui><svg
   style="flex:none;vertical-align:middle;color:var(--chu-tren-nut)" class="lucide lucide-arrow-up"
   xmlns="http://www.w3.org/2000/svg"
@@ -2385,7 +2420,7 @@ body.dien-thoai #app.mb{overflow:visible}
   <path d="M12 19V5" />
 </svg></button>
           <span class="tc-dung-o" data-s="tc:dang"><button type="button" class="nut-tron dung" id="tc-dung" data-tc-dung></button><span class="tc-dung-nhan" aria-hidden="true"></span></span></div>
-        <div class="tc-duoi"><div class="mh-chon" id="mh-chat"></div></div></div>
+        <div class="tc-duoi"><div class="mh-chon" id="mh-chat"></div><div class="mh-chon" id="muc-chat" hidden></div><div class="mh-chon" id="hm-chat" hidden></div></div></div>
       </div></div></div><div class="trang" id="p13" hidden>
       <div class="dau-trang"><div class="ico-tron"><svg
   style="flex:none;vertical-align:middle;color:var(--xanh-chu)" class="lucide lucide-brain-circuit"

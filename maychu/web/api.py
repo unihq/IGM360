@@ -907,6 +907,7 @@ class TinMoi(BaseModel):
     mohinh_id: str | None = None   # QĐ180: mô hình ghim cho cuộc này (trình duyệt nhớ)
     nen: bool = False   # N0: giao diện gửi true → lượt chạy nền, trả ngay luot_id; không gửi → trả lời đồng bộ như trước
     tep: list[str] = []   # 0.11.0 PD17 (A31): mã tệp đã tải lên qua A04, chuyển vào thư mục lượt
+    muc: str | None = None   # 0.11.0 T8-03: mức suy nghĩ chọn trước tin đầu – chỉ cuộc mới (cuộc đã có đổi qua A27)
 
 
 @router.post("/trochuyen/tep")
@@ -1297,12 +1298,15 @@ def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
     try:
         if body.nen:
             return trochuyen.bat_luot(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id,
-                                      tep=body.tep)
-        return trochuyen.gui(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id, tep=body.tep)
+                                      tep=body.tep, muc=body.muc)
+        return trochuyen.gui(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id, tep=body.tep,
+                             muc=body.muc)
     except trochuyen.ChoCapNhat as e:   # QĐ347 H1, QĐ352: giao diện hiện câu báo trong khung chat, giữ câu hỏi ở ô nhập
         return JSONResponse({"detail": str(e), "ma": "cho_capnhat"}, status_code=409)
     except trochuyen.DangTraLoi as e:   # N2: gửi trùng lượt là 409, không phải 404
         raise HTTPException(409, str(e))
+    except trochuyen.TuyChonSai as e:   # T8-03: mức cuộc mới sai → 400 có mã (trước ValueError – lớp con)
+        return JSONResponse({"detail": str(e), "ma": e.ma}, status_code=400)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except PermissionError as e:
