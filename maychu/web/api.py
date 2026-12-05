@@ -1313,6 +1313,40 @@ def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
         raise HTTPException(404, str(e))
 
 
+class CauCho(BaseModel):   # T8-04 A26 (CDA PTD-23 mục 46.4): câu gõ chen khi AI đang trả lời
+    noidung: str | None = None
+    tep_ids: list[str] = []
+
+
+@router.post("/trochuyen/{ma}/cho")
+def cho_trochuyen(ma: str, body: CauCho, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P17 T8-04 – A26: xếp câu cuối hàng chờ của cuộc → 200 {cho_id, vitri}. 404 cuộc không của người gọi; 400
+    {"ma": "noidung_rong"}; 400 tệp không còn ở chỗ chờ (câu PD17); 409 {"ma": "hangcho_day"} (đủ 10). 0 dòng F04."""
+    try:
+        return trochuyen.xep_cho(ma, p["nguoidung_id"], body.noidung, body.tep_ids)
+    except trochuyen.hangcho.NoiDungRong:
+        return JSONResponse({"detail": "noidung_rong", "ma": "noidung_rong"}, status_code=400)
+    except trochuyen.hangcho.HangChoDay:
+        return JSONResponse({"detail": "hangcho_day", "ma": "hangcho_day"}, status_code=409)   # trang hiện chữ của mình
+    except trochuyen.ChoCapNhat as e:   # hàng trống + máy rảnh → chạy ngay như gửi thẳng (QĐ347 H1)
+        return JSONResponse({"detail": str(e), "ma": "cho_capnhat"}, status_code=409)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except PermissionError:
+        raise HTTPException(404, CHU_KHONG_CO_TC) from None
+
+
+@router.post("/trochuyen/cho/{cho_id}/huy")
+def huy_cho_trochuyen(cho_id: str, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P17 T8-04 – A26: bỏ 01 câu chờ → 200 {ok: true}; 404 không có / không của người gọi; 409 {"ma": "da_chay"}."""
+    try:
+        return trochuyen.hangcho.huy(cho_id, p["nguoidung_id"])
+    except trochuyen.hangcho.DaChay:
+        return JSONResponse({"detail": "da_chay", "ma": "da_chay"}, status_code=409)
+    except LookupError:
+        raise HTTPException(404, CHU_KHONG_CO_TC) from None
+
+
 CHU_LUOT_HET = "Câu trả lời này đã xong hoặc không còn chạy. {Gọi} mở lại hội thoại để xem"   # QĐ358 (N2 câu 2), không dấu chấm cuối
 
 

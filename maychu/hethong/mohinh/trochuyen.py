@@ -27,7 +27,7 @@ from urllib.parse import unquote
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, timchu
-from maychu.hethong.mohinh import congai, docchu, kynang, lichsu, loidan, luot
+from maychu.hethong.mohinh import congai, docchu, hangcho, kynang, lichsu, loidan, luot
 
 log = logging.getLogger("igm360.trochuyen")
 
@@ -769,6 +769,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 from maychu.hethong import nhatky
                 nhatky.ghi(luot.LOAI, "dung_luot", "dừng 01 lượt trò chuyện", nguoi_id=lt.nguoidung_id, thumuc=thumuc)
             lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl}
+            hangcho.dung_het(lt.hoithoai_id, hangcho.BAO_LOI if chan else hangcho.BAO_DUNG)   # T8-04 (CDA 50 (5)): giữ, không tự chạy
             lt.phat("dung", tra_loi=tl, **({"ly_do": str(e)} if chan else {}))
             return
         luot_goc = (tiep or {}).get("luot_goc")
@@ -792,11 +793,24 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             except Exception:  # noqa: BLE001
                 log.warning("Chưa mở được việc tóm nền", exc_info=True)
         lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl}
-        lt.phat("xong", tra_loi=tl)
+        # T8-04 (PD62; CDA 46.4 điểm 3, 50 (4) + 50.1 điểm 4): lượt xong không lỗi → rời sổ, mở lượt cho câu "chờ" đầu (khóa
+        # theo cuộc), rồi mới phát `xong` kèm `luot_tiep: {cho_id, luot_id}` – lượt kế đã vào sổ khi trang nhận tin. Lượt lỗi:
+        # câu "chờ" chuyển "đã dừng" (50 (5)), không tự chạy.
+        tiep = None
+        if "loi" in kq:
+            hangcho.dung_het(lt.hoithoai_id, hangcho.BAO_LOI)
+        else:
+            luot.roi_so(lt)   # rời sổ trước để cuộc mở được lượt kế; `roi_so` lần 02 ở finally vô hại (CDA 50.1 điểm 4)
+            tiep = _mo_cau_cho(lt.hoithoai_id, thumuc)
+        lt.phat("xong", tra_loi=tl, **({"luot_tiep": tiep} if tiep else {}))
     except BaseException as e:  # noqa: BLE001 - lỗi không lường trước: đóng G02, báo trang tải lại cuộc
         lt.loi_ngoai = e
         try:
             luot.dong_g02(lt.id, "hong", "lỗi khi chạy lượt", thumuc)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            hangcho.dung_het(lt.hoithoai_id, hangcho.BAO_LOI)
         except Exception:  # noqa: BLE001
             pass
         lt.phat("loi")
@@ -804,6 +818,68 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
         if tok is not None:
             congai._NGHE.reset(tok)
         luot.roi_so(lt)   # S1: rời sổ SAU khi đã đóng G02
+
+
+# ---------------- 0.11.0 P17 T8-04 – A26 hàng chờ gõ chen (PD62; CDA PTD-23 mục 46.4 + M3 A, M4 A, M5 A) ----------------
+_KHOA_TIEP = threading.Lock()   # CDA 46.4 điểm 3: xét lượt đang chạy → lấy mục đầu → mở lượt là 01 bước (không 02 lượt cùng cuộc)
+
+
+def xep_cho(hoithoai_id: str, nguoidung_id: str, noidung, tep_ids: list | None = None, thumuc=None) -> dict:
+    """A26 `POST /trochuyen/{ma}/cho`: xếp câu gõ chen cuối hàng chờ của cuộc → {cho_id, vitri}. Cuộc không của người gọi /
+    đã xóa → PermissionError (404); rỗng → `hangcho.NoiDungRong` (400); tệp không còn ở chỗ chờ → ValueError (400, câu PD17);
+    đủ 10 → `hangcho.HangChoDay` (409). 0 ghi H08 lúc xếp (điểm 5), 0 dòng F04 (điểm 7). Cuộc không còn lượt chạy (lượt vừa
+    xong lúc trang gửi) → mở lượt cho mục đầu ngay, câu không nằm im trong hàng."""
+    if not isinstance(noidung, str) or not noidung.strip():
+        raise hangcho.NoiDungRong("noidung_rong")
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        if not _cua_dung(cn, hoithoai_id, nguoidung_id):
+            raise PermissionError("Không có cuộc trò chuyện này")
+    finally:
+        cn.close()
+    _tep_cho(nguoidung_id, tep_ids, thumuc)   # PD17: kiểm lúc xếp; tệp chuyển vào thư mục lượt khi mục chạy (bat_luot)
+    from maychu.hethong import capnhat
+    if luot.dang_chay_cua(hoithoai_id) is None and capnhat.dang_cho():   # QĐ347 H1: như gửi thẳng – 0 xếp, giữ chữ ở ô nhập
+        raise ChoCapNhat(hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT, hoso.cua_nguoidung(nguoidung_id, thumuc)))
+    kq = hangcho.them(hoithoai_id, nguoidung_id, noidung, tep_ids)
+    if luot.dang_chay_cua(hoithoai_id) is None:   # M5 A: mọi tin qua 01 cửa – chạy câu "chờ" đầu (có thể là câu cũ hơn)
+        tiep = _mo_cau_cho(hoithoai_id, thumuc)
+        if tiep is not None:
+            kq["luot_tiep"] = tiep   # trang theo dõi lượt vừa mở (cùng dạng sự kiện `xong`, CDA 50 (4))
+    return kq
+
+
+def _mo_cau_cho(hoithoai_id: str, thumuc=None) -> dict | None:
+    """Mở lượt cho câu "chờ" đầu tiên nếu cuộc không có lượt đang chạy (khóa theo cuộc – CDA 46.4 điểm 3). Mô hình / mức /
+    nhanh đọc H07 lúc này (46.4 điểm 2 – qua `bat_luot`). Trả {cho_id, luot_id} hoặc None. Không ném lỗi (CDA 50.1 điểm 4):
+    bị chen (`trung`) / chờ cập nhật / lỗi lạ → câu giữ "chờ" đúng chỗ; tệp đã dọn → câu đó + các câu "chờ" sau chuyển "đã dừng"
+    (50 (3), 50.1 điểm 3); cuộc đã xóa → bỏ cả hàng."""
+    with _KHOA_TIEP:
+        if luot.dang_chay_cua(hoithoai_id) is not None:
+            return None
+        m = hangcho.lay_dau(hoithoai_id)
+        if m is None:
+            return None
+        try:
+            kq = bat_luot(hoithoai_id, m["nguoidung_id"], m["noidung"], thumuc, tep=m["tep_ids"] or None)
+        except PermissionError:
+            hangcho.bo_cuoc(hoithoai_id)
+            return None
+        except ChoCapNhat:
+            hangcho.tra_lai_dau(hoithoai_id, m)
+            return None
+        except ValueError:   # `_tep_cho` (199, 207): tệp không còn ở chỗ chờ – 0 G02, 0 H08
+            hangcho.tra_lai_dau(hoithoai_id, m, hangcho.BAO_MAT_TEP)
+            hangcho.dung_het(hoithoai_id, hangcho.BAO_DUNG)   # câu sau có thể dựa vào câu lỗi: không chạy tiếp
+            return None
+        except Exception:  # noqa: BLE001 - lỗi mở lượt không làm mất câu, không làm hỏng lượt vừa xong
+            log.warning("Chưa mở được lượt cho câu chờ", exc_info=True)
+            hangcho.tra_lai_dau(hoithoai_id, m)
+            return None
+        if kq.get("trung"):   # cuộc vừa có lượt khác (tin gửi thẳng chen): câu giữ "chờ", chạy sau lượt đó
+            hangcho.tra_lai_dau(hoithoai_id, m)
+            return None
+        return {"cho_id": m["cho_id"], "luot_id": kq["luot_id"]}
 
 
 def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
@@ -936,7 +1012,7 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
     ld = luot.dang_chay_cua(hoithoai_id)
     return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": ld, "luot_dang_ms": luot.da_chay_ms(ld),   # T7-05 (CPO B)
             "nen": nen, "nen_bat": bool(lichsu.NEN_BAT), "con_cu": con_cu, "trangthai": tt or "dung", "xoa_luc": xoa_luc,
-            "tuychon": tc}
+            "tuychon": tc, "hang_cho": hangcho.ds(hoithoai_id), "the_he": hangcho.THE_HE}   # T8-04 A26 (CDA 46.4)
 
 
 def _trangthai_dxk(tin: list, thumuc=None, ket_them=(), hoithoai_id: str | None = None) -> None:
@@ -1474,8 +1550,9 @@ def duyet(tin_id: str, nguoidung_id: str, cho_phep: bool, thumuc=None) -> dict:
     elif dd is not None:
         loidan.xoa_dang_cho(dd)
     _dong_h14(ht, thumuc)   # K1 (3)
-    if kq == "het_han":
-        return {"luot_id": None, "hoithoai_id": ht, "kq": kq, "tin": tl}
+    if kq == "het_han":   # T8-04 (CDA 50.1 điểm 1): chuỗi duyệt kết thúc ở đây (0 lượt, 0 `xong`) → chạy hàng chờ
+        tiep = _mo_cau_cho(ht, thumuc)
+        return {"luot_id": None, "hoithoai_id": ht, "kq": kq, "tin": tl, **({"luot_tiep": tiep} if tiep else {})}
     lt = luot.Luot(maso.tao(), ht, nguoidung_id)
     luot.vao_so(lt)
     try:
