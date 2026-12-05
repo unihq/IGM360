@@ -120,6 +120,13 @@ class KiemPD62ONhap(unittest.TestCase):
         self.assertIn("if (o) { o.value = k.hoi; if (typeof onCao === 'function') onCao(o); o.focus(); }", js)   # tdVeONhap: sửa câu hỏi đưa chữ về ô
         self.assertIn("onGan();\nve();\napi('/toi')", js)
 
+    def test_pd62_nut_gui_bam_day(self):
+        """CPO SUA-T801-NUT (bản vẽ tc0110.js 261 .tcm-hang align-items:flex-end): ô nhiều dòng – nút Gửi / Dừng bám đáy hàng;
+        hàng giữ align-items:center để ô 01 dòng (nút là phần cao nhất) không đổi vị trí nút, chữ."""
+        h = kn_node.doc("index.html")
+        self.assertEqual(luat(h, ".tc-nhap>:not(textarea)"), ["align-self:flex-end"])
+        self.assertIn(".tc-nhap{display:flex;align-items:center;gap:8px;margin:0 24px 20px;", h)
+
 
 @unittest.skipUnless(kn_node.CO_NODE, "máy không có node")
 class KiemG11BaoTrenONhap(unittest.TestCase):
