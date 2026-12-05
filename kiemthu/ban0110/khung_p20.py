@@ -6,10 +6,12 @@ from kiemthu.ban075.test_y31 import Nen
 from maychu.dulieu import ketnoi, maso, phienban
 from maychu.hethong.mohinh import congai
 from maychu.hethong.mohinh import danhmuc_mohinh as dm
+from maychu.hethong.mohinh import nangcli
 
 
 class NenP20(Nen):
     def setUp(self):
+        self.enterContext(mock.patch.object(nangcli, "ban_trong_goi", return_value=None))   # SUA-MOC-AI (CPO cách A): móc GOI_AI_THAT – không chạy `claude --version` thật (nangcli.ban_trong_goi gọi tên trần); đặt trước mọi lần dm.danh_sach
         super().setUp()
         self.dl = self.g / "dulieu"
         self.ng = maso.tao()

@@ -65,16 +65,50 @@ def _boc_run():
 GOI_NPM_THAT: list[tuple[str, str]] = []   # (bài kiểm, lệnh): bài kiểm không được chạy npm thật (Y46, QĐ263)
 
 
-def _la_npm(lenh) -> str | None:
-    if isinstance(lenh, (list, tuple)) and lenh:
+def _dau_lenh(lenh) -> str | None:
+    """Tệp chạy của 01 lần Popen: phần tử đầu danh sách (giữ nguyên, kể cả đường có dấu cách), hoặc chữ đầu của dòng lệnh
+    Windows đã ghép (đối số gốc là chuỗi)."""
+    tu_ds = isinstance(lenh, (list, tuple))
+    if tu_ds and lenh:
         lenh = lenh[0]
     if not isinstance(lenh, (str, bytes, os.PathLike)):
         return None
     s = os.fsdecode(os.fspath(lenh)).strip()
-    if isinstance(lenh, (str, bytes)) and (" " in s or s.startswith('"')):   # Windows: danh sách đã ghép thành 01 dòng lệnh
+    # CDA SOAT-MOC-AI N-MOC-1: chỉ cắt khi đối số gốc là chuỗi (Windows đã ghép thành 01 dòng lệnh); phần tử lấy từ danh sách
+    # là đường nguyên vẹn – cắt ở dấu cách làm lọt CLI thật nằm trong thư mục có dấu cách (C:/Users/<tên có dấu cách>/…)
+    if not tu_ds and isinstance(lenh, (str, bytes)) and (" " in s or s.startswith('"')):
         s = s[1:].split('"', 1)[0] if s.startswith('"') else s.split(" ", 1)[0]
-    ten = os.path.basename(s).lower()
+    return s
+
+
+def _la_npm(lenh) -> str | None:
+    s = _dau_lenh(lenh)
+    ten = os.path.basename(s).lower() if s else ""
     return ten if ten.split(".")[0] in ("npm", "npx") else None
+
+
+# SUA-MOC-AI (CDA SOAT-T803 điểm 1, CPO 05/12/2026): bài kiểm không được chạy CLI AI thật (luật AGENTS.md kiemthu mục 3).
+GOI_AI_THAT: list[tuple[str, str]] = []   # (bài kiểm, tên tệp chạy)
+TEN_AI_THAT = ("claude", "codex")         # tên CLI AI thật, bỏ đuôi (.exe, .cmd…)
+
+
+def _la_ai(lenh) -> str | None:
+    """Tên CLI AI thật nếu lần chạy gọi tên trong TEN_AI_THAT: tên trần (tìm theo PATH) luôn tính, kể cả máy không cài;
+    đường tệp thì tính khi tệp có thật và nằm ngoài thư mục tạm, ngoài `kiemthu` (CLI giả của bài kiểm nằm ở 02 chỗ đó).
+    Đường không có trên máy thì không chạy được gì: không tính."""
+    s = _dau_lenh(lenh)
+    ten = os.path.basename(s).lower() if s else ""
+    if ten.split(".")[0] not in TEN_AI_THAT:
+        return None
+    if not os.path.dirname(s):
+        return ten
+    import tempfile
+    a = os.path.normcase(os.path.abspath(s))
+    for g in (tempfile.gettempdir(), os.path.dirname(os.path.abspath(__file__))):
+        g = os.path.normcase(os.path.abspath(g))
+        if a.startswith(g + os.sep):
+            return None
+    return ten if os.path.exists(s) else None
 
 
 def _moc(su_kien: str, doi_so: tuple) -> None:
@@ -86,6 +120,9 @@ def _moc(su_kien: str, doi_so: tuple) -> None:
             ten = _la_npm(doi_so[1] if len(doi_so) > 1 else None) or _la_npm(doi_so[0] if doi_so else None)
             if ten:
                 GOI_NPM_THAT.append((_bai_dang_chay(), ten))
+            ai = _la_ai(doi_so[1] if len(doi_so) > 1 else None) or _la_ai(doi_so[0] if doi_so else None)
+            if ai:
+                GOI_AI_THAT.append((_bai_dang_chay(), ai))
         except Exception:  # noqa: BLE001
             pass
         finally:
