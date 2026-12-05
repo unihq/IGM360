@@ -354,7 +354,14 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc, ds_tep),
                                 kwargs={"ls": goi_ls}, daemon=True, name="igm360-luot-" + lt.id)
     lt.luong.start()
-    return {"hoithoai_id": hoithoai_id, "hoi": hoi, "luot_id": lt.id}
+    return {"hoithoai_id": hoithoai_id, "hoi": _hoi_ra(hoi, lt.id, thumuc), "luot_id": lt.id}
+
+
+def _hoi_ra(hoi: dict | None, ma_luot: str, thumuc=None) -> dict | None:
+    """0.11.0 P17 T8-05 (CDA PT-T805-TEPTIN (c)): tin hỏi trả cho trang (A31) – `tep` cùng dạng màn xem [{ten, co, con}]."""
+    if not isinstance(hoi, dict) or not hoi.get("tep"):
+        return hoi
+    return {**hoi, "tep": _tep_tin_nguoi(hoi["tep"], ma_luot, thumuc)}
 
 
 def _tach_khoi_xungho(chu: str) -> tuple[str, dict | None]:
@@ -894,7 +901,7 @@ def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, m
     lt.luong.join()
     if lt.loi_ngoai is not None:
         raise lt.loi_ngoai
-    return lt.ket_qua
+    return {**lt.ket_qua, "hoi": kq["hoi"]} if isinstance(lt.ket_qua, dict) and "hoi" in lt.ket_qua else lt.ket_qua   # T8-05: tin hỏi dạng A31
 
 
 # ---------------- 0.11.0 P14 cụm ⑤a T5-01 (PD45, PD46; QĐ685 + Bổ sung; CDA phiếu 23 mục 16.1 (a), QA BDK-C5 (c), (d)) ----------------
@@ -987,6 +994,8 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
             song = [x[0] for x in cn.execute("SELECT id FROM chiase_lienket WHERE hoithoai_id = ? AND thuhoi_luc IS NULL",
                                              (hoithoai_id,))] if any(r[1] == "ai" and r[7] for r in ds) else []   # QĐ740 (CDA mục 35 NÊN): 01 lần
             tin = []
+            hoi_tep = {r[0] for r in ds[:gioihan] if r[1] == "nguoi" and r[7]}
+            ml = _luot_theo_tin(hoithoai_id, hoi_tep, thumuc) if hoi_tep else {}   # T8-05 (CPO HOI-T805-BAICU: cách B)
             cx = dict(cn.execute("SELECT tinnhan_id, bieutuong FROM tinnhan_camxuc WHERE nguoidung_id = ? AND tinnhan_id IN"
                                  " (SELECT id FROM tinnhan WHERE hoithoai_id = ?)", (nguoidung_id, hoithoai_id)))   # T7-03 A25
             for r in reversed(ds[:gioihan]):
@@ -995,6 +1004,8 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
                     t["camxuc"] = cx.get(r[0])   # cảm xúc của người xem (None = chưa đặt / đã bỏ)
                 if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
                     t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0], link_song=song)
+                elif r[1] == "nguoi" and r[7]:   # 0.11.0 P17 T8-05 (CDA PT-T805-TEPTIN (b)): thẻ tệp đã gửi (TC_teptin)
+                    t["tep"] = _tep_tin_nguoi(r[7], ml.get(r[0]), thumuc)
                 tin.append(t)
             ket = [p for p in (_doc_phu(r[0]) for r in cn.execute(   # tin kết quả Lưu / Từ chối của CẢ cuộc (không chỉ trang này)
                 "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
@@ -1292,6 +1303,65 @@ def _tep_trong(goc: Path, rel) -> Path | None:
     if g not in that.parents:
         return None
     return that
+
+
+def _luot_theo_tin(hoithoai_id: str, ds_tin: set, thumuc=None) -> dict:
+    """0.11.0 P17 T8-05 (CPO HOI-T805-BAICU cách B – `tep_json` giữ nguyên {ma_tep, ten, co}): mã tin hỏi → mã lượt chứa tệp
+    đính kèm, tra G02 của cuộc (`ketqua_json.tin_hoi_id`, ghi lúc `mo_g02`). Lượt chạy tiếp (có `luot_goc`) không chứa tệp
+    đính kèm → bỏ qua khi cùng tin có lượt gốc. Lỗi đọc → {} (thẻ hiện "không còn")."""
+    try:
+        cn = ketnoi.mo("Viecnen", thumuc)
+        try:
+            ds = cn.execute("SELECT id, ketqua_json FROM viecnen WHERE loai = ? AND khoa_chongtrung = ?",
+                            (luot.LOAI, luot.LOAI + ":" + hoithoai_id)).fetchall()
+        finally:
+            cn.close()
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa đọc được G02 để tra thư mục lượt của tin hỏi", exc_info=True)
+        return {}
+    ra, tiep = {}, {}
+    for ma, kq in ds:
+        try:
+            d = json.loads(kq) if kq else {}
+        except ValueError:
+            continue
+        tin = d.get("tin_hoi_id") if isinstance(d, dict) else None
+        if isinstance(ma, str) and tin in ds_tin:
+            (tiep if d.get("luot_goc") else ra).setdefault(tin, ma)
+    return {**tiep, **ra}
+
+
+def _tep_tin_nguoi(tep, ma_luot, thumuc=None) -> list[dict]:
+    """0.11.0 P17 T8-05 (QĐ448 TC_teptin; CDA PT-T805-TEPTIN, phiếu 23 mục 54): thẻ tệp của 01 tin hỏi [{ten, co, con}].
+    `con` = tệp còn trong thư mục lượt `ma_luot`: tên trên đĩa = băm + đuôi lọc theo `_DUOI` (như `_tep_cho`), kiểm qua
+    `_tep_trong` mỗi lần đọc. Không trả mã tệp, mã lượt, đường dẫn. Không rõ lượt / mã sai → `con` false."""
+    if isinstance(tep, str):
+        try:
+            tep = json.loads(tep)
+        except ValueError:
+            return []
+    goc = None
+    if isinstance(ma_luot, str):
+        try:
+            goc = loidan.thumuc_luot(ma_luot, thumuc)
+        except ValueError:
+            goc = None
+    ra = []
+    for x in tep if isinstance(tep, list) else []:
+        if not isinstance(x, dict):
+            continue
+        ten, ma = str(x.get("ten") or ""), x.get("ma_tep")
+        try:
+            co = max(0, int(x.get("co") or 0))
+        except (TypeError, ValueError):
+            co = 0
+        con = False
+        if goc is not None and isinstance(ma, str) and _MA_TEP.fullmatch(ma):
+            duoi = Path(ten).suffix.lower()
+            p = _tep_trong(goc, ma + (duoi if _DUOI.fullmatch(duoi) else ""))
+            con = bool(p and p.is_file())
+        ra.append({"ten": ten, "co": co, "con": con})
+    return ra
 
 
 def _tep_da_cho(luot_goc: str, thumuc=None) -> list[dict] | None:
