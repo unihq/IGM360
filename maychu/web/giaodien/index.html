@@ -654,8 +654,12 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .hc-huy{background:transparent;border:0;border-radius:6px;padding:0 8px;height:28px;font:inherit;font-size:12px;color:var(--chu);cursor:pointer}
 .hc-huy:hover,.hc-huy:focus-visible{background:var(--xam)}
 .mb .hc-muc{max-width:calc(100% - 8px)}
-.mb .hc-hang{flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
-.mb .hc-hang>span{flex-basis:calc(100% - 20px);text-align:right}
+#app:not(.mb) .hc-hang{align-items:flex-start}   /* CDO VE-T804-DUNG mục D: chữ dài 02 dòng – icon + Hủy thẳng dòng đầu */
+#app:not(.mb) .hc-hang>svg{margin-top:7px;flex:none}
+#app:not(.mb) .hc-hang>span{padding-top:5px}
+.mb .hc-hang{display:grid;grid-template-columns:14px minmax(0,1fr)}   /* 390: icon đi cùng chữ, Hủy hàng dưới thẳng mép icon */
+.mb .hc-hang>svg{margin-top:2px}
+.mb .hc-hang>button{grid-column:1/-1;justify-self:start}
 .mb .hc-huy{min-width:44px;height:44px}
 .tc-xep-o{position:relative;display:none;flex:none}
 .tc-nhap:has(#tc-o:not(:placeholder-shown)) .tc-xep-o:not([hidden]){display:inline-flex}

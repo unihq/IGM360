@@ -84,9 +84,12 @@ class KiemKhoiHangCho(unittest.TestCase):
                  " XH.goi = 'anh'; hcVe();")
         h = o["html"]
         self.assertEqual(h.count('class="hc-muc dung"'), 3)
-        self.assertIn("<span>Chưa làm tin này: lượt đã bị dừng</span>", h)
-        self.assertIn("<span>Chưa làm tin này: lượt trước bị lỗi</span>", h)
-        self.assertIn("<span>Tệp đính kèm không còn trên máy chủ, anh tải lại tệp</span>", h)
+        NB = " "   # CDO VE-T804-DUNG: không ngắt cụm "bị dừng", "bị lỗi", "máy chủ", "tải lại tệp"
+        self.assertIn("<span>Chưa làm tin này: lượt đã bị" + NB + "dừng</span>", h)
+        self.assertIn("<span>Chưa làm tin này: lượt trước bị" + NB + "lỗi</span>", h)
+        self.assertIn("<span>Tệp đính kèm không còn trên máy" + NB + "chủ, anh tải" + NB + "lại" + NB + "tệp</span>", h)
+        self.assertEqual(h.count('style="color:var(--canh)" data-i="circle-alert"'), 2)                 # DG_loi, DG_mattep
+        self.assertEqual(h.count('style="color:var(--phu)" data-i="square"'), 1)                          # DG_dung
         self.assertNotIn(CHO, h)
         self.assertEqual(h.count('aria-label="Hủy câu chờ"'), 3)                                       # Hủy được (15b)
 
@@ -184,6 +187,10 @@ class KiemNoiVaoTrang(unittest.TestCase):
         for x in ("background:var(--khoi)", "border:1px dashed var(--vien)", "padding:10px 14px", "font-size:14px"):
             self.assertIn(x, noi)
         self.assertIn("font-size:12px", luat(h, ".hc-hang")[0])
+        self.assertEqual(luat(h, "#app:not(.mb) .hc-hang>svg"), ["margin-top:7px;flex:none"])              # CDO mục D
+        self.assertEqual(luat(h, "#app:not(.mb) .hc-hang>span"), ["padding-top:5px"])
+        self.assertEqual(luat(h, ".mb .hc-hang"), ["display:grid;grid-template-columns:14px minmax(0,1fr)"])
+        self.assertEqual(luat(h, ".mb .hc-hang>button"), ["grid-column:1/-1;justify-self:start"])
         self.assertIn("gap:4px", luat(h, ".hc-muc")[0])
         huy, = luat(h, ".hc-huy")
         for x in ("font-size:12px", "color:var(--chu)", "border-radius:6px", "padding:0 8px", "height:28px", "border:0"):

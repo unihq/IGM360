@@ -3143,14 +3143,16 @@ const hcCho = () => !!D.htId && HC.ht === D.htId && HC.ds.some(x => x.trangthai 
 const hcHuyChu = () => { const h = String(CHU_TC['15b'][4]), m = h.match(/nhãn đọc: ([^)]+)\)/); return [h.split(' (')[0], m ? m[1] : h]; };
 function hcDong(x) {   // dòng dưới câu: chờ (15b) · đã dừng: dừng G1 (12) (CHU_G1, QĐ568) · lỗi P17-20 · tệp đã dọn PD17
   const C = CHU_TC['15b'];
-  if (x.trangthai !== 'dung') return [ICON.clock, C[2] + ' · ' + C[3]];
-  if (x.ma_bao === 'loi') return [ICON['circle-alert'], CHU_HC.loi];
-  if (x.ma_bao === 'mat_tep') return [ICON['circle-alert'], (typeof xh === 'function' ? xh : String)(CHU_HC.matTep)];
-  return [ICON.square, CHU_G1['12'][0]]; }
+  if (x.trangthai !== 'dung') return [ICON.clock, C[2] + ' · ' + C[3], 'var(--phu)'];
+  if (x.ma_bao === 'loi') return [ICON['circle-alert'], CHU_HC.loi, 'var(--canh)'];   // bản vẽ TẠM DG_loi (CDO VE-T804-DUNG): màu cảnh báo
+  if (x.ma_bao === 'mat_tep') return [ICON['circle-alert'], (typeof xh === 'function' ? xh : String)(CHU_HC.matTep), 'var(--canh)'];   // DG_mattep
+  return [ICON.square, CHU_G1['12'][0], 'var(--phu)']; }   // DG_dung; câu sau câu lỗi tệp cũng mã 'dung' (CDA 50.1 (3))
+const HC_LIEN = ['bị dừng', 'bị lỗi', 'máy chủ', 'tải lại tệp'];   // CDO VE-T804-DUNG: khoảng trắng không ngắt trong cụm (chỉ chữ cố định)
+const hcLien = s => HC_LIEN.reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), String(s));
 function hcHtml(x) {
-  const [ic, chu] = hcDong(x), [nhan, doc] = hcHuyChu();
+  const [ic, chu, mau] = hcDong(x), [nhan, doc] = hcHuyChu();
   return '<div class="hc-muc' + (x.trangthai === 'dung' ? ' dung' : '') + '" data-hc="' + esc(x.cho_id) + '"><div class="hc-noi">' + esc(x.noidung) + '</div>'
-    + '<div class="hc-hang">' + icoMau(ic, 'var(--phu)', 14) + '<span>' + esc(chu) + '</span><button type="button" class="hc-huy" data-hc-huy="' + esc(x.cho_id)
+    + '<div class="hc-hang">' + icoMau(ic, mau, 14) + '<span>' + esc(hcLien(chu)) + '</span><button type="button" class="hc-huy" data-hc-huy="' + esc(x.cho_id)
     + '" aria-label="' + esc(doc) + '">' + esc(nhan) + '</button></div></div>'; }
 function hcVe() {
   const e = $('#hc-ds'); if (!e) return;
