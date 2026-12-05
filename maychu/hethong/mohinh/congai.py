@@ -1650,6 +1650,38 @@ class LuotRong(RuntimeError):
         self.hang, self.mohinh = hang, mohinh
 
 
+def _chu_hoa(x: str) -> str:
+    return "GPT" if x.lower() == "gpt" else x[:1].upper() + x[1:]
+
+
+def _la_so(x: str) -> bool:
+    return re.fullmatch(r"\d+(\.\d+)*", x) is not None
+
+
+def ten_mh_hien(ma: str | None, hang: str | None) -> str:
+    """CPO NÊN 2 (SOAT-T901): tên mô hình hiện cho người dùng – CÙNG luật `tenMh(ma, ..., ngan)` của giao diện (QĐ178, QĐ179,
+    QĐ181, Y31b S2): tên có "/" lấy phần cuối; Claude bỏ tên hãng và số bản ("claude-opus-5-5" → "Opus"); hãng khác giữ thứ tự
+    và số ("gpt-5-codex" → "GPT-5 Codex"). Đuôi "[1m]" bỏ như `mh_claude_that`. Không rõ mô hình → ""."""
+    ma = (ma or "").split("[")[0].strip()
+    if not ma:
+        return ""
+    if "/" in ma:
+        return " ".join(_chu_hoa(x) for x in re.split(r"[-_\s]+", ma.split("/")[-1]) if x)
+    p = [x for x in re.split(r"[-_\s]+", ma) if x]
+    if (hang or "").strip().lower() == "claude":
+        chu = [_chu_hoa(x) for x in p if not _la_so(x)]
+        return " ".join(chu[1:] if len(chu) > 1 and chu[0].lower() == "claude" else chu)
+    gpt = p[0].lower() == "gpt" and len(p) > 1
+    giu = lambda x: x if _la_so(x) or re.match(r"o\d", x, re.I) or re.match(r"\d", x) else _chu_hoa(x)  # noqa: E731
+    return " ".join((["GPT-" + p[1]] if gpt else [giu(p[0])]) + [giu(x) for x in p[2 if gpt else 1:]])
+
+
+def chu_rong(rg: dict) -> str:
+    """Câu (11) QĐ568 cho lượt mọi nguồn rỗng: `{mohinh}` = tên hiển thị; không rõ mô hình → bỏ cả " ({mohinh})" (CPO NÊN 2)."""
+    ten = ten_mh_hien(rg.get("mohinh"), rg.get("hang"))
+    return CHU_RONG.format(hang=rg["hang"], mohinh=ten) if ten else CHU_RONG.replace(" ({mohinh})", "").format(hang=rg["hang"])
+
+
 def _ghi_hoi_lai(nguon: str, mohinh: str | None, ma_g04: str | None, co_chu: bool, thumuc=None) -> None:
     """PD66 (CDA (e)): 01 dòng F04 cho lượt đã hỏi lại – `<nguồn> (<mô hình>)@<mã G04>`, 0 chữ người dùng / chữ AI; ghi ở
     `_thu` sau dòng G04 của lần thử. Lỗi ghi không làm hỏng lượt."""
@@ -2167,7 +2199,8 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
     return {"chu": "\n".join(chu), "vao": vao, "ra": ra, "sotien": None, "sotien_thamkhao": None, "tien_ma": "USD",
             "hanmuc": hm, "mohinh_bao": _mohinh_codex(tm), "kynang_dung": dung_kn,
             "token_vao": tach_token_codex(vao, doc_dem), "congcu": congcu_ex,
-            "tocdo": "chuan" if nh else None}   # T8-06 R6-5 A: exec không `-c` → tốc độ thường
+            "tocdo": "chuan" if nh else None,   # T8-06 R6-5 A: exec không `-c` → tốc độ thường
+            **({"hoi_lai": 1} if hoi_lai else {})}   # CDA SOAT-T901: như Claude / app-server – `_thu` ghi F04 'dat' (QĐ113)
 
 
 # ---------------- 0.11.0 P13 T3-07 (7b) – 03 số token vào (QĐ725 (5); CDA PTD-23 mục 2 cách (7), mục 10 (7)) ----------------
@@ -2697,7 +2730,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                 if not str(kq).startswith("hết hạn mức"):   # nguồn đó lỗi: báo lỗi, không thử lại
                     rg = (bo_qua[-1] if bo_qua else {}).get("rong")   # T9-01 PD66: nguồn duy nhất kết thúc vì rỗng → chữ (11)
                     if rg:
-                        return {"loi": CHU_RONG.format(hang=rg["hang"], mohinh=rg["mohinh"] or ""), "rong": True,
+                        return {"loi": chu_rong(rg), "rong": True,
                                 "bo_qua": bo_qua, "ghim_hong": None}
                     return {"loi": "Mọi nguồn AI đều chưa dùng được", "bo_qua": bo_qua, "ghim_hong": None}
                 nghi[d["id"]] = kq   # HET_CA_TK (cả tài khoản) → vòng dưới không gọi lại
@@ -2772,7 +2805,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                 "ghim_hong": ghim_hong}
     if bo_qua and all(b.get("rong") for b in bo_qua):   # T9-01 PD66: MỌI nguồn kết thúc vì rỗng → chữ (11), hãng + mô hình nguồn cuối
         rg = bo_qua[-1]["rong"]
-        return {"loi": CHU_RONG.format(hang=rg["hang"], mohinh=rg["mohinh"] or ""), "rong": True, "bo_qua": bo_qua,
+        return {"loi": chu_rong(rg), "rong": True, "bo_qua": bo_qua,
                 "ghim_hong": ghim_hong}
     return {"loi": "Chưa có nguồn AI nào dùng được" if not bo_qua else "Mọi nguồn AI đều chưa dùng được", "bo_qua": bo_qua,
             "ghim_hong": ghim_hong}

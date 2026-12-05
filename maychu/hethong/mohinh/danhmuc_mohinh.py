@@ -456,7 +456,8 @@ def danh_sach(thumuc=None, nap_nen: bool = True, moi: bool = False) -> dict:
     for d in nguon:
         g = _goi_cua(d)
         if moi and g and g[0] == "chatgpt":
-            nap(d, thumuc)   # J10: đọc tệp trên đĩa, G08 chỉ thêm dòng
+            with _KHOA:   # CPO NÊN 1 (CDA phiếu 23 mục 66): 02 lần mở bộ chọn cùng lúc không INSERT trùng G08
+                nap(d, thumuc)   # J10: đọc tệp trên đĩa, G08 chỉ thêm dòng
             continue
         if not _cu(d):
             continue

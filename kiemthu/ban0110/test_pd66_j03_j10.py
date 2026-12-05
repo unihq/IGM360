@@ -245,12 +245,33 @@ class KiemJ03Codex(NenRong):
         self.assertEqual(dau[2:2 + len(congai.CODEX_TAT_LENH)], congai.CODEX_TAT_LENH)      # tắt shell_tool / view_image
         self.assertNotIn("--ephemeral", l2)                                                # resume cần phiên đã lưu
         self.assertEqual(self.vao_goi[1], congai.CAU_NHAC_RONG)
+        self.assertEqual(kq["hoi_lai"], 1)                                                 # CDA SOAT-T901: `_thu` ghi F04 'dat'
 
     def test_exec_rong_khong_ma_luong_chay_lai_cau_goc(self):
         self.ra = [exec_ra("", luong=None), exec_ra("ok", luong=None)]
-        self.assertEqual(self.chay_exec()["chu"], "ok")
+        kq = self.chay_exec()
+        self.assertEqual((kq["chu"], kq["hoi_lai"]), ("ok", 1))
         self.assertEqual(self.lenh_goi[1], self.lenh_goi[0])
         self.assertTrue(self.vao_goi[1].startswith(self.vao_goi[0]) and self.vao_goi[1].endswith(congai.CAU_NHAC_RONG))
+
+    def test_exec_co_chu_ngay_khong_co_co_hoi_lai(self):
+        self.ra = [exec_ra("ok")]
+        self.assertNotIn("hoi_lai", self.chay_exec())
+
+    def test_exec_qua_goi_rong_roi_co_chu_f04_dat(self):
+        """CDA SOAT-T901 (phiếu 23 mục 66): đường exec qua `congai.goi` – rỗng → hỏi lại có chữ → F04 'dat' đúng 01 dòng."""
+        self.nguon("goi_chatgpt_01", "goi", 1, "openai")
+        self.ra = [exec_ra(""), exec_ra("ok")]
+        t = congai._NGHE.set(congai.Nghe())
+        try:
+            with mock.patch.object(congai, "_chay_as", side_effect=congai._CanExec("chưa chạy được")),                     mock.patch.object(congai, "_chay_dan", side_effect=lambda l, e, c, *a: self.gia(l, e, c)):
+                kq = congai.goi("Câu hỏi", loai_viec="trochuyen")
+        finally:
+            congai._NGHE.reset(t)
+        self.assertEqual(kq.get("chu"), "ok", kq)
+        f = f04_hoi_lai(self.dl)
+        self.assertEqual([(c, k) for c, _, k in f], [("congai", "dat")])
+        self.assertTrue(f[0][1].endswith("@" + str(kq["nhatky_ai_id"])))
 
     def test_exec_rong_02_lan(self):
         self.ra = [exec_ra(""), exec_ra("")]
@@ -277,7 +298,15 @@ class KiemJ03MoiNguon(NenRong):
         kq = self.goi()
         self.assertEqual(len(self.lenh_goi), 4)                                             # 02 nguồn × (01 + 01 hỏi lại)
         self.assertTrue(kq.get("rong"))
-        self.assertEqual(kq["loi"], congai.CHU_RONG.format(hang="Claude", mohinh="claude-gia"))
+        self.assertEqual(kq["loi"], congai.CHU_RONG.format(hang="Claude", mohinh="Gia"))           # CPO NÊN 2: tên hiển thị, không mã
+
+    def test_chu_11_khong_ro_mo_hinh_bo_ngoac(self):
+        """CPO NÊN 2: không rõ mô hình → bỏ cả " ({mô hình})", không hiện "()"; câu QĐ568 (11) giữ nguyên phần còn lại."""
+        chu = congai.chu_rong({"hang": "ChatGPT", "mohinh": None})
+        self.assertNotIn("()", chu)
+        self.assertEqual(chu, congai.CHU_RONG.replace(" ({mohinh})", "").format(hang="ChatGPT"))
+        self.assertEqual(congai.chu_rong({"hang": "ChatGPT", "mohinh": "gpt-5-codex"}),
+                         congai.CHU_RONG.format(hang="ChatGPT", mohinh="GPT-5 Codex"))
 
     def test_rong_roi_nguon_ke_co_chu(self):
         self.nguon("goi_claude_01", "goi", 1, "anthropic")
@@ -347,6 +376,15 @@ class KiemJ10(NenGoi):
         self.assertEqual(self.ma(dm.danh_sach(moi=True)), {"gpt-a", "gpt-b"})               # mở bộ chọn: đọc lại tệp
         self.assertEqual(self.dem_nap, ["goi_chatgpt_01"])                                 # gói Claude giữ nhịp 24 giờ
 
+    def test_moi_nap_trong_khoa(self):
+        """CPO NÊN 1 (SOAT-T901, CDA phiếu 23 mục 66): 02 lần mở bộ chọn cùng lúc không INSERT trùng G08 → nạp J10 trong `_KHOA`."""
+        khoa = []
+        goc = dm.nap
+        with mock.patch.object(dm, "nap", side_effect=lambda d, *a, **k: khoa.append((d["ma"], dm._KHOA.locked())) or goc(d, *a, **k)):
+            dm.danh_sach(moi=True)
+        self.assertIn(("goi_chatgpt_01", True), khoa)
+        self.assertFalse(dm._KHOA.locked())
+
     def test_api_that_moi_1(self):
         from fastapi.testclient import TestClient
         from maychu import khoidong
@@ -379,6 +417,23 @@ class KiemJ10GiaoDien(unittest.TestCase):
             r = subprocess.run([kn_node.NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), ["/mohinh/danhsach?moi=1", "/mohinh/danhsach"])
+
+    def test_ten_mh_hien_trung_tenmh_giao_dien(self):
+        """CPO NÊN 2 (SOAT-T901): tên mô hình trong câu (11) = tên giao diện `tenMh(..., ngan)` (QĐ178, QĐ179, QĐ181, Y31b S2)."""
+        js = kn_node.doc("app.js")
+        i = js.index("const chuHoa = ")
+        ham = js[i:js.index("\nconst moHinhDong", i)]
+        ca = [("Claude", "claude-opus-5-5"), ("Claude", "claude-sonnet-4-5-20250929"), ("Claude", "claude-gia"), ("Claude", "opus"),
+              ("ChatGPT", "gpt-5-codex"), ("ChatGPT", "gpt-4.1"), ("ChatGPT", "o3"), ("ChatGPT", "gpt-6.2-astra"),
+              ("Claude", "anthropic/claude-3.5-haiku")]
+        ma = ("const NB = ' '; const D = {dsmh: null}; const timNguon = () => null; const tenNguon = n => n.ten;\n" + ham
+              + "\nprocess.stdout.write(JSON.stringify(" + json.dumps(ca) + ".map(([h, m]) => tenMh(m, null, {ten: h}, true))));")
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "k.js"
+            p.write_text(ma, encoding="utf-8")
+            r = subprocess.run([kn_node.NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([congai.ten_mh_hien(m, h) for h, m in ca], json.loads(r.stdout))
 
     def test_mo_bo_chon_goi_moi(self):
         js = kn_node.doc("app.js")
