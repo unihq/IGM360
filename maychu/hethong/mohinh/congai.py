@@ -1032,12 +1032,12 @@ def _khop_cc(p, luong: str, luot_id: str, ten) -> bool:
 
 
 def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", giay: int = GIAY_TOIDA,
-             giay_khoi_dau: int = GIAY_KHOI_DAU_AS, congcu=None, hoi_lai: bool = False) -> dict:
+             giay_khoi_dau: int = GIAY_KHOI_DAU_AS, congcu=None) -> dict:
     """01 lượt qua app-server. Trả {chu, vao, ra, loi, hanmuc, mohinh_bao}; `loi` khác rỗng = lượt hỏng sau khi đã bắt
     đầu (đi luồng lỗi như `exec`). Dừng → DaDung; quá `giay` → TimeoutExpired; chưa bắt đầu được → _CanExec.
     0.11.0 P22 (PD119–PD123): `congcu` (`_CongCuKn` / `_CongCuThu`) = khai 01 công cụ (`experimentalApi` + `dynamicTools`)
     và trả `item/tool/call` khớp lượt; kết quả thêm `kynang_dung` (mã đã trả thân). None = như trước (không khai).
-    `hoi_lai` (0.11.0 T9-01 PD66, mã tham khảo 22245–22262): lượt kết thúc sạch mà 0 chữ → `turn/start` lần 02 CÙNG `threadId`
+    `_HOI_LAI_AS` (0.11.0 T9-01 PD66, mã tham khảo 22245–22262 – biến ngữ cảnh, giữ chữ ký cũ cho bài bọc `_chay_as`): lượt kết thúc sạch mà 0 chữ → `turn/start` lần 02 CÙNG `threadId`
     chỉ với câu nhắc, 01 lần; kết quả thêm `hoi_lai` 1 (bên gọi ghi F04, rỗng tiếp → `LuotRong`)."""
     import queue
     # B01-HOI-CHOT: Windows – tiến trình app-server chưa thoát hẳn còn giữ thư mục làm việc → WinError 32
@@ -1241,7 +1241,7 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                     tr = p.get("turn") or {}
                     if tr.get("status") == "failed":
                         kq["loi"] = str((tr.get("error") or {}).get("message") or kq["loi"] or "lượt hỏng")[:300]
-                    if (hoi_lai and not kq.get("hoi_lai") and not kq["chu"] and not kq["loi"] and tr.get("status") != "failed"
+                    if (_HOI_LAI_AS.get() and not kq.get("hoi_lai") and not kq["chu"] and not kq["loi"] and tr.get("status") != "failed"
                             and not nghe.dung.is_set()):
                         kq["hoi_lai"] = 1   # PD66: hỏi lại 01 lần cùng luồng; turn/start lỗi → giữ rỗng (bên gọi báo rỗng)
                         tl2 = {"threadId": luong, "input": [{"type": "text", "text": CAU_NHAC_RONG}]}
@@ -1490,6 +1490,8 @@ CONFIG_TAT_WEB = {"web_search": "disabled"}
 # (v2/thread.rs 119 – luồng không lưu ở CODEX_HOME), `effort` thấp nhất; lỗi app-server KHÔNG rơi về exec. None = lượt khác;
 # {} = `goi` đã đánh dấu; {"tk": tài khoản} = đang chạy trong `_goi_codex_nen` (mức thấp nhất theo mô hình app-server báo).
 _AS_NEN: contextvars.ContextVar = contextvars.ContextVar("igm360_appserver_nen", default=None)
+# 0.11.0 T9-01 PD66: True chỉ trong lượt trò chuyện có người nghe của `_goi_chatgpt_ld` (không Gọi thử, không gợi ý T8-07)
+_HOI_LAI_AS: contextvars.ContextVar = contextvars.ContextVar("igm360_appserver_hoi_lai", default=False)
 MUC_CLAUDE = ("low", "medium", "high", "xhigh", "max")      # `--effort` 05 nấc (QĐ441: Thấp … Tối đa)
 MUC_CODEX = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")   # thứ tự thấp → cao; "none" (tắt) không dùng (QĐ441)
 CONGCU_CAM = "Bash,PowerShell,Write,Edit,MultiEdit,NotebookEdit"   # chặn thêm 01 lớp, phòng cài đặt máy bật lại
@@ -2076,15 +2078,16 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
         tok_muc = _MUC_AS.set(muc_codex(taikhoan, mohinh))   # P13 T3-07 PD44 (exec giữ QĐ374: không `-c`)
         tier = "fast" if nh and danhmuc_mohinh.nhanh_codex(taikhoan, mohinh) else "default"   # R6-6: kiểm "priority" trước
         tok_tier = _TIER_AS.set(tier if _NHANH.get() is not None and cli is None else None)   # QĐ457: tắt → ép rõ "default"
+        tok_hl = _HOI_LAI_AS.set(cli is None)   # T9-01 PD66: lượt rỗng hỏi lại 01 lần cùng luồng
         try:
             if cc is not None:
                 cau_as = ghep(goc_as, cc)
                 cc.dat_cau(len(cau_as))   # N-C3b1-2: trần tổng đọc theo câu thật đã gửi
                 a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env,
-                             cau_as, mohinh, n, congcu=cc, hoi_lai=cli is None)   # QĐ374 (a); T9-01 PD66
+                             cau_as, mohinh, n, congcu=cc)   # QĐ374 (a)
             else:
                 a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env, ghep(goc_as), mohinh,
-                             n, hoi_lai=cli is None)   # QĐ374 (a); T9-01 PD66
+                             n)   # QĐ374 (a)
         except _CanExec:
             if n.dung.is_set():
                 raise DaDung() from None
@@ -2094,6 +2097,7 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
             # nhánh exec (không nén, trần an toàn, phần chèn của exec), không gửi câu đã dựng cho app-server
             goc_exec = _dung_lai_khong_cc() or cau
         finally:
+            _HOI_LAI_AS.reset(tok_hl)
             _TIER_AS.reset(tok_tier)
             _MUC_AS.reset(tok_muc)
         if a is not None:
