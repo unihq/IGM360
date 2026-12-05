@@ -22,6 +22,7 @@ import shutil
 import sqlite3
 import tempfile
 import threading
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -354,14 +355,14 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc, ds_tep),
                                 kwargs={"ls": goi_ls}, daemon=True, name="igm360-luot-" + lt.id)
     lt.luong.start()
-    return {"hoithoai_id": hoithoai_id, "hoi": _hoi_ra(hoi, lt.id, thumuc), "luot_id": lt.id}
+    return {"hoithoai_id": hoithoai_id, "hoi": _hoi_ra(hoi), "luot_id": lt.id}
 
 
-def _hoi_ra(hoi: dict | None, ma_luot: str, thumuc=None) -> dict | None:
+def _hoi_ra(hoi: dict | None) -> dict | None:
     """0.11.0 P17 T8-05 (CDA PT-T805-TEPTIN (c)): tin hỏi trả cho trang (A31) – `tep` cùng dạng màn xem [{ten, co, con}]."""
     if not isinstance(hoi, dict) or not hoi.get("tep"):
         return hoi
-    return {**hoi, "tep": _tep_tin_nguoi(hoi["tep"], ma_luot, thumuc)}
+    return {**hoi, "tep": _tep_tin_nguoi(hoi["tep"], hoi.get("luc"))}
 
 
 def _tach_khoi_xungho(chu: str) -> tuple[str, dict | None]:
@@ -994,8 +995,6 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
             song = [x[0] for x in cn.execute("SELECT id FROM chiase_lienket WHERE hoithoai_id = ? AND thuhoi_luc IS NULL",
                                              (hoithoai_id,))] if any(r[1] == "ai" and r[7] for r in ds) else []   # QĐ740 (CDA mục 35 NÊN): 01 lần
             tin = []
-            hoi_tep = {r[0] for r in ds[:gioihan] if r[1] == "nguoi" and r[7]}
-            ml = _luot_theo_tin(hoithoai_id, hoi_tep, thumuc) if hoi_tep else {}   # T8-05 (CPO HOI-T805-BAICU: cách B)
             cx = dict(cn.execute("SELECT tinnhan_id, bieutuong FROM tinnhan_camxuc WHERE nguoidung_id = ? AND tinnhan_id IN"
                                  " (SELECT id FROM tinnhan WHERE hoithoai_id = ?)", (nguoidung_id, hoithoai_id)))   # T7-03 A25
             for r in reversed(ds[:gioihan]):
@@ -1005,7 +1004,7 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
                 if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
                     t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0], link_song=song)
                 elif r[1] == "nguoi" and r[7]:   # 0.11.0 P17 T8-05 (CDA PT-T805-TEPTIN (b)): thẻ tệp đã gửi (TC_teptin)
-                    t["tep"] = _tep_tin_nguoi(r[7], ml.get(r[0]), thumuc)
+                    t["tep"] = _tep_tin_nguoi(r[7], r[4])   # cách C (CDA 54.1): giờ gửi + 03 ngày
                 tin.append(t)
             ket = [p for p in (_doc_phu(r[0]) for r in cn.execute(   # tin kết quả Lưu / Từ chối của CẢ cuộc (không chỉ trang này)
                 "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
@@ -1305,62 +1304,29 @@ def _tep_trong(goc: Path, rel) -> Path | None:
     return that
 
 
-def _luot_theo_tin(hoithoai_id: str, ds_tin: set, thumuc=None) -> dict:
-    """0.11.0 P17 T8-05 (CPO HOI-T805-BAICU cách B – `tep_json` giữ nguyên {ma_tep, ten, co}): mã tin hỏi → mã lượt chứa tệp
-    đính kèm, tra G02 của cuộc (`ketqua_json.tin_hoi_id`, ghi lúc `mo_g02`). Lượt chạy tiếp (có `luot_goc`) không chứa tệp
-    đính kèm → bỏ qua khi cùng tin có lượt gốc. Lỗi đọc → {} (thẻ hiện "không còn")."""
-    try:
-        cn = ketnoi.mo("Viecnen", thumuc)
-        try:
-            ds = cn.execute("SELECT id, ketqua_json FROM viecnen WHERE loai = ? AND khoa_chongtrung = ?",
-                            (luot.LOAI, luot.LOAI + ":" + hoithoai_id)).fetchall()
-        finally:
-            cn.close()
-    except Exception:  # noqa: BLE001
-        log.warning("Chưa đọc được G02 để tra thư mục lượt của tin hỏi", exc_info=True)
-        return {}
-    ra, tiep = {}, {}
-    for ma, kq in ds:
-        try:
-            d = json.loads(kq) if kq else {}
-        except ValueError:
-            continue
-        tin = d.get("tin_hoi_id") if isinstance(d, dict) else None
-        if isinstance(ma, str) and tin in ds_tin:
-            (tiep if d.get("luot_goc") else ra).setdefault(tin, ma)
-    return {**tiep, **ra}
-
-
-def _tep_tin_nguoi(tep, ma_luot, thumuc=None) -> list[dict]:
-    """0.11.0 P17 T8-05 (QĐ448 TC_teptin; CDA PT-T805-TEPTIN, phiếu 23 mục 54): thẻ tệp của 01 tin hỏi [{ten, co, con}].
-    `con` = tệp còn trong thư mục lượt `ma_luot`: tên trên đĩa = băm + đuôi lọc theo `_DUOI` (như `_tep_cho`), kiểm qua
-    `_tep_trong` mỗi lần đọc. Không trả mã tệp, mã lượt, đường dẫn. Không rõ lượt / mã sai → `con` false."""
+def _tep_tin_nguoi(tep, luc, bay=None) -> list[dict]:
+    """0.11.0 P17 T8-05 (QĐ448 TC_teptin; CDA PT-T805-TEPTIN, phiếu 23 mục 54.1 – cách C, CPO HOI-T805-BAICU-TL2): thẻ tệp của
+    01 tin hỏi [{ten, co, con}]. `con` = bây giờ < giờ gửi tin + `loidan.GIU_GIAY` (QĐ458 giữ tệp tạm 03 ngày; lịch dọn theo
+    cùng mốc). `tep_json` giữ nguyên {ma_tep, ten, co}; không đọc thêm CSDL, đĩa; không trả mã tệp, mã lượt, đường dẫn.
+    Giờ gửi đọc không được → `con` false."""
     if isinstance(tep, str):
         try:
             tep = json.loads(tep)
         except ValueError:
             return []
-    goc = None
-    if isinstance(ma_luot, str):
-        try:
-            goc = loidan.thumuc_luot(ma_luot, thumuc)
-        except ValueError:
-            goc = None
+    try:
+        con = (bay or muigio.bay()) < datetime.fromisoformat(str(luc)) + timedelta(seconds=loidan.GIU_GIAY)
+    except (TypeError, ValueError):
+        con = False
     ra = []
     for x in tep if isinstance(tep, list) else []:
         if not isinstance(x, dict):
             continue
-        ten, ma = str(x.get("ten") or ""), x.get("ma_tep")
         try:
             co = max(0, int(x.get("co") or 0))
         except (TypeError, ValueError):
             co = 0
-        con = False
-        if goc is not None and isinstance(ma, str) and _MA_TEP.fullmatch(ma):
-            duoi = Path(ten).suffix.lower()
-            p = _tep_trong(goc, ma + (duoi if _DUOI.fullmatch(duoi) else ""))
-            con = bool(p and p.is_file())
-        ra.append({"ten": ten, "co": co, "con": con})
+        ra.append({"ten": str(x.get("ten") or ""), "co": co, "con": con})
     return ra
 
 

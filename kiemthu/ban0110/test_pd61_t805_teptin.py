@@ -1,16 +1,18 @@
 """Bài kiểm 0.11.0 P17 T8-05 – thẻ tệp trong tin đã gửi (QĐ448 TC_teptin; PD61; CDA PT-T805-TEPTIN, phiếu 23 mục 54;
-CPO HOI-T805-BAICU cách B: `tep_json` giữ nguyên {ma_tep, ten, co}, mã lượt tra ở G02 qua `tin_hoi_id`).
+CDA mục 54.1 cách C – CPO HOI-T805-BAICU-TL2: `tep_json` giữ nguyên {ma_tep, ten, co}; `con` = giờ gửi + GIU_GIAY).
 
 Hợp đồng 02 đầu: A31 POST /api/trochuyen → `hoi.tep` · màn xem GET /api/trochuyen/{id} → `tinnhan[i].tep` của vai "nguoi"
-= [{ten, co, con}] (không `ma_tep`, `luot`, đường dẫn); `con` = tệp còn trong thư mục lượt. Tin "ai" không đổi.
+= [{ten, co, con}] (không `ma_tep`, `luot`, đường dẫn); `con` = chưa quá 03 ngày từ lúc gửi (QĐ458). Tin "ai" không đổi.
 Dữ liệu tạm, CLI giả (giả `congai.goi`), 0 mạng, 0 ghi `/dulieu` thật.
 """
 import json
+from datetime import datetime, timedelta
 import shutil
 import unittest
 from unittest import mock
 from urllib.parse import quote
 
+from maychu.dulieu import muigio
 from maychu.hethong.mohinh import loidan, trochuyen
 from kiemthu.ban0110.test_p3_xungho_loidan import NenDl
 from kiemthu.ban0110.test_p6_thumuc_luot import bo_bien_dangnhap
@@ -64,20 +66,23 @@ class KiemT805TepTin(NenDl):
         self.assertNotIn(b, than)
         self.assertNotIn("tam_luot", than)
         tep = self.sql("Bot", "SELECT tep_json FROM tinnhan WHERE vai = 'nguoi'")
-        self.assertEqual({k for x in json.loads(tep[0][0]) for k in x}, {"ma_tep", "ten", "co"})   # cách B: tep_json giữ nguyên
+        self.assertEqual({k for x in json.loads(tep[0][0]) for k in x}, {"ma_tep", "ten", "co"})   # cách C: tep_json giữ nguyên
 
-    def test_xoa_thumuc_luot_con_false(self):
+    def test_ranh_gioi_giu_giay(self):
+        """Cách C (CDA 54.1): con = bây giờ < giờ gửi + GIU_GIAY – ±01 giây quanh mốc, 71 giờ 59 phút / 72 giờ 01 phút."""
         a = self.tai(b"abc", "Ghi chu.txt")
-        kq, ma_luot = self.gui("Xem tệp", [a])
-        shutil.rmtree(loidan.thumuc_luot(ma_luot, self.dl))
-        self.assertEqual(self.xem(kq["hoithoai_id"])[0]["tep"], [{"ten": "Ghi chu.txt", "co": 3, "con": False}])
+        kq, _ = self.gui("Xem tệp", [a])
+        luc = datetime.fromisoformat(kq["hoi"]["luc"])
+        for lech, mong in ((-1, True), (0, False), (1, False), (-60, True), (60, False)):
+            with mock.patch.object(muigio, "bay", return_value=luc + timedelta(seconds=loidan.GIU_GIAY + lech)):
+                self.assertEqual(self.xem(kq["hoithoai_id"])[0]["tep"], [{"ten": "Ghi chu.txt", "co": 3, "con": mong}], lech)
 
-    def test_xoa_mot_tep_chi_the_do_false(self):
+    def test_khong_doc_dia_khong_doc_g02(self):
         a = self.tai(b"mot", "A.txt")
-        b = self.tai(b"hai", "B.xlsx")
-        kq, ma_luot = self.gui("Hai tệp", [a, b])
-        (loidan.thumuc_luot(ma_luot, self.dl) / (a + ".txt")).unlink()
-        self.assertEqual([t["con"] for t in self.xem(kq["hoithoai_id"])[0]["tep"]], [False, True])
+        kq, ma_luot = self.gui("Một tệp", [a])
+        shutil.rmtree(loidan.thumuc_luot(ma_luot, self.dl))
+        self.sql("Viecnen", "DELETE FROM viecnen")
+        self.assertEqual(self.xem(kq["hoithoai_id"])[0]["tep"], [{"ten": "A.txt", "co": 3, "con": True}])   # trong 03 ngày
 
     def test_tin_ai_va_tin_khong_tep_khong_doi(self):
         a = self.tai(b"x", "X.txt")
@@ -90,26 +95,13 @@ class KiemT805TepTin(NenDl):
                 self.assertNotIn("tep", t)                                        # tin AI không tệp: như trước
         self.assertEqual([("tep" in t) for t in tin if t["vai"] == "nguoi"], [True, False])
 
-    def test_hai_cuoc_khong_lan_luot(self):
-        a = self.tai(b"1", "Mot.txt")
-        k1, l1 = self.gui("Cuộc 1", [a])
-        b = self.tai(b"22", "Hai.txt")
-        k2, _ = self.gui("Cuộc 2", [b])
-        shutil.rmtree(loidan.thumuc_luot(l1, self.dl))
-        self.assertFalse(self.xem(k1["hoithoai_id"])[0]["tep"][0]["con"])
-        self.assertTrue(self.xem(k2["hoithoai_id"])[0]["tep"][0]["con"])
-
-    def test_g02_mat_dong_con_false(self):
-        a = self.tai(b"g", "G.txt")
-        kq, _ = self.gui("Mất G02", [a])
-        self.sql("Viecnen", "DELETE FROM viecnen")
-        self.assertEqual(self.xem(kq["hoithoai_id"])[0]["tep"], [{"ten": "G.txt", "co": 1, "con": False}])
-
-    def test_tep_tin_nguoi_chan_ma_sai(self):
+    def test_tep_tin_nguoi_du_lieu_hong(self):
+        bay = datetime.fromisoformat("2026-12-05T10:00:00+07:00")
         ra = trochuyen._tep_tin_nguoi([{"ma_tep": "../x", "ten": "a.txt", "co": "3"}, "rac", {"ten": "b", "co": "x"}],
-                                      "../ngoai", self.dl)
-        self.assertEqual(ra, [{"ten": "a.txt", "co": 3, "con": False}, {"ten": "b", "co": 0, "con": False}])
-        self.assertEqual(trochuyen._tep_tin_nguoi("khong phai json", None, self.dl), [])
+                                      "2026-12-05T09:00:00+07:00", bay)
+        self.assertEqual(ra, [{"ten": "a.txt", "co": 3, "con": True}, {"ten": "b", "co": 0, "con": True}])
+        self.assertEqual(trochuyen._tep_tin_nguoi([{"ten": "c", "co": 1}], "khong phai gio", bay), [{"ten": "c", "co": 1, "con": False}])
+        self.assertEqual(trochuyen._tep_tin_nguoi("khong phai json", None, bay), [])
 
 
 if __name__ == "__main__":
