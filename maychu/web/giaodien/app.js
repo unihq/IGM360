@@ -3268,7 +3268,7 @@ function tkMo() {
     + tkIc(x.ic, 'var(--chu)', 16) + '<span class="tk-f">' + esc(x.nhan()) + '</span>' + (x.phim ? '<span class="p17-phim">' + esc(x.phim()) + '</span>' : '')
     + '</button>').join('');
   m.hidden = false; const r = n.getBoundingClientRect(), q = g.getBoundingClientRect();
-  m.style.left = Math.round(r.left - q.left) + 'px'; m.style.bottom = Math.round(q.bottom - r.top + 6) + 'px';
+  m.style.left = Math.round(r.left - q.left) + 'px'; m.style.bottom = Math.round(q.bottom - r['top'] + 6) + 'px';
   n.setAttribute('aria-expanded', 'true'); const b = m.querySelector('button'); if (b) b.focus(); }
 function tkDong(tra) { const m = $('#tk-menu'); if (!m || m.hidden) return false; m.hidden = true;
   const n = $('#tk-cong'); if (n) { n.setAttribute('aria-expanded', 'false'); if (tra) n.focus(); } return true; }
