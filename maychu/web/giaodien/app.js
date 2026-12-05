@@ -1453,7 +1453,7 @@ const datGhim = k => { if (!D.htId) { D.ghimMoi = k; return Promise.resolve(true
 const ghimKhoa = () => { const v = ghimId(); if (!v || v.includes('|')) return v; const x = timMh(v); if (x) { datGhim(x.m.khoa); return x.m.khoa; } return v; };
 // <GHIMMAY> 0.11.0 P17 T8-02 – A27 (PD62; CDA PTD-23 mục 46.2, M1 A): ghim mô hình theo cuộc lưu ở máy chủ (H07 `mohinh_ghim`) –
 // nguồn duy nhất. D.tcGhim[cuộc] = khóa máy chủ trả (null = chưa ghim). KHO_GHIM chỉ còn là khóa chờ chuyển của bản trước: mở
-// cuộc có khóa cũ → gửi A27, CHỈ xóa khi A27 trả 200; lỗi → giữ khóa, thử lại lần mở sau (phiếu dựng dòng 499).
+// cuộc có khóa cũ mà máy chủ CHƯA ghim → gửi A27, CHỈ xóa khi A27 trả 200 (máy chủ đã ghim → bỏ khóa cũ); lỗi → giữ khóa, thử lại lần mở sau (phiếu dựng dòng 499).
 function ghimMay(ht, tc) { if (ht) (D.tcGhim = D.tcGhim || {})[ht] = tc && tc.mohinh_id ? tc.mohinh_id : null; }
 async function ghimGui(ht, k, baoLoi) {   // true = máy chủ đã ghi; chọn ở khung chat (baoLoi): hiện ngay, lỗi thì trả lại ghim cũ
   const cu = D.tcGhim && ht in D.tcGhim ? D.tcGhim[ht] : undefined; if (baoLoi) ghimMay(ht, {mohinh_id: k});
@@ -1464,8 +1464,10 @@ async function ghimGui(ht, k, baoLoi) {   // true = máy chủ đã ghi; chọn 
     return false; } }
 async function ghimChuyen(ht, tc) {   // mở cuộc: nhận ghim máy chủ; còn khóa cũ ở trình duyệt thì chuyển lên (chạy ngầm)
   ghimMay(ht, tc); const cu = docGhim()[ht]; if (!cu) return;
-  if (cu === D.tcGhim[ht]) { luuGhim(ht, null); return; }
-  if (await ghimGui(ht, cu, false) && D.htId === ht && typeof veNutMh === 'function') veNutMh(); }
+  if (D.tcGhim[ht]) { luuGhim(ht, null); return; }   // CDA N-T802-1: máy chủ đã có ghim → khóa cũ lỗi thời, bỏ, không gửi
+  const cho = (D.ghimCho = D.ghimCho || {})[ht] = ghimGui(ht, cu, false);   // CDA NÊN (phiếu 23 mục 47): guiTin chờ lời hứa này
+  const ok = await cho; if (D.ghimCho[ht] === cho) delete D.ghimCho[ht];
+  if (ok && D.htId === ht && typeof veNutMh === 'function') veNutMh(); }
 // </GHIMMAY>
 const nhomChinh = () => D.dsmh ? D.dsmh.nhom.find(n => n.chinh) || null : null;
 // Mặc định của 01 loại việc (Đ6): {g, m}; m trống = "mặc định của nguồn" g; chưa đặt hoặc cả nhóm đã mất = nguồn chính, m trống
@@ -3122,7 +3124,8 @@ async function guiTin(chu) {
   $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); if (typeof ttCnBo === 'function') ttCnBo(); S.tc = 'dang'; ve();
   const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight;   // vừa gửi: đưa tới đáy
   if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: gửi tin → theo đáy lại, ẩn nút
-  try { const ht0 = D.htId, gh = ghimKhoa();   // QĐ180: mỗi tin gửi kèm khóa mô hình ghim (trình duyệt nhớ)
+  try { if (D.htId && D.ghimCho && D.ghimCho[D.htId]) await D.ghimCho[D.htId];   // T8-02 (CDA NÊN): đang chuyển khóa ghim cũ → chờ xong rồi gửi
+    const ht0 = D.htId, gh = ghimKhoa();   // QĐ180: mỗi tin gửi kèm khóa mô hình ghim (trình duyệt nhớ)
     const kq = await api('/trochuyen', {hoithoai_id: D.htId, noidung: nd, mohinh_id: gh});   // api() thêm nen: true
     if (kq.trung) { o.value = nd; cao(); await moHt(kq.hoithoai_id); return; }   // N5 (CDA, cách a): cuộc đang có lượt chạy (mở ở 02 nơi) → trả câu hỏi về ô nhập, vẽ cuộc thật, nối vào lượt đang chạy
     if (!D.htId) $('#tc-tieude').textContent = nd.slice(0, 80);

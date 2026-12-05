@@ -280,6 +280,26 @@ class KiemTrangGhim(unittest.TestCase):
         o = chay_trang("ghimChuyen('h1', {mohinh_id: '" + OPUS + "'})", kho={"h1": OPUS})
         self.assertEqual((o["goi"], o["kho"], o["tc"]), ([], {}, {"h1": OPUS}))
 
+    def test_n_t802_1_may_chu_da_ghim_khoa_cu_khac(self):
+        """CDA N-T802-1: 02 trình duyệt – máy chủ đã ghim X (trình duyệt 1 vừa chọn), trình duyệt 2 còn khóa cũ Y →
+        0 lần gọi A27, khóa cũ bị xóa, ghim vẫn là X (H07 là nguồn duy nhất, M1 A)."""
+        o = chay_trang("ghimChuyen('h1', {mohinh_id: '" + SONNET + "'})", tra=TRA_OPUS, kho={"h1": OPUS, "h2": SONNET})
+        self.assertEqual((o["goi"], o["kho"], o["tc"], o["id"]), ([], {"h2": SONNET}, {"h1": SONNET}, SONNET))
+
+    def test_gui_cho_chuyen_khoa_xong(self):
+        """CDA NÊN: đang chuyển khóa cũ → D.ghimCho[cuộc] giữ lời hứa (guiTin chờ), xong thì bỏ; ghim lúc đó = khóa đã chuyển."""
+        o = chay_trang("(async () => { const p = ghimChuyen('h1', {mohinh_id: null}); const dang = !!(D.ghimCho && D.ghimCho.h1);"
+                       " await D.ghimCho.h1; const id = ghimId(); await p; return [dang, id, 'h1' in D.ghimCho]; })()",
+                       tra=TRA_OPUS, kho={"h1": OPUS})
+        self.assertEqual(o["kq"], [True, OPUS, False])
+        o = chay_trang("ghimChuyen('h1', {mohinh_id: null}).then(() => Object.keys(D.ghimCho))", loi="Mất kết nối",
+                       kho={"h1": OPUS})
+        self.assertEqual((o["kq"], o["kho"]), ([], {"h1": OPUS}))                       # lỗi cũng bỏ lời hứa (không kẹt gửi)
+        gui = doc_js()
+        gui = gui[gui.index("async function guiTin(chu) {"):]
+        cho = gui.index("if (D.htId && D.ghimCho && D.ghimCho[D.htId]) await D.ghimCho[D.htId];")
+        self.assertLess(cho, gui.index("gh = ghimKhoa()"))                                # chờ trước khi đọc khóa ghim
+
     def test_mo_cuoc_khong_khoa_cu(self):
         o = chay_trang("ghimChuyen('h1', {mohinh_id: '" + SONNET + "'})", kho={})
         self.assertEqual((o["goi"], o["tc"], o["id"]), ([], {"h1": SONNET}, SONNET))
