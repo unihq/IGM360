@@ -2913,12 +2913,12 @@ if (tdCoTrang()) tdVeNutDung();
 // → menu chỉ "Bỏ ghim" (ghim đầu – học pin-bar của mã tham khảo); bấm chữ ghim → nhảy tới tin, nháy 02 giây (M2; nháy khác giữ 1,2 giây);
 // tin chưa tải → lật trang `truoc` (PD48) tới khi thấy / hết lịch sử; không còn → chữ ghim màu --phu + hộp báo thông tin QĐ568 (9).
 // Không lưu ghim ở trình duyệt (0 localStorage); chữ ghim qua esc(); trang chỉ đọc khóa `ma` của 409.
-const GT = {ds: [], ht: null, dang: false, mat: null}, GT_LAT_TOI_DA = 20;   // lật trang tối đa 20 lần × 200 tin (CDA 70.3: có điểm dừng)
+const GT = {ds: [], ht: null, dang: false, mat: null, xoa: false}, GT_LAT_TOI_DA = 20;   // lật trang tối đa 20 lần × 200 tin (CDA 70.3: có điểm dừng)
 const gtCo = x => !!x && x.vai === 'ai' && String(x.noidung || '').trim() !== '';   // M3 = B: tin AI đã lưu, có chữ
 const gtChu = s => ttMdChu(s).replace(/\s+/g, ' ').trim();   // chữ thường 01 dòng (như khối trích L3b)
 const gtViec = bo => (bo ? CHU_G1['9'][6] : CHU_G1['8'][0]).toLowerCase();   // {việc} của TẠM P14-03 = chữ nút viết thường
 function gtNut(x) {   // nút trong hàng thao tác tin AI (cùng cỡ nút Trích dẫn: 28 × 28, điện thoại 44 × 44)
-  if (!gtCo(x)) return '';
+  if (!gtCo(x) || GT.xoa) return '';   // cuộc trong mục Đã xóa chỉ đọc → không Ghim tin / Bỏ ghim (QĐ727 (1), CPO T903a-SUA)
   const on = !!x.ghim, nhan = on ? CHU_G1['9'][6] : CHU_G1['8'][0];
   return '<button class="nut-ico nho tt-nut gt-nut" aria-label="' + esc(nhan) + '" title="' + esc(nhan) + '" aria-pressed="' + on + '" data-ghim-tin="' + esc(x.id) + '">'
     + icoMau(ICON[on ? 'pin-off' : 'pin'], on ? 'var(--xanh-chu)' : 'var(--phu)', 15) + '</button>';
@@ -2943,7 +2943,7 @@ async function gtGhim(id, ghim) {   // A29 – nút ở tin và mục "Bỏ ghim
 }
 async function gtNap() {   // A30 của cuộc đang mở; đổi cuộc giữa chừng → bỏ kết quả; lỗi đọc → không vẽ thanh (màn giữ nguyên)
   const id = D.htId; GT.mat = null;
-  if (!id) { GT.ds = []; GT.ht = null; gtVe(); return; }
+  if (!id) { GT.ds = []; GT.ht = null; GT.xoa = false; gtVe(); return; }
   try { const d = await api('/trochuyen/' + encodeURIComponent(id) + '/ghim'); if (D.htId !== id) return; GT.ds = (d && d.ds) || []; }
   catch (e) { if (D.htId !== id) return; GT.ds = []; }
   GT.ht = id; gtVe();
@@ -2955,12 +2955,12 @@ function gtVe() {
   const g = ds[0], chu = gtChu(g.chu), mat = GT.mat === g.tin_id;
   b.hidden = false;
   b.innerHTML = icoMau(ICON.pin, 'var(--xanh-chu)', 15) + '<b>' + esc(C[0]) + '</b>'
-    + '<button type="button" class="gt-chu' + (mat ? ' mat' : '') + '" data-ghim-di="' + esc(g.tin_id) + '" aria-label="' + esc(C[7].replace('{chữ}', chu)) + '">' + esc(chu) + '</button>'
+    + '<button type="button" class="gt-chu' + (mat ? ' mat' : '') + '" data-ghim-di="' + esc(g.tin_id) + '" aria-label="' + esc(C[7].replace('{chữ}', () => chu)) + '">' + esc(chu) + '</button>'
     + (ds.length > 1 ? '<span class="gt-them">' + esc(C[1].replace('{n}', hai(ds.length - 1))) + '</span>' : '')
-    + '<button type="button" class="nut-ico gt-ba" aria-label="' + esc(C[4]) + '" title="' + esc(C[4]) + '" aria-haspopup="menu" aria-expanded="false" data-ghim-ba>'
+    + (GT.xoa ? '' : '<button type="button" class="nut-ico gt-ba" aria-label="' + esc(C[4]) + '" title="' + esc(C[4]) + '" aria-haspopup="menu" aria-expanded="false" data-ghim-ba>'
     + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button>'
     + '<div class="tcm-menu gt-menu" role="menu" aria-label="' + esc(C[4]) + '" hidden><button type="button" role="menuitem" data-ghim-bo="' + esc(g.tin_id) + '">'
-    + icoMau(ICON['pin-off'], 'var(--chu)', 16) + '<span>' + esc(C[6]) + '</span></button></div>';
+    + icoMau(ICON['pin-off'], 'var(--chu)', 16) + '<span>' + esc(C[6]) + '</span></button></div>');   // Đã xóa: không ⋯ (menu chỉ có "Bỏ ghim")
   gtDatTren();
 }
 function gtDatTren() {   // điện thoại: dính ngay dưới đầu màn cuộc (56 + cao .tc-dau – xuống dòng thì cao đổi); máy tính: ngang đúng cột
@@ -2981,7 +2981,8 @@ function gtMenu(mo) {   // ⋯ "Tùy chọn ghim": mở / đóng menu thanh; Esc
 async function gtDi(id) {   // nhảy tới tin đã ghim: đã tải → cuộn + nháy 02 giây; chưa tải → lật trang `truoc`; hết lịch sử → báo (9)
   const tim = () => document.querySelector('#ds-tin .tn[data-tin="' + CSS.escape(id) + '"]');
   const ht = D.htId; let e = tim();
-  for (let i = 0; !e && i < GT_LAT_TOI_DA && P14.tinCu && D.htId === ht; i++) { await p14TinCu(200); e = tim(); }
+  const cho = async () => { for (let k = 0; k < 100 && P14.dangTin && D.htId === ht; k++) await new Promise(r => setTimeout(r, 50)); };   // CDA N1: đang tải tin cũ (cuộn lên) → chờ, không đếm vòng trống
+  for (let i = 0; !e && i < GT_LAT_TOI_DA && P14.tinCu && D.htId === ht; i++) { await cho(); await p14TinCu(200); e = tim(); }
   if (D.htId !== ht) return;
   if (!e) { GT.mat = id; gtVe(); bao(CHU_G1['9'][8], 'thongtin'); return; }
   if (typeof CU === 'object') CU.theo = false;
@@ -3192,6 +3193,7 @@ async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTri
   if (typeof gyBo === 'function') gyBo();   // T8-07 PD63: sang cuộc khác / tải lại cuộc bỏ gợi ý
   if (XT && XT.ht !== id) dongXem();   // 0.11.0 PD84: sang cuộc khác thì đóng khung xem
   const d = await api('/trochuyen/' + encodeURIComponent(id)); D.htId = id; P14.tinCu = !!d.con_cu;   // P14 T5-05: 30 tin cuối + còn tin cũ
+  if (typeof GT === 'object') GT.xoa = d.trangthai === 'daxoa';   // 0.11.0 T9-03a: cuộc Đã xóa chỉ đọc → ẩn Ghim tin / Bỏ ghim (QĐ727 (1)) – trước veTin
   if (typeof ghimChuyen === 'function') ghimChuyen(id, d.tuychon);   // 0.11.0 T8-02 A27: ghim theo cuộc từ máy chủ, chuyển khóa cũ
   D.nenBat = !!d.nen_bat; D.htNen = d.nen !== false; p13NutTc();   // 0.11.0 P13 T3-06: cờ toàn hệ thống + công tắc tự tóm của cuộc
   $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh(); if (typeof p14HenDoc === 'function') p14HenDoc(id);   // P14 PD50: tự đọc sau 400 ms

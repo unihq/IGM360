@@ -81,6 +81,28 @@ class KiemNutGhim(unittest.TestCase):
         for x in d:
             self.assertIn("nut-ico nho tt-nut gt-nut", x)                             # cùng cỡ nút Trích dẫn 28 (điện thoại 44)
 
+    def test_cuoc_da_xoa_khong_ghim(self):
+        # CPO T903a-SUA (QĐ727 (1)): cuộc trong mục Đã xóa chỉ đọc → không nút "Ghim tin" / "Bỏ ghim", thanh không có ⋯ (menu chỉ "Bỏ ghim")
+        d = chay("GT.xoa = true; const n = [gtNut(%s), gtNut(Object.assign({}, %s, {ghim: true}))]; GT.ds = [{tin_id: 't1', chu: 'A'}]; GT.ht = 'h1'; gtVe();"
+                 " console.log(JSON.stringify([n, THANH.innerHTML, THANH.hidden]));" % (json.dumps(AI, ensure_ascii=False), json.dumps(AI, ensure_ascii=False)))
+        self.assertEqual(d[0], ["", ""])
+        self.assertNotIn("data-ghim-ba", d[1])
+        self.assertNotIn("data-ghim-bo", d[1])
+        self.assertIn('data-ghim-di="t1"', d[1])                                      # vẫn xem / nhảy tới tin đã ghim
+        self.assertFalse(d[2])
+        js = kn_node.doc("app.js")
+        m = js[js.index("async function moHt(id) {"):]
+        self.assertLess(m.index("if (typeof GT === 'object') GT.xoa = d.trangthai === 'daxoa';"), m.index("veTin(d.tinnhan)"))   # đặt cờ trước khi vẽ tin
+        self.assertIn("if (!id) { GT.ds = []; GT.ht = null; GT.xoa = false; gtVe(); return; }", js)                          # cuộc mới bỏ cờ
+
+    def test_nhay_toi_cho_tai_tin_cu(self):
+        # CDA N1: đang tải tin cũ (P14.dangTin – p14TinCu trả ngay) → chờ, không đếm 20 vòng trống rồi báo nhầm (9)
+        d = chay("let thuc = 0, trong = 0; P14.tinCu = true; P14.dangTin = true; setTimeout(() => { P14.dangTin = false; }, 120);"
+                 " async function p14TinCu(n) { if (P14.dangTin) { trong++; return; } thuc++; P14.tinCu = false; }"
+                 " gtDi('t9').then(() => console.log(JSON.stringify([thuc, trong, BAO])));")
+        self.assertEqual(d[:2], [1, 0])
+        self.assertEqual(d[2], [["Tin này không còn trong lịch sử đã lưu", "thongtin"]])
+
     def test_ma_tin_qua_esc(self):
         d = chay("console.log(JSON.stringify(gtNut({id:'a\"><b>', vai:'ai', noidung:'x'})));")
         self.assertNotIn('"><b>', d)
@@ -194,6 +216,7 @@ class KiemNoiSuKien(unittest.TestCase):
         self.assertIn("'&gioihan=' + (gioihan || P14_TIN)", self.js)                                       # PD48 giữ 30 / lần
         self.assertIn(".tn.nhay2>.tn-noi{animation:tt-nhay 2s ease-out}", self.h)
         self.assertIn(".tn.nhay>.tn-noi{animation:tt-nhay 1.2s ease-out}", self.h)                         # nháy khác giữ 1,2 giây
+        self.assertLess(self.h.index(".tn.nhay2>"), self.h.index("/* 0.9.0 – phông nền Mẫu 1"))             # ban090: khối 0.9.0 trở đi cấm chuyển động
 
     def test_esc_dong_menu_pha_bat(self):
         self.assertIn("ev.preventDefault(); ev.stopImmediatePropagation(); gtMenu(false);", self.k)
@@ -212,11 +235,12 @@ class KiemNoiSuKien(unittest.TestCase):
         c = self.h[i:self.h.index("/* het T9-03a */", i)]
         self.assertIsNone(re.search(r"border-left|#[0-9a-fA-F]{3,8}\b", c))                               # QĐ575, 0 mã màu
         self.assertEqual(set(re.findall(r"font-size:(\d+)px", c)), {"12", "13"})
-        self.assertIn("#app:not(.mb) #p08 .tc-ghim{margin:24px var(--gt-phai,max(24px,calc((100% - 860px)/2))) 0"
-                      " var(--gt-trai,max(24px,calc((100% - 860px)/2)))}", c)                                # ngang theo cột tin, cách đầu màn 24
+        self.assertIn("#app:not(.mb) #p08 .tc-ghim{margin:24px var(--gt-phai) 0 var(--gt-trai)}", c)          # ngang theo cột tin, cách đầu màn 24
+        goc = self.h[self.h.index(":root{"):self.h.index("}", self.h.index(":root{"))]                        # ban0100 test_hemau: biến phải khai ở :root
+        self.assertIn("--tc-ghim-tren:121px;--gt-trai:max(24px,calc((100% - 860px)/2));--gt-phai:max(24px,calc((100% - 860px)/2))", goc)
         self.assertIn("b.style.setProperty('--gt-trai', Math.max(0, a.left - c.left) + 'px');", self.js)   # mép #ds-tin thật
         self.assertIn("new ResizeObserver(() => { if (GT.ds.length) gtDatTren(); }).observe(dsTin);", self.js)
-        self.assertIn(".mb #p08 .tc-ghim{position:sticky;top:var(--tc-ghim-tren,121px)", c)
+        self.assertIn(".mb #p08 .tc-ghim{position:sticky;top:var(--tc-ghim-tren)", c)
         self.assertIn(".mb .tc-ghim .gt-ba{width:44px;height:44px}", c)
         self.assertIn(".tc-ghim .gt-chu{flex:1;min-width:0;height:28px;line-height:28px;", c)                              # bộ đo chung G-NUT ≥ 24
         self.assertIn(".mb .tc-ghim .gt-chu{height:44px;line-height:44px}", c)                                              # điện thoại ≥ 44
