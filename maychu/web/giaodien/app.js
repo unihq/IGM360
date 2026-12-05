@@ -3077,7 +3077,8 @@ function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
   return !onCham(w); }
 const onTran = h => Math.round(h * 0.4);
 function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộn trong ô
-  if (!o || !o.style) return; const tran = onTran(innerHeight);
+  if (!o || !o.style) return; if (!o.value) { o.style.height = ''; o.style.overflowY = ''; return; }   // ô trống: 01 dòng (CSS) – chữ gợi ý dài không kéo ô cao (đo 390: 40)
+  const tran = onTran(innerHeight);
   o.style.height = 'auto'; o.style.height = Math.min(o.scrollHeight, tran) + 'px'; o.style.overflowY = o.scrollHeight > tran ? 'auto' : 'hidden'; }
 // PD70 (CDO 5.399 f, 5.401; Quychuan dòng 211 khe 08): --cao-nhap = từ đáy cửa sổ tới mép trên khối ô nhập .tc-day màn 08, đo
 // getBoundingClientRect (số thô – G02); hộp báo có lớp tren-nhap đặt đáy cao hơn 08 px (index.html #tb-msg.tren-nhap), máy tính và điện

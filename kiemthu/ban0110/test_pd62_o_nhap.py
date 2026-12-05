@@ -89,13 +89,14 @@ class KiemPD62ONhap(unittest.TestCase):
         self.assertEqual(kq, 1)
 
     def test_pd62_o_tu_cao(self):
-        """Ô cao theo chữ tới 40% cửa sổ (900 → 360), quá thì cuộn trong ô; gõ trong #tc-o tự gọi."""
-        kq = chay("const a = {style: {}, scrollHeight: 100}, b = {style: {}, scrollHeight: 500}; onCao(a); onCao(b);"
-                  "innerHeight = 500; const c = {style: {}, scrollHeight: 500}; onCao(c);"
-                  "onGan(); const o = {id: 'tc-o', style: {}, scrollHeight: 60}; phat('input', o); const k = {id: 'x', style: {}, scrollHeight: 60}; phat('input', k);"
-                  "console.log(JSON.stringify([a.style, b.style, c.style, o.style.height, k.style.height || null]));")
+        """Ô cao theo chữ tới 40% cửa sổ (900 → 360), quá thì cuộn trong ô; ô trống về 01 dòng (chữ gợi ý dài ở 390 không kéo ô cao); gõ trong #tc-o tự gọi."""
+        kq = chay("const a = {value: 'x', style: {}, scrollHeight: 100}, b = {value: 'x', style: {}, scrollHeight: 500}; onCao(a); onCao(b);"
+                  "innerHeight = 500; const c = {value: 'x', style: {}, scrollHeight: 500}; onCao(c);"
+                  "const r = {value: '', style: {height: '200px', overflowY: 'auto'}, scrollHeight: 40}; onCao(r);"
+                  "onGan(); const o = {id: 'tc-o', value: 'x', style: {}, scrollHeight: 60}; phat('input', o); const k = {id: 'x', value: 'x', style: {}, scrollHeight: 60}; phat('input', k);"
+                  "console.log(JSON.stringify([a.style, b.style, c.style, r.style, o.style.height, k.style.height || null]));")
         self.assertEqual(kq, [{"height": "100px", "overflowY": "hidden"}, {"height": "360px", "overflowY": "auto"},
-                              {"height": "200px", "overflowY": "auto"}, "60px", None])
+                              {"height": "200px", "overflowY": "auto"}, {"height": "", "overflowY": ""}, "60px", None])
 
     def test_pd62_textarea_giu_id(self):
         """#tc-o là <textarea rows="1"> (giữ id, giữ chữ gợi ý cũ); 0 <input id="tc-o">."""
