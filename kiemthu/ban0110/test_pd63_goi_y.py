@@ -153,6 +153,20 @@ class KiemA28(NenApi):
         self.assertEqual(self.api().post("/api/trochuyen/goiy", json={}, headers=H).status_code, 404)
         self.assertEqual(self.goi, [])
 
+    def test_cuoc_da_xoa_404(self):
+        # CDA SOAT-T807-KQ NÊN (1), CPO tự áp 05/12: cuộc ở mục "Đã xóa" → 404 như N-T804-1 (`_cua_dung`), 0 lượt AI
+        from maychu.dulieu import ketnoi
+        cn = ketnoi.mo("Bot", self.nen.dl)
+        try:
+            cn.execute("UPDATE hoithoai SET trangthai = 'daxoa' WHERE id = ?", (self.ht,))
+            cn.commit()
+        finally:
+            cn.close()
+        self.assertEqual(self.hoi().status_code, 404)
+        with self.assertRaises(LookupError):
+            goiy._doc_tin(self.ht, self.nen.ng, self.nen.dl)
+        self.assertEqual(self.goi, [])
+
     def test_dang_chay_409(self):
         with goiy._KHOA_CHUNG:
             goiy._DANG.add(self.ht)

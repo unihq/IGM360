@@ -175,7 +175,10 @@ def _doc_tin(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> list:
     from maychu.hethong.mohinh import trochuyen
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        trochuyen._cuoc_cua(cn, hoithoai_id, nguoidung_id)   # người ngoài cuộc / không có → LookupError (404)
+        # người ngoài cuộc / không có / cuộc ở mục "Đã xóa" → LookupError (404) – CDA SOAT-T807-KQ NÊN (1), CPO tự áp 05/12:
+        # cùng hành vi N-T804-1 (`_cua_dung`, hợp đồng A28 có 404)
+        if not trochuyen._cua_dung(cn, hoithoai_id, nguoidung_id):
+            raise LookupError("khong_co")
         # RA-T807-2 (CPO 19:16): chỉ tin người dùng + tin AI ĐÃ XONG (`trangthai` 'xong'), chỉ nội dung – bỏ tin hệ thống
         # (lỗi, xin duyệt, báo), tin AI lỗi / dừng dở; không đọc `tep_json`
         ds = cn.execute("SELECT vai, noidung FROM tinnhan WHERE hoithoai_id = ?"

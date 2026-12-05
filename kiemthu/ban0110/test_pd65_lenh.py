@@ -196,5 +196,26 @@ class KiemGoiY(unittest.TestCase):
         self.assertIn("gySauLuot(pX)", js[js.index("const pX = xongLuot(ds, e.tra_loi, gh);"):][:400])
 
 
+class KiemCssBangLenh(unittest.TestCase):
+    """CDO SOAT-T807-GD L1 (05/12/2026 20:03): ở 1024 mô tả /model, /export bị cắt "…" – bản vẽ HC17c mô tả xuống dòng
+    (dòng 52). `.lh-x` khối thường (không flex, không overflow:hidden), `.lh-m` không nowrap / ellipsis; điện thoại giữ cột."""
+
+    def quy_tac(self, chon: str) -> str:
+        from pathlib import Path
+        css = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
+        m = re.search(r"\n" + re.escape(chon) + r"\{([^}]*)\}", css)
+        self.assertIsNotNone(m, chon)
+        return m.group(1)
+
+    def test_mo_ta_xuong_dong_khong_cat(self):
+        x, mo = self.quy_tac(".lh-x"), self.quy_tac(".lh-m")
+        self.assertIn("display:block", x)
+        for cam in ("overflow:hidden", "display:flex"):
+            self.assertNotIn(cam, x)
+        for cam in ("nowrap", "ellipsis", "overflow"):
+            self.assertNotIn(cam, mo)
+        self.assertIn("display:flex", self.quy_tac(".mb .lh-x"))                        # 390: tên trên, mô tả dưới
+
+
 if __name__ == "__main__":
     unittest.main()

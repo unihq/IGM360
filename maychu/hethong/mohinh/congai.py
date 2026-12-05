@@ -2506,7 +2506,8 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     (`loc_cau.can_tra_web`, không chắc thì gửi); PD44 – `muc_cuoc` = mức suy nghĩ cuộc đã chọn (H07, giữ cho mọi câu), chưa
     chọn mà câu đơn giản → mức thấp; lượt chạy tiếp sau duyệt (`ma_phien`) không gắn mức. Kết quả mang `token_vao` (7b).
     0.11.0 P17 T8-07 PD63 (bảng 6, QĐ441): `muc_thap` = lượt việc nền gợi ý câu tiếp chạy ở mức suy nghĩ THẤP NHẤT của nguồn
-    (Claude `--effort low`; Codex đường exec giữ QĐ374 – không `-c`, theo mức mặc định). Chỉ áp cho lượt không phải trò chuyện."""
+    (Claude `--effort low`; Codex đi app-server KHÔNG người nghe `_goi_codex_nen` – RA-T807-1 cách B: `effort` thấp nhất,
+    tắt web, `ephemeral`; lỗi app-server không rơi về exec). Chỉ áp cho lượt không phải trò chuyện."""
     from maychu.hethong.mohinh import loc_cau
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
