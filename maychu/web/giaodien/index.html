@@ -1699,7 +1699,7 @@ body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-than{fl
 /* het T9-04 */
 /* 0.11.0 P18 T9-03b – danh sách ghim + mốc ghim (QĐ760 nút "+{n} ghim" viền --ke bo 6, cao 28 / 44, chevron-down 14; QĐ761 "Bỏ ghim" chữ
    thường; QĐ762 câu tin mất hiện luôn; QĐ759 B mốc ghim icon 12 --xanh-chu; VT-08 TẠM CDO 105 ds / menu / mat: danh sách đè đúng chỗ thanh,
-   cùng rộng, cao ≤ min(60vh, 440), dòng 40 (điện thoại 52), menu 180; CDO 119.Ve_M4B). 0 vạch mép trái (QĐ575), 0 chuyển động. */
+   cùng rộng, cao ≤ min(60vh, 440), dòng 40 (điện thoại 44), menu 180; CDO 119.Ve_M4B). 0 vạch mép trái (QĐ575), 0 chuyển động. */
 .tc-ghim .gt-them{height:28px;padding:0 6px 0 8px;border:1px solid var(--ke);border-radius:6px;background:var(--khoi);display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:12px;color:var(--phu);flex:none;cursor:pointer}
 .tc-ghim .gt-them[aria-expanded="true"]{background:var(--xam)}
 .gt-ds{position:absolute;top:0;left:0;right:0;z-index:6;display:flex;flex-direction:column;max-height:min(60vh,440px);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15)}
@@ -1726,6 +1726,14 @@ body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-than{fl
 .tt-moc-muc .gm{display:inline-flex;vertical-align:-2px;margin-right:6px;color:var(--xanh-chu)}
 .tt-moc-muc .gm svg{width:13px;height:13px}
 /* het T9-03b */
+/* 0.11.0 P18 T9-05 bộ chọn mô hình (HC-P17-11, L-C9-MHBANG; CDO 117.Sansang_T905 T905-3, T905-9…13): bảng neo mép phải khung ô nhập
+   (.tc-duoi trùng mép phải .tc-nhap ở mọi khổ) thay vì mép trái nút – không tràn mép phải, 390 không nới trang; đáy bảng cách đỉnh nút 14 (CPO T905-11);
+   rộng 330, cao tối đa 440 / 380, nội dung bên trong giữ nguyên. Ô "Tìm nguồn, mô hình…" có tiêu điểm: viền chọn như .lop .o-nhap:focus-within */
+#p08 .tc-duoi{position:relative}
+#p08 .tc-duoi>#mh-chat{position:static}
+#p08 #mh-chat .mh-bang{left:auto;right:0;bottom:calc(100% + 14px)}
+.mh-tim:focus-within{border-color:var(--xanh-chu);box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.2)}
+/* het T9-05 */
 /* 0.10.1 P3 – cột hội thoại kéo độ rộng, thu gọn (QĐ426, QĐ427, QĐ672; Quychuan dòng 418; VE0101_11, _13): độ rộng --tc-cot đặt trên #p08
    (240 / 260 / 420, chừa khung chat ≥ 480); vạch kéo 2 px bo 1 giữa khe 08, rê / kéo / chọn phím hiện màu chính; thu gọn: dải 56 px còn
    03 nút (Mở lại cột · Trò chuyện mới · tìm – QĐ686). Chỉ máy tính. */

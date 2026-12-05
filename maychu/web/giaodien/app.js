@@ -1511,7 +1511,7 @@ function nutMh() { const c = dangChonChat(); if (!c.g) return '<span class="t12 
   const tieu = hong && hong.nghi ? chuNghi(hong.nghi, timNguon(hong.nghi.nguon_id)) + ' · tạm dùng ' + (timNguon(hong.nguon_id) ? tenLoai(timNguon(hong.nguon_id)).replace(/ /g, ' ') : 'mô hình')
     : hong ? ten + (hong.het ? ' đang hết hạn mức' : ' chưa dùng được') + ' · tạm dùng ' + (hong.dung ? tenMh(hong.dung, hong.nguon_id, null, true) : timNguon(hong.nguon_id) ? tenLoai(timNguon(hong.nguon_id)).replace(/ /g, ' ') : 'mô hình') + ' (mặc định)' + (hong.het ? ' cho tới khi đặt lại' : '')
     : tenNguon(c.g).replace(/\u00a0/g, ' ') + ' · ' + ten + (c.m ? ' · Bản cụ thể: ' + c.m.ma : '') + (c.ghim ? ' · đã ghim cho cuộc trò chuyện này' : ' · theo mặc định chung');
-  return '<button type="button" class="mh-nut' + (MH.noi === 'chat' ? ' mo' : '') + '" data-mhnut title="' + esc(tieu) + '"><span class="mh-cham"' + (hong ? ' style="background:var(--xem)"' : '') + '></span>' + esc(ten)
+  return '<button type="button" class="mh-nut' + (MH.noi === 'chat' ? ' mo' : '') + '" data-mhnut aria-haspopup="dialog" aria-expanded="' + (MH.noi === 'chat') + '" title="' + esc(tieu) + '"><span class="mh-cham"' + (hong ? ' style="background:var(--xem)"' : '') + '></span>' + esc(ten)
     + (c.ghim ? '<span aria-label="' + (hong ? 'ghim chưa dùng được' : 'đã ghim') + '">' + icoMau(ICON.pin, hong ? 'var(--xem)' : 'var(--phu)', 13) + '</span>' : '')
     + icoMau(ICON['chevron-down'], 'var(--phu)', 14) + '</button>'; }
 // N1: loại việc chưa đặt thì hộp "Đổi" ✓ ở "Mặc định của nguồn" của nguồn chính
@@ -1589,7 +1589,9 @@ document.addEventListener('click', async ev => {
   if ('mhdong' in d) { dongMh(); return; }   // không chặn: nút còn mở mục Mô hình AI
   if ('ivn' in d) { ev.stopImmediatePropagation(); bao(CHU_VN, 'thongtin'); return; }   // Z12: điện thoại bấm (i) hiện ô báo
   ev.stopImmediatePropagation();
-  if ('mhnut' in d) { MH.noi = MH.noi === 'chat' ? null : 'chat'; MH.tim = ''; MH.mo = null; veNutMh(); if (MH.noi && await napDsMh(true)) veLaiMh(); return; }
+  if ('mhnut' in d) { MH.noi = MH.noi === 'chat' ? null : 'chat'; MH.tim = ''; MH.mo = null; veNutMh();
+    if (MH.noi && ev.detail === 0) { const t = $('#mh-chat [data-mhtim]'); if (t && t.focus) t.focus(); }   // 0.11.0 P18 T9-05 (HC-P17-11, Quychuan 441): Enter / Space → ô tìm; chuột / chạm (detail ≥ 1) không – tránh bật bàn phím ảo
+    if (MH.noi && await napDsMh(true)) veLaiMh(); return; }
   if ('mhcu' in d) { MH.cu = !MH.cu; veLaiMh(); return; }   // QĐ311 G2: mở / gập dòng "Bản cũ (n)"
   if (d.mhnhom) { MH.mo = nhomDangMo(MH.noi) === d.mhnhom ? '' : d.mhnhom; veLaiMh(); return; }
   if (d.mhchon) { const x = timMh(d.mhchon); if (!x) return; const ten = tenMh(x.m.ma, x.g.nhom, x.g), tn = tenNguon(x.g).replace(/\u00a0/g, ' ');
@@ -3954,6 +3956,7 @@ function hdGan() {   // gắn 01 lần: nút micro, chip, phím
   const b = document.querySelector('[data-mic]'), g = document.getElementById('mic-ghi');
   if (b) { b.innerHTML = MIC_SVG.mic; b.setAttribute('aria-label', CHU_TC['20'][1]); b.classList.toggle('khong-mic', !micCo(window)); }   // TC_khongmic: không có nút
   if (g) g.innerHTML = micKhung();
+  const gui = document.querySelector('[data-tc-gui]'); if (gui) gui.setAttribute('aria-label', CHU_TC['20'][2]);   // 0.11.0 P18 T9-05 T905-7 (WCAG 4.1.2)
   const mh = document.getElementById('mh-chat');   // 02 chip đứng sau nút mô hình (khung index.html giữ nguyên – bài Y31)
   if (mh && !document.getElementById('muc-chat')) mh.insertAdjacentHTML('afterend', '<div class="mh-chon" id="muc-chat" hidden></div><div class="mh-chon" id="hm-chat" hidden></div>');
   document.addEventListener('click', ev => {
