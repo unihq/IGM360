@@ -1684,6 +1684,19 @@ body.dien-thoai #app.mb{overflow:visible}
 .mb .tc-ghim .gt-chu{height:44px;line-height:44px}
 .mb .tc-ghim .gt-menu{right:10px}
 /* het T9-03a */
+/* T9-04 khóa khung điện thoại (QĐ677: ô nhập + chọn mô hình đứng yên ở đáy trên thanh tab, chỉ vùng tin cuộn; Quychuan 139, tiêu chí 20, 22;
+   CDO 115.Doichieu_LC390 mục D T904-1…6). Gốc: .kh min-height 100dvh + #app.mb đệm đáy 60 → trang = cửa sổ + 60, .tc-than cao theo nội dung.
+   Chỉ điện thoại, chỉ màn cuộc đang mở (#p08 hiện, không phải danh sách .ds-mb): .kh = cửa sổ − thanh tab, chuỗi min-height 0 tới .tc-than cuộn
+   trong khối; khối nhập .tc-day là phần tử cuối nên đáy = mép trên thanh tab ở mọi số tin. JS giữ nguyên: vungCuon() chọn .tc-than khi có thanh cuộn. */
+body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)){height:calc(100vh - var(--cao-tab,60px));height:calc(100dvh - var(--cao-tab,60px));min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) .vung{min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) .cuon-trong{flex:1;min-height:0;display:flex;flex-direction:column}
+body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08{flex:1;min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08>.tc{flex:1;min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-giua{flex:1;min-height:0}
+body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-than{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#tc-tieude{overflow:hidden;text-overflow:ellipsis}   /* HC-P17-14 (a), Quychuan 132, 449, 450: như .td8-dong .f1 – tên cuộc cắt "…", không vẽ chồng nút mốc */
+/* het T9-04 */
 /* 0.10.1 P3 – cột hội thoại kéo độ rộng, thu gọn (QĐ426, QĐ427, QĐ672; Quychuan dòng 418; VE0101_11, _13): độ rộng --tc-cot đặt trên #p08
    (240 / 260 / 420, chừa khung chat ≥ 480); vạch kéo 2 px bo 1 giữa khe 08, rê / kéo / chọn phím hiện màu chính; thu gọn: dải 56 px còn
    03 nút (Mở lại cột · Trò chuyện mới · tìm – QĐ686). Chỉ máy tính. */
