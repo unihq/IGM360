@@ -15,6 +15,7 @@ import httpx
 
 from maychu.dulieu import khoitao, ketnoi, maso
 from maychu.hethong.mohinh import congai, dangnhap_goi as dg, danhmuc_mohinh as dm, trochuyen
+from maychu.hethong.mohinh import nangcli
 
 GOC = Path(__file__).resolve().parents[2]
 GD = GOC / "maychu/web/giaodien"
@@ -22,6 +23,7 @@ GD = GOC / "maychu/web/giaodien"
 
 class Nen(unittest.TestCase):
     def setUp(self):
+        self.enterContext(mock.patch.object(nangcli, "ban_trong_goi", return_value=None))   # SUA-MOC-AI (CPO cách A): móc GOI_AI_THAT – lớp nền của NenP13, NenP20, NenGoi, y33, y36: không chạy `claude --version` thật (nangcli.ban_trong_goi gọi tên trần) ở mọi lần dm.danh_sach
         self.tam = tempfile.TemporaryDirectory()
         g = self.g = Path(self.tam.name)
         self.cu = {k: os.environ.get(k) for k in ("IGM360_THUMUC_DULIEU", "IGM360_THUMUC_CHATGPT", "CODEX_HOME")}
