@@ -1032,11 +1032,13 @@ def _khop_cc(p, luong: str, luot_id: str, ten) -> bool:
 
 
 def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", giay: int = GIAY_TOIDA,
-             giay_khoi_dau: int = GIAY_KHOI_DAU_AS, congcu=None) -> dict:
+             giay_khoi_dau: int = GIAY_KHOI_DAU_AS, congcu=None, hoi_lai: bool = False) -> dict:
     """01 lượt qua app-server. Trả {chu, vao, ra, loi, hanmuc, mohinh_bao}; `loi` khác rỗng = lượt hỏng sau khi đã bắt
     đầu (đi luồng lỗi như `exec`). Dừng → DaDung; quá `giay` → TimeoutExpired; chưa bắt đầu được → _CanExec.
     0.11.0 P22 (PD119–PD123): `congcu` (`_CongCuKn` / `_CongCuThu`) = khai 01 công cụ (`experimentalApi` + `dynamicTools`)
-    và trả `item/tool/call` khớp lượt; kết quả thêm `kynang_dung` (mã đã trả thân). None = như trước (không khai)."""
+    và trả `item/tool/call` khớp lượt; kết quả thêm `kynang_dung` (mã đã trả thân). None = như trước (không khai).
+    `hoi_lai` (0.11.0 T9-01 PD66, JAVIS 22245–22262): lượt kết thúc sạch mà 0 chữ → `turn/start` lần 02 CÙNG `threadId`
+    chỉ với câu nhắc, 01 lần; kết quả thêm `hoi_lai` 1 (bên gọi ghi F04, rỗng tiếp → `LuotRong`)."""
     import queue
     # B01-HOI-CHOT: Windows – tiến trình app-server chưa thoát hẳn còn giữ thư mục làm việc → WinError 32
     # (ban087/test_n0_appserver chập chờn từ 0.10.1); Linux không gặp; Python ≥ 3.10 (ảnh 3.12).
@@ -1239,6 +1241,19 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                     tr = p.get("turn") or {}
                     if tr.get("status") == "failed":
                         kq["loi"] = str((tr.get("error") or {}).get("message") or kq["loi"] or "lượt hỏng")[:300]
+                    if (hoi_lai and not kq.get("hoi_lai") and not kq["chu"] and not kq["loi"] and tr.get("status") != "failed"
+                            and not nghe.dung.is_set()):
+                        kq["hoi_lai"] = 1   # PD66: hỏi lại 01 lần cùng luồng; turn/start lỗi → giữ rỗng (bên gọi báo rỗng)
+                        tl2 = {"threadId": luong, "input": [{"type": "text", "text": CAU_NHAC_RONG}]}
+                        if tl.get("effort"):
+                            tl2["effort"] = tl["effort"]
+                        try:
+                            luot_id = str(((goi_cho("turn/start", tl2, time.monotonic() + giay_khoi_dau)).get("turn") or {})
+                                          .get("id") or "")
+                        except (_CanExec, OSError, ValueError):
+                            luot_id = ""
+                        if luot_id:
+                            continue
                     break
         finally:
             xong.set()
@@ -1615,6 +1630,35 @@ class LoiAI(RuntimeError):
         self.ngan, self.ct = ngan, ct
 
 
+# 0.11.0 P18 T9-01 PD66 (QĐ557 J03; QĐ433 – JAVIS main.py 3502 câu nhắc, 22245–22262 Codex cùng luồng, 22831 Claude
+# `--resume`): lượt trò chuyện có người nghe kết thúc sạch mà 0 chữ → hỏi lại 01 lần cùng luồng / phiên bằng câu nhắc (chữ
+# gửi AI, không hiện giao diện); vẫn rỗng → `LuotRong` → nguồn kế; mọi nguồn rỗng → CHU_RONG (chữ CHU_TC '11', QĐ568 (11)).
+# Không hỏi lại: lỗi khác rỗng (hạn mức, đăng nhập, lượt hỏng), việc nền / Gọi thử, lượt gợi ý T8-07 (QĐ443 01 lượt).
+CAU_NHAC_RONG = ("Lượt vừa rồi bạn kết thúc mà không viết câu trả lời nào. Hãy trả lời câu hỏi trước đó của người dùng "
+                 "bằng chữ, ngắn gọn, đúng trọng tâm.")
+CHU_RONG = ("{hang} ({mohinh}) kết thúc lượt mà không viết chữ nào, kể cả khi được hỏi lại. Thử gửi lại, hoặc chọn mô hình "
+            "khác: mô hình này có thể chưa dùng được với gói đang đăng nhập.")
+F04_HOI_LAI = {"congcu": "congai", "lenhcon": "hoi_lai_rong"}   # QĐ113: ghi mọi lệnh vào F04 – 01 dòng / lượt hỏi lại
+
+
+class LuotRong(RuntimeError):
+    """Lượt kết thúc sạch mà 0 chữ, kể cả sau 01 lần hỏi lại (`hang`, `mohinh` để điền CHU_RONG)."""
+    def __init__(self, hang: str, mohinh: str | None):
+        super().__init__(f"{hang} không trả lời được: không có tin trả lời (đã hỏi lại 01 lần)")
+        self.hang, self.mohinh = hang, mohinh
+
+
+def _ghi_hoi_lai(nguon: str, mohinh: str | None, ma_g04: str | None, co_chu: bool, thumuc=None) -> None:
+    """PD66 (CDA (e)): 01 dòng F04 cho lượt đã hỏi lại – `<nguồn> (<mô hình>)@<mã G04>`, 0 chữ người dùng / chữ AI; ghi ở
+    `_thu` sau dòng G04 của lần thử. Lỗi ghi không làm hỏng lượt."""
+    try:
+        from maychu.hethong import nhatky
+        nhatky.ghi(F04_HOI_LAI["congcu"], F04_HOI_LAI["lenhcon"], f"{nguon} ({mohinh or ''})@{ma_g04 or ''}",
+                   ketqua="dat" if co_chu else "loi", thumuc=thumuc)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _congcu_la_trong(dong_ra: str) -> str | None:
     """Tên công cụ lạ đầu tiên trong đầu ra stream-json (khối `tool_use` của dòng `assistant`); không có → None."""
     for dong in (dong_ra or "").splitlines():
@@ -1697,7 +1741,9 @@ def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None)
             cau = cau + "\n\n" + kn["chen"]
         cau = loidan.cau_claude(ld, cau)
     try:
-        kq = _goi_claude_chay(lenh, taikhoan, cau, mohinh, cli, ghi_tep)
+        # T9-01 PD66 (CDA (c), (f)): lượt chạy tiếp sau duyệt (P19 `_TIEP`, câu rỗng) KHÔNG hỏi lại – Tasklist T9-01 không
+        # nêu, giữ cách cũ (Hàng chờ CPO)
+        kq = _goi_claude_chay(lenh, taikhoan, cau, mohinh, cli, ghi_tep, hoi_lai=not tiep)
         if kn:
             kq["kynang_dung"] = _dung_a(kn)   # PD33 cách A; C1: 01 kỹ năng + 01 phụ lục, E1: kèm kieu / goc
         return kq
@@ -1823,8 +1869,10 @@ def co_claude_tc(luot_tc: Path | None, tra_web: bool, ghi_tep: bool, nhanh: bool
 
 
 def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cli: str | None,
-                     ghi_tep: bool = False) -> dict:
-    """`ghi_tep` (Đ1): quyết định duy nhất của lượt, tính ở `_goi_claude_ld` (cùng quyết định câu dặn R07, R08)."""
+                     ghi_tep: bool = False, lan2: bool = False, hoi_lai: bool = True) -> dict:
+    """`ghi_tep` (Đ1): quyết định duy nhất của lượt, tính ở `_goi_claude_ld` (cùng quyết định câu dặn R07, R08).
+    `lan2` (T9-01 PD66): lần hỏi lại lượt rỗng – không hỏi lại thêm. `hoi_lai` False: lượt chạy tiếp P19 – giữ cách cũ."""
+    goc = list(lenh)   # PD66: lệnh trước khi gắn cờ – lần hỏi lại dựng lại cờ như lần 01
     luot_tc = _THUMUC_LUOT.get()
     ghi_tep = bool(ghi_tep) and luot_tc is not None and cli is None   # PD76, C6
     nh = _NHANH.get() is True and cli is None   # T8-06: cuộc bật Trả lời nhanh
@@ -1895,9 +1943,32 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
     tv = tach_token_claude(u)   # T3-07 (7b): vào mới · ghi đệm · đọc đệm; `vao` cộng gộp như cũ
     vao = sum(tv.values())
     tk = kq.get("total_cost_usd")
-    return {"chu": kq.get("result") or "", "vao": vao, "ra": int(u.get("output_tokens") or 0), "sotien": None,
-            "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None, "tien_ma": "USD", "hanmuc": hm,
-            "mohinh_bao": bao, "kynang_dung": dung_kn, "token_vao": tv, "chu_du": chu_du, "congcu": congcu, "tocdo": tocdo}
+    ra = {"chu": kq.get("result") or "", "vao": vao, "ra": int(u.get("output_tokens") or 0), "sotien": None,
+          "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None, "tien_ma": "USD", "hanmuc": hm,
+          "mohinh_bao": bao, "kynang_dung": dung_kn, "token_vao": tv, "chu_du": chu_du, "congcu": congcu, "tocdo": tocdo}
+    if n is None or not hoi_lai or str(ra["chu"]).strip():
+        return ra   # có chữ (kể cả chỉ khối kỹ năng / chọn nhanh – tách ở trochuyen), lượt không người nghe (việc nền, Gọi thử,
+        # kiểm bản CLI), lượt chạy tiếp P19: giữ cách cũ. Lượt hoãn chờ duyệt đã trả ở trên (CDA (b)).
+    if lan2:
+        raise LuotRong("Claude", bao or mohinh)
+    # PD66 (J03, JAVIS 22831): hỏi lại 01 lần CÙNG phiên `--resume <session_id>` chỉ với câu nhắc; CLI không báo mã phiên
+    # → chạy lại 01 lần câu gốc + câu nhắc (M8)
+    if phien:
+        i = goc.index("--resume") if "--resume" in goc else -1
+        l2 = (goc[:i] + goc[i + 2:] if i >= 0 else goc) + ["--resume", phien]
+        c2 = CAU_NHAC_RONG
+    else:
+        l2, c2 = goc, cau + "\n\n" + CAU_NHAC_RONG
+    ra2 = _goi_claude_chay(list(l2), taikhoan, c2, mohinh, cli, ghi_tep, lan2=True)   # rỗng tiếp → LuotRong
+    ra2["hoi_lai"] = 1   # `_thu` ghi F04 sau dòng G04
+    ra2["vao"] += ra["vao"]   # token cả 02 lần gọi (tách 7b cộng theo khóa)
+    ra2["ra"] += ra["ra"]
+    ra2["token_vao"] = {k: int((ra["token_vao"] or {}).get(k) or 0) + int((ra2["token_vao"] or {}).get(k) or 0)
+                        for k in set(ra["token_vao"] or {}) | set(ra2["token_vao"] or {})}
+    if ra["sotien_thamkhao"] is not None or ra2["sotien_thamkhao"] is not None:
+        ra2["sotien_thamkhao"] = int(ra["sotien_thamkhao"] or 0) + int(ra2["sotien_thamkhao"] or 0)
+    ra2["mohinh_bao"] = ra2.get("mohinh_bao") or bao
+    return ra2
 
 
 def _chu_du_claude(dong_ra: str) -> tuple[str, list]:
@@ -2010,10 +2081,10 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
                 cau_as = ghep(goc_as, cc)
                 cc.dat_cau(len(cau_as))   # N-C3b1-2: trần tổng đọc theo câu thật đã gửi
                 a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env,
-                             cau_as, mohinh, n, congcu=cc)   # QĐ374 (a)
+                             cau_as, mohinh, n, congcu=cc, hoi_lai=cli is None)   # QĐ374 (a); T9-01 PD66
             else:
                 a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env, ghep(goc_as), mohinh,
-                             n)   # QĐ374 (a)
+                             n, hoi_lai=cli is None)   # QĐ374 (a); T9-01 PD66
         except _CanExec:
             if n.dung.is_set():
                 raise DaDung() from None
@@ -2028,6 +2099,8 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
         if a is not None:
             tm = Path(env["CODEX_HOME"]) if "CODEX_HOME" in env else None
             hm = a["hanmuc"] or _doc_han_muc_codex(tm)   # K5: thông báo hạn mức; tệp phiên là đường dự phòng
+            if a.get("hoi_lai") and not a["loi"] and not a["chu"]:   # PD66: đã hỏi lại 01 lần cùng luồng, vẫn rỗng
+                raise LuotRong("ChatGPT", a["mohinh_bao"] or _mohinh_codex(tm) or mohinh)
             if a["loi"] or not a["chu"]:
                 loi = a["loi"] or "không có tin trả lời"
                 if any(x in str(loi).lower() for x in HET_HANMUC):
@@ -2039,33 +2112,49 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
                     "kynang_dung": (a.get("kynang_dung") or []) if cc is not None and cc.co_kn else dung_kn,   # PD122 (K4)
                     # T8-06 (46.3a (4)): phản hồi khác "priority" / "fast" (config_types.rs `from_request_value`) → tốc độ thường
                     "tocdo": ("nhanh" if tier == "fast" and str(a.get("service_tier") or "") in ("fast", "priority") else "chuan")
-                    if nh else None}
+                    if nh else None, **({"hoi_lai": 1} if a.get("hoi_lai") else {})}   # PD66: `_thu` ghi F04
     cau = ghep(goc_exec)   # exec: chèn chữ tệp 100.000 + câu F05-5 (QĐ460) + thân kỹ năng như cũ
     # P13 PD43 (C3c-4): Codex exec GIỮ công cụ web của Codex ở mọi câu – `codex exec` không có cờ riêng tắt web_search
     # (codex rust-v0.172.0 exec/src/cli.rs: chỉ ghi đè được bằng `-c web_search=disabled`), mà QĐ374 / bài
     # ban088/test_bm16d cấm `-c` ở lệnh Codex. Chỉ đường app-server (lượt có người nghe) tắt được – `_WEB_TAT`.
-    r = _chay_dan(lenh, env, cau, GIAY_TOIDA, n, _doc_dan_codex(n)) if n is not None else _chay(lenh, env, vao=cau)
-    chu, vao, ra, loi, doc_dem, congcu_ex = [], 0, 0, "", 0, []
-    for dong in r.stdout.splitlines():
-        try:
-            o = json.loads(dong)
-        except ValueError:
-            continue
-        t = o.get("type")
-        if t == "item.completed" and (o.get("item") or {}).get("type") == "agent_message":
-            chu.append(o["item"].get("text") or "")
-        elif t in ("item.started", "item.completed") and (o.get("item") or {}).get("type") == "web_search":
-            if "web_search" not in congcu_ex:
-                congcu_ex.append("web_search")   # P21 PD105 (b): lượt đã tra web
-        elif t == "turn.completed":
-            u = o.get("usage") or {}
-            vao += int(u.get("input_tokens") or 0)
-            doc_dem += _so_duong(u.get("cached_input_tokens"))   # T3-07 (7b)
-            ra += int(u.get("output_tokens") or 0) + int(u.get("reasoning_output_tokens") or 0)
-        elif t in ("turn.failed", "error"):
-            loi = (o.get("error") or {}).get("message") if t == "turn.failed" else o.get("message")
+    vao, ra, doc_dem, congcu_ex, hoi_lai = 0, 0, 0, [], False
+    while True:
+        r = _chay_dan(lenh, env, cau, GIAY_TOIDA, n, _doc_dan_codex(n)) if n is not None else _chay(lenh, env, vao=cau)
+        chu, loi, luong_ex = [], "", None
+        for dong in r.stdout.splitlines():
+            try:
+                o = json.loads(dong)
+            except ValueError:
+                continue
+            t = o.get("type")
+            if t == "thread.started" and isinstance(o.get("thread_id"), str):
+                luong_ex = o["thread_id"]   # PD66: mã phiên cho `codex exec resume`
+            elif t == "item.completed" and (o.get("item") or {}).get("type") == "agent_message":
+                chu.append(o["item"].get("text") or "")
+            elif t in ("item.started", "item.completed") and (o.get("item") or {}).get("type") == "web_search":
+                if "web_search" not in congcu_ex:
+                    congcu_ex.append("web_search")   # P21 PD105 (b): lượt đã tra web
+            elif t == "turn.completed":
+                u = o.get("usage") or {}
+                vao += int(u.get("input_tokens") or 0)
+                doc_dem += _so_duong(u.get("cached_input_tokens"))   # T3-07 (7b)
+                ra += int(u.get("output_tokens") or 0) + int(u.get("reasoning_output_tokens") or 0)
+            elif t in ("turn.failed", "error"):
+                loi = (o.get("error") or {}).get("message") if t == "turn.failed" else o.get("message")
+        rong = not loi and r.returncode == 0 and not "".join(chu).strip()
+        if not rong or n is None or cli is not None or hoi_lai:
+            break
+        # PD66 (J03): lượt trò chuyện exec rỗng → hỏi lại 01 lần; có mã luồng → `codex exec [cờ cũ] resume <mã> -` chỉ câu
+        # nhắc (cờ đặt trước `resume`, không `-c` – QĐ374); không có → chạy lại câu gốc + câu nhắc (M8)
+        hoi_lai = True
+        if n.dung.is_set():
+            raise DaDung()
+        lenh, cau = (lenh[:-1] + ["resume", luong_ex, "-"], CAU_NHAC_RONG) if luong_ex else \
+            (lenh, cau + "\n\n" + CAU_NHAC_RONG)
     tm = Path(env["CODEX_HOME"]) if "CODEX_HOME" in env else None
     hm = _doc_han_muc_codex(tm)
+    if hoi_lai and rong:
+        raise LuotRong("ChatGPT", _mohinh_codex(tm) or mohinh)
     if loi or r.returncode != 0 or not chu:
         loi = loi or (r.stderr or r.stdout)[-300:]
         if any(x in str(loi).lower() for x in HET_HANMUC):
@@ -2285,8 +2374,11 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
         bo_qua.append({"nguon": ten, "lydo": "quá giờ"})
         return "quá giờ"
     except Exception as e:  # noqa: BLE001 - lỗi 01 nguồn thì thử nguồn sau
-        _ghi_g04(d, None, "loi", int((time.monotonic() - t0) * 1000), viecnen_id, thumuc)
-        bo_qua.append({"nguon": ten, "lydo": che(str(e))[:200], **({"loi": e.ngan, "loi_ct": e.ct} if isinstance(e, LoiAI) else {})})
+        ma_loi = _ghi_g04(d, None, "loi", int((time.monotonic() - t0) * 1000), viecnen_id, thumuc)
+        if isinstance(e, LuotRong):   # T9-01 PD66 (CDA (e)): đã hỏi lại 01 lần, vẫn rỗng – F04 'loi' kèm mã G04
+            _ghi_hoi_lai(d["ten"], e.mohinh, ma_loi, False, thumuc)
+        bo_qua.append({"nguon": ten, "lydo": che(str(e))[:200], **({"loi": e.ngan, "loi_ct": e.ct} if isinstance(e, LoiAI) else {}),
+                       **({"rong": {"hang": e.hang, "mohinh": e.mohinh}} if isinstance(e, LuotRong) else {})})   # T9-01 PD66
         return "lỗi"
     finally:
         _LS_DANG.reset(tok_ls)
@@ -2296,6 +2388,8 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     cd = kq.get("cho_duyet")   # P19 PD79: hoãn chờ duyệt = 'xong' + lydo 'cho_duyet:<tên>'; KHÔNG thử nguồn sau (PTD-22 1.6)
     kq["nhatky_ai_id"] = _ghi_g04(d, kq, "xong", ms, viecnen_id, thumuc,
                                   lydo=("cho_duyet:" + ten_sach(cd.get("ten"))) if cd else None)
+    if kq.pop("hoi_lai", None):   # T9-01 PD66 (CDA (e)): lượt rỗng đã hỏi lại 01 lần và có chữ – F04 'dat' kèm mã G04
+        _ghi_hoi_lai(d["ten"], kq.get("mohinh_bao") or ma_mh, kq["nhatky_ai_id"], True, thumuc)
     _ghi_log_token(d, kq)   # P13 (E): 01 dòng nhật ký máy chủ / lượt được – lượt trò chuyện lẫn việc nền
     if ls is not None:   # P13: `trochuyen.sau_luot` xét tóm nền theo N / công cụ của nguồn vừa trả lời
         kq["lichsu"] = {k: v for k, v in (dang.get("thay") or ls).items() if k != "chu"}   # C3a-TL (2): bản exec dựng lại
@@ -2597,6 +2691,10 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                             "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
                             "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), "tocdo": kq.get("tocdo"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
                 if not str(kq).startswith("hết hạn mức"):   # nguồn đó lỗi: báo lỗi, không thử lại
+                    rg = (bo_qua[-1] if bo_qua else {}).get("rong")   # T9-01 PD66: nguồn duy nhất kết thúc vì rỗng → chữ (11)
+                    if rg:
+                        return {"loi": CHU_RONG.format(hang=rg["hang"], mohinh=rg["mohinh"] or ""), "rong": True,
+                                "bo_qua": bo_qua, "ghim_hong": None}
                     return {"loi": "Mọi nguồn AI đều chưa dùng được", "bo_qua": bo_qua, "ghim_hong": None}
                 nghi[d["id"]] = kq   # HET_CA_TK (cả tài khoản) → vòng dưới không gọi lại
         if danhmuc_mohinh.la_viec_nen(loai_viec) or viecnen_id is not None:
@@ -2667,6 +2765,10 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
             nghi_mh.setdefault(d["id"], (d["mohinh"] or {}).get("ma"))
     if qua_dai and bo_qua:   # L-C3a-1: chỉ ca lượt ghim Codex gặp lỗi vượt cửa sổ – lỗi khác giữ chữ chung
         return {"loi": CHU_QUA_DAI.format(mohinh=qua_dai, cong_cu=TEN_CONGCU_CODEX), "qua_dai": True, "bo_qua": bo_qua,
+                "ghim_hong": ghim_hong}
+    if bo_qua and all(b.get("rong") for b in bo_qua):   # T9-01 PD66: MỌI nguồn kết thúc vì rỗng → chữ (11), hãng + mô hình nguồn cuối
+        rg = bo_qua[-1]["rong"]
+        return {"loi": CHU_RONG.format(hang=rg["hang"], mohinh=rg["mohinh"] or ""), "rong": True, "bo_qua": bo_qua,
                 "ghim_hong": ghim_hong}
     return {"loi": "Chưa có nguồn AI nào dùng được" if not bo_qua else "Mọi nguồn AI đều chưa dùng được", "bo_qua": bo_qua,
             "ghim_hong": ghim_hong}

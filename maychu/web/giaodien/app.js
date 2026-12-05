@@ -1437,7 +1437,8 @@ const icoMau = (svg, mau, co) => svg.replace(/stroke="[^"]*"/, 'stroke="currentC
 // Y34: chỉ lượt tải mới nhất được ghi (lượt mạng về muộn thì bỏ); trả true khi danh sách đổi. Bảng đang mở chỉ vẽ lại khi
 // danh sách đổi thật, để lượt bấm của anh không rơi vào lúc bảng đang được vẽ lại (nguồn học: tailieu/Songuongoc.md).
 let luotDs = 0;
-async function napDsMh() { const luot = ++luotDs; let moi; try { moi = await api('/mohinh/danhsach'); } catch (e) { return false; }
+// 0.11.0 T9-01 PD66 (QĐ557 J10): `molai` = mở bộ chọn mô hình → `?moi=1` (gói ChatGPT đọc lại tệp danh mục trên đĩa, 0 lượt mạng)
+async function napDsMh(molai) { const luot = ++luotDs; let moi; try { moi = await api('/mohinh/danhsach' + (molai ? '?moi=1' : '')); } catch (e) { return false; }
   if (luot !== luotDs) return false;
   const doi = JSON.stringify(moi) !== JSON.stringify(D.dsmh); D.dsmh = moi;
   if (moi.nhom.some(g => g.dang_tai)) setTimeout(async () => { if (await napDsMh()) veLaiMh(); }, 2500);
@@ -1588,7 +1589,7 @@ document.addEventListener('click', async ev => {
   if ('mhdong' in d) { dongMh(); return; }   // không chặn: nút còn mở mục Mô hình AI
   if ('ivn' in d) { ev.stopImmediatePropagation(); bao(CHU_VN, 'thongtin'); return; }   // Z12: điện thoại bấm (i) hiện ô báo
   ev.stopImmediatePropagation();
-  if ('mhnut' in d) { MH.noi = MH.noi === 'chat' ? null : 'chat'; MH.tim = ''; MH.mo = null; veNutMh(); if (MH.noi && await napDsMh()) veLaiMh(); return; }
+  if ('mhnut' in d) { MH.noi = MH.noi === 'chat' ? null : 'chat'; MH.tim = ''; MH.mo = null; veNutMh(); if (MH.noi && await napDsMh(true)) veLaiMh(); return; }
   if ('mhcu' in d) { MH.cu = !MH.cu; veLaiMh(); return; }   // QĐ311 G2: mở / gập dòng "Bản cũ (n)"
   if (d.mhnhom) { MH.mo = nhomDangMo(MH.noi) === d.mhnhom ? '' : d.mhnhom; veLaiMh(); return; }
   if (d.mhchon) { const x = timMh(d.mhchon); if (!x) return; const ten = tenMh(x.m.ma, x.g.nhom, x.g), tn = tenNguon(x.g).replace(/\u00a0/g, ' ');
@@ -1607,7 +1608,7 @@ document.addEventListener('click', async ev => {
     // QĐ705 (2) (PD90): khung chat chọn dòng này = bỏ ghim cuộc này – cuộc chạy theo Thứ tự dùng
     const ok = await datGhim(null); if (!ok) return; delete D.hong[D.htId]; dongMh(); veNutMh();
     bao(CHU_TTD.R15, 'xong'); return; }
-  if (d.doimd) { await napDsMh(); if (!D.dsmh) { bao((typeof xh === 'function' ? xh : String)('Chưa tải được danh sách mô hình, {gọi} thử lại.'), 'loi'); return; }
+  if (d.doimd) { await napDsMh(true); if (!D.dsmh) { bao((typeof xh === 'function' ? xh : String)('Chưa tải được danh sách mô hình, {gọi} thử lại.'), 'loi'); return; }
     MH.dich = d.doimd; MH.noi = 'md'; MH.tim = ''; MH.mo = null;
     $('#mh-tieu').textContent = 'Chọn mô hình · ' + nbsp(D.dsmh.loai_viec[d.doimd]); $('#mh-than13').innerHTML = bangMhHtml('md'); mo('h-chonmh'); }
 }, true);
@@ -3595,7 +3596,7 @@ async function lhChay(ma, chu) {
     try { const ten = await p14XuatMd(D.htId); bao(CHU_LH.xuat.replace('{tên tệp}', ten || ''), 'xong'); } catch (e) { bao(cau(e.message), 'loi'); } return; }
   if (ma === 'help') { lhTra('<p><b>' + esc(CHU_LH.tieu) + '</b></p><ul>' + LH_DS.map(x => '<li><code>/' + esc(x.ma) + '</code> ' + esc(x.ten) + ' – ' + esc(x.mota) + '</li>').join('')
     + '</ul><p>' + esc(CHU_LH.chan) + '</p>'); return; }
-  if (ma === 'model') { if (!chu) { MH.noi = 'chat'; MH.tim = ''; MH.mo = null; veNutMh(); if (await napDsMh()) veLaiMh(); return; }
+  if (ma === 'model') { if (!chu) { MH.noi = 'chat'; MH.tim = ''; MH.mo = null; veNutMh(); if (await napDsMh(true)) veLaiMh(); return; }
     await napDsMh(); const tim = gyGap(chu), ds = [];
     for (const g of (D.dsmh ? D.dsmh.nhom : [])) for (const m of g.mohinh) { const ten = String(tenMh(m.ma, g.nhom, g)).replace(/\u00a0/g, ' ');
       if (gyGap(ten).includes(tim) || gyGap(m.ma || '').includes(tim)) ds.push({g, m, ten, tn: String(tenNguon(g)).replace(/\u00a0/g, ' ')}); }

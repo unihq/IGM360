@@ -447,11 +447,17 @@ def macdinh(thumuc=None) -> dict:
     return kq
 
 
-def danh_sach(thumuc=None, nap_nen: bool = True) -> dict:
+def danh_sach(thumuc=None, nap_nen: bool = True, moi: bool = False) -> dict:
     """Nhóm theo nguồn đã kết nối (thứ tự ưu tiên), mỗi nhóm các mô hình G08 đang dùng. Nhóm khóa API chưa có
-    danh sách hoặc đã cũ hơn 24 giờ thì hỏi hãng ở luồng phụ và ghi `dang_tai`."""
+    danh sách hoặc đã cũ hơn 24 giờ thì hỏi hãng ở luồng phụ và ghi `dang_tai`.
+    `moi` (0.11.0 T9-01 PD66, QĐ557 J10): mở bộ chọn mô hình → gói ChatGPT đọc lại `models_cache.json` trên đĩa ngay (0 lượt
+    mạng); gói Claude, khóa API giữ nhịp 24 giờ."""
     nguon = [d for d in dangnhap_goi.danh_sach(thumuc) if _da_ket_noi(d, thumuc)]
     for d in nguon:
+        g = _goi_cua(d)
+        if moi and g and g[0] == "chatgpt":
+            nap(d, thumuc)   # J10: đọc tệp trên đĩa, G08 chỉ thêm dòng
+            continue
         if not _cu(d):
             continue
         if d.get("loai") == "khoa_api":

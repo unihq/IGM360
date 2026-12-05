@@ -834,9 +834,10 @@ def md_huy(body: TaiKhoanGoi, p: dict = Depends(can_dang_nhap)):
 
 
 @router.get("/mohinh/danhsach")
-def ds_mohinh(p: dict = Depends(can_dang_nhap)):
-    """Ô chọn mô hình màn 08 và hộp "Đổi" màn 13 dùng chung 01 danh sách (QĐ178, Z10)."""
-    return danhmuc_mohinh.danh_sach()
+def ds_mohinh(moi: str | None = None, p: dict = Depends(can_dang_nhap)):
+    """Ô chọn mô hình màn 08 và hộp "Đổi" màn 13 dùng chung 01 danh sách (QĐ178, Z10).
+    `moi=1` (0.11.0 T9-01 PD66, J10): mở bộ chọn → gói ChatGPT đọc lại tệp danh mục trên đĩa; thiếu / khác "1" = cách cũ."""
+    return danhmuc_mohinh.danh_sach(moi=moi == "1")
 
 
 class MacDinh(BaseModel):

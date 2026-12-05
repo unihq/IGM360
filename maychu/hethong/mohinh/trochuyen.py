@@ -670,6 +670,8 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
             return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"], trangthai="loi", tra_loi_cho=tin_hoi_id)
         if kq.get("qua_dai"):   # P13 L-C3a-1: N39 đủ ý (lý do + cách xử lý) – không nối lý do máy, khuôn tin lượt hỏng giữ
             return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"], trangthai="loi", tra_loi_cho=tin_hoi_id)
+        if kq.get("rong"):   # 0.11.0 T9-01 PD66: chữ QĐ568 (11) đủ ý (đã hỏi lại + cách xử lý) – như qua_dai, không nối lý do
+            return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"], trangthai="loi", tra_loi_cho=tin_hoi_id)
         if "loi" in kq:
             ly = "; ".join(f"{b['nguon']}: {b['lydo']}" for b in kq["bo_qua"])
             return _ghi_tin(cn, hoithoai_id, "hethong", kq["loi"] + (f" ({ly})" if ly else "") + ". Mở mục Mô hình AI để kiểm nguồn AI.",
