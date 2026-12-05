@@ -1,7 +1,7 @@
 """Bài kiểm 0.11.0 P18 T9-01 – PD66: J03 lượt trò chuyện rỗng hỏi lại 01 lần cùng luồng / phiên, mọi nguồn rỗng báo câu QĐ568 (11);
 J10 mở bộ chọn mô hình → gói ChatGPT đọc lại `models_cache.json` trên đĩa (0 lượt mạng).
 
-Căn cứ: QĐ557 J03, J10; QĐ433 (làm như JAVIS 0.642.2: main.py 3502 câu nhắc, 22245–22262 Codex cùng luồng, 22831 Claude
+Căn cứ: QĐ557 J03, J10; QĐ433 (làm như mã tham khảo 0.642.2: main.py 3502 câu nhắc, 22245–22262 Codex cùng luồng, 22831 Claude
 `--resume`); chữ CHU_TC '11' (QĐ568 (11)); Tasklist_0110 T9-01 (M8: exec không mã phiên → chạy lại 01 lần câu gốc + câu nhắc).
 Tiêu chí: rỗng 01 lần rồi có chữ → 01 nguồn, 02 lần gọi, lần 02 cùng mã luồng / phiên; rỗng 02 lần → nguồn kế; mọi nguồn rỗng →
 chữ (11) đúng nguyên văn; hạn mức / lỗi khác → 0 lần hỏi lại; lượt gợi ý T8-07, việc nền → 0 lần hỏi lại; F04 ghi lượt hỏi lại;

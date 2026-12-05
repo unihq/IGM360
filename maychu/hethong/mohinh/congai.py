@@ -1037,7 +1037,7 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
     đầu (đi luồng lỗi như `exec`). Dừng → DaDung; quá `giay` → TimeoutExpired; chưa bắt đầu được → _CanExec.
     0.11.0 P22 (PD119–PD123): `congcu` (`_CongCuKn` / `_CongCuThu`) = khai 01 công cụ (`experimentalApi` + `dynamicTools`)
     và trả `item/tool/call` khớp lượt; kết quả thêm `kynang_dung` (mã đã trả thân). None = như trước (không khai).
-    `hoi_lai` (0.11.0 T9-01 PD66, JAVIS 22245–22262): lượt kết thúc sạch mà 0 chữ → `turn/start` lần 02 CÙNG `threadId`
+    `hoi_lai` (0.11.0 T9-01 PD66, mã tham khảo 22245–22262): lượt kết thúc sạch mà 0 chữ → `turn/start` lần 02 CÙNG `threadId`
     chỉ với câu nhắc, 01 lần; kết quả thêm `hoi_lai` 1 (bên gọi ghi F04, rỗng tiếp → `LuotRong`)."""
     import queue
     # B01-HOI-CHOT: Windows – tiến trình app-server chưa thoát hẳn còn giữ thư mục làm việc → WinError 32
@@ -1630,7 +1630,7 @@ class LoiAI(RuntimeError):
         self.ngan, self.ct = ngan, ct
 
 
-# 0.11.0 P18 T9-01 PD66 (QĐ557 J03; QĐ433 – JAVIS main.py 3502 câu nhắc, 22245–22262 Codex cùng luồng, 22831 Claude
+# 0.11.0 P18 T9-01 PD66 (QĐ557 J03; QĐ433 – mã tham khảo main.py 3502 câu nhắc, 22245–22262 Codex cùng luồng, 22831 Claude
 # `--resume`): lượt trò chuyện có người nghe kết thúc sạch mà 0 chữ → hỏi lại 01 lần cùng luồng / phiên bằng câu nhắc (chữ
 # gửi AI, không hiện giao diện); vẫn rỗng → `LuotRong` → nguồn kế; mọi nguồn rỗng → CHU_RONG (chữ CHU_TC '11', QĐ568 (11)).
 # Không hỏi lại: lỗi khác rỗng (hạn mức, đăng nhập, lượt hỏng), việc nền / Gọi thử, lượt gợi ý T8-07 (QĐ443 01 lượt).
@@ -1951,7 +1951,7 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
         # kiểm bản CLI), lượt chạy tiếp P19: giữ cách cũ. Lượt hoãn chờ duyệt đã trả ở trên (CDA (b)).
     if lan2:
         raise LuotRong("Claude", bao or mohinh)
-    # PD66 (J03, JAVIS 22831): hỏi lại 01 lần CÙNG phiên `--resume <session_id>` chỉ với câu nhắc; CLI không báo mã phiên
+    # PD66 (J03, mã tham khảo 22831): hỏi lại 01 lần CÙNG phiên `--resume <session_id>` chỉ với câu nhắc; CLI không báo mã phiên
     # → chạy lại 01 lần câu gốc + câu nhắc (M8)
     if phien:
         i = goc.index("--resume") if "--resume" in goc else -1
