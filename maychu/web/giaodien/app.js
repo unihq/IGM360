@@ -3137,6 +3137,11 @@ const CHU_HD = {theoHang: 'Theo hãng',   // TẠM P17-16
   micLoi: 'Ghi âm thành chữ bị lỗi. Thử lại.',   // TẠM P17-10 (3)
   micChan: 'Trình duyệt chưa cho dùng micro'};   // đã duyệt QĐ569
 const mucTen = k => MUC_CHU[k] || CHU_HD.theoHang;
+const LIEN_CUM = ['Mô hình', 'mức suy nghĩ', 'mức của hãng', 'Làm mới lúc'];   // N5 (CPO SUA-T803-GD, Ve_Anh mục 3): không ngắt dòng giữa 01 cụm từ
+const lienCum = s => LIEN_CUM.reduce((t, c) => t.split(c).join(c.replace(/ /g, ' ')), String(s));
+const lucHm = iso => { if (!iso) return ''; const h = hien(iso); if (h.slice(0, 10) === homNay()) return luc(iso);   // N4 TC_hanmuc: "07:00 thứ Hai 01/12"
+  const t = TT_THU[new Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10))).getUTCDay()].replace(/^Thứ/, 'thứ');
+  return (gio(iso) + ' ' + t + ' ' + h.slice(8, 10) + '/' + h.slice(5, 7)).replace(/ /g, ' '); };
 const HD = {mo: null};   // hộp nổi đang mở: 'muc' | 'hm' | null
 const mucDang = () => (D.htId ? (D.tcMuc && D.htId in D.tcMuc ? D.tcMuc[D.htId] : null) : D.mucMoi) || null;
 const mucThem = than => (!than || than.hoithoai_id || !D.mucMoi ? than : {...than, muc: D.mucMoi});   // api(): tin đầu cuộc mới mang mức
@@ -3179,7 +3184,7 @@ function hmHop(x) {   // hộp "Hạn mức gói" (TC_hanmuc)
   const n = x.ng || {}, d = CHU_TC['16'];
   const dong = (ten, pt, dl) => typeof pt !== 'number' ? '' : '<div class="hm-dong"><span>' + nbsp(ten) + '</span><span class="hm-thanh"><i style="width:'
     + Math.max(0, Math.min(100, pt)) + '%;background:' + mauHm(pt) + '"></i></span><b>' + Math.round(pt) + '%</b></div>'
-    + (dl && typeof luc === 'function' ? '<div class="t12 phu hm-moi">' + esc(d[4].replace('{giờ}', luc(dl))) + '</div>' : '');
+    + (dl && typeof luc === 'function' ? '<div class="t12 phu hm-moi">' + esc(lienCum(d[4].replace('{giờ}', lucHm(dl)))) + '</div>' : '');
   return '<div class="tc-noi hm-noi" role="dialog" aria-label="' + d[0] + '"><div class="tc-noi-tieu">' + d[0] + (x.tenNg ? ' ·' + NB + esc(x.tenNg) : '') + '</div>'
     + dong(d[2], n.tyle_5gio, n.datlai_5gio_luc) + dong(d[3], n.tyle_tuan, n.datlai_tuan_luc) + '<div class="t12 phu hm-chu">' + esc(d[5]) + '</div></div>'; }
 function veHangDuoi() {   // vẽ 02 chip sau nút chọn mô hình (#mh-chat) – gọi từ veNutMh
@@ -3190,7 +3195,7 @@ function veHangDuoi() {   // vẽ 02 chip sau nút chọn mô hình (#mh-chat) �
   em.innerHTML = !x.g ? '' : '<button type="button" class="mh-nut muc-nut' + (HD.mo === 'muc' ? ' mo' : '') + '" data-mucnut aria-label="' + CHU_TC['15'][0] + ': '
     + esc(ten) + '"' + (khoa ? ' aria-disabled="true" aria-describedby="muc-khoa-nhan"' : ' aria-expanded="' + (HD.mo === 'muc') + '"') + '>' + esc(ten)
     + icoMau(ICON['chevron-down'], 'var(--phu)', 14) + '</button>'
-    + (khoa ? '<span class="tc-nhan-noi" role="tooltip" id="muc-khoa-nhan">' + esc(CHU_HD.khoa) + '</span>' : HD.mo === 'muc' ? mucHop(x) : '');
+    + (khoa ? '<span class="tc-nhan-noi" role="tooltip" id="muc-khoa-nhan">' + esc(lienCum(CHU_HD.khoa)) + '</span>' : HD.mo === 'muc' ? mucHop(x) : '');
   const v = vongHm(x.ng); eh.hidden = !v;
   eh.innerHTML = !v ? '' : '<button type="button" class="mh-nut hm-nut' + (HD.mo === 'hm' ? ' mo' : '') + '" data-hmnut aria-expanded="' + (HD.mo === 'hm')
     + '" aria-label="' + esc(CHU_TC['20'][3].replace('{nn}', v.pt)) + '">' + vongSvg(v.pt, v.mau, 22) + '</button>' + (HD.mo === 'hm' ? hmHop(x) : '');

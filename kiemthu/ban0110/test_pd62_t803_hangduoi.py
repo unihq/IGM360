@@ -14,6 +14,7 @@ Hợp đồng 02 đầu (tên khóa, mã lỗi):
 CLI giả, 0 lượt AI thật, 0 ghi /dulieu thật; trang chạy bằng node với DOM / SpeechRecognition / đồng hồ giả.
 """
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -371,6 +372,57 @@ class KiemDuongThatMuc(NenT803):
         self.assertEqual(self.h07(ht)[1], {"muc_suynghi": "xhigh"})
         o = chay_trang("(async () => { await mucChon('xhigh'); return D.tcMuc; })()", d={"htId": ht}, tra=r.json())
         self.assertEqual((o["kq"], o["bao"]), ({ht: "xhigh"}, []))
+
+
+class KiemCanhPhai(unittest.TestCase):
+    """CDO SOAT-T803-GD L1: hàng dưới ô nhập canh phải (VE-0110 tc0110.js 272, ảnh 417 B QĐ751, Quychuan 445);
+    máy tính hộp nổi neo mép phải chip; điện thoại giữ neo trái (hộp 12–352). Luật trần .tc-duoi giữ nguyên (QĐ744, G01)."""
+    def test_hang_canh_phai_hop_neo_phai(self):
+        html = (GD / "index.html").read_text(encoding="utf-8")
+        self.assertIn(chr(10) + "#p08 .tc-duoi{justify-content:flex-end}", html)
+        self.assertIn(chr(10) + "#app:not(.mb) .tc-noi{left:auto;right:0}", html)
+        self.assertIn(chr(10) + ".mb .tc-noi{left:0;width:340px;max-width:100%}", html)
+
+
+@unittest.skipUnless(CO_NODE, "máy không có node")
+class KiemSuaT803Gd(unittest.TestCase):
+    """CPO SUA-T803-GD N1–N5 (CDO 97.Soatcheo_T803 mục C)."""
+    def setUp(self):
+        self.html = (GD / "index.html").read_text(encoding="utf-8")
+
+    def test_n1_chip_muc_net_thuong(self):   # TC_muc tc0110.js 410: chỉ tên mô hình đậm; .mh-nut dùng chung giữ 600
+        self.assertIn(chr(10) + ".tc-duoi .muc-nut{font-weight:400}", self.html)
+        self.assertIn("font-size:13px;font-weight:600;display:inline-flex", self.html)
+
+    def test_n2_dang_ghi_vien_xanh(self):    # TC_mic tc0110.js 260 .tcm-o.chon
+        self.assertIn(chr(10) + ".tc-nhap.ghi{border-color:var(--xanh-chu);box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.2)}", self.html)
+
+    def test_n3_nhan_khoa_khung_noi(self):   # Quychuan 442 khung nổi
+        d = self.html.split(chr(10) + ".tc-nhan-noi{", 1)[1].split("}", 1)[0]
+        for k in ("border-radius:12px", "padding:8px 12px", "box-shadow:0 8px 24px rgba(var(--bong),.15)", "border:1px solid var(--ke)",
+                  "background:var(--khoi)"):
+            self.assertIn(k, d)
+
+    def test_n4_gio_lam_moi_theo_ban_ve(self):   # TC_hanmuc: "07:00 thứ Hai 01/12", hôm nay "22:00 hôm nay"; dòng canh đầu thanh
+        thu = re.search(r"const TT_THU = (\[[^\]]*\])", doc_js()).group(1)
+        moc = ("globalThis.TT_THU = " + thu + "; globalThis.hien = s => s.slice(0, 19); globalThis.homNay = () => '2026-12-05';"
+               " globalThis.gio = s => s.slice(11, 16); globalThis.luc = s => gio(s) + '\u00a0hôm\u00a0nay';")
+        o = chay_trang("(() => { " + moc + " return [lucHm('2026-12-07T07:00:00+07:00'), lucHm('2026-12-06T22:00:00+07:00'),"
+                       " lucHm('2026-12-05T22:00:00+07:00'), lucHm(null)]; })()")
+        nb = chr(160)
+        self.assertEqual(o["kq"], ["07:00" + nb + "thứ" + nb + "Hai" + nb + "07/12", "22:00" + nb + "Chủ" + nb + "Nhật" + nb + "06/12",
+                                   "22:00" + nb + "hôm" + nb + "nay", ""])
+        h = khoi(doc_js(), "function hmHop(x) {", "function veHangDuoi() {")
+        self.assertIn("lucHm(dl)", h)
+        self.assertIn("lienCum(d[4]", h)   # hộp 300: "Làm mới lúc" liền 01 cụm, giờ liền 01 cụm – ngắt (nếu có) giữa 02 cụm
+        self.assertNotIn("luc(dl)", h.replace("lucHm(dl)", ""))
+        self.assertIn(chr(10) + ".hm-moi{margin:2px 0 0 98px}", self.html)   # nhãn 88 + khe 10 = đầu thanh
+
+    def test_n5_nhan_khoa_lien_cum(self):    # Ve_Anh mục 3: không ngắt dòng giữa 01 cụm từ
+        o = chay_trang("(() => lienCum(CHU_HD.khoa))()")
+        nb = chr(160)
+        self.assertEqual(o["kq"], "Mô" + nb + "hình này chưa báo các mức" + nb + "suy" + nb + "nghĩ. AI chạy theo mức" + nb + "của" + nb + "hãng.")
+        self.assertIn("lienCum(CHU_HD.khoa)", khoi(doc_js(), "function veHangDuoi() {", "function hdKeo(e) {"))
 
 
 if __name__ == "__main__":

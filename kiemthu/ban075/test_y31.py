@@ -326,7 +326,7 @@ class KiemGiaoDien(unittest.TestCase):
             self.assertIn(chu, self.js, chu)
         self.assertIn("var(--xem)", self.js)                                # chữ vàng tương phản 5,5:1
         self.assertIn(".tn-meta.mh-vang{color:var(--xem)}", self.html)
-        self.assertNotIn("effort", self.js.lower())                         # QĐ182: không có nút mức suy nghĩ
+        # QĐ182 (chưa làm nút mức suy nghĩ ở GĐ 1) thay bởi QĐ441 + PD62 (T8-03): bỏ bài cấm chữ "effort" – CPO T803-XONG-KQ
         ico = (GD / "icon.js").read_text(encoding="utf-8")
         self.assertIn("lucide-pin", ico)
 

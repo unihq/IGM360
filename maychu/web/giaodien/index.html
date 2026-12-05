@@ -728,7 +728,7 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tc-duoi .mh-nut .phu{font-weight:400}
 .hm-nut{padding:0 6px!important;justify-content:center}.mb .hm-nut{min-width:44px}
 .muc-nut[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
-.tc-nhan-noi{position:absolute;bottom:calc(100% + 6px);right:0;width:max-content;max-width:280px;background:var(--khoi);color:var(--chu);border:1px solid var(--ke);box-shadow:0 4px 12px rgba(var(--bong),.15);font-size:12px;line-height:18px;border-radius:6px;padding:6px 8px;z-index:60;display:none;pointer-events:none}
+.tc-nhan-noi{position:absolute;bottom:calc(100% + 6px);right:0;width:max-content;max-width:280px;background:var(--khoi);color:var(--chu);border:1px solid var(--ke);box-shadow:0 8px 24px rgba(var(--bong),.15);font-size:12px;line-height:18px;border-radius:12px;padding:8px 12px;z-index:60;display:none;pointer-events:none}
 #muc-chat:hover .tc-nhan-noi,#muc-chat:focus-within .tc-nhan-noi{display:block}
 .mb .tc-nhan-noi{max-width:min(260px,calc(100vw - 24px));left:0;right:auto}   /* 390: canh phải chip sẽ tràn mép trái → canh mép trái hàng (cách mép màn 12) */
 .tc-noi{position:absolute;bottom:calc(100% + 6px);left:0;z-index:60;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);padding:12px;font-size:13px;color:var(--chu);display:flex;flex-direction:column;gap:4px}
@@ -736,6 +736,11 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .muc-noi{width:400px}.hm-noi{width:300px}
 .mb .tc-duoi{position:relative}.mb #muc-chat,.mb #hm-chat{position:static}
 .mb .tc-noi{left:0;width:340px;max-width:100%}
+#p08 .tc-duoi{justify-content:flex-end}
+#app:not(.mb) .tc-noi{left:auto;right:0}
+.tc-duoi .muc-nut{font-weight:400}
+.tc-nhap.ghi{border-color:var(--xanh-chu);box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.2)}
+.hm-moi{margin:2px 0 0 98px}
 .muc-truc{position:relative;height:28px;margin:10px 14px 0;outline:0;border-radius:14px}
 .muc-truc:focus-visible{box-shadow:0 0 0 2px var(--xanh)}
 .muc-nen{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:var(--xam)}
