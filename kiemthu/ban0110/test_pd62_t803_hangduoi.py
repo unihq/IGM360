@@ -405,7 +405,7 @@ class KiemSuaT803Gd(unittest.TestCase):
 
     def test_n4_gio_lam_moi_theo_ban_ve(self):   # TC_hanmuc: "07:00 thứ Hai 01/12", hôm nay "22:00 hôm nay"; dòng canh đầu thanh
         thu = re.search(r"const TT_THU = (\[[^\]]*\])", doc_js()).group(1)
-        moc = ("globalThis.TT_THU = " + thu + "; globalThis.hien = s => s.slice(0, 19); globalThis.homNay = () => '2026-12-05';"
+        moc = ("globalThis.TT_THU = " + thu + "; globalThis.hien = s => s.slice(0, 19); globalThis.ngay = s => s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); globalThis.homNay = () => '2026-12-05';"
                " globalThis.gio = s => s.slice(11, 16); globalThis.luc = s => gio(s) + '\u00a0hôm\u00a0nay';")
         o = chay_trang("(() => { " + moc + " return [lucHm('2026-12-07T07:00:00+07:00'), lucHm('2026-12-06T22:00:00+07:00'),"
                        " lucHm('2026-12-05T22:00:00+07:00'), lucHm(null)]; })()")
