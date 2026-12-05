@@ -418,7 +418,7 @@ class KiemSuaT803Gd(unittest.TestCase):
         self.assertNotIn("luc(dl)", h.replace("lucHm(dl)", ""))
         self.assertIn(chr(10) + ".hm-moi{margin:2px 0 0 98px}", self.html)   # nhãn 88 + khe 10 = đầu thanh
 
-    def test_n5_nhan_khoa_lien_cum(self):    # Ve_Anh mục 3: không ngắt dòng giữa 01 cụm từ
+    def test_n5_nhan_khoa_lien_cum(self):    # CPO SUA-T803-GD N5: không ngắt dòng giữa 01 cụm từ
         o = chay_trang("(() => lienCum(CHU_HD.khoa))()")
         nb = chr(160)
         self.assertEqual(o["kq"], "Mô" + nb + "hình này chưa báo các mức" + nb + "suy" + nb + "nghĩ. AI chạy theo mức" + nb + "của" + nb + "hãng.")

@@ -3137,7 +3137,7 @@ const CHU_HD = {theoHang: 'Theo hãng',   // TẠM P17-16
   micLoi: 'Ghi âm thành chữ bị lỗi. Thử lại.',   // TẠM P17-10 (3)
   micChan: 'Trình duyệt chưa cho dùng micro'};   // đã duyệt QĐ569
 const mucTen = k => MUC_CHU[k] || CHU_HD.theoHang;
-const LIEN_CUM = ['Mô hình', 'mức suy nghĩ', 'mức của hãng', 'Làm mới lúc'];   // N5 (CPO SUA-T803-GD, Ve_Anh mục 3): không ngắt dòng giữa 01 cụm từ
+const LIEN_CUM = ['Mô hình', 'mức suy nghĩ', 'mức của hãng', 'Làm mới lúc'];   // N5 (CPO SUA-T803-GD): không ngắt dòng giữa 01 cụm từ
 const lienCum = s => LIEN_CUM.reduce((t, c) => t.split(c).join(c.replace(/ /g, ' ')), String(s));
 const lucHm = iso => { if (!iso) return ''; const h = hien(iso); if (h.slice(0, 10) === homNay()) return luc(iso);   // N4 TC_hanmuc: "07:00 thứ Hai 01/12"
   const t = TT_THU[new Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10))).getUTCDay()].replace(/^Thứ/, 'thứ');
