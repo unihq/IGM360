@@ -172,7 +172,11 @@ class KiemNoiVaoTrang(unittest.TestCase):
         g = js[js.index("async function guiTin(chu) {"):js.index("async function napTab()")]
         self.assertTrue(g.split("\n")[1].startswith("  const o = $('#tc-o'); if (typeof hcChen === 'function' && hcChen()) return hcXep(chu);"), g[:300])
         self.assertIn("const hcChen = () => S.tc === 'dang' || hcCho();", js)
-        self.assertIn("const pX = xongLuot(ds, e.tra_loi, gh);\n      if (typeof hcSauLuot === 'function') hcSauLuot(e, pX); }", js.replace("\r\n", "\n"))
+        # T8-07 PD63 (CPO 05/12 theo kiemthu/AGENTS.md dòng 24): chỉ đổi chuỗi tìm – hcSauLuot(e, pX) vẫn gọi ngay sau xongLuot trong
+        # khối xong / dung; dòng gySauLuot (chỉ khi xong, không luot_tiep) đứng sau nên dấu "}" dời xuống dòng đó
+        self.assertIn("const pX = xongLuot(ds, e.tra_loi, gh);\n      if (typeof hcSauLuot === 'function') hcSauLuot(e, pX);", js.replace("\r\n", "\n"))
+        self.assertIn("hcSauLuot(e, pX);   // 0.11.0 T8-04: lượt kế của hàng chờ / câu chờ đổi trạng thái\n      if (e.loai === 'xong' && "
+                      "!e.luot_tiep && typeof gySauLuot === 'function') gySauLuot(pX); }", js.replace("\r\n", "\n"))
         self.assertIn("  if (typeof hcTuXem === 'function') hcTuXem(id, d); }", js)
         self.assertIn("  if (typeof hcVe === 'function') hcVe();", js)
         self.assertIn("else if ('tcXep' in d) { await guiTin(); return; }", js)

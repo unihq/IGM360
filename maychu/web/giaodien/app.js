@@ -3321,7 +3321,9 @@ function tkChan(lai) {   // guiTin / hcXep: true = chặn lần gửi này (QĐ4
   if (TK.ds.some(t => t.loi)) { bao(CHU_TK.loi, 'loi'); return true; }
   if (TK.ds.every(t => t.ma)) return false;
   if (!TK.cho) { TK.cho = true; const ht = D.htId; bao(CHU_TK.cho, 'thongtin');
-    Promise.all(TK.ds.map(t => t.xong)).then(() => { TK.cho = false; if (D.htId === ht) lai(); }); }
+    Promise.all(TK.ds.map(t => t.xong)).then(() => { TK.cho = false;
+      const e = $('#tb-msg'), s = e && e.querySelector('span.f1'); if (e && !e.hidden && s && s.textContent === CHU_TK.cho) e.hidden = true;   // CDO XEP-N-T805 N1: tải xong → bỏ câu chờ (báo khác giữ)
+      if (D.htId === ht) lai(); }); }
   return true; }
 function tkGom() {   // tệp đã tải xong của lần gửi này: mã (api() kèm vào thân tin) + thẻ cho bong bóng tin vừa gửi
   if (!TK.ds.length) return null; TK.gui = TK.ds.map(t => t.ma);
@@ -3387,7 +3389,7 @@ document.addEventListener('click', ev => {
   if (b.id === 'tk-cong') { if (m && !m.hidden) tkDong(true); else tkMo(); return; }
   if (b.dataset.tkMuc) { const x = TK.menu.find(y => y.id === b.dataset.tkMuc); if (!(x && x.giu)) tkDong(false); if (x) x.chay(); return; }   // T8-07: mục công tắc giữ menu mở
   if (b.dataset.tkGo) return tkGo(+b.dataset.tkGo);
-  if (b.dataset.tkLai) { const t = TK.ds.find(y => y.so === +b.dataset.tkLai); if (t) { tkTai(t); tkVeThe(t); } return; }
+  if (b.dataset.tkLai) { const t = TK.ds.find(y => y.so === +b.dataset.tkLai); if (t) { tkTai(t); tkVeThe(t); } const o = $('#tc-o'); if (o) o.focus(); return; }   // N5: thẻ vẽ lại → tiêu điểm về ô nhập
   if (b.dataset.tkDan) tkDan(b.dataset.tkDan); });
 document.addEventListener('keydown', ev => {   // đăng ký TRƯỚC bộ Esc chung (cuối tệp)
   if (TK.dan) { const l = $('#tk-lop');
@@ -3581,7 +3583,10 @@ async function lhChay(ma, chu) {
     const ok = await datGhim(x.m.khoa); if (!ok) return; delete D.hong[D.htId]; dongMh(); veNutMh();   // như chọn ở bảng chọn mô hình (A27)
     lhTra('<p>' + esc(dien(CHU_LH.mhDoi, x)) + '</p>'); } }
 document.addEventListener('keydown', ev => {   // pha capture: chạy trước Esc dừng lượt (tdDung) và Enter gửi tin của trang
-  if (!lhMo() || !ev.target || ev.target.id !== 'tc-o' || ON.go || ev.isComposing) return; const n = LH.ds.length; if (!n) return;
+  if (!ev.target || ev.target.id !== 'tc-o') return;
+  if (!lhMo()) {   // gõ đủ lệnh ở đầu ô rồi Enter ("/model opus", "/stop" khi đang trả lời) → chạy tại chỗ, không gửi AI, không xếp hàng
+    if (onEnterGui(ev, ON.go, window) && lhGui(ev.target.value)) { ev.preventDefault(); ev.stopImmediatePropagation(); } return; }
+  if (ON.go || ev.isComposing) return; const n = LH.ds.length; if (!n) return;
   const doi = {ArrowDown: 1, ArrowUp: -1}[ev.key];
   if (doi) { ev.preventDefault(); ev.stopImmediatePropagation(); LH.chon = (LH.chon + doi + n) % n; lhVe(); return; }
   if ((ev.key === 'Enter' && !ev.shiftKey) || (ev.key === 'Tab' && !ev.shiftKey)) { ev.preventDefault(); ev.stopImmediatePropagation(); lhChon(LH.chon); return; }
@@ -3803,14 +3808,13 @@ if (typeof document !== 'undefined') hdGan();
 async function guiTin(chu) {
   const o = $('#tc-o'); if (typeof hcChen === 'function' && hcChen()) return hcXep(chu);   // T8-04 A26
   if (!chu && typeof micPhim === 'function' && micPhim(true)) return;
-  if (typeof lhGui === 'function' && lhGui(chu ?? o.value)) return;   // T8-07 PD65: lệnh "/" ở đầu ô chạy tại chỗ, không gửi AI
-  if (typeof gyBo === 'function') gyBo();   // T8-07 PD63: gửi tin bỏ gợi ý
   const cao = () => { if (typeof onCao === 'function') onCao(o); };   // T8-01 PD62 cao ô
   const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd) return;   // T7-07 PD58: ghép khối trích
   if (typeof tkChan === 'function' && tkChan(() => guiTin(chu))) return;   // T8-05
   const tg = typeof tkGom === 'function' ? tkGom() : null;
   o.value = ''; cao(); const cu = D.tin && D.htId ? D.tin : [], toi = tinHtml({vai: 'nguoi', noidung: nd, tep: tg ? tg.the : undefined});
   $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); if (typeof ttCnBo === 'function') ttCnBo(); S.tc = 'dang'; ve();
+  if (typeof gyBo === 'function') gyBo();   // T8-07 PD63: gửi tin bỏ gợi ý
   const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight;   // vừa gửi: đưa tới đáy
   if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: gửi tin → theo đáy lại, ẩn nút
   try { if (D.htId && D.ghimCho && D.ghimCho[D.htId]) await D.ghimCho[D.htId];   // T8-02 (CDA NÊN): đang chuyển khóa ghim cũ → chờ xong rồi gửi
@@ -4989,7 +4993,7 @@ document.addEventListener('click', async ev => {
   else if ('tcMoi' in d) { boLuot(); dongXem(); if (typeof gyBo === 'function') gyBo(); if (typeof ttBoTrich === 'function') ttBoTrich(); D.htId = null; if (typeof p14KhoaNhap === 'function') p14KhoaNhap(null); if (typeof p14MbDs === 'function') p14MbDs(false); D.ghimMoi = null; D.mucMoi = null; D.nhanhMoi = false; HD.mo = null; dongMh(); D.tin = []; $('#ds-tin').innerHTML = ''; $('#tc-tieude').textContent = 'Trò chuyện mới'; S.tc = 'rong'; p13NutTc(); veDsHt(); $('#tc-o').focus(); }
   else if (d.ht) { await moHt(d.ht); return; }
   else if ('tcMau' in d) { await guiTin(t.textContent); return; }
-  else if ('tcGui' in d) { await guiTin(); return; }
+  else if ('tcGui' in d) { if (typeof lhGui === 'function' && lhGui(($('#tc-o') || {}).value)) return; await guiTin(); return; }   // T8-07 PD65
   else if ('tcXep' in d) { await guiTin(); return; }   // 0.11.0 T8-04: nút "Gửi sau lượt này" (guiTin → hcXep khi đang chạy)
   else if (d.hcHuy) { await hcHuy(d.hcHuy); return; }   // 0.11.0 T8-04: Hủy câu chờ
   else if ('luumk' in d) { await doiMatKhau(); return; }

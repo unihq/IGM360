@@ -28,7 +28,8 @@ const cau = s => s;
 const PHAN = {}, BAO = [], NGHE = {}, MENU = [], GOI = [], DA = [];
 const $ = s => PHAN[s] || null;
 const S = {trang: '08', tc: 'co'}; const D = {htId: 'h1', tin: [{id: 1}], dsmh: null, hong: {}}; const LUOT = {id: null};
-const ON = {go: false}; const MIC = {R: null}; const ve = () => {}; const onTran = h => Math.round(h * 0.4); let innerHeight = 900;
+const ON = {go: false}; const MIC = {R: null}; const window = {};
+const onEnterGui = (ev, dangGo) => !dangGo && !ev.isComposing && ev.key === 'Enter' && !ev.shiftKey;   // như app.js (bỏ phần cảm ứng) const ve = () => {}; const onTran = h => Math.round(h * 0.4); let innerHeight = 900;
 const bao = (t, k) => BAO.push([t, k]);
 const tkDangKy = m => MENU.push(m); const TK = {menu: MENU};
 const addEventListener = (k, f) => { (NGHE['w' + k] = NGHE['w' + k] || []).push(f); };
@@ -132,6 +133,16 @@ class KiemLenh(unittest.TestCase):
         kq = chay("KQ.cap = (NGHE.keydown || []).map(x => x[1]);")
         self.assertIn(True, kq["cap"])        # Esc / Enter của bảng lệnh chạy trước Esc dừng lượt, Enter gửi tin
 
+    def test_enter_lenh_du_chay_tai_cho_ke_ca_khi_dang_tra_loi(self):
+        kq = chay("const f = NGHE.keydown.find(x => x[1])[0]; const ev = v => { doi(v); const e = {key: 'Enter', target: O, shiftKey: false,"
+                  " isComposing: false, chan: 0, preventDefault() { this.chan++; }, stopImmediatePropagation() { this.chan++; }}; f(e); return e.chan; };"
+                  "LUOT.id = 'l1'; S.tc = 'dang'; KQ.stop = ev('/stop'); await cho(); KQ.da = DA.slice(); KQ.o = O.value;"
+                  "KQ.thuong = ev('xin chào'); KQ.la = ev('/newsletter'); KQ.go = (ON.go = true, ev('/new'));")
+        self.assertEqual(kq["stop"], 2)                                                  # chặn Enter gửi tin / xếp hàng
+        self.assertIn("dung", kq["da"])                                                 # /stop khi đang trả lời → Dừng
+        self.assertEqual(kq["o"], "")
+        self.assertEqual((kq["thuong"], kq["la"], kq["go"]), (0, 0, 0))                    # tin thường, lệnh lạ, đang gõ dấu → để trang gửi
+
 
 @unittest.skipUnless(kn_node.CO_NODE, "cần node")
 class KiemGoiY(unittest.TestCase):
@@ -189,8 +200,12 @@ class KiemGoiY(unittest.TestCase):
     def test_moc_vao_guiTin_moHt_tcMoi_theoLuot(self):
         js = kn_node.doc("app.js")
         g = js[js.index("async function guiTin(chu) {"):]
-        self.assertIn("lhGui(chu ?? o.value)", g[:600])
-        self.assertIn("gyBo()", g[:700])
+        # 05/12 (day_an_toan eaf203a đỏ 04 bài cũ): móc lệnh "/" KHÔNG ở đầu guiTin (giữ cửa sổ 400 / 900 ký tự của bài pd58)
+        # mà ở nút Gửi + Enter pha capture; gyBo sau dòng vẽ tin
+        self.assertNotIn("lhGui", g[:g.index("\n}\n")])
+        d = g.index("$('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay();")
+        self.assertIn("if (typeof gyBo === 'function') gyBo();", g[d:d + 300])
+        self.assertIn("else if ('tcGui' in d) { if (typeof lhGui === 'function' && lhGui(($('#tc-o') || {}).value)) return; await guiTin(); return; }", js)
         self.assertIn("gyBo()", js[js.index("async function moHt(id) {"):][:300])
         self.assertIn("gyBo()", js[js.index("else if ('tcMoi' in d)"):][:120])
         self.assertIn("gySauLuot(pX)", js[js.index("const pX = xongLuot(ds, e.tra_loi, gh);"):][:400])
