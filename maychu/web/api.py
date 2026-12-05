@@ -19,7 +19,7 @@ from maychu.hethong import capnhat
 from maychu.hethong.caidat import tenmien, thongso
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.giamsat import thongbao
-from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, docchu, kynang, luot, madaihan, quytac, trochuyen
+from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, docchu, goiy, kynang, luot, madaihan, quytac, trochuyen
 from maychu.hethong.nhatky import ghi as ghi_f04
 from maychu.hethong.taikhoan import nguoidung, phien, quyen
 from maychu.ketnoi import drive
@@ -1290,6 +1290,53 @@ async def tuychon_trochuyen(ma: str, request: Request, p: dict = Depends(can_dan
         ghi_f04(luot.LOAI, "tra_loi_nhanh", f"{'bật' if kq['tuychon']['nhanh'] else 'tắt'} trả lời nhanh@{ma}",
                 nguoi_id=p["nguoidung_id"])
     return {"tuychon": kq["tuychon"]}
+
+
+@router.post("/trochuyen/goiy")
+async def goiy_trochuyen(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 P17 T8-07 – A28 (PD63; QĐ443; CDA PTD-23 mục 46.5 + M6 A): {hoithoai_id, dang_go? ≤ 500} → 200 {goiy: [≤ 05]}
+    (rỗng khi không đoán được / hết hạn mức). Máy chủ tự đọc 06 tin cuối H08 sau kiểm chủ. 401 chưa đăng nhập; 404 cuộc không
+    của người gọi; 409 {ma: goiy_tat} công tắc tắt (0 lượt AI); 409 {ma: dang_chay} cuộc đã có 01 lượt gợi ý đang chạy.
+    0 dòng F04, không ghi chữ người dùng / chữ gợi ý (G04 chỉ số do `congai` ghi)."""
+    try:
+        than = await request.json()
+    except ValueError:
+        than = None
+    than = than if isinstance(than, dict) else {}
+    try:
+        return await asyncio.to_thread(goiy.goi_y, than.get("hoithoai_id"), p["nguoidung_id"], than.get("dang_go"))
+    except LookupError:
+        raise HTTPException(404, CHU_KHONG_CO_TC) from None
+    except goiy.Tat:
+        return JSONResponse({"detail": "goiy_tat", "ma": "goiy_tat"}, status_code=409)
+    except goiy.DangChay:
+        return JSONResponse({"detail": "dang_chay", "ma": "dang_chay"}, status_code=409)
+    except goiy.SaiDangGo:   # RA-T807-2: `dang_go` sai kiểu / > 500 ký tự
+        return JSONResponse({"detail": "dang_go_sai", "ma": "dang_go_sai"}, status_code=400)
+
+
+class CongTacGoiY(BaseModel):   # T8-07: chỉ nhận true / false (như `TinMoi.nhanh`)
+    bat: StrictBool
+
+
+@router.get("/trochuyen/goiy/congtac")
+def goiy_congtac(p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T8-07 PD63: công tắc "Gợi ý câu tiếp theo" (P01 `goiy_cautiep`, chưa có dòng = tắt) → {bat}."""
+    return {"bat": goiy.bat()}
+
+
+@router.post("/trochuyen/goiy/congtac")
+def goiy_dat_congtac(body: CongTacGoiY, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T8-07 PD63 (CDA 46.5): đường riêng bật / tắt gợi ý câu tiếp {bat} → {bat}; có hiệu lực ngay. F04 `trochuyen` /
+    `goi_y_cau_tiep` 01 dòng khi giá trị đổi (bảng 6)."""
+    from maychu.hethong.caidat import thongso
+    kq = thongso.dat_goiy(body.bat, p["nguoidung_id"])
+    if kq.get("loi"):
+        raise HTTPException(400, kq["loi"])
+    if kq.get("doi"):
+        ghi_f04(luot.LOAI, "goi_y_cau_tiep", "bật gợi ý câu tiếp theo" if body.bat else "tắt gợi ý câu tiếp theo",
+                nguoi_id=p["nguoidung_id"])
+    return {"bat": body.bat}
 
 
 @router.post("/trochuyen")

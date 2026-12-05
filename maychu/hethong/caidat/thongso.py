@@ -37,6 +37,9 @@ DANHMUC = [
     # QĐ551, QĐ553 (4); CDA phiếu 06 mục 12: Tạm tắt thông báo tới khi tự mở lại – im mọi loại trừ mức "do"; ở bảng chuông
     ("chuong_tamtat", 2, "Tạm tắt thông báo", "codong", "", "0", {"0": "Tắt", "1": "Bật"}, ""),
     ("tyle_bao_hanmuc_tuan", 2, "Báo khi gói AI dùng quá hạn mức tuần", "so", "%", "80", None, ""),   # QĐ165, PTD-06 mục 10
+    # 0.11.0 T8-07 PD63 (QĐ443 B, QĐ754; Bando 16s bảng 6 A): công tắc "Gợi ý câu tiếp theo" ở menu nút + của Trò chuyện;
+    # CHƯA CÓ DÒNG = TẮT; chỉ đổi qua `dat_goiy` (CHI_DUONG_RIENG); không hiện ở ngăn Thông số (AN_O_THONGSO)
+    ("goiy_cautiep", 2, "Gợi ý câu tiếp theo", "codong", "", "0", {"0": "Tắt", "1": "Bật"}, ""),
     # QĐ695 (anh "8000 (A)"): mức cảnh báo lõi bộ quy tắc chung "đặt ở Cài đặt › Thông số (đổi được)"; đọc ở
     # `quytac.muc_canh_bao()` → A10 `muc_canhbao`, bộ đếm màn 27, chuông (08). QĐ717 (anh "B. Chặn 50.000"): mức chặn phần
     # gửi AI của lõi, ngay dưới; trần cả tệp = 02 × mức chặn (CPO QD717-KC-CHOT, 0 dòng thêm). Nhãn: CHU_QUYTAC_TAM Q22, Q23
@@ -100,7 +103,8 @@ AN_O_THONGSO = {"tunang_congcu_ai",   # công tắc đặt ở chỗ khác theo 
                 "chuong_tamtat",              # QĐ551: nút ở đầu bảng chuông
                 "chuong_loai_tat",            # QĐ553 (5): ngăn Thông báo
                 "mucdung_tran_5gio",          # QĐ564: ngăn Mức dùng
-                "trochuyen_ngansach_lichsu"}  # P13 T3-01 (CPO C3a-TL (3)): ẩn khỏi màn
+                "trochuyen_ngansach_lichsu",  # P13 T3-01 (CPO C3a-TL (3)): ẩn khỏi màn
+                "goiy_cautiep"}               # T8-07 PD63: công tắc ở menu nút + (QĐ754), CDA 46.5
 GIAI_THICH = {"saoluu_drive": "Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive."}   # QĐ278 Z21 dòng 1
 # QĐ390 (phương án A, CDA 16g), SOAT-KH090 (a): cờ "Đăng nhập 02 lớp" là thông số hệ thống P01, không nằm trong DANHMUC
 # (không hiện ở ngăn Thông số, không đếm vào số đã đặt). Chỉ đổi qua 02 đường riêng /api/2lop/tat, /api/2lop/bat và lệnh
@@ -108,7 +112,8 @@ GIAI_THICH = {"saoluu_drive": "Tắt khi đang phát triển. Khi dùng thật, 
 CO_2LOP = "dangnhap_2lop"
 CHI_DUONG_RIENG = {CO_2LOP, "muigio", "muigio_doisoat",   # QĐ636: múi giờ chỉ đổi qua `doi_muigio`
                    "tenmien_rieng",                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
-                   "chuong_loai_tat", "mucdung_tran_5gio"}  # 0.10.0: chỉ đổi qua `dat_loai_tat`, `dat_tran_5gio`                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
+                   "chuong_loai_tat", "mucdung_tran_5gio",  # 0.10.0: chỉ đổi qua `dat_loai_tat`, `dat_tran_5gio`
+                   "goiy_cautiep"}                          # T8-07 PD63: chỉ đổi qua `dat_goiy` (CDA 46.5)                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
 
 
 def _hom_nay() -> str:
@@ -329,6 +334,16 @@ def dat_loai_tat(loai: str, bat: bool, nguoi: str, thumuc: Path | None = None) -
     ds = ds - {loai} if bat else ds | {loai}
     kq = _ghi_gat("chuong_loai_tat", json.dumps(sorted(ds)), nguoi, "Bật / tắt loại thông báo", thumuc)   # mảng JSON, rỗng = []
     return {**kq, "tat": sorted(ds)}
+
+
+def dat_goiy(bat: bool, nguoi: str, thumuc: Path | None = None) -> dict:
+    """0.11.0 T8-07 PD63 (CDA PTD-23 mục 46.5): 01 đường riêng bật / tắt "Gợi ý câu tiếp theo" – có hiệu lực ngay. Đường gọi
+    (API) ghi 01 dòng F04 khi giá trị đổi (`doi`)."""
+    aibam.kiem(nguoi)
+    if not isinstance(bat, bool):
+        return {"loi": "Công tắc chỉ nhận bật hoặc tắt"}
+    kq = _ghi_gat("goiy_cautiep", "1" if bat else "0", nguoi, "Bật / tắt gợi ý câu tiếp theo", thumuc)
+    return {**kq, "bat": bat}
 
 
 def doc_tran_5gio(thumuc: Path | None = None) -> int | None:

@@ -1151,6 +1151,8 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                     ts["dynamicTools"] = congcu.khai   # PD119 (K2, K3); Codex từ chối trường → lỗi → _CanExec → exec (K7)
                 if _WEB_TAT.get():   # P13 PD43: câu không cần tra web → Codex không có công cụ web (không dùng `-c`)
                     ts["config"] = dict(CONFIG_TAT_WEB)
+                if (_AS_NEN.get() or {}).get("tk") is not None:   # T8-07 RA-T807-1 B (CDA NÊN): luồng gợi ý không lưu lại
+                    ts["ephemeral"] = True
                 if _TIER_AS.get():   # T8-06 (CDA 46.3a (1)): tốc độ cả luồng – "fast" / "default" (chuỗi, không null)
                     ts["serviceTier"] = _TIER_AS.get()
                 bd = goi_cho("thread/start", ts, han)
@@ -1160,8 +1162,13 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                     raise _CanExec("thread/start: không có mã luồng")
                 kq["mohinh_bao"] = (str(bd.get("model") or "")[:80] or None)
                 tl = {"threadId": luong, "input": [{"type": "text", "text": cau}]}
-                if _MUC_AS.get():   # P13 T3-07 PD44: app-server nhận mức suy nghĩ theo từng lượt (`effort`)
-                    tl["effort"] = _MUC_AS.get()
+                muc_as = _MUC_AS.get()
+                if not muc_as and (_AS_NEN.get() or {}).get("tk") is not None and kq["mohinh_bao"]:
+                    # T8-07 RA-T807-1 B: gói chạy mô hình mặc định của CLI (không truyền mô hình) → mức thấp nhất của mô
+                    # hình `thread/start` báo (ThreadStartResponse.model), trước `turn/start`
+                    muc_as = _muc_thap_codex(_AS_NEN.get()["tk"], kq["mohinh_bao"])
+                if muc_as:   # P13 T3-07 PD44: app-server nhận mức suy nghĩ theo từng lượt (`effort`)
+                    tl["effort"] = muc_as
                 lt = goi_cho("turn/start", tl, han)
                 luot_id = str((lt.get("turn") or {}).get("id") or "")
                 if not luot_id:
@@ -1463,6 +1470,11 @@ CHU_HET_TD_NHANH = "out of usage credits"
 # core/src/config/mod.rs, tools/hosted_spec.rs). Câu cần tra web / lượt khác (kiểm bản CLI, ca kiểm công cụ) → không gửi khóa.
 _WEB_TAT: contextvars.ContextVar = contextvars.ContextVar("igm360_tat_web_codex", default=False)
 CONFIG_TAT_WEB = {"web_search": "disabled"}
+# 0.11.0 T8-07 RA-T807-1 cách B (CPO 05/12 19:16; CDA RA-T807-B; QĐ443 "01 lượt không công cụ"): lượt việc nền gợi ý câu tiếp
+# (`goi(muc_thap=True)`) – Codex đi app-server KHÔNG người nghe (exec còn tra web Cached): `config` tắt web, `ephemeral` true
+# (v2/thread.rs 119 – luồng không lưu ở CODEX_HOME), `effort` thấp nhất; lỗi app-server KHÔNG rơi về exec. None = lượt khác;
+# {} = `goi` đã đánh dấu; {"tk": tài khoản} = đang chạy trong `_goi_codex_nen` (mức thấp nhất theo mô hình app-server báo).
+_AS_NEN: contextvars.ContextVar = contextvars.ContextVar("igm360_appserver_nen", default=None)
 MUC_CLAUDE = ("low", "medium", "high", "xhigh", "max")      # `--effort` 05 nấc (QĐ441: Thấp … Tối đa)
 MUC_CODEX = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")   # thứ tự thấp → cao; "none" (tắt) không dùng (QĐ441)
 CONGCU_CAM = "Bash,PowerShell,Write,Edit,MultiEdit,NotebookEdit"   # chặn thêm 01 lớp, phòng cài đặt máy bật lại
@@ -1757,11 +1769,44 @@ def muc_codex(taikhoan: int, mohinh: str | None) -> str | None:
             return danhmuc_mohinh.muc_md_codex(taikhoan, mohinh)
         except Exception:  # noqa: BLE001
             return None
+    return _muc_thap_codex(taikhoan, mohinh)
+
+
+def _muc_thap_codex(taikhoan: int, mohinh: str | None) -> str | None:
+    """Mức THẤP NHẤT mô hình Codex báo trong `models_cache.json` (bỏ "none" – QĐ441); không báo / không đọc được → None."""
     try:
         co = set(danhmuc_mohinh.muc_codex(taikhoan, mohinh))
     except Exception:  # noqa: BLE001 - không đọc được danh mục → giữ mặc định
         return None
     return next((x for x in MUC_CODEX if x in co), None)
+
+
+def _goi_codex_nen(taikhoan: int, cau: str, mohinh: str | None, env: dict) -> dict:
+    """0.11.0 T8-07 RA-T807-1 cách B: 01 lượt gợi ý câu tiếp qua app-server KHÔNG người nghe (`Nghe()` câm – 0 trang nhận).
+    `--disable shell_tool` / `view_image` (QĐ374 (a)), sandbox read-only, approvalPolicy never, 0 `dynamicTools`,
+    0 `serviceTier`; `config` {"web_search": "disabled"}, `ephemeral` true; `effort` thấp nhất. App-server lỗi (`_CanExec`)
+    → lượt lỗi, KHÔNG chạy `codex exec` (exec còn tra web Cached – lệch QĐ443); không `-c` (bài ban088/test_bm16d)."""
+    tok_muc = _MUC_AS.set(muc_codex(taikhoan, mohinh))
+    tok_web = _WEB_TAT.set(True)
+    tok_nen = _AS_NEN.set({"tk": taikhoan})
+    try:
+        a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env, cau, mohinh, Nghe())
+    except _CanExec as e:
+        raise RuntimeError(f"ChatGPT không trả lời được: {str(e)[:300]}") from None
+    finally:
+        _AS_NEN.reset(tok_nen)
+        _WEB_TAT.reset(tok_web)
+        _MUC_AS.reset(tok_muc)
+    tm = Path(env["CODEX_HOME"]) if "CODEX_HOME" in env else None
+    hm = a["hanmuc"] or _doc_han_muc_codex(tm)
+    if a["loi"] or not a["chu"]:
+        loi = a["loi"] or "không có tin trả lời"
+        if any(x in str(loi).lower() for x in HET_HANMUC):
+            raise HetHanMuc(str(loi)[:300], hm)
+        raise RuntimeError(f"ChatGPT không trả lời được: {str(loi)[:300]}")
+    return {"chu": "\n".join(a["chu"]), "vao": a["vao"], "ra": a["ra"], "sotien": None, "sotien_thamkhao": None,
+            "token_vao": tach_token_codex(a["vao"], a.get("doc_dem")), "congcu": a.get("congcu") or [], "tien_ma": "USD",
+            "hanmuc": hm, "mohinh_bao": a["mohinh_bao"] or _mohinh_codex(tm), "kynang_dung": [], "tocdo": None}
 
 
 def co_claude_tc(luot_tc: Path | None, tra_web: bool, ghi_tep: bool, nhanh: bool = False) -> list:
@@ -1942,6 +1987,8 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
     env = dangnhap_goi._env("chatgpt", taikhoan)
     n = _NGHE.get() if cli is None else None   # N0: chỉ lượt trò chuyện có người nghe đọc dần
     nh = _NHANH.get() is True and cli is None   # T8-06: cuộc bật Trả lời nhanh
+    if n is None and cli is None and _AS_NEN.get() is not None:   # T8-07 RA-T807-1 B: lượt gợi ý → app-server, không exec
+        return _goi_codex_nen(taikhoan, ghep(cau), mohinh, env)
     goc_exec = cau
     if n is not None:   # QĐ351: lượt có người nghe đi app-server (chữ hiện dần từng mẩu)
         cc = _congcu_luot(taikhoan)   # P22 PD119, PD121 (K1): khai công cụ K23 → câu KHÔNG chèn thân (AI tự đọc)
@@ -2439,7 +2486,7 @@ def _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc) -> dict:
 def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_id=None, thumuc=None,
         client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None,
         luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False,
-        lichsu: dict | None = None, muc_cuoc: str | None = None, nhanh: bool = False) -> dict:
+        lichsu: dict | None = None, muc_cuoc: str | None = None, nhanh: bool = False, muc_thap: bool = False) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -2457,14 +2504,18 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     câu theo từng nguồn; kết quả được mang `lichsu` {N, tran, nen, bo_den_luot, cua_so, co_congcu, cuoc_nen}.
     0.11.0 P13 T3-07: PD43 – lượt trò chuyện chỉ gửi 02 công cụ web khi câu hỏi mới (`cau_kn`, trống thì `cau`) cần tra web
     (`loc_cau.can_tra_web`, không chắc thì gửi); PD44 – `muc_cuoc` = mức suy nghĩ cuộc đã chọn (H07, giữ cho mọi câu), chưa
-    chọn mà câu đơn giản → mức thấp; lượt chạy tiếp sau duyệt (`ma_phien`) không gắn mức. Kết quả mang `token_vao` (7b)."""
+    chọn mà câu đơn giản → mức thấp; lượt chạy tiếp sau duyệt (`ma_phien`) không gắn mức. Kết quả mang `token_vao` (7b).
+    0.11.0 P17 T8-07 PD63 (bảng 6, QĐ441): `muc_thap` = lượt việc nền gợi ý câu tiếp chạy ở mức suy nghĩ THẤP NHẤT của nguồn
+    (Claude `--effort low`; Codex đường exec giữ QĐ374 – không `-c`, theo mức mặc định). Chỉ áp cho lượt không phải trò chuyện."""
     from maychu.hethong.mohinh import loc_cau
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
     la_tc = loai_viec == "trochuyen" and not chi_nguon_id
     tra_web = _TRA_WEB.set(la_tc and loc_cau.can_tra_web(cau_kn or cau))   # QĐ195: chỉ trò chuyện của anh; PD43 (QĐ563)
-    muc = _MUC.set(muc_luot(cau_kn or cau, muc_cuoc) if la_tc and not ma_phien else None)   # PD44
+    muc = _MUC.set(muc_luot(cau_kn or cau, muc_cuoc) if la_tc and not ma_phien
+                   else ({"chon": None, "thap": True} if muc_thap and not la_tc and not chi_nguon_id else None))   # PD44; T8-07 PD63
     tk_nh = _NHANH.set(nhanh is True if la_tc else None)   # T8-06: QĐ453 chỉ Trò chuyện (việc nền, Gọi thử: None)
+    as_nen = _AS_NEN.set({} if muc_thap and not la_tc and not chi_nguon_id else None)   # T8-07 RA-T807-1 B
     web_tat = _WEB_TAT.set(la_tc and not _TRA_WEB.get())   # PD43 C3c-4: Codex app-server tắt công cụ web
     ld = _LOIDAN.set(None if chi_nguon_id else _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc))   # PD12: Gọi thử
     tm = _THUMUC_LUOT.set(loidan.thumuc_luot(luot_goc or ma_luot, thumuc) if la_tc and (luot_goc or ma_luot) else None)   # PD16; PD81 R2
@@ -2501,6 +2552,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
         _THUMUC_LUOT.reset(tm)
         _LOIDAN.reset(ld)
         _NHANH.reset(tk_nh)
+        _AS_NEN.reset(as_nen)
         _MUC.reset(muc)
         _WEB_TAT.reset(web_tat)
         _TRA_WEB.reset(tra_web)
