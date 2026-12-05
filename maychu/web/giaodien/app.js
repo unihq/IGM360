@@ -3181,6 +3181,7 @@ async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặ
   try { kq = await api('/trochuyen/' + encodeURIComponent(id) + '/cho', {noidung: nd}); }
   catch (e) { if (chu == null) { o.value = nd; cao(); }   // mọi lỗi: câu trở lại ô nhập (như guiTin)
     if (e.ma === 'hangcho_day') bao(CHU_HC.day, 'loi');
+    if (e.ma === 'hangcho_day') hcChuaBao();   // N2: câu chờ cuối + Hủy nằm trên hộp báo
     else bao(cau(e.message), 'loi'); return; }
   if (typeof ttCnBo === 'function') ttCnBo();
   HC.chu[kq.cho_id] = nd;
@@ -3188,6 +3189,16 @@ async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặ
   if (HC.ht !== id) { HC.ht = id; HC.ds = []; }
   HC.ds.push({cho_id: kq.cho_id, noidung: nd, noidung_rut: nd, tep_so: 0, trangthai: 'cho'}); hcVe();
   if (typeof cuonDay === 'function') cuonDay(true); }
+function hcChuaBao() {   // N2 (CPO SUA-T804-GD; hộp báo lỗi giữ tới khi bấm ✕ – QĐ419, QĐ667): hộp báo nằm trên dải ô nhập (T8-01) có thể
+  // đè câu chờ cuối → chừa chỗ dưới hàng chờ rồi về đáy để câu cuối và nút Hủy nằm trên hộp (khe 8, đo đè M01 – QĐ681 (3)); hộp đóng → bỏ chỗ chừa
+  const b = $('#tb-msg'), d = $('#hc-ds'), c = d && d.lastElementChild;
+  if (!b || b.hidden || !c || typeof b.getBoundingClientRect !== 'function') return;
+  const de = () => Math.ceil(c.getBoundingClientRect().bottom + 8 - b.getBoundingClientRect()['top']);
+  let them = parseFloat(d.style['paddingBottom']) || 0;
+  for (let i = 0; i < 3 && de() > 0; i++) { them += de(); d.style['paddingBottom'] = them + 'px'; if (typeof cuonDay === 'function') cuonDay(true); }
+  if (!them || hcChuaBao.mo || typeof MutationObserver !== 'function') return;
+  hcChuaBao.mo = new MutationObserver(() => { if (!b.hidden) return; d.style['paddingBottom'] = ''; hcChuaBao.mo.disconnect(); hcChuaBao.mo = null; });
+  hcChuaBao.mo.observe(b, {attributes: true, attributeFilter: ['hidden']}); }
 async function hcHuy(ma) {   // A26 POST /cho/{id}/huy – 404 / 409 da_chay: tải lại hàng của cuộc
   try { await api('/trochuyen/cho/' + encodeURIComponent(ma) + '/huy', {}); HC.ds = HC.ds.filter(x => x.cho_id !== ma); delete HC.chu[ma]; hcVe(); }
   catch (e) { await hcNap(); if (e.status !== 409 && e.status !== 404) bao(cau(e.message), 'loi'); } }

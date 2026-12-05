@@ -649,11 +649,12 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 #hc-ds:not(:empty){margin-top:18px;gap:18px}
 .hc-muc{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:70%}
 .hc-noi{background:var(--khoi);border:1px dashed var(--vien);border-radius:14px 4px 14px 14px;padding:10px 14px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
-.hc-hang{display:flex;align-items:center;font-size:12px;color:var(--phu)}
+.hc-hang{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--phu)}   /* CDO SOAT-T804-GD L2: khe 2 px như bản vẽ duyệt */
 .hc-hang>span{padding:0 6px}
 .hc-huy{background:transparent;border:0;border-radius:6px;padding:0 8px;height:28px;font:inherit;font-size:12px;color:var(--chu);cursor:pointer}
 .hc-huy:hover,.hc-huy:focus-visible{background:var(--xam)}
-.mb .hc-muc{max-width:calc(100% - 8px)}
+.mb .hc-muc{max-width:88%}   /* CDO SOAT-T804-GD L1: bằng câu người dùng (.mb .tn.toi .tn-noi), QĐ678 */
+.mb .hc-muc .hc-hang{align-items:start}   /* L1: chữ dòng báo 02 dòng – icon thẳng dòng đầu */
 #app:not(.mb) .hc-hang{align-items:flex-start}   /* CDO VE-T804-DUNG mục D: chữ dài 02 dòng – icon + Hủy thẳng dòng đầu */
 #app:not(.mb) .hc-hang>svg{margin-top:7px;flex:none}
 #app:not(.mb) .hc-hang>span{padding-top:5px}
