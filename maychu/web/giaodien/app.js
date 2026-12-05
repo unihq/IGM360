@@ -3251,7 +3251,7 @@ const MIC_SVG = {mic: '<svg aria-hidden="true" width="18" height="18" viewBox="0
   vuong: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2.5" fill="var(--xanh-chu)"/></svg>'};   // Lucide mic, x (ISC) + ô vuông nút Dừng (bản vẽ tc0110.js 400)
 const MIC_SONG = [6, 12, 18, 10, 22, 14, 8, 16, 20, 12, 6, 10, 18, 14, 8, 12, 20, 16, 10, 6];   // bản vẽ TC_mic tc0110.js 406
 function micKhung() {   // dải ghi âm thay hàng ô nhập (bản vẽ TC_mic): dòng báo 17[1] + Hủy · Đang nghe… · sóng · giờ · ■
-  return '<div class="mic-bao t12 phu">' + icoMau(ICON.info, 'var(--phu)', 14) + '<span>' + esc(CHU_TC['17'][1]) + '</span></div>'
+  return '<div class="mic-bao t12 phu">' + icoMau(ICON['info'], 'var(--phu)', 14) + '<span>' + esc(CHU_TC['17'][1]) + '</span></div>'
     + '<div class="mic-hang"><button type="button" class="mic-tron" data-michuy aria-label="' + CHU_P14B.huy + '">' + MIC_SVG.x + '</button>'
     + '<div class="mic-dang"><span>' + esc(CHU_TC['17'][0]) + '</span><div class="mic-song" aria-hidden="true">' + MIC_SONG.map(h => '<i style="height:' + h + 'px"></i>').join('')
     + '</div><span class="t13 phu" id="mic-gio">0:00</span></div><button type="button" class="mic-tron" data-micdung aria-label="' + CHU_HD.dungGhi + '">' + MIC_SVG.vuong + '</button></div>'; }
