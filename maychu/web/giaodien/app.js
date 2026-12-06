@@ -457,8 +457,8 @@ if (typeof addEventListener === 'function') addEventListener('resize', () => lvn
 // <LVANH> 0.11.0 T10-06 – tải ảnh riêng / về linh vật gốc ở Cài đặt › Linh vật (QĐ429; chữ QĐ569 (7) CHU_G3['7'], QĐ692 L02, L11; bản vẽ
 // DM lv_cd.js 45–47; CDO 130 H1–H7; CDA 90.2 A1–A3, A6, A7, A10). Lời gọi máy chủ để ngoài <LVNOI> (lvnVe 0 lời gọi – K12, A6): đúng 01 GET khi
 // vào phần mềm; tải / về gốc dùng ngay tên máy chủ trả về. 0 khóa trình duyệt mới (A7). 403 chi_chu: chưa có chữ duyệt → không báo chữ mới (A10).
-// Phần thu nhỏ lấy từ mã nguồn bên thứ ba (commit 40774792, dashboard/agent-avatar.js thuNho 201–217, uploadImage 218–226; MIT –
-// tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md); sửa: giải mã bằng createImageBitmap thay Image + blob: (CSP img-src 'self' data: – A2),
+// Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): phần thu nhỏ ảnh –
+// dashboard/agent-avatar.js thuNho 201–217 → lvThuNho, uploadImage 218–226 → lvAnhTai; viết lại, sửa: giải mã bằng createImageBitmap thay Image + blob: (CSP img-src 'self' data: – A2),
 // gửi byte thô qua api() (máy chủ T10-05 không multipart – A3), loại SVG / loại không nhận trước khi giải mã (QĐ429), 0 chặn cỡ ở trình duyệt như mã gốc.
 const CHU_LVANH = {ten: 'Hình', loi: 'Không tải được ảnh này.',   // QĐ692 L02, L11
   khoa: 'Chỉ tài khoản Chủ đổi hình linh vật'};   // TẠM (QĐ648) – CPO HC-C10-12 A (QĐ723; mẫu QĐ651 / QĐ652 "Chỉ tài khoản Chủ đổi …"; máy chủ 403 chi_chu)
