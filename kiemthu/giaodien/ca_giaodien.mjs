@@ -903,7 +903,7 @@ const VAO_M01T = `(async () => { const ngu = ms => new Promise(r => setTimeout(r
   if (Lq[0]) dat('m01t-r', Math.max(104, Lq[0].r - 30), Lq[0]['t'] + 2); await ngu(100);
   const m = document.getElementById('m01t-m').getBoundingClientRect();
   window.M01T_DONG = {c: Lc.length, d: Ld.length, h: Lh.length, j: Lj.length, l: Ll.length, l_trong: Ll[0] && cuoi ? Math.round(Ll[0].r - (m.right - k.left)) : null,
-    q_tran: Lq[0] ? Math.round(Lq[0].r - 100) : null}; })()`;
+    q_tran: Lq[0] ? Math.round(Lq[0].r - 100) : null, o_tran: Math.round(document.getElementById('m01t-o').scrollWidth - 100)}; })()`;   // o_tran: CDA NÊN mục 98.2
 const DO_M01T = `(() => { const kq = ${DO_M01}; const bao = (a, b) => { const x = document.getElementById(a), y = document.getElementById(b); if (!x || !y) return null;
     const g1 = document.createRange(); g1.selectNodeContents(x); const r = g1.getBoundingClientRect(), q = y.getBoundingClientRect();
     return Math.round(Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r['top'], q['top']))); };
