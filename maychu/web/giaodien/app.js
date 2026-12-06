@@ -93,6 +93,7 @@ function ve() {
   const nt = $('.chan-menu [data-thu]'); if (nt) { const c = S.thu ? 'Mở rộng menu' : 'Thu gọn menu'; nt.setAttribute('aria-label', c); nt.title = c; }   // QĐ676, chữ đã duyệt
   datChanCd();   // 0.10.1 PD27: dải chân màn Cài đặt
   veNhom();   // Y52: thu gọn nhóm thanh trái
+  lvnVe();   // 0.11.0 T10-01: linh vật nổi (màn 01, đang tắt → 0)
 }
 // 0.9.0 (QĐ387, khung ii-c2): khổ máy tính bỏ thanh trên, khối chuông + tài khoản (.vi-tri) đặt ngay dưới logo; điện thoại giữ ở thanh trên.
 function doiViTri() {
@@ -298,6 +299,79 @@ addEventListener('pointermove', e => { const s01 = $('#s01');   // phông nền:
   s01.style.setProperty('--mx', (e.clientX / innerWidth - .5).toFixed(3)); s01.style.setProperty('--my', (e.clientY / innerHeight - .5).toFixed(3)); });
 // </LINHVAT>
 
+// <LVNOI> 0.11.0 T10-01 – linh vật nổi mọi trang sau đăng nhập (QĐ424, QĐ425, QĐ456; bản vẽ DM QĐ692 lv_noi.js; CDA 81, phiếu 23
+// mục 85; CPO L1–L6 06/12/2026, TRA-HOI-T1001; hợp đồng HD-T1001: gốc #lvn.lvn ngoài #s01, nút .lvn-than, data-ra="1" khi bước ra,
+// data-keo khi kéo; khóa igm360_lv_y số 0–1 kẹp 0,06–0,94, igm360_lv_tat = "1" là tắt; giá trị hỏng / trình duyệt chặn lưu → mặc định).
+// Điện thoại (CPO T1001-KEP-DT; QĐ442 đk 1, QĐ424; CDO 126 mục 8): kẹp theo thanh trên / dưới đo thật – tâm ≥ đáy thanh trên
+// + nửa cỡ + 08, tâm ≤ đỉnh thanh dưới − nửa cỡ − 08; đo 01 lần mỗi lần vẽ / đổi khổ (lvnBien), không đo lúc kéo, không ghi khóa mới.
+// Thân = bản sao hình linh vật 3D màn 01 (dangnhap3d.css :is(#s01,.lvn)), tư thế Nghỉ, bỏ bệ xanh + bóng đất + dấu xong / lỗi (vẻ
+// mặt, bóng ở T10-03); cỡ máy tính 72, điện thoại < 700 điểm ảnh 52 (thanh trượt ở T10-04); bấm chỉ bước ra / nép (menu ở T10-08);
+// 0 phím mũi tên (L4: mã gốc linh vật không có); z 15 dưới mọi thanh, menu, lớp hộp (L5); máy yếu / giảm chuyển động → .tinh (L6).
+const CHU_LVN = {mo: 'Mở menu linh vật', ten: 'Linh vật',   // QĐ692 L13 nhãn đọc; tên dòng, ngăn theo ảnh LV_S_*_Macdinh; L01 dòng phụ
+  phu: 'Nổi ở mép phải mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh, kéo lên, xuống để đổi chỗ.'};
+const LVN = {ky: 'igm360_lv_y', tat: 'igm360_lv_tat', keo: null, boBam: false, bien: [.06, .94]};
+const lvnDt = () => innerWidth < 700;
+function lvnY(v, dt) {   // giá trị khóa → tâm theo phần chiều cao; vắng, rỗng, không phải số, ngoài 0–1 → 0,5 / điện thoại 0,45
+  const s = typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return lvnKep(Number.isFinite(s) && s >= 0 && s <= 1 ? s : (dt ? .45 : .5));
+}
+const lvnKep = y => Math.min(LVN.bien[1], Math.max(LVN.bien[0], y));
+function lvnBien(dt, co) {   // [tâm thấp nhất, cao nhất] theo phần chiều cao; khổ không có thanh cố định: 0,06–0,94
+  let a = .06, z = .94;
+  if (dt && innerHeight > 0) {
+    const H = innerHeight, khung = q => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return r.height > 0 ? r : null; };
+    const tr = khung('header.thanh-tren'), du = khung('nav.tab-duoi');
+    if (tr && tr.top <= 1) a = Math.max(a, (tr.bottom + co / 2 + 8) / H);
+    if (du && du.bottom >= H - 1) z = Math.min(z, (du.top - co / 2 - 8) / H);
+    if (a > z) a = z = (a + z) / 2;   // màn quá thấp: đứng giữa 02 thanh
+  }
+  return [a, z];
+}
+const lvnDoc = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lvnGhi = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* chặn lưu: chỉ mất phần nhớ */ } };
+const lvnTat = () => lvnDoc(LVN.tat) === '1';
+const lvnDatY = (g, y) => { g.style['top'] = (lvnKep(y) * 100).toFixed(2) + '%'; };
+function lvnDung() {
+  const g = document.createElement('div'); g.id = 'lvn'; g.className = 'lvn'; g.dataset.ra = '0';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'lvn-than'; b.setAttribute('aria-label', CHU_LVN.mo);
+  const sk = document.createElement('span'); sk.className = 'sk'; sk.setAttribute('aria-hidden', 'true');
+  const mau = document.querySelector('#s01 .sk-dt .lv-o');   // chép hình, không chép id (defs SVG ở màn 01 dùng chung – CDA 85 G7)
+  if (mau) { const v = mau.cloneNode(true); v.className = 'lv-o lv-xanh dt-cho';
+    ['.be', '.lv-dat'].forEach(q => { const x = v.querySelector(q); if (x) x.remove(); });
+    v.querySelectorAll('.huy').forEach(x => x.remove());   // CDA 85 G5: không chép bệ
+    sk.appendChild(v); }
+  b.appendChild(sk); g.appendChild(b);
+  b.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; LVN.keo = {id: ev.pointerId, x: ev.clientX, y: ev.clientY, dang: false};
+    try { b.setPointerCapture(ev.pointerId); } catch (e) { /* trình duyệt cũ: kéo trong nút */ } });
+  b.addEventListener('pointermove', ev => { const k = LVN.keo; if (!k || k.id !== ev.pointerId) return;
+    if (!k.dang && Math.abs(ev.clientX - k.x) + Math.abs(ev.clientY - k.y) < 5) return;
+    k.dang = true; g.dataset.keo = '1'; lvnDatY(g, ev.clientY / innerHeight); });
+  const tha = (ev, huy) => { const k = LVN.keo; if (!k || k.id !== ev.pointerId) return; LVN.keo = null; if (!k.dang) return;
+    delete g.dataset.keo; g.dataset.ra = '0';   // thả: hút về mép phải, nép (QĐ424, QĐ456)
+    if (huy) { lvnDatY(g, lvnY(lvnDoc(LVN.ky), lvnDt())); return; }
+    const y = lvnKep(ev.clientY / innerHeight); lvnDatY(g, y); lvnGhi(LVN.ky, String(+y.toFixed(4)));
+    LVN.boBam = true; setTimeout(() => { LVN.boBam = false; }, 0); };
+  b.addEventListener('pointerup', ev => tha(ev, false)); b.addEventListener('pointercancel', ev => tha(ev, true));
+  b.addEventListener('click', () => { if (LVN.boBam) { LVN.boBam = false; return; } g.dataset.ra = g.dataset.ra === '1' ? '0' : '1'; });
+  b.addEventListener('keydown', ev => { if (ev.key === 'Escape' && g.dataset.ra === '1') { ev.preventDefault(); ev.stopPropagation(); g.dataset.ra = '0'; } });
+  document.body.appendChild(g); return g;
+}
+function lvnVe() {   // cuối ve() và khi đổi khổ: màn 01 / đang tắt → gỡ hẳn; còn lại đúng 01, đúng cỡ, chỗ đã nhớ
+  try {
+    let g = document.getElementById('lvn');
+    if (S.g === '01' || lvnTat()) { if (g) g.remove(); LVN.keo = null; return; }
+    if (!g) g = lvnDung();
+    const dt = lvnDt(), co = dt ? 52 : 72;
+    g.classList.toggle('dt', dt); g.classList.toggle('tinh', lvTinh());
+    g.style.setProperty('--co', co + 'px'); g.style.setProperty('--k', (co / 206).toFixed(4));
+    LVN.bien = lvnBien(dt, co);   // đo thanh sau khi đặt cỡ, ngoài setProperty (G02)
+    if (!LVN.keo) lvnDatY(g, lvnY(lvnDoc(LVN.ky), dt));
+  } catch (e) { /* linh vật lỗi: bỏ qua, trang vẫn dùng được */ }
+}
+function lvnGat(bat) { lvnGhi(LVN.tat, bat ? null : '1'); lvnVe(); }   // Cài đặt › Linh vật: bật = xóa khóa tắt, chỗ nhớ giữ riêng
+if (typeof addEventListener === 'function') addEventListener('resize', () => lvnVe());
+// </LVNOI>
+
 // ---- Màn 02
 const DAU_SAU_CN = '#sau-capnhat';   // dấu trên địa chỉ trang khi tự tải lại sau cập nhật (CDO U21 G1)
 async function vaoPhanMem() {
@@ -387,7 +461,7 @@ async function demSo(mo) {
 // ---- Màn 09 ngăn Thông số
 // ---- Màn 09 khung Cài đặt B (QĐ573; menu 05 ngăn đã có nội dung – Thông báo, Mức dùng thêm ở bước của chúng; icon QĐ653)
 const NGAN_CD = [['chung', 'monitor-cog', 'Chung'], ['thongso', 'sliders-horizontal', 'Thông số'], ['thongbao', 'bell', 'Thông báo'], ['mucdung', 'chart-no-axes-column', 'Mức dùng'],   // QĐ573 L05, QĐ653
-  ['taikhoan', 'user-round', 'Tài khoản và 02\u00a0lớp'], ['capnhat', 'cloud-download', 'Cập nhật'], ['ketkhoa', 'vault', 'Két khóa']];
+  ['linhvat', 'smile', 'Linh vật'], ['taikhoan', 'user-round', 'Tài khoản và 02\u00a0lớp'], ['capnhat', 'cloud-download', 'Cập nhật'], ['ketkhoa', 'vault', 'Két khóa']];
 const NHOM_CD = ['Tài chính', 'Máy chủ, sao lưu', 'AI', 'Báo cáo, dữ liệu'];   // QĐ586 (nhóm Bộ não ẩn ở 0.10.0 – L16)
 const demChua = n => D.thongso ? D.thongso.thongso.filter(t => t.nhom === n && !giaiDoanSau(t) && !hienGt(t)).length : 0;
 function veMenuCd() {
@@ -860,6 +934,7 @@ ICON.sun = svgLucide('sun', ['<circle cx="12" cy="12" r="4" />', 'M12 2v2', 'M12
 ICON.moon = svgLucide('moon', ['M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401']);
 ICON.monitor = svgLucide('monitor', ['<rect width="20" height="14" x="2" y="3" rx="2" />', '<line x1="8" x2="16" y1="21" y2="21" />',
   '<line x1="12" x2="12" y1="17" y2="21" />']);
+ICON.smile = ICON.smile || svgLucide('smile', ['<circle cx="12" cy="12" r="10" />', 'M8 14s1.5 2 4 2 4-2 4-2', '<line x1="9" x2="9.01" y1="9" y2="9" />', '<line x1="15" x2="15.01" y1="9" y2="9" />']);   // QĐ692 I02 ngăn Linh vật (Lucide ISC)
 ICON['circle-chevron-right'] = svgLucide('circle-chevron-right', ['<circle cx="12" cy="12" r="10" />', 'm10 8 4 4-4 4']);   // QĐ585
 ICON['circle-pause'] = ICON['circle-pause'] || svgLucide('circle-pause', ['<circle cx="12" cy="12" r="10" />',
   '<line x1="10" x2="10" y1="15" y2="9" />', '<line x1="14" x2="14" y1="15" y2="9" />']);
@@ -4043,6 +4118,7 @@ async function napTab() {
     else if (S.tab === 'ketkhoa') await napKetKhoa();
     else if (S.tab === 'thongbao') await napThongBaoCd();
     else if (S.tab === 'mucdung') await napMucDung();
+    else if (S.tab === 'linhvat') veLinhVat();
     else if (S.tab === 'taikhoan') await napTaiKhoan();
     else if (S.tab === 'capnhat') { veCapNhat(await api('/capnhat')); await napCongCu(); }   // Y46: khối Công cụ AI
   } catch (e) { if (e.status && e.status !== 401) bao(cau(e.message), 'loi'); }
@@ -4158,6 +4234,12 @@ function moXacMinh(ico, tieu, chu, nut, lam) {   // hộp hỏi mật khẩu + m
   $('#xm-ico').innerHTML = icoMau(ICON[ico], 'var(--xanh-chu)', 20); $('#xm-tieu').textContent = tieu; $('#xm-chu').innerHTML = chu; $('#xm-nut').textContent = nut;
   $('#xm-ma').hidden = !DCG.canMa; DCG.xmLam = lam; xoa6(l); $('#xm-mk').value = ''; $('[data-loi2lop]', l).hidden = true;
   $$('.o6', l).forEach(i => i.style.borderColor = ''); $$('.o-nhap', l).forEach(e => e.classList.remove('loi')); mo('h-xacminh'); $('#xm-mk').focus();
+}
+function veLinhVat() {   // 0.11.0 T10-01 (L2): ngăn Cài đặt › Linh vật – dòng bật / tắt (ảnh LV_S_1440_Macdinh); T10-04, T10-06, T10-09 thêm dòng
+  const g = $('#ngan-linhvat'); if (!g) return; const bat = !lvnTat();
+  g.innerHTML = '<div class="cg-d">' + icCg('power') + '<span class="cg-tt">' + CHU_LVN.ten + '<span class="cg-pt">' + cum(CHU_LVN.phu) + '</span></span>'
+    + '<button class="gat-o nut-gat" data-lvgat role="switch" aria-checked="' + bat + '" aria-label="' + CHU_LVN.ten + '"><input type="checkbox" tabindex="-1"'
+    + (bat ? ' checked' : '') + '><span class="gat"></span></button></div>';
 }
 async function nutChung(t, d) {   // trả true khi đã xử lý nút của ngăn Chung
   if (d.chedo) { CHEDO.dat(d.chedo); veChung(); return true; }
@@ -5092,6 +5174,7 @@ document.addEventListener('click', async ev => {
   else if (S.trang === '08' && await nutP15(t, d)) { /* 0.11.0 P15 T6-03: hộp chia sẻ, Quản lý link, thu hồi, sửa tên / địa chỉ */ }
   else if ('thu' in d) S.thu = S.thu ? 0 : 1;
   else if (S.trang === '09' && S.tab === 'chung' && await nutChung(t, d)) { /* ngăn Chung */ }
+  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvgat' in d) { lvnGat(lvnTat()); veLinhVat(); }
   else if (await nutKetKhoa(t, d)) { /* ngăn Két khóa */ }
   else if (await nutThongBaoCd(t, d)) { /* ngăn Thông báo */ }
   else if (await nutMucDung(t, d)) { /* ngăn Mức dùng */ }

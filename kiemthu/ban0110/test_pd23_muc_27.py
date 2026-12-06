@@ -71,7 +71,7 @@ class KiemPD23(unittest.TestCase):
     def test_pd23_caidat_giu_07_ngan(self):   # T9 QA (3), QĐ635: KHÔNG thêm ngăn "Kỹ năng và quy tắc" / "Trợ lý AI" vào Cài đặt
         m = re.search(r"const NGAN_CD = \[(.*?)\];", self.js, re.S)
         ngan = re.findall(r"\['(\w+)', '[\w-]+', '([^']*)'\]", m.group(1))
-        self.assertEqual(len(ngan), 7)                                                       # 07 ngăn 0.10.0 (đợt 3 → 09)
+        self.assertEqual(len(ngan), 8)                                                       # 07 ngăn 0.10.0 + Linh vật T10-01 (CPO TRA-HOI-T1001 (3); đợt 3 → 09 ở T10-10)
         for x in ("Kỹ năng", "Trợ lý AI", "quy tắc"):
             self.assertFalse(any(x in t for _, t in ngan), x)
 

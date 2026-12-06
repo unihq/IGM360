@@ -1264,6 +1264,18 @@ nav.menu .logo{gap:14px;padding-left:20px}
 .xt-dang-thu{opacity:.45;transition:opacity .12s}
 body.xt-keo{cursor:col-resize;user-select:none}
 body.xt-keo iframe{pointer-events:none}
+/* <LVNOI> 0.11.0 T10-01 linh vật nổi (QĐ424, QĐ456; bản vẽ DM QĐ692 lv_noi.js; CPO L5: z dưới mọi thanh 20+, menu 30 / 60, lớp hộp 80; 0 màu xanh ngoại lệ – CDA 85 G4) */
+.lvn{position:fixed;right:0;top:50%;z-index:15;width:var(--co);height:var(--co);transform:translateY(-50%);pointer-events:none}
+.lvn-than{display:block;position:relative;width:100%;height:100%;padding:0;border:0;background:none;cursor:grab;pointer-events:auto;touch-action:none;transform:translateX(48%);transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+.lvn[data-ra="1"] .lvn-than,.lvn[data-keo] .lvn-than{transform:none}
+.lvn[data-keo] .lvn-than{cursor:grabbing;transition:none}
+.lvn-than:focus-visible{outline:2px solid var(--xanh-chu);outline-offset:4px;border-radius:50%}
+.lvn.dt[data-ra="1"]{right:12px}
+.lvn .sk{position:absolute;inset:0;display:block;pointer-events:none}
+.lvn .lv-o{transform:translateY(calc(22px * var(--k)))}
+.lvn.tinh .lvn-than{transition:none}
+@media (prefers-reduced-motion:reduce){.lvn-than{transition:none}}
+/* </LVNOI> */
 /* 0.9.0 – phông nền Mẫu 1 + khung (ii-c2) (QĐ370, QĐ375, QĐ378, QĐ382, QĐ387). Khối dưới chép nguyên 38 quy tắc CSS DM-05i;
    mọi quy tắc khung chỉ áp #app:not(.mb); điện thoại giữ bố cục, thẻ viền --ke + bóng mềm (QĐ387 "giữ như (i)"). */
 /* <PHONGNEN> */
@@ -1353,6 +1365,7 @@ body:not(.dien-thoai) .luoi-tk{grid-template-columns:repeat(auto-fit,minmax(280p
 .q26-nhac svg{margin-top:2px}
 /* QĐ627 ngăn Chung (bản DM Chung_Banthu): dòng · dải chọn chế độ màu · tên miền (QĐ634, QĐ650, QĐ651) · múi giờ (QĐ636, QĐ652) */
 #ngan-chung{gap:0}
+#ngan-linhvat{gap:0}
 .cg-d{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 8px 10px 4px;min-height:60px}
 .cg-d+.cg-d{border-top:1px solid var(--ke)}
 .cg-tt{flex:1 1 220px;min-width:0;line-height:20px}
@@ -2985,6 +2998,7 @@ body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 a
      <div data-s="tab:ketkhoa" class="cot-doc" id="ngan-ketkhoa"></div>
      <div data-s="tab:thongbao" class="cot-doc" id="ngan-thongbao"></div>
      <div data-s="tab:mucdung" class="cot-doc" id="ngan-mucdung"></div>
+     <div data-s="tab:linhvat" class="cot-doc" id="ngan-linhvat"></div>
        </div><div class="cd-chan" id="cd-chan"></div></section></div>
    </div>
    <div class="trang" id="p11" hidden><div class="dau-trang"><div class="ico-tron"><svg

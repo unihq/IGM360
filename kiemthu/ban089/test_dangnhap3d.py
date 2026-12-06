@@ -46,6 +46,42 @@ def quy_tac(css):
     return ra
 
 
+# 0.11.0 T10-01 (CPO TRA-HOI-T1001 + DINHCHINH-TRA-T1001 06/12/2026; CDA phiếu 23 mục 85 G1, G2, G4, G10; QĐ369 (4), QĐ442): lớp
+# HÌNH linh vật dùng chung với linh vật nổi .lvn qua đúng tiền tố :is(#s01,.lvn); lớp nền (bệ .be, đĩa .dia, phông .nen*, .dom, .hat,
+# khối bay .kb*, .kx-*, quỹ đạo .qd*, .sk*, dấu .huy, .dong-tu, .dt-vao) giữ #s01 thuần – màu nền xanh ngoại lệ không lan.
+NOI_LVN = {"lv-canh", "lv-xanh", "lv-dat", "lv-goc", "lv-nguoi", "lv-cau", "v1", "mat-truoc", "lv-vai", "tay", "tay-trai", "tay-phai",
+           "vang-ngoai", "vang", "lv-cham", "giot", "m-cuoi", "m-lo", "m-thuong", "mi-cuoi", "mi-lo", "mi-thang", "mi-thuong", "lv-mat",
+           "dt-chao", "dt-xong", "dt-loi", "dt-danglam", "dt-chay", "c-thuong", "c-xong", "c-loi", "lv-o", "tinh"}
+TT_LVN = ":is(#s01,.lvn)"
+MAU_NGOAI_LE = re.compile(r"#0E44C4|rgba\(14,68,196|rgba\(8,30,90|linear-gradient\(160deg", re.I)
+
+
+def tach_chon(chon):
+    """Tách danh sách bộ chọn ở dấu phẩy ngoài ngoặc (dấu phẩy trong :is(#s01,.lvn) không tách) – T10-01."""
+    ds, sau, sau_cung = [], 0, ""
+    for k in chon:
+        if k == "," and sau == 0:
+            ds.append(sau_cung.strip()); sau_cung = ""
+            continue
+        sau += (k == "(") - (k == ")")
+        sau_cung += k
+    return ds + [sau_cung.strip()]
+
+
+def loi_bo_chon(css):
+    """Bộ chọn sai tiền tố: chỉ nhận #s01… hoặc :is(#s01,.lvn) + lớp trong NOI_LVN (CDA 85 G1, G2)."""
+    loi = []
+    for chon, _ in quy_tac(css):
+        for x in tach_chon(chon):
+            if x.startswith(TT_LVN):
+                sau = x[len(TT_LVN):]
+                if not (sau.startswith(" .") or sau.startswith(".tinh ")) or not set(re.findall(r"\.([\w-]+)", sau)) <= NOI_LVN:
+                    loi.append(x)
+            elif not re.match(r"#s01(?![\w-])", x):
+                loi.append(x)
+    return loi
+
+
 class KiemTep088(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -151,13 +187,16 @@ class KiemTep088(unittest.TestCase):
         for m in re.finditer(r"@media \(prefers-reduced-motion:reduce\)\{(.*?\})\}", self.css):
             for c, k in quy_tac(m.group(1)):
                 if "animation:none" in k:
-                    dung += [x.strip() for x in c.split(",")]
-        tinh = [x.strip() for c, k in quy_tac(self.css) if "#s01.tinh" in c and "animation:none" in k for x in c.split(",")]
-        self.assertEqual(sorted(t.replace("#s01.tinh ", "#s01 ") for t in tinh), sorted(dung))   # máy yếu = giảm chuyển động
-        bao = {}                                                                   # lớp → (gồm cả con cháu?)
+                    dung += tach_chon(c)
+        tinh = [x.strip() for c, k in quy_tac(self.css) if ".tinh" in c and "animation:none" in k for x in tach_chon(c)]
+        chuan = lambda t: t.replace("#s01.tinh ", "#s01 ").replace(TT_LVN + ".tinh ", TT_LVN + " ")   # T10-01: .lvn.tinh như #s01.tinh
+        self.assertEqual(sorted(chuan(t) for t in tinh), sorted(dung))   # máy yếu = giảm chuyển động
+        bao, bao_lvn = {}, {}                                                      # lớp → (gồm cả con cháu?); bao_lvn: phần nới cho .lvn
         for d in dung:
-            ten = d.replace("#s01 .", "")
+            ten = re.sub(r"^(?:#s01|:is\(#s01,\.lvn\)) \.", "", d)
             bao[ten.rstrip(" *")] = ten.endswith(" *")
+            if d.startswith(TT_LVN + " "):
+                bao_lvn[ten.rstrip(" *")] = ten.endswith(" *")
         # mỗi phần tử mang lớp có animation phải nằm trong 01 lớp được tắt (chính nó, hoặc con cháu của lớp có " *")
         from html.parser import HTMLParser
         rong = {"input", "img", "br", "meta", "link", "use", "path", "circle", "rect", "ellipse", "stop", "line", "polyline"}
@@ -182,22 +221,26 @@ class KiemTep088(unittest.TestCase):
         for chon, khoi in quy_tac(self.css):
             if "animation:" not in khoi or "animation:none" in khoi:
                 continue
-            for x in chon.split(","):
-                c = re.findall(r"\.([\w-]+)", x.strip().split()[-1])[-1]
+            for x in tach_chon(chon):
+                c = re.findall(r"\.([\w-]+)", x.split()[-1])[-1]
                 pt = [(lop, cha) for lop, cha in p.ds if c in lop]
                 self.assertTrue(pt, x)
                 for lop, cha in pt:
                     ok = any(t in lop for t in bao) or any(t in l and bao[t] for l in cha for t in bao)
                     self.assertTrue(ok, ("không tắt được khi giảm chuyển động / máy yếu", x))
+                    if x.strip().startswith(TT_LVN):   # T10-01 (CDA 85 G10): phần nới cho .lvn cũng tắt được dưới .lvn
+                        ok = any(t in lop for t in bao_lvn) or any(t in l and bao_lvn[t] for l in cha for t in bao_lvn)
+                        self.assertTrue(ok, ("linh vật nổi không tắt được khi giảm chuyển động / máy yếu", x))
 
     # ---- Ngoại lệ màu chỉ trong #s01
     def test_ngoai_le_mau_chi_trong_s01(self):
-        for chon, khoi in quy_tac(self.css):
-            for x in chon.split(","):
-                self.assertTrue(x.strip().startswith("#s01"), x)
+        self.assertEqual(loi_bo_chon(self.css), [])                               # T10-01: #s01 hoặc :is(#s01,.lvn) + lớp hình
+        for gia in (".lvn .be{x:1}", ":where(#s01,.lvn) .be{x:1}", ":is(#s01,.lvn) .be i{background:#0E44C4}", "body .lv-cau{x:1}",
+                    ":is(#s01,.lvn) .dia{x:1}", ":is(#s01,.lvn) .nen *{x:1}", ":is(#s01,.lvn).nen-lop{x:1}", ".lv-cau{x:1}"):
+            self.assertTrue(loi_bo_chon(gia), gia)                                # bài bắt được bộ chọn giả (CDA 85 G1, G2)
         st = re.findall(r"<style>(.*?)</style>", self.ix, flags=re.S)
         for chon, khoi in quy_tac("\n".join(st)):
-            if "#0E44C4" in khoi.upper() or "linear-gradient(160deg" in khoi:
+            if MAU_NGOAI_LE.search(khoi):                                         # + 02 dạng rgba (CDA 85 G4)
                 for x in chon.split(","):
                     self.assertTrue(x.strip().startswith("#s01"), x)
 
