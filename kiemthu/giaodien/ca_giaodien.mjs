@@ -256,16 +256,18 @@ const DO_M07 = `(() => { const p = document.getElementById('p08'), tr = p.queryS
 const keo = (tu, toi) => [['mouseMoved', tu, 400], ['mousePressed', tu, 400], ['mouseMoved', (tu + toi) / 2, 400], ['mouseMoved', toi, 400], ['mouseReleased', toi, 400]];
 const bam = (x, y) => [['mouseMoved', x, y], ['mousePressed', x, y], ['mouseReleased', x, y]];
 const CA_M07 = (kho, NOI) => { const c = (ten, them) => ({ten: 'M07_' + ten, kho, chedo: CHEDO, cho: 2200, cho_sau: 400, do: DO_M07, anh: kho[0] === 1440, ...them});
+  // T10-02 (QĐ456): trần cột trừ dải 36 – 1024 (.tc 768) cột mặc định 244 → vạch, nút thu tính theo cột thật (1440 giữ 512 / 522 / 479)
+  const tran = Math.max(240, Math.min(420, kho[0] - 256 - 8 - 480 - 36)), c0 = Math.min(260, tran), v0 = 248 + c0 + 4, v270 = 248 + Math.min(270, tran) + 4;
   const mo = NOI(MO('08'), DAT_LAI);
   return [
     c('0_macdinh', {truoc: mo}),
-    c('1_keo_nho', {truoc: mo, chuot: keo(512, 300)}),
-    c('2_keo_lon', {truoc: mo, chuot: keo(512, 1200)}),
+    c('1_keo_nho', {truoc: mo, chuot: keo(v0, 300)}),
+    c('2_keo_lon', {truoc: mo, chuot: keo(v0, 1200)}),
     c('3_phim', {truoc: NOI(mo, `(async () => { document.querySelector('#p08 .tc-vach').focus(); })()`), phim: ['ArrowRight', 'ArrowRight']}),
     c('4_bam_dup', {truoc: NOI(mo, `(async () => { localStorage.setItem('igm360_tc_cot', '270'); window.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 300)); })()`),
-      chuot: [['mouseMoved', 522, 400], ['mousePressed', 522, 400, 1], ['mouseReleased', 522, 400, 1], ['mousePressed', 522, 400, 2], ['mouseReleased', 522, 400, 2]]}),
-    c('5_nho_tai_lai', {truoc: mo, chuot: keo(512, 552), tai_lai: true, truoc_sau_tai: MO('08', false)}),   // không xóa khóa: đo đúng phần nhớ
-    c('6_thu', {truoc: mo, chuot: bam(479, 37)}),
+      chuot: [['mouseMoved', v270, 400], ['mousePressed', v270, 400, 1], ['mouseReleased', v270, 400, 1], ['mousePressed', v270, 400, 2], ['mouseReleased', v270, 400, 2]]}),
+    c('5_nho_tai_lai', {truoc: mo, chuot: keo(v0, 552), tai_lai: true, truoc_sau_tai: MO('08', false)}),   // không xóa khóa: đo đúng phần nhớ
+    c('6_thu', {truoc: mo, chuot: bam(248 + c0 - 29, 37)}),
     c('7_thu_tai_lai', {truoc: MO('08', false), tai_lai: true, truoc_sau_tai: MO('08', false)}),
     c('8_mo_lai', {truoc: MO('08', false), chuot: bam(276, 37)}),
     c('9_don', {truoc: mo}),
@@ -813,6 +815,38 @@ const DO_M29_DOI = `(async () => { ${CONG_CU} ${P13_DAT} const dt = document.get
   const lech = (i, j) => Math.max(0, ...moc.map(x => x[i] && moc[0][i] ? Math.abs(x[i][j] - moc[0][i][j]) : 99));
   return {co_dau: !!moc[0][0], lech_dau: Math.max(lech(0, 1), lech(0, 3)), lech_o: lech(1, 1), cuon_ngang: document.scrollingElement.scrollWidth > innerWidth + 1}; })()`;
 
+// M19 (0.11.0 T10-02; QĐ456, QĐ701, QĐ765, QĐ766; Phieudung_0110 dòng 463; bộ ca CDO 127.Sansang_T1002): dải chừa linh vật nép ở mép
+// phải cột giữa màn 08 – 36 px máy tính, 38 px điện thoại. Cuộc 300 tin (m17-ht) để vùng tin có thanh cuộn. Đo: 0 phần tử của vùng tin / khối
+// ô nhập đè dải; vùng tin + khối ô nhập dừng ở mép dải (1440: x 1395); trần cột 1024 = 244; linh vật (mặc định nép) 0 đè vùng tin, thanh cuộn,
+// thanh mốc, ô nhập, khối ô nhập.
+const VAO_M19 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { ['igm360_tc_cot', 'igm360_tc_thu', 'igm360_lv_tat', 'igm360_lv_y'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  if (typeof p14MbDs === 'function') p14MbDs(false); await moHt('m17-ht'); await ngu(800);
+  if (typeof veCot === 'function') veCot(); if (typeof lvnVe === 'function') lvnVe(); if (typeof cuonDay === 'function') cuonDay(true); await ngu(400);
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); await ngu(200); })()`;
+const DO_M19 = `(() => { const W = innerWidth, mb = !!document.querySelector('#app.mb'), DAI = mb ? 38 : 36;
+  const hien = e => e && e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
+  const q = s => [...document.querySelectorAll(s)].find(hien) || null;
+  const R = e => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r['top'], r.right, r.bottom].map(x => +x.toFixed(1)); };
+  const giao = (a, b) => !a || !b ? 0 : Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const tc = q('#p08 .tc'), tr = q('#p08 .tc-trai'), g = q('#p08 .tc-giua'), th = q('#p08 .tc-than'), dy = q('#p08 .tc-day'), nh = q('#p08 .tc-nhap'), moc = q('#p08 .tc-dai');
+  const rg = R(g), rt = R(th), rd = R(dy), rn = R(nh), rm = R(moc);
+  const cg = g ? getComputedStyle(g) : null, mg = rg ? +(rg[2] - parseFloat(cg.borderRightWidth) - parseFloat(cg.paddingRight)).toFixed(1) : null;   // mép trong cột giữa
+  const sw = th ? th.offsetWidth - th.clientWidth : 0, sb = rt && sw > 0 ? [rt[2] - sw, rt[1], rt[2], rt[3]] : null;
+  const dai = mg !== null && rt && rd ? [mg - DAI, rt[1], mg, rd[3]] : null;
+  const ds = [...document.querySelectorAll('#p08 .tc-than *, #p08 .tc-day *')].filter(e => hien(e) && !e.closest('.lvn'));
+  const de_dai = dai ? [th, dy].concat(ds).filter(Boolean).map(e => [e, giao(R(e), dai)]).filter(x => x[1] > 0.5).slice(0, 6)
+    .map(([e, a]) => e.tagName + '.' + String(e.className).slice(0, 18) + ' ' + Math.round(a)) : null;
+  const la = ds.filter(e => e.matches('button,input,textarea,svg,img,[contenteditable]') || [...e.childNodes].some(x => x.nodeType === 3 && x.nodeValue.trim()));
+  const kq = {mb, DAI, tc: tc ? tc.clientWidth : null, cot: tr && hien(tr) ? Math.round(tr.getBoundingClientRect().width) : null, giua_phai: mg,
+    than_phai: rt ? rt[2] : null, day_phai: rd ? rd[2] : null, noi_phai: la.length ? +Math.max(...la.map(e => e.getBoundingClientRect().right)).toFixed(1) : null,
+    co_cuon: !!sb, de_dai, tran: document.documentElement.scrollWidth > W + 1};
+  const lv = [...document.querySelectorAll('.lvn')].filter(e => hien(e) && !e.classList.contains('lvn-bong'));
+  kq.so_lv = lv.length; if (!lv.length) return kq;
+  const t = lv[0].querySelector('.lvn-than') || lv[0], r = t.getBoundingClientRect(), v = [Math.max(r.left, 0), Math.max(r['top'], 0), Math.min(r.right, W), Math.min(r.bottom, innerHeight)];
+  return Object.assign(kq, {lo: Math.round(Math.min(r.right, W) - r.left), de: {than: Math.round(giao(v, rt)), day: Math.round(giao(v, rd)), cuon: Math.round(giao(v, sb)),
+    moc: Math.round(giao(v, rm)), nhap: Math.round(giao(v, rn))}}); })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -850,5 +884,6 @@ for (const kho of KHO) {
   if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)
   if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
+  if (BAI.includes('M19')) CA.push({ten: 'M19_dai', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M19), cho_sau: 500, do: DO_M19, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 T10-02
   if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08, CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});
 }

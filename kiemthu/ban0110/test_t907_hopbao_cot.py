@@ -85,7 +85,7 @@ class KiemQd763(unittest.TestCase):
 class KiemQd764(unittest.TestCase):
     def test_tinh_hep_tu_tc(self):
         app = kn_node.doc("app.js")
-        self.assertIn("const COT_HEP = COT_MIN + KHE_COT + KHUNG_MIN;", app)
+        self.assertIn("const COT_HEP = COT_MIN + KHE_COT + KHUNG_MIN + DAI_LV;", app)   # T10-02 (QĐ765): ngưỡng 728 → 764
         v = than(app, "function veCot(w) {", "return k; }")
         self.assertIn("const r = tc.clientWidth, hep = r > 0 && r < COT_HEP; if (r >= COT_HEP) S.cotMoTay = false;", v)
         self.assertIn("p.classList.toggle('thu-cot', docThu() || !!S.thuTam || (hep && !S.cotMoTay)); return k; }", v)
@@ -111,8 +111,8 @@ class KiemQd764(unittest.TestCase):
             "S.xem = 'mb'; p08.classList.toggle('thu-cot', false); a.d7 = [veCot(), thu()]; S.xem = 'dt';\n"
             # clientWidth 0 (trang ẩn): bỏ qua điều kiện hẹp, không xóa cờ tự mở
             "KHOI_THU = -64; veCot(); a.k0 = thu(); S.cotMoTay = true; veCot(); a.k0_co = S.cotMoTay; S.cotMoTay = false;\n"
-            # biên 728: 663 + 64 = 727 thu, 664 + 64 = 728 không
-            "KHOI_THU = 663; veCot(); a.b727 = thu(); KHOI_THU = 664; veCot(); a.b728 = thu(); KHOI_THU = 1118;\n"
+            # biên 764 (T10-02, QĐ765 – trước đó 728): 699 + 64 = 763 thu, 700 + 64 = 764 không
+            "KHOI_THU = 699; veCot(); a.b727 = thu(); KHOI_THU = 700; veCot(); a.b728 = thu(); KHOI_THU = 1118;\n"
             "a.khoa = Object.keys(KHO); console.log(JSON.stringify(a));")
         self.assertEqual(kq["d1"], [False, True, False, False])
         self.assertEqual(kq["d2"], [False, "0", False, True])

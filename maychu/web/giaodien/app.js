@@ -4319,9 +4319,10 @@ function veCheDoTha() {
 const CHU_COT = {thu: 'Thu gọn cột', mo: 'Mở lại cột',   // QĐ686 (anh "C nhé"): nút panel-left-close / panel-left-open ở dải 56 px
   keo: 'Kéo đổi độ rộng danh sách',   // đã duyệt QĐ455 (bảng chữ TK-CHAT dòng 19)
   tim: 'Tìm hội thoại cũ'};   // QĐ687 (anh "A. 03 nút"): nút tìm ở dải – mở lại cột + con trỏ vào ô tìm
-const KHOA_COT = 'igm360_tc_cot', KHOA_THU = 'igm360_tc_thu', COT_MD = 260, COT_MIN = 240, COT_MAX = 420, KHE_COT = 8, KHUNG_MIN = 480;
-const tranCot = khung => Math.max(COT_MIN, Math.min(COT_MAX, khung - KHE_COT - KHUNG_MIN));
-const COT_HEP = COT_MIN + KHE_COT + KHUNG_MIN;   // 0.11.0 P18 T9-07 QĐ764: .tc dưới 728 (cửa sổ 769–983) thì đủ 03 cột khung < 480 (QĐ714)
+const KHOA_COT = 'igm360_tc_cot', KHOA_THU = 'igm360_tc_thu', COT_MD = 260, COT_MIN = 240, COT_MAX = 420, KHE_COT = 8, KHUNG_MIN = 480, DAI_LV = 36;
+// T10-02 (QĐ456, QĐ765): khung chat chừa thêm dải 36 px cho linh vật nép (DAI_LV) – 1024 (.tc 768): trần 768 − 08 − 480 − 36 = 244
+const tranCot = khung => Math.max(COT_MIN, Math.min(COT_MAX, khung - KHE_COT - KHUNG_MIN - DAI_LV));
+const COT_HEP = COT_MIN + KHE_COT + KHUNG_MIN + DAI_LV;   // 0.11.0 P18 T9-07 QĐ764, QĐ765: .tc dưới 764 (cửa sổ 769–1019) thì đủ 03 cột khung < 480 (QĐ714)
 const kepCot = (w, khung) => { const t = tranCot(khung), s = w === null || w === undefined ? '' : String(w).trim(), n = Number(s);
   return s === '' || !Number.isFinite(n) ? Math.min(COT_MD, t) : Math.round(Math.max(COT_MIN, Math.min(t, n))); };
 const docCot = () => { try { return localStorage.getItem(KHOA_COT); } catch (e) { return null; } };

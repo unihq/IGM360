@@ -38,6 +38,7 @@ LUOT = [
     ("M05", {"BAI": "M05,M05D", "KHO": "1440,1024"}),
     ("M06", {"BAI": "M06", "KHO": "1440", "MAN": "03,08,09"}),
     ("M07", {"BAI": "M07", "KHO": "1440,1024,390"}),
+    ("M19", {"BAI": "M19", "KHO": "1440,1024,390"}),   # 0.11.0 T10-02 (QĐ456, QĐ701, QĐ765, QĐ766): dải chừa linh vật nép màn 08
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
     ("M11", {"BAI": "M11", "KHO": "1440,1024"}),
@@ -74,7 +75,7 @@ LUOT = [
 # (cột "Giây" của bảng tóm tắt từng phần).
 PHAN_DO = os.environ.get("PHAN_DO", "")
 SO_PHAN = 3
-NHOM_DO = {"M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
+NHOM_DO = {"M19": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
 
 
@@ -148,16 +149,35 @@ def cham(bai, d):
             if g.get("vach_hien") or g.get("dai_hien"):
                 kq.append("điện thoại còn vạch kéo / dải thu")
         else:
-            tran = min(420, (g.get("tc") or 0) - 8 - 480)
+            tran = min(420, (g.get("tc") or 0) - 8 - 480 - 36)   # T10-02 (QĐ456, CPO TRA-HOI-T1002-BAICU): trừ dải 36 px – 1024: 280 → 244
             mong = {"0_macdinh": 260, "1_keo_nho": 240, "2_keo_lon": tran, "3_phim": min(292, tran), "4_bam_dup": 260,
                     "5_nho_tai_lai": min(300, tran), "6_thu": 56, "7_thu_tai_lai": 56, "8_mo_lai": 260, "9_don": 260}
             k = d["ten"].replace("M07_", "")
             if k in mong:
-                can = 56 if k in ("6_thu", "7_thu_tai_lai") else max(240, mong[k])
+                can = 56 if k in ("6_thu", "7_thu_tai_lai") else max(240, min(mong[k], tran))   # T10-02: 1024 mọi ca kẹp trần 244
                 if g.get("cot") != can:
                     kq.append(f"{k}: cột {g.get('cot')} (cần {can})")
             if k in ("6_thu", "7_thu_tai_lai") and len(g.get("dai_nut") or []) != 3:
                 kq.append(f"{k}: dải có {len(g.get('dai_nut') or [])} nút (cần 03)")
+    elif bai == "M19":   # 0.11.0 T10-02 (QĐ456, QĐ701, QĐ765, QĐ766; Phieudung dòng 463; CDO 127)
+        dai = 38 if g.get("mb") else 36
+        if g.get("de_dai") is None or g.get("de_dai"):
+            kq.append(f"phần tử đè dải {dai} px: {g.get('de_dai')}")
+        mep = (g.get("giua_phai") or 0) - dai
+        if not (gan(g.get("than_phai"), mep) and gan(g.get("day_phai"), mep)):
+            kq.append(f"vùng tin / khối ô nhập dừng {g.get('than_phai')} / {g.get('day_phai')} (cần {mep})")
+        if d["kho"].startswith("1440") and not gan(g.get("than_phai"), 1395):
+            kq.append(f"1440: vùng tin dừng {g.get('than_phai')} (cần 1395)")
+        if g.get("noi_phai") is None or g["noi_phai"] > mep + 0.5:
+            kq.append(f"nội dung tràn qua mép dải: {g.get('noi_phai')} > {mep}")
+        if d["kho"].startswith("1024") and g.get("cot") != 244:
+            kq.append(f"1024: cột {g.get('cot')} (cần trần 244)")
+        if not g.get("mb") and not g.get("co_cuon"):   # điện thoại: thanh cuộn nổi (rộng 0) – đè vùng tin đo bằng de.than
+            kq.append("vùng tin không có thanh cuộn (cần cuộc 300 tin)")
+        if g.get("so_lv") != 1 or any((g.get("de") or {"?": 1}).values()):
+            kq.append(f"linh vật nép: {g.get('so_lv')} con, đè {g.get('de')}")
+        if g.get("tran"):
+            kq.append("trang cuộn ngang")
     elif bai == "M08":
         if len(set(g.get("top") or [])) > 1 or len(set(g.get("cao") or [])) > 1:
             kq.append(f"03 thẻ lệch: top {g.get('top')}, cao {g.get('cao')}")
@@ -789,7 +809,7 @@ def main():
             if (bai, bien) not in chon:   # SUA-CI-40P: lượt thuộc phần kia (dữ liệu M25 vẫn gieo theo đủ LUOT ở trên)
                 continue
             t0 = time.monotonic()
-            if bai in ("M04", "M16", "M17"):   # 0.11.0 P14: 500 cuộc + 01 cuộc 300 tin chỉ có trong lượt M16 / M17 (không đổi số đo bài khác)
+            if bai in ("M04", "M16", "M17", "M19"):   # 0.11.0 P14: 500 cuộc + 01 cuộc 300 tin chỉ có trong lượt M16 / M17 (không đổi số đo bài khác); T10-02: M19 cần thanh cuộn
                 gieo_m16(dl, phien)
             else:
                 xoa_m16(dl)

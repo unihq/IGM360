@@ -134,7 +134,7 @@ class KiemCham(unittest.TestCase):   # ngưỡng chấm của kịch bản – c
     def test_pd28_cham_dat(self):
         c = self.m.cham
         self.assertEqual(c("M01", {"ten": "M01_p03", "kho": "1440x900", "chedo": "sang", "gt": {"so_de": 0, "de": [], "so_che": 0, "che": []}}), [])
-        self.assertEqual(c("M07", {"ten": "M07_2_keo_lon", "kho": "1024x768", "chedo": "sang", "gt": {"cot": 280, "tc": 768}}), [])
+        self.assertEqual(c("M07", {"ten": "M07_2_keo_lon", "kho": "1024x768", "chedo": "sang", "gt": {"cot": 244, "tc": 768}}), [])   # T10-02 (QĐ456): 280 → 244
         self.assertEqual(c("M07", {"ten": "M07_6_thu", "kho": "1440x900", "chedo": "sang", "gt": {"cot": 56, "tc": 1184, "dai_nut": ["a", "b", "c"]}}), [])
 
 

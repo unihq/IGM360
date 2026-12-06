@@ -82,8 +82,9 @@ class KiemNode(unittest.TestCase):
         return json.loads(r.stdout)
 
     def test_pd10_kep_cot(self):
-        kq = self.chay("", "[kepCot(100, 1200), kepCot(600, 1600), kepCot(600, 760), kepCot(300, 1600), kepCot(260, 700)]")
-        self.assertEqual(kq, [240, 420, 272, 300, 240])   # 760: 760 − 08 − 480 = 272; khung quá hẹp thì giữ 240
+        kq = self.chay("", "[kepCot(100, 1200), kepCot(600, 1600), kepCot(600, 768), kepCot(300, 1600), kepCot(260, 700)]")
+        # T10-02 (QĐ456, CPO TRA-HOI-T1002-BAICU): ca trần 1024 (.tc 768) 280 → 244 = 768 − 08 − 480 − dải 36; khung quá hẹp thì giữ 240
+        self.assertEqual(kq, [240, 420, 244, 300, 240])
 
     def test_pd10_luu_cot(self):
         kq = self.chay("", "[kepCot(null, 1600), kepCot('', 1600), kepCot('abc', 1600), kepCot('9999', 1600), kepCot('100', 1600),"

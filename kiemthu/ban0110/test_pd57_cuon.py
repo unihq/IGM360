@@ -140,18 +140,22 @@ console.log(JSON.stringify(ra));
         self.assertIsNone(re.search(r"#[0-9A-Fa-f]{3,6}\b|--[a-z0-9-]+\s*:", css))   # 0 mã màu, 0 biến mới
 
     def test_pd57_khong_dai(self):
-        """Đợt này 0 dải 36 px: luật của .tc-than, .tc-day không lùi 36 px; lề 0.10.1 giữ nguyên."""
+        """Dải chỉ ở đúng 02 quy tắc dải T10-02 (QĐ456 máy tính 36 px, QĐ766 điện thoại 38 px); mọi quy tắc .tc-than, .tc-day
+        khác 0 lùi 36 / 38 px; lề 0.10.1 giữ nguyên. (Đợt PD57 trước khi có dải: 0 dải – CPO TRA-HOI-T1002-BAICU-2.)"""
         html = kn_node.doc("index.html")
         luat = [m.group(0) for m in re.finditer(r"[^{}]*\.tc-(?:than|day)[^{}]*\{[^}]*\}", html)]
         self.assertTrue(luat)
-        self.assertEqual([x for x in luat if "36px" in x], [])
+        dai = [x for x in luat if "36px" in x or "38px" in x]
+        self.assertEqual(len(dai), 2, dai)
+        self.assertTrue(dai[0].endswith("\n#app:not(.mb) #p08 .tc-than,#app:not(.mb) #p08 .tc-day{margin-right:36px;width:auto;align-self:stretch}"), dai[0][-200:])
+        self.assertEqual(dai[1], "\n.mb #p08 .tc-than,.mb #p08 .tc-day{margin-right:38px;width:auto;align-self:stretch}")
         self.assertIn("#app:not(.mb) #p08 .tc-than{flex:1;min-height:0;overflow-y:auto;max-width:none;margin:0;"
                       "padding:24px max(24px,calc((100% - 860px)/2))}", html)
         self.assertIn(".mb #p08 .tc-day{position:sticky;bottom:var(--cao-tab,0px);z-index:30;background:var(--khoi);"
                       "border-top:1px solid var(--ke);padding:8px 0 4px}", html)
 
     def test_pd57_tran_1024(self):
-        """1024: trần cột hội thoại giữ 280 (QĐ672, QĐ686 – S2 QA; F15 CDO): khung 768 → tranCot 280, kepCot(420) → 280."""
+        """1024: trần cột hội thoại 244 (T10-02, QĐ456 dải 36 px; trước đó 280 theo QĐ672, QĐ686, F15): khung 768 → tranCot 244."""
         js = kn_node.doc("app.js")
         ma = khoi(js, "const KHOA_COT = ", "\nconst docCot = ")[:-len("\nconst docCot = ")]
         self.assertIn("const kepCot = ", ma)
@@ -161,7 +165,7 @@ console.log(JSON.stringify(ra));
             p.write_text(ma, encoding="utf-8")
             r = subprocess.run([kn_node.NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads(r.stdout), [280, 280, 260])
+        self.assertEqual(json.loads(r.stdout), [244, 244, 244])   # T10-02 (QĐ456, CPO TRA-HOI-T1002-BAICU-2): 280 → 244, 260 kẹp về trần 244
 
 
 if __name__ == "__main__":

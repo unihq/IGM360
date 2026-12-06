@@ -1710,6 +1710,13 @@ body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-giua{fl
 body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-than{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 #tc-tieude{overflow:hidden;text-overflow:ellipsis}   /* HC-P17-14 (a), Quychuan 132, 449, 450: như .td8-dong .f1 – tên cuộc cắt "…", không vẽ chồng nút mốc */
 /* het T9-04 */
+/* T10-02 (QĐ456, QĐ701, QĐ766; VE-0110 QĐ751, CDO 5.398, CDO 127): dải chừa linh vật nép ở mép phải cột giữa màn 08 – vùng tin
+   + khối ô nhập lùi 36 px (điện thoại 38), dải nằm ngoài vùng cuộn và ô nhập; 1440: vùng tin dừng x 1395. width:auto vì .tc-than có
+   width:100% (G13). Không đặt dải bằng đệm phải khung tin (trái QĐ456: linh vật nép đè thanh cuộn, thanh mốc). Đứng sau quy tắc
+   margin:0 cùng độ ưu tiên. Trần cột trừ dải ở app.js (DAI_LV). */
+#app:not(.mb) #p08 .tc-than,#app:not(.mb) #p08 .tc-day{margin-right:36px;width:auto;align-self:stretch}
+.mb #p08 .tc-than,.mb #p08 .tc-day{margin-right:38px;width:auto;align-self:stretch}
+/* het T10-02 */
 /* 0.11.0 P18 T9-03b – danh sách ghim + mốc ghim (QĐ760 nút "+{n} ghim" viền --ke bo 6, cao 28 / 44, chevron-down 14; QĐ761 "Bỏ ghim" chữ
    thường; QĐ762 câu tin mất hiện luôn; QĐ759 B mốc ghim icon 12 --xanh-chu; VT-08 TẠM CDO 105 ds / menu / mat: danh sách đè đúng chỗ thanh,
    cùng rộng, cao ≤ min(60vh, 440), dòng 40 (điện thoại 44), menu 180; CDO 119.Ve_M4B). 0 vạch mép trái (QĐ575), 0 chuyển động. */
