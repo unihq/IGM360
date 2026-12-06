@@ -1521,11 +1521,11 @@ body:not(.dien-thoai) .luoi-tk{grid-template-columns:repeat(auto-fit,minmax(280p
 #ngan-giongnoi{gap:0}
 #ngan-giongnoi .gd-tr{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
 #ngan-giongnoi .gd-o{width:200px;height:36px}
-#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;margin-left:42px;gap:8px}   /* CDO SOAT-T1010b (4) (lv_cd.js 86, QĐ447): 360 ô chọn đủ chữ */
+#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;gap:8px}   /* CDO SOAT-T1010b (4) (lv_cd.js 86, QĐ447); QĐ779 (anh 07/12/2026 "Chọn A"): bỏ thụt 42, mép trái thẳng mép icon */
 #app.mb #ngan-giongnoi .cg-d>.cg-tt{flex:1 1 0}   /* CDO SOAT-T1010b (3) (QĐ694 Linhvat_06, QĐ678): công tắc cùng hàng, bên phải */
 #app.mb #ngan-giongnoi .gd-o{flex:1;min-width:0;width:auto;height:44px}
-/* TẠM (CPO 07/12/2026 cách B, căn cứ QĐ772 + bản vẽ Linhvat_06; chờ anh câu ảnh 457 – anh chọn bỏ thụt thì đổi): ô chọn giọng tối thiểu 156 để
-   "Nam Minh · Nam" (cần ≥ 154) và "Hoài My · Nữ" (≥ 130) đủ chữ (CDO đo); khổ 390 / 360 không đủ chỗ thì Thử loa xuống hàng dưới, canh phải (gd-tr flex-wrap, flex-end) – CPO B2 */
+/* QĐ779 + QĐ772: ô chọn giọng tối thiểu 156 để "Nam Minh · Nam" (cần ≥ 154) và "Hoài My · Nữ" (≥ 130) đủ chữ (CDO đo); đủ chỗ thì Thử loa
+   cùng 01 hàng, không đủ (360) thì Thử loa xuống hàng riêng, canh phải (gd-tr flex-wrap, flex-end) */
 #app.mb #ngan-giongnoi .gd-o{min-width:156px}
 #app.mb #ngan-giongnoi .gd-tr .btn{height:44px}
 .cg-d{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 8px 10px 4px;min-height:60px}

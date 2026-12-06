@@ -193,8 +193,11 @@ class KiemTinh(unittest.TestCase):
         # CDO SOAT-T1010b: (1) điện thoại Dừng đọc chỉ icon (QĐ694 tc0110.js 24); (3) công tắc cùng hàng; (4) khe 08 cho ô chọn 360
         self.assertIn("#app.mb .tn-meta .gd-nut.dang .gd-chu{display:none}#app.mb .tn-meta .gd-nut.dang{padding:0}", self.ix)
         self.assertIn("#app.mb #ngan-giongnoi .cg-d>.cg-tt{flex:1 1 0}", self.ix)
-        self.assertIn("#app.mb #ngan-giongnoi .gd-o{min-width:156px}", self.ix)   # CPO cách B2 – TẠM (đo trình duyệt: M33)
-        self.assertIn("#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;margin-left:42px;gap:8px}", self.ix)
+        self.assertIn("#app.mb #ngan-giongnoi .gd-o{min-width:156px}", self.ix)   # QĐ779 + QĐ772 (đo trình duyệt: M33)
+        # QĐ779 (anh 07/12/2026 "Chọn A"): bỏ thụt 42 – câu kiểm cũ ghi "margin-left:42px" đổi theo QĐ (kiemthu/AGENTS.md mục 3)
+        self.assertIn("#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;gap:8px}", self.ix)
+        self.assertNotIn("#ngan-giongnoi .gd-tr{flex-basis:100%;margin-left", self.ix)
+        self.assertNotIn("TẠM (CPO 07/12/2026 cách B", self.ix)
 
     def test_nhan_du_phong_khong_ngat(self):   # CDO SOAT-T1010b (2), QĐ772: "Trợ lý AI" giữ 01 cụm
         self.assertIn("(x.nguon || 'Trợ\\u00a0lý\\u00a0AI'); };", self.app)

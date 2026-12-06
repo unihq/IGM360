@@ -1040,8 +1040,8 @@ const DO_M31 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
     m.parentNode.insertBefore(d, m); const c = getComputedStyle(d), o = {lop: l, display: c.display, canh: c.textAlign}; d.remove(); return o; });
   x.click(); await ngu(300); kq.dong = h.hidden; return kq; })()`;
 
-// M33 (T10-10b; CPO 07/12/2026 cách B – TẠM, căn cứ QĐ772 + bản vẽ Linhvat_06; CDO SOAT-T1010b (4)): ngăn Cài đặt › Giọng nói điện thoại –
-// mỗi giọng trong ô chọn đủ chữ (CDO đo: "Hoài My · Nữ" cần ô ≥ 130, "Nam Minh · Nam" ≥ 154 – CPO B2); Thử loa cùng hàng nếu đủ chỗ, không thì hàng dưới canh phải; 0 tràn ngang
+// M33 (T10-10b; QĐ779 bỏ thụt 42 + QĐ772, bản vẽ Linhvat_06; CDO SOAT-T1010b (4)): ngăn Cài đặt › Giọng nói điện thoại – mép trái dòng ô chọn
+// thẳng mép icon; mỗi giọng trong ô chọn đủ chữ (CDO đo: "Hoài My · Nữ" cần ô ≥ 130, "Nam Minh · Nam" ≥ 154); Thử loa cùng hàng nếu đủ chỗ, không thì hàng dưới canh phải; 0 tràn ngang
 const DO_M33 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
   const b = [...document.querySelectorAll('[data-tab="giongnoi"]')].find(e => e.offsetParent !== null) || document.querySelector('[data-tab="giongnoi"]');
   if (!b) return {loi_man: 'không thấy ngăn Giọng nói'}; b.click();
@@ -1052,10 +1052,10 @@ const DO_M33 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
   o = g && g.querySelector('select.gd-o'); t = g && g.querySelector('[data-gdthu]');
   if (!o || !t || !o.getClientRects().length || !t.getClientRects().length) return {loi_man: 'ngăn Giọng nói không hiện ô chọn / Thử loa'};
   const R = e => { const r = e.getBoundingClientRect(); return [r.left, r['top'], r.right, r.bottom].map(x => +x.toFixed(1)); };
-  const tr = o.closest('.gd-tr'), cs = getComputedStyle(tr);
+  const tr = o.closest('.gd-tr'), cs = getComputedStyle(tr), ic = tr.closest('.cg-d') && tr.closest('.cg-d').querySelector('.cg-ic');   // QĐ779: mép icon
   return {W: innerWidth, cw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, o: R(o), t: R(t), tr: R(tr),
-    tr_phai: +(tr.getBoundingClientRect().right - parseFloat(cs.paddingRight)).toFixed(1), chu: o.selectedOptions[0] ? o.selectedOptions[0].textContent : null,
-    giong: await (async () => { const v0 = o.value, ra = [];   // CPO B2: đo lần lượt từng giọng đang chọn (đặt value, không phát change – 0 lời gọi), rồi trả lại
+    tr_phai: +(tr.getBoundingClientRect().right - parseFloat(cs.paddingRight)).toFixed(1), ic: ic ? R(ic) : null, chu: o.selectedOptions[0] ? o.selectedOptions[0].textContent : null,
+    giong: await (async () => { const v0 = o.value, ra = [];   // đo lần lượt từng giọng đang chọn (đặt value, không phát change – 0 lời gọi), rồi trả lại
       for (const op of [...o.options]) { o.value = op.value; await ngu(60); ra.push({ma: op.value, chu: o.selectedOptions[0].textContent, o: R(o), t: R(t)}); }
       o.value = v0; return ra; })()}; })()`;
 
