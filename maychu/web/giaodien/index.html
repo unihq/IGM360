@@ -555,6 +555,13 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
    nhãn nguồn · mô hình · cảm xúc (nút 44) không xuống dòng, dài hơn cột tin → vùng tin giãn, khung nhìn điện thoại giãn (390 → 397;
    QA đo 429), hộp báo fixed rộng theo, ✕ ra ngoài màn, đè ô nhập. Hàng xuống dòng trong khung, không ẩn nút nào */
 .mb .tn.ai .tn-meta{flex-wrap:wrap;row-gap:4px}
+/* SUA-C907 L1–L3 (CPO 06/12/2026, QĐ723; bản vẽ 68 tc0110.js 26–27 + 376, QĐ678; CDO CHUP-C905-C907): điện thoại, khi hiện hàng nút –
+   lưới 02 hàng: giờ 01 hàng riêng (L1); hàng 02: nút dồn trái · nhãn nguồn dồn phải (cột co giãn, nhãn dài xuống dòng trong cột) · cảm xúc
+   sát mép phải (L2); không nút nào rơi một mình xuống hàng sau (L3). Không có nút Ghim (cuộc Đã xóa) thì bớt 01 cột nút */
+.mb .tn.ai.mo .tn-meta,.mb .tn.ai:focus-within .tn-meta{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto;column-gap:4px;text-align:right}
+.mb .tn.ai.mo .tn-meta:not(:has(.gt-nut)),.mb .tn.ai:focus-within .tn-meta:not(:has(.gt-nut)){grid-template-columns:auto auto minmax(0,1fr) auto}
+.mb .tn.ai.mo .tn-meta .tt-gio,.mb .tn.ai:focus-within .tn-meta .tt-gio{grid-column:1/-1;justify-self:start;text-align:left}
+.mb .tn.ai.mo .tn-meta .tt-gian,.mb .tn.ai:focus-within .tn-meta .tt-gian{display:none}
 /* 0.11.0 P16 T7-07 PD58 cụm d: nút chọn nhanh cuối tin AI (bản vẽ chat.js dòng 196; nhãn cỡ 11 của bản vẽ → 12 theo Quychuan 06 cỡ) */
 .tt-cn{align-self:stretch;border-top:1px solid var(--ke);padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .tt-cn-dau{display:flex;gap:8px;align-items:center;font-size:13px}

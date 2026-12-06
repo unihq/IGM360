@@ -940,6 +940,18 @@ const DO_M31 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
   const nut = [...m.querySelectorAll('button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
   const kq = {W: innerWidth, cw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, mo: tn.classList.contains('mo'),
     hop: R(h), x: R(x), nhap: R(n), than: t ? R(t) : null, meta: R(m), so_nut: nut.length, nut_ngoai: nut.filter(b => { const r = b.getBoundingClientRect(); return r.right > (t ? t.getBoundingClientRect().right : innerWidth) + 0.5; }).length};
+  // L1–L3 (CPO 06/12/2026; bản vẽ 68 tc0110.js 26–27 + 376; CDO CHUP-C905-C907): gom phần tử hiện (giờ, nút, từng dòng nhãn) theo hàng –
+  // phần tử có tâm dọc nằm trong dải hàng thì cùng hàng; nhan_cx = mép trái nút cảm xúc − mép phải dòng nhãn cuối (nhãn dồn phải sát cảm xúc)
+  const hang = () => { const it = [], g = m.querySelector('.tt-gio'), cx = m.querySelector('.tt-cx-nut');
+    if (g && g.getClientRects().length) it.push({k: 'gio', r: g.getBoundingClientRect()});
+    [...m.querySelectorAll('button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').forEach(b => it.push({k: 'nut', r: b.getBoundingClientRect()}));
+    const rg = document.createRange(); rg.selectNodeContents(nh); const dn = [...rg.getClientRects()].filter(r => r.width > 0.5);
+    if (dn.length) it.push({k: 'nhan', r: {left: Math.min(...dn.map(r => r.left)), 'top': Math.min(...dn.map(r => r['top'])), right: Math.max(...dn.map(r => r.right)), bottom: Math.max(...dn.map(r => r.bottom))}});   // cả khối nhãn (nhiều dòng) = 01 phần tử
+    const ds = []; it.sort((a, b) => a.r['top'] - b.r['top']).forEach(o => { const c = (o.r['top'] + o.r.bottom) / 2, v = ds.find(q => c > q.t && c < q.b);
+      if (v) { v.ds.push(o.k); v.t = Math.min(v.t, o.r['top']); v.b = Math.max(v.b, o.r.bottom); } else ds.push({t: o.r['top'], b: o.r.bottom, ds: [o.k]}); });
+    const cuoi = dn.length ? dn.reduce((a, r) => r.bottom > a.bottom ? r : a) : null;
+    return {hang: ds.map(q => q.ds), nhan_cx: cuoi && cx ? +(cx.getBoundingClientRect().left - cuoi.right).toFixed(1) : null}; };
+  kq.dai = hang(); nh.textContent = 'Claude · Code · Opus'; await ngu(300); kq.ngan = hang();
   x.click(); await ngu(300); kq.dong = h.hidden; return kq; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước

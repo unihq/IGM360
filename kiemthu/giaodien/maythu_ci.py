@@ -207,6 +207,18 @@ def cham(bai, d):
             t = g.get("than")   # CPO 06/12/2026 (QĐ723; QĐ766 dải 38, QĐ767; CDA mục 98.6): vùng tin không lấn dải 38 bên phải
             if not t or t[2] > cw - 38 + 0.5:
                 kq.append(f"vùng tin lấn dải 38: mép phải {t[2] if t else None} > {cw - 38}")
+            for ten, hg in (("nhãn dài", g.get("dai")), ("nhãn ngắn", g.get("ngan"))):   # L1–L3 (CPO 06/12/2026; bản vẽ 68 tc0110.js 26–27 + 376; QĐ678)
+                ds = (hg or {}).get("hang") or []
+                gio = [h_ for h_ in ds if "gio" in h_]
+                if len(gio) != 1 or gio[0] != ["gio"]:
+                    kq.append(f"{ten}: giờ không đứng riêng 01 hàng: {ds}")
+                if not ds or ds[-1] == ["nut"]:
+                    kq.append(f"{ten}: nút đứng một mình ở hàng cuối: {ds}")
+                if len(ds) != 2:   # bản vẽ tc0110.js 376: giờ + 01 hàng nút · nhãn · cảm xúc (CDO SOAT-L1L3)
+                    kq.append(f"{ten}: {len(ds)} hàng (bản vẽ 02 hàng): {ds}")
+                nc = (hg or {}).get("nhan_cx")
+                if nc is None or nc < -0.5 or nc > 12.5:   # bản dựng: lề trái nút cảm xúc 08 + khe hàng 04
+                    kq.append(f"{ten}: nhãn không dồn phải sát nút cảm xúc (khe {nc}, cần 0–12)")
         if g.get("dong") is not True:
             kq.append("bấm ✕ không đóng hộp báo")
     elif bai == "M30":   # SUA-C905 (CPO 06/12/2026; luật T905 CDO 117; QĐ766)
