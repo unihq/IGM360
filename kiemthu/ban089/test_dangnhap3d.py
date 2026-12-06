@@ -74,7 +74,7 @@ def loi_bo_chon(css):
     loi = []
     for chon, _ in quy_tac(css):
         for x in tach_chon(chon):
-            if "[class" in x:   # SUA-T1003 (CDA 93 điểm 7, CPO A): bộ chọn theo chuỗi lớp lách được danh sách lớp
+            if re.search(r"\[\s*class", x, re.I):   # SUA-T1003 (CDA 93 điểm 7, CPO A; N2: dấu cách, hoa thường): chuỗi lớp lách danh sách lớp
                 loi.append(x)
             elif x.startswith(TT_LVN):
                 sau = x[len(TT_LVN):]
@@ -90,6 +90,9 @@ def loi_bo_chon(css):
 # dangnhap3d.css, ngoài bài (b) <style> index.html → kiểm riêng: màu trong khối chỉ theo bảng Tối DM lv_tn.js (CPO 11:27).
 MAU_TOI_HEX = {"#C7C7C7", "#6F95ED", "#678EEB"}
 MAU_TOI_RGB = {"0,0,0", "255,255,255", "111,149,237", "103,142,235"}   # đen bóng, trắng ánh sáng, #6F95ED / #678EEB có độ trong
+# SUA-T1003-N (CDA 93.2 N1, CPO): chữ được phép trong khối Tối – tên thuộc tính + hàm vẽ đang dùng; còn lại (tên màu, var(--…) khác
+# --k, hsl / hwb, color-mix, hue-rotate, currentColor…) là lỗi
+TU_TOI = {"fill", "stroke", "filter", "background", "rgba", "radial-gradient", "ellipse", "circle", "at", "drop-shadow", "calc", "px"}
 
 
 def loi_mau_toi(css):
@@ -100,9 +103,11 @@ def loi_mau_toi(css):
             continue
         if MAU_NGOAI_LE.search(khoi):
             loi.append((chon, "ngoai_le"))
-        loi += [(chon, h) for h in re.findall(r"#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b", khoi) if h.upper() not in MAU_TOI_HEX]
+        loi += [(chon, h) for h in re.findall(r"#[0-9A-Fa-f]{3,8}\b", khoi) if h.upper() not in MAU_TOI_HEX]   # N1: cả #RGBA / #RRGGBBAA
         rgb = [",".join(re.findall(r"[\d.]+", x)[:3]) for x in re.findall(r"rgba?\(([^)]*)\)", khoi)]
         loi += [(chon, c) for c in rgb if c not in MAU_TOI_RGB]
+        con = re.sub(r"url\(#vang-sang-toi\)|var\(--k\)|#[0-9A-Fa-f]+\b", "", khoi)
+        loi += [(chon, t) for t in re.findall(r"[A-Za-z][\w-]*", con) if t.lower() not in TU_TOI]
     return loi
 
 
@@ -276,10 +281,14 @@ class KiemTep088(unittest.TestCase):
         T = ":is(#s01,.lvn).lv-toi "
         for gia in (T + '.lv-o [fill="#1456F0"]{fill:#0E44C4}', T + ".lv-cau{background:rgba(14,68,196,.5)}",
                     T + ".tay{background:#1456F0}", T + ".lv-cham{background:rgba(8,30,90,.4)}",
-                    T + ".lv-cau{background:linear-gradient(160deg,#C7C7C7,#C7C7C7)}", T + ".lv-cau{color:#FFF}", T + ".tay{background:rgb(14,68,196)}"):
+                    T + ".lv-cau{background:linear-gradient(160deg,#C7C7C7,#C7C7C7)}", T + ".lv-cau{color:#FFF}", T + ".tay{background:rgb(14,68,196)}",
+                    T + ".tay{background:var(--xanh)}", T + ".tay{background:blue}", T + ".tay{background:hsl(220,90%,50%)}",
+                    T + ".tay{background:color-mix(in srgb,#C7C7C7,#6F95ED)}", T + ".tay{background:#0E4F}",
+                    T + ".lv-xanh .lv-canh{filter:hue-rotate(30deg)}", T + ".lv-cham{background:currentColor}",
+                    T + ".tay{background:hwb(220 10% 5%)}", T + '.lv-o [fill="#1456F0"]{fill:url(#be-sang)}'):   # N1
             self.assertTrue(loi_mau_toi(gia), gia)                              # ca đột biến phải ĐỎ
         for gia in (":is(#s01,.lvn) .lv-o [class*=be]{background:#0E44C4}", ":is(#s01,.lvn).lv-toi [class~=dia]{x:1}",
-                    "#s01 [class^=lv]{x:1}"):
+                    "#s01 [class^=lv]{x:1}", ":is(#s01,.lvn) .lv-o [ class*=be]{x:1}", ":is(#s01,.lvn) .lv-o [CLASS*=be]{x:1}"):   # N2
             self.assertTrue(loi_bo_chon(gia), gia)                              # [class lách danh sách lớp (CDA 93)
 
     # ---- Chữ (QĐ369, CGM-088)
