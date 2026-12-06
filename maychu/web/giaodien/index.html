@@ -1315,9 +1315,9 @@ body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 /* T10-06 (QĐ429, QĐ445, QĐ431; bản vẽ DM lv_tn.js ar_css – cỡ --co thay --D, màu khai :root, bỏ z-index và cờ ưu tiên của bản vẽ): ảnh riêng tròn phủ;
    Sáng 03 viền trắng + bóng + bóng đất, Tối chỉ bóng .45; vành chỉ khi AI làm việc (data-tt chay / danglam / loi); máy yếu + giảm chuyển động không quay */
 .ar{position:relative;width:var(--co);height:var(--co);flex:none;margin:0 auto}
-.ar .ar-hinh{position:absolute;inset:0;filter:drop-shadow(0 0 1.5px var(--lv-trang)) drop-shadow(0 0 1.5px var(--lv-trang)) drop-shadow(0 0 8px rgba(255,255,255,.7)) drop-shadow(0 calc(var(--co)*6/72) calc(var(--co)*14/72) rgba(0,0,0,.28))}
+.ar .ar-hinh{position:absolute;inset:0;filter:drop-shadow(0 0 1.5px var(--lv-trang)) drop-shadow(0 0 1.5px var(--lv-trang)) drop-shadow(0 0 8px rgba(var(--khoi-rgb),.7)) drop-shadow(0 calc(var(--co)*6/72) calc(var(--co)*14/72) rgba(var(--bong),.28))}
 .ar img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
-.ar .ar-dat{position:absolute;left:12%;width:76%;top:calc(100% + var(--co)*.1);height:calc(var(--co)*.12);border-radius:50%;background:radial-gradient(closest-side,rgba(31,35,41,.45),rgba(31,35,41,0))}
+.ar .ar-dat{position:absolute;left:12%;width:76%;top:calc(100% + var(--co)*.1);height:calc(var(--co)*.12);border-radius:50%;background:radial-gradient(closest-side,rgba(var(--bong),.45),rgba(var(--bong),0))}
 .ar .ar-vanh{position:absolute;left:-7%;top:-7%;width:114%;height:114%;overflow:visible;pointer-events:none;display:none}
 .ar .ar-vanh circle{fill:none;stroke:var(--lv-vanh);stroke-width:max(1.5px,calc(var(--co)*5/156));stroke-linecap:round;transform-box:fill-box;transform-origin:center}
 .lv-toi .ar .ar-vanh circle{stroke:var(--lv-vanh-toi)}
@@ -1333,7 +1333,7 @@ body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 @keyframes ar-quay{to{transform:rotate(360deg)}}
 .lvn.tinh .ar.cach-a[data-tt] .ar-vanh circle{animation:none}
 @media (prefers-reduced-motion:reduce){.ar.cach-a[data-tt] .ar-vanh circle{animation:none}}
-.lv-toi .ar .ar-hinh{filter:drop-shadow(0 calc(var(--co)*6/72) calc(var(--co)*14/72) rgba(0,0,0,.45))}
+.lv-toi .ar .ar-hinh{filter:drop-shadow(0 calc(var(--co)*6/72) calc(var(--co)*14/72) rgba(var(--bong),.45))}
 .lv-toi .ar .ar-dat{display:none}
 #ngan-linhvat .lv-tr{display:flex;align-items:center;gap:12px;flex:1 1 360px;min-width:0;justify-content:flex-end;flex-wrap:wrap}
 #ngan-linhvat .lv-xt{width:56px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}
