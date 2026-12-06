@@ -748,6 +748,7 @@ async function demSo(mo) {
 // ---- Màn 09 ngăn Thông số
 // ---- Màn 09 khung Cài đặt B (QĐ573; menu 05 ngăn đã có nội dung – Thông báo, Mức dùng thêm ở bước của chúng; icon QĐ653)
 const NGAN_CD = [['chung', 'monitor-cog', 'Chung'], ['thongso', 'sliders-horizontal', 'Thông số'], ['thongbao', 'bell', 'Thông báo'], ['mucdung', 'chart-no-axes-column', 'Mức dùng'],   // QĐ573 L05, QĐ653
+  ['giongnoi', 'mic-vocal', 'Giọng nói'],   // T10-10b: bản vẽ QĐ694 lv_cd.js 85 – ngăn sau Mức dùng, CHU_G1 dòng 6
   ['linhvat', 'smile', 'Linh vật'], ['taikhoan', 'user-round', 'Tài khoản và 02\u00a0lớp'], ['capnhat', 'cloud-download', 'Cập nhật'], ['ketkhoa', 'vault', 'Két khóa']];
 const NHOM_CD = ['Tài chính', 'Máy chủ, sao lưu', 'AI', 'Báo cáo, dữ liệu'];   // QĐ586 (nhóm Bộ não ẩn ở 0.10.0 – L16)
 const demChua = n => D.thongso ? D.thongso.thongso.filter(t => t.nhom === n && !giaiDoanSau(t) && !hienGt(t)).length : 0;
@@ -1221,6 +1222,9 @@ ICON.sun = svgLucide('sun', ['<circle cx="12" cy="12" r="4" />', 'M12 2v2', 'M12
 ICON.moon = svgLucide('moon', ['M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401']);
 ICON.monitor = svgLucide('monitor', ['<rect width="20" height="14" x="2" y="3" rx="2" />', '<line x1="8" x2="16" y1="21" y2="21" />',
   '<line x1="12" x2="12" y1="17" y2="21" />']);
+ICON['mic-vocal'] = ICON['mic-vocal'] || svgLucide('mic-vocal', ['m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12',
+  'M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5', '<circle cx="16" cy="7" r="5" />']);   // T10-10b ngăn Giọng nói (QĐ694 lv_cd.js 85; Lucide ISC)
+ICON.play = ICON.play || svgLucide('play', ['<polygon points="6 3 20 12 6 21 6 3" />']);   // T10-10b nút Thử loa (QĐ694 lv_cd.js 87; Lucide ISC)
 ICON.scaling = ICON.scaling || svgLucide('scaling', ['M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M14 15H9v-5', 'M16 3h5v5', 'M21 3 9 15']);   // QĐ692 I03 dòng Kích cỡ (Lucide ISC)
 ICON.smile = ICON.smile || svgLucide('smile', ['<circle cx="12" cy="12" r="10" />', 'M8 14s1.5 2 4 2 4-2 4-2', '<line x1="9" x2="9.01" y1="9" y2="9" />', '<line x1="15" x2="15.01" y1="9" y2="9" />']);   // QĐ692 I02 ngăn Linh vật (Lucide ISC)
 ICON['circle-chevron-right'] = svgLucide('circle-chevron-right', ['<circle cx="12" cy="12" r="10" />', 'm10 8 4 4-4 4']);   // QĐ585
@@ -3165,8 +3169,133 @@ function ttCxHtml(x) {   // nút Bày tỏ cảm xúc (đã chọn → hiện đ
     + '<span class="tt-cx-ds" hidden>' + TT_CX.map((c, i) => '<button data-cx="' + c[0] + '" data-cx-tin="' + id + '" aria-label="' + TT_CX_TEN[i] + '" aria-pressed="'
       + (c[0] === x.camxuc) + '">' + c[1] + '</button>').join('') + '</span></span>';
 }
-function ttAi(x) {   // tin AI: thêm sau nút Sao chép của dòng mô hình – lúc nghỉ ẩn (CSS), rê / chạm: giờ · Trích dẫn · Sao chép ··· mô hình · cảm xúc
+// <GIONG> 0.11.0 T10-10b – nghe đọc câu trả lời (QĐ430 nút Nghe đọc + tự đọc theo công tắc; QĐ447 Hoài My, Nam Minh; QĐ694 bản vẽ
+// Cài đặt › Giọng nói lv_cd.js 84–87, hàng nút tc0110.js 376, nút Dừng đọc tc0110.js 134; CPO HOI-T1010b-PHAMVI 07/12/2026).
+// Máy chủ T10-10a: POST /api/giong/doc {chu ≤ 600 ký tự, giong?} → mp3. Lỗi bất kỳ (502 edge_loi, 429, mất mạng, giải mã) → đọc
+// tiếp phần còn lại bằng giọng của trình duyệt (speechSynthesis, vi-VN) – câu G1 dòng 7. Âm thanh giải mã trong bộ nhớ (AudioContext)
+// – 0 tệp, 0 đường dẫn tạm (bảng 8 điều 8); khúc kế tải trước trong lúc khúc đang phát. Công tắc "Đọc câu trả lời" = tự đọc khi lượt
+// xong; lưu theo máy (khóa igm360_doc_tu: vắng / '1' bật, '0' tắt), không lưu máy chủ. Đổi giọng: chỉ Chủ (T10-10a 403 chi_chu).
+// Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/voice.js
+// `_splitForLatency` 1263–1276 (câu đầu riêng ≤ 160, dài thì cắt ở dấu phẩy 20–160), `_splitIntoChunks` 1477–1491 (gộp câu thành
+// khúc ≤ 600), `_speakBrowser` 1405–1427 (lùi giọng trình duyệt, khúc ≤ 200), `stopSpeaking` (mã phiên đọc) – viết lại: thêm cắt cứng
+// ở khoảng trắng cho câu dài hơn trần, bỏ khối mã trước khi cắt, phát qua AudioContext thay phần tử âm thanh.
+const GD = {ky: 'igm360_doc_tu', phien: 0, tin: null, nguon: null, ac: null, giong: null, ds: null, daTu: null};
+// TẠM (chữ chưa duyệt – CPO gom vào gói chữ cuối bản 0.11.0): nút đang đọc, dòng người không phải Chủ, câu Thử loa
+const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi được giọng đọc.', thu: 'Xin chào, đây là giọng đọc câu trả lời.'};
+const GD_TEN = {hoaimy: 'Hoài My · Nữ', namminh: 'Nam Minh · Nam'};   // QĐ447; bản vẽ lv_cd.js 86 "Hoài My · Nữ" (G01 giới tính sau tên)
+const gdBat = () => lvnDoc(GD.ky) !== '0';
+function gdSach(t) {   // bỏ phần không đọc được (cùng cách làm sạch của máy chủ T10-10a): khối mã, ảnh, thẻ, đường dẫn web, dấu định dạng
+  return String(t || '').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(/[*_#>|~`]+/g, ' ').replace(/^\s*[-+]\s+/gm, '').replace(/\s+/g, ' ').trim();
+}
+const gdCau = t => t ? t.split(/(?<=[.!?…]["'”)\]]*)\s+/).filter(Boolean).map(s => s + ' ') : [];   // "0.11.0", "1,5" không phải hết câu
+function gdKhuc(cau, max) {   // gộp câu thành khúc ≤ max; câu dài hơn max cắt ở khoảng trắng gần nhất (không có thì cắt cứng ở max)
+  const ra = []; let cur = '';
+  for (let s of cau) {
+    if (cur && (cur + s).trim().length > max) { ra.push(cur.trim()); cur = ''; }
+    while (s.trim().length > max) { let i = s.lastIndexOf(' ', max); if (i < max / 2) i = max; ra.push(s.slice(0, i).trim()); s = s.slice(i); }
+    cur += s;
+  }
+  if (cur.trim()) ra.push(cur.trim());
+  return ra.filter(Boolean);
+}
+function gdCat(t) {   // khúc đầu ≤ 160 cho tiếng ra sớm, các khúc sau ≤ 600 (trần máy chủ)
+  const cau = gdCau(gdSach(t)); let dau = (cau.shift() || '').trim();
+  if (dau.length > 160) { const c = dau.indexOf(',');
+    if (c > 20 && c < 160) { cau.unshift(dau.slice(c + 1).trim() + ' '); dau = dau.slice(0, c + 1); }
+    else { let i = dau.lastIndexOf(' ', 160); if (i < 80) i = 160; cau.unshift(dau.slice(i).trim() + ' '); dau = dau.slice(0, i).trim(); } }
+  return (dau ? [dau] : []).concat(gdKhuc(cau, 600));
+}
+const gdAc = () => GD.ac || (GD.ac = new (window.AudioContext || window.webkitAudioContext)());
+async function gdLay(chu, giong, ph) {   // 01 khúc → AudioBuffer; mọi lỗi ném ra để lùi giọng trình duyệt; 401 → màn đăng nhập như api()
+  const r = await fetch('/api/giong/doc', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-IGM360': '1'},
+    body: JSON.stringify(giong ? {chu, giong} : {chu})});
+  if (r.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
+  if (!r.ok) { const e = new Error('giong ' + r.status); e.status = r.status; throw e; }
+  const b = await r.arrayBuffer(); if (ph !== GD.phien) throw new Error('giong dung');
+  return await gdAc().decodeAudioData(b);
+}
+function gdPhat(bf) {   // phát 01 khúc; dừng (gdDung) cũng kết thúc lời hứa
+  return new Promise(xong => { const ac = gdAc(), n = ac.createBufferSource(); n.buffer = bf; n.connect(ac.destination);
+    n.onended = () => { if (GD.nguon === n) GD.nguon = null; xong(); }; GD.nguon = n; n.start(); });
+}
+function gdTrinhDuyet(chu, ph) {   // lùi giọng trình duyệt: đọc phần còn lại, khúc ≤ 200, tiếng Việt
+  return new Promise(xong => {
+    const sy = typeof speechSynthesis === 'object' && speechSynthesis;
+    if (!sy || typeof SpeechSynthesisUtterance !== 'function') { xong(); return; }
+    const ds = gdKhuc(gdCau(chu), 200), vi = (sy.getVoices ? sy.getVoices() : []).find(v => /^vi/i.test(v.lang)); let i = 0;
+    const tiep = () => { if (ph !== GD.phien || i >= ds.length) { xong(); return; }
+      const u = new SpeechSynthesisUtterance(ds[i++]); u.lang = 'vi-VN'; if (vi) u.voice = vi; u.onend = tiep; u.onerror = tiep; sy.speak(u); };
+    tiep();
+  });
+}
+async function gdDoc(id, chu, giong) {   // đọc 01 câu trả lời (hoặc câu Thử loa); bấm đọc tin khác thì dừng tin đang đọc
+  gdDung(); const ph = ++GD.phien, ds = gdCat(chu); if (!ds.length) return;
+  GD.tin = id; gdVeNut();
+  try { const ac = gdAc(); if (ac.state === 'suspended' && ac.resume) await ac.resume(); } catch (e) { /* lùi ở dưới */ }
+  let i = 0;
+  try {
+    let sau = gdLay(ds[0], giong, ph);
+    for (; i < ds.length; i++) {
+      const bf = await sau; if (ph !== GD.phien) return;
+      sau = i + 1 < ds.length ? gdLay(ds[i + 1], giong, ph) : null; if (sau) sau.catch(() => {});   // tải trước khúc kế
+      await gdPhat(bf); if (ph !== GD.phien) return;
+    }
+  } catch (e) { if (ph === GD.phien && e.status !== 401) await gdTrinhDuyet(ds.slice(i).join(' '), ph); }   // đọc tiếp từ khúc hỏng; hết phiên đăng nhập thì thôi
+  if (ph === GD.phien) { GD.tin = null; gdVeNut(); }
+}
+function gdDung() {   // dừng mọi tiếng đang đọc (máy chủ + trình duyệt), nút về Nghe đọc
+  GD.phien++; const n = GD.nguon; GD.nguon = null;
+  if (n) try { n.stop(); } catch (e) { /* đã dừng */ }
+  try { if (typeof speechSynthesis === 'object' && speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* trình duyệt không có */ }
+  if (GD.tin !== null) { GD.tin = null; gdVeNut(); }
+}
+function gdNut(x) {   // nút Nghe đọc (CHU_TC 11[6], icon speech) – tin đang đọc: Dừng đọc (icon square --xanh-chu, có chữ – tc0110.js 134)
+  if (!x || x.vai === 'nguoi' || typeof x.noidung !== 'string' || !gdSach(x.noidung)) return '';
+  const dang = GD.tin === x.id, nhan = dang ? CHU_GD.dung : CHU_TC['11'][6];
+  return '<button class="nut-ico nho tt-nut gd-nut' + (dang ? ' dang' : '') + '" aria-label="' + esc(nhan) + '" title="' + esc(nhan) + '" aria-pressed="' + dang
+    + '" data-doc-tin="' + esc(x.id) + '">' + icoMau(ICON[dang ? 'square' : 'speech'], dang ? 'var(--xanh-chu)' : 'var(--phu)', 15)
+    + (dang ? '<span class="gd-chu">' + esc(nhan) + '</span>' : '') + '</button>';
+}
+function gdVeNut() {   // vẽ lại các nút đọc đang hiện, giữ tiêu điểm bàn phím; nút Thử loa ở ngăn Giọng nói
+  document.querySelectorAll('[data-doc-tin]').forEach(o => { const x = (D.tin || []).find(y => y.id === o.dataset.docTin), tieu = document.activeElement === o;
+    if (!x) return; o.outerHTML = gdNut(x);
+    if (tieu) { const n = document.querySelector('[data-doc-tin="' + CSS.escape(x.id) + '"]'); if (n) n.focus(); } });
+  const t = document.querySelector('[data-gdthu]'); if (t) t.setAttribute('aria-pressed', String(GD.tin === '#thu'));
+}
+function gdBam(id) {   // bấm Nghe đọc / Dừng đọc
+  if (GD.tin === id) { gdDung(); return; }
+  const x = (D.tin || []).find(y => y.id === id); if (x) gdDoc(x.id, x.noidung);
+}
+function gdTuDoc(tl) {   // lượt xong: công tắc bật thì tự đọc câu trả lời (QĐ430) – 01 lần / tin (sự kiện xong lặp khi nối lại luồng: không đọc lại)
+  if (!tl || !tl.id || tl.id === GD.daTu) return; GD.daTu = tl.id;
+  if (gdBat() && tl.vai !== 'nguoi' && typeof tl.noidung === 'string') gdDoc(tl.id, tl.noidung);
+}
+function veGiongNoi() {   // ngăn Cài đặt › Giọng nói – 02 dòng ở 0.11.0 (CPO HOI-T1010b-PHAMVI (1)); Gọi bằng giọng, Micro ở T10-12
+  const g = $('#ngan-giongnoi'); if (!g) return; const C = CHU_G1['6'], bat = gdBat(), chu = laChuTk(), gi = GD.giong || 'hoaimy';
+  g.innerHTML = '<div class="cg-d">' + icCg('speech') + '<span class="cg-tt">' + C[1] + '<span class="cg-pt">' + cum(CHU_G1['7'][0]) + '</span></span>'
+    + '<button class="gat-o nut-gat" data-gdgat role="switch" aria-checked="' + bat + '" aria-label="' + C[1] + '"><input type="checkbox" tabindex="-1"'
+    + (bat ? ' checked' : '') + '><span class="gat"></span></button></div>'
+    + '<div class="cg-d">' + icCg('') + '<span class="cg-tt">' + C[2] + (chu ? '' : '<span class="cg-pt">' + esc(CHU_GD.khoa) + '</span>') + '</span><span class="gd-tr">'
+    + '<select class="o-nhap gd-o" data-gdgiong aria-label="' + C[2] + '"' + (chu ? '' : ' disabled') + '>'
+    + (GD.ds || Object.keys(GD_TEN)).map(k => '<option value="' + esc(k) + '"' + (k === gi ? ' selected' : '') + '>' + esc(GD_TEN[k] || k) + '</option>').join('') + '</select>'
+    + '<button type="button" class="btn btn-phu" data-gdthu aria-pressed="' + (GD.tin === '#thu') + '">' + icoMau(ICON.play, 'var(--chu)', 16) + esc(C[4]) + '</button></span></div>';
+}
+async function gdNap() { const k = await api('/giong'); GD.giong = k.giong; GD.ds = Array.isArray(k.ds) ? k.ds : null; veGiongNoi(); }
+async function gdDoiGiong(v) {   // chỉ Chủ; máy chủ chặn 403 với vai trò khác
+  try { const k = await api('/giong', {giong: v}); GD.giong = k.giong; } catch (e) { bao(cau(e.message), 'loi'); }
+  veGiongNoi();
+}
+function gdThu() {   // Thử loa: đọc câu mẫu bằng giọng đang chọn ở ô (mọi vai trò); bấm lần nữa thì dừng
+  if (GD.tin === '#thu') { gdDung(); return; }
+  const o = document.querySelector('[data-gdgiong]'); gdDoc('#thu', CHU_GD.thu, o ? o.value : null);
+}
+if (typeof document === 'object' && document.addEventListener) document.addEventListener('change', ev => {
+  if (ev.target && ev.target.matches && ev.target.matches('[data-gdgiong]') && laChuTk()) gdDoiGiong(ev.target.value); });
+// </GIONG>
+function ttAi(x) {   // tin AI: thêm sau nút Sao chép của dòng mô hình – lúc nghỉ ẩn (CSS), rê / chạm: giờ · Trích dẫn · Sao chép · Ghim · Nghe đọc ··· mô hình · cảm xúc (bản vẽ tc0110.js 376)
   return ttO(x) + ttNut('quote', CHU_TC['11'][3], 'data-trich-tin="' + esc(x.id) + '"') + (typeof gtNut === 'function' ? gtNut(x) : '')   // T9-03a: Ghim tin
+    + (typeof gdNut === 'function' ? gdNut(x) : '')   // T10-10b: Nghe đọc (QĐ430)
     + '<i class="tt-gian"></i>' + ttCxHtml(x);
 }
 const ttMa = () => { const a = crypto.getRandomValues(new Uint8Array(20)), b = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-';
@@ -3683,7 +3812,7 @@ function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id; if (typeof tdVeNutDung =
     if (e.loai === 'chu') { LUOT.chu += e.them || ''; hu(e); henVe(); }
     else if (e.loai === 'lam_lai') { LUOT.chu = ''; hu(e); henVe(); }                   // T3, H8: xóa sạch chữ dở
     else if (e.loai === 'buoc' || e.loai === 'buoc_ct') hu(e);
-    else if (e.loai === 'xong' || e.loai === 'dung') { if (typeof huXong === 'function') huXong(e.tra_loi); boLuot(); const pX = xongLuot(ds, e.tra_loi, gh);
+    else if (e.loai === 'xong' || e.loai === 'dung') { if (typeof huXong === 'function') huXong(e.tra_loi); boLuot(); if (e.loai === 'xong' && typeof gdTuDoc === 'function') gdTuDoc(e.tra_loi);   /* T10-10b QĐ430: công tắc bật → tự đọc */ const pX = xongLuot(ds, e.tra_loi, gh);
       if (typeof hcSauLuot === 'function') hcSauLuot(e, pX);   // 0.11.0 T8-04: lượt kế của hàng chờ / câu chờ đổi trạng thái
       if (e.loai === 'xong' && !e.luot_tiep && typeof gySauLuot === 'function') gySauLuot(pX); }   // T8-07 PD63: gợi ý câu tiếp
     else if (e.loai === 'loi') { boLuot(); if (D.htId) moHt(D.htId); } };              // N3, M2: tải lại cuộc, không để chữ dở
@@ -4516,6 +4645,7 @@ async function napTab() {
     else if (S.tab === 'ketkhoa') await napKetKhoa();
     else if (S.tab === 'thongbao') await napThongBaoCd();
     else if (S.tab === 'mucdung') await napMucDung();
+    else if (S.tab === 'giongnoi') { veGiongNoi(); await gdNap(); }   // T10-10b
     else if (S.tab === 'linhvat') { LVS.loiNap = false; veLinhVat(); if (!lvsDoi()) lvsNap(false); }   // T10-09a: vào ngăn → tải menu đã lưu
     else if (S.tab === 'taikhoan') await napTaiKhoan();
     else if (S.tab === 'capnhat') { veCapNhat(await api('/capnhat')); await napCongCu(); }   // Y46: khối Công cụ AI
@@ -6008,6 +6138,9 @@ document.addEventListener('click', async ev => {
     try { const k = await api('/mohinh/' + encodeURIComponent(d.goithu) + '/goithu', {}); bao('Gọi thử đạt: ' + (tenNguon(timNguon(d.goithu)) || k.nguon) + ' trả lời sau ' + soVN(Math.round((Date.now() - t0) / 100) / 10) + ' giây.', 'xong'); }
     catch (e) { bao('Gọi thử chưa đạt: ' + cau(e.message), 'loi'); } t.disabled = false; await napMoHinh(); return; }
   else if (d.chep) { if (await chep(d.chep)) bao('Đã chép mã thiết bị.', 'xong'); else bao((typeof xh === 'function' ? xh : String)('{Gọi} chép tay mã ') + d.chep + '.', 'thongtin'); }
+  else if (d.docTin) gdBam(d.docTin);   // T10-10b: Nghe đọc / Dừng đọc
+  else if (S.trang === '09' && S.tab === 'giongnoi' && 'gdgat' in d) { lvnGhi(GD.ky, gdBat() ? '0' : '1'); veGiongNoi(); }   // T10-10b công tắc Đọc câu trả lời
+  else if (S.trang === '09' && S.tab === 'giongnoi' && 'gdthu' in d) gdThu();
   else if (d.chepTin) { const x = (D.tin || []).find(y => y.id === d.chepTin); if (x && await chep(x.noidung)) bao(x.vai === 'nguoi' ? 'Đã chép.' : 'Đã chép câu trả lời.', 'xong'); }   // T7-04 PD55; T7-07 tin người dùng: chữ 'Đã chép.' (đã duyệt, CHU màn 13 mục 11)
   else if ('tcThu' in d) { datThu(true, $('#p08')); if (XT) veXem(XT.muon); }   // 0.10.1 PD11 (QĐ427): thu cột hội thoại thành dải 56 px
   else if ('tcMo' in d) { datThu(false, $('#p08')); veCot(); if (XT) veXem(XT.muon); }   // QĐ716: khung xem đang mở → tính lại chia đôi / phủ

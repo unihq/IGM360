@@ -99,7 +99,9 @@ class KiemHopDong(unittest.TestCase):
         self.assertIn("v.querySelectorAll('.huy').forEach(x => x.remove());", self.k)
 
     def test_ngan_cai_dat(self):   # L2 + QĐ692 I02; vị trí theo ảnh LV_S_1024_Macdinh (trước Tài khoản và 02 lớp)
-        self.assertIn("['mucdung', 'chart-no-axes-column', 'Mức dùng'],   // QĐ573 L05, QĐ653\n  ['linhvat', 'smile', 'Linh vật'], ['taikhoan',", self.app)
+        # T10-10b: chuỗi dò đổi theo QĐ694 (bản vẽ lv_cd.js 85: ngăn Giọng nói sau Mức dùng, trước Linh vật) – vị trí Linh vật giữ (kiemthu/AGENTS.md)
+        self.assertIn("['mucdung', 'chart-no-axes-column', 'Mức dùng'],   // QĐ573 L05, QĐ653\n  ['giongnoi', 'mic-vocal', 'Giọng nói'],", self.app)
+        self.assertIn("CHU_G1 dòng 6\n  ['linhvat', 'smile', 'Linh vật'], ['taikhoan',", self.app)
         self.assertIn("ICON.smile = ICON.smile || svgLucide('smile', ['<circle cx=\"12\" cy=\"12\" r=\"10\" />', 'M8 14s1.5 2 4 2 4-2 4-2', "
                       "'<line x1=\"9\" x2=\"9.01\" y1=\"9\" y2=\"9\" />', '<line x1=\"15\" x2=\"15.01\" y1=\"9\" y2=\"9\" />']);", self.app)
         self.assertRegex(self.app, r"\n    else if \(S\.tab === 'linhvat'\) \{[^\n]*veLinhVat\(\);")   # T10-09a: vào ngăn kèm tải menu đã lưu

@@ -89,6 +89,10 @@ LUOT = [
 # ≈ 674 giây (M28 M02 M07 M25 M16 M15 M17 M12), phần 2 ≈ 672 giây, phần 3 ≈ 677 giây. Thêm lượt mới thì xếp vào phần nhẹ nhất
 # (cột "Giây" của bảng tóm tắt từng phần).
 PHAN_DO = os.environ.get("PHAN_DO", "")
+# T10-10b (CPO HOI-T1010b-M31 07/12/2026 căn cứ QĐ772; CDA 119 G15 d): số đo thật sau khi thêm nút Nghe đọc (hàng nút điện thoại 04 nút 44 px).
+# Trước T10-10b (a39e4bf): M32 hàng riêng 1440 / 414 / 390 / 360 = 0 / 0 / 1 / 15; M31 nhãn ngắn hàng riêng ở 0 khổ. Đổi bố trí hàng nút thì đo lại, ghim lại
+M32_SO_RIENG = {1440: 0, 414: 15, 390: 24, 360: 27}
+M31_NGAN_RIENG = {414: False, 390: False, 360: True}
 SO_PHAN = 3
 NHOM_DO = {"M01D": 2, "M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M32": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M01U": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
@@ -227,6 +231,9 @@ def cham(bai, d):
                 kq.append(f"danh sách cảm xúc không mở hoặc ra ngoài màn: {c}")
             if not g.get("mb") and g.get("so_rieng"):   # CDA mục 102 N1a: máy tính không có hàng riêng
                 kq.append(f"máy tính có {g.get('so_rieng')} nhãn hàng riêng (cần 0)")
+            mong = M32_SO_RIENG.get(g.get("W"))   # CDA 119 G15 d: ghim số đo thật từng khổ
+            if mong is not None and g.get("so_rieng") != mong:
+                kq.append(f"khổ {g.get('W')}: {g.get('so_rieng')} / 27 nhãn hàng riêng, số đo ghim {mong}")
             o1 = g.get("o1")   # O1 (CPO 06/12/2026, QĐ723 căn cứ QĐ772): chạm tin khác → nhãn tin cũ bỏ hàng riêng
             if g.get("mb") and g.get("so_rieng"):
                 if not o1 or o1.get("loi"):
@@ -277,8 +284,24 @@ def cham(bai, d):
                     nc = (hg or {}).get("nhan_cx")
                     if nc is None or nc < -0.5 or nc > 12.5:   # bản dựng: lề trái nút cảm xúc 08 + khe hàng 04
                         kq.append(f"{ten}: nhãn không dồn phải sát nút cảm xúc (khe {nc}, cần 0–12)")
-            if (g.get("ngan") or {}).get("rieng"):   # CDA mục 102 N1b (QĐ772 "nhãn vừa ô giữ chỗ cũ"): nhãn ngắn vừa ô ở mọi khổ
+            # CDA mục 102 N1b sửa theo QĐ772 (anh "A chọn B." 06/12/2026 16:55; CPO HOI-T1010b-M31 07/12/2026; CDA 119 G15 a–b): nhãn ngắn vừa ô
+            # thì giữ chỗ (02 hàng, khe 0–12 – chấm ở vòng trên); không vừa thì hàng riêng dưới hàng nút, canh phải, đủ chữ, 0 tràn, không "…"
+            ng = g.get("ngan") or {}
+            if ng.get("vua") is None:
+                kq.append("nhãn ngắn: không đo được vừa ô")
+            elif ng.get("vua") and ng.get("rieng"):
                 kq.append("nhãn ngắn vừa ô mà xuống hàng riêng")
+            elif not ng.get("vua") and not ng.get("rieng"):
+                kq.append("nhãn ngắn không vừa ô mà không xuống hàng riêng")
+            if ng.get("rieng"):
+                chu = (ng.get("chu") or "").replace(" ", " ")
+                if chu != "Claude · Code · Opus" or "…" in chu or ng.get("cat") == "ellipsis":
+                    kq.append(f"nhãn ngắn hàng riêng không đủ chữ: {ng.get('chu')!r} (cắt {ng.get('cat')})")
+                if (ng.get("tran") or 0) > 0.5:
+                    kq.append(f"nhãn ngắn hàng riêng tràn ngang {ng.get('tran')}")
+            mong = M31_NGAN_RIENG.get(g.get("W"))   # CDA 119 G15 d: ghim số đo thật từng khổ
+            if mong is not None and bool(ng.get("rieng")) != mong:
+                kq.append(f"nhãn ngắn khổ {g.get('W')}: hàng riêng {bool(ng.get('rieng'))}, số đo ghim {mong}")
             phu = g.get("phu") or []   # CDA mục 100: lưới L1–L3 chỉ cho dòng mô hình; dòng phụ .mh-vang / .tn-tocdo giữ flex, không canh phải
             if len(phu) != 2 or any(p.get("display") != "flex" or p.get("canh") == "right" for p in phu):
                 kq.append(f"dòng phụ trong tin bị đổi dạng: {phu}")

@@ -1031,6 +1031,10 @@ const DO_M31 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
       rieng: !!(nh.classList && nh.classList.contains('rieng')), cao: nk ? +(nk.r.bottom - nk.r['top']).toFixed(1) : null, le};   // SUA-C907-NHAN (QĐ772): hàng riêng canh phải
   };
   kq.dai = hang(); nh.textContent = 'Claude · Code · Opus'; if (typeof nhanVua === 'function') nhanVua(tn); await ngu(300); kq.ngan = hang();
+  // T10-10b (CPO HOI-T1010b-M31 07/12/2026 căn cứ QĐ772; CDA 119 G15 a–b): bỏ hàng riêng tạm để đo nhãn ngắn có vừa ô không; ghi chữ + độ tràn đang hiện
+  if (nh.classList) { const r0 = nh.classList.contains('rieng'); nh.classList.remove('rieng');
+    kq.ngan.vua = nh.scrollWidth <= nh.clientWidth + 0.5 && nh.getBoundingClientRect().height <= 44.5; if (r0) nh.classList.add('rieng');
+    kq.ngan.chu = nh.textContent; kq.ngan.tran = nh.scrollWidth - nh.clientWidth; kq.ngan.cat = getComputedStyle(nh).textOverflow; }
   // CDA mục 100: dòng phụ trong tin đang chạm (.tn-meta.mh-vang app.js 3175, .tn-meta.tn-tocdo app.js 3994) giữ dạng hàng, không canh phải
   kq.phu = ['mh-vang', 'tn-tocdo'].map(l => { const d = document.createElement('div'); d.className = 'tn-meta ' + l; d.innerHTML = '<span>Dòng phụ (số mẫu)</span>';
     m.parentNode.insertBefore(d, m); const c = getComputedStyle(d), o = {lop: l, display: c.display, canh: c.textAlign}; d.remove(); return o; });
