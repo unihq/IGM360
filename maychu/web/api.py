@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi
 from maychu.hethong import capnhat
-from maychu.hethong.caidat import linhvat, tenmien, thongso
+from maychu.hethong.caidat import linhvat, menu_linhvat, tenmien, thongso
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.giamsat import thongbao
 from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, docchu, goiy, kynang, luot, madaihan, quytac, trochuyen
@@ -1403,6 +1403,34 @@ def linhvat_ve_goc(p: dict = Depends(can_dang_nhap)):
     if kq.get("doi"):
         ghi_f04("linhvat", "anh_rieng", "về linh vật gốc", nguoi_id=p["nguoidung_id"])
     return {"anh": None}
+
+
+@router.get("/linhvat/menu")
+def linhvat_menu(p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-07 (QĐ428, QĐ454, QĐ692; hợp đồng Dauvao_Cum10_CTO mục 2.2): menu linh vật đang dùng
+    {menu: {trangthai: macdinh | rieng | hong, rev, muc}} – mọi vai trò đã đăng nhập đều đọc được."""
+    return {"menu": menu_linhvat.doc_menu()}
+
+
+@router.post("/linhvat/menu")
+async def linhvat_luu_menu(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-07: lưu menu {muc, rev_goc}. Chỉ Chủ (CPO HC-C10-12 A, mẫu đường lưu hình T10-05) – 403 {ma: chi_chu}
+    trước khi đọc thân. Thân thô đọc tới quá trần thì dừng → 400 {ma: qua_lon}, chưa phân tích (CDA M11, H5). Lỗi
+    {ma, o?, menu?}: 409 lech_rev (kèm menu đang lưu) · 400 sai_loai, thieu_truong, qua_nhieu, qua_lon, trung (CDA M15).
+    F04 01 dòng khi đổi, không ghi nội dung câu hỏi / bộ lọc (CDA M14)."""
+    _chi_chu_linhvat(p)
+    b = bytearray()
+    async for khoi in request.stream():
+        b += khoi
+        if len(b) > menu_linhvat.TOIDA_THAN:
+            raise HTTPException(400, {"ma": "qua_lon"})
+    try:
+        kq = await asyncio.to_thread(menu_linhvat.luu_tho, bytes(b), p["nguoidung_id"])
+    except menu_linhvat.LoiMenu as e:
+        raise HTTPException(e.http, e.chi_tiet()) from None
+    if kq["doi"]:
+        ghi_f04("linhvat", "luu_menu", f"lưu menu linh vật ({len(kq['menu']['muc'])} mục)", nguoi_id=p["nguoidung_id"])
+    return {"menu": kq["menu"], "doi": kq["doi"]}
 
 
 @router.get("/trochuyen/goiy/congtac")

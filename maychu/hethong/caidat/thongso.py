@@ -46,6 +46,9 @@ DANHMUC = [
     # 0.11.0 T10-05 (QĐ429, QĐ432; Bando 16q; CDA PTD-23 mục 81): tên tệp ảnh riêng thay linh vật, rỗng = linh vật gốc;
     # nhãn nội bộ (AN_O_THONGSO); chỉ đổi qua `dat_linhvat_anh` (CHI_DUONG_RIENG); không khởi tạo dòng mặc định
     ("linhvat_anh", 2, "Ảnh linh vật", "chu", "", None, None, ""),
+    # 0.11.0 T10-07 (QĐ428, QĐ454, QĐ546 (9), QĐ692; CDA PTD-23 mục 90.1 M1): menu linh vật JSON {phienban, rev, muc};
+    # nhãn nội bộ (AN_O_THONGSO); chỉ đổi qua `menu_linhvat.luu` → `ghi_doc_sua` (CHI_DUONG_RIENG); không khởi tạo dòng
+    ("menu_linhvat", 2, "Menu linh vật", "chu", "", None, None, ""),
     ("quytac_chung_muc_canhbao", 2, "Báo khi bộ quy tắc chung dài quá", "so", "ký tự", "8000", None, ""),
     ("quytac_chung_muc_chan", 2, "Không nhận bộ quy tắc chung dài quá", "so", "ký tự", "50000", None, ""),
     ("nguong_tien_ai_tuapdung", 2, "Ngưỡng tự duyệt", "so", "đ", None, None,
@@ -108,7 +111,8 @@ AN_O_THONGSO = {"tunang_congcu_ai",   # công tắc đặt ở chỗ khác theo 
                 "mucdung_tran_5gio",          # QĐ564: ngăn Mức dùng
                 "trochuyen_ngansach_lichsu",  # P13 T3-01 (CPO C3a-TL (3)): ẩn khỏi màn
                 "goiy_cautiep",               # T8-07 PD63: công tắc ở menu nút + (QĐ754), CDA 46.5
-                "linhvat_anh"}                # T10-05: Cài đặt › Linh vật (T10-06)
+                "linhvat_anh",                # T10-05: Cài đặt › Linh vật (T10-06)
+                "menu_linhvat"}               # T10-07: Cài đặt › Linh vật, khối Menu linh vật (T10-09)
 GIAI_THICH = {"saoluu_drive": "Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive."}   # QĐ278 Z21 dòng 1
 # QĐ390 (phương án A, CDA 16g), SOAT-KH090 (a): cờ "Đăng nhập 02 lớp" là thông số hệ thống P01, không nằm trong DANHMUC
 # (không hiện ở ngăn Thông số, không đếm vào số đã đặt). Chỉ đổi qua 02 đường riêng /api/2lop/tat, /api/2lop/bat và lệnh
@@ -118,7 +122,8 @@ CHI_DUONG_RIENG = {CO_2LOP, "muigio", "muigio_doisoat",   # QĐ636: múi giờ c
                    "tenmien_rieng",                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
                    "chuong_loai_tat", "mucdung_tran_5gio",  # 0.10.0: chỉ đổi qua `dat_loai_tat`, `dat_tran_5gio`
                    "goiy_cautiep",                          # T8-07 PD63: chỉ đổi qua `dat_goiy` (CDA 46.5)
-                   "linhvat_anh"}                           # T10-05: chỉ đổi qua `dat_linhvat_anh` (`linhvat.dat_anh`)                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
+                   "linhvat_anh",                           # T10-05: chỉ đổi qua `dat_linhvat_anh` (`linhvat.dat_anh`)
+                   "menu_linhvat"}                          # T10-07: chỉ đổi qua `ghi_doc_sua` (`menu_linhvat.luu`)                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
 
 
 def _hom_nay() -> str:
@@ -356,6 +361,38 @@ def dat_linhvat_anh(ten: str, nguoi: str, thumuc: Path | None = None) -> dict:
     `linhvat.dat_anh` (đã kiểm tên đúng mẫu, xóa tệp cũ sau khi ghi); đường gọi ghi 01 dòng F04 khi giá trị đổi."""
     aibam.kiem(nguoi)
     return _ghi_gat("linhvat_anh", ten, nguoi, "Đổi ảnh linh vật" if ten else "Về linh vật gốc", thumuc)
+
+
+def ghi_doc_sua(ten: str, ham, nguoi: str, ghichu: str, thumuc: Path | None = None) -> dict:
+    """0.11.0 T10-07 (CDA PTD-23 mục 90.1 M3): đọc giá trị đang dùng và ghi giá trị mới trong CÙNG 01 giao dịch
+    BEGIN IMMEDIATE, 01 kết nối – lần lưu thứ 02 chen vào phải chờ (busy_timeout) rồi thấy giá trị mới. `ham(gt_cu)` trả
+    chuỗi mới, None = không đổi (0 dòng), hoặc ném lỗi (hủy giao dịch, ném tiếp). Chỉ cho tên trong CHI_DUONG_RIENG; ghi
+    giữ luật P01 như `_ghi_gat` (đóng dòng đang dùng, thêm 01 dòng từ hôm nay, không xóa dòng cũ)."""
+    aibam.kiem(nguoi)
+    if ten not in CHI_DUONG_RIENG:
+        raise ValueError("ghi_doc_sua chỉ dùng cho thông số có đường riêng")
+    ngay = _hom_nay()
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        cu = _dong_dang_dung(cn, ten, ngay)
+        gt = ham(cu[1] if cu else None)
+        if gt is None:
+            cn.execute("ROLLBACK")
+            return {"ok": True, "doi": False}
+        cn.execute("UPDATE thongso SET hieuluc_den = ? WHERE ten = ? AND congty_id IS NULL AND hieuluc_den IS NULL",
+                   (ngay, ten))
+        d = THEO_TEN.get(ten) or (ten, 1, "", "chu", "")
+        cn.execute("INSERT INTO thongso (id, ten, giatri, kieu, donvi, hieuluc_tu, nguoi_dat, ghichu, tao_luc)"
+                   " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   (maso.tao(), ten, gt, d[3], d[4], ngay, nguoi, ghichu, muigio.gio_luu()))
+        cn.execute("COMMIT")
+    except BaseException:
+        cn.execute("ROLLBACK")
+        raise
+    finally:
+        cn.close()
+    return {"ok": True, "doi": True}
 
 
 def doc_tran_5gio(thumuc: Path | None = None) -> int | None:
