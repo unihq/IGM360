@@ -537,7 +537,7 @@ const KEO_M24 = `(() => { ${THEO_M24} const t = [...document.querySelectorAll('#
   const [x0, y0] = c(nC), [x1, y1] = c(tC), d = [['mousePressed', x0, y0]];
   for (let i = 1; i <= 8; i++) d.push(['mouseMoved', Math.round(x0 + (x1 - x0) * i / 8), Math.round(y0 + (y1 - y0) * i / 8)]);
   d.push(['mouseReleased', x1, y1]); return d; })()`;
-const KEO_M24_TK = `(() => { ${THEO_M24} const g = document.querySelector('#ds-nguonai [data-ttd-tk="goi_claude_02"]'), r1 = document.querySelector('#ds-nguonai [data-ttd-tk="goi_claude_01"]').closest('.tk-dong').getBoundingClientRect();
+const KEO_M24_TK = `(() => { ${THEO_M24} const g = document.querySelector('#ds-nguonai [data-ttd-tk="goi_claude_02"]'), r1 = document.querySelector('#ds-nguonai [data-ttd-tk="goi_claude_01"]').closest('.tk-dong, .vc-tk').getBoundingClientRect();
   const a = g.getBoundingClientRect(), x0 = Math.round(a.left + a.width / 2), y0 = Math.round(a['top'] + a.height / 2), y1 = Math.round(r1['top'] + r1.height / 2), d = [['mousePressed', x0, y0]];
   for (let i = 1; i <= 6; i++) d.push(['mouseMoved', x0, Math.round(y0 + (y1 - y0) * i / 6)]); d.push(['mouseReleased', x0, y1]); return d; })()`;
 const DO_M24 = `(async () => { await new Promise(r => setTimeout(r, 300)); const l = document.getElementById('ds-nguonai'); const ds = ttdDs(D.md.nguon);
