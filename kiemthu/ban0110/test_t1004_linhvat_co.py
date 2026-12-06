@@ -48,7 +48,10 @@ class KiemHopDong(unittest.TestCase):
                       "<span class=\"lv-so\" id=\"lv-co-so\" aria-hidden=\"true\">' + lvCoNhan(co) + '</span></span></div>'", v)
         self.assertLess(v.index("icCg('power')"), v.index("icCg('scaling')"))   # thứ tự Linh vật · (Hình) · Kích cỡ
         self.assertIn("const co = lvCoChon(lvnDoc(LV_CO.ky), lvnDt());", v)
-        self.assertEqual(v.count("<button"), 1)   # chỉ nút bật / tắt có sẵn – 0 nút mức
+        # T10-06 (QĐ429, QĐ569 (7), bản vẽ DM lv_cd.js 46; Tasklist T10-06): dòng Hình thêm đúng 02 nút "Tải ảnh lên", "Về linh vật gốc";
+        # dòng Kích cỡ vẫn 0 nút mức (bật / tắt + 02 nút Hình = 03)
+        self.assertEqual(v.count("<button"), 3)
+        self.assertEqual(re.findall(r"<button[^>]*?(data-lv[a-z-]+)", v), ["data-lvgat", "data-lvanh-tai", "data-lvanh-goc"])
         self.assertIn("document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'lv-co') lvCoKeo(ev.target); });", self.app)
         self.assertIn("ICON.scaling = ICON.scaling || svgLucide('scaling', ['M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', "
                       "'M14 15H9v-5', 'M16 3h5v5', 'M21 3 9 15']);", self.app)   # QĐ692 I03 (Lucide ISC, nét theo bản vẽ DM lc_lv.js)

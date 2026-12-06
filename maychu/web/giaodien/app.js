@@ -47,13 +47,15 @@ const cau = s => /[.!?…]$/.test(String(s).trim()) ? s : s + '.';   // câu bá
 // ---- Gọi máy chủ
 async function api(duong, than) {
   let r;
+  const tho = typeof Blob === 'function' && than instanceof Blob;   // 0.11.0 T10-06 (CDA 90.2 A3): thân byte thô (ảnh linh vật) – cùng lớp lỗi chung
   if (duong === '/trochuyen' && than && typeof mucThem === 'function') than = mucThem(than);   // T8-03: tin đầu cuộc mới kèm mức suy nghĩ đã chọn (khối <HANGDUOI>)
   if (duong === '/trochuyen' && than && typeof nhanhThem === 'function') than = nhanhThem(than);   // T8-06: tin đầu cuộc mới kèm Trả lời nhanh (khối <NHANH>)
-  if (typeof tkThan === 'function' && than) than = tkThan(duong, than);   // T8-05 PD61: mã tệp kèm tin A31 / câu chờ A26 (khối <TEPDK>)
+  if (typeof tkThan === 'function' && than && !tho) than = tkThan(duong, than);   // T8-05 PD61: mã tệp kèm tin A31 / câu chờ A26 (khối <TEPDK>)
   if (duong === '/trochuyen' && than) than = {...than, nen: true};   // N0 (QĐ344, QĐ355): gửi tin trò chuyện luôn mở lượt chạy nền
   try {
     r = await fetch('/api' + duong, {method: than === undefined ? 'GET' : 'POST', credentials: 'same-origin',
-      headers: {'Content-Type': 'application/json', 'X-IGM360': '1'}, body: than === undefined ? undefined : JSON.stringify(than)});
+      headers: {'Content-Type': tho ? (than.type || 'application/octet-stream') : 'application/json', 'X-IGM360': '1'},
+      body: than === undefined ? undefined : tho ? than : JSON.stringify(than)});
   } catch (e) { S.k = 'matketnoi'; ve();   // QĐ361: thay chữ "Failed to fetch" của trình duyệt (dải đỏ giữ như cũ)
     const m = new Error((typeof xh === 'function' ? xh : String)('Mất kết nối máy chủ, thao tác này chưa lưu được. {Gọi} thử lại khi đã nối\u00a0lại')); m.matKetNoi = true; throw m; }   // SUA-NBSP: "nối lại" không tách 02 dòng
   if (S.k === 'matketnoi') { S.k = 'binhthuong'; }
@@ -344,7 +346,8 @@ const LVL = {tt: 'cho', id: null, hen: 0, giu: 1700};   // TẠM HC-C10-10 (dung
 function lvTheoLuot(tt) {   // đặt lớp dt-* cho linh vật nổi đang có; Xong / Lỗi tự về Nghỉ sau LVL.giu ms; lượt mới hủy hẹn cũ
   clearTimeout(LVL.hen); LVL.hen = 0; LVL.tt = tt;
   if (tt === 'xong' || tt === 'loi') LVL.hen = setTimeout(() => { LVL.hen = 0; lvTheoLuot('cho'); }, LVL.giu);
-  try { const g = document.getElementById('lvn'), o = g && g.querySelector('.lv-o'); if (o) o.className = 'lv-o lv-xanh dt-' + tt; }
+  try { const g = document.getElementById('lvn'), o = g && g.querySelector('.lv-o'); if (o) o.className = 'lv-o lv-xanh dt-' + tt;
+    const ar = g && g.querySelector('.ar'); if (ar) ar.dataset.tt = tt; }   // T10-06 (QĐ445): vành ảnh riêng theo cùng trạng thái
   catch (e) { /* linh vật lỗi: bỏ qua, trang vẫn dùng được */ }
 }
 function lvLuotMoi(id) { if (LVL.id !== id) { LVL.id = id; lvTheoLuot('chay'); } }   // nối lại cùng lượt (moHt luot_dang): giữ, sự kiện phát lại đặt tiếp
@@ -381,15 +384,41 @@ function lvCoKeo(r) {   // kéo / bàn phím trên thanh: lưu khóa, nhãn, lin
   r.setAttribute('aria-valuetext', lvCoNhan(v)); const so = document.getElementById('lv-co-so'); if (so) so.textContent = lvCoNhan(v);
   lvnVe(); return v;
 }
-function lvnDung() {
-  const g = document.createElement('div'); g.id = 'lvn'; g.className = 'lvn'; g.dataset.ra = '0';
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'lvn-than'; b.setAttribute('aria-label', CHU_LVN.mo);
-  const sk = document.createElement('span'); sk.className = 'sk'; sk.setAttribute('aria-hidden', 'true');
+// 0.11.0 T10-06 – ảnh riêng thay linh vật + vành theo lượt (QĐ429, QĐ445, QĐ431; bản vẽ DM QĐ692 lv_tn.js ar / ar_css; CDO 130 H2, H5, H8–H12;
+// CDA 90.2 A4, A5, A8). Tên ảnh máy chủ trả (T10-05) kiểm mẫu trước khi ghép đường, đặt bằng setAttribute, 0 innerHTML có tên (A4); ảnh
+// hỏng / mất tệp → về linh vật gốc ngay, 0 lời gọi (A5); vành chỉ CSS theo data-tt = trạng thái lượt LVL (A8). Lời gọi máy chủ ở <LVANH>.
+const LV_ANH = {ten: null, mau: /^[0-9a-f]{20}\.(png|jpg|webp|gif)$/};
+const lvAnhUrl = t => typeof t === 'string' && LV_ANH.mau.test(t) ? '/api/linhvat/anh_rieng/' + t : null;
+function lvnAr(ten, tt) {   // khung ảnh riêng như bản vẽ DM (lv_tn.js ar): bóng đất · ảnh tròn · vành · dấu "!"; cỡ theo --co
+  const u = lvAnhUrl(ten); if (!u) return null;
+  const d = document.createElement('div'); d.className = 'ar cach-a'; d.dataset.tt = tt; d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = '<div class="ar-dat"></div><div class="ar-hinh"><img alt=""></div><svg class="ar-vanh" viewBox="0 0 100 100" aria-hidden="true">'
+    + '<circle cx="50" cy="50" r="50" pathLength="360"/></svg><span class="ar-huy" aria-hidden="true"><svg viewBox="2 2 30 30">'
+    + '<rect x="15" y="8" width="4" height="12.5" rx="2"/><circle cx="17" cy="25" r="2.5"/></svg></span>';
+  const im = d.querySelector('img'); im.addEventListener('error', () => lvAnhHong(ten)); im.setAttribute('src', u); return d;
+}
+function lvnHinh(sk) {   // đổ hình vào .sk: ảnh riêng (tên hợp lệ) hoặc bản sao linh vật gốc
+  if (sk.replaceChildren) sk.replaceChildren();
+  const ar = LV_ANH.ten ? lvnAr(LV_ANH.ten, LVL.tt) : null; if (ar) { sk.appendChild(ar); return; }
   const mau = document.querySelector('#s01 .sk-dt .lv-o');   // chép hình, không chép id (defs SVG ở màn 01 dùng chung – CDA 85 G7)
   if (mau) { const v = mau.cloneNode(true); v.className = 'lv-o lv-xanh dt-' + LVL.tt;   // T10-03: dựng lại (đổi khổ, tắt / bật) mang trạng thái lượt
     const be = v.querySelector('.be'); if (be) be.remove();   // CDA 85 G5: không chép bệ; T10-03 (QĐ442 d, CDO 128 V6): giữ bóng đất .lv-dat
     v.querySelectorAll('.huy').forEach(x => x.remove());
     sk.appendChild(v); }
+}
+function lvAnhDoi(ten) {   // đặt ảnh đang dùng (tên hợp lệ hoặc null) rồi đổ lại thân linh vật nổi đang có
+  LV_ANH.ten = lvAnhUrl(ten) ? ten : null;
+  const sk = document.querySelector('#lvn .sk'); if (sk) lvnHinh(sk);
+}
+function lvAnhHong(ten) {   // A5: ảnh không tải được (tệp mất, tên cũ) → linh vật gốc; ngăn Cài đặt đang mở thì vẽ lại dòng Hình
+  if (LV_ANH.ten !== ten) return; lvAnhDoi(null);
+  if (S.trang === '09' && S.tab === 'linhvat' && typeof veLinhVat === 'function') veLinhVat();
+}
+function lvnDung() {
+  const g = document.createElement('div'); g.id = 'lvn'; g.className = 'lvn'; g.dataset.ra = '0';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'lvn-than'; b.setAttribute('aria-label', CHU_LVN.mo);
+  const sk = document.createElement('span'); sk.className = 'sk'; sk.setAttribute('aria-hidden', 'true');
+  lvnHinh(sk);   // T10-06: ảnh riêng hoặc linh vật gốc
   b.appendChild(sk); g.appendChild(b);
   b.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; LVN.keo = {id: ev.pointerId, x: ev.clientX, y: ev.clientY, dang: false};
     try { b.setPointerCapture(ev.pointerId); } catch (e) { /* trình duyệt cũ: kéo trong nút */ } });
@@ -425,6 +454,45 @@ function lvnGat(bat) { lvnGhi(LVN.tat, bat ? null : '1'); lvnVe(); }   // Cài �
 if (typeof addEventListener === 'function') addEventListener('resize', () => lvnVe());
 // </LVNOI>
 
+// <LVANH> 0.11.0 T10-06 – tải ảnh riêng / về linh vật gốc ở Cài đặt › Linh vật (QĐ429; chữ QĐ569 (7) CHU_G3['7'], QĐ692 L02, L11; bản vẽ
+// DM lv_cd.js 45–47; CDO 130 H1–H7; CDA 90.2 A1–A3, A6, A7, A10). Lời gọi máy chủ để ngoài <LVNOI> (lvnVe 0 lời gọi – K12, A6): đúng 01 GET khi
+// vào phần mềm; tải / về gốc dùng ngay tên máy chủ trả về. 0 khóa trình duyệt mới (A7). 403 chi_chu: chưa có chữ duyệt → không báo chữ mới (A10).
+// Phần thu nhỏ lấy từ mã nguồn bên thứ ba (commit 40774792, dashboard/agent-avatar.js thuNho 201–217, uploadImage 218–226; MIT –
+// tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md); sửa: giải mã bằng createImageBitmap thay Image + blob: (CSP img-src 'self' data: – A2),
+// gửi byte thô qua api() (máy chủ T10-05 không multipart – A3), loại SVG / loại không nhận trước khi giải mã (QĐ429), 0 chặn cỡ ở trình duyệt như mã gốc.
+const CHU_LVANH = {ten: 'Hình', loi: 'Không tải được ảnh này.',   // QĐ692 L02, L11
+  khoa: 'Chỉ tài khoản Chủ đổi hình linh vật'};   // TẠM (QĐ648) – CPO HC-C10-12 A (QĐ723; mẫu QĐ651 / QĐ652 "Chỉ tài khoản Chủ đổi …"; máy chủ 403 chi_chu)
+const LVA = {loi: false, dang: false, nhan: ['image/png', 'image/jpeg', 'image/webp', 'image/gif']};
+async function lvThuNho(f) {   // → Blob WEBP vuông ≤ 256 (bỏ EXIF, GIF lấy khung đầu); không phải ảnh nhận / không giải mã được → lỗi, 0 lời gọi
+  if (!f || (f.type && !LVA.nhan.includes(f.type)) || /\.svg$/i.test(f.name || '')) throw new Error('loai');
+  const bm = await createImageBitmap(f), w = bm.width, h = bm.height, s = Math.min(w, h);
+  if (!s) { if (bm.close) bm.close(); throw new Error('decode'); }
+  const n = Math.min(256, s), c = document.createElement('canvas'); c.width = c.height = n;
+  c.getContext('2d').drawImage(bm, (w - s) / 2, (h - s) / 2, s, s, 0, 0, n, n); if (bm.close) bm.close();
+  return await new Promise((ok, fail) => c.toBlob(b => b ? ok(b) : fail(new Error('encode')), 'image/webp', 0.9));
+}
+async function lvAnhNap() {   // 01 GET khi vào phần mềm: tên ảnh đang dùng → linh vật nổi; lỗi đọc → giữ linh vật gốc
+  try { const d = await api('/linhvat/anh_rieng'); lvAnhDoi(d && d.anh); } catch (e) { /* giữ linh vật gốc */ }
+  if (S.trang === '09' && S.tab === 'linhvat') veLinhVat();
+}
+async function lvAnhTai(f) {   // thu nhỏ → POST byte thô; 400 / tệp lỗi → hộp báo L11 + quy cách, ảnh đang dùng giữ nguyên
+  if (LVA.dang) return; LVA.dang = true; LVA.loi = false; veLinhVat();
+  try {
+    let b; try { b = await lvThuNho(f); } catch (e) { LVA.loi = true; return; }
+    const d = await api('/linhvat/anh_rieng', b); lvAnhDoi(d && d.anh);
+  } catch (e) { if (e.matKetNoi) bao(cau(e.message), 'loi'); else if (e.status === 400) LVA.loi = true; }
+  finally { LVA.dang = false; veLinhVat(); }
+}
+async function lvAnhGoc() {   // "Về linh vật gốc": POST /goc → linh vật gốc
+  LVA.loi = false;
+  try { await api('/linhvat/anh_rieng/goc', {}); lvAnhDoi(null); } catch (e) { if (e.matKetNoi) bao(cau(e.message), 'loi'); }
+  veLinhVat();
+}
+if (typeof document === 'object' && document.addEventListener)   // bài cắt khối Màn 01 chạy ngoài trình duyệt (test_dangnhap3d)
+  document.addEventListener('change', ev => { const i = ev.target; if (!i || !i.matches || !i.matches('[data-lvanh-tep]')) return;
+    const f = i.files && i.files[0]; i.value = ''; if (f) lvAnhTai(f); });
+// </LVANH>
+
 // ---- Màn 02
 const DAU_SAU_CN = '#sau-capnhat';   // dấu trên địa chỉ trang khi tự tải lại sau cập nhật (CDO U21 G1)
 async function vaoPhanMem() {
@@ -438,7 +506,7 @@ async function vaoPhanMem() {
   if (D.anToan) { S.trang = '09'; S.tab = 'capnhat'; ve(); napTab(); return; }   // 0.7.9 lớp 2: chỉ mở Cài đặt › Cập nhật
   if (location.hash === DAU_SAU_CN) {   // CDO U21 G1: vừa tải lại sau cập nhật → mở đúng Cài đặt › Cập nhật để thấy thẻ kết quả
     S.trang = '09'; S.tab = 'capnhat'; history.replaceState(null, '', location.pathname + location.search); }
-  ve(); demSo();
+  ve(); demSo(); lvAnhNap();   // T10-06 (A6): 01 GET ảnh linh vật riêng khi vào phần mềm
   if (S.trang === '09') napTab();
 }
 // ---- Chuông thông báo bước 1 (QĐ165, bản vẽ Z7b): số = dòng Mới (sau mốc đọc); nhóm Mới rồi Đã xem, còn mở
@@ -4405,8 +4473,19 @@ function veLinhVat() {   // 0.11.0 T10-01 (L2): ngăn Cài đặt › Linh vật
   g.innerHTML = '<div class="cg-d">' + icCg('power') + '<span class="cg-tt">' + CHU_LVN.ten + '<span class="cg-pt">' + cum(CHU_LVN.phu) + '</span></span>'
     + '<button class="gat-o nut-gat" data-lvgat role="switch" aria-checked="' + bat + '" aria-label="' + CHU_LVN.ten + '"><input type="checkbox" tabindex="-1"'
     + (bat ? ' checked' : '') + '><span class="gat"></span></button></div>'
+    // T10-06 (QĐ429, QĐ692 L02 / L11, QĐ569 (7); bản vẽ DM lv_cd.js 45–47): dòng Hình – dòng phụ quy cách thường trực, ảnh xem trước khi có
+    // ảnh riêng, "Tải ảnh lên", "Về linh vật gốc" chỉ khi có ảnh riêng, hộp báo role=alert khi tệp lỗi; ô chọn tệp ẩn do nút mở
+    + '<div class="cg-d">' + icCg('image-up') + '<span class="cg-tt">' + CHU_LVANH.ten + '<span class="cg-pt">' + cum(CHU_G3['7'][2]) + '</span></span><span class="lv-tr">'
+    + (LV_ANH.ten ? '<span class="lv-xt' + (lvnToi() ? ' lv-toi' : '') + '" id="lv-xt"></span>' : '')
+    + (laChuTk() ? '<button type="button" class="btn btn-phu" data-lvanh-tai' + (LVA.dang ? ' disabled' : '') + '>' + icoMau(ICON['image-up'], 'var(--chu)', 16) + esc(CHU_G3['7'][0]) + '</button>'
+      + (LV_ANH.ten ? '<button type="button" class="btn btn-phu" data-lvanh-goc>' + icoMau(ICON['rotate-ccw'], 'var(--chu)', 16) + esc(CHU_G3['7'][1]) + '</button>' : '')
+    + '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-lvanh-tep hidden tabindex="-1">'
+      : '<span class="tm-k2">' + icoMau(ICON.lock, 'var(--phu)', 14) + '<span>' + esc(CHU_LVANH.khoa) + '</span></span>') + '</span>'   // HC-C10-12 A: không phải Chủ – chỉ xem
+    + (LVA.loi ? '<div class="lv-bao" role="alert">' + icoMau(ICON['circle-alert'], 'var(--canh)', 16) + '<span>' + esc(CHU_LVANH.loi) + ' ' + esc(CHU_G3['7'][2]) + '</span></div>' : '') + '</div>'
     // T10-04 (QĐ431, QĐ692 lv_cd.js 48): dòng Kích cỡ – thanh trượt 44–150 bước 02 (R1), nhãn "tên mức · số px", 0 nút mức, 0 chữ 02 đầu thanh (R2)
     + '<div class="cg-d">' + icCg('scaling') + '<span class="cg-tt">' + CHU_LVCO.ten + '<span class="cg-pt">' + cum(CHU_LVCO.phu) + '</span></span><span class="lv-tt"><input type="range" id="lv-co" min="' + LV_CO.min + '" max="' + LV_CO.max + '" step="' + LV_CO.buoc + '" value="' + co + '" aria-label="' + CHU_LVCO.doc + '" aria-valuetext="' + lvCoNhan(co) + '"><span class="lv-so" id="lv-co-so" aria-hidden="true">' + lvCoNhan(co) + '</span></span></div>';
+  const xt = document.getElementById('lv-xt'), a = xt && lvnAr(LV_ANH.ten, 'cho');   // T10-06: ảnh xem trước 44 px (bản vẽ DM lv_cd.js 44)
+  if (a) { a.style.setProperty('--co', '44px'); xt.appendChild(a); }
 }
 document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'lv-co') lvCoKeo(ev.target); });   // T10-04: linh vật đổi cỡ ngay khi kéo (L04)
 async function nutChung(t, d) {   // trả true khi đã xử lý nút của ngăn Chung
@@ -5345,6 +5424,8 @@ document.addEventListener('click', async ev => {
   else if ('thu' in d) S.thu = S.thu ? 0 : 1;
   else if (S.trang === '09' && S.tab === 'chung' && await nutChung(t, d)) { /* ngăn Chung */ }
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvgat' in d) { lvnGat(lvnTat()); veLinhVat(); }
+  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvanhTai' in d) { const i = $('#ngan-linhvat [data-lvanh-tep]'); if (i) i.click(); }   // T10-06
+  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvanhGoc' in d) await lvAnhGoc();   // T10-06
   else if (await nutKetKhoa(t, d)) { /* ngăn Két khóa */ }
   else if (await nutThongBaoCd(t, d)) { /* ngăn Thông báo */ }
   else if (await nutMucDung(t, d)) { /* ngăn Mức dùng */ }
