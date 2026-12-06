@@ -122,6 +122,9 @@ def cham(bai, d):
                 kq.append(f"tính nhầm đè m01t-{xanh[0]} × m01t-{xanh[1]}")
         if g.get("so_de") != 6 or g.get("so_che"):   # khối thử chỉ có 06 cặp đè cố ý, 0 nút bị che – thừa là các ca đè lẫn nhau / trang có lỗi
             kq.append(f"số cặp đè {g.get('so_de')} (phải 6), che {g.get('so_che')}: {(g.get('de') or [])[:3]}")
+        dg = g.get("dong") or {}   # khối thử đúng hình: câu c, d, h, l ≥ 02 dòng, j ≥ 03 dòng; m ở khoảng trống cuối dòng ngắn trong hộp bao; q tràn khung 100
+        if not dg or min(dg.get(x) or 0 for x in "cdhl") < 2 or (dg.get("j") or 0) < 3 or (dg.get("l_trong") or 0) < 2 or (dg.get("q_tran") or 0) < 10:
+            kq.append(f"khối thử sai số dòng (phông khác?): {dg}")
         b = g.get("bao") or {}
         if not g.get("co_khoi") or (b.get("fg") or 0) <= 1 or (b.get("lm") or 0) <= 1:
             kq.append(f"ca xanh không đúng kiểu hộp bao: khối {g.get('co_khoi')}, giao hộp bao {b}")

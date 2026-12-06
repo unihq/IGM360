@@ -885,11 +885,25 @@ const VAO_M01T = `(async () => { const ngu = ms => new Promise(r => setTimeout(r
   const t = [...document.querySelectorAll('.trang')].find(e => !e.hidden && e.getClientRects().length); if (!t) return;
   const o = document.createElement('div'); o.id = 'm01t'; o.style.cssText = 'position:relative;width:240px;height:610px;font-size:14px;line-height:20px;margin:8px 0';
   o.innerHTML = '<span id="m01t-a" style="position:absolute;left:0;top:0;white-space:nowrap">Chữ một dòng thử</span><span id="m01t-b" style="position:absolute;left:30px;top:2px;white-space:nowrap">Chữ đè</span>' + '<div style="position:absolute;left:0;top:70px;width:200px"><span id="m01t-c">Câu dài thử đo xuống dòng thứ hai để kiểm nút đè dòng sau</span></div><button id="m01t-n" type="button" style="position:absolute;left:10px;top:92px;width:60px;height:16px;padding:0;font-size:12px;line-height:14px">Nút</button>' + '<div style="position:absolute;left:0;top:140px;width:200px"><span id="m01t-d">Câu dài thử đo xuống dòng thứ hai để kiểm chữ đè dòng sau</span></div><span id="m01t-e" style="position:absolute;left:10px;top:162px;white-space:nowrap">Chữ đè dòng hai</span>' + '<div style="position:absolute;left:0;top:210px;width:200px"><span id="m01t-h">Câu dài thử đo xuống dòng thứ hai để kiểm chữ đè dòng đầu</span></div><span id="m01t-i" style="position:absolute;left:40px;top:212px;white-space:nowrap">Đè dòng một</span>' + '<div style="position:absolute;left:0;top:280px;width:150px"><span id="m01t-j">Câu dài thử đo ba dòng để kiểm chữ đè ở dòng thứ ba của câu này</span></div><span id="m01t-k" style="position:absolute;left:10px;top:322px;white-space:nowrap">Đè ba</span>' + '<div style="position:absolute;left:0;top:380px;width:200px;text-align:justify"><span id="m01t-l">Câu thử hai dòng để dòng cuối thật ngắn nha</span></div><span id="m01t-m" style="position:absolute;left:186px;top:402px;white-space:nowrap">Ô</span>' + '<div style="position:absolute;left:0;top:450px;width:200px"><span id="m01t-f">Thứ tự dùng thử: kéo thẻ để đổi, câu này xuống nhiều dòng rồi </span>Số việc: <b id="m01t-g">03</b></div>' + '<span id="m01t-o" style="position:absolute;left:0;top:530px;display:inline-block;width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chữ rất dài bị cắt bớt ở đây</span><span id="m01t-p" style="position:absolute;left:104px;top:530px;white-space:nowrap">Kế</span>' + '<span id="m01t-q" style="position:absolute;left:0;top:570px;display:inline-block;width:100px;white-space:nowrap;overflow:visible">Chữ rất dài tràn ra ngoài ô</span><span id="m01t-r" style="position:absolute;left:120px;top:572px;white-space:nowrap">Đè</span>';
-  t.prepend(o); await ngu(200); })()`;
+  t.prepend(o); await ngu(200);
+  // CDA phiếu 23 mục 98 (rủi ro phông Linux): đặt phần tử đè theo tọa độ dòng ĐO THẬT (Range.getClientRects), không theo số cố định – phông khác
+  // đổi số dòng / bề rộng dòng thì vẫn đè đúng dòng 01 / 02 / 03; số dòng ghi vào window.M01T_DONG để chấm (thiếu dòng = khối thử sai, không phải M01 sai)
+  const k = o.getBoundingClientRect(), L = id => { const g = document.createRange(); g.selectNodeContents(document.getElementById(id));
+    return [...g.getClientRects()].filter(x => x.width > 0).map(x => ({l: x.left - k.left, t: x['top'] - k['top'], r: x.right - k.left})); };
+  const dat = (id, x, y) => { const e = document.getElementById(id); e.style.left = Math.round(x) + 'px'; e.style['top'] = Math.round(y) + 'px'; };
+  const Lc = L('m01t-c'), Ld = L('m01t-d'), Lh = L('m01t-h'), Lj = L('m01t-j'), Ll = L('m01t-l'), Lq = L('m01t-q');
+  if (Lc[1]) dat('m01t-n', Lc[1].l + 4, Lc[1]['t'] + 2); if (Ld[1]) dat('m01t-e', Ld[1].l + 4, Ld[1]['t'] + 2);
+  if (Lh[0]) dat('m01t-i', Lh[0].l + 30, Lh[0]['t'] + 2); if (Lj[2]) dat('m01t-k', Lj[2].l + 4, Lj[2]['t'] + 2);
+  const cuoi = Ll[Ll.length - 1]; if (cuoi) dat('m01t-m', cuoi.r + 8, cuoi['t'] + 2);
+  if (Lq[0]) dat('m01t-r', Math.max(104, Lq[0].r - 30), Lq[0]['t'] + 2); await ngu(100);
+  const m = document.getElementById('m01t-m').getBoundingClientRect();
+  window.M01T_DONG = {c: Lc.length, d: Ld.length, h: Lh.length, j: Lj.length, l: Ll.length, l_trong: Ll[0] && cuoi ? Math.round(Ll[0].r - (m.right - k.left)) : null,
+    q_tran: Lq[0] ? Math.round(Lq[0].r - 100) : null}; })()`;
 const DO_M01T = `(() => { const kq = ${DO_M01}; const bao = (a, b) => { const x = document.getElementById(a), y = document.getElementById(b); if (!x || !y) return null;
     const g1 = document.createRange(); g1.selectNodeContents(x); const r = g1.getBoundingClientRect(), q = y.getBoundingClientRect();
     return Math.round(Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r['top'], q['top']))); };
   kq.bao = {fg: bao('m01t-f', 'm01t-g'), lm: bao('m01t-l', 'm01t-m')};
+  kq.dong = window.M01T_DONG || null;
   const o = document.getElementById('m01t'); kq.co_khoi = !!o; if (o) o.remove(); return kq; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
