@@ -810,7 +810,12 @@ const DO_M29 = `(async () => { ${CONG_CU} ${TUONG_PHAN} await new Promise(r => s
   // SUA-GH317 (CPO 06/12/2026; VE-P13 vp13.js 70): nút trong .tg-gon xuống hàng → mép trái nút thẳng mép trái cột chữ .tg-chu (lệch ≤ 0,5)
   const thang = [...k.querySelectorAll('.tg-gon')].filter(vis).map(g => { const c = g.querySelector('.tg-chu'), n = g.querySelector('.btn'); if (!c || !n || !vis(n)) return null;
     const rc = c.getBoundingClientRect(), rn = n.getBoundingClientRect(); return rn['top'] >= rc.bottom - 1 ? +(rn.left - rc.left).toFixed(1) : null; }).filter(x => x !== null);
-  return {thang, so_tom: k.querySelectorAll('.tg-gon > .lucide-list-collapse').length, so_bo: k.querySelectorAll('.tg-gon > .lucide-triangle-alert').length,
+  // CPO SOAT-4B1DD3A (vp13.js 26): nút cùng hàng chữ → khe mép phải .tg-chu – mép trái nút = 08 (±0,5); khung chữ không tràn khỏi .tg-gon
+  const khe = [...k.querySelectorAll('.tg-gon')].filter(vis).map(g => { const c = g.querySelector('.tg-chu'), n = g.querySelector('.btn'); if (!c || !n || !vis(n)) return null;
+    const rc = c.getBoundingClientRect(), rn = n.getBoundingClientRect(); return rn['top'] < rc.bottom - 1 ? +(rn.left - rc.right).toFixed(1) : null; }).filter(x => x !== null);
+  const tran_chu = [...k.querySelectorAll('.tg-gon')].filter(vis).map(g => { const c = g.querySelector('.tg-chu'); if (!c) return null;
+    const cs = getComputedStyle(g), mep = g.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight), rc = c.getBoundingClientRect(); return rc.right > mep + 0.5 ? +(rc.right - mep).toFixed(1) : null; }).filter(x => x !== null);
+  return {thang, khe, tran_chu, so_tom: k.querySelectorAll('.tg-gon > .lucide-list-collapse').length, so_bo: k.querySelectorAll('.tg-gon > .lucide-triangle-alert').length,
     so_xem: k.querySelectorAll('[data-p13-xem]').length, so_batlai: k.querySelectorAll('[data-p13-batlai]').length, mo_mh: (k.innerText || '').includes('Mở Mô hình AI'),
     ba_hien: vis(document.getElementById('tc-ba')), menu_hien: !!m && vis(m), menu_bat: mb ? mb.getAttribute('aria-checked') : null,
     hop_hien: !!hb && !hb.hidden && vis(hb.querySelector('.tg-hop')), so_muc: hb && !hb.hidden ? hb.querySelectorAll('.tg-muc').length : 0,

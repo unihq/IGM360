@@ -517,6 +517,10 @@ def cham(bai, d):
             kq.append(f"390: nút {g.get('nut')} (cần ≥ 44 × 44)")
         if any(abs(x) > 0.5 for x in g.get("thang") or []):   # SUA-GH317 (CPO 06/12/2026; VE-P13 vp13.js 70): xuống hàng thì căn trái thẳng cột chữ
             kq.append(f"nút xuống hàng lệch cột chữ: {g.get('thang')} px (cần 0)")
+        if any(abs(x - 8) > 0.5 for x in g.get("khe") or []):   # CPO SOAT-4B1DD3A (VE-P13 vp13.js 26): cùng hàng thì khe chữ – nút 08
+            kq.append(f"nút cùng hàng: khe chữ – nút {g.get('khe')} px (cần 08)")
+        if g.get("tran_chu"):   # khung chữ không tràn qua lề phải .tg-gon
+            kq.append(f"khung chữ tràn lề phải dòng báo: {g.get('tran_chu')} px")
     elif bai == "M25":   # 0.11.0 P19 (phiếu mục 5, PD84): 15 ca trình duyệt PTD-22 5.5 (a)–(l), (n)–(p) + trần 5 MB
         t = d["ten"]
         if g.get("nghe"):
