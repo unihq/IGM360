@@ -4654,6 +4654,7 @@ function veLinhVat() {   // 0.11.0 T10-01 (L2): ngăn Cài đặt › Linh vật
   if (!LVS.luu && !LVS.nap && !LVS.loiNap) lvsNap(false);
   const xt = document.getElementById('lv-xt'), a = xt && lvnAr(LV_ANH.ten, 'cho');   // T10-06: ảnh xem trước 44 px (bản vẽ DM lv_cd.js 44)
   if (a) { a.style.setProperty('--co', '44px'); xt.appendChild(a); }
+  lvtVua();   // T10-09b CDO SOAT (1), (3): bộ chọn vừa vùng thấy
 }
 // <LVSUA> 0.11.0 T10-09a – Cài đặt › Linh vật › Menu linh vật: danh sách, bỏ mục, kéo sắp (chuột, ngón tay) + phím ↑ ↓ trên tay nắm,
 // Hủy thay đổi / Lưu, báo lệch rev (QĐ428 tự thêm, xóa, kéo sắp – Thêm mục / Hủy thay đổi / Lưu; QĐ692 ảnh LV_*_Sua_Keo, bản vẽ DM lv_cd.js
@@ -4836,6 +4837,17 @@ function lvtMo(mo) {   // mở / đóng bộ chọn; mở → tiêu điểm mụ
   if (mo && (lvtDu() || LVS.dang || !laChuTk())) return;
   LVT.chon = !!mo; lvsVe(mo ? '.lv-chon .lvn-mi:not([aria-disabled])' : '[data-lvs-them]');
 }
+function lvtVua() {   // CDO SOAT-T1009b (1) QĐ692 chonMuc "thấy đủ … không phải cuộn" + lv_noi.js 62 (trần 440, cuộn trong): khung cuộn đưa đáy hàng nút
+  // xuống sát đáy vùng thấy rồi đặt trần = khoảng thấy phía trên bộ chọn (≤ 440) – tiêu đề nhóm, mục đầu, nút Thêm mục luôn thấy;
+  // (3) CDO SOAT (3) "không ngắt dòng giữa một cụm từ": khối hẹp hơn 560 (bản vẽ) → 01 cột 320. Điện thoại: bộ chọn nằm trong dòng chảy, giữ nguyên.
+  const p = document.querySelector('#ngan-linhvat .lv-chon'), ch = p && p.parentElement, kh = ch && ch.closest('.cd-than');
+  if (!p || !kh || $('#app.mb')) return;
+  p.classList.toggle('mot', ch.getBoundingClientRect().width < 560);
+  const lech = ch.getBoundingClientRect().bottom - (kh.getBoundingClientRect().bottom - 8); if (lech) kh.scrollTop += lech;
+  const tren = Math.max(kh.getBoundingClientRect().top, 0) + 8, day = p.getBoundingClientRect().bottom;
+  p.style.maxHeight = Math.max(120, Math.min(440, Math.floor(day - tren))) + 'px';
+}
+if (typeof addEventListener === 'function') addEventListener('resize', () => { if (typeof LVT === 'object' && LVT.chon) lvtVua(); });
 function lvtAn() {   // đóng bộ chọn không vẽ lại (Tab, bấm ra ngoài): tiêu điểm đi theo trình duyệt
   LVT.chon = false; const p = document.querySelector('#ngan-linhvat .lv-chon'); if (p) p.remove();
   const b = document.querySelector('#ngan-linhvat [data-lvs-them]'); if (b) b.setAttribute('aria-expanded', 'false');

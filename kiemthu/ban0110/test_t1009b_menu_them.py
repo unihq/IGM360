@@ -176,6 +176,18 @@ const dat = ds => { LVS.luu = {trangthai: 'rieng', rev: 4, muc: ds}; LVS.nhap = 
   dat([MAC[0], LT]); await lvtHop('cauhoi', -1); hopGia({nhan: LT.nhan, chu: 'mới'}); lvtDoc(); KQ.khacLoai = doc();   // B3 khác loại cùng nhãn
   P14.nhom = 'n1'; dat([MAC[0], Object.assign({}, LT, {man: '08'})]); await lvtHop('loitat', 1);   // B22 sửa lối tắt chưa có bộ lọc
   KQ.suaKhongLoc = [LVT.hop.nhom, LVT.hop.kem, HOP.includes('id="lvt-kem" checked')]; LVT.hop = null; P14.nhom = null;
+  // 12. CDO SOAT-T1009b (1), (3): lvtVua – khung cuộn đưa đáy hàng nút xuống đáy vùng thấy (cách 8), trần = khoảng thấy trên bộ chọn
+  // (≤ 440, ≥ 120); khối < 560 → lớp "mot" (01 cột); điện thoại không đổi. Vị trí giả: cuộn xuống d px → mọi phần tử lên d px.
+  const vua = (rong, khTop, khDay, chanDay, mb) => {
+    const kh = {top0: 200, _s: 200, get scrollTop() { return this._s; }, set scrollTop(v) { this._s = Math.max(0, v); },
+      getBoundingClientRect: () => ({top: khTop, bottom: khDay})};
+    const lop = new Set(), d = () => kh.scrollTop - 200;
+    const ch = {closest: q => (q === '.cd-than' ? kh : null), getBoundingClientRect: () => ({width: rong, bottom: chanDay - d()})};
+    const p = {parentElement: ch, style: {}, classList: {toggle: (c, b) => { if (b) lop.add(c); else lop.delete(c); }},
+      getBoundingClientRect: () => ({bottom: chanDay - 52 - d()})};
+    EL['#ngan-linhvat .lv-chon'] = p; EL['#app.mb'] = mb ? {} : null; lvtVua(); delete EL['#ngan-linhvat .lv-chon']; delete EL['#app.mb'];
+    return [p.style.maxHeight || null, [...lop], kh.scrollTop]; };
+  KQ.vua = [vua(600, 300, 846, 700), vua(346, 354, 768, 1033), vua(346, 354, 768, 1033, true), vua(600, 700, 800, 790), vua(600, -50, 846, 846)];
   KQ.LOT = typeof LOT === 'undefined' ? 0 : LOT;
   console.log(JSON.stringify(KQ));
 })().catch(e => { console.log(JSON.stringify({LOI: String(e && e.stack || e)})); });
@@ -420,9 +432,35 @@ class KiemT1009b(unittest.TestCase):
         self.assertIn(".lvt-hop{width:520px;padding:20px 24px}", css)
         self.assertIn(".lvt-hop h3{font-size:18px;line-height:24px;", css)
         self.assertRegex(css, r"\.lvt-hop label,\.lvt-hop legend\{[^}]*font-size:13px;[^}]*font-weight:600")
-        self.assertIn(".mb #ngan-linhvat .lv-chon{position:static;width:100%;flex-basis:100%;grid-template-columns:1fr;order:9}", css)
+        self.assertIn(".mb #ngan-linhvat .lv-chon{position:static;width:100%;flex-basis:100%;grid-template-columns:1fr;order:9;max-height:none;overflow:visible}", css)
         self.assertIn(".mb #ngan-linhvat .lv-chon .lvn-mi{min-height:44px}", css)
         self.assertIn(".mb .lvt-hop .lvt-o{min-height:44px}", css)
+
+    def css_t1009b(self):
+        i = self.ix.index("/* 0.11.0 T10-09b")
+        return self.ix[i:self.ix.index("/* T10-08 menu nhanh", i)]
+
+    def test_bo_chon_vua_vung_thay(self):   # CDO SOAT-T1009b (1) QĐ692 chonMuc "thấy đủ … không phải cuộn" + lv_noi.js 62 trần 440; (3) không ngắt cụm từ (CDO SOAT (3))
+        self.assertEqual(self.kq["vua"], [["440px", [], 62], ["346px", ["mot"], 473], [None, [], 200], ["120px", [], 198], ["440px", [], 208]])
+        self.assertIn("\n  lvtVua();", khoi(self.js, "function veLinhVat() {", "\n}\n"), "vẽ lại ngăn thì đo lại bộ chọn")
+        self.assertRegex(self.js, r"addEventListener\('resize', \(\) => \{ if \(typeof LVT === 'object' && LVT\.chon\) lvtVua\(\); \}\)")
+        css = self.css_t1009b()
+        self.assertRegex(css, r"#ngan-linhvat \.lv-chon\{[^}]*;max-height:440px;overflow-y:auto[;}]")
+        self.assertIn("#ngan-linhvat .lv-chon.mot{grid-template-columns:1fr;width:320px}", css)
+
+    def test_dong_da_them_cao_bang_dong_thuong(self):   # CDO SOAT-T1009b (2): ảnh LV_S_1440_Themmuc dòng đều 40, ✓ cùng dòng; QĐ678 02 cột thẳng hàng
+        css = self.css_t1009b()
+        self.assertRegex(css, r"#ngan-linhvat \.lv-chon \.lvn-mi\.da\{[^}]*white-space:nowrap")
+        self.assertIn("#ngan-linhvat .lv-chon .lvn-mi.da svg{grid-row:auto}", css)
+        self.assertRegex(css, r"#ngan-linhvat \.lv-chon \.lvt-da\{[^}]*vertical-align:middle;line-height:0")
+        self.assertIn('class="lvn-mi\' + (da ? \' da\' : \'\')', self.js)   # lớp "da" gắn đúng dòng đã thêm
+
+    def test_hop_dien_thoai_the_giua(self):   # CPO lệch (c) 07/12 01:08: ảnh LV_S_390_Hop_Cauhoi thẻ giữa màn; tiền lệ #h-p14xoa, #h-tua
+        css = self.css_t1009b()
+        self.assertIn(".mb #h-lvt{align-items:center;padding:16px}", css)
+        self.assertIn(".mb #h-lvt .hop{height:auto;max-height:90%;border-radius:14px}", css)
+        self.assertIn("'<div class=\"lop\" id=\"h-lvt\" hidden>'", self.js)
+        self.assertIn("'<div class=\"hop lvt-hop\" role=\"dialog\"", self.js)
         for v in set(re.findall(r"var\((--[a-z-]+)", css)):
             self.assertRegex(self.ix, r":root[^{]*\{[^}]*" + re.escape(v) + ":", v)
 

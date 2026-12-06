@@ -1371,15 +1371,22 @@ body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 /* 0.11.0 T10-09b – Thêm mục (bản vẽ DM lv_cd.js chonMuc 60–67, hopCau 69–75, hopLoi 76–82; CSS lv_noi.js 62–79; QĐ692): bộ chọn 02 cột 560 mở lên
    trên nút (cách 52), hộp 520 · đệm 20 24 · tiêu đề 18/24 · nhãn 13/600 · ô viền 8; điện thoại: bộ chọn 01 cột dưới nút, ô / nút / mục 44 */
 #ngan-linhvat .lv-chan{position:relative}
-#ngan-linhvat .lv-chon{position:absolute;left:0;bottom:52px;width:560px;max-width:100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;column-gap:6px;align-items:start;padding:6px;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15)}
+#ngan-linhvat .lv-chon{position:absolute;left:0;bottom:52px;width:560px;max-width:100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;column-gap:6px;align-items:start;padding:6px;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);max-height:440px;overflow-y:auto;overscroll-behavior:contain}
+/* CDO SOAT-T1009b (1): trần 440 (lv_noi.js 62) và không cao quá vùng thấy của khung cuộn – lvtVua đặt max-height theo đo thật; (3) khối hẹp hơn 560 → 01 cột 320 (không ngắt cụm từ) */
+#ngan-linhvat .lv-chon.mot{grid-template-columns:1fr;width:320px}
 html.toi #ngan-linhvat .lv-chon{box-shadow:0 8px 24px rgba(var(--bong),.45)}
 #ngan-linhvat .lv-chon .nh{font-size:12px;line-height:16px;font-weight:600;color:var(--phu);padding:8px 10px 4px}
-#ngan-linhvat .lv-chon .lvn-mi.da{color:var(--phu);cursor:default}
+#ngan-linhvat .lv-chon .lvn-mi.da{color:var(--phu);cursor:default;white-space:nowrap}
 #ngan-linhvat .lv-chon .lvn-mi.da:hover{background:none}
-#ngan-linhvat .lv-chon .lvt-da{display:inline-flex;vertical-align:-2px;margin-left:6px}
+#ngan-linhvat .lv-chon .lvn-mi.da svg{grid-row:auto}
+/* CDO SOAT-T1009b (2): dòng "Đã thêm" cao bằng dòng thường (40 / điện thoại 44), ✓ cùng dòng chữ (ảnh LV_S_1440_Themmuc; QĐ678) */
+#ngan-linhvat .lv-chon .lvt-da{display:inline-flex;vertical-align:middle;line-height:0;margin-left:6px}
 #ngan-linhvat .lv-chon .lvt-tao span{color:var(--xanh-chu);font-weight:600}
-.mb #ngan-linhvat .lv-chon{position:static;width:100%;flex-basis:100%;grid-template-columns:1fr;order:9}
+.mb #ngan-linhvat .lv-chon{position:static;width:100%;flex-basis:100%;grid-template-columns:1fr;order:9;max-height:none;overflow:visible}
 .mb #ngan-linhvat .lv-chon .lvn-mi{min-height:44px}
+/* CPO lệch (c) 07/12 01:08: hộp câu hỏi mẫu / lối tắt 390 = thẻ giữa màn (ảnh LV_S_390_Hop_Cauhoi; tiền lệ #h-p14xoa, #h-tua) */
+.mb #h-lvt{align-items:center;padding:16px}
+.mb #h-lvt .hop{height:auto;max-height:90%;border-radius:14px}
 .lvt-hop{width:520px;padding:20px 24px}
 .lvt-hop h3{font-size:18px;line-height:24px;margin:0 0 4px;color:var(--chu)}
 .lvt-hop label,.lvt-hop legend{display:block;font-size:13px;line-height:18px;font-weight:600;margin:12px 0 6px;padding:0;color:var(--chu)}
