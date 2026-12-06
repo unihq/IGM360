@@ -87,6 +87,7 @@ let NHANH = false, NH_DANG = false; const hdChon = () => ({nhanh: NHANH}); const
 const nhanhDang = () => NH_DANG; const nhanhChon = v => { GOI.push('nhanhChon:' + v); return Promise.resolve(true); }; const veHangDuoi = () => GOI.push('veHangDuoi');
 let API = {menu: {trangthai: 'macdinh', rev: 0, muc: []}}, API_LOI = false;
 const api = d => { GOI.push('api:' + d); return API_LOI ? Promise.reject(new Error('x')) : Promise.resolve(JSON.parse(JSON.stringify(API))); };
+const bao = (t, l) => GOI.push('bao:' + l + ':' + t);
 const dongTha = () => GOI.push('dongTha'), dongHop = () => GOI.push('dongHop'), ve = () => GOI.push('ve'), napTab = () => GOI.push('napTab:' + S.tab);
 const napTroChuyen = async () => { GOI.push('napTroChuyen'); };
 const guiTin = async c => { GOI.push('guiTin:' + c); };
@@ -248,6 +249,7 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(c["tra_loi_nhanh"][1], "dongHop,napTroChuyen,nhanhChon:true")
         self.assertEqual(c["goi_giong"][0:2], ["", ""])   # TẠM HOI-T1008 (1): mờ, không chạy
         self.assertEqual(c["tat_linhvat"][3], "go")   # tắt linh vật → gỡ khỏi trang
+        self.assertEqual(c["tat_linhvat"][1], "bao:thongtin:Đã tắt linh vật. Bật lại ở Cài đặt › Linh vật.")   # QĐ692 L12, QĐ667 (CDO SOAT-T1008 điểm 1)
         self.assertEqual((k["tatmic"], k["tatmic2"]), ("Tắt mic", "micdung"))
         for ma in ("thong_bao", "che_do_mau", "caidat_linhvat", "tc_moi"):
             self.assertEqual(c[ma][3], "0", ma)   # chọn mục → nép + đóng
@@ -255,7 +257,7 @@ class KiemChayThat(unittest.TestCase):
     def test_ly_do_mo(self):   # QĐ569 (2); bản vẽ LYDO; chế độ an toàn chỉ Cài đặt › Cập nhật + mục không đổi màn
         L = {x[0]: x[1] for x in self.k["ly"]}
         self.assertEqual(L["Bật mic"], "Trình duyệt chưa cho dùng micro")
-        self.assertEqual(L["Trả lời nhanh"], "Mô hình đang chọn không có Trả lời nhanh")
+        self.assertEqual(L["Trả lời nhanh"], "Mô hình đang chọn không có Trả lời nhanh")   # CDO SOAT-T1008 điểm 2: không ngắt giữa cụm
         self.assertEqual(L["Tìm hội thoại"], "Mở 01 cuộc trò chuyện trước")
         self.assertEqual(L["Gọi bằng giọng"], "Màn này chưa có")
         self.assertEqual([L[x] for x in ("Thông báo", "Chế độ màu", "Cài đặt linh vật", "Cập nhật", "Trò chuyện mới", "Tắt linh vật", "Trò chuyện AI", "a")],
@@ -303,10 +305,10 @@ class KiemHopDong(unittest.TestCase):
         self.assertIn("o.value = x.chu", self.k)
 
     def test_css_ban_ve(self):   # bản vẽ lv_noi.js 18–27; CDA 85 G9 0 !important
-        for s in (".lvn-menu{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);", "min-width:224px;max-width:min(300px,70vw);padding:6px;",
+        for s in (".lvn-menu{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);", "width:max-content;min-width:224px;max-width:min(300px,70vw);padding:6px;", "overflow-x:hidden;overflow-y:auto;",
                   "border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);pointer-events:auto}", "html.toi .lvn-menu{box-shadow:0 8px 24px rgba(var(--bong),.45)}",
                   "min-height:40px;", ".lvn.dt .lvn-mi{min-height:44px}", '.lvn-mi[aria-disabled="true"] svg{grid-row:span 2}',
-                  ".lvn-mi small{grid-column:2;font-size:12px;line-height:16px;color:var(--phu);", ".lvn-menu[hidden]{display:none}"):
+                  ".lvn-mi small{grid-column:2;font-size:12px;line-height:16px;color:var(--phu);white-space:normal}", ".lvn-menu[hidden]{display:none}"):
             self.assertIn(s, self.css)
         self.assertNotIn("!important", self.css)
 

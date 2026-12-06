@@ -1340,7 +1340,7 @@ body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 #ngan-linhvat .lv-bao{display:flex;gap:8px;align-items:flex-start;flex-basis:100%;margin:8px 0 0 42px;font-size:13px;line-height:18px;color:var(--chu);padding:10px 12px;border:1px solid var(--ke);border-radius:8px}
 /* T10-08 menu nhanh (bản vẽ DM QĐ692 lv_noi.js 18–27: bên trái linh vật cách 10, giữa theo chiều dọc, 224–300 / 70vw, mục 40 / điện thoại 44, mục mờ
    ghi lý do dòng 2, icon mờ --vien); khối <LVMENU> đẩy marginTop + maxHeight cho menu không tràn mép, không đè thanh (cuộn trong menu) */
-.lvn-menu{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);box-sizing:border-box;min-width:224px;max-width:min(300px,70vw);padding:6px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;
+.lvn-menu{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:max-content;min-width:224px;max-width:min(300px,70vw);padding:6px;display:flex;flex-direction:column;gap:2px;overflow-x:hidden;overflow-y:auto;
  background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);pointer-events:auto}
 .lvn-menu[hidden]{display:none}
 html.toi .lvn-menu{box-shadow:0 8px 24px rgba(var(--bong),.45)}
@@ -1351,7 +1351,7 @@ html.toi .lvn-menu{box-shadow:0 8px 24px rgba(var(--bong),.45)}
 .lvn-mi[aria-disabled="true"]{color:var(--phu);white-space:normal;cursor:not-allowed}
 .lvn-mi[aria-disabled="true"]:hover{background:none}
 .lvn-mi[aria-disabled="true"] svg{grid-row:span 2}
-.lvn-mi small{grid-column:2;font-size:12px;line-height:16px;color:var(--phu);white-space:nowrap}
+.lvn-mi small{grid-column:2;font-size:12px;line-height:16px;color:var(--phu);white-space:normal}
 .lvn-mi .lvm-ic0{width:18px;height:18px}
 .lvn.dt .lvn-mi{min-height:44px}
 /* </LVNOI> */

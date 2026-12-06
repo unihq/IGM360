@@ -520,6 +520,7 @@ if (typeof document === 'object' && document.addEventListener)   // bài cắt k
 // - Menu không tràn mép (pet.js ghimMenuTrongMan; bản vẽ dat() cách mép 08), không đè thanh trên / dưới điện thoại, cụm nút đầu màn máy
 //   tính (QĐ424 "không che nút"; cùng cách đo lvnBien); cao hơn chỗ trống thì cuộn trong menu.
 const CHU_LVM = {dong: 'Đóng menu linh vật', menu: 'Menu linh vật',   // bản vẽ DM QĐ692 lv_noi.js 97, 125
+  tat: 'Đã tắt linh vật. Bật lại ở Cài đặt › Linh vật.',   // QĐ692 L12 (hộp báo thông tin, giữ tới ✕ – QĐ667; CDO SOAT-T1008 điểm 1)
   tatMic: 'Tắt mic'};   // TẠM (CPO HOI-T1008 (3)): bản vẽ MUC chỉ có "Bật mic"; QĐ569 (1) "Bật mic / Tắt mic"
 // TẠM (CPO HOI-T1008 (2)): lối tắt chỉ mở màn, chưa áp bộ lọc đã lưu (boloc) – T10-09 tạo "Kèm bộ lọc đang chọn"
 // TẠM (CPO HOI-T1008 (1)): "Gọi bằng giọng" mờ, lý do CHU_G3['2'][0] tới T10-11 (chưa có cuộc gọi giọng)
@@ -572,7 +573,7 @@ function lvmVe(g) {   // vẽ lại menu (mỗi lần mở) → số mục; 01 k
     if (v.ly) b.setAttribute('aria-disabled', 'true');
     b.innerHTML = lvmIc(v.ic, !!v.ly);
     const t = document.createElement('span'); t.textContent = v.nhan; b.appendChild(t);
-    if (v.ly) { const s = document.createElement('small'); s.textContent = v.ly; b.appendChild(s); }
+    if (v.ly) { const s = document.createElement('small'); s.textContent = v.ly.replace('Trả lời nhanh', 'Trả lời nhanh'); b.appendChild(s); }   // CDO SOAT-T1008 điểm 2: không ngắt dòng giữa cụm (QĐ569 (2))
     m.appendChild(b);
   }
   LVM.hien = ds.map(x => x[0]); return ds.length;
@@ -640,7 +641,8 @@ async function lvmChay(x) {   // chạy 01 mục đã chọn (đã qua lvmMuc: m
   if (x.ma === 'thong_bao') bam('[data-chuong]');
   else if (x.ma === 'che_do_mau') bam('.vi-tri > [data-chedonut]');
   else if (x.ma === 'caidat_linhvat' || x.ma === 'mo_capnhat') { dongHop(); S.trang = '09'; S.tab = x.ma === 'mo_capnhat' ? 'capnhat' : 'linhvat'; ve(); napTab(); }
-  else if (x.ma === 'tat_linhvat') { lvnGat(false); if (S.trang === '09' && S.tab === 'linhvat' && typeof veLinhVat === 'function') veLinhVat(); }
+  else if (x.ma === 'tat_linhvat') { lvnGat(false); if (S.trang === '09' && S.tab === 'linhvat' && typeof veLinhVat === 'function') veLinhVat();
+    bao(CHU_LVM.tat, 'thongtin'); }   // QĐ692 L12: báo nơi bật lại
   else if (x.ma === 'tc_moi') { await ve08(); bam('[data-tc-moi]'); }
   else if (x.ma === 'bat_mic') { await ve08(); bam(MIC.R ? '[data-micdung]' : '[data-mic]'); }
   else if (x.ma === 'tim_hoithoai') { await ve08();
