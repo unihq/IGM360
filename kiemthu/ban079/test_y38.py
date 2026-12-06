@@ -1208,7 +1208,7 @@ class KiemY38j(NenAT):
         self.assertEqual(json.loads(r.stdout), [2, 1, "A8"])                        # coBaoLayLai('claude', 1) → ô A8 ở ô 1
 
 
-TU_ANH = __import__("re").compile(r"(?<![\w-])[Aa]nh(?![\w-])")
+TU_ANH = __import__("re").compile(r"(?<![\w.-])[Aa]nh(?![\w-])")   # bỏ qua tên trường sau dấu chấm (d.anh – T10-06 hợp đồng /linhvat/anh_rieng), không phải chữ hiện
 # QĐ221: lời gửi AI ở Trò chuyện AI cũng xưng "bạn" — không còn ngoại lệ nào
 CHO_PHEP_PY = set()
 
@@ -1229,7 +1229,7 @@ class KiemXungHo(unittest.TestCase):
     """QĐ220, từ điển quy tắc 7: chữ người dùng nhìn thấy xưng "bạn", không xưng "anh" (không bắt "ảnh", "nhanh", "xanh")."""
 
     def test_regex_khong_bat_nham(self):
-        for s in ("ảnh", "nhanh", "xanh", "thanh", "Thanh toán", "danh sách", "anh-dd", "v-anh", "cạnh", "tranh"):
+        for s in ("ảnh", "nhanh", "xanh", "thanh", "Thanh toán", "danh sách", "anh-dd", "v-anh", "cạnh", "tranh", "d.anh)"):
             self.assertIsNone(TU_ANH.search(s), s)
         for s in ("anh bấm", "Anh dán", "của&nbsp;anh.", "của anh", "chờ anh"):
             self.assertIsNotNone(TU_ANH.search(s), s)

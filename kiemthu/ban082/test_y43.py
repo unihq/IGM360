@@ -360,7 +360,7 @@ const api = async () => ({ten: 'Chu'});
 const fetch = async () => ({json: async () => ({an_toan: false})});
 const location = {hash: '#sau-capnhat', pathname: '/', search: ''};
 const history = {replaceState: (a, b, u) => { goi.push('xoa:' + u); location.hash = ''; }};
-const ve = () => goi.push('ve'), demSo = () => {}, napTab = () => goi.push('napTab:' + S.trang + '/' + S.tab);
+const ve = () => goi.push('ve'), demSo = () => {}, lvAnhNap = () => {}, napTab = () => goi.push('napTab:' + S.trang + '/' + S.tab);
 """ + dau + "\n" + "\n".join(js[a:b + 1]) + r"""
 (async () => { await vaoPhanMem(); const mot = [S.trang, S.tab, location.hash];
   S.trang = '03'; S.tab = 'thongso'; await vaoPhanMem();   // lần mở sau (không còn dấu): màn như thường
