@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi
 from maychu.hethong import capnhat
-from maychu.hethong.caidat import tenmien, thongso
+from maychu.hethong.caidat import linhvat, tenmien, thongso
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.giamsat import thongbao
 from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, docchu, goiy, kynang, luot, madaihan, quytac, trochuyen
@@ -1349,6 +1349,50 @@ async def goiy_trochuyen(request: Request, p: dict = Depends(can_dang_nhap)):
 
 class CongTacGoiY(BaseModel):   # T8-07: chỉ nhận true / false (như `TinMoi.nhanh`)
     bat: StrictBool
+
+
+@router.post("/linhvat/anh_rieng")
+async def linhvat_tai_anh(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-05 (QĐ429; Bando 16q; hợp đồng Dauvao_Cum10_CTO mục 2.1): thân = byte ảnh (0 multipart, 0 thư viện); đọc
+    tới quá 2 MB thì dừng. Trả {anh, url}; lỗi 400 {loi: chữ G3 mục 7, ma}. F04 01 dòng khi ảnh đang dùng đổi."""
+    b = bytearray()
+    async for khoi in request.stream():
+        b += khoi
+        if len(b) > linhvat.TOIDA_BYTE:
+            break
+    try:
+        kq = await asyncio.to_thread(linhvat.luu, bytes(b), p["nguoidung_id"])
+    except linhvat.LoiAnh as e:
+        raise HTTPException(400, {"loi": linhvat.CHU_LOI, "ma": e.ma}) from None
+    if kq.get("doi"):
+        ghi_f04("linhvat", "anh_rieng", "tải ảnh linh vật riêng", nguoi_id=p["nguoidung_id"])
+    return {"anh": kq["anh"], "url": "/api/linhvat/anh_rieng/" + kq["anh"]}
+
+
+@router.get("/linhvat/anh_rieng")
+def linhvat_anh_dang_dung(p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-05: tên ảnh riêng đang dùng; chưa đặt hoặc mất tệp → null (linh vật gốc, 16q)."""
+    return {"anh": linhvat.dang_dung()}
+
+
+@router.get("/linhvat/anh_rieng/{ten}")
+def linhvat_lay_anh(ten: str, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-05 (16q): chỉ phiên đăng nhập; tên đúng mẫu băm + có tệp, không thì 404 (không phân biệt); `nosniff`."""
+    from fastapi.responses import FileResponse
+    d = linhvat.duong(ten)
+    if not d:
+        raise HTTPException(404)
+    return FileResponse(d, media_type=linhvat.KIEU[d.suffix[1:]], headers={
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000, immutable"})
+
+
+@router.post("/linhvat/anh_rieng/goc")
+def linhvat_ve_goc(p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-05 (QĐ429): về linh vật gốc – P01 rỗng, xóa đúng tệp ảnh cũ; F04 01 dòng khi đổi."""
+    kq = linhvat.ve_goc(p["nguoidung_id"])
+    if kq.get("doi"):
+        ghi_f04("linhvat", "anh_rieng", "về linh vật gốc", nguoi_id=p["nguoidung_id"])
+    return {"anh": None}
 
 
 @router.get("/trochuyen/goiy/congtac")

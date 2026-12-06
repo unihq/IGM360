@@ -43,6 +43,9 @@ DANHMUC = [
     # QĐ695 (anh "8000 (A)"): mức cảnh báo lõi bộ quy tắc chung "đặt ở Cài đặt › Thông số (đổi được)"; đọc ở
     # `quytac.muc_canh_bao()` → A10 `muc_canhbao`, bộ đếm màn 27, chuông (08). QĐ717 (anh "B. Chặn 50.000"): mức chặn phần
     # gửi AI của lõi, ngay dưới; trần cả tệp = 02 × mức chặn (CPO QD717-KC-CHOT, 0 dòng thêm). Nhãn: CHU_QUYTAC_TAM Q22, Q23
+    # 0.11.0 T10-05 (QĐ429, QĐ432; Bando 16q; CDA PTD-23 mục 81): tên tệp ảnh riêng thay linh vật, rỗng = linh vật gốc;
+    # nhãn nội bộ (AN_O_THONGSO); chỉ đổi qua `dat_linhvat_anh` (CHI_DUONG_RIENG); không khởi tạo dòng mặc định
+    ("linhvat_anh", 2, "Ảnh linh vật", "chu", "", None, None, ""),
     ("quytac_chung_muc_canhbao", 2, "Báo khi bộ quy tắc chung dài quá", "so", "ký tự", "8000", None, ""),
     ("quytac_chung_muc_chan", 2, "Không nhận bộ quy tắc chung dài quá", "so", "ký tự", "50000", None, ""),
     ("nguong_tien_ai_tuapdung", 2, "Ngưỡng tự duyệt", "so", "đ", None, None,
@@ -104,7 +107,8 @@ AN_O_THONGSO = {"tunang_congcu_ai",   # công tắc đặt ở chỗ khác theo 
                 "chuong_loai_tat",            # QĐ553 (5): ngăn Thông báo
                 "mucdung_tran_5gio",          # QĐ564: ngăn Mức dùng
                 "trochuyen_ngansach_lichsu",  # P13 T3-01 (CPO C3a-TL (3)): ẩn khỏi màn
-                "goiy_cautiep"}               # T8-07 PD63: công tắc ở menu nút + (QĐ754), CDA 46.5
+                "goiy_cautiep",               # T8-07 PD63: công tắc ở menu nút + (QĐ754), CDA 46.5
+                "linhvat_anh"}                # T10-05: Cài đặt › Linh vật (T10-06)
 GIAI_THICH = {"saoluu_drive": "Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive."}   # QĐ278 Z21 dòng 1
 # QĐ390 (phương án A, CDA 16g), SOAT-KH090 (a): cờ "Đăng nhập 02 lớp" là thông số hệ thống P01, không nằm trong DANHMUC
 # (không hiện ở ngăn Thông số, không đếm vào số đã đặt). Chỉ đổi qua 02 đường riêng /api/2lop/tat, /api/2lop/bat và lệnh
@@ -113,7 +117,8 @@ CO_2LOP = "dangnhap_2lop"
 CHI_DUONG_RIENG = {CO_2LOP, "muigio", "muigio_doisoat",   # QĐ636: múi giờ chỉ đổi qua `doi_muigio`
                    "tenmien_rieng",                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
                    "chuong_loai_tat", "mucdung_tran_5gio",  # 0.10.0: chỉ đổi qua `dat_loai_tat`, `dat_tran_5gio`
-                   "goiy_cautiep"}                          # T8-07 PD63: chỉ đổi qua `dat_goiy` (CDA 46.5)                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
+                   "goiy_cautiep",                          # T8-07 PD63: chỉ đổi qua `dat_goiy` (CDA 46.5)
+                   "linhvat_anh"}                           # T10-05: chỉ đổi qua `dat_linhvat_anh` (`linhvat.dat_anh`)                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
 
 
 def _hom_nay() -> str:
@@ -344,6 +349,13 @@ def dat_goiy(bat: bool, nguoi: str, thumuc: Path | None = None) -> dict:
         return {"loi": "Công tắc chỉ nhận bật hoặc tắt"}
     kq = _ghi_gat("goiy_cautiep", "1" if bat else "0", nguoi, "Bật / tắt gợi ý câu tiếp theo", thumuc)
     return {**kq, "bat": bat}
+
+
+def dat_linhvat_anh(ten: str, nguoi: str, thumuc: Path | None = None) -> dict:
+    """0.11.0 T10-05: ghi tên tệp ảnh riêng thay linh vật (rỗng = linh vật gốc) – có hiệu lực ngay. Chỉ gọi từ
+    `linhvat.dat_anh` (đã kiểm tên đúng mẫu, xóa tệp cũ sau khi ghi); đường gọi ghi 01 dòng F04 khi giá trị đổi."""
+    aibam.kiem(nguoi)
+    return _ghi_gat("linhvat_anh", ten, nguoi, "Đổi ảnh linh vật" if ten else "Về linh vật gốc", thumuc)
 
 
 def doc_tran_5gio(thumuc: Path | None = None) -> int | None:
