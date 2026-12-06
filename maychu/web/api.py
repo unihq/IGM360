@@ -1456,6 +1456,16 @@ async def giong_doc(request: Request, p: dict = Depends(can_dang_nhap)):
     return Response(content=am, media_type="audio/mpeg", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
+@router.get("/giong/goi/trangthai")
+def giong_goi_trangthai(p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-11a (QĐ446, QĐ693 (2), QĐ703 (a); hợp đồng 02 đầu QĐ738 (1); CPO T1011a-LYDO, T1011a-CHUTAT-2): gọi giọng
+    đã bật được chưa → {duoc_bat, nguon, ly_do}; ly_do ∈ chua_dang_nhap | nguon_khong_ho_tro | chu_tat | codex_cu |
+    het_luot, null khi bật được.
+    Máy chủ tính từ phiên + nguồn AI + bản Codex; không mở app-server, không ghi F04."""
+    from maychu.hethong.giong import goi as giong_goi
+    return giong_goi.trang_thai(p)
+
+
 @router.get("/giong")
 def giong_dang_dung(p: dict = Depends(can_dang_nhap)):
     """0.11.0 T10-10a: giọng đọc đang dùng {giong, ds: [mã]} – mọi vai trò đã đăng nhập đọc được."""

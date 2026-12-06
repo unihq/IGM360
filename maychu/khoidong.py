@@ -110,6 +110,12 @@ async def vongdoi(_app: FastAPI):
             viec.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await viec
+        try:   # 0.11.0 T10-11a: dừng mọi app-server gọi giọng (cả nhóm tiến trình); lỗi không chặn tắt máy chủ
+            from maychu.hethong.giong import goi as giong_goi
+            giong_goi.dung_het()
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).exception("dừng app-server gọi giọng lỗi")
 
 
 app = FastAPI(title="IGM360", version=PHIENBAN, docs_url=None, redoc_url=None, openapi_url=None, lifespan=vongdoi)

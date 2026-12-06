@@ -321,6 +321,12 @@ def _tk_kiem(goi: str, thumuc: Path | None = None) -> int | None:
     được (dòng G06 `trangthai = 'dung'`, theo `thu_tu`) đã đăng nhập; tài khoản 01 chưa có dòng G06 (đăng nhập lúc cài
     máy, bước 2.04) xét đầu tiên như cũ; dòng đã gỡ (`ngung`) bỏ qua. None = không tài khoản nào đã đăng nhập (bỏ qua
     02 bước, chỉ `--version`). Trước A' (QĐ693) mọi tài khoản gói là của Chủ; lọc theo người làm cùng F28."""
+    return next(tk_da_noi(goi, thumuc), None)
+
+
+def tk_da_noi(goi: str, thumuc: Path | None = None, bo_nho: bool = True):
+    """Lần lượt các tài khoản gói đã đăng nhập, đúng thứ tự `_tk_kiem` (hỏi đăng nhập từng tài khoản khi cần tới).
+    0.11.0 T10-11a: gọi giọng duyệt tiếp khi tài khoản đầu hết hạn mức; `bo_nho=False` dùng kết quả đã nhớ 30 giây."""
     from maychu.hethong.mohinh import dangnhap_goi as dg
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
@@ -335,11 +341,10 @@ def _tk_kiem(goi: str, thumuc: Path | None = None) -> int | None:
         tks.insert(0, 1)
     for tk in tks:
         try:
-            if dg.trang_thai(goi, tk, bo_nho=True).get("da_noi"):
-                return tk
+            if dg.trang_thai(goi, tk, bo_nho=bo_nho).get("da_noi"):
+                yield tk
         except ValueError:   # số ngoài trần SO_TAIKHOAN_TOIDA (`_kiem`) – không xét
             continue
-    return None
 
 
 def _kiem_dang_nhap(goi: str, duong: str, chay=subprocess.run, ghi: dict | None = None, tk: int | None = 1) -> bool:
