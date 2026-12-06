@@ -1544,7 +1544,7 @@ function vcMoMenu(nut, khoa) {   // cùng hộp nổi, cách đặt (p14ViTri), 
 // thân khung lùi đúng tới cột chữ tên (QĐ678, lệch 0 px). Gọi sau mỗi lần vẽ màn 13 và khi đổi khổ màn.
 function vcHep() {
   $$('#ds-nguonai .vc-tk').forEach(b => { const tn = b.querySelector('.vc-ten'), bb = tn && tn.querySelector('b'), th = b.querySelector('.vc-than');
-    if (!bb || !tn.clientWidth) return;   // màn 13 đang ẩn: chưa đo
+    if (!bb || !b.getClientRects().length) return;   // màn 13 đang ẩn: chưa đo (ô tên bị ép về 0 px ở thẻ hẹp – 1024 – vẫn phải đo: tên 01 dòng > 0 → hẹp)
     b.classList.remove('vc-hep');
     if (b.querySelector('.vc-dau>.ttd-ln')) { const ws = bb.style.whiteSpace; bb.style.whiteSpace = 'nowrap'; const r = bb.scrollWidth > tn.clientWidth + 0.5; bb.style.whiteSpace = ws; b.classList.toggle('vc-hep', r); }
     if (th) { th.style.marginLeft = '0px'; th.style.marginLeft = Math.max(0, Math.round(tn.getBoundingClientRect().left - th.getBoundingClientRect().left)) + 'px'; } }); }
