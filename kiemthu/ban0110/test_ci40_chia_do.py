@@ -37,7 +37,7 @@ class KiemChiaPhan(unittest.TestCase):
         thu_tu = lambda ds: [self.m.LUOT.index(x) for x in ds]
         for p in phan:
             self.assertEqual(thu_tu(p), sorted(thu_tu(p)))
-        self.assertEqual(len(self.m.LUOT), 38)   # số lượt lúc chia (05/12/2026: 33) + M19 (T10-02, 06/12/2026) + M01K (KEP-MT) + 02 M01H (QĐ767) + M01T (DUNG-P13 B, 06/12/2026); thêm lượt thì sửa số này cùng NHOM_DO
+        self.assertEqual(len(self.m.LUOT), 40)   # số lượt lúc chia (05/12/2026: 33) + M19 (T10-02, 06/12/2026) + M01K (KEP-MT) + 02 M01H (QĐ767) + M01T (DUNG-P13 B, 06/12/2026) + 02 M30 (SUA-C905, 06/12/2026); thêm lượt thì sửa số này cùng NHOM_DO
 
     def test_sang_toi_cung_phan(self):   # 02 lượt Sáng / Tối của 01 bài cùng 01 phần
         for bai in {b for b, _ in self.m.LUOT}:

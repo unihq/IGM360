@@ -911,6 +911,19 @@ const DO_M01T = `(() => { const kq = ${DO_M01}; const bao = (a, b) => { const x 
   kq.dong = window.M01T_DONG || null;
   const o = document.getElementById('m01t'); kq.co_khoi = !!o; if (o) o.remove(); return kq; })()`;
 
+// M30 (SUA-C905, CPO 06/12/2026; luật T905 CDO 117: bảng neo mép phải khung ô nhập, không tràn; QĐ766 dải 38): mở bảng chọn mô hình ở màn 08,
+// đo bảng so với khung đáy .tc-duoi – trái ≥ max(12, mép trái khung), phải ≤ mép phải khung và ≤ cửa sổ − 12; đo xong đóng bảng.
+// Máy thử CI chưa kết nối nguồn AI (nút mô hình là dòng chữ "Chưa có nguồn AI đã kết nối"): mở bảng bằng hàm vẽ của trang (MH.noi = 'chat',
+// veNutMh) – cùng bảng .mh-bang, cùng CSS; có nút thì bấm thật. Ghi cach: bam | ve
+const DO_M30 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  if (!document.querySelector('#p08 #mh-chat')) return {loi_man: 'không thấy #mh-chat'};
+  const n = [...document.querySelectorAll('#mh-chat .mh-nut')].find(e => e.offsetParent !== null), cach = n ? 'bam' : 've';
+  if (n) n.click(); else { MH.noi = 'chat'; veNutMh(); } await ngu(600); const b = document.querySelector('#mh-chat .mh-bang'), d = document.querySelector('#p08 .tc-duoi');
+  if (!b || !d || !b.getClientRects().length) return {loi_man: 'bảng / khung đáy không hiện'};
+  const R = e => { const r = e.getBoundingClientRect(); return [r.left, r['top'], r.right, r.bottom].map(x => +x.toFixed(1)); };
+  const kq = {cach, W: innerWidth, bang: R(b), duoi: R(d), cuon_ngang: document.documentElement.scrollWidth > innerWidth + 1};
+  MH.noi = null; veNutMh(); await ngu(200); return kq; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -951,6 +964,7 @@ for (const kho of KHO) {
   if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)
   if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
+  if (BAI.includes('M30')) CA.push({ten: 'M30_bang', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 400, do: DO_M30, anh: false});   // SUA-C905
   if (BAI.includes('M19')) CA.push({ten: 'M19_dai', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M19), cho_sau: 500, do: DO_M19, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 T10-02
   if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08, CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});
 }

@@ -43,6 +43,8 @@ LUOT = [
     ("M06", {"BAI": "M06", "KHO": "1440", "MAN": "03,08,09"}),
     ("M07", {"BAI": "M07", "KHO": "1440,1024,390"}),
     ("M19", {"BAI": "M19", "KHO": "1440,1024,390"}),   # 0.11.0 T10-02 (QĐ456, QĐ701, QĐ765, QĐ766): dải chừa linh vật nép màn 08
+    ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360"}),   # SUA-C905 (luật T905, QĐ766): bảng chọn mô hình trong khung đáy – Sáng
+    ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360", "CHEDO": "toi"}),   # SUA-C905 – Tối
     ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
@@ -80,7 +82,7 @@ LUOT = [
 # (cột "Giây" của bảng tóm tắt từng phần).
 PHAN_DO = os.environ.get("PHAN_DO", "")
 SO_PHAN = 3
-NHOM_DO = {"M19": 2, "M01K": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
+NHOM_DO = {"M19": 2, "M01K": 2, "M30": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
 
 
@@ -180,6 +182,19 @@ def cham(bai, d):
                     kq.append(f"{k}: cột {g.get('cot')} (cần {can})")
             if k in ("6_thu", "7_thu_tai_lai") and len(g.get("dai_nut") or []) != 3:
                 kq.append(f"{k}: dải có {len(g.get('dai_nut') or [])} nút (cần 03)")
+    elif bai == "M30":   # SUA-C905 (CPO 06/12/2026; luật T905 CDO 117; QĐ766)
+        b, du, w = g.get("bang"), g.get("duoi"), g.get("W")
+        if g.get("loi_man") or not b or not du:
+            kq.append(f"không đo được: {g.get('loi_man')}")
+        else:
+            if b[0] < max(12, du[0]) - 0.5:
+                kq.append(f"bảng lấn trái: {b[0]} < {max(12, du[0])}")
+            if b[2] > du[2] + 0.5 or b[2] > w - 12 + 0.5:
+                kq.append(f"bảng tràn phải: {b[2]} (khung {du[2]}, cửa sổ − 12 = {w - 12})")
+            if b[1] < -0.5:
+                kq.append(f"bảng tràn đầu màn: {b[1]}")
+        if g.get("cuon_ngang"):
+            kq.append("trang cuộn ngang")
     elif bai == "M19":   # 0.11.0 T10-02 (QĐ456, QĐ701, QĐ765, QĐ766; Phieudung dòng 463; CDO 127)
         dai = 38 if g.get("mb") else 36
         if g.get("de_dai") is None or g.get("de_dai"):

@@ -1726,6 +1726,9 @@ body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-than{fl
    margin:0 cùng độ ưu tiên. Trần cột trừ dải ở app.js (DAI_LV). */
 #app:not(.mb) #p08 .tc-than,#app:not(.mb) #p08 .tc-day{margin-right:36px;width:auto;align-self:stretch}
 .mb #p08 .tc-than,.mb #p08 .tc-day{margin-right:38px;width:auto;align-self:stretch}
+/* SUA-C905 (CPO 06/12/2026; luật T905 CDO 117 "bảng neo mép phải khung ô nhập, không tràn", QĐ766): dải 38 làm khung đáy .tc-duoi
+   còn 328 ở 390, 298 ở 360 – bảng 330 neo phải lấn mép trái (QA c905: 390 trái 10, 360 trái −20). Điện thoại: bảng rộng tối đa = khung đáy */
+.mb #p08 #mh-chat .mh-bang{max-width:100%}
 /* het T10-02 */
 /* 0.11.0 P18 T9-03b – danh sách ghim + mốc ghim (QĐ760 nút "+{n} ghim" viền --ke bo 6, cao 28 / 44, chevron-down 14; QĐ761 "Bỏ ghim" chữ
    thường; QĐ762 câu tin mất hiện luôn; QĐ759 B mốc ghim icon 12 --xanh-chu; VT-08 TẠM CDO 105 ds / menu / mat: danh sách đè đúng chỗ thanh,
