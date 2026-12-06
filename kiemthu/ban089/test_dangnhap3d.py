@@ -394,10 +394,19 @@ class KiemLinhVat088(unittest.TestCase):
         cls.dau = GIA_DOM.replace("NUT", cls.nut)
 
     def chay(self, truoc, ma, cau):
-        r = subprocess.run(["node", "-e", self.dau + truoc + "\n" + self.man01 + "\n(async () => {" + ma +
-                            "\nconsole.log(JSON.stringify(" + cau + "));})();"], capture_output=True, text=True, encoding="utf-8")
+        # SUA-DN3D-TEPTAM (CDA O3 phiếu 23 mục 111): mã qua tệp tạm, không qua "node -e" – dòng lệnh Windows tối đa 32.767 ký tự (WinError 206)
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "dn3d.js"
+            p.write_text(self.dau + truoc + "\n" + self.man01 + "\n(async () => {" + ma +
+                         "\nconsole.log(JSON.stringify(" + cau + "));})();", encoding="utf-8")
+            r = subprocess.run(["node", str(p)], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
+
+    def test_chay_qua_tep_tam(self):   # QĐ681 (4): lỗi WinError 206 đã gặp (06/12, khối Màn 01 > 32.767 ký tự qua node -e)
+        nguon = Path(__file__).read_text(encoding="utf-8")
+        self.assertNotIn('["node", ' + '"-e"', nguon)   # ghép chuỗi để không tự khớp
+        self.assertEqual(self.chay("", "const x = '" + "a" * 40000 + "';", "x.length"), 40000)   # mã > giới hạn dòng lệnh vẫn chạy
 
     def test_mat_ket_noi_luc_dang_tra_lai_nut(self):
         # CDA SOAT-KH-088 điểm 3: fetch ném lỗi không có e.status → finally trả S.lv = null, nút bấm lại được
