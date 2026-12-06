@@ -193,7 +193,7 @@ class KiemTinh(unittest.TestCase):
         # CDO SOAT-T1010b: (1) điện thoại Dừng đọc chỉ icon (QĐ694 tc0110.js 24); (3) công tắc cùng hàng; (4) khe 08 cho ô chọn 360
         self.assertIn("#app.mb .tn-meta .gd-nut.dang .gd-chu{display:none}#app.mb .tn-meta .gd-nut.dang{padding:0}", self.ix)
         self.assertIn("#app.mb #ngan-giongnoi .cg-d>.cg-tt{flex:1 1 0}", self.ix)
-        self.assertIn("#app.mb #ngan-giongnoi .gd-o{min-width:134px}", self.ix)   # CPO cách B – TẠM (đo trình duyệt: M33)
+        self.assertIn("#app.mb #ngan-giongnoi .gd-o{min-width:156px}", self.ix)   # CPO cách B2 – TẠM (đo trình duyệt: M33)
         self.assertIn("#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;margin-left:42px;gap:8px}", self.ix)
 
     def test_nhan_du_phong_khong_ngat(self):   # CDO SOAT-T1010b (2), QĐ772: "Trợ lý AI" giữ 01 cụm
