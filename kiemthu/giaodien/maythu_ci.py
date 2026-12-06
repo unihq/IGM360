@@ -49,8 +49,8 @@ LUOT = [
     ("M19", {"BAI": "M19", "KHO": "1440,1024,390"}),   # 0.11.0 T10-02 (QĐ456, QĐ701, QĐ765, QĐ766): dải chừa linh vật nép màn 08
     ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360"}),   # SUA-C905 (luật T905, QĐ766): bảng chọn mô hình trong khung đáy – Sáng
     ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360", "CHEDO": "toi"}),   # SUA-C905 – Tối
-    ("M31", {"BAI": "M31", "KHO": "414,390,360"}),   # SUA-C907 (QĐ763, QA c907): hộp báo sau khi chạm tin AI nhãn dài – Sáng
-    ("M31", {"BAI": "M31", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-C907 – Tối
+    ("M31", {"BAI": "M31,M33", "KHO": "414,390,360"}),   # SUA-C907 (QĐ763, QA c907): hộp báo sau khi chạm tin AI nhãn dài – Sáng
+    ("M31", {"BAI": "M31,M33", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-C907 – Tối
     ("M32", {"BAI": "M32", "KHO": "1440,414,390,360"}),   # SUA-C907-NHAN (Quychuan 121, QĐ772): 27 nhãn nguồn · mô hình thật – Sáng
     ("M32", {"BAI": "M32", "KHO": "1440,414,390,360", "CHEDO": "toi"}),   # SUA-C907-NHAN – Tối
     ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
@@ -93,6 +93,8 @@ PHAN_DO = os.environ.get("PHAN_DO", "")
 # Trước T10-10b (a39e4bf): M32 hàng riêng 1440 / 414 / 390 / 360 = 0 / 0 / 1 / 15; M31 nhãn ngắn hàng riêng ở 0 khổ. Đổi bố trí hàng nút thì đo lại, ghim lại
 M32_SO_RIENG = {1440: 0, 414: 15, 390: 24, 360: 27}
 M31_NGAN_RIENG = {414: False, 390: False, 360: True}
+# T10-10b M33 (CPO 07/12/2026 cách B – TẠM; CDO đo a66281e): Thử loa xuống hàng dưới ô chọn giọng chỉ ở khổ 360
+M33_THU_HANG_DUOI = {414: False, 390: False, 360: True}
 SO_PHAN = 3
 NHOM_DO = {"M01D": 2, "M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M32": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M01U": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
@@ -240,6 +242,27 @@ def cham(bai, d):
                     kq.append(f"không đo được ca chạm tin khác: {o1}")
                 elif o1.get("rieng_con") or o1.get("mo") or not o1.get("khac_mo"):
                     kq.append(f"chạm tin khác: tin cũ còn hàng riêng hoặc còn mở: {o1}")
+    elif bai == "M31" and d.get("ten") == "M33_giongnoi":   # T10-10b (CPO cách B – TẠM; QĐ772, Linhvat_06; CDO SOAT-T1010b (4))
+        if g.get("loi_man"):
+            kq.append(f"không đo được: {g.get('loi_man')}")
+        else:
+            o, t, cw = g["o"], g["t"], g.get("cw") or 0
+            if (g.get("sw") or 0) > cw:
+                kq.append(f"cuộn ngang: bề rộng trang {g.get('sw')} > khung {cw}")
+            if o[2] - o[0] < 130:
+                kq.append(f"ô chọn giọng rộng {o[2] - o[0]:.1f} < 130 – cụt chữ")
+            if g.get("chu") not in ("Hoài My · Nữ", "Nam Minh · Nam"):
+                kq.append(f"chữ ô chọn giọng: {g.get('chu')!r}")
+            if max(o[2], t[2]) > cw + 0.5 or min(o[0], t[0]) < -0.5:
+                kq.append(f"ô chọn / Thử loa ra ngoài màn: {o}, {t} (khung {cw})")
+            duoi = t[1] >= o[3] - 0.5
+            if not duoi and abs((o[1] + o[3]) / 2 - (t[1] + t[3]) / 2) > 2:
+                kq.append(f"Thử loa lệch hàng ô chọn: {o}, {t}")
+            if duoi and abs(t[2] - g.get("tr_phai", 0)) > 1:
+                kq.append(f"Thử loa hàng dưới không canh phải: {t[2]} ≠ {g.get('tr_phai')}")
+            mong = M33_THU_HANG_DUOI.get(g.get("W"))
+            if mong is not None and duoi != mong:
+                kq.append(f"khổ {g.get('W')}: Thử loa hàng dưới {duoi}, số đo ghim {mong}")
     elif bai == "M31":   # SUA-C907 (CPO 06/12/2026: hộp trọn trong màn, ✕ trong màn, đè ô nhập 0, bấm ✕ đóng được; QĐ763 0 che hàng nút tin cuối)
         if g.get("loi_man"):
             kq.append(f"không đo được: {g.get('loi_man')}")

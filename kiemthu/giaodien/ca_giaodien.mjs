@@ -1040,6 +1040,22 @@ const DO_M31 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
     m.parentNode.insertBefore(d, m); const c = getComputedStyle(d), o = {lop: l, display: c.display, canh: c.textAlign}; d.remove(); return o; });
   x.click(); await ngu(300); kq.dong = h.hidden; return kq; })()`;
 
+// M33 (T10-10b; CPO 07/12/2026 cách B – TẠM, căn cứ QĐ772 + bản vẽ Linhvat_06; CDO SOAT-T1010b (4)): ngăn Cài đặt › Giọng nói điện thoại –
+// ô chọn giọng ≥ 130 (CDO đo: ô < 130 cụt "Hoài My · Nữ"), chữ đang chọn đủ; Thử loa cùng hàng nếu đủ chỗ, không thì hàng dưới canh phải; 0 tràn ngang
+const DO_M33 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  const b = [...document.querySelectorAll('[data-tab="giongnoi"]')].find(e => e.offsetParent !== null) || document.querySelector('[data-tab="giongnoi"]');
+  if (!b) return {loi_man: 'không thấy ngăn Giọng nói'}; b.click();
+  const g = document.getElementById('ngan-giongnoi'); let o = null, t = null;   // chờ dò tới khi ngăn vẽ xong (gdNap gọi /giong), tối đa 05 giây
+  for (let i = 0; i < 50; i++) { o = g && g.querySelector('select.gd-o'); t = g && g.querySelector('[data-gdthu]');
+    if (o && t && o.getClientRects().length && t.getClientRects().length && o.options.length) break; await ngu(100); }
+  await ngu(300);
+  o = g && g.querySelector('select.gd-o'); t = g && g.querySelector('[data-gdthu]');
+  if (!o || !t || !o.getClientRects().length || !t.getClientRects().length) return {loi_man: 'ngăn Giọng nói không hiện ô chọn / Thử loa'};
+  const R = e => { const r = e.getBoundingClientRect(); return [r.left, r['top'], r.right, r.bottom].map(x => +x.toFixed(1)); };
+  const tr = o.closest('.gd-tr'), cs = getComputedStyle(tr);
+  return {W: innerWidth, cw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, o: R(o), t: R(t), tr: R(tr),
+    tr_phai: +(tr.getBoundingClientRect().right - parseFloat(cs.paddingRight)).toFixed(1), chu: o.selectedOptions[0] ? o.selectedOptions[0].textContent : null}; })()`;
+
 // M32 (SUA-C907-NHAN, CPO 06/12/2026; Quychuan dòng 121, QĐ772; bộ đo CDO 133 ca_nhan_450.mjs): 27 nhãn nguồn · mô hình thật (TEN_NGUON_GOI,
 // TEN_NGUON_HANG, tenHang, "Mặc định", 02 tên tự đặt – số mẫu) dưới tin AI đang chạm: đủ chữ, không tràn, không đè nút, tên mô hình 01 dòng,
 // "·" không đứng đầu dòng; điện thoại: không vừa ô (tràn ngang / cao > 44) → hàng riêng dưới hàng nút, canh phải; vừa ô → cạnh nút cảm xúc.
@@ -1154,6 +1170,7 @@ for (const kho of KHO) {
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
   if (BAI.includes('M08')) CA.push({ten: 'M08_tk', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 800, do: DO_M08, anh: true});   // SUA-M08-VCTK: dữ liệu mẫu có tài khoản đã nối (cùng mẫu M24_tk)
   if (BAI.includes('M32')) CA.push({ten: 'M32_nhan', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M32, anh: false});   // SUA-C907-NHAN
+  if (BAI.includes('M33')) CA.push({ten: 'M33_giongnoi', kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 300, do: DO_M33, anh: false});   // T10-10b
   if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907
   if (BAI.includes('M30')) CA.push({ten: 'M30_bang', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 400, do: DO_M30, anh: false});   // SUA-C905
   if (BAI.includes('M19')) CA.push({ten: 'M19_dai', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M19), cho_sau: 500, do: DO_M19, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 T10-02

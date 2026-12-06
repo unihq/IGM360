@@ -141,7 +141,9 @@ VAI = 'chu'; API.length = 0; await doiO('hoaimy'); a.ev_chu = API.slice(); a.so_
 // CPO E23 (luật CPO 00:53 phần an toàn): tên giọng từ máy chủ có < > " hiện nguyên chữ, không thành thẻ
 GD.ds = ['<b>x"y']; veGiongNoi(); a.ngan_doc = EL['#ngan-giongnoi'].innerHTML; GD.ds = null;
 // Thử loa: mọi vai trò, gửi kèm giọng đang chọn ở ô
-EL['[data-gdgiong]'] = {value: 'namminh'}; lam(); gdThu(); await ngu(); a.thu = [GOI.length ? GOI[0].than : null, GD.tin]; gdThu(); a.thu2 = GD.tin;
+// CDA E17 (CPO 00:55 "Thử loa vẫn dùng"): chạy bằng vai không phải Chủ, rồi bằng Chủ
+VAI = 'nhanvien'; EL['[data-gdgiong]'] = {value: 'namminh'}; lam(); gdThu(); await ngu(); a.thu = [GOI.length ? GOI[0].than : null, GD.tin]; gdThu(); a.thu2 = GD.tin;
+VAI = 'chu'; lam(); gdThu(); await ngu(); a.thu_chu = [GOI.length ? GOI[0].than : null, GD.tin]; gdThu();
 a.kho = Object.keys(KHO);
 console.log(JSON.stringify(a));
 })().catch(e => { console.error(e && e.stack || e); process.exit(3); });
@@ -191,6 +193,7 @@ class KiemTinh(unittest.TestCase):
         # CDO SOAT-T1010b: (1) điện thoại Dừng đọc chỉ icon (QĐ694 tc0110.js 24); (3) công tắc cùng hàng; (4) khe 08 cho ô chọn 360
         self.assertIn("#app.mb .tn-meta .gd-nut.dang .gd-chu{display:none}#app.mb .tn-meta .gd-nut.dang{padding:0}", self.ix)
         self.assertIn("#app.mb #ngan-giongnoi .cg-d>.cg-tt{flex:1 1 0}", self.ix)
+        self.assertIn("#app.mb #ngan-giongnoi .gd-o{min-width:134px}", self.ix)   # CPO cách B – TẠM (đo trình duyệt: M33)
         self.assertIn("#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;margin-left:42px;gap:8px}", self.ix)
 
     def test_nhan_du_phong_khong_ngat(self):   # CDO SOAT-T1010b (2), QĐ772: "Trợ lý AI" giữ 01 cụm
@@ -290,6 +293,7 @@ class KiemChayThat(unittest.TestCase):
         self.assertIn('<option value="&lt;b>x&quot;y">&lt;b>x&quot;y</option>', d)
         self.assertEqual(a["thu"], [{"chu": "Xin chào, đây là giọng đọc câu trả lời.", "giong": "namminh"}, "#thu"])
         self.assertIsNone(a["thu2"])
+        self.assertEqual(a["thu_chu"], a["thu"])
         self.assertEqual(a["kho"], [])
 
 

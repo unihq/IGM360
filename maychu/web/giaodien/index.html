@@ -1524,6 +1524,9 @@ body:not(.dien-thoai) .luoi-tk{grid-template-columns:repeat(auto-fit,minmax(280p
 #app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;margin-left:42px;gap:8px}   /* CDO SOAT-T1010b (4) (lv_cd.js 86, QĐ447): 360 ô chọn đủ chữ */
 #app.mb #ngan-giongnoi .cg-d>.cg-tt{flex:1 1 0}   /* CDO SOAT-T1010b (3) (QĐ694 Linhvat_06, QĐ678): công tắc cùng hàng, bên phải */
 #app.mb #ngan-giongnoi .gd-o{flex:1;min-width:0;width:auto;height:44px}
+/* TẠM (CPO 07/12/2026 cách B, căn cứ QĐ772 + bản vẽ Linhvat_06; chờ anh câu ảnh 457 – anh chọn bỏ thụt thì đổi): ô chọn giọng tối thiểu 134 để
+   "Hoài My · Nữ" đủ chữ (CDO đo: ô < 130 cụt); khổ 360 không đủ chỗ thì Thử loa xuống hàng dưới, canh phải (gd-tr flex-wrap, flex-end) */
+#app.mb #ngan-giongnoi .gd-o{min-width:134px}
 #app.mb #ngan-giongnoi .gd-tr .btn{height:44px}
 .cg-d{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 8px 10px 4px;min-height:60px}
 .cg-d+.cg-d{border-top:1px solid var(--ke)}
