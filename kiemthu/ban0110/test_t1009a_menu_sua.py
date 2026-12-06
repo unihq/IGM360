@@ -56,6 +56,8 @@ const KQ = {};
     {loai: 'loitat', nhan: 'a', man: '14'}, MAC[4]].map(m => lvsLoai(m, ma => TENM[ma] || ''));
   // tải lần đầu
   TRA = () => ({menu: {trangthai: 'rieng', rev: 4, muc: ds8}});
+  // CDA O3: vào ngăn gọi lvsNap 02 chỗ (veLinhVat + napTab) cùng lúc → 01 GET
+  const n0 = GOI.length; const p1 = lvsNap(false), p2 = lvsNap(false); await p1; await p2; KQ.get1 = [GOI.length - n0, p1 === p2];
   await lvsNap(false); KQ.dau = VE[VE.length - 1]; KQ.lvm = LVM.ds.length;
   // bỏ mục 1 → đổi; tiêu điểm sang ✕ dòng kề
   lvsBo(1); KQ.sauBo = VE[VE.length - 1]; KQ.tdBo = FOCUS; KQ.so = LVS.nhap.length;
@@ -81,11 +83,15 @@ const KQ = {};
   // lỗi khác
   lvsBo(0); TRA = () => loi(400, {ma: 'trung', o: 1}); await lvsLuu(); KQ.loiKhac = VE[VE.length - 1];
   // hủy thay đổi
-  LVS.nhap = lvsSao(LVS.luu.muc); KQ.huy = lvsDoi();
+  const bnHuy = lvsDoi(); lvsHuy(); const hHuy = VE[VE.length - 1];   // CDA O1: Hủy thay đổi → bản nháp = bản đã lưu, Lưu tắt
+  KQ.huy = [bnHuy, lvsDoi(), JSON.stringify(LVS.nhap) === JSON.stringify(LVS.luu.muc), hHuy.includes('data-lvs-luu disabled>'), hHuy.includes('data-lvs-huy'), FOCUS, LVS.bao];
   // rỗng
   LVS.nhap = []; KQ.rong = lvsHtml();
   // hỏng
   LVS.luu = {trangthai: 'hong', rev: 2, muc: MAC}; LVS.nhap = lvsSao(MAC); KQ.hong = lvsHtml();
+  // CDA O5: menu hỏng – Lưu bật, bấm Lưu ghi lại danh sách đang hiện
+  TRA = (d, t) => ({menu: {trangthai: 'rieng', rev: 3, muc: t.muc}, doi: true}); const n4 = GOI.length; await lvsLuu();
+  KQ.hongLuu = [GOI.length - n4, GOI[GOI.length - 1][1], LVS.luu.trangthai, lvsHtml().includes('Menu đã lưu bị hỏng')];
   // không phải Chủ
   CHU = false; KQ.khach = lvsHtml();
   // không phải Chủ: lvsLuu không gọi máy chủ dù bản nháp đã đổi
@@ -136,6 +142,7 @@ class KiemT1009a(unittest.TestCase):
         self.assertEqual(len(re.findall(r'data-lvs-bo="\d"', h)), 8)
         self.assertIn('aria-label="Bỏ khỏi menu: Trò chuyện AI"', h)
         self.assertIn('aria-label="Kéo đổi chỗ: Mô hình AI"', h)
+        self.assertIn('<span class="lv-tn">Chờ duyệt quá hạn<small>Lối tắt · Chờ duyệt, kèm bộ lọc đang chọn</small></span>', h)   # CDA O4: nhãn lối tắt nguyên văn
         self.assertIn('data-lvs-luu disabled>Lưu<', h)   # chưa đổi: Lưu mờ, không có Hủy thay đổi (bản vẽ: Hủy chỉ khi đã đổi)
         self.assertNotIn("data-lvs-huy", h)
         self.assertEqual(self.kq["lvm"], 8)   # menu nổi dùng ngay bản vừa tải
@@ -192,11 +199,22 @@ class KiemT1009a(unittest.TestCase):
     def test_loi_khac_huy_rong_hong(self):
         self.assertIn("Chưa lưu được menu linh vật. Thử lại.", self.kq["loiKhac"])
         self.assertNotIn("data-lvs-tai", self.kq["loiKhac"])
-        self.assertFalse(self.kq["huy"])
         self.assertIn("Menu trống: bấm linh vật chỉ bước ra, không mở menu.", self.kq["rong"])
         self.assertIn("00 / 30&nbsp;mục", self.kq["rong"])
         self.assertIn("data-lvs-luu>Lưu<", self.kq["rong"])   # menu rỗng vẫn lưu được (mã gốc)
         self.assertIn("Menu đã lưu bị hỏng", self.kq["hong"])
+
+    def test_huy_thay_doi(self):   # CDA O1 (phiếu 23 mục 112), QĐ428
+        self.assertEqual(self.kq["huy"], [True, False, True, True, False, "#ngan-linhvat [data-lvs-luu]", None])
+
+    def test_vao_ngan_mot_get(self):   # CDA O3: 02 chỗ gọi khi vào ngăn → 01 GET
+        self.assertEqual(self.kq["get1"], [1, True])
+
+    def test_menu_hong_luu_bat(self):   # CDA O5: chữ TẠM "Bấm Lưu để ghi lại" → nút Lưu bật khi menu hỏng
+        self.assertIn("data-lvs-luu>Lưu<", self.kq["hong"])
+        self.assertNotIn("data-lvs-huy", self.kq["hong"])
+        n, than, tt, con = self.kq["hongLuu"]
+        self.assertEqual((n, than["rev_goc"], len(than["muc"]), tt, con), (1, 2, 5, "rieng", False))
 
     def test_khong_phai_chu_chi_xem(self):   # HC-C10-12 A – máy chủ 403 chi_chu
         h = self.kq["khach"]

@@ -4678,6 +4678,8 @@ const CHU_LVS = {ten: 'Menu linh vật', dem: n => hai(n) + ' / 30 mục',   // 
 const LVS = {luu: null, nhap: null, dang: false, bao: null, nap: null, loiNap: false};
 const lvsSao = ds => JSON.parse(JSON.stringify(Array.isArray(ds) ? ds : []));
 const lvsDoi = () => !!LVS.luu && JSON.stringify(LVS.nhap) !== JSON.stringify(LVS.luu.muc);
+const lvsCoLuu = () => lvsDoi() || (!!LVS.luu && LVS.luu.trangthai === 'hong' && Array.isArray(LVS.nhap));   // CDA O5 (phiếu 23 mục 112): menu hỏng – Lưu bật để ghi lại mặc định
+function lvsHuy() { LVS.nhap = lvsSao(LVS.luu && LVS.luu.muc); LVS.bao = null; lvsVe('[data-lvs-luu]'); }   // Hủy thay đổi: bản nháp = bản đã lưu (QĐ428)
 function lvsDoiCho(ds, tu, den) {   // mã gốc moveItem: dời 01 mục từ vị trí tu sang den, giữ thứ tự các mục còn lại
   const r = ds.slice(); if (tu < 0 || tu >= r.length) return r;
   const [x] = r.splice(tu, 1); r.splice(Math.max(0, Math.min(r.length, den)), 0, x); return r;
@@ -4708,7 +4710,7 @@ function lvsHtml() {   // khối "Menu linh vật" cuối ngăn (bản vẽ veLi
   h += '<div class="lv-mn" role="list" aria-label="' + esc(CHU_LVS.ten) + '">' + ds.map((m, i) => lvsHang(m, i, c, chu)).join('')
     + (ds.length ? '' : '<div class="lv-mr lv-rong">' + esc(CHU_LVS.rong) + '</div>') + '</div>';
   if (chu) h += '<div class="lv-chan"><span class="f1"></span>' + (lvsDoi() && !LVS.dang ? '<button type="button" class="btn btn-phu" data-lvs-huy>' + CHU_LVS.huy + '</button>' : '')
-    + '<button type="button" class="btn btn-chinh" data-lvs-luu' + (lvsDoi() && !LVS.dang ? '' : ' disabled') + '>' + (LVS.dang ? CHU_LVS.dangLuu : CHU_LVS.luu) + '</button></div>';
+    + '<button type="button" class="btn btn-chinh" data-lvs-luu' + (lvsCoLuu() && !LVS.dang ? '' : ' disabled') + '>' + (LVS.dang ? CHU_LVS.dangLuu : CHU_LVS.luu) + '</button></div>';
   else h += '<span class="tm-k2 lv-khoa">' + icoMau(ICON.lock, 'var(--phu)', 14) + '<span>' + esc(CHU_LVS.khoa) + '</span></span>';
   h += '<div class="lv-tb" role="status" aria-live="polite">' + (B ? icoMau(ICON[B.ok ? 'circle-check' : 'circle-alert'], B.ok ? 'var(--dat)' : 'var(--canh)', 16)
     + '<span>' + esc(B.chu) + '</span>' + (B.tai ? '<button type="button" class="btn btn-phu nho" data-lvs-tai>' + CHU_LVS.taiLai + '</button>' : '') : '') + '</div>';
@@ -4739,7 +4741,7 @@ function lvsDich(i, d) {   // phím ↑ ↓ trên tay nắm (mã gốc nudge): d
   LVS.nhap = lvsDoiCho(LVS.nhap, i, j); LVS.bao = null; lvsVe('[data-lvs-keo="' + j + '"]');
 }
 async function lvsLuu() {   // POST {muc, rev_goc}; lệch rev giữ bản nháp + Tải lại (mã gốc doSave)
-  if (LVS.dang || !lvsDoi() || !laChuTk()) return;
+  if (LVS.dang || !lvsCoLuu() || !laChuTk()) return;
   LVS.dang = true; LVS.bao = null; lvsVe();
   try {
     const r = await api('/linhvat/menu', {muc: LVS.nhap, rev_goc: LVS.luu.rev});
@@ -5710,7 +5712,7 @@ document.addEventListener('click', async ev => {
   else if (S.trang === '09' && S.tab === 'chung' && await nutChung(t, d)) { /* ngăn Chung */ }
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvgat' in d) { lvnGat(lvnTat()); veLinhVat(); }
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsBo' in d) lvsBo(Number(d.lvsBo));   // T10-09a (khối <LVSUA>)
-  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsHuy' in d) { LVS.nhap = lvsSao(LVS.luu && LVS.luu.muc); LVS.bao = null; lvsVe('[data-lvs-luu]'); }
+  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsHuy' in d) lvsHuy();
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsLuu' in d) await lvsLuu();
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsTai' in d) lvsNap(true);
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvanhTai' in d) { const i = $('#ngan-linhvat [data-lvanh-tep]'); if (i) i.click(); }   // T10-06
