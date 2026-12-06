@@ -1545,8 +1545,11 @@ function vcMoMenu(nut, khoa) {   // cùng hộp nổi, cách đặt (p14ViTri), 
 function vcHep() {
   $$('#ds-nguonai .vc-tk').forEach(b => { const tn = b.querySelector('.vc-ten'), bb = tn && tn.querySelector('b'), th = b.querySelector('.vc-than');
     if (!bb || !b.getClientRects().length) return;   // màn 13 đang ẩn: chưa đo (ô tên bị ép về 0 px ở thẻ hẹp – 1024 – vẫn phải đo: tên 01 dòng > 0 → hẹp)
-    b.classList.remove('vc-hep');
+    b.classList.remove('vc-hep', 'vc-hang');
     if (b.querySelector('.vc-dau>.ttd-ln')) { const ws = bb.style.whiteSpace; bb.style.whiteSpace = 'nowrap'; const r = bb.scrollWidth > tn.clientWidth + 0.5; bb.style.whiteSpace = ws; b.classList.toggle('vc-hep', r); }
+    // QĐ774 (anh "Chọn P1" 06/12/2026, ảnh 452; bản vẽ CDO 132 mục 10–11): đã vào "…" mà ô tên vẫn < 100 px (đo thật: chỉ thẻ 1024, ô 60;
+    // 1280 ô 145, 1440 ô 203) → tên xuống hàng riêng dưới [tay nắm · ô số · "…"], trải hết khung; thân không lùi (cùng cột tên)
+    if (b.classList.contains('vc-hep') && tn.clientWidth < 100) b.classList.add('vc-hang');
     if (th) { th.style.marginLeft = '0px'; th.style.marginLeft = Math.max(0, Math.round(tn.getBoundingClientRect().left - th.getBoundingClientRect().left)) + 'px'; } }); }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-vc-ba]'), m = $('#tha-ht');   // pha bắt: trạng thái menu TRƯỚC khi bộ bấm chung đóng .tha

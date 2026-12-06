@@ -9,6 +9,7 @@ from unittest import mock
 
 from kiemthu.ban0110.khung_p20 import NenP20
 from kiemthu.ban0110.test_p20_thutu_nguon import CO_NODE, chay
+from kiemthu.ban0110.kn_node import NODE as NODE_M13
 from maychu.dulieu import ketnoi, maso
 from maychu.hethong.mohinh import dangnhap_goi
 
@@ -237,6 +238,46 @@ class KiemM13Node(unittest.TestCase):
         js = (GOC / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8")
         self.assertNotIn("!tn.clientWidth", js[js.index("function vcHep()"):js.index("function vcHep()") + 1500])
         self.assertIn("!b.getClientRects().length", js[js.index("function vcHep()"):js.index("function vcHep()") + 1500])
+    def test_qd774_tach_hang(self):
+        """QĐ774 (anh "Chọn P1" 06/12/2026, ảnh 452; bản vẽ CDO 132 mục 10–11): chạy vcHep THẬT của app.js trên khung tài khoản giả –
+        ô tên sau khi ▲ ▼ vào "…" 60 px (thẻ 1024) → vc-hang; 145 px (1280) / 203 px (1440) → không tách; tên vừa ô (không vc-hep) → không tách;
+        đo lại sau khi đổi khổ thì bỏ vc-hang (60 → 145); khung ẩn → không đổi lớp."""
+        js = (GOC / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+        i = js.index("function vcHep() {")
+        ham = js[i:js.index("\nif (typeof document !== 'undefined' && document.addEventListener) {", i)]
+        ca = r"""
+const lop = () => { const s = new Set(); return {add: (...a) => a.forEach(x => s.add(x)), remove: (...a) => a.forEach(x => s.delete(x)),
+  contains: x => s.has(x), toggle: (x, v) => { if (v) s.add(x); else s.delete(x); }, ds: () => [...s].sort()}; };
+const tk = (ten1, oLn, oHep, hien = true) => { const b = {classList: lop(), getClientRects: () => hien ? [1] : []};
+  const bb = {style: {whiteSpace: ''}, get scrollWidth() { return this.style.whiteSpace === 'nowrap' ? ten1 : Math.min(ten1, 10); }};
+  const tn = {querySelector: s => s === 'b' ? bb : null, get clientWidth() { return b.classList.contains('vc-hep') ? b.o.hep : b.o.ln; },
+    getBoundingClientRect: () => ({left: 40})};
+  const th = {style: {marginLeft: ''}, getBoundingClientRect: () => ({left: 40})};
+  b.o = {ln: oLn, hep: oHep};
+  b.querySelector = s => s === '.vc-ten' ? tn : s === '.vc-than' ? th : s === '.vc-dau>.ttd-ln' ? {} : null; return b; };
+let DS = []; const $$ = () => DS;
+""" + ham + r"""
+const kq = {};
+const a = tk(78, 0, 60); DS = [a]; vcHep(); kq.k1024 = a.classList.ds();
+const c = tk(78, 77, 145); DS = [c]; vcHep(); kq.k1280 = c.classList.ds();
+const d = tk(305, 121, 203); /* 1440 tên dài (số mẫu bản vẽ 132): đã vào "…", ô 203 ≥ 100 */ DS = [d]; vcHep(); kq.k1440 = d.classList.ds();
+const e = tk(78, 90, 150); DS = [e]; vcHep(); kq.vua = e.classList.ds();
+a.o = {ln: 77, hep: 145}; DS = [a]; vcHep(); kq.doi_kho = a.classList.ds();
+const f = tk(78, 0, 60, false); f.classList.add('vc-hang'); DS = [f]; vcHep(); kq.an = f.classList.ds();
+console.log(JSON.stringify(kq));
+"""
+        import json, subprocess, tempfile
+        with tempfile.TemporaryDirectory() as tm:
+            p = Path(tm) / "thu.js"
+            p.write_text(ca, encoding="utf-8")
+            r = subprocess.run([NODE_M13, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(json.loads(r.stdout), {"k1024": ["vc-hang", "vc-hep"], "k1280": ["vc-hep"], "k1440": ["vc-hep"], "vua": [],
+                                                "doi_kho": ["vc-hep"], "an": ["vc-hang"]})
+        html = (GOC / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
+        for x in ("#p13 .vc-tk.vc-hang .vc-dau{flex-wrap:wrap;row-gap:6px}", "#p13 .vc-tk.vc-hang .vc-ten{order:9;flex:1 0 100%}",
+                  "#p13 .vc-tk.vc-hang .vc-ib{margin-left:auto}"):
+            self.assertIn(x, html)
 
 
 if __name__ == "__main__":

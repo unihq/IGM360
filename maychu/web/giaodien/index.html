@@ -2036,6 +2036,9 @@ body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 a
 #p13 .vc-ten{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;column-gap:8px;row-gap:2px}
 #p13 .vc-ten b{white-space:normal}
 #p13 .vc-tk.vc-hep .vc-dau>.ttd-ln{display:none}
+#p13 .vc-tk.vc-hang .vc-dau{flex-wrap:wrap;row-gap:6px}   /* QĐ774 P1: ô tên < 100 px sau khi ▲ ▼ vào "…" (thẻ 1024) – tên hàng riêng trải hết khung */
+#p13 .vc-tk.vc-hang .vc-ten{order:9;flex:1 0 100%}
+#p13 .vc-tk.vc-hang .vc-ib{margin-left:auto}
 #p13 .vc-tt{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:4px;font-size:12px;line-height:1.4}
 #p13 .vc-dung{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--dat);border:1px solid var(--dat);border-radius:999px;padding:1px 8px;white-space:nowrap}
 #p13 .vc-dung i{width:6px;height:6px;border-radius:50%;background:var(--dat)}
