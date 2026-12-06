@@ -17,6 +17,7 @@ from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi
 from maychu.hethong import capnhat
 from maychu.hethong.caidat import linhvat, menu_linhvat, tenmien, thongso
+from maychu.hethong.giong import doc as giongdoc
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.giamsat import thongbao
 from maychu.hethong.mohinh import congai, dangnhap_goi, danhmuc_mohinh, docchu, goiy, kynang, luot, madaihan, quytac, trochuyen
@@ -1431,6 +1432,59 @@ async def linhvat_luu_menu(request: Request, p: dict = Depends(can_dang_nhap)):
     if kq["doi"]:
         ghi_f04("linhvat", "luu_menu", f"lưu menu linh vật ({len(kq['menu']['muc'])} mục)", nguoi_id=p["nguoidung_id"])
     return {"menu": kq["menu"], "doi": kq["doi"]}
+
+
+@router.post("/giong/doc")
+async def giong_doc(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-10a (QĐ447, QĐ451; Bando 16s bảng 8; hợp đồng Dauvao_Cum10_CTO dòng T10-10a, CPO 07/12 POST): thân JSON
+    {chu ≤ 600 ký tự sau làm sạch, giong? hoaimy | namminh} → 200 audio/mpeg (`Cache-Control: no-store`). Lỗi {ma}: 400
+    thieu_chu | qua_dai | sai_giong | qua_lon (thân > 8 KB, dừng đọc) · 429 qua_nhieu (> 60 lần / phút / người) · 502 edge_loi
+    (giao diện lùi giọng trình duyệt). Mọi người đã đăng nhập; 0 dòng F04, không ghi chữ (điều 6), không lưu âm thanh (điều 8).
+    """
+    b = bytearray()
+    async for khoi in request.stream():
+        b += khoi
+        if len(b) > giongdoc.TOIDA_THAN:
+            raise HTTPException(400, {"ma": "qua_lon"})
+    try:
+        chu, giong = giongdoc.kiem_than(bytes(b))
+        if not giongdoc.cho_doc(p["nguoidung_id"]):
+            raise giongdoc.LoiDoc("qua_nhieu", 429)
+        am = await giongdoc.tong_hop(chu, giong or await asyncio.to_thread(giongdoc.dang_dung))
+    except giongdoc.LoiDoc as e:
+        raise HTTPException(e.http, {"ma": e.ma}) from None
+    return Response(content=am, media_type="audio/mpeg", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/giong")
+def giong_dang_dung(p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-10a: giọng đọc đang dùng {giong, ds: [mã]} – mọi vai trò đã đăng nhập đọc được."""
+    return {"giong": giongdoc.dang_dung(), "ds": list(giongdoc.GIONG)}
+
+
+@router.post("/giong")
+async def giong_doi(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.0 T10-10a: đổi giọng đọc {giong} → {giong, doi}; có hiệu lực ngay. Chỉ Chủ (CPO HOI-T1010a-QUYEN (b)) – 403
+    {ma: chi_chu}, kiểm trước khi đọc thân (mẫu _chi_chu_linhvat; CDA T10-10a); thân lỗi / mã lạ → 400 {ma: sai_giong};
+    thân > 1 KB → 400 {ma: qua_lon}. F04 01 dòng khi đổi (chỉ mã giọng).
+    """
+    _chi_chu_linhvat(p)
+    b = bytearray()
+    async for khoi in request.stream():
+        b += khoi
+        if len(b) > 1024:
+            raise HTTPException(400, {"ma": "qua_lon"})
+    try:
+        than = json.loads(bytes(b).decode("utf-8")) if b else None
+    except (UnicodeDecodeError, ValueError):
+        than = None
+    try:
+        kq = await asyncio.to_thread(giongdoc.dat, than.get("giong") if isinstance(than, dict) else None, p["nguoidung_id"])
+    except giongdoc.LoiDoc as e:
+        raise HTTPException(e.http, {"ma": e.ma}) from None
+    if kq["doi"]:
+        ghi_f04("giong", "doi_giong_doc", "đổi giọng đọc: " + kq["giong"], nguoi_id=p["nguoidung_id"])
+    return kq
 
 
 @router.get("/trochuyen/goiy/congtac")

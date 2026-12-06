@@ -1,7 +1,8 @@
 """Bài kiểm 0.11.0 phần P2 – thư viện (phiếu PD04, PD05; QĐ459 anh duyệt thư viện, QĐ451; CPO PD-0110-CPO (2)).
 
-PD04: `requirements.txt` ghim `pypdf==7.1.1` ngay sau `segno==1.6.6`; mọi dòng ghim `==`; edge-tts và 09 gói kèm KHÔNG thêm ở
-đợt 1–2 (thêm ở đợt 3 cùng commit với mã dùng); `import edge_tts` 0 chỗ trong maychu; `pypdf` chỉ được nhập ở tệp bóc chữ.
+PD04: `requirements.txt` ghim `pypdf==7.1.1` ngay sau `segno==1.6.6`; mọi dòng ghim `==`; `pypdf` chỉ được nhập ở tệp bóc chữ.
+T10-10a (QĐ451): edge-tts 7.3.1 và đúng 09 gói kèm ghim đúng bản anh duyệt, thêm cùng commit với mã dùng; `import edge_tts`
+chỉ ở `maychu/hethong/giong/doc.py` (01 chỗ, trong hàm – điều kiện CDA của QĐ451).
 PD05: mỗi gói ghim thêm từ 0.11.0 (so với main d9a2bc5) có tên trong `tailieu/Giayphep_Benthuba.md`.
 """
 import re
@@ -13,6 +14,9 @@ from pathlib import Path
 GOC = Path(__file__).resolve().parents[2]
 MOC = "d9a2bc5"   # main 0.10.1
 TEP_BOC_CHU = {"maychu/hethong/mohinh/docchu.py"}   # PD20 (tên đề xuất ở phiếu dựng): tệp duy nhất được nhập pypdf
+TEP_GIONG = "maychu/hethong/giong/doc.py"            # T10-10a: tệp duy nhất được nhập edge_tts
+GOI_GIONG = ["edge-tts==7.3.1", "aiohttp==3.14.5", "tabulate==0.10.0", "aiohappyeyeballs==2.7.1", "aiosignal==1.4.0",
+             "attrs==26.1.0", "frozenlist==1.8.0", "multidict==7.2.1", "propcache==0.5.4", "yarl==1.25.1"]   # QĐ451, phiếu PD04
 
 
 def doc(ten):
@@ -57,8 +61,10 @@ class KiemThuVien(unittest.TestCase):
         self.assertEqual(ds[ds.index("segno==1.6.6") + 1], "pypdf==7.1.1", "đặt ngay sau dòng segno (phiếu PD04)")
         self.assertEqual([d for d in ds if not re.fullmatch(r"[A-Za-z0-9_.\-]+(?:\[[\w,]+\])?==[\w.]+", d)], [],
                          "mọi dòng ghim đúng bản bằng ==")
-        self.assertEqual([d for d in ds if ten_goi(d) == "edge-tts"], [], "edge-tts thêm ở đợt 3 cùng mã dùng")
-        self.assertEqual(nhap_trong_maychu(re.compile(r"^\s*(?:import|from)\s+edge_tts\b", re.M)), [])
+        ten_giong = {ten_goi(g) for g in GOI_GIONG}
+        self.assertEqual([d for d in ds if ten_goi(d) in ten_giong], GOI_GIONG, "QĐ451: đúng 10 gói, đúng bản")
+        self.assertEqual(nhap_trong_maychu(re.compile(r"^\s*(?:import|from)\s+edge_tts\b", re.M)), [TEP_GIONG])
+        self.assertEqual(len(re.findall(r"^\s+import edge_tts\b", doc(TEP_GIONG), re.M)), 1, "01 chỗ, thụt lề = trong hàm")
         co_pypdf = nhap_trong_maychu(re.compile(r"^\s*(?:import|from)\s+pypdf\b", re.M))
         self.assertLessEqual(set(co_pypdf), TEP_BOC_CHU, "pypdf chỉ nhập ở tệp bóc chữ (PD20)")
 

@@ -1,10 +1,10 @@
 # AGENTS.md – maychu/hethong
 
-Tệp này dùng cho `caidat`, `nhatky` (không có tệp riêng, QĐ269).
+Tệp này dùng cho `caidat`, `nhatky`, `giong` (không có tệp riêng, QĐ269).
 
 ## 1. Vai thư mục
 
-Phần hệ thống: cập nhật (`capnhat.py`), an toàn cập nhật và quay về (`antoan.py`), tiến độ 08 bước (`tiendo.py`), thông số P01 (`caidat/thongso.py`), tên miền riêng (`caidat/tenmien.py`), nhật ký thao tác F04 (`nhatky`). Thư mục con có tệp riêng: `kekhoa`, `taikhoan`, `mohinh`, `giamsat`.
+Phần hệ thống: cập nhật (`capnhat.py`), an toàn cập nhật và quay về (`antoan.py`), tiến độ 08 bước (`tiendo.py`), thông số P01 (`caidat/thongso.py`), tên miền riêng (`caidat/tenmien.py`), nhật ký thao tác F04 (`nhatky`), giọng đọc câu trả lời (`giong/doc.py`, 0.11.0 T10-10a). Thư mục con có tệp riêng: `kekhoa`, `taikhoan`, `mohinh`, `giamsat`.
 
 ## 2. Đọc gì trước
 
@@ -22,6 +22,7 @@ Phần hệ thống: cập nhật (`capnhat.py`), an toàn cập nhật và quay
 - Chữ người dùng thấy ở `antoan.CHU`, chữ tiến độ ở giao diện; đổi chữ phải theo bảng chữ đã duyệt.
 - F04 chỉ ghi thêm, không sửa, không xóa dòng cũ.
 - Tên miền (QĐ634): `/tls-check` chỉ trả 200 cho tên riêng đã lưu và lời hỏi không có tiêu đề chuyển tiếp; không đổi đường này, không thêm đường "bắt tất cả" trả 200; luôn giữ khối tên gốc `{$DOMAIN_NAME}`; dò DNS, đọc chứng chỉ chỉ trong luồng riêng có hạn giờ, không gọi dịch vụ ngoài.
+- Giọng đọc (QĐ447, QĐ451): thư viện `edge_tts` chỉ nạp trong `giong/doc.py` `_goi_edge`; chữ đi trong thân POST, không ghi chữ vào nhật ký, không ghi âm thanh ra tệp; Edge lỗi trả 502 để giao diện lùi giọng trình duyệt.
 - Tác động của 01 lần cập nhật do mã của bản ĐANG CHẠY quyết định; báo trước khi cập nhật phải đọc mã bản đang chạy.
 
 ## 4. Được chứa / không được chứa

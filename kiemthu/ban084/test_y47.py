@@ -70,7 +70,7 @@ class KiemTepHuongDanAI(unittest.TestCase):
     def test_thu_muc_khong_co_tep_rieng_ghi_o_tep_cha(self):
         """CDA (Y47 bổ sung): thư mục không có tệp riêng ghi tên ở tệp thư mục cha gần nhất có tệp."""
         for tm, con in ((".", (".github", ".github/cua", "tailieu")), ("maychu", ("mauketnoi",)),
-                        ("maychu/hethong", ("caidat", "nhatky")), ("maychu/web/giaodien", ("logo",)),
+                        ("maychu/hethong", ("caidat", "nhatky", "giong")), ("maychu/web/giaodien", ("logo",)),
                         ("kiemthu", ("banXXX", "ngayXX"))):
             for c in con:
                 with self.subTest(tm=tm, con=c):
