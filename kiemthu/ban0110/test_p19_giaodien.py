@@ -13,7 +13,6 @@ PD118 (QĐ715): kéo hẹp hơn 340 (400 − 60) rồi thả → đóng bằng C
   → bỏ lớp, không đóng; mở lại → bề rộng đã lưu trước lúc đóng; phím / nhấp đúp không đóng; chỉ khung xem.
 Chạy mã thật của app.js bằng node (khung_p19.py) – 0 máy chủ, 0 trình duyệt; đo bằng trình duyệt ở M22, M25, M27 (kiemthu/giaodien).
 """
-import datetime
 import json
 import re
 import unittest
@@ -21,8 +20,17 @@ import unittest
 from kiemthu.ban0101.test_baihoc_0100 import KHONG_TRAN_CO_SAN, luat_tran, quy_tac
 from kiemthu.ban0110.khung_p19 import CO_NODE, chay, doc, khoi
 
-# Ngày hôm nay theo múi giờ +07 của giao diện: giờ của hôm nay hiện không kèm ngày (denLuc); bài cũ ghi cứng 29/11 nên đỏ từ 30/11.
-HOM_NAY = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)).strftime("%Y-%m-%d")
+# Giờ của hôm nay hiện không kèm ngày (denLuc); bài cũ ghi cứng 29/11 nên đỏ từ 30/11. Ngày "hôm nay" lấy TRONG từng ca (homNay() của
+# app.js, Date.now đứng yên cả ca), không tính 01 lần lúc nạp tệp: lượt đủ bộ vắt qua 00:00 làm ngày dữ liệu khác ngày giao diện
+# (GOP-M13 00:19 07/12 đỏ "lúc 14:05 ngày 06/12" – CPO SUA-P19-NUADEM, QĐ681 (4)).
+BAY = "{ const BAY_LUC = Date.now(); Date.now = () => BAY_LUC; }"
+KET = {"id": "t4", "vai": "hethong", "noidung": "", "trangthai": "dung"}
+
+
+def tin_ket(kq: str, luc: str = "homNay() + 'T14:05:00+07:00'") -> str:
+    """TIN.cho + 01 tin kết thúc duyệt; `luc` là biểu thức JS (mặc định: 14:05 của ngày hôm nay theo đồng hồ của ca)."""
+    return ("[...TIN.cho, Object.assign(" + json.dumps({**KET, "phu": {"loai": "ket_duyet", "dau": "d1", "kq": kq}})
+            + ", {luc: " + luc + "})]")
 
 MO = "moXem('t9', 0, 'Baocao_Doanhthu_T11.html');"
 # kéo đường ngăn khung xem bằng con trỏ giả: bề rộng thô = bề rộng lúc nhấn − (x − x0) (kéo sang phải thì khung xem hẹp lại)
@@ -94,6 +102,15 @@ class KiemTinXinDuyet(unittest.TestCase):   # PD85
     def ve(self, sau_tin="", truoc=""):
         return chay(truoc + "const ds = " + sau_tin + "; console.log(JSON.stringify(ds.map(tinHtml).join('')));")
 
+    def test_pd85_vat_nua_dem(self):   # CPO SUA-P19-NUADEM (QĐ681 (4)): đồng hồ của ca ở 02 phía 00:00 → vẫn không kèm ngày
+        for moc in ("2026-12-06T23:59:59.900+07:00", "2026-12-07T00:00:00.100+07:00"):
+            with self.subTest(moc=moc):
+                h = self.ve(tin_ket("cho_phep"), "Date.now = () => Date.parse('" + moc + "');")
+                self.assertIn("Đã cho phép 01 lần lúc 14:05 · Ghi tệp: Baocao_Doanhthu_T11.csv", thuan(h))
+        # cách cũ: ngày cố định lúc nạp tệp (06/12), ca chạy lúc 00:00 07/12 → giao diện thêm "ngày 06/12" (đúng hành vi denLuc)
+        h = self.ve(tin_ket("cho_phep", "'2026-12-06T14:05:00+07:00'"), "Date.now = () => Date.parse('2026-12-07T00:00:00.100+07:00');")
+        self.assertIn("Đã cho phép 01 lần lúc 14:05 ngày 06/12 · Ghi tệp", thuan(h))
+
     def test_pd85_tin_xin_duyet_ve(self):
         h = self.ve("TIN.cho")
         t = thuan(h)
@@ -114,8 +131,7 @@ class KiemTinXinDuyet(unittest.TestCase):   # PD85
                  "het_han": "Đã hết hạn · Ghi tệp: Baocao_Doanhthu_T11.csv – tệp của lượt đã được dọn, bạn gửi lại yêu cầu nếu vẫn cần."}
         for kq, chu in trang.items():
             with self.subTest(kq=kq):
-                h = self.ve("[...TIN.cho, " + json.dumps({"id": "t4", "vai": "hethong", "noidung": "", "trangthai": "dung",
-                            "luc": HOM_NAY + "T14:05:00+07:00", "phu": {"loai": "ket_duyet", "dau": "d1", "kq": kq}}) + "]")
+                h = self.ve(tin_ket(kq), BAY)
                 self.assertIn(chu, thuan(h))
                 self.assertNotIn("data-xd-duyet", h)   # đã kết thúc → 0 nút
                 self.assertEqual(h.count("xd-gon"), 1)   # 01 khối / dấu (R8)
