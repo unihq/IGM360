@@ -952,6 +952,9 @@ const DO_M31 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
     const cuoi = dn.length ? dn.reduce((a, r) => r.bottom > a.bottom ? r : a) : null;
     return {hang: ds.map(q => q.ds), nhan_cx: cuoi && cx ? +(cx.getBoundingClientRect().left - cuoi.right).toFixed(1) : null}; };
   kq.dai = hang(); nh.textContent = 'Claude · Code · Opus'; await ngu(300); kq.ngan = hang();
+  // CDA mục 100: dòng phụ trong tin đang chạm (.tn-meta.mh-vang app.js 3175, .tn-meta.tn-tocdo app.js 3994) giữ dạng hàng, không canh phải
+  kq.phu = ['mh-vang', 'tn-tocdo'].map(l => { const d = document.createElement('div'); d.className = 'tn-meta ' + l; d.innerHTML = '<span>Dòng phụ (số mẫu)</span>';
+    m.parentNode.insertBefore(d, m); const c = getComputedStyle(d), o = {lop: l, display: c.display, canh: c.textAlign}; d.remove(); return o; });
   x.click(); await ngu(300); kq.dong = h.hidden; return kq; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước

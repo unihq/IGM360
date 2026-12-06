@@ -219,6 +219,9 @@ def cham(bai, d):
                 nc = (hg or {}).get("nhan_cx")
                 if nc is None or nc < -0.5 or nc > 12.5:   # bản dựng: lề trái nút cảm xúc 08 + khe hàng 04
                     kq.append(f"{ten}: nhãn không dồn phải sát nút cảm xúc (khe {nc}, cần 0–12)")
+            phu = g.get("phu") or []   # CDA mục 100: lưới L1–L3 chỉ cho dòng mô hình; dòng phụ .mh-vang / .tn-tocdo giữ flex, không canh phải
+            if len(phu) != 2 or any(p.get("display") != "flex" or p.get("canh") == "right" for p in phu):
+                kq.append(f"dòng phụ trong tin bị đổi dạng: {phu}")
         if g.get("dong") is not True:
             kq.append("bấm ✕ không đóng hộp báo")
     elif bai == "M30":   # SUA-C905 (CPO 06/12/2026; luật T905 CDO 117; QĐ766)
