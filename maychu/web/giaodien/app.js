@@ -2815,7 +2815,7 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
   const e = ev.target; if (!e || !e.closest) return;
   if (!e.closest('.tt-cx')) document.querySelectorAll('.tt-cx-ds:not([hidden])').forEach(o => { o.hidden = true; o.parentNode.querySelector('.tt-cx-nut').setAttribute('aria-expanded', 'false'); });
   const app = document.querySelector('#app'); if (!app || !app.classList.contains('mb') || e.closest('button,a,input,textarea,summary')) return;
-  const tn = e.closest('#ds-tin .tn'); document.querySelectorAll('#ds-tin .tn.mo').forEach(o => { if (o !== tn) o.classList.remove('mo'); });
+  const tn = e.closest('#ds-tin .tn'); document.querySelectorAll('#ds-tin .tn.mo').forEach(o => { if (o !== tn) { o.classList.remove('mo'); o.querySelectorAll('.tt-nhan.rieng').forEach(r => r.classList.remove('rieng')); } });   // SUA-C907-NHAN O1 (CPO QĐ723, căn cứ QĐ772 "nhãn vừa ô giữ chỗ cũ"): tin đóng thì nhãn về chỗ cũ
   if (tn) tn.classList.toggle('mo');
   if (tn && typeof nhanVua === 'function') nhanVua(tn);   // SUA-C907-NHAN (QĐ772): nhãn không vừa ô → hàng riêng (trước baoCho: tin cao thêm)
   if (tn && typeof baoCho === 'function') baoCho();   // SUA-C907 (QĐ763): hàng nút điện thoại xuống dòng làm tin cao thêm – hộp báo đang hiện thì chừa chỗ lại

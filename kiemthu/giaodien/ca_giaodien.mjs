@@ -999,6 +999,8 @@ const DO_M32 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
       if (!tr || Math.round(tr[2]) !== Math.round(c[2])) loi.push('"·" đứng đầu dòng'); });
     const L = co.length ? {l: Math.min(...co.map(c => c[1])), t: Math.min(...co.map(c => c[2])), r: Math.max(...co.map(c => c[3])), b: Math.max(...co.map(c => c[4]))} : null;
     const rieng = sp.classList.contains('rieng'), cao = L ? +(L.b - L.t).toFixed(1) : 0;
+    if (rieng) { sp.classList.remove('rieng'); const vua = sp.scrollWidth <= sp.clientWidth + 0.5 && sp.getBoundingClientRect().height <= 44.5; sp.classList.add('rieng');   // CDA mục 102 N1a (QĐ772 "nhãn vừa ô giữ chỗ cũ")
+      if (vua) loi.push('hàng riêng khi vừa ô'); }
     if (mb && L && rieng) { if (L.t < cx.bottom - 0.5) loi.push('hàng riêng không nằm dưới hàng nút'); if (trong[1] - L.r > 1) loi.push('hàng riêng không canh phải ' + (trong[1] - L.r).toFixed(1)); }
     if (mb && L && !rieng) { if (cao > 44.5) loi.push('nhãn cao ' + cao + ' mà không xuống hàng riêng'); const k = cx.left - L.r; if (k < -0.5 || k > 12.5) loi.push('nhãn không sát nút cảm xúc (khe ' + k.toFixed(1) + ')'); }
     if (!mb && L && new Set(co.map(c => Math.round(c[2]))).size > 1) loi.push('máy tính: nhãn xuống dòng');
@@ -1006,7 +1008,13 @@ const DO_M32 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
   const nc = m.querySelector('.tt-cx-nut'); nc.click(); await ngu(300); const dc = m.querySelector('.tt-cx-ds'), cw = document.documentElement.clientWidth;
   const r = dc && !dc.hidden ? dc.getBoundingClientRect() : null, ds_cx = r ? [r.left, r['top'], r.right, r.bottom].map(x => +x.toFixed(1)) : null;
   if (r) nc.click(); await ngu(200);
-  return {W: innerWidth, cw, sw: document.documentElement.scrollWidth, mb, so_nhan: kq.length, so_rieng: kq.filter(x => x.rieng).length, ds_cx, kq}; })()`;
+  // O1 (CPO 06/12/2026, QĐ723 căn cứ QĐ772): nhãn đang ở hàng riêng, chạm tin khác → tin cũ đóng, nhãn bỏ hàng riêng
+  let o1 = null; const i1 = kq.findIndex(x => x.rieng);
+  if (mb && i1 >= 0) { dat(ds[i1][0] + ' · ' + ds[i1][1]); await ngu(30);
+    const khac = [...document.querySelectorAll('#ds-tin > .tn')].filter(e => e !== tn && e.getClientRects().length).pop(), p2 = khac && (khac.querySelector('.tn-noi .mk') || khac.querySelector('.tn-noi') || khac);
+    if (!sp.classList.contains('rieng') || !p2) o1 = {loi: 'không dựng được ca (rieng ' + sp.classList.contains('rieng') + ', tin khác ' + !!p2 + ')'};
+    else { p2.click(); await ngu(300); o1 = {rieng_con: !!tn.querySelector('.tt-nhan.rieng'), mo: tn.classList.contains('mo'), khac_mo: khac.classList.contains('mo')}; } }
+  return {W: innerWidth, cw, sw: document.documentElement.scrollWidth, mb, so_nhan: kq.length, so_rieng: kq.filter(x => x.rieng).length, ds_cx, o1, kq}; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];

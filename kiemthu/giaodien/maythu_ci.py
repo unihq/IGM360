@@ -200,6 +200,14 @@ def cham(bai, d):
             c = g.get("ds_cx")
             if not c or c[0] < -0.5 or c[2] > (g.get("cw") or 0) + 0.5 or c[1] < -0.5:
                 kq.append(f"danh sách cảm xúc không mở hoặc ra ngoài màn: {c}")
+            if not g.get("mb") and g.get("so_rieng"):   # CDA mục 102 N1a: máy tính không có hàng riêng
+                kq.append(f"máy tính có {g.get('so_rieng')} nhãn hàng riêng (cần 0)")
+            o1 = g.get("o1")   # O1 (CPO 06/12/2026, QĐ723 căn cứ QĐ772): chạm tin khác → nhãn tin cũ bỏ hàng riêng
+            if g.get("mb") and g.get("so_rieng"):
+                if not o1 or o1.get("loi"):
+                    kq.append(f"không đo được ca chạm tin khác: {o1}")
+                elif o1.get("rieng_con") or o1.get("mo") or not o1.get("khac_mo"):
+                    kq.append(f"chạm tin khác: tin cũ còn hàng riêng hoặc còn mở: {o1}")
     elif bai == "M31":   # SUA-C907 (CPO 06/12/2026: hộp trọn trong màn, ✕ trong màn, đè ô nhập 0, bấm ✕ đóng được; QĐ763 0 che hàng nút tin cuối)
         if g.get("loi_man"):
             kq.append(f"không đo được: {g.get('loi_man')}")
@@ -244,6 +252,8 @@ def cham(bai, d):
                     nc = (hg or {}).get("nhan_cx")
                     if nc is None or nc < -0.5 or nc > 12.5:   # bản dựng: lề trái nút cảm xúc 08 + khe hàng 04
                         kq.append(f"{ten}: nhãn không dồn phải sát nút cảm xúc (khe {nc}, cần 0–12)")
+            if (g.get("ngan") or {}).get("rieng"):   # CDA mục 102 N1b (QĐ772 "nhãn vừa ô giữ chỗ cũ"): nhãn ngắn vừa ô ở mọi khổ
+                kq.append("nhãn ngắn vừa ô mà xuống hàng riêng")
             phu = g.get("phu") or []   # CDA mục 100: lưới L1–L3 chỉ cho dòng mô hình; dòng phụ .mh-vang / .tn-tocdo giữ flex, không canh phải
             if len(phu) != 2 or any(p.get("display") != "flex" or p.get("canh") == "right" for p in phu):
                 kq.append(f"dòng phụ trong tin bị đổi dạng: {phu}")

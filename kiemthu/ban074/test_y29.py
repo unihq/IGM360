@@ -143,6 +143,7 @@ class KiemHoSoTrongOLuu(unittest.TestCase):
         self.assertIn("const dongNguon = n => tenNguon(n) + ' · ' + moHinhDong(n.mohinh_gannhat, n);", js)
         self.assertIn("const moHinhDong = (ma, n) => tenMh(", js)                   # QĐ178: 01 hàm rút gọn dùng chung
         self.assertIn("'<div class=\"tn-meta\"' + (tieuTraLoi(x) ? ' title=\"' + esc(tieuTraLoi(x)) + '\"' : '') + '>' + (typeof nhanHtml === 'function' ? nhanHtml(x) : cum(nhanTraLoi(x)))", js)   # SUA-C907-NHAN 06/12/2026 (Quychuan 121, QĐ772): nhãn bọc .tt-nhan qua nhanHtml – chữ nhãn giữ nhanTraLoi · 0.7.6 QĐ189     # Z10a: dòng dưới câu trả lời
+        self.assertIn("const nhanHtml = x => nhanHtmlTu(nhanTraLoi(x),", js)   # CDA mục 102 N2 (QĐ178): chữ nhãn bọc .tt-nhan vẫn lấy từ nhanTraLoi
         self.assertIn("(tenNguon(timNguon(d.goithu)) || k.nguon)", js)
         tc = (GOC / "maychu/hethong/mohinh/trochuyen.py").read_text(encoding="utf-8")
         self.assertIn('tl["nguon"], tl["nguon_id"] = kq["nguon"], kq.get("nguon_id")', tc)
