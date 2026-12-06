@@ -204,6 +204,9 @@ def cham(bai, d):
                 kq.append(f"hộp che hàng nút tin AI: đáy hàng {me[3]} > đỉnh hộp {h[1]}")
             if (g.get("so_nut") or 0) < 4 or g.get("nut_ngoai"):
                 kq.append(f"hàng nút tin AI: {g.get('so_nut')} nút hiện (cần ≥ 04), {g.get('nut_ngoai')} nút ra ngoài vùng tin")
+            t = g.get("than")   # CPO 06/12/2026 (QĐ723; QĐ766 dải 38, QĐ767; CDA mục 98.6): vùng tin không lấn dải 38 bên phải
+            if not t or t[2] > cw - 38 + 0.5:
+                kq.append(f"vùng tin lấn dải 38: mép phải {t[2] if t else None} > {cw - 38}")
         if g.get("dong") is not True:
             kq.append("bấm ✕ không đóng hộp báo")
     elif bai == "M30":   # SUA-C905 (CPO 06/12/2026; luật T905 CDO 117; QĐ766)
