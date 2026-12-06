@@ -551,6 +551,10 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .tt-cx-ds button{width:32px;height:32px;border:0;background:none;border-radius:50%;font-size:18px;line-height:1;cursor:pointer}
 .tt-cx-ds button[aria-pressed="true"]{background:var(--xam)}
 .mb .tn.mo .tn-hang .nut-ico,.mb .tn.mo .tn-meta .nut-ico,.mb .tt-cx-ds button{width:44px;height:44px}
+/* SUA-C907 (CPO 06/12/2026, QĐ723; QA c907 360 / 390 / 414): chạm tin AI ở điện thoại – hàng giờ · Trích dẫn · Ghim · Sao chép ·
+   nhãn nguồn · mô hình · cảm xúc (nút 44) không xuống dòng, dài hơn cột tin → vùng tin giãn, khung nhìn điện thoại giãn (390 → 397;
+   QA đo 429), hộp báo fixed rộng theo, ✕ ra ngoài màn, đè ô nhập. Hàng xuống dòng trong khung, không ẩn nút nào */
+.mb .tn.ai .tn-meta{flex-wrap:wrap;row-gap:4px}
 /* 0.11.0 P16 T7-07 PD58 cụm d: nút chọn nhanh cuối tin AI (bản vẽ chat.js dòng 196; nhãn cỡ 11 của bản vẽ → 12 theo Quychuan 06 cỡ) */
 .tt-cn{align-self:stretch;border-top:1px solid var(--ke);padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .tt-cn-dau{display:flex;gap:8px;align-items:center;font-size:13px}

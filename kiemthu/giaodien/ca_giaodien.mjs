@@ -924,6 +924,24 @@ const DO_M30 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
   const kq = {cach, W: innerWidth, bang: R(b), duoi: R(d), cuon_ngang: document.documentElement.scrollWidth > innerWidth + 1};
   MH.noi = null; veNutMh(); await ngu(200); return kq; })()`;
 
+// M31 (SUA-C907, CPO 06/12/2026; QĐ763, QA c907 360 / 390 / 414): hộp báo "Tin này không còn…" đang hiện, chạm tin AI có nhãn nguồn · mô hình
+// dài (lượt thật; máy thử chưa có nguồn AI nên đặt chữ nhãn mẫu) – khung nhìn không giãn, hộp + ✕ trọn trong màn, hộp 0 đè ô nhập, hàng nút
+// tin AI không bị hộp che và đủ nút, bấm ✕ đóng được. Cuộc m25-ht (maythu_ci.gieo_m25 – có ở mọi phần)
+const DO_M31 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { await moHt('m25-ht'); ve(); await ngu(800); if (typeof cuonDay === 'function') cuonDay(true); await ngu(300); } catch (e) { return {loi_man: 'mở cuộc: ' + e.message}; }
+  const ai = [...document.querySelectorAll('#ds-tin > .tn.ai')].filter(e => e.getClientRects().length), tn = ai[ai.length - 1]; if (!tn) return {loi_man: 'không thấy tin AI'};
+  const m = tn.querySelector('.tn-meta:not(.mh-vang)'), nh = m && [...m.childNodes].find(n => n.nodeType === 3); if (!nh) return {loi_man: 'không thấy nhãn nguồn'};
+  nh.textContent = 'ChatGPT Plus\u00a0· GPT-5.1 Codex Max (số mẫu)';
+  bao('Tin này không còn trong lịch sử đã lưu', 'thongtin'); await ngu(600);
+  const p = tn.querySelector('.tn-noi .mk') || tn.querySelector('.tn-noi'); p.click(); await ngu(800);
+  const R = e => { const r = e.getBoundingClientRect(); return [r.left, r['top'], r.right, r.bottom].map(x => +x.toFixed(1)); };
+  const h = document.querySelector('#tb-msg'), x = h && h.querySelector('.hb-dong'), n = document.querySelector('#p08 .tc-nhap'), t = document.querySelector('#p08 .tc-than');
+  if (!h || h.hidden || !x || !n) return {loi_man: 'hộp báo / ✕ / ô nhập không hiện'};
+  const nut = [...m.querySelectorAll('button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
+  const kq = {W: innerWidth, cw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, mo: tn.classList.contains('mo'),
+    hop: R(h), x: R(x), nhap: R(n), than: t ? R(t) : null, meta: R(m), so_nut: nut.length, nut_ngoai: nut.filter(b => { const r = b.getBoundingClientRect(); return r.right > (t ? t.getBoundingClientRect().right : innerWidth) + 0.5; }).length};
+  x.click(); await ngu(300); kq.dong = h.hidden; return kq; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -964,6 +982,7 @@ for (const kho of KHO) {
   if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)
   if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
+  if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907
   if (BAI.includes('M30')) CA.push({ten: 'M30_bang', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 400, do: DO_M30, anh: false});   // SUA-C905
   if (BAI.includes('M19')) CA.push({ten: 'M19_dai', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M19), cho_sau: 500, do: DO_M19, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 T10-02
   if (BAI.includes('M03')) CA.push({ten: 'M03_p08', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08, CHEN('08')), cho_sau: 500, do: DO_M03, anh: false});

@@ -2804,6 +2804,7 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
   const app = document.querySelector('#app'); if (!app || !app.classList.contains('mb') || e.closest('button,a,input,textarea,summary')) return;
   const tn = e.closest('#ds-tin .tn'); document.querySelectorAll('#ds-tin .tn.mo').forEach(o => { if (o !== tn) o.classList.remove('mo'); });
   if (tn) tn.classList.toggle('mo');
+  if (tn && typeof baoCho === 'function') baoCho();   // SUA-C907 (QĐ763): hàng nút điện thoại xuống dòng làm tin cao thêm – hộp báo đang hiện thì chừa chỗ lại
 });
 // Cụm b – khối trích trên ô nhập (QĐ747 bản vẽ P16_trich_*: ngay trên ô nhập, cách 8 px, cùng mép trái / phải; nền --xam, bo 8, 0 vạch trái;
 // icon ngoặc kép + chữ cắt 02 dòng + nút ✕ "Bỏ trích dẫn"; chữ QĐ748 P16-02, P16-03). Gửi: chữ trích thành dòng "> " trước câu hỏi

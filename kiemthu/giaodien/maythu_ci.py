@@ -45,6 +45,8 @@ LUOT = [
     ("M19", {"BAI": "M19", "KHO": "1440,1024,390"}),   # 0.11.0 T10-02 (QĐ456, QĐ701, QĐ765, QĐ766): dải chừa linh vật nép màn 08
     ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360"}),   # SUA-C905 (luật T905, QĐ766): bảng chọn mô hình trong khung đáy – Sáng
     ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360", "CHEDO": "toi"}),   # SUA-C905 – Tối
+    ("M31", {"BAI": "M31", "KHO": "414,390,360"}),   # SUA-C907 (QĐ763, QA c907): hộp báo sau khi chạm tin AI nhãn dài – Sáng
+    ("M31", {"BAI": "M31", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-C907 – Tối
     ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
@@ -82,7 +84,7 @@ LUOT = [
 # (cột "Giây" của bảng tóm tắt từng phần).
 PHAN_DO = os.environ.get("PHAN_DO", "")
 SO_PHAN = 3
-NHOM_DO = {"M19": 2, "M01K": 2, "M30": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
+NHOM_DO = {"M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
 
 
@@ -182,6 +184,28 @@ def cham(bai, d):
                     kq.append(f"{k}: cột {g.get('cot')} (cần {can})")
             if k in ("6_thu", "7_thu_tai_lai") and len(g.get("dai_nut") or []) != 3:
                 kq.append(f"{k}: dải có {len(g.get('dai_nut') or [])} nút (cần 03)")
+    elif bai == "M31":   # SUA-C907 (CPO 06/12/2026: hộp trọn trong màn, ✕ trong màn, đè ô nhập 0, bấm ✕ đóng được; QĐ763 0 che hàng nút tin cuối)
+        if g.get("loi_man"):
+            kq.append(f"không đo được: {g.get('loi_man')}")
+        else:
+            cw, h, x, n, me = g.get("cw"), g.get("hop"), g.get("x"), g.get("nhap"), g.get("meta")
+            if not g.get("mo"):
+                kq.append("chạm tin AI không hiện hàng nút")
+            if g.get("W") != cw or (g.get("sw") or 0) > cw:
+                kq.append(f"khung nhìn giãn: cửa sổ {g.get('W')}, khung {cw}, bề rộng trang {g.get('sw')}")
+            if h[0] < -0.5 or h[2] > cw + 0.5:
+                kq.append(f"hộp báo ra ngoài màn: {h} (khung {cw})")
+            if x[0] < -0.5 or x[2] > cw + 0.5:
+                kq.append(f"nút ✕ ra ngoài màn: {x}")
+            de = max(0, min(h[2], n[2]) - max(h[0], n[0])) * max(0, min(h[3], n[3]) - max(h[1], n[1]))
+            if de > 0:
+                kq.append(f"hộp đè ô nhập {de:.0f} px²: hộp {h}, ô nhập {n}")
+            if me[3] > h[1] + 0.5:
+                kq.append(f"hộp che hàng nút tin AI: đáy hàng {me[3]} > đỉnh hộp {h[1]}")
+            if (g.get("so_nut") or 0) < 4 or g.get("nut_ngoai"):
+                kq.append(f"hàng nút tin AI: {g.get('so_nut')} nút hiện (cần ≥ 04), {g.get('nut_ngoai')} nút ra ngoài vùng tin")
+        if g.get("dong") is not True:
+            kq.append("bấm ✕ không đóng hộp báo")
     elif bai == "M30":   # SUA-C905 (CPO 06/12/2026; luật T905 CDO 117; QĐ766)
         b, du, w = g.get("bang"), g.get("duoi"), g.get("W")
         if g.get("loi_man") or not b or not du:
@@ -845,7 +869,7 @@ def main():
             gui(mo, "/dangnhap/ma2lop", {"ma_tam": b1["ma_tam"], "ma": totp.ma_cua_buoc(khoa, totp.buoc())})
         phien = next(c.value for c in kho if c.name == "igm360_phien")
         che(phien)
-        if any(x == "M25" for x, _ in LUOT):   # 0.11.0 P19 PD84: dữ liệu giả M25 (cuộc, tin AI, tệp trong thư mục lượt) trên thư mục tạm của lượt này
+        if any(x in ("M25", "M31") for x, _ in LUOT):   # 0.11.0 P19 PD84: dữ liệu giả M25 (cuộc, tin AI, tệp trong thư mục lượt) trên thư mục tạm của lượt này; SUA-C907: M31 dùng cuộc m25-ht
             gieo_m25(dl, phien, int(os.environ.get("CONG_NGHE", "8393")))
         for bai, bien in LUOT:
             if (bai, bien) not in chon:   # SUA-CI-40P: lượt thuộc phần kia (dữ liệu M25 vẫn gieo theo đủ LUOT ở trên)
