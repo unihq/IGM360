@@ -238,7 +238,9 @@ class KiemM13Node(unittest.TestCase):
         i = html.index("/* SUA-M13-UT (QĐ770")
         css = html[i:html.index("</style>", i)]
         self.assertIn("#app.mb #p13 .o-goi>.dong>.ttd-uu{align-self:last baseline;line-height:17px}", css)
-        self.assertIn("#p13 .vc-hm2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr))", css)
+        # CDO SOAT-M13-UT 132 mục 12 (QĐ770 ảnh 448, QĐ773 ảnh 451 – điện thoại "Cửa sổ 05 giờ │ Tuần này" 02 cột): 112 px làm 360 / 390 xuống
+        # 01 cột (thẻ cao thêm 90 px) → 85 px: 1024 01 cột, 1280 / 360 / 390 / 414 / 1440 02 cột (đo CDO)
+        self.assertIn("#p13 .vc-hm2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,85px),1fr))", css)
         self.assertNotIn("grid-template-columns:1fr 1fr", css[css.index("#p13 .vc-hm2{"):])
         self.assertIn("#app:not(.mb) #p13 .vc-nut>.btn{max-width:100%;height:auto;min-height:32px;padding-block:6px;white-space:normal", css)
         js = (GOC / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8")
