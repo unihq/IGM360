@@ -137,3 +137,14 @@
 #s01 .lv-o .huy{animation:dn3-huy-cho 3.6s infinite}
 :is(#s01,.lvn).tinh .lv-goc *,#s01.tinh .nen *,#s01.tinh .kb,#s01.tinh .kb-vat,#s01.tinh .qd,#s01.tinh .lv-dat{animation:none!important}
 #s01.tinh .nen-lop,#s01.tinh .kx-bay{transform:none!important}
+/* T10-03 Tối (CPO A; QĐ692 (1), QĐ558): bảng màu DM lv_tn.js – chỉ .lvn mang .lv-toi; Sáng, #s01 giữ nguyên */
+:is(#s01,.lvn).lv-toi .lv-o [fill="#FFFFFF"]{fill:#C7C7C7}
+:is(#s01,.lvn).lv-toi .lv-o [fill="#1456F0"]{fill:#6F95ED}
+:is(#s01,.lvn).lv-toi .lv-o [fill="#0E44C4"]{fill:#678EEB}
+:is(#s01,.lvn).lv-toi .lv-o [stroke="#1456F0"]{stroke:#6F95ED}
+:is(#s01,.lvn).lv-toi .lv-o [stroke="#0E44C4"]{stroke:#678EEB}
+:is(#s01,.lvn).lv-toi .lv-o [fill="url(#vang-sang)"]{fill:url(#vang-sang-toi)}
+:is(#s01,.lvn).lv-toi .lv-xanh .lv-canh{filter:drop-shadow(0 calc(17.17px*var(--k)) calc(40px*var(--k)) rgba(0,0,0,.45))}
+:is(#s01,.lvn).lv-toi .lv-cau{background:radial-gradient(ellipse 30% 22% at 33% 24%,rgba(255,255,255,1),rgba(255,255,255,0)),radial-gradient(circle at 50% 122%,rgba(111,149,237,.5),rgba(111,149,237,0) 50%),radial-gradient(circle at 37% 30%,rgba(103,142,235,0) 30%,rgba(103,142,235,.1) 58%,rgba(103,142,235,.3) 84%,rgba(103,142,235,.46) 100%),#C7C7C7}
+:is(#s01,.lvn).lv-toi .tay{background:radial-gradient(ellipse 34% 26% at 36% 26%,rgba(255,255,255,1),rgba(255,255,255,0)),radial-gradient(circle at 38% 30%,rgba(103,142,235,0) 30%,rgba(103,142,235,.16) 58%,rgba(103,142,235,.46) 100%),#C7C7C7}
+:is(#s01,.lvn).lv-toi .lv-cham{background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.6),rgba(255,255,255,0) 40%),radial-gradient(circle at 45% 40%,#6F95ED 50%,#678EEB 100%)}

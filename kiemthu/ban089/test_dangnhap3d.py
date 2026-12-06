@@ -51,7 +51,8 @@ def quy_tac(css):
 # khối bay .kb*, .kx-*, quỹ đạo .qd*, .sk*, dấu .huy, .dong-tu, .dt-vao) giữ #s01 thuần – màu nền xanh ngoại lệ không lan.
 NOI_LVN = {"lv-canh", "lv-xanh", "lv-dat", "lv-goc", "lv-nguoi", "lv-cau", "v1", "mat-truoc", "lv-vai", "tay", "tay-trai", "tay-phai",
            "vang-ngoai", "vang", "lv-cham", "giot", "m-cuoi", "m-lo", "m-thuong", "mi-cuoi", "mi-lo", "mi-thang", "mi-thuong", "lv-mat",
-           "dt-chao", "dt-xong", "dt-loi", "dt-danglam", "dt-chay", "c-thuong", "c-xong", "c-loi", "lv-o", "tinh"}
+           "dt-chao", "dt-xong", "dt-loi", "dt-danglam", "dt-chay", "c-thuong", "c-xong", "c-loi", "lv-o", "tinh",
+           "lv-toi"}   # T10-03 (CPO TRA-HOI-T1003-TOI: A, nới theo lớp như G2): .lvn chế độ Tối – #s01 không mang lớp này
 TT_LVN = ":is(#s01,.lvn)"
 MAU_NGOAI_LE = re.compile(r"#0E44C4|rgba\(14,68,196|rgba\(8,30,90|linear-gradient\(160deg", re.I)
 
@@ -75,7 +76,8 @@ def loi_bo_chon(css):
         for x in tach_chon(chon):
             if x.startswith(TT_LVN):
                 sau = x[len(TT_LVN):]
-                if not (sau.startswith(" .") or sau.startswith(".tinh ")) or not set(re.findall(r"\.([\w-]+)", sau)) <= NOI_LVN:
+                # T10-03 (CPO TRA-HOI-T1003-TOI): + tiền tố .lv-toi (Tối của linh vật nổi)
+                if not (sau.startswith(" .") or sau.startswith(".tinh ") or sau.startswith(".lv-toi ")) or not set(re.findall(r"\.([\w-]+)", sau)) <= NOI_LVN:
                     loi.append(x)
             elif not re.match(r"#s01(?![\w-])", x):
                 loi.append(x)
@@ -236,7 +238,8 @@ class KiemTep088(unittest.TestCase):
     def test_ngoai_le_mau_chi_trong_s01(self):
         self.assertEqual(loi_bo_chon(self.css), [])                               # T10-01: #s01 hoặc :is(#s01,.lvn) + lớp hình
         for gia in (".lvn .be{x:1}", ":where(#s01,.lvn) .be{x:1}", ":is(#s01,.lvn) .be i{background:#0E44C4}", "body .lv-cau{x:1}",
-                    ":is(#s01,.lvn) .dia{x:1}", ":is(#s01,.lvn) .nen *{x:1}", ":is(#s01,.lvn).nen-lop{x:1}", ".lv-cau{x:1}"):
+                    ":is(#s01,.lvn) .dia{x:1}", ":is(#s01,.lvn) .nen *{x:1}", ":is(#s01,.lvn).nen-lop{x:1}", ".lv-cau{x:1}",
+                    ":is(#s01,.lvn).lv-toi .be{x:1}", ":is(#s01,.lvn).lv-toi.dia{x:1}", ".lv-toi .lv-cau{x:1}"):   # T10-03: .lv-toi không mở cửa cho bệ / đĩa
             self.assertTrue(loi_bo_chon(gia), gia)                                # bài bắt được bộ chọn giả (CDA 85 G1, G2)
         st = re.findall(r"<style>(.*?)</style>", self.ix, flags=re.S)
         for chon, khoi in quy_tac("\n".join(st)):

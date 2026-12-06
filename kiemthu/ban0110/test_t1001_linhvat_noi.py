@@ -93,7 +93,8 @@ class KiemHopDong(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion:reduce){:is(#s01,.lvn) .lv-goc *{animation:none!important}}", self.css3d)
         self.assertIn(":is(#s01,.lvn).tinh .lv-goc *,#s01.tinh .nen *,", self.css3d)
         self.assertEqual(self.css3d.count("!important"), 7)   # như 1288279 (đo git show)
-        self.assertIn("['.be', '.lv-dat'].forEach(q => { const x = v.querySelector(q); if (x) x.remove(); });", self.k)   # G5: không chép bệ
+        # G5: không chép bệ; T10-03 (CPO GIAO-T1003, QĐ442 d, CDO 128 V6): giữ bóng đất .lv-dat
+        self.assertIn("const be = v.querySelector('.be'); if (be) be.remove();", self.k)
         self.assertIn("v.querySelectorAll('.huy').forEach(x => x.remove());", self.k)
 
     def test_ngan_cai_dat(self):   # L2 + QĐ692 I02; vị trí theo ảnh LV_S_1024_Macdinh (trước Tài khoản và 02 lớp)
@@ -233,7 +234,8 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(kq["mot"], 1)   # K1: đúng 01
         self.assertEqual(kq["mac"], ["lvn", "50.00%", "72px", "0.3495", None, "0"])   # K2 máy tính 72 px ở 0,5; khung DM k = 72 / 206; dy = 22px × k trong CSS (0 biến --dy – test_hemau)
         self.assertEqual(kq["nut"], ["button", "button", "lvn-than", "Mở menu linh vật", None])   # K10; chưa có menu → không aria-haspopup
-        self.assertEqual(kq["than"], ["sk", "true", "lv-o lv-xanh dt-cho", ["lv-nguoi"], 0])   # bỏ bệ, bóng đất, 02 dấu xong / lỗi; Nghỉ
+        # bỏ bệ, 02 dấu xong / lỗi; Nghỉ. T10-03 (CPO GIAO-T1003, QĐ442 d, CDO 128 V6): giữ bóng đất .lv-dat
+        self.assertEqual(kq["than"], ["sk", "true", "lv-o lv-xanh dt-cho", ["lv-dat", "lv-nguoi"], 0])
         self.assertEqual(kq["bam"], ["1", "0"])   # K3
         self.assertEqual(kq["esc"], ["0", 1, "0", 0])
         self.assertEqual(kq["keo"], ["1", "25.00%"])

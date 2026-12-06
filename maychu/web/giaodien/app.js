@@ -304,8 +304,8 @@ addEventListener('pointermove', e => { const s01 = $('#s01');   // phông nền:
 // data-keo khi kéo; khóa igm360_lv_y số 0–1 kẹp 0,06–0,94, igm360_lv_tat = "1" là tắt; giá trị hỏng / trình duyệt chặn lưu → mặc định).
 // Điện thoại (CPO T1001-KEP-DT; QĐ442 đk 1, QĐ424; CDO 126 mục 8): kẹp theo thanh trên / dưới đo thật – tâm ≥ đáy thanh trên
 // + nửa cỡ + 08, tâm ≤ đỉnh thanh dưới − nửa cỡ − 08; đo 01 lần mỗi lần vẽ / đổi khổ (lvnBien), không đo lúc kéo, không ghi khóa mới.
-// Thân = bản sao hình linh vật 3D màn 01 (dangnhap3d.css :is(#s01,.lvn)), tư thế Nghỉ, bỏ bệ xanh + bóng đất + dấu xong / lỗi (vẻ
-// mặt, bóng ở T10-03); cỡ máy tính 72, điện thoại < 700 điểm ảnh 52 (thanh trượt ở T10-04); bấm chỉ bước ra / nép (menu ở T10-08);
+// Thân = bản sao hình linh vật 3D màn 01 (dangnhap3d.css :is(#s01,.lvn)), bỏ bệ xanh + dấu xong / lỗi; T10-03: giữ bóng đất, vẻ
+// mặt theo lượt (LVL); cỡ máy tính 72, điện thoại < 700 điểm ảnh 52 (thanh trượt ở T10-04); bấm chỉ bước ra / nép (menu ở T10-08);
 // 0 phím mũi tên (L4: mã gốc linh vật không có); z 15 dưới mọi thanh, menu, lớp hộp (L5); máy yếu / giảm chuyển động → .tinh (L6).
 const CHU_LVN = {mo: 'Mở menu linh vật', ten: 'Linh vật',   // QĐ692 L13 nhãn đọc; tên dòng, ngăn theo ảnh LV_S_*_Macdinh; L01 dòng phụ
   phu: 'Nổi ở mép phải mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh, kéo lên, xuống để đổi chỗ.'};
@@ -336,14 +336,32 @@ const lvnDoc = k => { try { return localStorage.getItem(k); } catch (e) { return
 const lvnGhi = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* chặn lưu: chỉ mất phần nhớ */ } };
 const lvnTat = () => lvnDoc(LVN.tat) === '1';
 const lvnDatY = (g, y) => { g.style['top'] = (lvnKep(y) * 100).toFixed(2) + '%'; };
+// 0.11.0 T10-03 – vẻ mặt theo lượt AI (QĐ424; CDO 128 V1–V10; CPO 10:00 + 10:08). Trạng thái lấy từ sự kiện lượt trong theoLuot, không đọc
+// dòng trạng thái bong bóng (CDO 128 mục 2). Như mã gốc linh vật (QĐ721, tailieu/Songuongoc.md): Xong giữ 1.700 ms rồi về Nghỉ (pet.js 259); Dừng về Nghỉ, không diễn Xong
+// (pet.js 1080); luồng đóng → Nghỉ (app.js 1596 turnDone); không chào ngoài màn 01 (pet.js 257–262 không có chào – T3-4).
+const LV_LUOT = {buoc: 'chay', lam_lai: 'chay', chu: 'danglam', xong: 'xong', loi: 'loi', dung: 'cho'};
+const LVL = {tt: 'cho', id: null, hen: 0, giu: 1700};   // TẠM HC-C10-10 (dung gồm cả chờ duyệt → Nghỉ), HC-C10-11 (Lỗi giữ 1.700 ms như Xong) – chờ anh duyệt
+function lvTheoLuot(tt) {   // đặt lớp dt-* cho linh vật nổi đang có; Xong / Lỗi tự về Nghỉ sau LVL.giu ms; lượt mới hủy hẹn cũ
+  clearTimeout(LVL.hen); LVL.hen = 0; LVL.tt = tt;
+  if (tt === 'xong' || tt === 'loi') LVL.hen = setTimeout(() => { LVL.hen = 0; lvTheoLuot('cho'); }, LVL.giu);
+  try { const g = document.getElementById('lvn'), o = g && g.querySelector('.lv-o'); if (o) o.className = 'lv-o lv-xanh dt-' + tt; }
+  catch (e) { /* linh vật lỗi: bỏ qua, trang vẫn dùng được */ }
+}
+function lvLuotMoi(id) { if (LVL.id !== id) { LVL.id = id; lvTheoLuot('chay'); } }   // nối lại cùng lượt (moHt luot_dang): giữ, sự kiện phát lại đặt tiếp
+function lvSuKien(e) { const tt = e && LV_LUOT[e.loai]; if (tt && (tt !== LVL.tt || LVL.hen)) lvTheoLuot(tt); }
+// Tối (CPO TRA-HOI-T1003-TOI: A; QĐ692 (1) bộ vẻ mặt Sáng / Tối, QĐ558): lớp .lv-toi trên .lvn theo html.toi – màu ở dangnhap3d.css
+const lvnToi = () => !!(document.documentElement && document.documentElement.classList.contains('toi'));
+function lvnMau() { const g = document.getElementById('lvn'); if (g) g.classList.toggle('lv-toi', lvnToi()); }   // đổi chế độ lúc đang mở
+if (typeof MutationObserver === 'function' && typeof document === 'object' && document.documentElement)
+  new MutationObserver(lvnMau).observe(document.documentElement, {attributes: true, attributeFilter: ['class']});
 function lvnDung() {
   const g = document.createElement('div'); g.id = 'lvn'; g.className = 'lvn'; g.dataset.ra = '0';
   const b = document.createElement('button'); b.type = 'button'; b.className = 'lvn-than'; b.setAttribute('aria-label', CHU_LVN.mo);
   const sk = document.createElement('span'); sk.className = 'sk'; sk.setAttribute('aria-hidden', 'true');
   const mau = document.querySelector('#s01 .sk-dt .lv-o');   // chép hình, không chép id (defs SVG ở màn 01 dùng chung – CDA 85 G7)
-  if (mau) { const v = mau.cloneNode(true); v.className = 'lv-o lv-xanh dt-cho';
-    ['.be', '.lv-dat'].forEach(q => { const x = v.querySelector(q); if (x) x.remove(); });
-    v.querySelectorAll('.huy').forEach(x => x.remove());   // CDA 85 G5: không chép bệ
+  if (mau) { const v = mau.cloneNode(true); v.className = 'lv-o lv-xanh dt-' + LVL.tt;   // T10-03: dựng lại (đổi khổ, tắt / bật) mang trạng thái lượt
+    const be = v.querySelector('.be'); if (be) be.remove();   // CDA 85 G5: không chép bệ; T10-03 (QĐ442 d, CDO 128 V6): giữ bóng đất .lv-dat
+    v.querySelectorAll('.huy').forEach(x => x.remove());
     sk.appendChild(v); }
   b.appendChild(sk); g.appendChild(b);
   b.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; LVN.keo = {id: ev.pointerId, x: ev.clientX, y: ev.clientY, dang: false};
@@ -369,7 +387,7 @@ function lvnVe() {   // cuối ve() và khi đổi khổ: màn 01 / đang tắt 
     document.body.classList.toggle('lvn-bat', true);
     if (!g) g = lvnDung();
     const dt = lvnDt(), co = dt ? 52 : 72;
-    g.classList.toggle('dt', dt); g.classList.toggle('tinh', lvTinh());
+    g.classList.toggle('dt', dt); g.classList.toggle('tinh', lvTinh()); g.classList.toggle('lv-toi', lvnToi());
     g.style.setProperty('--co', co + 'px'); g.style.setProperty('--k', (co / 206).toFixed(4));
     LVN.bien = lvnBien(dt, co);   // đo thanh sau khi đặt cỡ, ngoài setProperty (G02)
     if (!LVN.keo) lvnDatY(g, lvnY(lvnDoc(LVN.ky), dt));
@@ -3395,8 +3413,10 @@ async function xongLuot(ds, tl, gh) {   // T1, T2: thay toàn bộ phần đang 
 function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id; if (typeof tdVeNutDung === 'function') tdVeNutDung();   // T7-08: lượt mới – nút Dừng về ô vuông
   const es = new EventSource('/api/trochuyen/luot/' + encodeURIComponent(id) + '/sukien'); LUOT.es = es;
   if (typeof huChay === 'function') huChay(huNhip);   // 0.11.0 T7-05: đồng hồ giây HU2 (giữ mốc lúc bong bóng mở)
+  if (typeof lvLuotMoi === 'function') lvLuotMoi(id);   // 0.11.0 T10-03: lượt mới → Đang nghĩ; nối lại cùng lượt giữ
   const hu = e => { if (typeof huSuKien === 'function' && huSuKien(e)) huVe(); };   // PD56: buoc, buoc_ct, chữ đầu, đổi nguồn → vẽ lại dòng trạng thái
   es.onmessage = m => { if (LUOT.id !== id) return; let e; try { e = JSON.parse(m.data); } catch (_) { return; }
+    if (typeof lvSuKien === 'function') lvSuKien(e);   // 0.11.0 T10-03: vẻ mặt linh vật nổi theo sự kiện lượt
     if (e.loai === 'chu') { LUOT.chu += e.them || ''; hu(e); henVe(); }
     else if (e.loai === 'lam_lai') { LUOT.chu = ''; hu(e); henVe(); }                   // T3, H8: xóa sạch chữ dở
     else if (e.loai === 'buoc' || e.loai === 'buoc_ct') hu(e);
@@ -3405,7 +3425,8 @@ function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id; if (typeof tdVeNutDung =
       if (e.loai === 'xong' && !e.luot_tiep && typeof gySauLuot === 'function') gySauLuot(pX); }   // T8-07 PD63: gợi ý câu tiếp
     else if (e.loai === 'loi') { boLuot(); if (D.htId) moHt(D.htId); } };              // N3, M2: tải lại cuộc, không để chữ dở
   // QĐ358 N2 câu 2: luồng đóng → tự tải lại hội thoại; chỉ khi tải lại cũng lỗi mới hỏi lại luồng để lấy câu báo của máy chủ
-  es.onerror = () => { if (es.readyState === 2 && LUOT.id === id) { boLuot(); if (D.htId) moHt(D.htId).catch(async () => {
+  es.onerror = () => { if (es.readyState === 2 && LUOT.id === id) { boLuot(); if (typeof lvTheoLuot === 'function') lvTheoLuot('cho');   // T10-03: luồng đóng → Nghỉ
+    if (D.htId) moHt(D.htId).catch(async () => {
     try { await api('/trochuyen/luot/' + encodeURIComponent(id) + '/sukien'); } catch (e) { bao(cau(e.message), 'loi'); } }); } }; }
 // QĐ347 H1, QĐ352: đang chờ cập nhật – câu báo ngay dưới câu hỏi vừa gửi (khung "Cần xem", không ghi vào hội thoại,
 // vẽ lại khung chat thì mất), câu hỏi trở lại ô nhập. Chữ đúng chữ máy chủ trả (đã duyệt), không thêm dấu.
