@@ -42,7 +42,8 @@ class KiemCssDai(unittest.TestCase):
 
     def test_khong_dat_dai_bang_dem_phai(self):   # QĐ456: dải ngoài vùng cuộn – không đệm phải 36 / 38
         for m in re.finditer(r"[^{}]*\.tc-(?:than|day)[^{}]*\{([^}]*)\}", self.h):
-            self.assertNotRegex(m.group(1), r"padding-right:3[68]px", m.group(0)[:120])
+            # N1 (CDA phiếu 23 mục 96.1, CPO 06/12/2026; căn cứ QĐ456): siết – bắt cả padding-inline-end, padding-inline, padding gộp, có dấu cách
+            self.assertNotRegex(m.group(1), r"padding-(?:right|inline-end)\s*:\s*3[68]px|padding(?:-inline)?\s*:[^;}]*\b3[68]px", m.group(0)[:120])
         self.assertNotIn("padding-right:36px", self.h)
         self.assertNotIn("padding-right:38px", self.h)
 
