@@ -81,6 +81,10 @@ _NGHIENG = re.compile(r"(?<![\w*])\*(?!\s)([^*\n]+?)\*(?![\w*])")
 _DAU_DONG = re.compile(r"^[ \t]*(?:#{1,6}\s+|>\s?|\d+[.)]\s+|[-*•+]\s+)", re.M)
 _KE_BANG = re.compile(r"^[ \t]*\|?[ \t]*:?-{3,}[^\n]*\n?", re.M)
 _BIEN_BANG = re.compile(r"^[ \t]*\|[ \t]*|[ \t]*\|[ \t]*$", re.M)
+# SUA-LS-RONG (CPO 07/12/2026): dấu định dạng lẻ còn sót (**, __, ~~, ``, _, ~, `) không dính chữ cái / chữ số → bỏ;
+# dấu nằm trong chữ (ten_bien, ~5) và 01 dấu * đứng riêng (phép nhân "2 * 3") giữ
+_DAU_LE = re.compile(r"(?<![^\W_])(?:[*_~`]{2,}|[_~`])(?![^\W_])")
+_CO_CHU = re.compile(r"[^\W_]")   # còn chữ cái / chữ số mới đọc ("_" là \w nhưng không đọc được)
 _DIEU_KHIEN = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 
@@ -99,6 +103,7 @@ def lam_sach(chu: str) -> str:
     s = _KE_BANG.sub("", s)
     s = _BIEN_BANG.sub("", s)
     s = _DAU_DONG.sub("", s)
+    s = _DAU_LE.sub(" ", s)
     s = re.sub(r"\s*[—–]\s*", ", ", s)
     s = re.sub(r"\s*\|\s*", ", ", s)
     s = re.sub(r"\n{2,}", ". ", s)
@@ -106,7 +111,7 @@ def lam_sach(chu: str) -> str:
     s = re.sub(r"\s*([,.])(?:\s*[,.])+", r"\1", s)
     s = re.sub(r"\s{2,}", " ", s)
     s = re.sub(r"^[\s,.]+", "", s).rstrip(" ,")
-    return s if re.search(r"\w", s) else ""
+    return s if _CO_CHU.search(s) else ""
 
 
 def kiem_than(b: bytes) -> tuple[str, str | None]:
@@ -123,7 +128,7 @@ def kiem_than(b: bytes) -> tuple[str, str | None]:
     if giong is not None and (not isinstance(giong, str) or giong not in GIONG):
         raise LoiDoc("sai_giong")
     chu = lam_sach(than["chu"])
-    if not re.search(r"\w", chu):
+    if not _CO_CHU.search(chu):   # SUA-LS-RONG: chữ chỉ còn dấu → 0 lời gọi dịch vụ giọng, không tính vào trần / phút
         raise LoiDoc("thieu_chu")
     if len(chu) > TOIDA_KYTU:
         raise LoiDoc("qua_dai")
