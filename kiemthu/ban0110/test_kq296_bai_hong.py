@@ -6,6 +6,7 @@ Sửa: bước "Chạy bài kiểm" ghi thêm chú thích "Bai hong" gồm tối
 lớp, ≤ 200 ký tự / dòng, bỏ "::"), 0 bài hỏng thì không ghi; đặt TRƯỚC ::stop-commands::. Bước chạy bằng bash -eo pipefail
 (mặc định `shell: bash` của GitHub) nên grep không thấy dòng nào không được làm đỏ bước – bài chạy thật đoạn lệnh bằng bash.
 """
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -50,11 +51,15 @@ class KiemThuTu(unittest.TestCase):
 
 @unittest.skipUnless(BASH, "máy không có bash")
 class KiemChayThat(unittest.TestCase):
-    def chay(self, noi_dung):
+    def chay(self, noi_dung, thu_muc=""):
         with tempfile.TemporaryDirectory() as tm:
-            tep = Path(tm) / "ketqua_kiem.txt"
+            noi = Path(tm) / thu_muc if thu_muc else Path(tm)
+            noi.mkdir(exist_ok=True)
+            tep = noi / "ketqua_kiem.txt"
             tep.write_bytes(noi_dung.encode("utf-8"))
-            lenh = doan_hong(buoc()).replace("/tmp/ketqua_kiem.txt", tep.as_posix())
+            # SUA-KQ296-NHAY (CPO QĐ723; QĐ681 (4); Tasklist 06/12 16:12, 19:54; QA bản đồ KQ-1..KQ-7): đường tệp tạm đi vào bash -c
+            # phải nằm trong nháy đủ kiểu (shlex.quote) – TEMP có dấu cách, $, ', ( từng làm 02–03 bài ĐỎ; nháy kép trần vẫn hỏng với $
+            lenh = doan_hong(buoc()).replace("/tmp/ketqua_kiem.txt", shlex.quote(tep.as_posix()))
             return subprocess.run([BASH, "--noprofile", "--norc", "-eo", "pipefail", "-c", lenh], capture_output=True, text=True,
                                   encoding="utf-8", timeout=60)
 
@@ -81,6 +86,15 @@ class KiemChayThat(unittest.TestCase):
         self.assertNotIn("::", than)
         self.assertNotIn("Traceback", than)
         self.assertNotIn("thụt lề", than)
+
+    def test_duong_tep_ky_tu_la(self):
+        """SUA-KQ296-NHAY: thư mục tạm chứa 04 loại ký tự từng làm bài ĐỎ (dấu cách, $, ', () – kết quả phải y như đường thường."""
+        for ten in ("thu muc co cach", "dola$x", "nhay'don", "ngoac(a)", "tron $x 'y' (z)"):
+            with self.subTest(thu_muc=ten):
+                r = self.chay("FAIL: test_x (a.K.test_x)\n", ten)
+                self.assertEqual((r.returncode, r.stdout.strip()), (0, "::notice title=Bai hong::FAIL: test_x (a.K.test_x);"), r.stderr)
+                r = self.chay("Ran 1 test in 0.1s\n\nOK\n", ten)
+                self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
 
     def test_bo_dau_lenh_trong_ten(self):
         r = self.chay("FAIL: test_x (a::b.K.test_x)\n")
