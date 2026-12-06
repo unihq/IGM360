@@ -234,7 +234,8 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(kq["man01"], 0)   # L1: màn đăng nhập 0 linh vật nổi
         self.assertEqual(kq["mot"], 1)   # K1: đúng 01
         self.assertEqual(kq["mac"], ["lvn", "50.00%", "72px", "0.3495", None, "0"])   # K2 máy tính 72 px ở 0,5; khung DM k = 72 / 206; dy = 22px × k trong CSS (0 biến --dy – test_hemau)
-        self.assertEqual(kq["nut"], ["button", "button", "lvn-than", "Mở menu linh vật", None])   # K10; chưa có menu → không aria-haspopup
+        # K10; T10-08 (bản vẽ DM QĐ692 lv_noi.js 124; Tasklist T10-08): nút mở menu nhanh → aria-haspopup="menu" (trước T10-08: chưa có menu → None)
+        self.assertEqual(kq["nut"], ["button", "button", "lvn-than", "Mở menu linh vật", "menu"])
         # bỏ bệ, 02 dấu xong / lỗi; Nghỉ. T10-03 (CPO GIAO-T1003, QĐ442 d, CDO 128 V6): giữ bóng đất .lv-dat
         self.assertEqual(kq["than"], ["sk", "true", "lv-o lv-xanh dt-cho", ["lv-dat", "lv-nguoi"], 0])
         self.assertEqual(kq["bam"], ["1", "0"])   # K3

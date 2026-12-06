@@ -1338,6 +1338,22 @@ body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 #ngan-linhvat .lv-tr{display:flex;align-items:center;gap:12px;flex:1 1 360px;min-width:0;justify-content:flex-end;flex-wrap:wrap}
 #ngan-linhvat .lv-xt{width:56px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}
 #ngan-linhvat .lv-bao{display:flex;gap:8px;align-items:flex-start;flex-basis:100%;margin:8px 0 0 42px;font-size:13px;line-height:18px;color:var(--chu);padding:10px 12px;border:1px solid var(--ke);border-radius:8px}
+/* T10-08 menu nhanh (bản vẽ DM QĐ692 lv_noi.js 18–27: bên trái linh vật cách 10, giữa theo chiều dọc, 224–300 / 70vw, mục 40 / điện thoại 44, mục mờ
+   ghi lý do dòng 2, icon mờ --vien); khối <LVMENU> đẩy marginTop + maxHeight cho menu không tràn mép, không đè thanh (cuộn trong menu) */
+.lvn-menu{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);box-sizing:border-box;min-width:224px;max-width:min(300px,70vw);padding:6px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;
+ background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);pointer-events:auto}
+.lvn-menu[hidden]{display:none}
+html.toi .lvn-menu{box-shadow:0 8px 24px rgba(var(--bong),.45)}
+.lvn-mi{display:grid;grid-template-columns:18px minmax(0,1fr);column-gap:10px;align-items:center;flex:none;width:100%;min-height:40px;margin:0;padding:8px 12px 8px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;line-height:20px;color:var(--chu);text-align:left;white-space:nowrap;cursor:pointer}
+.lvn-mi span{overflow:hidden;text-overflow:ellipsis}
+.lvn-mi:hover,.lvn-mi:focus-visible{background:var(--xam)}
+.lvn-mi:focus-visible{outline:2px solid var(--xanh-chu);outline-offset:-2px}
+.lvn-mi[aria-disabled="true"]{color:var(--phu);white-space:normal;cursor:not-allowed}
+.lvn-mi[aria-disabled="true"]:hover{background:none}
+.lvn-mi[aria-disabled="true"] svg{grid-row:span 2}
+.lvn-mi small{grid-column:2;font-size:12px;line-height:16px;color:var(--phu);white-space:nowrap}
+.lvn-mi .lvm-ic0{width:18px;height:18px}
+.lvn.dt .lvn-mi{min-height:44px}
 /* </LVNOI> */
 /* 0.9.0 – phông nền Mẫu 1 + khung (ii-c2) (QĐ370, QĐ375, QĐ378, QĐ382, QĐ387). Khối dưới chép nguyên 38 quy tắc CSS DM-05i;
    mọi quy tắc khung chỉ áp #app:not(.mb); điện thoại giữ bố cục, thẻ viền --ke + bóng mềm (QĐ387 "giữ như (i)"). */

@@ -307,7 +307,7 @@ addEventListener('pointermove', e => { const s01 = $('#s01');   // phông nền:
 // Điện thoại (CPO T1001-KEP-DT; QĐ442 đk 1, QĐ424; CDO 126 mục 8): kẹp theo thanh trên / dưới đo thật – tâm ≥ đáy thanh trên
 // + nửa cỡ + 08, tâm ≤ đỉnh thanh dưới − nửa cỡ − 08; đo 01 lần mỗi lần vẽ / đổi khổ (lvnBien), không đo lúc kéo, không ghi khóa mới.
 // Thân = bản sao hình linh vật 3D màn 01 (dangnhap3d.css :is(#s01,.lvn)), bỏ bệ xanh + dấu xong / lỗi; T10-03: giữ bóng đất, vẻ
-// mặt theo lượt (LVL); cỡ theo khóa igm360_lv_co (T10-04, mặc định máy tính 72, điện thoại < 700 điểm ảnh 52); bấm chỉ bước ra / nép (menu ở T10-08);
+// mặt theo lượt (LVL); cỡ theo khóa igm360_lv_co (T10-04, mặc định máy tính 72, điện thoại < 700 điểm ảnh 52); bấm bước ra kèm menu nhanh / nép (T10-08, khối <LVMENU>);
 // 0 phím mũi tên (L4: mã gốc linh vật không có); z 15 dưới mọi thanh, menu, lớp hộp (L5); máy yếu / giảm chuyển động → .tinh (L6).
 const CHU_LVN = {mo: 'Mở menu linh vật', ten: 'Linh vật',   // QĐ692 L13 nhãn đọc; tên dòng, ngăn theo ảnh LV_S_*_Macdinh; L01 dòng phụ
   phu: 'Nổi ở mép phải mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh, kéo lên, xuống để đổi chỗ.'};
@@ -420,9 +420,14 @@ function lvAnhHong(ten) {   // A5: ảnh không tải được (tệp mất, tê
   if (LV_ANH.ten !== ten) return; lvAnhDoi(null);
   if (S.trang === '09' && S.tab === 'linhvat' && typeof veLinhVat === 'function') veLinhVat();
 }
+function lvnRa(g, ra, phim) {   // bước ra / nép – T10-08: bước ra kèm menu nhanh (bản vẽ DM QĐ692; khối <LVMENU>), nép thì đóng menu
+  g.dataset.ra = ra ? '1' : '0'; lvnCo(g);
+  if (typeof lvmBat === 'function') lvmBat(g, ra, phim);
+}
 function lvnDung() {
   const g = document.createElement('div'); g.id = 'lvn'; g.className = 'lvn'; g.dataset.ra = '0';
   const b = document.createElement('button'); b.type = 'button'; b.className = 'lvn-than'; b.setAttribute('aria-label', CHU_LVN.mo);
+  b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');   // T10-08: nút mở menu nhanh (bản vẽ DM QĐ692 lv_noi.js 124)
   const sk = document.createElement('span'); sk.className = 'sk'; sk.setAttribute('aria-hidden', 'true');
   lvnHinh(sk);   // T10-06: ảnh riêng hoặc linh vật gốc
   b.appendChild(sk); g.appendChild(b);
@@ -430,15 +435,16 @@ function lvnDung() {
     try { b.setPointerCapture(ev.pointerId); } catch (e) { /* trình duyệt cũ: kéo trong nút */ } });
   b.addEventListener('pointermove', ev => { const k = LVN.keo; if (!k || k.id !== ev.pointerId) return;
     if (!k.dang && Math.abs(ev.clientX - k.x) + Math.abs(ev.clientY - k.y) < 5) return;
+    if (!k.dang && g.dataset.ra === '1') lvnRa(g, false);   // T10-08: bắt đầu kéo thì đóng menu
     k.dang = true; g.dataset.keo = '1'; lvnDatY(g, ev.clientY / innerHeight); });
   const tha = (ev, huy) => { const k = LVN.keo; if (!k || k.id !== ev.pointerId) return; LVN.keo = null; if (!k.dang) return;
-    delete g.dataset.keo; g.dataset.ra = '0'; lvnCo(g);   // thả: hút về mép phải, nép (QĐ424, QĐ456); Trò chuyện nép tối đa 72 (QĐ701)
+    delete g.dataset.keo; lvnRa(g, false);   // thả: hút về mép phải, nép (QĐ424, QĐ456); Trò chuyện nép tối đa 72 (QĐ701)
     if (huy) { lvnDatY(g, lvnY(lvnDoc(LVN.ky), lvnDt())); return; }
     const y = lvnKep(ev.clientY / innerHeight); lvnDatY(g, y); lvnGhi(LVN.ky, String(+y.toFixed(4)));
     LVN.boBam = true; setTimeout(() => { LVN.boBam = false; }, 0); };
   b.addEventListener('pointerup', ev => tha(ev, false)); b.addEventListener('pointercancel', ev => tha(ev, true));
-  b.addEventListener('click', () => { if (LVN.boBam) { LVN.boBam = false; return; } g.dataset.ra = g.dataset.ra === '1' ? '0' : '1'; lvnCo(g); });
-  b.addEventListener('keydown', ev => { if (ev.key === 'Escape' && g.dataset.ra === '1') { ev.preventDefault(); ev.stopPropagation(); g.dataset.ra = '0'; lvnCo(g); } });
+  b.addEventListener('click', ev => { if (LVN.boBam) { LVN.boBam = false; return; } lvnRa(g, g.dataset.ra !== '1', !!ev && ev.detail === 0); });
+  b.addEventListener('keydown', ev => { if (ev.key === 'Escape' && g.dataset.ra === '1') { ev.preventDefault(); ev.stopPropagation(); lvnRa(g, false); } });
   document.body.appendChild(g); return g;
 }
 function lvnVe() {   // cuối ve() và khi đổi khổ: màn 01 / đang tắt → gỡ hẳn; còn lại đúng 01, đúng cỡ, chỗ đã nhớ
@@ -499,6 +505,153 @@ if (typeof document === 'object' && document.addEventListener)   // bài cắt k
   document.addEventListener('change', ev => { const i = ev.target; if (!i || !i.matches || !i.matches('[data-lvanh-tep]')) return;
     const f = i.files && i.files[0]; i.value = ''; if (f) lvAnhTai(f); });
 // </LVANH>
+
+// <LVMENU> 0.11.0 T10-08 – menu nhanh khi bấm linh vật (QĐ424, QĐ428 05 mục mặc định, QĐ454 "như mã gốc", QĐ692 bản vẽ DM lv_noi.js
+// menuHtml / MUC / LYDO; chữ QĐ569 (1), (2); CPO HOI-T1008 (1)–(3); Tasklist_0110 T10-08; Dauvao_Cum10_CTO T10-08; máy chủ T10-07
+// GET /linhvat/menu → {menu: {trangthai, rev, muc}}). Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md,
+// tailieu/Songuongoc.md): dashboard/pet.js veMenu, moMenu, ghimMenuTrongMan, bấm mục (991–1012: bấm hộ nút thật); pet-menu.js why
+// (138–152: mục chưa chạy được giữ chỗ, mờ + lý do) – viết lại cho 04 loại mục của IGM360.
+// - Bấm linh vật: bước ra + menu đúng danh sách, đúng thứ tự đã lưu; vẽ lại mỗi lần mở (nhãn mic, lý do theo trạng thái lúc mở – pet.js 903).
+// - Nhãn, lý do gán bằng textContent (câu hỏi mẫu, lối tắt do người dùng đặt – không innerHTML); mục mã lạ không vẽ, không chạy.
+// - Chạy: màn, lối tắt → bấm hộ mục thanh trái (giữ chặn chế độ an toàn, nạp màn của bộ bấm chung); hành động → bấm hộ nút thật / hàm có
+//   sẵn; câu hỏi mẫu → điền ô nhập (gán value) hoặc gửi bằng guiTin.
+// - Đóng: chọn mục, bấm lại linh vật, Esc, bấm ra ngoài, lăn / vuốt ngoài menu (Tasklist T10-08: bước ra ở 1024 đè thanh cuộn Cài đặt
+//   .cd-than → đóng menu / nép khi cuộn; QĐ442 đk 2, CPO 09:26 giữ K3).
+// - Menu không tràn mép (pet.js ghimMenuTrongMan; bản vẽ dat() cách mép 08), không đè thanh trên / dưới điện thoại, cụm nút đầu màn máy
+//   tính (QĐ424 "không che nút"; cùng cách đo lvnBien); cao hơn chỗ trống thì cuộn trong menu.
+const CHU_LVM = {dong: 'Đóng menu linh vật', menu: 'Menu linh vật',   // bản vẽ DM QĐ692 lv_noi.js 97, 125
+  tatMic: 'Tắt mic'};   // TẠM (CPO HOI-T1008 (3)): bản vẽ MUC chỉ có "Bật mic"; QĐ569 (1) "Bật mic / Tắt mic"
+// TẠM (CPO HOI-T1008 (2)): lối tắt chỉ mở màn, chưa áp bộ lọc đã lưu (boloc) – T10-09 tạo "Kèm bộ lọc đang chọn"
+// TẠM (CPO HOI-T1008 (1)): "Gọi bằng giọng" mờ, lý do CHU_G3['2'][0] tới T10-11 (chưa có cuộc gọi giọng)
+// Hành động: [icon, tên] – tên là số thì lấy CHU_G3['1'][số] (QĐ569 (1)), chữ thì theo bản vẽ MUC 88–93 (QĐ692); 'chedo' = icon nút Chế độ màu
+const LVM_HD = {thong_bao: ['bell', 'Thông báo'], caidat_linhvat: ['settings', 'Cài đặt linh vật'], tat_linhvat: ['power', 6],
+  bat_mic: ['mic', 'Bật mic'], goi_giong: ['audio-lines', 1], tc_moi: ['message-square-plus', 2], tim_hoithoai: ['search', 3],
+  tra_loi_nhanh: ['zap', 4], che_do_mau: ['chedo', 5], mo_capnhat: ['cloud-download', 'Cập nhật']};
+const LVM_ANTOAN = new Set(['thong_bao', 'tat_linhvat', 'che_do_mau', 'mo_capnhat']);   // chế độ an toàn: chỉ Cài đặt › Cập nhật + mục không đổi màn
+const LVM_MAC = [{loai: 'man', ma: '08'}, {loai: 'hanhdong', ma: 'thong_bao'}, {loai: 'man', ma: '13'},   // QĐ428 = MAC_DINH máy chủ (T10-07);
+  {loai: 'hanhdong', ma: 'caidat_linhvat'}, {loai: 'hanhdong', ma: 'tat_linhvat'}];                       // dùng khi chưa tải được menu
+const LVM = {ds: null, hien: [], dang: null};
+const lvmTen = v => (typeof v === 'number' ? CHU_G3['1'][v] : v);
+function lvmMuc(m, c) {   // 01 mục đã lưu + trạng thái lúc mở → {ic, nhan, ly} (ly = lý do mờ QĐ569 (2), '' = chạy được); mã lạ / sai khuôn → null
+  if (!m || typeof m !== 'object') return null;
+  const L = CHU_G3['2'], an = c.anToan ? L[1] : '';
+  if (m.loai === 'man' || m.loai === 'loitat') {
+    const ma = m.loai === 'man' ? m.ma : m.man;
+    if (typeof ma !== 'string' || !/^[0-9]{2}$/.test(ma)) return null;
+    const ten = m.loai === 'man' ? c.ten(ma) : m.nhan;
+    if (typeof ten !== 'string' || !ten) return null;
+    return {ic: m.loai === 'man' ? 'man:' + ma : 'corner-down-right', nhan: ten, ly: c.man(ma) ? an : L[0]};
+  }
+  if (m.loai === 'cauhoi') return typeof m.nhan === 'string' && m.nhan && typeof m.chu === 'string' ? {ic: 'message-square-text', nhan: m.nhan, ly: an} : null;
+  const h = m.loai === 'hanhdong' && typeof m.ma === 'string' && Object.prototype.hasOwnProperty.call(LVM_HD, m.ma) ? LVM_HD[m.ma] : null;
+  if (!h) return null;
+  const ly = c.anToan && !LVM_ANTOAN.has(m.ma) ? L[1] : m.ma === 'goi_giong' ? L[0] : m.ma === 'bat_mic' && !c.mic ? L[2]
+    : m.ma === 'tra_loi_nhanh' && !c.nhanh ? L[3] : m.ma === 'tim_hoithoai' && !c.ht ? L[4] : '';
+  return {ic: h[0], nhan: m.ma === 'bat_mic' && c.micBat ? CHU_LVM.tatMic : lvmTen(h[1]), ly};
+}
+function lvmCanh() {   // trạng thái lúc mở menu cho lvmMuc
+  let nhanh = false;
+  try { nhanh = typeof hdChon === 'function' && typeof nhanhCo === 'function' && nhanhCo(hdChon()); } catch (e) { /* chưa nạp mô hình: không có */ }
+  return {anToan: !!D.anToan, ten: ma => (typeof TEN === 'object' && TEN && TEN[ma]) || '',   // tên màn theo bộ tên đã duyệt (icon.js, QĐ88)
+    man: ma => { const e = document.querySelector('nav.menu .muc[data-trang="' + ma + '"]'); return !!e && !e.hidden; },   // mục thanh trái có, không ẩn
+    mic: typeof micCo === 'function' && micCo(window), micBat: !!MIC.R, nhanh, ht: !!D.htId};
+}
+function lvmIc(ic, mo) {   // icon 18 màu --phu như bản vẽ, mục mờ --vien (bản vẽ: ic(i, ly ? '' : …) + CSS --vien); màn: icon đã duyệt (icon.js ICO, QĐ88)
+  const s = ic.startsWith('man:') ? typeof ICO === 'object' && ICO[ic.slice(4)] : ic === 'mic' ? MIC_SVG.mic.replace('<svg', '<svg style="flex:none;color:var(--phu)"')
+    : ic === 'chedo' ? ICON[icoChedo()] : ICON[ic];
+  return s ? icoMau(s, mo ? 'var(--vien)' : 'var(--phu)', 18) : '<i class="lvm-ic0" aria-hidden="true"></i>';
+}
+function lvmVe(g) {   // vẽ lại menu (mỗi lần mở) → số mục; 01 khối .lvn-menu trước nút linh vật như bản vẽ
+  let m = g.querySelector('.lvn-menu');
+  if (!m) { m = document.createElement('div'); m.className = 'lvn-menu'; m.hidden = true; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', CHU_LVM.menu);
+    m.addEventListener('click', ev => lvmBam(g, ev)); m.addEventListener('keydown', ev => lvmPhim(g, ev)); g.insertBefore(m, g.firstChild); }
+  const c = lvmCanh(), ds = (Array.isArray(LVM.ds) ? LVM.ds : LVM_MAC).map(x => [x, lvmMuc(x, c)]).filter(x => x[1]);
+  m.replaceChildren();
+  for (const [, v] of ds) {   // innerHTML chỉ nhận chuỗi icon cố định; nhãn, lý do gán textContent
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'lvn-mi'; b.setAttribute('role', 'menuitem'); b.setAttribute('tabindex', '-1');
+    if (v.ly) b.setAttribute('aria-disabled', 'true');
+    b.innerHTML = lvmIc(v.ic, !!v.ly);
+    const t = document.createElement('span'); t.textContent = v.nhan; b.appendChild(t);
+    if (v.ly) { const s = document.createElement('small'); s.textContent = v.ly; b.appendChild(s); }
+    m.appendChild(b);
+  }
+  LVM.hien = ds.map(x => x[0]); return ds.length;
+}
+function lvmGhim(m) {   // menu trong vùng cho phép (cách mép / thanh 08); đẩy bằng marginTop như pet.js ghimMenuTrongMan (không đụng transform)
+  const khung = q => { const e = document.querySelector(q), k = e && e.getBoundingClientRect(); return k && k.height > 0 ? k : null; };
+  let tren = 8, duoi = innerHeight - 8;
+  if (lvnDt()) { const tr = khung('header.thanh-tren'), du = khung('nav.tab-duoi');
+    if (tr && tr['top'] <= 1) tren = Math.max(tren, tr.bottom + 8); if (du && du.bottom >= innerHeight - 1) duoi = Math.min(duoi, du['top'] - 8); }
+  else { const vt = khung('.vi-tri'); if (vt && vt['top'] < innerHeight / 3) tren = Math.max(tren, vt.bottom + 8); }
+  m.style.marginTop = ''; m.style.maxHeight = Math.max(88, Math.floor(duoi - tren)) + 'px';
+  const r = m.getBoundingClientRect(); if (!r.height) return;
+  const d = r['top'] < tren ? tren - r['top'] : r.bottom > duoi ? duoi - r.bottom : 0;
+  if (d) m.style.marginTop = Math.round(d) + 'px';
+}
+function lvmBat(g, mo, phim) {   // gọi từ lvnRa: mở = vẽ + hiện + giữ trong màn + tải menu mới; đóng = ẩn
+  if (mo && !lvmVe(g)) mo = false;   // menu rỗng (đã bỏ hết mục): linh vật vẫn bước ra, không mở hộp (pet.js moMenu)
+  const m = g.querySelector('.lvn-menu'), b = g.querySelector('.lvn-than');
+  if (m) m.hidden = !mo;
+  if (b) { b.setAttribute('aria-expanded', String(!!mo)); b.setAttribute('aria-label', mo ? CHU_LVM.dong : CHU_LVN.mo); }
+  if (!mo) return;
+  lvmGhim(m);
+  if (phim) { const d = m.querySelector('.lvn-mi'); if (d) d.focus(); }   // mở bằng bàn phím → tiêu điểm vào mục đầu
+  lvmNap(g);
+}
+function lvmNap(g) {   // GET /linhvat/menu mỗi lần mở, 01 lời gọi cùng lúc; khác bản đang có mà menu còn mở → vẽ lại, giữ tiêu điểm
+  if (LVM.dang) return LVM.dang;
+  LVM.dang = api('/linhvat/menu').then(r => {
+    const ds = r && r.menu && Array.isArray(r.menu.muc) ? r.menu.muc : null; if (!ds) return;
+    const doi = JSON.stringify(ds) !== JSON.stringify(LVM.ds); LVM.ds = ds;
+    if (!doi || g.dataset.ra !== '1' || document.getElementById('lvn') !== g) return;
+    const m = g.querySelector('.lvn-menu'), i = m ? [...m.querySelectorAll('.lvn-mi')].indexOf(document.activeElement) : -1;
+    lvmBat(g, true, false);
+    const ds2 = [...g.querySelectorAll('.lvn-mi')]; if (i >= 0 && ds2.length) ds2[Math.min(i, ds2.length - 1)].focus();
+  }).catch(() => { /* lỗi mạng / máy chủ: giữ menu đang có (mặc định QĐ428 khi chưa tải được) */ }).finally(() => { LVM.dang = null; });
+  return LVM.dang;
+}
+function lvmBam(g, ev) {   // bấm 01 mục
+  const b = ev.target && ev.target.closest ? ev.target.closest('.lvn-mi') : null; if (!b) return;
+  ev.stopPropagation();   // không lan tới bộ bấm chung (đóng hộp thả vừa mở hộ: chuông, chế độ màu)
+  if (b.getAttribute('aria-disabled') === 'true') return;   // mục mờ: giữ menu, không chạy
+  const x = LVM.hien[[...g.querySelectorAll('.lvn-mi')].indexOf(b)];
+  lvnRa(g, false); if (x) lvmChay(x);
+}
+function lvmPhim(g, ev) {   // phím trong menu: ↑ ↓ Home End đổi mục; Esc đóng, tiêu điểm về linh vật; Tab đóng
+  const ds = [...g.querySelectorAll('.lvn-mi')], i = ds.indexOf(document.activeElement), k = ev.key;
+  if (k === 'Escape') { ev.preventDefault(); ev.stopPropagation(); lvnRa(g, false); const b = g.querySelector('.lvn-than'); if (b) b.focus(); return; }
+  if (k === 'Tab') { lvnRa(g, false); return; }
+  const j = !ds.length ? -1 : k === 'ArrowDown' ? (i + 1) % ds.length : k === 'ArrowUp' ? (i - 1 + ds.length) % ds.length : k === 'Home' ? 0 : k === 'End' ? ds.length - 1 : -1;
+  if (j < 0) return; ev.preventDefault(); ds[j].focus();
+}
+async function lvmChay(x) {   // chạy 01 mục đã chọn (đã qua lvmMuc: mã đã biết, không mờ)
+  const bam = q => { const e = document.querySelector(q); if (e && e.click) e.click(); return !!e; };
+  const moMan = ma => (/^[0-9]{2}$/.test(ma) ? bam('nav.menu .muc[data-trang="' + ma + '"]') : false);   // chỉ mã màn nội bộ (CPO HC-C10-14)
+  const ve08 = async () => {   // việc cần Trò chuyện: mở màn 08 (như bộ bấm chung) rồi chờ nạp; điện thoại vào khung cuộc
+    if (S.trang !== '08') { S.trang = '08'; dongHop(); ve(); await napTroChuyen(); }
+    if (S.xem === 'mb' && typeof p14MbDs === 'function') p14MbDs(false); };
+  dongTha();
+  if (x.loai === 'man') { moMan(x.ma); return; }
+  if (x.loai === 'loitat') { moMan(x.man); return; }   // TẠM HOI-T1008 (2): chưa áp boloc
+  if (x.loai === 'cauhoi') { await ve08(); const o = $('#tc-o'); if (!o) return;
+    if (x.cach === 'gui') { await guiTin(x.chu); return; }   // "Gửi ngay" (QĐ569 (4))
+    o.value = x.chu; if (typeof onCao === 'function') onCao(o); o.focus(); return; }   // "Điền vào ô nhập (mặc định)"
+  if (x.loai !== 'hanhdong') return;
+  if (x.ma === 'thong_bao') bam('[data-chuong]');
+  else if (x.ma === 'che_do_mau') bam('.vi-tri > [data-chedonut]');
+  else if (x.ma === 'caidat_linhvat' || x.ma === 'mo_capnhat') { dongHop(); S.trang = '09'; S.tab = x.ma === 'mo_capnhat' ? 'capnhat' : 'linhvat'; ve(); napTab(); }
+  else if (x.ma === 'tat_linhvat') { lvnGat(false); if (S.trang === '09' && S.tab === 'linhvat' && typeof veLinhVat === 'function') veLinhVat(); }
+  else if (x.ma === 'tc_moi') { await ve08(); bam('[data-tc-moi]'); }
+  else if (x.ma === 'bat_mic') { await ve08(); bam(MIC.R ? '[data-micdung]' : '[data-mic]'); }
+  else if (x.ma === 'tim_hoithoai') { await ve08();
+    if (S.xem === 'mb') { if (typeof p14MbDs === 'function') p14MbDs(true); const i = $('#tc-tim input'); if (i) i.focus(); } else bam('[data-tc-timdai]'); }
+  else if (x.ma === 'tra_loi_nhanh') { await ve08(); const p = nhanhChon(!nhanhDang()); veHangDuoi(); p.then(() => veHangDuoi()); }
+}
+if (typeof document === 'object' && document.addEventListener) {   // bấm ra ngoài / lăn / vuốt ngoài menu → đóng menu, nép
+  const ngoai = ev => { const g = document.getElementById('lvn'); return g && g.dataset.ra === '1' && !g.contains(ev.target) ? g : null; };   // trong linh vật / menu: không đóng
+  for (const t of ['pointerdown', 'wheel', 'touchmove']) document.addEventListener(t, ev => { const g = ngoai(ev); if (g) lvnRa(g, false); }, {capture: true, passive: true});
+}
+// </LVMENU>
 
 // ---- Màn 02
 const DAU_SAU_CN = '#sau-capnhat';   // dấu trên địa chỉ trang khi tự tải lại sau cập nhật (CDO U21 G1)
