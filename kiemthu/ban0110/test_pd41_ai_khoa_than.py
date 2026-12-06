@@ -158,7 +158,7 @@ class KiemPD41(NenPD41):
         self.assertIn("40774792", dong)
         self.assertIn("MIT", dong)
         so = (GOC / "tailieu/Songuongoc.md").read_text(encoding="utf-8")
-        hang = [x for x in so.splitlines() if "40774792" in x]
+        hang = [x for x in so.splitlines() if "40774792" in x and "quytac.py" in x]   # SUA-M13-UT thêm 01 dòng 40774792 khác (khối M13_TK app.js)
         self.assertEqual(len(hang), 1)
         self.assertIn("`maychu/hethong/mohinh/quytac.py`", hang[0])
         self.assertIn("improvement_skill_patch.py", hang[0])

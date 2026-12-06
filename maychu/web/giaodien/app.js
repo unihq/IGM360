@@ -1472,12 +1472,12 @@ const oTrong = ds => [1, 2].find(n => !ds.some(x => x.taikhoan === n));
 // ▲ ▼, nút "…"); thân thẳng cột chữ tên: nhãn + "Dùng gần nhất lúc …" · dòng gói · Cửa sổ 05 giờ | Tuần này · giờ đo · "Chuyển sang
 // mã dài hạn" hiện thẳng. Gọi thử, Gỡ tài khoản (+ Lấy mã mới, Dán mã khi đã có mã dài hạn) vào nút "…". Tên không vừa ô 01 dòng cạnh
 // ▲ ▼ → ▲ ▼ ẩn, "Lên" / "Xuống" đứng đầu menu "…" (QĐ773; xét từng tài khoản – CPO 17:26).
-// Lấy từ JAVIS dashboard/console.js 3844–3880 (planAccts: hàng tài khoản – tên, trạng thái, nhãn tài khoản đang dùng = tài khoản đầu
+// Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/console.js 3844–3880 (planAccts: hàng tài khoản – tên, trạng thái, nhãn tài khoản đang dùng = tài khoản đầu
 // tiên còn chạy được, nút "…" canh phải) và 4771–4800 (menu "…": "Lên" khi không đứng đầu, "Xuống" khi không đứng cuối, mục gỡ tách
-// vạch cuối menu) – commit 40774792, MIT (tailieu/Giayphep_Javis_MIT.txt). Viết lại theo khuôn IGM360: hộp nổi role=menu #tha-ht
+// vạch cuối menu) – viết lại theo khuôn IGM360: hộp nổi role=menu #tha-ht
 // (QĐ448, không tấm trượt), lời gọi giữ nguyên (data-goithu, data-go-goi, data-md-lay, data-md-dan, data-ttd-len / data-ttd-xuong).
 const CHU_M13 = {dung: 'Đang dùng', ganNhat: 'Dùng gần nhất lúc ', chuaChay: 'Chưa chạy lượt nào'};   // QĐ771 (Tudien 87, 88); chuaChay TẠM M13-01 – CDO VE-132C, CPO 101.2 điểm 2 (QĐ648)
-// C-a (QĐ771, như JAVIS console.js 3839): tài khoản gói đứng đầu thứ tự còn chạy được (không tạm nghỉ, không mô hình hết hạn mức)
+// C-a (QĐ771, như dashboard/console.js 3839 của mã nguồn bên thứ ba): tài khoản gói đứng đầu thứ tự còn chạy được (không tạm nghỉ, không mô hình hết hạn mức)
 const vcMaDung = nguon => ((nguon || []).find(n => n.trangthai === 'dung' && n.loai === 'goi' && !n.tk_nghi_den && !(n.het_mh || []).length) || {}).ma || null;
 const vcHm = n => { const o = (ten, v, k) => { const p = pct(v), cu = k in D.hmCu ? D.hmCu[k] : (p ?? 0); D.hmCu[k] = p ?? 0;
     return '<div><span class="h phu">' + ten + '</span><div class="s"><div class="td" style="height:4px"><div class="tdf" data-w="' + (p ?? 0) + '" style="width:' + cu

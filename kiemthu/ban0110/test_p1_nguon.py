@@ -72,7 +72,9 @@ def kiem_dong_moi(cu, moi, goc):
 
 
 def tep_co_dong_nguon(goc):
-    """{đường dẫn: commit} các tệp trong maychu có dòng ghi nguồn (khuôn cách 2 mục 1 phiếu dựng)."""
+    """{đường dẫn: {commit}} các tệp trong maychu có dòng ghi nguồn (khuôn cách 2 mục 1 phiếu dựng); "" = dòng thiếu commit.
+    SUA-M13-UT (06/12/2026): 01 tệp được có nhiều dòng ghi nguồn khác commit (app.js: af8ab1be khối GOIY / LENH… + 40774792 khối
+    M13_TK) – đọc MỌI dòng, không chỉ dòng đầu; mỗi commit vẫn phải có dòng Sổ cùng tệp (QĐ471, QĐ721)."""
     kq = {}
     for tep in sorted((goc / "maychu").rglob("*")):
         if not tep.is_file() or "__pycache__" in tep.parts:
@@ -84,23 +86,24 @@ def tep_co_dong_nguon(goc):
         for d in noi.splitlines():
             if DONG_NGUON in d:
                 m = re.search(r"commit\s+([0-9a-f]{7,40})", d)
-                kq[tep.relative_to(goc).as_posix()] = m.group(1) if m else ""
-                break
+                kq.setdefault(tep.relative_to(goc).as_posix(), set()).add(m.group(1) if m else "")
     return kq
 
 
 def doi_chieu(tep_nguon, tat_ca, moi):
     """PD02: tep_nguon {tệp: commit}; tat_ca, moi: dòng bảng (toàn Sổ, dòng thêm ở 0.11.0). Trả danh sách lỗi."""
     loi = []
-    for t, sha in tep_nguon.items():
-        if not sha:
-            loi.append(f"{t}: dòng ghi nguồn thiếu commit")
-            continue
-        if not any(len(o) > 4 and t in duong_tep(o[4]) and sha in o[2] for o in tat_ca):
-            loi.append(f"{t}: Sổ nguồn gốc không có dòng cùng tệp, cùng commit {sha}")
+    tep_nguon = {t: {v} if isinstance(v, str) else set(v) for t, v in tep_nguon.items()}   # nhận cả dạng cũ {tệp: commit}
+    for t, ds in tep_nguon.items():
+        for sha in sorted(ds):
+            if not sha:
+                loi.append(f"{t}: dòng ghi nguồn thiếu commit")
+                continue
+            if not any(len(o) > 4 and t in duong_tep(o[4]) and sha in o[2] for o in tat_ca):
+                loi.append(f"{t}: Sổ nguồn gốc không có dòng cùng tệp, cùng commit {sha}")
     for o in moi:
         for t in duong_tep(o[4]) if len(o) > 4 else []:
-            if t.startswith("maychu/") and not t.endswith("/") and tep_nguon.get(t) != o[2]:
+            if t.startswith("maychu/") and not t.endswith("/") and o[2] not in tep_nguon.get(t, set()):
                 loi.append(f"{t}: Sổ ghi lấy mã (commit {o[2]}) mà tệp không có dòng ghi nguồn cùng commit")
     return loi
 

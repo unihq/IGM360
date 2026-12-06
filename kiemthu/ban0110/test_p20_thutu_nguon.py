@@ -223,7 +223,7 @@ class KiemPD94(unittest.TestCase):
                  " veMoHinh(); console.log(JSON.stringify($('#ds-nguonai').innerHTML));")
         self.assertIn('<span class="nhan n-xem" title="Tài khoản 1 đang tạm nghỉ đến 20:45"><i></i>Tạm nghỉ đến 20:45</span>', r)
         self.assertIn('<span class="nhan n-xem" title="het 2"><i></i>Hết hạn mức đến 21:00</span>', r)   # giờ sớm nhất
-        # SUA-M13-UT (QĐ771 C-a, như JAVIS console.js 3839): ChatGPT tài khoản 1 = tài khoản đầu còn chạy được → "Đang dùng" thay "Đã kết nối"
+        # SUA-M13-UT (QĐ771 C-a): ChatGPT tài khoản 1 = tài khoản đầu còn chạy được → "Đang dùng" thay "Đã kết nối"
         self.assertEqual((r.count("Đã kết nối"), r.count("Đang dùng")), (0, 1))
         b = chay("console.log(JSON.stringify([ttdNhan({het_mh: [{ma: 'opus'}]}, 1), ttdNhan({}, 1), ttdNhan(null, 1)]));")
         self.assertEqual(b, ['<span class="nhan n-xem" title="het 1"><i></i>Hết hạn mức</span>', "", ""])
