@@ -36,6 +36,8 @@ LUOT = [
     ("M01T", {"BAI": "M01T", "KHO": "1440,390", "MAN": "03"}),   # DUNG-P13 B: bài tự chặn đột biến cho cách đo từng dòng của M01
     ("M01H", {"BAI": "M01H", "KHO": "360,414"}),   # QĐ767 (HC-C10-13 A): điện thoại 360 / 414, cỡ 52 / 150, 0 đè – Sáng
     ("M01H", {"BAI": "M01H", "KHO": "360,414", "CHEDO": "toi"}),   # QĐ767 – Tối
+    ("M01D", {"BAI": "M01D", "KHO": "414,390,360"}),   # SUA-P08-DS (QĐ767, QA LOI-P08-DS): danh sách cuộc màn 08 điện thoại, cỡ 52 / 72 / 100 / 150 – Sáng
+    ("M01D", {"BAI": "M01D", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-P08-DS – Tối
     ("M02", {"BAI": "M02", "KHO": "1440,390"}),
     ("M03", {"BAI": "M03", "KHO": "1440,1024,390"}),
     ("M03", {"BAI": "M03", "KHO": "390", "CHEDO": "toi"}),   # L02-05PX: vạch 01 px chỉ thấy ở Tối
@@ -86,7 +88,7 @@ LUOT = [
 # (cột "Giây" của bảng tóm tắt từng phần).
 PHAN_DO = os.environ.get("PHAN_DO", "")
 SO_PHAN = 3
-NHOM_DO = {"M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M32": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
+NHOM_DO = {"M01D": 2, "M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M32": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
 
 
@@ -113,7 +115,9 @@ def cham(bai, d):
     if d.get("loi"):
         return ["lỗi chạy: " + str(d["loi"])[:120]]
     dt = d["kho"].startswith("390")
-    if bai in ("M01", "M01K", "M01H"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01
+    if bai in ("M01", "M01K", "M01H", "M01D"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
+        if bai == "M01D" and (not g.get("ds_mb") or not g.get("so_ba")):
+            kq.append(f"ca rỗng: dạng danh sách {g.get('ds_mb')}, {g.get('so_ba')} nút ⋯ hiện (cần ≥ 01)")
         if g.get("so_de"):
             kq.append(f"đè {g['so_de']}: {g['de'][:2]}")
         if g.get("so_che"):

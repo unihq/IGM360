@@ -1301,6 +1301,10 @@ body.xt-keo iframe{pointer-events:none}
    nổi → mọi trang chừa lề phải 38 (nép lộ tối đa 72 × 0,52 = 37,44); màn 08 đã có dải 38 riêng ngoài vùng cuộn (T10-02, không đệm
    khung tin) nên trừ ra. Viết lề cuối dòng (inline-end) = lề phải ở trang trái sang phải */
 body.lvn-bat .mb .trang:not(#p08){padding-inline-end:38px}
+/* SUA-P08-DS (CPO 06/12/2026, QĐ723; QĐ767 "MỌI màn", QĐ424; QA LOI-P08-DS): màn 08 dạng danh sách cuộc ở điện thoại (.ds-mb) không có
+   dải T10-02 (dải chỉ ở khung tin và hàng nhập) – nút ⋯ hàng cuộc, "Trò chuyện mới", "Tạo thư mục" sát mép phải 12 bị linh vật nép đè 15 px.
+   Cột danh sách chừa lề phải 38 như mọi trang */
+body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 /* </LVNOI> */
 /* 0.9.0 – phông nền Mẫu 1 + khung (ii-c2) (QĐ370, QĐ375, QĐ378, QĐ382, QĐ387). Khối dưới chép nguyên 38 quy tắc CSS DM-05i;
    mọi quy tắc khung chỉ áp #app:not(.mb); điện thoại giữ bố cục, thẻ viền --ke + bóng mềm (QĐ387 "giữ như (i)"). */
