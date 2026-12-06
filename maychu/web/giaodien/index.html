@@ -1338,6 +1338,34 @@ body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 #ngan-linhvat .lv-tr{display:flex;align-items:center;gap:12px;flex:1 1 360px;min-width:0;justify-content:flex-end;flex-wrap:wrap}
 #ngan-linhvat .lv-xt{width:56px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}
 #ngan-linhvat .lv-bao{display:flex;gap:8px;align-items:flex-start;flex-basis:100%;margin:8px 0 0 42px;font-size:13px;line-height:18px;color:var(--chu);padding:10px 12px;border:1px solid var(--ke);border-radius:8px}
+/* 0.11.0 T10-09a – khối Menu linh vật (bản vẽ DM lv_noi.js 46–59, ảnh LV_*_1440_Sua_Keo; QĐ692): danh sách viền 12, dòng 52, tay nắm 24 × 32 (điện thoại 44) */
+#ngan-linhvat .cg-d.lv-k{align-items:flex-start;flex-wrap:nowrap}
+#ngan-linhvat .lv-k>.cg-tt{flex:1;min-width:0}
+#ngan-linhvat .lv-dau{display:flex;align-items:baseline;gap:8px}
+#ngan-linhvat .lv-dem{font-size:12px;color:var(--phu);font-variant-numeric:tabular-nums}
+#ngan-linhvat .lv-k .cg-pt{margin-bottom:10px}
+#ngan-linhvat .lv-k .lv-bao{margin:0 0 10px}
+#ngan-linhvat .lv-mn{border:1px solid var(--ke);border-radius:12px;overflow:hidden;background:var(--khoi)}
+#ngan-linhvat .lv-mr{display:grid;grid-template-columns:24px 18px 1fr auto;align-items:center;gap:10px;min-height:52px;padding:6px 8px 6px 4px;background:var(--khoi)}
+#ngan-linhvat .lv-mr+.lv-mr{border-top:1px solid var(--ke)}
+#ngan-linhvat .lv-mr .tay{width:24px;height:32px;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;border-radius:6px;cursor:grab;touch-action:none}
+#ngan-linhvat .lv-mr .tay:focus-visible,#ngan-linhvat .lv-mr .nut-ico:focus-visible{outline:2px solid var(--xanh-chu);outline-offset:1px}
+#ngan-linhvat .lv-mr .tay0{width:24px}
+#ngan-linhvat .lv-mr .lv-tn{min-width:0;line-height:20px;font-size:14px;color:var(--chu);overflow-wrap:anywhere}
+#ngan-linhvat .lv-mr .lv-tn small{display:block;font-size:12px;line-height:16px;color:var(--phu)}
+#ngan-linhvat .lv-mr.keo{background:var(--xam);box-shadow:0 8px 24px rgba(var(--bong),.15);cursor:grabbing}
+#ngan-linhvat .lv-mr.lv-rong{display:block;min-height:0;padding:14px 16px;font-size:13px;color:var(--phu)}
+#ngan-linhvat .lv-nut{display:flex;gap:4px}
+#ngan-linhvat .lv-nut .nut-ico{width:32px;height:32px}
+#app.mb #ngan-linhvat .lv-nut .nut-ico,#app.mb #ngan-linhvat .lv-mr .tay{width:44px;height:44px}
+#app.mb #ngan-linhvat .lv-mr{grid-template-columns:44px 18px 1fr auto;gap:8px}
+#ngan-linhvat .lv-chan{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0 0}
+#ngan-linhvat .lv-chan .f1{flex:1}
+#app.mb #ngan-linhvat .lv-chan .f1{flex-basis:100%;height:0}
+#app.mb #ngan-linhvat .lv-chan .btn{flex:1 1 0;height:44px}
+#ngan-linhvat .lv-khoa{margin-top:10px}
+#ngan-linhvat .lv-tb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;line-height:18px;color:var(--chu)}
+#ngan-linhvat .lv-tb:not(:empty){margin-top:10px}
 /* T10-08 menu nhanh (bản vẽ DM QĐ692 lv_noi.js 18–27: bên trái linh vật cách 10, giữa theo chiều dọc, 224–300 / 70vw, mục 40 / điện thoại 44, mục mờ
    ghi lý do dòng 2, icon mờ --vien); khối <LVMENU> đẩy marginTop + maxHeight cho menu không tràn mép, không đè thanh (cuộn trong menu) */
 .lvn-menu{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:max-content;min-width:224px;max-width:min(300px,70vw);padding:6px;display:flex;flex-direction:column;gap:2px;overflow-x:hidden;overflow-y:auto;
