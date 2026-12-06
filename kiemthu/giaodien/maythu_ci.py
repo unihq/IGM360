@@ -32,6 +32,8 @@ TRINHDUYET = os.environ.get("TRINHDUYET") or shutil.which("google-chrome") or sh
 # Các lượt đo (bài, biến môi trường): bộ gọn cho máy GitHub, cùng phép đo với bộ tự kiểm trên máy
 LUOT = [
     ("M01", {"BAI": "M01", "KHO": "1440,390"}),
+    ("M01H", {"BAI": "M01H", "KHO": "360,414"}),   # QĐ767 (HC-C10-13 A): điện thoại 360 / 414, cỡ 52 / 150, 0 đè – Sáng
+    ("M01H", {"BAI": "M01H", "KHO": "360,414", "CHEDO": "toi"}),   # QĐ767 – Tối
     ("M02", {"BAI": "M02", "KHO": "1440,390"}),
     ("M03", {"BAI": "M03", "KHO": "1440,1024,390"}),
     ("M03", {"BAI": "M03", "KHO": "390", "CHEDO": "toi"}),   # L02-05PX: vạch 01 px chỉ thấy ở Tối
@@ -103,7 +105,7 @@ def cham(bai, d):
     if d.get("loi"):
         return ["lỗi chạy: " + str(d["loi"])[:120]]
     dt = d["kho"].startswith("390")
-    if bai in ("M01", "M01K"):   # KEP-MT: M01K chấm như M01
+    if bai in ("M01", "M01K", "M01H"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01
         if g.get("so_de"):
             kq.append(f"đè {g['so_de']}: {g['de'][:2]}")
         if g.get("so_che"):

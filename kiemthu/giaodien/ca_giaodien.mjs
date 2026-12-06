@@ -4,7 +4,7 @@
 const BAI = (process.env.BAI || 'M01,M02,M03').split(',');
 const KHO_CHON = (process.env.KHO || '1920,1440,1280,1024,390').split(',').map(Number);
 const KHO = [[1920, 1080, false], [1440, 900, false], [1366, 768, false], [1280, 800, false], [1024, 768, false], [390, 844, true],
-  [1020, 768, false], [1019, 768, false]]   // SUA-GH317: 1020 / 1019 quanh ngưỡng trần cột T10-02 – chỉ chạy khi lượt chọn (KHO)
+  [1020, 768, false], [1019, 768, false], [360, 780, true], [414, 896, true]]   // SUA-GH317: 1020 / 1019 quanh ngưỡng trần cột T10-02 – chỉ chạy khi lượt chọn (KHO)
   .filter(k => KHO_CHON.includes(k[0]));
 const CHEDO = process.env.CHEDO || 'sang';
 const MAN = (process.env.MAN || '03,04,05,06,07,08,09,10,11,12,13,14,15').split(',');
@@ -855,6 +855,14 @@ const VAO_M01K = `(async () => { const ngu = ms => new Promise(r => setTimeout(r
   if (typeof lvnVe === 'function') lvnVe(); await ngu(300); })()`;
 const DO_M01K = `(() => { const kq = ${DO_M01}; try { localStorage.removeItem('igm360_lv_y'); } catch (e) {} return kq; })()`;
 
+// M01H (QĐ767, anh 06/12/2026; QĐ424): điện thoại 360 / 414, cỡ linh vật theo khóa igm360_lv_co (52 và 150 – nép hiện tối đa 72),
+// đo như M01 (0 cặp đè > 1 px); đo xong trả khóa cỡ. 390 cỡ mặc định đã có ở M01
+const CO_M01H = (process.env.CO || '52,150').split(',');
+const VAO_M01H = co => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { localStorage.removeItem('igm360_lv_tat'); localStorage.removeItem('igm360_lv_y'); localStorage.setItem('igm360_lv_co', '${co}'); } catch (e) {}
+  if (typeof lvnVe === 'function') lvnVe(); await ngu(300); })()`;
+const DO_M01H = `(() => { const kq = ${DO_M01}; try { localStorage.removeItem('igm360_lv_co'); } catch (e) {} return kq; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -862,6 +870,7 @@ for (const kho of KHO) {
   for (const t of MAN) {
     if (BAI.includes('M01')) CA.push({ten: 'M01_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01, anh: false});
     if (BAI.includes('M01K') && !kho[2]) CA.push({ten: 'M01K_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01K), cho_sau: 500, do: DO_M01K, anh: false});   // KEP-MT
+    if (BAI.includes('M01H') && kho[2]) for (const co of CO_M01H) CA.push({ten: 'M01H_p' + t + '_' + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01H(co)), cho_sau: 500, do: DO_M01H, anh: false});   // QĐ767
     if (BAI.includes('M01C')) CA.push({ten: 'M01C_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01C, anh: false});
     if (BAI.includes('M05')) CA.push({ten: 'M05_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M05, anh: false});
     if (BAI.includes('M05D')) CA.push({ten: 'M05D_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), CHEN(t)), cho_sau: 500, do: DO_M05, anh: false});

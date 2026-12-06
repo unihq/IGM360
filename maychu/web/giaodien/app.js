@@ -364,7 +364,9 @@ function lvnDung() {
 function lvnVe() {   // cuối ve() và khi đổi khổ: màn 01 / đang tắt → gỡ hẳn; còn lại đúng 01, đúng cỡ, chỗ đã nhớ
   try {
     let g = document.getElementById('lvn');
-    if (S.g === '01' || lvnTat()) { if (g) g.remove(); LVN.keo = null; return; }
+    // QĐ767 (HC-C10-13 A, anh 06/12/2026): lớp lvn-bat trên body khi linh vật nổi đang hiện – điện thoại chừa lề phải 38 (CSS <LVNOI>)
+    if (S.g === '01' || lvnTat()) { if (g) g.remove(); LVN.keo = null; document.body.classList.toggle('lvn-bat', false); return; }
+    document.body.classList.toggle('lvn-bat', true);
     if (!g) g = lvnDung();
     const dt = lvnDt(), co = dt ? 52 : 72;
     g.classList.toggle('dt', dt); g.classList.toggle('tinh', lvTinh());

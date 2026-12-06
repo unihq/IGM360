@@ -1278,6 +1278,10 @@ body.xt-keo iframe{pointer-events:none}
 .lvn .lv-o{transform:translateY(calc(22px * var(--k)))}
 .lvn.tinh .lvn-than{transition:none}
 @media (prefers-reduced-motion:reduce){.lvn-than{transition:none}}
+/* QĐ767 (HC-C10-13 A, anh 06/12/2026; QĐ424 "không che nút"; lượt GitHub số 316 M01_p09 390 đè tab "Chung"): điện thoại có linh vật
+   nổi → mọi trang chừa lề phải 38 (nép lộ tối đa 72 × 0,52 = 37,44); màn 08 đã có dải 38 riêng ngoài vùng cuộn (T10-02, không đệm
+   khung tin) nên trừ ra. Viết lề cuối dòng (inline-end) = lề phải ở trang trái sang phải */
+body.lvn-bat .mb .trang:not(#p08){padding-inline-end:38px}
 /* </LVNOI> */
 /* 0.9.0 – phông nền Mẫu 1 + khung (ii-c2) (QĐ370, QĐ375, QĐ378, QĐ382, QĐ387). Khối dưới chép nguyên 38 quy tắc CSS DM-05i;
    mọi quy tắc khung chỉ áp #app:not(.mb); điện thoại giữ bố cục, thẻ viền --ke + bóng mềm (QĐ387 "giữ như (i)"). */
