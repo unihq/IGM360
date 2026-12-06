@@ -3,7 +3,8 @@
 // Chọn bài: biến BAI = "M01,M02,M03" (mặc định cả 03); KHO = "1920,1440,1280,1024,390".
 const BAI = (process.env.BAI || 'M01,M02,M03').split(',');
 const KHO_CHON = (process.env.KHO || '1920,1440,1280,1024,390').split(',').map(Number);
-const KHO = [[1920, 1080, false], [1440, 900, false], [1366, 768, false], [1280, 800, false], [1024, 768, false], [390, 844, true]]
+const KHO = [[1920, 1080, false], [1440, 900, false], [1366, 768, false], [1280, 800, false], [1024, 768, false], [390, 844, true],
+  [1020, 768, false], [1019, 768, false]]   // SUA-GH317: 1020 / 1019 quanh ngưỡng trần cột T10-02 – chỉ chạy khi lượt chọn (KHO)
   .filter(k => KHO_CHON.includes(k[0]));
 const CHEDO = process.env.CHEDO || 'sang';
 const MAN = (process.env.MAN || '03,04,05,06,07,08,09,10,11,12,13,14,15').split(',');

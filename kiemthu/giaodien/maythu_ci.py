@@ -64,8 +64,8 @@ LUOT = [
     ("M04", {"BAI": "M04", "KHO": "1440,390", "CHEDO": "toi"}),   # 0.11.0 P15 T6-03: hộp chia sẻ, Quản lý link, thu hồi – Tối (Tasklist CỤM ⑥)
     ("M16", {"BAI": "M16", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-05 (PD47): 500 cuộc thật – tự tải 20 / lần, không trôi, không nhảy + 390 (KT-C5B2-01: màn danh sách điện thoại, hàng chân ghim đáy trên thanh dưới)
     ("M17", {"BAI": "M17", "KHO": "1440,1024,390"}),   # 0.11.0 P14 T5-05 (PD48): 01 cuộc 300 tin – cuộn lên tải 30 tin cũ, lệch ≤ 1 px
-    ("M29", {"BAI": "M29", "KHO": "1440,1024,390"}),   # 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm, dòng báo bỏ lượt cũ, cờ TẮT
-    ("M29", {"BAI": "M29", "KHO": "1440,1024,390", "CHEDO": "toi"}),
+    ("M29", {"BAI": "M29", "KHO": "1440,1024,1020,1019,390"}),   # 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm, dòng báo bỏ lượt cũ, cờ TẮT
+    ("M29", {"BAI": "M29", "KHO": "1440,1024,1020,1019,390", "CHEDO": "toi"}),   # SUA-GH317: 1020 / 1019 quanh ngưỡng trần cột (T10-02)
 ]
 
 # SUA-CI-40P (CPO 05/12/2026): máy GitHub chia vòng đo thành SO_PHAN việc chạy song song (dongimage.yml, ma trận "phan"), mỗi
