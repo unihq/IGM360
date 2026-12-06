@@ -92,8 +92,8 @@ function ve() {
   if (S.trang === '08') { veCot(); if (XT) veXem(XT.muon); }   // 0.10.1 PD10, PD11: độ rộng / thu gọn cột hội thoại đã nhớ; 0.11.0 PD117 khung xem
   const nt = $('.chan-menu [data-thu]'); if (nt) { const c = S.thu ? 'Mở rộng menu' : 'Thu gọn menu'; nt.setAttribute('aria-label', c); nt.title = c; }   // QĐ676, chữ đã duyệt
   datChanCd();   // 0.10.1 PD27: dải chân màn Cài đặt
+  lvnVe();   // 0.11.0 T10-01: linh vật nổi (màn 01, đang tắt → 0); đặt trước veNhom – bài ban086 test_y52 giữ veNhom cuối ve()
   veNhom();   // Y52: thu gọn nhóm thanh trái
-  lvnVe();   // 0.11.0 T10-01: linh vật nổi (màn 01, đang tắt → 0)
 }
 // 0.9.0 (QĐ387, khung ii-c2): khổ máy tính bỏ thanh trên, khối chuông + tài khoản (.vi-tri) đặt ngay dưới logo; điện thoại giữ ở thanh trên.
 function doiViTri() {

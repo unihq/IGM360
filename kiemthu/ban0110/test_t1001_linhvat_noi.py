@@ -60,7 +60,8 @@ class KiemHopDong(unittest.TestCase):
         self.assertNotIn("Arrow", self.k)   # L4: mã gốc linh vật không có phím mũi tên → không thêm
 
     def test_goi_trong_ve_va_doi_kho(self):
-        self.assertIn("  veNhom();   // Y52: thu gọn nhóm thanh trái\n  lvnVe();", self.app)
+        self.assertIn("  lvnVe();   // 0.11.0 T10-01: linh vật nổi (màn 01, đang tắt → 0); đặt trước veNhom – bài ban086 test_y52 giữ veNhom cuối ve()\n"
+                      "  veNhom();   // Y52: thu gọn nhóm thanh trái\n}", self.app)   # đủ bộ Docker 11:14 0e42b40: test_y52 dòng 68
         self.assertIn("addEventListener('resize', () => lvnVe());", self.k)
 
     def test_css_lop_duoi_moi_thanh_menu_hop(self):   # L5: z < 80 (lớp hộp), dưới thanh 20+, menu 30 / 60
