@@ -1307,6 +1307,11 @@ body.lvn-bat .mb .trang:not(#p08){padding-inline-end:38px}
 body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 /* T10-03 (QĐ442 d, CDO 128 V6): bóng đất theo bản vẽ DM lv-bong-d (khung 300: 70, 232, 160 × 24); #lvn để trội :is(#s01,.lvn) .lv-dat */
 .lvn#lvn .lv-dat{left:calc(70px * var(--k));top:calc(232px * var(--k));width:calc(160px * var(--k));height:calc(24px * var(--k))}
+/* T10-04 dòng Kích cỡ ở Cài đặt › Linh vật (bản vẽ DM QĐ692 lv_noi.js 41–43; CDO 129 C5 vòng tiêu điểm, C11 0 tràn ngang) */
+#ngan-linhvat .lv-tt{display:flex;align-items:center;gap:12px;flex:1 1 380px;justify-content:flex-end;min-width:0}
+#ngan-linhvat .lv-tt input[type=range]{flex:1;min-width:0;max-width:320px;margin:0;accent-color:var(--xanh)}
+#ngan-linhvat .lv-tt input[type=range]:focus-visible{outline:2px solid var(--xanh-chu);outline-offset:2px}
+#ngan-linhvat .lv-so{min-width:118px;text-align:right;font-size:14px;color:var(--chu);font-variant-numeric:tabular-nums}
 /* </LVNOI> */
 /* 0.9.0 – phông nền Mẫu 1 + khung (ii-c2) (QĐ370, QĐ375, QĐ378, QĐ382, QĐ387). Khối dưới chép nguyên 38 quy tắc CSS DM-05i;
    mọi quy tắc khung chỉ áp #app:not(.mb); điện thoại giữ bố cục, thẻ viền --ke + bóng mềm (QĐ387 "giữ như (i)"). */

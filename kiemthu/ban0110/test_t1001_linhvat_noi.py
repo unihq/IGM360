@@ -43,7 +43,8 @@ class KiemHopDong(unittest.TestCase):
 
     def test_khoa_trinh_duyet_va_khong_goi_may_chu(self):   # CDA 81: khóa igm360_<tên>, 0 API
         self.assertIn("const LVN = {ky: 'igm360_lv_y', tat: 'igm360_lv_tat', keo: null, boBam: false, bien: [.06, .94]};", self.k)
-        self.assertEqual(sorted(set(re.findall(r"igm360_\w+", self.k))), ["igm360_lv_tat", "igm360_lv_y"])
+        # T10-04 (Tasklist_0110 T10-04 "lưu trình duyệt"; CTO HD-T1001, CPO CHỐT 129 R3): + khóa cỡ igm360_lv_co
+        self.assertEqual(sorted(set(re.findall(r"igm360_\w+", self.k))), ["igm360_lv_co", "igm360_lv_tat", "igm360_lv_y"])
         for cam in ("api(", "fetch(", "EventSource", "XMLHttpRequest", "sessionStorage"):
             self.assertNotIn(cam, self.k, cam)
 
