@@ -303,7 +303,7 @@ class KiemHopDong(unittest.TestCase):
 
     def test_nguon_va_tam(self):
         self.assertIn("Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md,", self.k)
-        self.assertEqual(self.k.count("TẠM (CPO HOI-T1008"), 3)   # (1) Gọi bằng giọng, (2) lối tắt boloc, (3) Tắt mic
+        self.assertEqual(self.k.count("TẠM (CPO HOI-T1008"), 2)   # (1) Gọi bằng giọng, (3) Tắt mic; (2) lối tắt boloc đã bỏ ở T10-09b (CPO HOI-T1009b A)
         self.assertIn("const LVM_MAC = [{loai: 'man', ma: '08'}, {loai: 'hanhdong', ma: 'thong_bao'}, {loai: 'man', ma: '13'},", self.k)
 
     def test_khong_innerhtml_chu_nguoi_dung(self):   # chỉ 01 innerHTML: chuỗi icon cố định

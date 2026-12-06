@@ -1368,6 +1368,34 @@ body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}
 #ngan-linhvat .lv-khoa{margin-top:10px}
 #ngan-linhvat .lv-tb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;line-height:18px;color:var(--chu)}
 #ngan-linhvat .lv-tb:not(:empty){margin-top:10px}
+/* 0.11.0 T10-09b – Thêm mục (bản vẽ DM lv_cd.js chonMuc 60–67, hopCau 69–75, hopLoi 76–82; CSS lv_noi.js 62–79; QĐ692): bộ chọn 02 cột 560 mở lên
+   trên nút (cách 52), hộp 520 · đệm 20 24 · tiêu đề 18/24 · nhãn 13/600 · ô viền 8; điện thoại: bộ chọn 01 cột dưới nút, ô / nút / mục 44 */
+#ngan-linhvat .lv-chan{position:relative}
+#ngan-linhvat .lv-chon{position:absolute;left:0;bottom:52px;width:560px;max-width:100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;column-gap:6px;align-items:start;padding:6px;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15)}
+html.toi #ngan-linhvat .lv-chon{box-shadow:0 8px 24px rgba(var(--bong),.45)}
+#ngan-linhvat .lv-chon .nh{font-size:12px;line-height:16px;font-weight:600;color:var(--phu);padding:8px 10px 4px}
+#ngan-linhvat .lv-chon .lvn-mi.da{color:var(--phu);cursor:default}
+#ngan-linhvat .lv-chon .lvn-mi.da:hover{background:none}
+#ngan-linhvat .lv-chon .lvt-da{display:inline-flex;vertical-align:-2px;margin-left:6px}
+#ngan-linhvat .lv-chon .lvt-tao span{color:var(--xanh-chu);font-weight:600}
+.mb #ngan-linhvat .lv-chon{position:static;width:100%;flex-basis:100%;grid-template-columns:1fr;order:9}
+.mb #ngan-linhvat .lv-chon .lvn-mi{min-height:44px}
+.lvt-hop{width:520px;padding:20px 24px}
+.lvt-hop h3{font-size:18px;line-height:24px;margin:0 0 4px;color:var(--chu)}
+.lvt-hop label,.lvt-hop legend{display:block;font-size:13px;line-height:18px;font-weight:600;margin:12px 0 6px;padding:0;color:var(--chu)}
+.lvt-hop .lvt-o{box-sizing:border-box;width:100%;min-height:40px;border:1px solid var(--vien);border-radius:8px;padding:9px 12px;font:inherit;font-size:14px;line-height:20px;color:var(--chu);background:var(--khoi)}
+.lvt-hop textarea.lvt-o{min-height:88px;resize:vertical}
+.lvt-hop .lvt-o:focus-visible{outline:2px solid var(--xanh-chu);outline-offset:1px}
+.lvt-hop .lvt-dem{font-size:12px;line-height:16px;color:var(--phu);text-align:right;margin-top:4px;font-variant-numeric:tabular-nums}
+.lvt-hop fieldset{border:0;margin:0;padding:0;min-width:0}
+.lvt-hop .lvt-r label,.lvt-hop .lvt-ok{display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;font-weight:400;margin:8px 0 0}
+.lvt-hop input[type=radio],.lvt-hop input[type=checkbox]{width:18px;height:18px;margin:0;flex:none;accent-color:var(--xanh)}
+.lvt-hop .lvt-loc[hidden]{display:none}
+.lvt-hop .lvt-dc{margin:4px 0 0 26px;font-size:13px;line-height:18px;color:var(--phu)}
+.lvt-hop .lvt-bao:not(:empty){display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:13px;line-height:18px;color:var(--chu);padding:10px 12px;border:1px solid var(--ke);border-radius:8px}
+.lvt-hop .lvt-hn{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+.mb .lvt-hop .lvt-o{min-height:44px}
+.mb .lvt-hop .lvt-hn .btn{flex:1 1 0;height:44px}
 /* T10-08 menu nhanh (bản vẽ DM QĐ692 lv_noi.js 18–27: bên trái linh vật cách 10, giữa theo chiều dọc, 224–300 / 70vw, mục 40 / điện thoại 44, mục mờ
    ghi lý do dòng 2, icon mờ --vien); khối <LVMENU> đẩy marginTop + maxHeight cho menu không tràn mép, không đè thanh (cuộn trong menu) */
 .lvn-menu{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:max-content;min-width:224px;max-width:min(300px,70vw);padding:6px;display:flex;flex-direction:column;gap:2px;overflow-x:hidden;overflow-y:auto;

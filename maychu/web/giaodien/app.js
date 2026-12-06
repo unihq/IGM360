@@ -522,7 +522,6 @@ if (typeof document === 'object' && document.addEventListener)   // bài cắt k
 const CHU_LVM = {dong: 'Đóng menu linh vật', menu: 'Menu linh vật',   // bản vẽ DM QĐ692 lv_noi.js 97, 125
   tat: 'Đã tắt linh vật. Bật lại ở Cài đặt › Linh vật.',   // QĐ692 L12 (hộp báo thông tin, giữ tới ✕ – QĐ667; CDO SOAT-T1008 điểm 1)
   tatMic: 'Tắt mic'};   // TẠM (CPO HOI-T1008 (3)): bản vẽ MUC chỉ có "Bật mic"; QĐ569 (1) "Bật mic / Tắt mic"
-// TẠM (CPO HOI-T1008 (2)): lối tắt chỉ mở màn, chưa áp bộ lọc đã lưu (boloc) – T10-09 tạo "Kèm bộ lọc đang chọn"
 // TẠM (CPO HOI-T1008 (1)): "Gọi bằng giọng" mờ, lý do CHU_G3['2'][0] tới T10-11 (chưa có cuộc gọi giọng)
 // Hành động: [icon, tên] – tên là số thì lấy CHU_G3['1'][số] (QĐ569 (1)), chữ thì theo bản vẽ MUC 88–93 (QĐ692); 'chedo' = icon nút Chế độ màu
 const LVM_HD = {thong_bao: ['bell', 'Thông báo'], caidat_linhvat: ['settings', 'Cài đặt linh vật'], tat_linhvat: ['power', 6],
@@ -625,6 +624,11 @@ function lvmPhim(g, ev) {   // phím trong menu: ↑ ↓ Home End đổi mục; 
   const j = !ds.length ? -1 : k === 'ArrowDown' ? (i + 1) % ds.length : k === 'ArrowUp' ? (i - 1 + ds.length) % ds.length : k === 'Home' ? 0 : k === 'End' ? ds.length - 1 : -1;
   if (j < 0) return; ev.preventDefault(); ds[j].focus();
 }
+async function lvmLoc(b) {   // CPO HOI-T1009b A: boloc {nhom} – thư mục còn → mở 08 lọc thư mục đó; đã xóa → mở 08 không lọc; không boloc → giữ lọc đang có
+  const id = b && typeof b.nhom === 'string' ? b.nhom : null;
+  if (!id || typeof P14 !== 'object' || typeof p14NapNhom !== 'function') return;
+  await p14NapNhom(); P14.nhom = (D.nhom || []).some(n => n.id === id) ? id : null; P14.so = P14_TRANG;   // bộ bấm thanh trái (màn 08) nạp lại danh sách theo P14.nhom
+}
 async function lvmChay(x) {   // chạy 01 mục đã chọn (đã qua lvmMuc: mã đã biết, không mờ)
   const bam = q => { const e = document.querySelector(q); if (e && e.click) e.click(); return !!e; };
   const moMan = ma => (/^[0-9]{2}$/.test(ma) ? bam('nav.menu .muc[data-trang="' + ma + '"]') : false);   // chỉ mã màn nội bộ (CPO HC-C10-14)
@@ -633,7 +637,7 @@ async function lvmChay(x) {   // chạy 01 mục đã chọn (đã qua lvmMuc: m
     if (S.xem === 'mb' && typeof p14MbDs === 'function') p14MbDs(false); };
   dongTha();
   if (x.loai === 'man') { moMan(x.ma); return; }
-  if (x.loai === 'loitat') { moMan(x.man); return; }   // TẠM HOI-T1008 (2): chưa áp boloc
+  if (x.loai === 'loitat') { if (x.man === '08') await lvmLoc(x.boloc); moMan(x.man); return; }   // CPO HOI-T1009b A: lối tắt màn 08 kèm thư mục
   if (x.loai === 'cauhoi') { await ve08(); const o = $('#tc-o'); if (!o) return;
     if (x.cach === 'gui') { await guiTin(x.chu); return; }   // "Gửi ngay" (QĐ569 (4))
     o.value = x.chu; if (typeof onCao === 'function') onCao(o); o.focus(); return; }   // "Điền vào ô nhập (mặc định)"
@@ -4699,6 +4703,8 @@ function lvsHang(m, i, c, chu) {   // 01 dòng (bản vẽ hangMenu): tay nắm 
       + icoMau(ICON['grip-vertical'], 'var(--phu)', 16) + '</button>' : '<span class="tay0" aria-hidden="true"></span>')
     + (v ? lvmIc(v.ic, false) : '<i class="lvm-ic0" aria-hidden="true"></i>')
     + '<span class="lv-tn">' + esc(nhan) + '<small>' + esc(lvsCum(lvsLoai(m || {}, c.ten))) + '</small></span><span class="lv-nut">'
+    + (keo && v && (m.loai === 'cauhoi' || m.loai === 'loitat') ? '<button type="button" class="nut-ico" data-lvs-sua="' + i + '" aria-label="' + esc(CHU_LVT.sua + ': ' + nhan)
+      + '" title="' + esc(CHU_LVT.sua) + '">' + icoMau(ICON.pencil, 'var(--phu)', 16) + '</button>' : '')   // T10-09b
     + (keo ? '<button type="button" class="nut-ico" data-lvs-bo="' + i + '" aria-label="' + esc(CHU_LVS.bo + ': ' + nhan) + '" title="' + esc(CHU_LVS.bo) + '">'
       + icoMau(ICON.x, 'var(--phu)', 16) + '</button>' : '') + '</span></div>';
 }
@@ -4710,8 +4716,11 @@ function lvsHtml() {   // khối "Menu linh vật" cuối ngăn (bản vẽ veLi
   if (!ds) return h + (LVS.loiNap ? '<div class="lv-bao" role="alert">' + icoMau(ICON['circle-alert'], 'var(--canh)', 16) + '<span>' + esc(CHU_LVS.napLoi) + '</span></div>' : '') + '</div></div>';
   h += '<div class="lv-mn" role="list" aria-label="' + esc(CHU_LVS.ten) + '">' + ds.map((m, i) => lvsHang(m, i, c, chu)).join('')
     + (ds.length ? '' : '<div class="lv-mr lv-rong">' + esc(CHU_LVS.rong) + '</div>') + '</div>';
-  if (chu) h += '<div class="lv-chan"><span class="f1"></span>' + (lvsDoi() && !LVS.dang ? '<button type="button" class="btn btn-phu" data-lvs-huy>' + CHU_LVS.huy + '</button>' : '')
-    + '<button type="button" class="btn btn-chinh" data-lvs-luu' + (lvsCoLuu() && !LVS.dang ? '' : ' disabled') + '>' + (LVS.dang ? CHU_LVS.dangLuu : CHU_LVS.luu) + '</button></div>';
+  if (chu) h += (ds.length >= LVT_TOIDA ? '<div class="lv-bao" role="status">' + icoMau(ICON['badge-info'], 'var(--tin)', 16) + '<span>' + cum(CHU_G3['5'][2]) + '</span></div>' : '')   // T10-09b trần 30
+    + '<div class="lv-chan"><button type="button" class="btn btn-phu" data-lvs-them aria-haspopup="menu" aria-expanded="' + LVT.chon + '"' + (lvtDu() || LVS.dang ? ' disabled' : '') + '>'
+    + icoMau(ICON.plus, 'currentColor', 16) + esc(CHU_LVT.them) + '</button><span class="f1"></span>' + (lvsDoi() && !LVS.dang ? '<button type="button" class="btn btn-phu" data-lvs-huy>' + CHU_LVS.huy + '</button>' : '')
+    + '<button type="button" class="btn btn-chinh" data-lvs-luu' + (lvsCoLuu() && !LVS.dang ? '' : ' disabled') + '>' + (LVS.dang ? CHU_LVS.dangLuu : CHU_LVS.luu) + '</button>'
+    + (LVT.chon && !lvtDu() && !LVS.dang ? lvtChonHtml() : '') + '</div>';
   else h += '<span class="tm-k2 lv-khoa">' + icoMau(ICON.lock, 'var(--phu)', 14) + '<span>' + esc(CHU_LVS.khoa) + '</span></span>';
   h += '<div class="lv-tb" role="status" aria-live="polite">' + (B ? icoMau(ICON[B.ok ? 'circle-check' : 'circle-alert'], B.ok ? 'var(--dat)' : 'var(--canh)', 16)
     + '<span>' + esc(B.chu) + '</span>' + (B.tai ? '<button type="button" class="btn btn-phu nho" data-lvs-tai>' + CHU_LVS.taiLai + '</button>' : '') : '') + '</div>';
@@ -4773,6 +4782,175 @@ document.addEventListener('pointerdown', ev => {   // kéo bằng tay nắm (chu
     hang.forEach(x => { x.style.transform = ''; }); r.classList.remove('keo');
     if (dang && den !== tu) { LVS.nhap = lvsDoiCho(LVS.nhap, tu, den); LVS.bao = null; lvsVe('[data-lvs-keo="' + den + '"]'); } };
   g.addEventListener('pointermove', di); g.addEventListener('pointerup', xong); g.addEventListener('pointercancel', xong);
+});
+// ---- T10-09b Thêm mục (QĐ428 Thêm mục; QĐ454 danh mục: màn có sẵn · hành động · tự tạo; QĐ569 (4)–(6); QĐ692 bản vẽ DM lv_cd.js veLinhVat
+// 53–55, chonMuc 60–67 – 02 cột Màn | Hành động + Tự tạo, 0 ô tìm (CPO HOI-T1009b-TIM 00:11), hopCau 69–75, hopLoi 76–82; CSS lv_noi.js 62–79;
+// CPO HOI-T1009b A: ô "Kèm bộ lọc đang chọn" chỉ ở màn 08 khi đang chọn 01 thư mục → boloc {nhom}).
+// Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/pet-menu.js
+// openPicker 431–480 + addItem (mục đã có mờ kèm dấu, mục không có mờ kèm lý do; thêm vào cuối, không thêm 02 lần; thêm xong đóng bộ chọn,
+// tiêu điểm vào dòng mới; Esc đóng, tiêu điểm về nút Thêm mục) – viết lại cho 04 loại mục + 02 hộp tự tạo.
+// - Mục mới chỉ vào bản nháp LVS.nhap; ghi máy chủ khi bấm Lưu (QĐ428). Trần 30 mục (CDA 81 T20): nút Thêm mục tắt + dòng báo CHU_G3['5'][2].
+// - Nhãn, nội dung đếm theo ký tự (điểm mã) như máy chủ menu_linhvat._chuoi (len Python), không theo UTF-16; bỏ ký tự điều khiển như máy chủ.
+// - Lối tắt chỉ chọn màn nội bộ trong ô chọn – không có ô gõ đường dẫn (Dauvao_Cum10_CTO T10-09b; CDA 81).
+// - Chỉ lý do "Màn này chưa có" chặn thêm; lý do theo lúc mở (micro, mô hình, cuộc đang mở) không chặn – mục vẫn mờ ở menu khi chưa chạy được.
+const LVT_TOIDA = 30, LVT_NHAN = 40, LVT_CHU = 2000;   // = menu_linhvat TOIDA_MUC, TOIDA_NHAN, TOIDA_CHU
+const CHU_LVT = {them: 'Thêm mục',   // QĐ428
+  tu: 'Tự tạo',   // QĐ692 (nhóm của bộ chọn, bản vẽ chonMuc)
+  khiBam: 'Khi bấm trong menu', dangChon: 'Đang chọn: ',   // QĐ692 (bản vẽ hopCau, hopLoi)
+  sua: 'Sửa',   // bản vẽ hangMenu (nút bút chì của mục tự tạo)
+  daThem: 'Đã thêm',   // TẠM (CPO 21:17) – mã gốc petmenu.added
+  suaCh: 'Sửa câu hỏi mẫu', suaLt: 'Sửa lối tắt',   // TẠM (QĐ648) – tiêu đề hộp khi sửa mục tự tạo
+  trungNhan: 'Đã có mục cùng loại với nhãn này.',   // TẠM (QĐ648) – trùng nhãn (máy chủ kiem_menu "trung", CDA 107 N3)
+  trungChu: 'Đã có câu hỏi mẫu cùng nội dung.',   // TẠM (QĐ648)
+  trungLoi: 'Đã có lối tắt tới màn này với cùng bộ lọc.'};   // TẠM (QĐ648)
+const LVT = {chon: false, hop: null};
+const LVT_CC = /[\u0000-\u001f\u007f-\u009f]/g, LVT_CC_CHU = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;   // chữ nội dung giữ \n, \t (_chuoi xuongdong)
+const lvtDem = s => [...String(s)].length;
+const lvtCat = (s, n) => (lvtDem(s) > n ? [...s].slice(0, n).join('') : s);
+const lvtSo = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');   // 2.000 (QĐ312)
+const lvtNhan = s => String(s || '').trim().toLocaleLowerCase('vi');
+const lvtBoloc = m => JSON.stringify(Object.keys((m && m.boloc) || {}).sort().map(k => [k, m.boloc[k]]));
+const lvtDu = () => !Array.isArray(LVS.nhap) || LVS.nhap.length >= LVT_TOIDA;
+const lvtTen = ma => (typeof TEN === 'object' && TEN && TEN[ma]) || '';
+const lvtManTT = () => {   // màn theo thứ tự thanh trái thật (Object.keys(TEN) bị JS xếp khóa số "10" trước "03")
+  const ds = [...document.querySelectorAll('nav.menu .muc[data-trang]')].map(e => e.dataset.trang).filter((ma, i, a) => /^[0-9]{2}$/.test(ma) && a.indexOf(ma) === i);
+  return ds.length ? ds : Object.keys(typeof TEN === 'object' && TEN ? TEN : {}).filter(ma => /^[0-9]{2}$/.test(ma)).sort();
+};
+function lvtChonHtml() {   // bộ chọn (bản vẽ chonMuc): màn theo thứ tự thanh trái (TEN icon.js, QĐ88) · hành động theo bản vẽ MUC (LVM_HD) · tự tạo
+  const c = lvmCanh(), L0 = CHU_G3['2'][0], co = (loai, ma) => LVS.nhap.some(x => x && x.loai === loai && x.ma === ma);
+  const dong = m => { const v = lvmMuc(m, c); if (!v) return '';
+    const da = co(m.loai, m.ma), khong = !da && v.ly === L0;
+    return '<button type="button" class="lvn-mi' + (da ? ' da' : '') + '" role="menuitem" tabindex="-1" data-lvt-chon="' + esc(m.loai + ':' + m.ma) + '"'
+      + (da || khong ? ' aria-disabled="true"' : '') + (da ? ' aria-label="' + esc(v.nhan + ', ' + CHU_LVT.daThem) + '"' : '') + '>' + lvmIc(v.ic, khong)
+      + '<span>' + esc(v.nhan) + (da ? '<i class="lvt-da" aria-hidden="true">' + icoMau(ICON.check, 'var(--dat)', 14) + '</i>' : '') + '</span>'
+      + (khong ? '<small>' + esc(L0) + '</small>' : '') + '</button>'; };
+  const tao = (loai, ic, chu) => '<button type="button" class="lvn-mi lvt-tao" role="menuitem" tabindex="-1" data-lvt-tao="' + loai + '">'
+    + icoMau(ICON[ic], 'var(--xanh-chu)', 18) + '<span>' + esc(chu) + '</span></button>';
+  const nhom = (ten, h) => '<div role="group" aria-label="' + esc(ten) + '"><div class="nh" aria-hidden="true">' + esc(ten) + '</div>' + h + '</div>';
+  return '<div class="lv-chon" role="menu" aria-label="' + esc(CHU_LVT.them) + '">'
+    + '<div>' + nhom(CHU_LVS.man, lvtManTT().map(ma => dong({loai: 'man', ma})).join('')) + '</div>'
+    + '<div>' + nhom(CHU_LVS.hd, Object.keys(LVM_HD).map(ma => dong({loai: 'hanhdong', ma})).join(''))
+    + nhom(CHU_LVT.tu, tao('cauhoi', 'message-square-text', CHU_G3['3'][0]) + tao('loitat', 'corner-down-right', CHU_G3['3'][1])) + '</div></div>';
+}
+function lvtMo(mo) {   // mở / đóng bộ chọn; mở → tiêu điểm mục đầu chọn được; đóng → về nút Thêm mục
+  if (mo && (lvtDu() || LVS.dang || !laChuTk())) return;
+  LVT.chon = !!mo; lvsVe(mo ? '.lv-chon .lvn-mi:not([aria-disabled])' : '[data-lvs-them]');
+}
+function lvtAn() {   // đóng bộ chọn không vẽ lại (Tab, bấm ra ngoài): tiêu điểm đi theo trình duyệt
+  LVT.chon = false; const p = document.querySelector('#ngan-linhvat .lv-chon'); if (p) p.remove();
+  const b = document.querySelector('#ngan-linhvat [data-lvs-them]'); if (b) b.setAttribute('aria-expanded', 'false');
+}
+function lvtThem(m) {   // mã gốc addItem: thêm vào cuối; màn / hành động không thêm 02 lần; không quá 30 mục
+  if (lvtDu() || !m) return false;
+  if ((m.loai === 'man' || m.loai === 'hanhdong') && LVS.nhap.some(x => x && x.loai === m.loai && x.ma === m.ma)) return false;
+  LVS.nhap = LVS.nhap.concat([m]); LVS.bao = null; return true;
+}
+function lvtChon(k) {   // chọn 01 màn / hành động trong bộ chọn → dòng mới cuối danh sách, tiêu điểm vào tay nắm dòng mới
+  const b = document.querySelector('#ngan-linhvat [data-lvt-chon="' + CSS.escape(String(k)) + '"]');
+  if (!b || b.getAttribute('aria-disabled') === 'true') return;
+  const [loai, ma] = String(k).split(':');
+  if ((loai !== 'man' && loai !== 'hanhdong') || !lvtThem({loai, ma})) return;
+  LVT.chon = false; lvsVe('[data-lvs-keo="' + (LVS.nhap.length - 1) + '"]');
+}
+function lvtManDs(them) {   // màn cho ô "Mở màn": màn nội bộ đang có ở thanh trái (+ màn của mục đang sửa)
+  const c = lvmCanh(), ds = lvtManTT().filter(ma => c.man(ma));
+  return them && !ds.includes(them) ? ds.concat([them]) : ds;
+}
+async function lvtHop(loai, i) {   // mở hộp tạo (i = -1) / sửa dòng i; lối tắt: nạp tên thư mục cho dòng "Đang chọn: …"
+  if (!laChuTk() || LVS.dang || !Array.isArray(LVS.nhap) || (loai !== 'cauhoi' && loai !== 'loitat')) return;
+  const x = i >= 0 ? LVS.nhap[i] : null;
+  if (i >= 0 ? !x || x.loai !== loai : lvtDu()) return;
+  LVT.chon = false; lvsVe();
+  if (loai === 'loitat' && typeof p14NapNhom === 'function') await p14NapNhom();
+  const coTen = id => typeof id === 'string' && !!(typeof p14TenNhom === 'function' && p14TenNhom(id));
+  const luu = x && x.boloc && x.boloc.nhom, dang = typeof P14 === 'object' && P14 ? P14.nhom : null;
+  const nhom = coTen(luu) ? luu : coTen(dang) ? dang : null;   // thư mục đã xóa → không còn ô (lưu lại thì bỏ bộ lọc)
+  LVT.hop = {loai, i, nhan: x ? String(x.nhan || '') : '', chu: x ? String(x.chu || '') : '', cach: x && x.cach === 'gui' ? 'gui' : 'dien',
+    man: x ? String(x.man || '') : (lvtManDs()[0] || '08'), nhom, kem: x ? !!luu && nhom === luu : true,
+    ve: i >= 0 ? '[data-lvs-sua="' + i + '"]' : '[data-lvs-them]'};
+  const h = lvtHopHtml(), e = $('#h-lvt');
+  if (e) e.innerHTML = h; else $('#khung').insertAdjacentHTML('beforeend', '<div class="lop" id="h-lvt" hidden>' + h + '</div>');
+  mo('h-lvt'); lvtDoc(); const o = $('#lvt-nhan'); if (o) o.focus();
+}
+function lvtHopHtml() {   // bản vẽ hopCau / hopLoi: tiêu đề · Nhãn + đếm · (Nội dung + đếm · Khi bấm trong menu) | (Mở màn · Kèm bộ lọc) · Hủy · Lưu
+  const H = LVT.hop, ch = H.loai === 'cauhoi', L5 = CHU_G3['5'];
+  const tieu = ch ? (H.i >= 0 ? CHU_LVT.suaCh : CHU_G3['3'][0]) : (H.i >= 0 ? CHU_LVT.suaLt : CHU_G3['3'][1]);
+  let h = '<div class="hop lvt-hop" role="dialog" aria-modal="true" aria-labelledby="lvt-t"><h3 id="lvt-t">' + esc(tieu) + '</h3>'
+    + '<label for="lvt-nhan">' + esc(L5[0]) + '</label><input id="lvt-nhan" class="lvt-o" type="text" autocomplete="off" value="' + esc(H.nhan)
+    + '" aria-describedby="lvt-dn"><div class="lvt-dem" id="lvt-dn" data-lvt-dem="nhan"></div>';
+  if (ch) h += '<label for="lvt-chu">' + esc(L5[1]) + '</label><textarea id="lvt-chu" class="lvt-o" rows="4" aria-describedby="lvt-dc">' + esc(H.chu) + '</textarea>'
+    + '<div class="lvt-dem" id="lvt-dc" data-lvt-dem="chu"></div><fieldset class="lvt-r"><legend>' + esc(CHU_LVT.khiBam) + '</legend>'
+    + [['dien', CHU_G3['4'][0]], ['gui', CHU_G3['4'][1]]].map(([g, t]) => '<label><input type="radio" name="lvt-cach" value="' + g + '"' + (H.cach === g ? ' checked' : '')
+      + '><span>' + esc(t) + '</span></label>').join('') + '</fieldset>';
+  else h += '<label for="lvt-man">' + esc(CHU_G3['6'][0]) + '</label><select id="lvt-man" class="lvt-o">'
+    + lvtManDs(H.i >= 0 ? H.man : '').map(ma => '<option value="' + esc(ma) + '"' + (ma === H.man ? ' selected' : '') + '>' + esc(lvtTen(ma) || ma) + '</option>').join('') + '</select>'
+    + '<div class="lvt-loc" data-lvt-loc><label class="lvt-ok"><input type="checkbox" id="lvt-kem"' + (H.kem ? ' checked' : '') + '><span>' + esc(CHU_G3['6'][1]) + '</span></label>'
+    + '<div class="lvt-dc">' + esc(CHU_LVT.dangChon + ((H.nhom && p14TenNhom(H.nhom)) || '')) + '</div></div>';
+  return h + '<div class="lvt-bao" role="alert" data-lvt-bao></div><div class="lvt-hn"><button type="button" class="btn btn-phu" data-lvt-huy>' + esc(CHU_P14B.huy)
+    + '</button><button type="button" class="btn btn-chinh" data-lvt-luu>' + esc(CHU_LVS.luu) + '</button></div></div>';
+}
+function lvtMuc() {   // hộp → mục đúng khuôn máy chủ menu_linhvat.chuan_muc
+  const H = LVT.hop; if (!H) return null;
+  if (H.loai === 'cauhoi') return {loai: 'cauhoi', nhan: H.nhan, chu: H.chu, cach: H.cach};
+  const m = {loai: 'loitat', nhan: H.nhan, man: H.man};
+  if (H.man === '08' && H.nhom && H.kem) m.boloc = {nhom: H.nhom};   // CPO HOI-T1009b A
+  return m;
+}
+function lvtLoi(m) {   // '' = lưu được; '-' = còn trống (chỉ tắt Lưu); trùng trong cùng loại như máy chủ kiem_menu (CDA 107 N3)
+  if (!m || !m.nhan.trim() || (m.loai === 'cauhoi' && !m.chu.trim()) || (m.loai === 'loitat' && !/^[0-9]{2}$/.test(m.man))) return '-';
+  const ds = LVS.nhap.filter((x, k) => k !== LVT.hop.i && x && x.loai === m.loai);
+  if (ds.some(x => lvtNhan(x.nhan) === lvtNhan(m.nhan))) return CHU_LVT.trungNhan;
+  if (m.loai === 'cauhoi' && ds.some(x => String(x.chu || '').trim() === m.chu.trim())) return CHU_LVT.trungChu;
+  if (m.loai === 'loitat' && ds.some(x => x.man === m.man && lvtBoloc(x) === lvtBoloc(m))) return CHU_LVT.trungLoi;
+  return '';
+}
+function lvtDoc() {   // đọc hộp → LVT.hop; cắt trần ký tự, bỏ ký tự điều khiển; cập nhật đếm, ô bộ lọc, báo trùng, nút Lưu
+  const H = LVT.hop, q = s => document.querySelector('#h-lvt ' + s); if (!H) return;
+  const doc = (o, cc, n) => { const v = lvtCat(o.value.replace(cc, ''), n); if (v !== o.value) o.value = v; return v; };
+  const on = q('#lvt-nhan'), oc = q('#lvt-chu'), r = q('input[name="lvt-cach"]:checked'), s = q('#lvt-man'), k = q('#lvt-kem');
+  if (on) H.nhan = doc(on, LVT_CC, LVT_NHAN);
+  if (oc) H.chu = doc(oc, LVT_CC_CHU, LVT_CHU);
+  if (r) H.cach = r.value === 'gui' ? 'gui' : 'dien';
+  if (s) H.man = s.value;
+  if (k) H.kem = k.checked;
+  const dn = q('[data-lvt-dem="nhan"]'), dc = q('[data-lvt-dem="chu"]'), lc = q('[data-lvt-loc]'), b = q('[data-lvt-bao]'), l = q('[data-lvt-luu]');
+  if (dn) dn.textContent = lvtDem(H.nhan) + ' / ' + LVT_NHAN;
+  if (dc) dc.textContent = lvtSo(lvtDem(H.chu)) + ' / ' + lvtSo(LVT_CHU);
+  if (lc) lc.hidden = !(H.man === '08' && H.nhom);
+  const loi = lvtLoi(lvtMuc());
+  if (b) { b.replaceChildren(); if (loi && loi !== '-') { b.innerHTML = icoMau(ICON['circle-alert'], 'var(--canh)', 16); const t = document.createElement('span'); t.textContent = loi; b.appendChild(t); } }
+  if (l) l.disabled = !!loi || (H.i < 0 && lvtDu());
+}
+function lvtLuu() {   // Lưu trong hộp: đưa mục vào bản nháp (chưa ghi máy chủ – nút Lưu của khối, QĐ428)
+  const H = LVT.hop; if (!H) return; lvtDoc();
+  const m = lvtMuc(); if (lvtLoi(m)) return;
+  if (H.i >= 0) {
+    if (!Array.isArray(LVS.nhap) || !LVS.nhap[H.i] || LVS.nhap[H.i].loai !== m.loai) return;
+    LVS.nhap = LVS.nhap.map((x, k) => (k === H.i ? m : x)); LVS.bao = null;
+  } else if (!lvtThem(m)) return;
+  LVT.hop = null; dongHop(); lvsVe(H.i >= 0 ? '[data-lvs-sua="' + H.i + '"]' : '[data-lvs-keo="' + (LVS.nhap.length - 1) + '"]');
+}
+function lvtDong() { const H = LVT.hop; LVT.hop = null; dongHop(); if (H) lvsVe(H.ve); }   // Hủy / Esc / bấm nền: tiêu điểm về nút đã mở hộp
+document.addEventListener('input', ev => { if (LVT.hop && ev.target && ev.target.closest && ev.target.closest('#h-lvt')) lvtDoc(); });
+document.addEventListener('change', ev => { if (LVT.hop && ev.target && ev.target.closest && ev.target.closest('#h-lvt')) lvtDoc(); });
+document.addEventListener('keydown', ev => {   // đăng ký TRƯỚC bộ Esc chung (cuối tệp – bộ đó vẽ lại cả trang)
+  if (ev.key === 'Escape') {
+    const h = $('#h-lvt');
+    if (LVT.hop && h && !h.hidden) { ev.preventDefault(); ev.stopImmediatePropagation(); lvtDong(); return; }
+    if (LVT.chon && ev.target && ev.target.closest && ev.target.closest('#ngan-linhvat')) { ev.preventDefault(); ev.stopImmediatePropagation(); lvtMo(false); }
+    return;
+  }
+  if (ev.key === 'Enter' && LVT.hop && ev.target && ev.target.id === 'lvt-nhan') { ev.preventDefault(); lvtLuu(); return; }
+  const p = LVT.chon && ev.target && ev.target.closest && ev.target.closest('#ngan-linhvat .lv-chon'); if (!p) return;
+  if (ev.key === 'Tab') { lvtAn(); return; }
+  const ds = [...p.querySelectorAll('.lvn-mi')], i = ds.indexOf(document.activeElement), k = ev.key;
+  const j = !ds.length ? -1 : k === 'ArrowDown' ? (i + 1) % ds.length : k === 'ArrowUp' ? (i - 1 + ds.length) % ds.length : k === 'Home' ? 0 : k === 'End' ? ds.length - 1 : -1;
+  if (j < 0) return; ev.preventDefault(); ds[j].focus();
+});
+document.addEventListener('click', ev => {   // đăng ký TRƯỚC bộ bấm chung: bấm nền hộp → như Hủy; bấm ngoài bộ chọn → đóng bộ chọn
+  const t = ev.target;
+  if (LVT.hop && t && t.id === 'h-lvt') { ev.stopImmediatePropagation(); lvtDong(); return; }
+  if (LVT.chon && t && t.closest && !t.closest('#ngan-linhvat .lv-chon') && !t.closest('[data-lvs-them]')) lvtAn();
 });
 // </LVSUA>
 document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'lv-co') lvCoKeo(ev.target); });   // T10-04: linh vật đổi cỡ ngay khi kéo (L04)
@@ -5714,6 +5892,12 @@ document.addEventListener('click', async ev => {
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvgat' in d) { lvnGat(lvnTat()); veLinhVat(); }
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsBo' in d) lvsBo(Number(d.lvsBo));   // T10-09a (khối <LVSUA>)
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsHuy' in d) lvsHuy();
+  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsThem' in d) lvtMo(!LVT.chon);   // T10-09b
+  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvtChon' in d) lvtChon(d.lvtChon);
+  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvtTao' in d) await lvtHop(d.lvtTao, -1);
+  else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsSua' in d) { const k = Number(d.lvsSua), m = Array.isArray(LVS.nhap) && LVS.nhap[k]; if (m) await lvtHop(m.loai, k); }
+  else if (LVT.hop && 'lvtLuu' in d) lvtLuu();
+  else if (LVT.hop && 'lvtHuy' in d) lvtDong();
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsLuu' in d) await lvsLuu();
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsTai' in d) lvsNap(true);
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvanhTai' in d) { const i = $('#ngan-linhvat [data-lvanh-tep]'); if (i) i.click(); }   // T10-06
