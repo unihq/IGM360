@@ -102,13 +102,13 @@ class NenAnh(unittest.TestCase):
         self.ng = maso.tao()
         self.tm = self.dl / "linhvat"
 
-    def api(self, dang_nhap=True):
+    def api(self, dang_nhap=True, vaitro="chu"):
         from fastapi.testclient import TestClient
         from maychu import khoidong
         from maychu.web import api
         if dang_nhap:
             khoidong.app.dependency_overrides[api.can_dang_nhap] = lambda: {
-                "nguoidung_id": self.ng, "phien_id": "p1", "het_luc": "2026-12-29T10:00:00+07:00"}
+                "nguoidung_id": self.ng, "phien_id": "p1", "het_luc": "2026-12-29T10:00:00+07:00", "vaitro": vaitro}
         self.addCleanup(khoidong.app.dependency_overrides.clear)
         return TestClient(khoidong.app)
 
@@ -239,6 +239,23 @@ class KiemTaiAnh(NenAnh):
         self.assertEqual(c.post("/api/linhvat/anh_rieng", content=png()).status_code, 403)
         self.assertEqual(c.post("/api/linhvat/anh_rieng/goc", json={}).status_code, 403)
         self.assertEqual(self.anh_trong_thumuc(), [])
+
+    def test_chi_chu_doi_anh(self):   # CPO SUA-T1005-QUYEN: Bando 16q điều 8 "Chỉ Chủ đổi được ảnh của mình"; mẫu api.py /mohinh/thutu
+        ten = self.tai(png()).json()["anh"]                                       # Chủ đặt 01 ảnh
+        so_f04 = len(self.f04())
+        for vt in ("nhanvien", "quanly", "", None):
+            c = self.api(vaitro=vt)
+            r = c.post("/api/linhvat/anh_rieng", content=gif(), headers={**H, "Content-Type": "image/gif"})
+            self.assertEqual(r.status_code, 403, (vt, r.text))
+            self.assertEqual(r.json()["detail"], {"ma": "chi_chu"})
+            r = c.post("/api/linhvat/anh_rieng/goc", json={}, headers=H)
+            self.assertEqual(r.status_code, 403, (vt, r.text))
+            self.assertEqual(r.json()["detail"], {"ma": "chi_chu"})
+            self.assertEqual(c.get("/api/linhvat/anh_rieng").json(), {"anh": ten})   # xem giữ cần phiên
+            self.assertEqual(c.get("/api/linhvat/anh_rieng/" + ten).status_code, 200)
+        self.assertEqual(self.anh_trong_thumuc(), [ten])                          # 0 tệp ghi, ảnh của Chủ còn
+        self.assertEqual(self.p01(), ten)
+        self.assertEqual(len(self.f04()), so_f04)                                 # 0 dòng F04
 
 
 if __name__ == "__main__":

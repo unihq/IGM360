@@ -1351,10 +1351,19 @@ class CongTacGoiY(BaseModel):   # T8-07: chỉ nhận true / false (như `TinMoi
     bat: StrictBool
 
 
+def _chi_chu_linhvat(p: dict) -> None:
+    """0.11.0 T10-05 (Bando 16q điều 8 "Chỉ Chủ đổi được ảnh của mình"; mẫu /mohinh/thutu): 02 đường đổi ảnh. 403 chỉ mang mã –
+    chữ cho người dùng do giao diện đặt theo bảng chữ (chưa có chữ duyệt cho trường hợp này)."""
+    if p.get("vaitro") != "chu":
+        raise HTTPException(403, {"ma": "chi_chu"})
+
+
 @router.post("/linhvat/anh_rieng")
 async def linhvat_tai_anh(request: Request, p: dict = Depends(can_dang_nhap)):
     """0.11.0 T10-05 (QĐ429; Bando 16q; hợp đồng Dauvao_Cum10_CTO mục 2.1): thân = byte ảnh (0 multipart, 0 thư viện); đọc
-    tới quá 2 MB thì dừng. Trả {anh, url}; lỗi 400 {loi: chữ G3 mục 7, ma}. F04 01 dòng khi ảnh đang dùng đổi."""
+    tới quá 2 MB thì dừng. Trả {anh, url}; lỗi 400 {loi: chữ G3 mục 7, ma}. F04 01 dòng khi ảnh đang dùng đổi.
+    Chỉ Chủ (Bando 16q điều 8; CPO SUA-T1005-QUYEN): vai trò khác → 403 {ma: chi_chu}, kiểm trước khi đọc thân, 0 tệp ghi."""
+    _chi_chu_linhvat(p)
     b = bytearray()
     async for khoi in request.stream():
         b += khoi
@@ -1388,7 +1397,8 @@ def linhvat_lay_anh(ten: str, p: dict = Depends(can_dang_nhap)):
 
 @router.post("/linhvat/anh_rieng/goc")
 def linhvat_ve_goc(p: dict = Depends(can_dang_nhap)):
-    """0.11.0 T10-05 (QĐ429): về linh vật gốc – P01 rỗng, xóa đúng tệp ảnh cũ; F04 01 dòng khi đổi."""
+    """0.11.0 T10-05 (QĐ429): về linh vật gốc – P01 rỗng, xóa đúng tệp ảnh cũ; F04 01 dòng khi đổi. Chỉ Chủ (16q điều 8)."""
+    _chi_chu_linhvat(p)
     kq = linhvat.ve_goc(p["nguoidung_id"])
     if kq.get("doi"):
         ghi_f04("linhvat", "anh_rieng", "về linh vật gốc", nguoi_id=p["nguoidung_id"])
