@@ -10,6 +10,7 @@ import hashlib
 import http.cookiejar
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -32,6 +33,7 @@ TRINHDUYET = os.environ.get("TRINHDUYET") or shutil.which("google-chrome") or sh
 # Các lượt đo (bài, biến môi trường): bộ gọn cho máy GitHub, cùng phép đo với bộ tự kiểm trên máy
 LUOT = [
     ("M01", {"BAI": "M01", "KHO": "1440,390"}),
+    ("M01T", {"BAI": "M01T", "KHO": "1440,390", "MAN": "03"}),   # DUNG-P13 B: bài tự chặn đột biến cho cách đo từng dòng của M01
     ("M01H", {"BAI": "M01H", "KHO": "360,414"}),   # QĐ767 (HC-C10-13 A): điện thoại 360 / 414, cỡ 52 / 150, 0 đè – Sáng
     ("M01H", {"BAI": "M01H", "KHO": "360,414", "CHEDO": "toi"}),   # QĐ767 – Tối
     ("M02", {"BAI": "M02", "KHO": "1440,390"}),
@@ -79,7 +81,7 @@ LUOT = [
 PHAN_DO = os.environ.get("PHAN_DO", "")
 SO_PHAN = 3
 NHOM_DO = {"M19": 2, "M01K": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
-           "M05": 3, "M29": 3, "M01": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
+           "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
 
 
 def luot_cua_phan(phan: str) -> list:
@@ -110,6 +112,19 @@ def cham(bai, d):
             kq.append(f"đè {g['so_de']}: {g['de'][:2]}")
         if g.get("so_che"):
             kq.append(f"che {g['so_che']}: {g['che'][:2]}")
+    elif bai == "M01T":   # DUNG-P13 B (CPO 06/12/2026; CDA phiếu 23 mục 97): đè thật phải bắt được, ca hộp bao không được tính
+        cap = {frozenset(re.findall(r"#(m01t-\w)", x[0] + " " + x[1])) for x in g.get("de") or []}
+        for can in ("ab", "cn", "de", "hi", "jk", "qr"):
+            if frozenset("m01t-" + c for c in can) not in cap:
+                kq.append(f"không bắt được đè thật m01t-{can[0]} × m01t-{can[1]}")
+        for xanh in ("fg", "lm", "op"):
+            if frozenset("m01t-" + c for c in xanh) in cap:
+                kq.append(f"tính nhầm đè m01t-{xanh[0]} × m01t-{xanh[1]}")
+        if g.get("so_de") != 6 or g.get("so_che"):   # khối thử chỉ có 06 cặp đè cố ý, 0 nút bị che – thừa là các ca đè lẫn nhau / trang có lỗi
+            kq.append(f"số cặp đè {g.get('so_de')} (phải 6), che {g.get('so_che')}: {(g.get('de') or [])[:3]}")
+        b = g.get("bao") or {}
+        if not g.get("co_khoi") or (b.get("fg") or 0) <= 1 or (b.get("lm") or 0) <= 1:
+            kq.append(f"ca xanh không đúng kiểu hộp bao: khối {g.get('co_khoi')}, giao hộp bao {b}")
     elif bai == "M02":
         for i, x in enumerate(g.get("lech") or []):
             if x is not None and x > 0.5:

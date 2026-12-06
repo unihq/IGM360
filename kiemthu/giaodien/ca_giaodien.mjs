@@ -56,9 +56,19 @@ const DO_M01 = `(() => { ${CONG_CU}
     return rb['top'] > innerHeight / 2 ? v.scrollHeight - v.scrollTop - ch >= r.bottom - rb['top'] : v.scrollTop >= rb.bottom - r['top']; };
   const boQua = (a, b) => { const na = noi(a), nb = noi(b); if (!na === !nb) return false; return na ? loDuoc(b, na) : loDuoc(a, nb); };
   const ds = [...bam, ...la].filter(e => { const r = hop(e); return r.width > 0 && r.bottom > 0 && r['top'] < innerHeight && r.right > 0 && r.left < innerWidth; });
+  // DUNG-P13 B (CPO 06/12/2026, QĐ723; QĐ424): chữ lá so theo TỪNG DÒNG (Range.getClientRects, mỗi dòng cắt theo khung như hop khi
+  // overflowX khác visible) – hộp bao câu nhiều dòng trải cả bề ngang mọi dòng nên chữ đứng sau ở khoảng trống dòng cuối bị tính đè dù
+  // không chồng (v704.js 317 màn 13). Nút: 01 hộp như cũ; lọc khung nhìn (ds), loDuoc vẫn dùng hộp bao (hop); so_de đếm theo cặp phần tử
+  const dong = e => { if (!la.includes(e)) return [e.getBoundingClientRect()]; const k = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e);
+    const cat = getComputedStyle(e).overflowX !== 'visible';
+    const r = [...g.getClientRects()].map(x => cat ? {left: Math.max(x.left, k.left), top: Math.max(x['top'], k['top']), right: Math.min(x.right, k.right), bottom: Math.min(x.bottom, k.bottom)} : x)
+      .filter(x => x.right - x.left > 0 && x.bottom - x['top'] > 0);
+    return r.length ? r : [hop(e)]; };
+  const DONG = new Map(ds.map(e => [e, dong(e)]));
   const de = [];
   for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) { const a = ds[i], b = ds[j]; if (a.contains(b) || b.contains(a) || boQua(a, b)) continue;
-    const x = hop(a), y = hop(b); const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x['top'], y['top']);
+    let w = 0, h = 0; for (const x of DONG.get(a)) for (const y of DONG.get(b)) { const w1 = Math.min(x.right, y.right) - Math.max(x.left, y.left), h1 = Math.min(x.bottom, y.bottom) - Math.max(x['top'], y['top']);
+      if (w1 > 1 && h1 > 1 && w1 * h1 > w * h) { w = w1; h = h1; } }
     if (w > 1 && h > 1) de.push([ten(a), ten(b), Math.round(w) + 'x' + Math.round(h)]); }
   // (iii) elementFromPoint tại tâm mỗi nút trong khung: phần tử trên cùng phải là chính nút (hoặc con của nút)
   const che = bam.filter(e => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r['top'] + r.height / 2;
@@ -863,6 +873,22 @@ const VAO_M01H = co => `(async () => { const ngu = ms => new Promise(r => setTim
   if (typeof lvnVe === 'function') lvnVe(); await ngu(300); })()`;
 const DO_M01H = `(() => { const kq = ${DO_M01}; try { localStorage.removeItem('igm360_lv_co'); } catch (e) {} return kq; })()`;
 
+// M01T (DUNG-P13 B, CPO 06/12/2026; CDA phiếu 23 mục 97): bài tự chặn kiểu đột biến cho cách đo từng dòng của M01 – chèn khối thử ở đầu
+// trang đang mở rồi chạy DO_M01. Phải ĐỎ: a×b chữ 01 dòng, h×i / d×e / j×k chữ đè dòng 01 / 02 / 03 câu dài, c×n nút đè dòng 02, q×r chữ
+// nowrap tràn (overflow visible) đè. Phải XANH: f×g câu nhiều dòng rồi số cùng dòng cuối (kiểu màn 13), l×m chữ ở khoảng trống cuối dòng
+// ngắn (dòng 01 căn đều chạm mép phải 200), o×p chữ nowrap bị cắt (overflow hidden). Ca xanh f×g, l×m phải có hộp bao giao > 1 (đúng
+// kiểu cách cũ bắt nhầm). Mỗi ca cách nhau ≥ 70 px (câu 03 dòng × 20) để các ca không đè lẫn nhau; so_de của khối phải đúng 06 (de giữ 10)
+const VAO_M01T = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  const t = [...document.querySelectorAll('.trang')].find(e => !e.hidden && e.getClientRects().length); if (!t) return;
+  const o = document.createElement('div'); o.id = 'm01t'; o.style.cssText = 'position:relative;width:240px;height:610px;font-size:14px;line-height:20px;margin:8px 0';
+  o.innerHTML = '<span id="m01t-a" style="position:absolute;left:0;top:0;white-space:nowrap">Chữ một dòng thử</span><span id="m01t-b" style="position:absolute;left:30px;top:2px;white-space:nowrap">Chữ đè</span>' + '<div style="position:absolute;left:0;top:70px;width:200px"><span id="m01t-c">Câu dài thử đo xuống dòng thứ hai để kiểm nút đè dòng sau</span></div><button id="m01t-n" type="button" style="position:absolute;left:10px;top:92px;width:60px;height:16px;padding:0;font-size:12px;line-height:14px">Nút</button>' + '<div style="position:absolute;left:0;top:140px;width:200px"><span id="m01t-d">Câu dài thử đo xuống dòng thứ hai để kiểm chữ đè dòng sau</span></div><span id="m01t-e" style="position:absolute;left:10px;top:162px;white-space:nowrap">Chữ đè dòng hai</span>' + '<div style="position:absolute;left:0;top:210px;width:200px"><span id="m01t-h">Câu dài thử đo xuống dòng thứ hai để kiểm chữ đè dòng đầu</span></div><span id="m01t-i" style="position:absolute;left:40px;top:212px;white-space:nowrap">Đè dòng một</span>' + '<div style="position:absolute;left:0;top:280px;width:150px"><span id="m01t-j">Câu dài thử đo ba dòng để kiểm chữ đè ở dòng thứ ba của câu này</span></div><span id="m01t-k" style="position:absolute;left:10px;top:322px;white-space:nowrap">Đè ba</span>' + '<div style="position:absolute;left:0;top:380px;width:200px;text-align:justify"><span id="m01t-l">Câu thử hai dòng để dòng cuối thật ngắn nha</span></div><span id="m01t-m" style="position:absolute;left:186px;top:402px;white-space:nowrap">Ô</span>' + '<div style="position:absolute;left:0;top:450px;width:200px"><span id="m01t-f">Thứ tự dùng thử: kéo thẻ để đổi, câu này xuống nhiều dòng rồi </span>Số việc: <b id="m01t-g">03</b></div>' + '<span id="m01t-o" style="position:absolute;left:0;top:530px;display:inline-block;width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chữ rất dài bị cắt bớt ở đây</span><span id="m01t-p" style="position:absolute;left:104px;top:530px;white-space:nowrap">Kế</span>' + '<span id="m01t-q" style="position:absolute;left:0;top:570px;display:inline-block;width:100px;white-space:nowrap;overflow:visible">Chữ rất dài tràn ra ngoài ô</span><span id="m01t-r" style="position:absolute;left:120px;top:572px;white-space:nowrap">Đè</span>';
+  t.prepend(o); await ngu(200); })()`;
+const DO_M01T = `(() => { const kq = ${DO_M01}; const bao = (a, b) => { const x = document.getElementById(a), y = document.getElementById(b); if (!x || !y) return null;
+    const g1 = document.createRange(); g1.selectNodeContents(x); const r = g1.getBoundingClientRect(), q = y.getBoundingClientRect();
+    return Math.round(Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r['top'], q['top']))); };
+  kq.bao = {fg: bao('m01t-f', 'm01t-g'), lm: bao('m01t-l', 'm01t-m')};
+  const o = document.getElementById('m01t'); kq.co_khoi = !!o; if (o) o.remove(); return kq; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -871,6 +897,7 @@ for (const kho of KHO) {
     if (BAI.includes('M01')) CA.push({ten: 'M01_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01, anh: false});
     if (BAI.includes('M01K') && !kho[2]) CA.push({ten: 'M01K_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01K), cho_sau: 500, do: DO_M01K, anh: false});   // KEP-MT
     if (BAI.includes('M01H') && kho[2]) for (const co of CO_M01H) CA.push({ten: 'M01H_p' + t + '_' + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01H(co)), cho_sau: 500, do: DO_M01H, anh: false});   // QĐ767
+    if (BAI.includes('M01T')) CA.push({ten: 'M01T_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01T), cho_sau: 300, do: DO_M01T, anh: false});   // DUNG-P13 B
     if (BAI.includes('M01C')) CA.push({ten: 'M01C_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01C, anh: false});
     if (BAI.includes('M05')) CA.push({ten: 'M05_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M05, anh: false});
     if (BAI.includes('M05D')) CA.push({ten: 'M05D_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), CHEN(t)), cho_sau: 500, do: DO_M05, anh: false});
