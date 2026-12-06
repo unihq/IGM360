@@ -165,9 +165,9 @@ class KiemM13Node(unittest.TestCase):
         self.assertEqual(t.count("Đang dùng"), 0)                       # không tài khoản nào chạy được: không gắn nhãn
 
     def test_c_b_dung_gan_nhat(self):
-        """QĐ771 C-b: "Dùng gần nhất lúc …" từ khóa dung_gannhat_luc; null → "Chưa chạy lượt nào" (TẠM M13-01)."""
+        """QĐ771 C-b: "Dùng gần nhất lúc …" từ khóa dung_gannhat_luc; null → "Chưa dùng lần nào" (CPO UT-5 thay TẠM M13-01; QĐ771, Tudien 89)."""
         t = self.the()
-        self.assertEqual((t.count("Dùng gần nhất lúc 2026-12-06T10:00"), t.count("Chưa chạy lượt nào")), (1, 2))
+        self.assertEqual((t.count("Dùng gần nhất lúc 2026-12-06T10:00"), t.count("Chưa dùng lần nào")), (1, 2))
 
     def test_qd770_dau_khung_va_than(self):
         """QĐ770 C3: Gọi thử rời khỏi thẻ (vào nút "…"); mỗi khung 01 nút "…" đọc "Thêm thao tác"; "Chuyển sang mã dài hạn" hiện thẳng
