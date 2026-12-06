@@ -321,8 +321,8 @@ function lvnBien(dt, co) {   // [tâm thấp nhất, cao nhất] theo phần chi
   if (dt && innerHeight > 0) {
     const H = innerHeight, khung = q => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return r.height > 0 ? r : null; };
     const tr = khung('header.thanh-tren'), du = khung('nav.tab-duoi');
-    if (tr && tr.top <= 1) a = Math.max(a, (tr.bottom + co / 2 + 8) / H);
-    if (du && du.bottom >= H - 1) z = Math.min(z, (du.top - co / 2 - 8) / H);
+    if (tr && tr['top'] <= 1) a = Math.max(a, (tr.bottom + co / 2 + 8) / H);
+    if (du && du.bottom >= H - 1) z = Math.min(z, (du['top'] - co / 2 - 8) / H);
     if (a > z) a = z = (a + z) / 2;   // màn quá thấp: đứng giữa 02 thanh
   }
   return [a, z];
