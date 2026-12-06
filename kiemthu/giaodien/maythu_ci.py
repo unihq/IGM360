@@ -316,6 +316,16 @@ def cham(bai, d):
             kq.append(f"linh vật nép: {g.get('so_lv')} con, đè {g.get('de')}")
         if g.get("tran"):
             kq.append("trang cuộn ngang")
+    elif bai == "M08" and d["ten"] == "M08_tk":   # SUA-M08-VCTK (CPO 06/12; QĐ770, QĐ774): tài khoản đã nối trong khung .vc-tk
+        vc = g.get("vc") or []
+        if {(x.get("tk") or "").split(":")[0] for x in vc} != {"claude", "chatgpt"}:
+            kq.append(f"không đo được khung .vc-tk của 02 gói: {[x.get('tk') for x in vc]}")
+        for x in vc:
+            for k in ("ten", "tt"):
+                if not x.get(k):
+                    kq.append(f"khung {x.get('tk')} thiếu dòng {k}")
+                elif x[k].get("vo_tung_tu"):
+                    kq.append(f"chữ vỡ từng từ: khung {x.get('tk')} dòng {k} {x[k]}")
     elif bai == "M08":
         if len(set(g.get("top") or [])) > 1 or len(set(g.get("cao") or [])) > 1:
             kq.append(f"03 thẻ lệch: top {g.get('top')}, cao {g.get('cao')}")

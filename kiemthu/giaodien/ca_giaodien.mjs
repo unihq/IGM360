@@ -330,15 +330,19 @@ const DO_M12 = n => `(async () => { ${CONG_CU} const ngu = ms => new Promise(r =
 const DO_M08 = `(() => { ${CONG_CU}
   const the = [...document.querySelectorAll('#ds-nguonai > .the')].filter(vis);
   const so = r => [Math.round(r['top'] * 2) / 2, Math.round(r.bottom * 2) / 2];
+  // SUA-M08-VCTK: đếm từ dùng gạch ngược đôi (chuỗi mẫu) – bản cũ một gạch thành /s+/ (tách theo chữ s), tu luôn 01, "chữ vỡ từng từ" không bao giờ đỏ
   const dong = e => { if (!e) return null; const r = e.getBoundingClientRect(), lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.4;
-    const tu = (e.innerText || '').trim().split(/\s+/).length; const sd = Math.round(r.height / lh); return {rong: Math.round(r.width), dong: sd, tu, vo_tung_tu: tu > 1 && sd >= tu}; };
+    const tu = (e.innerText || '').trim().split(/\\s+/).length; const sd = Math.round(r.height / lh); return {rong: Math.round(r.width), dong: sd, tu, vo_tung_tu: tu > 1 && sd >= tu}; };
   return {so_the: the.length, top: the.map(e => Math.round(e.getBoundingClientRect()['top'])), rong: the.map(e => Math.round(e.getBoundingClientRect().width)),
     cao: the.map(e => Math.round(e.getBoundingClientRect().height)),
     nut_chinh: the.map(e => { const b = e.querySelector('.chan-goi .btn-chinh'); return b && vis(b) ? so(b.getBoundingClientRect()) : null; }),
     hang_nut: the.map(e => { const b = e.querySelector(':scope > .chan-goi'); return b ? so(b.getBoundingClientRect()) : null; }),
     chi_phi: the.map(e => { const b = e.querySelector(':scope > .kv'); return b ? so(b.getBoundingClientRect()) : null; }),
     ten: the.map(e => dong(e.querySelector('.tk-dong b'))), mo_ta: the.map(e => dong(e.querySelector('.tk-dong .f1 > .t12.phu'))),
-    nhan: the.map(e => { const n = e.querySelector('.tk-dong > .nhan, .tk-dong > .ttag'); return n ? so(n.getBoundingClientRect()) : null; })}; })()`;
+    nhan: the.map(e => { const n = e.querySelector('.tk-dong > .nhan, .tk-dong > .ttag'); return n ? so(n.getBoundingClientRect()) : null; }),
+    // SUA-M08-VCTK (CPO 06/12; QĐ770, QĐ774): tài khoản đã nối vẽ trong khung .vc-tk (SUA-M13-UT) – đo tên tài khoản + dòng trạng thái
+    vc: [...document.querySelectorAll('#ds-nguonai .vc-tk')].filter(vis).map(e => ({tk: e.dataset.vcTk, ten: dong(e.querySelector('.vc-ten > b')),
+      tt: dong(e.querySelector('.vc-tt > .phu'))}))}; })()`;
 
 // M14 (0.11.0 P7: PD23, PD24; QĐ629, QĐ635, QĐ678): màn 27 "Kỹ năng, quy tắc" – danh sách (Kynang_03), trang chi tiết (Kynang_04),
 // lỗi khuôn (Kynang_06). Dữ liệu giả (SỐ MẪU bản vẽ, cùng khuôn A10 / A11 với bài kiemthu/ban0110/kn_node.py) đặt vào biến trang KN rồi
@@ -1144,6 +1148,7 @@ for (const kho of KHO) {
   if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)
   if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
+  if (BAI.includes('M08')) CA.push({ten: 'M08_tk', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 800, do: DO_M08, anh: true});   // SUA-M08-VCTK: dữ liệu mẫu có tài khoản đã nối (cùng mẫu M24_tk)
   if (BAI.includes('M32')) CA.push({ten: 'M32_nhan', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M32, anh: false});   // SUA-C907-NHAN
   if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907
   if (BAI.includes('M30')) CA.push({ten: 'M30_bang', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 400, do: DO_M30, anh: false});   // SUA-C905
