@@ -95,6 +95,11 @@ a.t08tha = [co()[0], g().dataset.ra]; HANG.splice(0).forEach(f => f());
 KHO.igm360_lv_co = '44'; lvnVe(); a.t08_44 = co()[0];
 KHO.igm360_lv_co = '150'; innerWidth = 390; lvnVe(); a.t08dt = co()[0]; nut().phat('click'); a.t08dtra = co()[0]; nut().phat('click');
 innerWidth = 1440; S.trang = '03'; lvnVe(); a.t03 = co()[0];
+// QĐ767 (HC-C10-13 A; GitHub #329 M01H_p09_150 414 đè tab Chung): điện thoại MỌI màn nép min(cỡ, 72), bước ra đúng cỡ
+// (tối đa 100), bấm lại nép 72; cỡ nhỏ hơn 72 giữ nguyên; máy tính màn khác vẫn đúng cỡ (QĐ701 chỉ màn 08)
+innerWidth = 390; a.dt_nep = {}; for (const t of ['03', '09', '13']) { S.trang = t; KHO.igm360_lv_co = '150'; lvnVe(); const n = co()[0];
+  nut().phat('click'); const r = co()[0]; nut().phat('click'); const l = co()[0]; KHO.igm360_lv_co = '52'; lvnVe(); a.dt_nep[t] = [n, r, l, co()[0]]; }
+innerWidth = 1440; S.trang = '09'; KHO.igm360_lv_co = '150'; lvnVe(); a.mt09 = co()[0]; S.trang = '03';
 // C9: điện thoại kẹp theo cỡ đang hiện (tâm ≥ đáy thanh trên + cỡ hiện / 2 + 08)
 const THANH = {};
 document.querySelector = q => (q === '#s01 .sk-dt .lv-o' ? null : THANH[q] || null);
@@ -130,8 +135,8 @@ class KiemChayThat(unittest.TestCase):
                                      "84": "Vừa · 84 px", "85": "Lớn · 85 px", "96": "Lớn · 96 px", "110": "Lớn · 110 px",
                                      "111": "Rất lớn · 111 px", "124": "Rất lớn · 124 px", "150": "Rất lớn · 150 px"})
         self.assertEqual(kq["mt150"], ["150px", "0.7282"])
-        self.assertEqual(kq["dt150"], ["100px", "0.4854"])
-        self.assertEqual(kq["dt96"], ["96px", "0.4660"])
+        self.assertEqual(kq["dt150"], ["72px", "0.3495"])   # QĐ767: điện thoại nép min(cỡ, 72); bước ra tối đa 100 ở dt_nep
+        self.assertEqual(kq["dt96"], ["72px", "0.3495"])
         self.assertEqual(kq["keo"], [124, "124", ["124px", "0.6019"], "1", "Rất lớn · 124 px"])
         self.assertEqual(kq["keo97"], [98, "98"])
         self.assertEqual(kq["t08"], ["72px", "0"])
@@ -143,6 +148,9 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(kq["t08dt"], "72px")
         self.assertEqual(kq["t08dtra"], "100px")
         self.assertEqual(kq["t03"], "150px")
+        for t in ("03", "09", "13"):   # QĐ767: điện thoại mọi màn nép min(cỡ, 72); bước ra 100; bấm lại 72; cỡ 52 giữ 52
+            self.assertEqual(kq["dt_nep"][t], ["72px", "100px", "72px", "52px"], t)
+        self.assertEqual(kq["mt09"], "150px")   # máy tính màn khác 08: đúng cỡ (QĐ701)
         self.assertEqual(kq["bien"], {"44": "10.19%", "150": "13.51%"})   # (56 + 22 + 8) / 844 · (56 + 50 + 8) / 844
         self.assertEqual(kq["chan"], ["98px", 100, "100px"])   # chặn lưu: giữ cỡ vừa kéo trong phiên (98 ở keo97), kéo tiếp vẫn đổi
         self.assertEqual(kq["api"], 0)

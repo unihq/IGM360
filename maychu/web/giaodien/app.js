@@ -375,8 +375,8 @@ function lvCoNhan(px) {   // "tên mức gần nhất · số px"; cách đều 
   let b = LV_CO.muc[0]; for (const m of LV_CO.muc) if (Math.abs(m[0] - px) < Math.abs(b[0] - px)) b = m;
   return b[1] + ' · ' + px + ' px';
 }
-function lvnCo(g) {   // cỡ hiện: Trò chuyện lúc nép tối đa 72 (QĐ701); bước ra, kéo, màn khác đúng cỡ hiện
-  const c = S.trang === '08' && g.dataset.ra !== '1' ? Math.min(LV_CO.hien, LV_CO.nep08) : LV_CO.hien;
+function lvnCo(g) {   // cỡ hiện lúc nép tối đa 72: máy tính màn Trò chuyện (QĐ701), điện thoại MỌI màn (QĐ767); bước ra, kéo đúng cỡ hiện
+  const c = (S.trang === '08' || lvnDt()) && g.dataset.ra !== '1' ? Math.min(LV_CO.hien, LV_CO.nep08) : LV_CO.hien;
   g.style.setProperty('--co', c + 'px'); g.style.setProperty('--k', (c / 206).toFixed(4));
 }
 function lvnLe(co) {   // SUA-T1006-H13 (CPO áp A; QĐ424 "không che nút", QĐ767 dòng 6139 máy tính CPO tự quyết theo QĐ424; CDO 130 mục 7):
