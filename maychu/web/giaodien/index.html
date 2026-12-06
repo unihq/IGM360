@@ -1188,11 +1188,12 @@ nav.menu .logo{gap:14px;padding-left:20px}
 .tg-dong{max-width:100%}
 /* SUA-GH317 (CPO 06/12/2026; QĐ424 "không che nút"; lượt GitHub số 317 M29 1024): dải 36 của T10-02 (#p08 .tc-than margin-right) làm
    vùng tin hẹp hơn 36 px, cụm .nw N01 (không ngắt dòng) tràn khỏi .tg-chu (trước: min-width 0) sang nút "Xem bản tóm". Nay: .tg-chu không
-   co dưới bề rộng chữ tối thiểu, .tg-gon xuống hàng, nút sát phải (đủ chỗ: 01 hàng như cũ – chữ flex 1 lấy hết chỗ trống) */
+   co dưới bề rộng chữ tối thiểu, .tg-gon xuống hàng, nút căn trái thẳng cột chữ – icon 16 + khe 08 = 24 như .mb (CPO 06/12/2026, bản vẽ
+   VE-P13 vp13.js 70, ảnh P13_p13_tom_390); đủ chỗ: 01 hàng như cũ, nút cuối hàng (chữ flex 1 lấy hết chỗ trống) */
 .tg-gon{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--phu);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:8px 8px 8px 14px;max-width:640px;line-height:1.5;text-wrap:pretty;flex-wrap:wrap}
 .tg-gon>svg{flex:none}
 .tg-gon b{color:var(--chu);font-weight:600}
-.tg-gon .btn{flex:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto}
+.tg-gon .btn{flex:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:24px}
 .tg-chu{flex:1;min-width:auto}
 .tg-ba{flex:none}
 .tg-hop{width:640px;overflow:hidden}

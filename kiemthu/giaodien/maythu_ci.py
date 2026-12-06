@@ -512,6 +512,8 @@ def cham(bai, d):
             kq.append("trang cuộn ngang")
         if dt and any(min(n) < 44 for n in g.get("nut") or []):
             kq.append(f"390: nút {g.get('nut')} (cần ≥ 44 × 44)")
+        if any(abs(x) > 0.5 for x in g.get("thang") or []):   # SUA-GH317 (CPO 06/12/2026; VE-P13 vp13.js 70): xuống hàng thì căn trái thẳng cột chữ
+            kq.append(f"nút xuống hàng lệch cột chữ: {g.get('thang')} px (cần 0)")
     elif bai == "M25":   # 0.11.0 P19 (phiếu mục 5, PD84): 15 ca trình duyệt PTD-22 5.5 (a)–(l), (n)–(p) + trần 5 MB
         t = d["ten"]
         if g.get("nghe"):

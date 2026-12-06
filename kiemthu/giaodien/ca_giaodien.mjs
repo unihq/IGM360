@@ -807,7 +807,10 @@ const DO_M29 = `(async () => { ${CONG_CU} ${TUONG_PHAN} await new Promise(r => s
   const tam = ro ? document.elementFromPoint(ro.left + ro.width / 2, ro['top'] + ro.height / 2) : null;
   const k = document.getElementById('ds-tin'), m = document.getElementById('tha-p13'), hb = document.getElementById('h-bantom'), dau = document.querySelector('#p08 .tc-dau');
   const mb = m && vis(m) ? m.querySelector('[role=menuitemcheckbox]') : null;
-  return {so_tom: k.querySelectorAll('.tg-gon > .lucide-list-collapse').length, so_bo: k.querySelectorAll('.tg-gon > .lucide-triangle-alert').length,
+  // SUA-GH317 (CPO 06/12/2026; VE-P13 vp13.js 70): nút trong .tg-gon xuống hàng → mép trái nút thẳng mép trái cột chữ .tg-chu (lệch ≤ 0,5)
+  const thang = [...k.querySelectorAll('.tg-gon')].filter(vis).map(g => { const c = g.querySelector('.tg-chu'), n = g.querySelector('.btn'); if (!c || !n || !vis(n)) return null;
+    const rc = c.getBoundingClientRect(), rn = n.getBoundingClientRect(); return rn['top'] >= rc.bottom - 1 ? +(rn.left - rc.left).toFixed(1) : null; }).filter(x => x !== null);
+  return {thang, so_tom: k.querySelectorAll('.tg-gon > .lucide-list-collapse').length, so_bo: k.querySelectorAll('.tg-gon > .lucide-triangle-alert').length,
     so_xem: k.querySelectorAll('[data-p13-xem]').length, so_batlai: k.querySelectorAll('[data-p13-batlai]').length, mo_mh: (k.innerText || '').includes('Mở Mô hình AI'),
     ba_hien: vis(document.getElementById('tc-ba')), menu_hien: !!m && vis(m), menu_bat: mb ? mb.getAttribute('aria-checked') : null,
     hop_hien: !!hb && !hb.hidden && vis(hb.querySelector('.tg-hop')), so_muc: hb && !hb.hidden ? hb.querySelectorAll('.tg-muc').length : 0,
