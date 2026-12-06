@@ -223,6 +223,21 @@ class KiemM13Node(unittest.TestCase):
                   "#p13 .vc-tk.vc-hep .vc-dau>.ttd-ln{display:none}"):
             self.assertIn(x, css)
 
+    def test_p3_bo_cuc_do_that(self):
+        """P3 (đo công cụ CDO 129, 06/12): (a) điện thoại nhãn "Ưu tiên n" cao 19 px theo chân chữ "Phí cố định tháng" – lệch đỉnh
+        ≤ 04 px (cao 22 px lệch 05); (b) 1024: 02 cột hạn mức tự xếp 01 cột (1fr 1fr chồng "Cửa sổ 05 giờ × Tuần này");
+        (c) 1024: nút chữ trong khung được xuống dòng, không tràn sang thẻ bên; (d) vcHep không bỏ qua ô tên 0 px."""
+        html = (GOC / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
+        i = html.index("/* SUA-M13-UT (QĐ770")
+        css = html[i:html.index("</style>", i)]
+        self.assertIn("#app.mb #p13 .o-goi>.dong>.ttd-uu{align-self:last baseline;line-height:17px}", css)
+        self.assertIn("#p13 .vc-hm2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr))", css)
+        self.assertNotIn("grid-template-columns:1fr 1fr", css[css.index("#p13 .vc-hm2{"):])
+        self.assertIn("#app:not(.mb) #p13 .vc-nut>.btn{max-width:100%;height:auto;min-height:32px;padding-block:6px;white-space:normal", css)
+        js = (GOC / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("!tn.clientWidth", js[js.index("function vcHep()"):js.index("function vcHep()") + 1500])
+        self.assertIn("!b.getClientRects().length", js[js.index("function vcHep()"):js.index("function vcHep()") + 1500])
+
 
 if __name__ == "__main__":
     unittest.main()
