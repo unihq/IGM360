@@ -162,6 +162,20 @@ const dat = ds => { LVS.luu = {trangthai: 'rieng', rev: 4, muc: ds}; LVS.nhap = 
   P14.so = 60; await lvmLoc({nhom: 'xoa'}); const a2 = [P14.nhom, P14.so];
   P14.nhom = 'n2'; P14.so = 60; await lvmLoc(undefined); await lvmLoc({tt: 'qua_han'}); const a3 = [P14.nhom, P14.so];
   KQ.loc = [a1, a2, a3];
+  // 11. CDA mục 115 (CPO 00:53): chữ người dùng không chạy như mã; quyền Chủ; Enter không vượt kiểm lỗi
+  NHOM_MAY = [{id: 'n9', ten: IMG}]; P14.nhom = 'n9'; dat(MAC); await lvtHop('loitat', -1); KQ.dcEsc = HOP;   // B13 tên thư mục "Đang chọn"
+  NHOM_MAY = [{id: 'n1', ten: 'Đơn hàng'}, {id: 'n2', ten: 'Kho'}]; P14.nhom = null;
+  dat([MAC[0], Object.assign({}, CH, {nhan: 'Lô', chu: IMG + ' sau'})]); await lvtHop('cauhoi', 1); KQ.chuEsc = HOP;   // B20 nội dung ô soạn
+  dat(MAC); CHU = false; const m0 = MO.length; await lvtHop('cauhoi', -1); await lvtHop('loitat', -1);   // B16 khách không mở được hộp
+  KQ.khachHop = [LVT.hop, MO.length - m0]; CHU = true;
+  dat([MAC[0], CH]); await lvtHop('cauhoi', -1); const n1 = LVS.nhap.length, tEnter = {id: 'lvt-nhan', closest: () => null};   // B10 Enter ở ô Nhãn
+  hopGia({nhan: '', chu: 'x'}); const e3 = phim('Enter', null, {target: tEnter}); const k1 = [LVS.nhap.length - n1, LVT.hop !== null, e3.chan || 0];
+  hopGia({nhan: ' ' + IMG + ' ', chu: 'khác'}); phim('Enter', null, {target: tEnter}); const k2 = [LVS.nhap.length - n1, LVT.hop !== null];
+  hopGia({nhan: 'Mới', chu: CH.chu}); phim('Enter', null, {target: tEnter}); const k3 = [LVS.nhap.length - n1, LVT.hop !== null];
+  hopGia({nhan: 'Mới', chu: 'khác'}); phim('Enter', null, {target: tEnter}); KQ.enter = [k1, k2, k3, [LVS.nhap.length - n1, LVT.hop]];
+  dat([MAC[0], LT]); await lvtHop('cauhoi', -1); hopGia({nhan: LT.nhan, chu: 'mới'}); lvtDoc(); KQ.khacLoai = doc();   // B3 khác loại cùng nhãn
+  P14.nhom = 'n1'; dat([MAC[0], Object.assign({}, LT, {man: '08'})]); await lvtHop('loitat', 1);   // B22 sửa lối tắt chưa có bộ lọc
+  KQ.suaKhongLoc = [LVT.hop.nhom, LVT.hop.kem, HOP.includes('id="lvt-kem" checked')]; LVT.hop = null; P14.nhom = null;
   KQ.LOT = typeof LOT === 'undefined' ? 0 : LOT;
   console.log(JSON.stringify(KQ));
 })().catch(e => { console.log(JSON.stringify({LOI: String(e && e.stack || e)})); });
@@ -345,6 +359,27 @@ class KiemT1009b(unittest.TestCase):
         self.assertIn("  if (x.loai === 'loitat') { if (x.man === '08') await lvmLoc(x.boloc); moMan(x.man); return; }", self.js)
         self.assertNotIn("TẠM HOI-T1008 (2)", self.js)
         self.assertNotIn("TẠM (CPO HOI-T1008 (2))", self.js)
+
+    def test_chu_nguoi_dung_qua_esc(self):   # tiêu chí T10-08/09 "Không chạy chữ người dùng như mã" (CDA mục 115 B13, B20; CPO 00:53)
+        dc = self.kq["dcEsc"]
+        self.assertIn('<div class="lvt-dc">Đang chọn: &lt;img src=x onerror=&quot;globalThis.LOT=1&quot;&gt;</div>', dc)
+        self.assertNotIn("<img", dc)
+        ch = self.kq["chuEsc"]
+        self.assertIn('aria-describedby="lvt-dc">&lt;img src=x onerror=&quot;globalThis.LOT=1&quot;&gt; sau</textarea>', ch)
+        self.assertNotIn("<img", ch)
+
+    def test_khach_khong_mo_hop(self):   # HC-C10-12 A chỉ Chủ đổi menu (CDA mục 115 B16): lvtHop tự kiểm Chủ, không dựa vào nút bị ẩn
+        self.assertEqual(self.kq["khachHop"], [None, 0])
+
+    def test_enter_o_nhan_qua_kiem_loi(self):   # CDA mục 115 B10: Enter ở ô Nhãn = bấm Lưu – trống / trùng nhãn / trùng nội dung không thêm
+        self.assertEqual(self.kq["enter"], [[0, True, 1], [0, True], [0, True], [1, None]])
+
+    def test_khac_loai_cung_nhan(self):   # CDA 107 N3 (trùng chỉ trong cùng loại) – CDA mục 115 B3
+        self.assertEqual(self.kq["khacLoai"]["bao"], "")
+        self.assertFalse(self.kq["khacLoai"]["tat"])
+
+    def test_sua_loi_tat_chua_loc(self):   # CPO HOI-T1009b A: sửa lối tắt chưa có bộ lọc → ô Kèm bộ lọc không tự tích (CDA mục 115 B22)
+        self.assertEqual(self.kq["suaKhongLoc"], ["n1", False, False])
 
     def test_bo_bam_chung(self):   # nút trong ngăn qua bộ bấm chung (cùng chỗ T10-09a)
         for x in ("'lvsThem' in d) lvtMo(!LVT.chon);", "'lvtChon' in d) lvtChon(d.lvtChon);", "'lvtTao' in d) await lvtHop(d.lvtTao, -1);",
