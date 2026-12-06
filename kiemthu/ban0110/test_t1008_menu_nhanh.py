@@ -141,8 +141,8 @@ for (const [i, ma] of HD.entries()) {
   if (!g()) lvnVe();
   BAM.length = 0; GOI.length = 0; await mo(HD.map(x => ({loai: 'hanhdong', ma: x})));
   if (i === 0) k.hd = doc();
-  const s0 = S.trang; await chon(i);
-  k.chay[ma] = [BAM.join(','), GOI.filter(x => !['dongTha', 've', 'api:/linhvat/menu', 'veHangDuoi'].includes(x)).join(','), S.trang + '/' + S.tab, g() ? g().dataset.ra : 'go'];
+  const s0 = S.trang; S.cdMan = 1; await chon(i);
+  k.chay[ma] = [BAM.join(','), GOI.filter(x => !['dongTha', 've', 'api:/linhvat/menu', 'veHangDuoi'].includes(x)).join(','), S.trang + '/' + S.tab, g() ? g().dataset.ra : 'go', String(S.cdMan)];
   S.trang = s0;
 }
 k.kho1 = Object.keys(KHO).sort();   // ngay sau khi chạy 10 hành động
@@ -250,6 +250,7 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(c["che_do_mau"][0], "chedo")
         self.assertEqual(c["caidat_linhvat"][1:3], ["dongHop,napTab:linhvat", "09/linhvat"])
         self.assertEqual(c["mo_capnhat"][1:3], ["dongHop,napTab:capnhat", "09/capnhat"])
+        self.assertEqual([c[m][4] for m in ("caidat_linhvat", "mo_capnhat", "thong_bao", "tc_moi")], ["2", "2", "1", "1"])   # khổ 390: vào thẳng ngăn (S.cdMan = 2 – CPO 00:17; QĐ428; tiền lệ QĐ583)
         self.assertEqual(c["tc_moi"][0:2], ["tcmoi", "dongHop,napTroChuyen"])
         self.assertEqual(c["bat_mic"][0], "mic")
         self.assertEqual(c["tim_hoithoai"][0], "timdai")

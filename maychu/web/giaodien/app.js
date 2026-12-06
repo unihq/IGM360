@@ -640,7 +640,7 @@ async function lvmChay(x) {   // chạy 01 mục đã chọn (đã qua lvmMuc: m
   if (x.loai !== 'hanhdong') return;
   if (x.ma === 'thong_bao') bam('[data-chuong]');
   else if (x.ma === 'che_do_mau') bam('.vi-tri > [data-chedonut]');
-  else if (x.ma === 'caidat_linhvat' || x.ma === 'mo_capnhat') { dongHop(); S.trang = '09'; S.tab = x.ma === 'mo_capnhat' ? 'capnhat' : 'linhvat'; ve(); napTab(); }
+  else if (x.ma === 'caidat_linhvat' || x.ma === 'mo_capnhat') { dongHop(); S.trang = '09'; S.tab = x.ma === 'mo_capnhat' ? 'capnhat' : 'linhvat'; S.cdMan = 2; ve(); napTab(); }   // S.cdMan = 2: điện thoại vào thẳng ngăn (bản vẽ lv_cd.js mo(); CDO SOAT-T1009a (4))
   else if (x.ma === 'tat_linhvat') { lvnGat(false); if (S.trang === '09' && S.tab === 'linhvat' && typeof veLinhVat === 'function') veLinhVat();
     bao(CHU_LVM.tat, 'thongtin'); }   // QĐ692 L12: báo nơi bật lại
   else if (x.ma === 'tc_moi') { await ve08(); bam('[data-tc-moi]'); }
@@ -4691,13 +4691,14 @@ function lvsLoai(m, tenMan) {   // dòng phụ loại mục (QĐ692 L07, bản v
   if (m.loai === 'loitat') return CHU_LVS.lt + ' · ' + (tenMan(m.man) || m.man) + (m.boloc && Object.keys(m.boloc).length ? ', ' + CHU_LVS.boloc : '');
   return '';
 }
+const lvsCum = s => s.split(' · ').map(p => p.split(', ').map(x => x.replace(/ /g, ' ')).join(', ')).join(' · ');   // CDO SOAT-T1009a (1): dòng phụ chỉ ngắt ở " · ", sau ", " (bản vẽ chup_cap.mjs 20–23)
 function lvsHang(m, i, c, chu) {   // 01 dòng (bản vẽ hangMenu): tay nắm · icon · tên + loại · ✕
   const v = lvmMuc(m, c), nhan = v ? v.nhan : String((m && (m.nhan || m.ma)) || '?'), keo = chu && !LVS.dang;
   return '<div class="lv-mr" role="listitem" data-lvs-i="' + i + '">'
     + (keo ? '<button type="button" class="tay" data-lvs-keo="' + i + '" aria-label="' + esc(CHU_LVS.keo + ': ' + nhan) + '" title="' + esc(CHU_LVS.keo) + '">'
       + icoMau(ICON['grip-vertical'], 'var(--phu)', 16) + '</button>' : '<span class="tay0" aria-hidden="true"></span>')
     + (v ? lvmIc(v.ic, false) : '<i class="lvm-ic0" aria-hidden="true"></i>')
-    + '<span class="lv-tn">' + esc(nhan) + '<small>' + esc(lvsLoai(m || {}, c.ten)) + '</small></span><span class="lv-nut">'
+    + '<span class="lv-tn">' + esc(nhan) + '<small>' + esc(lvsCum(lvsLoai(m || {}, c.ten))) + '</small></span><span class="lv-nut">'
     + (keo ? '<button type="button" class="nut-ico" data-lvs-bo="' + i + '" aria-label="' + esc(CHU_LVS.bo + ': ' + nhan) + '" title="' + esc(CHU_LVS.bo) + '">'
       + icoMau(ICON.x, 'var(--phu)', 16) + '</button>' : '') + '</span></div>';
 }

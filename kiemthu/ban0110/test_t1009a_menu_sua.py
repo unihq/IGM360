@@ -142,7 +142,7 @@ class KiemT1009a(unittest.TestCase):
         self.assertEqual(len(re.findall(r'data-lvs-bo="\d"', h)), 8)
         self.assertIn('aria-label="Bỏ khỏi menu: Trò chuyện AI"', h)
         self.assertIn('aria-label="Kéo đổi chỗ: Mô hình AI"', h)
-        self.assertIn('<span class="lv-tn">Chờ duyệt quá hạn<small>Lối tắt · Chờ duyệt, kèm bộ lọc đang chọn</small></span>', h)   # CDA O4: nhãn lối tắt nguyên văn
+        self.assertIn('<span class="lv-tn">Chờ duyệt quá hạn<small>Lối tắt · Chờ duyệt, kèm bộ lọc đang chọn</small></span>', h)   # CDA O4: nhãn lối tắt nguyên văn; CDO SOAT-T1009a (1): chỉ ngắt ở " · ", sau ", "
         self.assertIn('data-lvs-luu disabled>Lưu<', h)   # chưa đổi: Lưu mờ, không có Hủy thay đổi (bản vẽ: Hủy chỉ khi đã đổi)
         self.assertNotIn("data-lvs-huy", h)
         self.assertEqual(self.kq["lvm"], 8)   # menu nổi dùng ngay bản vừa tải
@@ -257,6 +257,12 @@ class KiemT1009aTinh(unittest.TestCase):
         for k in ("dangLuu", "daLuu", "lech", "taiLai", "loi", "napLoi", "hong", "rong", "khoa"):
             self.assertRegex(self.khoi, k + r": [^\n]*// TẠM \(QĐ648\)")
         self.assertNotRegex(self.khoi.lower(), "ja" + "vis|uni" + "mate")   # tên mã gốc ghép chuỗi (máy quét 683 ten_maygoc)
+
+    def test_dien_thoai_390(self):   # CDO SOAT-T1009a (1): bản vẽ lv_noi.js 55 – danh sách giãn tới mép cột icon (.cg-ic 30 + khe 12)
+        self.assertIn("#app.mb #ngan-linhvat .lv-k .lv-mn{margin-left:-42px}", self.ix)   # biến riêng phải khai :root (bài T10-01 L5) → ghi thẳng số
+        self.assertRegex(self.ix, r"\.cg-ic\{width:30px;")
+        self.assertRegex(self.ix, r"\.cg-d\{[^}]*gap:8px 12px;")
+        self.assertIn("esc(lvsCum(lvsLoai(m || {}, c.ten)))", self.khoi)
 
     def test_css_ban_ve(self):   # bản vẽ lv_noi.js 46–59; 0 !important; màu qua biến
         i = self.ix.index("/* 0.11.0 T10-09a")
