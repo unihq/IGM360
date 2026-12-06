@@ -130,6 +130,19 @@ class KiemM13UT(NenP20):
         self.assertIn("dung_gannhat_luc", moi[self.g1])
 
 
+def chay_gio_that(gio_that, sau):
+    """Chạy khung KiemM13Node với hàm giờ THẬT (thay 03 hàm giả gio / luc / ngay của DUNG_SAN)."""
+    import kiemthu.ban0110.test_p20_thutu_nguon as p20
+    goc = p20.DUNG_SAN
+    gia = goc.replace("const gio = s => s; const luc = s => s;", "").replace("const ngay = s => s;", "")
+    assert gia.count("const luc ") == 0 and gia.count("const gio ") == 0 and gia.count("const ngay ") == 0
+    p20.DUNG_SAN = gia + gio_that + "\n"
+    try:
+        return chay(sau)
+    finally:
+        p20.DUNG_SAN = goc
+
+
 # ---- P2 giao diện (QĐ770 C3 + đính chính, QĐ771 C-a / C-b, QĐ773 A; bản vẽ CDO 132; CDA phiếu 23 mục 101) – chạy node, SỐ MẪU
 @unittest.skipUnless(CO_NODE, "chưa có node")
 class KiemM13Node(unittest.TestCase):
@@ -165,6 +178,21 @@ class KiemM13Node(unittest.TestCase):
         self.assertEqual(t.count("Chuyển sang mã&nbsp;dài&nbsp;hạn"), 1)   # claude:2 chưa có mã; claude:1 đã có
         self.assertEqual((t.count("Cửa sổ 05 giờ"), t.count("Tuần này")), (3, 3))
         self.assertNotIn('class="tk-dong"', t.split('data-ttd-the="chatgpt"')[1].split("Khóa API")[0])   # tài khoản đã kết nối không còn dòng cũ
+
+    def test_g9_luc_that(self):
+        """G9 (CDA phiếu 23 mục 104 N1): "Dùng gần nhất lúc" qua luc() THẬT của app.js (dòng MUI … luc – QĐ636 múi đã chọn), không
+        hàm giả: (a) cùng giờ lưu, đổi múi +07 → +09 thì giờ hiện đổi; (b) ngày khác hôm nay → "dd/mm/yyyy · hh:mm"; (c) hôm nay → "hh:mm hôm nay"."""
+        js = (GOC / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+        gio_that = js[js.index("let MUI = "):js.index("\n", js.index("const luc = iso =>"))]
+        sau = ("const ve = () => { veMoHinh(); const t = $('#ds-nguonai').innerHTML; return (t.match(/Dùng gần nhất lúc [^<]*/) || [''])[0]; };"
+               " D.md.nguon[0].dung_gannhat_luc = '2026-01-15T10:00:00+07:00'; const a = ve(); MUI = 'Asia/Tokyo'; const b = ve();"
+               " MUI = 'Asia/Ho_Chi_Minh'; D.md.nguon[0].dung_gannhat_luc = new Date(Date.now() - 60e3).toISOString(); const c = ve();"
+               " console.log(JSON.stringify([a, b, c]));")
+        a, b, c = chay_gio_that(gio_that, sau)
+        nb = chr(160)
+        self.assertEqual(a, "Dùng gần nhất lúc 15/01/2026 · 10:00")
+        self.assertEqual(b, "Dùng gần nhất lúc 15/01/2026 · 12:00")      # múi Asia/Tokyo (+09): cùng giờ lưu, giờ hiện đổi
+        self.assertRegex(c, r"^Dùng gần nhất lúc \d\d:\d\d" + nb + "hôm" + nb + "nay$")
 
     def menu(self, hep):
         r = chay(self.MAU + " veMoHinh(); document.querySelector = () => " + ("({})" if hep else "null") + ";"
