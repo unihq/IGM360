@@ -379,6 +379,12 @@ function lvnCo(g) {   // cỡ hiện: Trò chuyện lúc nép tối đa 72 (QĐ7
   const c = S.trang === '08' && g.dataset.ra !== '1' ? Math.min(LV_CO.hien, LV_CO.nep08) : LV_CO.hien;
   g.style.setProperty('--co', c + 'px'); g.style.setProperty('--k', (c / 206).toFixed(4));
 }
+function lvnLe(co) {   // SUA-T1006-H13 (CPO áp A; QĐ424 "không che nút", QĐ767 dòng 6139 máy tính CPO tự quyết theo QĐ424; CDO 130 mục 7):
+  // máy tính, linh vật đang hiện, trừ trang 08 (QĐ701 nép 72): lề phải trang = max(28, lộ − 30), lộ = round(cỡ × 0,52) – phần linh vật nép
+  // lộ ra (.lvn-than translateX 48%); cỡ ≤ 111 giữ 28. co = 0: linh vật tắt / điện thoại (CSS lvn-bat 38) → bỏ lề riêng
+  const le = co ? Math.max(28, Math.round(co * 0.52) - 30) : 28;
+  document.querySelectorAll('.trang:not(#p08)').forEach(t => { t.style.paddingInlineEnd = le > 28 ? le + 'px' : ''; });
+}
 function lvCoKeo(r) {   // kéo / bàn phím trên thanh: lưu khóa, nhãn, linh vật đổi cỡ ngay (L04); đang bước ra giữ thế ra (R5)
   const v = lvCoChon(String(r.value), lvnDt()); LV_CO.tam = v; lvnGhi(LV_CO.ky, String(v));
   r.setAttribute('aria-valuetext', lvCoNhan(v)); const so = document.getElementById('lv-co-so'); if (so) so.textContent = lvCoNhan(v);
@@ -439,7 +445,7 @@ function lvnVe() {   // cuối ve() và khi đổi khổ: màn 01 / đang tắt 
   try {
     let g = document.getElementById('lvn');
     // QĐ767 (HC-C10-13 A, anh 06/12/2026): lớp lvn-bat trên body khi linh vật nổi đang hiện – điện thoại chừa lề phải 38 (CSS <LVNOI>)
-    if (S.g === '01' || lvnTat()) { if (g) g.remove(); LVN.keo = null; document.body.classList.toggle('lvn-bat', false); return; }
+    if (S.g === '01' || lvnTat()) { if (g) g.remove(); LVN.keo = null; document.body.classList.toggle('lvn-bat', false); lvnLe(0); return; }
     document.body.classList.toggle('lvn-bat', true);
     if (!g) g = lvnDung();
     const dt = lvnDt(), k = lvnDoc(LV_CO.ky), chon = lvCoChon(k === null && LV_CO.tam ? String(LV_CO.tam) : k, dt);   // T10-04; chặn lưu: giữ cỡ vừa kéo trong phiên
@@ -448,6 +454,7 @@ function lvnVe() {   // cuối ve() và khi đổi khổ: màn 01 / đang tắt 
     lvnCo(g);
     LVN.bien = lvnBien(dt, co);   // đo thanh sau khi đặt cỡ, ngoài setProperty (G02)
     if (!LVN.keo) lvnDatY(g, lvnY(lvnDoc(LVN.ky), dt));
+    lvnLe(dt ? 0 : co);   // H13: sau cùng – lỗi ở đây không chặn đặt cỡ, chỗ
   } catch (e) { /* linh vật lỗi: bỏ qua, trang vẫn dùng được */ }
 }
 function lvnGat(bat) { lvnGhi(LVN.tat, bat ? null : '1'); lvnVe(); }   // Cài đặt › Linh vật: bật = xóa khóa tắt, chỗ nhớ giữ riêng

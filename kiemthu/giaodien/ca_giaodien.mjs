@@ -896,6 +896,19 @@ const VAO_M01H = co => `(async () => { const ngu = ms => new Promise(r => setTim
   try { localStorage.removeItem('igm360_lv_tat'); localStorage.removeItem('igm360_lv_y'); localStorage.setItem('igm360_lv_co', '${co}'); } catch (e) {}
   if (typeof lvnVe === 'function') lvnVe(); await ngu(300); })()`;
 const DO_M01H = `(() => { const kq = ${DO_M01}; try { localStorage.removeItem('igm360_lv_co'); } catch (e) {} return kq; })()`;
+// M01L (SUA-T1006-H13, CPO áp A; QĐ424 "không che nút", QĐ681 (4); CDO 130 mục 7): máy tính 1440 / 1024, cỡ linh vật 124 / 150 (nép lộ
+// cỡ × 0,52), ngăn Cài đặt › Linh vật trước và sau khi có ảnh riêng (nút "Tải ảnh lên", "Về linh vật gốc" sát mép phải) → đo như M01.
+// Ca "sau": đặt tên ảnh hợp lệ (máy thử không có tệp – giữ ảnh, không về gốc) rồi vẽ lại ngăn. Đo xong trả khóa cỡ, tên ảnh
+const CO_M01L = (process.env.CO || '124,150').split(',');
+const VAO_M01L = (co, anh) => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { localStorage.removeItem('igm360_lv_tat'); localStorage.removeItem('igm360_lv_y'); localStorage.setItem('igm360_lv_co', '${co}'); } catch (e) {}
+  const n = [...document.querySelectorAll('#cd-menu [data-tab="linhvat"]')].find(e => e.offsetParent !== null); if (n) { n.click(); await ngu(800); }
+  if (${anh}) { window.lvAnhHong = () => {}; LV_ANH.ten = 'a'.repeat(20) + '.png'; }
+  if (typeof lvnVe === 'function') lvnVe(); if (typeof veLinhVat === 'function') veLinhVat(); await ngu(300); })()`;
+const DO_M01L = `(() => { const kq = ${DO_M01}; const p = document.getElementById('ngan-linhvat');
+  kq.so_nut = p ? [...p.querySelectorAll('.lv-tr button')].filter(e => e.getClientRects().length).length : 0;
+  kq.le = getComputedStyle(document.getElementById('p09')).paddingRight;
+  try { localStorage.removeItem('igm360_lv_co'); LV_ANH.ten = null; } catch (e) {} return kq; })()`;
 // M01D (SUA-P08-DS, CPO 06/12/2026; QĐ767 "MỌI màn … 0 px² đè nút mép phải", QĐ424; QA LOI-P08-DS): điện thoại, màn 08 ở dạng danh sách
 // cuộc (p14MbDs) có hàng cuộc (dữ liệu gieo M25) – nút ⋯ "Thêm thao tác" sát mép phải; cỡ linh vật 52 / 72 / 100 / 150; đo như M01H.
 // so_ba = số nút ⋯ đang hiện (0 → ca rỗng, chấm lỗi). Linh vật đặt ngang tâm nút ⋯ đầu tiên (khóa igm360_lv_y như M01K) – danh sách ít
@@ -1095,6 +1108,8 @@ for (const kho of KHO) {
     if (BAI.includes('M01D') && kho[2] && t === '08') for (const co of CO_M01D) for (const [vt, chon] of [['', '#ds-ht .ht-ba'], ['chan_', '#tc-chan button']])
       CA.push({ten: 'M01D_p08_' + vt + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M01D, VAO_M01H(co), Y_M01D(chon)), cho_sau: 500, do: DO_M01D, anh: false});   // SUA-P08-DS (+ O2 chân)
     if (BAI.includes('M01K') && !kho[2]) CA.push({ten: 'M01K_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01K), cho_sau: 500, do: DO_M01K, anh: false});   // KEP-MT
+    if (BAI.includes('M01L') && !kho[2] && t === '09') for (const co of CO_M01L) for (const anh of [0, 1])   // SUA-T1006-H13
+      CA.push({ten: 'M01L_p09_' + co + (anh ? '_anh' : ''), kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), VAO_M01L(co, anh)), cho_sau: 500, do: DO_M01L, anh: false});
     if (BAI.includes('M01H') && kho[2]) for (const co of CO_M01H) CA.push({ten: 'M01H_p' + t + '_' + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01H(co)), cho_sau: 500, do: DO_M01H, anh: false});   // QĐ767
     if (BAI.includes('M01T')) CA.push({ten: 'M01T_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01T), cho_sau: 300, do: DO_M01T, anh: false});   // DUNG-P13 B
     if (BAI.includes('M01U')) CA.push({ten: 'M01U_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01U), cho_sau: 300, do: DO_M01U, anh: false});   // SUA-M01-CUON

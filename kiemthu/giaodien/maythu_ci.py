@@ -37,6 +37,7 @@ LUOT = [
     ("M01U", {"BAI": "M01U", "KHO": "1440,390", "MAN": "03"}),   # SUA-M01-CUON: bài tự chặn 02 chiều – cuộn khỏi khung không tính, đè thật / linh vật × nội dung vẫn bắt   # DUNG-P13 B: bài tự chặn đột biến cho cách đo từng dòng của M01
     ("M01H", {"BAI": "M01H", "KHO": "360,414"}),   # QĐ767 (HC-C10-13 A): điện thoại 360 / 414, cỡ 52 / 150, 0 đè – Sáng
     ("M01H", {"BAI": "M01H", "KHO": "360,414", "CHEDO": "toi"}),   # QĐ767 – Tối
+    ("M01L", {"BAI": "M01L", "KHO": "1440,1024", "MAN": "09"}),   # SUA-T1006-H13 (CPO áp A; QĐ424, QĐ681 (4)): ngăn Linh vật cỡ 124 / 150, trước / sau ảnh riêng, 0 đè
     ("M01D", {"BAI": "M01D", "KHO": "414,390,360"}),   # SUA-P08-DS (QĐ767, QA LOI-P08-DS): danh sách cuộc màn 08 điện thoại, cỡ 52 / 72 / 100 / 150 – Sáng
     ("M01D", {"BAI": "M01D", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-P08-DS – Tối
     ("M02", {"BAI": "M02", "KHO": "1440,390"}),
@@ -116,7 +117,9 @@ def cham(bai, d):
     if d.get("loi"):
         return ["lỗi chạy: " + str(d["loi"])[:120]]
     dt = d["kho"].startswith("390")
-    if bai in ("M01", "M01K", "M01H", "M01D"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
+    if bai in ("M01", "M01K", "M01H", "M01D", "M01L"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
+        if bai == "M01L" and g.get("so_nut", 0) < (2 if str(d.get("ten", "")).endswith("_anh") else 1):   # SUA-T1006-H13: ca phải có nút sát mép
+            kq.append(f"ca rỗng: {g.get('so_nut')} nút ở dòng Hình ngăn Linh vật (trước ảnh cần 01, sau ảnh cần 02)")
         if bai == "M01D" and (not g.get("ds_mb") or not g.get("so_ba")):
             kq.append(f"ca rỗng: dạng danh sách {g.get('ds_mb')}, {g.get('so_ba')} nút ⋯ hiện (cần ≥ 01)")
         if bai == "M01D" and "_chan_" in str(d.get("ten")) and not g.get("so_chan"):   # O2 CDA mục 103: ca chân phải có nút chân hiện
