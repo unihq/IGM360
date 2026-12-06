@@ -925,6 +925,33 @@ def xoa_m16(dl: Path) -> None:
         cn.close()
 
 
+CLI_THAT = ("claude", "codex")
+
+
+def moi_truong_khong_cli(goc: dict, tam: Path) -> dict:
+    """SUA-CLI-MAYTHU (CPO SU-CO-CLI-QA 06/12/2026; QĐ681 (4), quy tắc 24/11/2026 "bài kiểm không gọi CLI AI thật"): môi trường máy
+    thử – IGM360_CLAUDE_CLI / IGM360_CODEX_CLI trỏ tệp KHÔNG có trong thư mục tạm của lượt, PATH bỏ mọi thư mục có claude / codex.
+    Sự cố: máy thử Windows mở màn 13 → dangnhap_goi.trang_thai() chạy `claude auth status --json` thật trên máy anh. Không đổi mã
+    sản phẩm (VPS cần lệnh này); máy chủ thử gặp tệp không có thì báo "chưa có công cụ đăng nhập" (FileNotFoundError đã xử lý)."""
+    khong = tam / "khong_co_cli"
+    env = dict(goc, IGM360_CLAUDE_CLI=str(khong / "claude"), IGM360_CODEX_CLI=str(khong / "codex"))
+    env["PATH"] = os.pathsep.join(d for d in env.get("PATH", "").split(os.pathsep)
+                                  if d and not any(shutil.which(t, path=d) for t in CLI_THAT))
+    return env
+
+
+def kiem_khong_cli(env: dict) -> list:
+    """Bài tự chặn lúc dựng máy thử: hỏi đúng hàm máy chủ dùng (dangnhap_goi._cli) + PATH trong tiến trình con cùng môi trường
+    máy chủ thử. Trả các đường CLI có thật tìm được – rỗng = đạt; không chạy được phép kiểm cũng tính là chưa đạt."""
+    ma = ("import json, os, shutil; from maychu.hethong.mohinh import dangnhap_goi as d; "
+          "ds = [d._cli(g) for g in d.GOI] + [shutil.which(t) or '' for t in " + repr(CLI_THAT) + "]; "
+          "print(json.dumps([x for x in ds if x and (os.path.isfile(x) or shutil.which(x))]))")
+    r = subprocess.run([sys.executable, "-c", ma], cwd=GOC, env=env, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    if r.returncode != 0 or not r.stdout.strip():
+        return ["không kiểm được: " + (r.stderr or "")[-200:]]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
 def main():
     chon = luot_cua_phan(PHAN_DO)   # SUA-CI-40P: lượt của phần này (sai PHAN_DO thì dừng trước khi dựng máy thử)
     tam = Path(tempfile.mkdtemp(prefix="maythu-do-"))
@@ -932,8 +959,11 @@ def main():
     dl.mkdir()
     ten, mk = "chu_thu", secrets.token_urlsafe(18)   # tài khoản thử, mật khẩu ngẫu nhiên mỗi lượt
     che(mk)
-    moi = dict(os.environ, IGM360_THUMUC_DULIEU=str(dl), IGM360_LICH="tat", IGM360_COOKIE_SECURE="0",
-               IGM360_ADMIN_USER=ten, IGM360_ADMIN_PASSWORD=mk)
+    moi = moi_truong_khong_cli(dict(os.environ, IGM360_THUMUC_DULIEU=str(dl), IGM360_LICH="tat", IGM360_COOKIE_SECURE="0",
+                                    IGM360_ADMIN_USER=ten, IGM360_ADMIN_PASSWORD=mk), tam)   # SUA-CLI-MAYTHU
+    thay = kiem_khong_cli(moi)
+    if thay:   # máy thử còn tìm được CLI AI thật → dừng trước khi bật máy chủ (0 lần gọi CLI thật)
+        raise SystemExit("DỪNG: máy thử còn tìm được CLI AI thật: " + "; ".join(thay))
     mc = subprocess.Popen([sys.executable, "-m", "uvicorn", "maychu.khoidong:app", "--host", "127.0.0.1", "--port", CONG], cwd=GOC, env=moi,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     dong_bang, loi_tong, ca_do, giay = [], 0, [], {}
