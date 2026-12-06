@@ -1476,7 +1476,7 @@ const oTrong = ds => [1, 2].find(n => !ds.some(x => x.taikhoan === n));
 // tiên còn chạy được, nút "…" canh phải) và 4771–4800 (menu "…": "Lên" khi không đứng đầu, "Xuống" khi không đứng cuối, mục gỡ tách
 // vạch cuối menu) – viết lại theo khuôn IGM360: hộp nổi role=menu #tha-ht
 // (QĐ448, không tấm trượt), lời gọi giữ nguyên (data-goithu, data-go-goi, data-md-lay, data-md-dan, data-ttd-len / data-ttd-xuong).
-const CHU_M13 = {dung: 'Đang dùng', ganNhat: 'Dùng gần nhất lúc ', chuaChay: 'Chưa dùng lần nào'};   // QĐ771 (Tudien 87, 88, 89); chuaChay CPO UT-5 (QĐ723; căn cứ QĐ771 + JAVIS cs.tk_never_used) thay TẠM M13-01
+const CHU_M13 = {dung: 'Đang dùng', ganNhat: 'Dùng gần nhất lúc ', chuaChay: 'Chưa dùng lần nào'};   // QĐ771 (Tudien 87, 88, 89); chuaChay CPO UT-5 (QĐ723; căn cứ QĐ771 + mã gốc cs.tk_never_used) thay TẠM M13-01
 // C-a (QĐ771, như dashboard/console.js 3839 của mã nguồn bên thứ ba): tài khoản gói đứng đầu thứ tự còn chạy được (không tạm nghỉ, không mô hình hết hạn mức)
 const vcMaDung = nguon => ((nguon || []).find(n => n.trangthai === 'dung' && n.loai === 'goi' && !n.tk_nghi_den && !(n.het_mh || []).length) || {}).ma || null;
 const vcHm = n => { const o = (ten, v, k) => { const p = pct(v), cu = k in D.hmCu ? D.hmCu[k] : (p ?? 0); D.hmCu[k] = p ?? 0;
