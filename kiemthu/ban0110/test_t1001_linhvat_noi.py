@@ -52,7 +52,8 @@ class KiemHopDong(unittest.TestCase):
         bien = self.k[i:self.k.index("\n}\n", i) + 2]
         self.assertEqual(self.k.count("getBoundingClientRect"), 1)
         self.assertIn("getBoundingClientRect", bien)
-        self.assertEqual(re.findall(r"querySelector\('([^']+)'\)", bien) + re.findall(r"khung\('([^']+)'\)", bien), ["header.thanh-tren", "nav.tab-duoi"])
+        # KEP-MT (CPO 06/12/2026, QĐ424, QĐ442 đk 1): thêm cụm nút đầu màn .vi-tri cho kẹp trên ở máy tính – bài test_kep_mt_linhvat
+        self.assertEqual(re.findall(r"querySelector\('([^']+)'\)", bien) + re.findall(r"khung\('([^']+)'\)", bien), ["header.thanh-tren", "nav.tab-duoi", ".vi-tri"])
         self.assertNotIn("setProperty", bien)
         self.assertIn("    LVN.bien = lvnBien(dt, co);", self.k)                 # đo 01 lần mỗi lần vẽ / đổi khổ, không đo lúc kéo
         for cam in ("offsetHeight", "offsetWidth", "clientWidth", "clientHeight", "getComputedStyle"):

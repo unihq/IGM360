@@ -847,12 +847,20 @@ const DO_M19 = `(() => { const W = innerWidth, mb = !!document.querySelector('#a
   return Object.assign(kq, {lo: Math.round(Math.min(r.right, W) - r.left), de: {than: Math.round(giao(v, rt)), day: Math.round(giao(v, rd)), cuon: Math.round(giao(v, sb)),
     moc: Math.round(giao(v, rm)), nhap: Math.round(giao(v, rn))}}); })()`;
 
+// M01K (KEP-MT, CPO 06/12/2026; QĐ424 "không che nút", QĐ442 đk 1; CDO 126 mục 10): máy tính, linh vật kéo sát mép trên (khóa vị trí 0)
+// → đo như M01 (0 cặp đè > 1 px, gồm nút "Chế độ màu" ở cụm đầu màn); đo xong trả khóa vị trí
+const VAO_M01K = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { localStorage.removeItem('igm360_lv_tat'); localStorage.setItem('igm360_lv_y', '0'); } catch (e) {}
+  if (typeof lvnVe === 'function') lvnVe(); await ngu(300); })()`;
+const DO_M01K = `(() => { const kq = ${DO_M01}; try { localStorage.removeItem('igm360_lv_y'); } catch (e) {} return kq; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
   const nho = kho[0] === 1440 || kho[0] === 390;
   for (const t of MAN) {
     if (BAI.includes('M01')) CA.push({ten: 'M01_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01, anh: false});
+    if (BAI.includes('M01K') && !kho[2]) CA.push({ten: 'M01K_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01K), cho_sau: 500, do: DO_M01K, anh: false});   // KEP-MT
     if (BAI.includes('M01C')) CA.push({ten: 'M01C_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01C, anh: false});
     if (BAI.includes('M05')) CA.push({ten: 'M05_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M05, anh: false});
     if (BAI.includes('M05D')) CA.push({ten: 'M05D_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), CHEN(t)), cho_sau: 500, do: DO_M05, anh: false});

@@ -39,6 +39,7 @@ LUOT = [
     ("M06", {"BAI": "M06", "KHO": "1440", "MAN": "03,08,09"}),
     ("M07", {"BAI": "M07", "KHO": "1440,1024,390"}),
     ("M19", {"BAI": "M19", "KHO": "1440,1024,390"}),   # 0.11.0 T10-02 (QĐ456, QĐ701, QĐ765, QĐ766): dải chừa linh vật nép màn 08
+    ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
     ("M11", {"BAI": "M11", "KHO": "1440,1024"}),
@@ -75,7 +76,7 @@ LUOT = [
 # (cột "Giây" của bảng tóm tắt từng phần).
 PHAN_DO = os.environ.get("PHAN_DO", "")
 SO_PHAN = 3
-NHOM_DO = {"M19": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
+NHOM_DO = {"M19": 2, "M01K": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
 
 
@@ -102,7 +103,7 @@ def cham(bai, d):
     if d.get("loi"):
         return ["lỗi chạy: " + str(d["loi"])[:120]]
     dt = d["kho"].startswith("390")
-    if bai == "M01":
+    if bai in ("M01", "M01K"):   # KEP-MT: M01K chấm như M01
         if g.get("so_de"):
             kq.append(f"đè {g['so_de']}: {g['de'][:2]}")
         if g.get("so_che"):

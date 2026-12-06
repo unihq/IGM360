@@ -318,12 +318,17 @@ function lvnY(v, dt) {   // giá trị khóa → tâm theo phần chiều cao; v
 const lvnKep = y => Math.min(LVN.bien[1], Math.max(LVN.bien[0], y));
 function lvnBien(dt, co) {   // [tâm thấp nhất, cao nhất] theo phần chiều cao; khổ không có thanh cố định: 0,06–0,94
   let a = .06, z = .94;
-  if (dt && innerHeight > 0) {
-    const H = innerHeight, khung = q => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return r.height > 0 ? r : null; };
+  if (!(innerHeight > 0)) return [a, z];
+  const H = innerHeight, khung = q => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return r.height > 0 ? r : null; };
+  if (dt) {
     const tr = khung('header.thanh-tren'), du = khung('nav.tab-duoi');
     if (tr && tr['top'] <= 1) a = Math.max(a, (tr.bottom + co / 2 + 8) / H);
     if (du && du.bottom >= H - 1) z = Math.min(z, (du['top'] - co / 2 - 8) / H);
     if (a > z) a = z = (a + z) / 2;   // màn quá thấp: đứng giữa 02 thanh
+  } else {   // KEP-MT (CPO 06/12/2026; QĐ424 "không che nút", QĐ442 đk 1; CDO 126 mục 10): máy tính – cụm nút đầu màn .vi-tri (chuông,
+    // âm thanh, Chế độ màu; hàng đầu màn / hàng tên cuộc màn 08) → tâm ≥ đáy cụm + nửa cỡ + 08; cụm không nằm 1/3 trên thì bỏ qua; dưới giữ 0,94
+    const vt = khung('.vi-tri');
+    if (vt && vt['top'] < H / 3) a = Math.min(z, Math.max(a, (vt.bottom + co / 2 + 8) / H));
   }
   return [a, z];
 }
