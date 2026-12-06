@@ -83,7 +83,8 @@ class KiemNode(unittest.TestCase):
         goi = doan_ham(a, "function theGoi(g, ds, nguon, uu) {")
         ma = ("const D = {dn: {}, mdh: {}, trung: {}, trungTk: {}, trungChu: {}}; const GOI_NGAN = {claude: 'Gói Claude', chatgpt: 'Gói ChatGPT'};"
               "const GOI_TEN = {claude: 'Claude · Code', chatgpt: 'ChatGPT · Codex'}; const CHU_MDH = 'Mã dài hạn'; const ICON = new Proxy({}, {get: () => '<svg></svg>'});"
-              "const esc = s => String(s); const logoGoi = g => '<i></i>'; const oTrong = ds => 1;\n" + goi)
+              "const esc = s => String(s); const logoGoi = g => '<i></i>'; const oTrong = ds => 1;"
+              "const vcMaDung = () => null;\n" + goi)   # SUA-M13-UT: theGoi gọi vcMaDung (QĐ771 C-a); bài này chỉ đếm 03 con của thẻ
         dem = ("(h => { let d = 0; const con = []; const re = /<(\\/?)div\\b([^>]*)>/g; let m; while ((m = re.exec(h))) { if (m[1]) d--; else {"
                " if (d === 1) con.push((m[2].match(/class=\"([^\"]*)\"/) || [])[1] || ''); d++; } } return [con, d]; })")
         r = subprocess.run(["node", "-e", ma + "\nconsole.log(JSON.stringify([" + dem + "(theGoi('claude', [], [], 1)), " + dem + "(theGoi('chatgpt', [], [], 2))]));"],
@@ -99,7 +100,8 @@ class KiemNode(unittest.TestCase):
               "const CHU_MDH = 'Mã dài hạn'; const ICON = new Proxy({}, {get: () => '<svg></svg>'}); const esc = s => String(s); const logoGoi = g => '<i></i>';"
               "const oTrong = ds => 1; const tieuHetMh = () => ''; const tenTk = x => 'Tài khoản ' + x.taikhoan; const dnLuc = () => 'lúc 1'; const gio = s => s; const luc = s => s;"
               "const K = " + khoi + "; const theMd = () => K('md'); const coBaoLayLai = () => true; const baoLayLai = () => K('lay'); const thanhHm = () => K('hm');"
-              "const theMdHet = () => K('het'); const theMdKetNoi = () => K('mdh'); const giuTienTo = s => s; const cum = s => s; const cau = s => s; const canhTk = () => K('canh');\n" + goi)
+              "const theMdHet = () => K('het'); const theMdKetNoi = () => K('mdh'); const giuTienTo = s => s; const cum = s => s; const cau = s => s; const canhTk = () => K('canh');"
+              "const vcMaDung = () => null; const vcTk = () => K('vc');\n" + goi)   # SUA-M13-UT (QĐ770 C3): tài khoản đã kết nối vẽ bằng vcTk (khối <M13_TK>, kiểm ở test_m13_ut); bài này chỉ đếm 03 con
         dem = ("(h => { let d = 0; const con = []; const re = /<(\\/?)div\\b([^>]*)>/g; let m; while ((m = re.exec(h))) { if (m[1]) d--; else {"
                " if (d === 1) con.push((m[2].match(/class=\"([^\"]*)\"/) || [])[1] || ''); d++; } } return [con, d]; })")
         moi = "() => ({dn: {}, mdh: {}, trung: {}, trungTk: {}, trungChu: {}})"

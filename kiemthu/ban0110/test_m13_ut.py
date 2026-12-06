@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from kiemthu.ban0110.khung_p20 import NenP20
+from kiemthu.ban0110.test_p20_thutu_nguon import CO_NODE, chay
 from maychu.dulieu import ketnoi, maso
 from maychu.hethong.mohinh import dangnhap_goi
 
@@ -127,6 +128,72 @@ class KiemM13UT(NenP20):
         moi = {n["id"]: n for n in r.json()["nguon"]}
         self.assertEqual(moi[self.c1]["dung_gannhat_luc"], gio("10:00"))
         self.assertIn("dung_gannhat_luc", moi[self.g1])
+
+
+# ---- P2 giao diện (QĐ770 C3 + đính chính, QĐ771 C-a / C-b, QĐ773 A; bản vẽ CDO 132; CDA phiếu 23 mục 101) – chạy node, SỐ MẪU
+@unittest.skipUnless(CO_NODE, "chưa có node")
+class KiemM13Node(unittest.TestCase):
+    MAU = ("D.md.nguon[0].dung_gannhat_luc = '2026-12-06T10:00';"
+           " D.md.goi.claude[0].ma_daihan = {kytu_cuoi: 'AB12', han: '2027-01-01', con_ngay: 26};")
+
+    def the(self, them=""):
+        return chay(self.MAU + them + " veMoHinh(); console.log(JSON.stringify($('#ds-nguonai').innerHTML));")
+
+    def test_c_a_dang_dung_mot_tai_khoan(self):
+        """QĐ771 C-a: đúng 01 tài khoản "Đang dùng" = tài khoản gói đầu thứ tự còn chạy được; nghỉ / hết hạn mức thì sang tài khoản kế."""
+        t = self.the()
+        self.assertEqual(re.findall(r'<div class="vc-tk[^"]*" data-vc-tk="([^"]+)"', t), ["chatgpt:1", "claude:2", "claude:1"])
+        self.assertEqual(re.findall(r'<div class="vc-tk dung" data-vc-tk="([^"]+)"', t), ["chatgpt:1"])
+        self.assertEqual(t.count("Đang dùng"), 1)
+        t = self.the("D.md.nguon = D.md.nguon.map(n => n.ma === 'goi_chatgpt_01' ? {...n, tk_nghi_den: '2026-12-06T20:00:00+07:00'} : n);")
+        self.assertEqual(re.findall(r'<div class="vc-tk dung" data-vc-tk="([^"]+)"', t), ["claude:2"])
+        t = self.the("D.md.nguon = D.md.nguon.map(n => n.loai === 'goi' ? {...n, het_mh: [{ma: 'x'}]} : n);")
+        self.assertEqual(t.count("Đang dùng"), 0)                       # không tài khoản nào chạy được: không gắn nhãn
+
+    def test_c_b_dung_gan_nhat(self):
+        """QĐ771 C-b: "Dùng gần nhất lúc …" từ khóa dung_gannhat_luc; null → "Chưa chạy lượt nào" (TẠM M13-01)."""
+        t = self.the()
+        self.assertEqual((t.count("Dùng gần nhất lúc 2026-12-06T10:00"), t.count("Chưa chạy lượt nào")), (1, 2))
+
+    def test_qd770_dau_khung_va_than(self):
+        """QĐ770 C3: Gọi thử rời khỏi thẻ (vào nút "…"); mỗi khung 01 nút "…" đọc "Thêm thao tác"; "Chuyển sang mã dài hạn" hiện thẳng
+        ở tài khoản Claude chưa có mã dài hạn; thân khung có Cửa sổ 05 giờ | Tuần này."""
+        t = self.the()
+        self.assertNotIn("data-goithu", t)
+        self.assertEqual(t.count('data-vc-ba="'), 3)
+        self.assertEqual(t.count('aria-haspopup="menu" aria-label="Thêm thao tác"'), 3)
+        self.assertEqual(t.count("Chuyển sang mã&nbsp;dài&nbsp;hạn"), 1)   # claude:2 chưa có mã; claude:1 đã có
+        self.assertEqual((t.count("Cửa sổ 05 giờ"), t.count("Tuần này")), (3, 3))
+        self.assertNotIn('class="tk-dong"', t.split('data-ttd-the="chatgpt"')[1].split("Khóa API")[0])   # tài khoản đã kết nối không còn dòng cũ
+
+    def menu(self, hep):
+        r = chay(self.MAU + " veMoHinh(); document.querySelector = () => " + ("({})" if hep else "null") + ";"
+                 " console.log(JSON.stringify([vcMuc('claude', 1), vcMuc('claude', 2), vcMuc('chatgpt', 1)]));")
+        return [(re.findall(r"<span>([^<]*)</span>", m), m.count('role="separator"'), m.count("data-vc-muc")) for m in r]
+
+    def test_qd773_menu(self):
+        """QĐ770 + QĐ773: menu "…" = (Lên / Xuống khi tên không vừa, theo luật ▲ ▼) · Lấy mã mới · Dán mã (khi có mã) · Gọi thử · vạch · Gỡ tài khoản."""
+        self.assertEqual(self.menu(False), [(["Lấy mã&nbsp;mới", "Dán mã", "Gọi thử", "Gỡ tài&nbsp;khoản"], 1, 4),
+                                            (["Gọi thử", "Gỡ tài&nbsp;khoản"], 1, 2), (["Gọi thử", "Gỡ tài&nbsp;khoản"], 1, 2)])
+        hep = self.menu(True)
+        self.assertEqual(hep[0][0][0], "Lên")                          # claude:1 đứng sau claude:2 → chỉ "Lên"
+        self.assertNotIn("Xuống", hep[0][0])
+        self.assertEqual(hep[1][0][0], "Xuống")                        # claude:2 đứng đầu loại → chỉ "Xuống"
+        self.assertNotIn("Lên", hep[1][0])
+        self.assertNotIn("Lên", hep[2][0])                             # chatgpt 01 tài khoản: không sang thẻ khác (S4)
+        self.assertNotIn("Xuống", hep[2][0])
+
+    def test_css_m13(self):
+        """CSS khối SUA-M13-UT: 0 vạch mép trái (QĐ575), 0 HEX; điện thoại: đầu thẻ 01 hàng (CDO 129 mục 12); nút "…" ≥ 44 khi cảm ứng."""
+        html = (GOC / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
+        i = html.index("/* SUA-M13-UT (QĐ770")
+        css = html[i:html.index("</style>", i)]
+        self.assertNotRegex(css, r"border-left|inset-inline-start|box-shadow:\s*inset")
+        self.assertNotRegex(css, r"[:\s(]#[0-9a-fA-F]{3,8}\b")
+        for x in ("#app.mb #p13 .o-goi>.dong:has(>.ttd-uu),#app.mb #p13 .o-goi>.dong:has(>.ttd-khoa){flex-wrap:nowrap}",
+                  "@media (pointer:coarse){#p13 .vc-ib{width:44px;height:44px}}", "#app.mb #p13 .vc-ib{width:44px;height:44px}",
+                  "#p13 .vc-tk.vc-hep .vc-dau>.ttd-ln{display:none}"):
+            self.assertIn(x, css)
 
 
 if __name__ == "__main__":

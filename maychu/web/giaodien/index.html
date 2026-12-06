@@ -2025,6 +2025,43 @@ body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 a
 @media (pointer:coarse){#p13 .ttd-nam{display:none}#p13 .ttd-nut{width:44px;height:44px}#p13 .ttd-doi{width:44px;height:44px}#p13 .tk-dong:has(>.ttd-ln){padding-right:110px}}
 .mb #p13 .ttd-doi,.mb #p13 .ttd-nut{width:44px;height:44px}
 .mb #p13 .tk-dong:has(>.ttd-ln){padding-right:110px}
+</style><style>
+/* SUA-M13-UT (QĐ770 C3 + đính chính, QĐ771, QĐ773; bản vẽ chuẩn CDO 132 ve_hc1015c.mjs): khung tài khoản đã kết nối màn 13 – nhãn
+   "Đang dùng" viền xanh lá, thân thẳng cột chữ tên (vcHep đặt lề, QĐ678), 0 vạch mép trái (QĐ575), 0 HEX ngoài :root. Nút "…" = hộp nổi #tha-ht. */
+#p13 .vc-tk{border:1px solid var(--ke);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;position:relative}
+#p13 .vc-tk.dung{border-color:var(--dat)}
+#p13 .vc-dau{display:flex;align-items:center;gap:10px;min-height:32px}
+#p13 .vc-ten{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;column-gap:8px;row-gap:2px}
+#p13 .vc-ten b{white-space:normal}
+#p13 .vc-tk.vc-hep .vc-dau>.ttd-ln{display:none}
+#p13 .vc-tt{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:4px;font-size:12px;line-height:1.4}
+#p13 .vc-dung{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--dat);border:1px solid var(--dat);border-radius:999px;padding:1px 8px;white-space:nowrap}
+#p13 .vc-dung i{width:6px;height:6px;border-radius:50%;background:var(--dat)}
+#p13 .vc-than{display:flex;flex-direction:column;gap:6px;min-width:0}
+#p13 .vc-goi{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:12px;color:var(--phu)}
+#p13 .vc-goi .md-chip{margin-top:0}
+#p13 .vc-goi .nut-i{min-width:24px;min-height:24px;margin:-5px -3px;display:inline-flex;align-items:center;justify-content:center}
+#app.mb #p13 .vc-goi:has(.nut-i){min-height:44px}
+#app.mb #p13 .vc-goi .nut-i{width:44px;height:44px;margin:0 -13px}
+#p13 .vc-hm2{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;font-size:12px}
+#p13 .vc-hm2>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+#p13 .vc-hm2 .h{white-space:nowrap}
+#p13 .vc-hm2 .s{display:grid;grid-template-columns:minmax(24px,1fr) auto;align-items:center;column-gap:8px}
+#p13 .vc-hm2 b{font-weight:600;white-space:nowrap}
+#p13 .vc-phu{font-size:12px;color:var(--phu)}
+#p13 .vc-nut{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#app.mb #p13 .vc-nut{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#app.mb #p13 .vc-nut>*{height:44px;min-height:44px;width:100%;justify-content:center;margin:0}
+#p13 .vc-ib{width:32px;height:32px;border-radius:8px;border:1px solid var(--ke);display:inline-flex;align-items:center;justify-content:center;flex:none;background:none;cursor:pointer}
+#p13 .vc-ib:hover{background:var(--xam)}
+#app.mb #p13 .vc-ib{width:44px;height:44px}
+@media (pointer:coarse){#p13 .vc-ib{width:44px;height:44px}}
+#tha-ht .tha-muc.vc-go{color:var(--xanh-chu)}
+/* SUA-M13-UT (bản vẽ v704.js 309, 314; CDO 129 mục 12, CPO 14:24): điện thoại – đầu thẻ 01 hàng: nhãn "Ưu tiên n" cùng hàng chữ
+   "Phí cố định tháng", nhãn ổ khóa thẻ Khóa API cuối dòng đầu (trước đây .mb .o-goi .dong xuống hàng) */
+#app.mb #p13 .o-goi>.dong:has(>.ttd-uu),#app.mb #p13 .o-goi>.dong:has(>.ttd-khoa){flex-wrap:nowrap}
+#app.mb #p13 .o-goi>.dong:has(>.ttd-uu)>.f1,#app.mb #p13 .o-goi>.dong:has(>.ttd-khoa)>.f1{flex:1 1 0;min-width:0}
+#app.mb #p13 .o-goi>.dong>.ttd-uu{align-self:flex-end}
 </style><link rel="icon" href="/tainguyen/logo/favicon.ico"><link rel="apple-touch-icon" href="/tainguyen/logo/igm360_180.png"><link rel="stylesheet" href="/tainguyen/dangnhap3d.css"></head><body>
 <!-- 0.9.0 (QĐ375): lớp phông nền Mẫu 1, chép nguyên của DM; aria-hidden, không nhận bấm, không chữ -->
 <div class="pn pn1" aria-hidden="true"><i class="pn-dom a"></i><i class="pn-dom b"></i><i class="pn-dom c"></i>

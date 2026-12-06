@@ -1407,7 +1407,7 @@ async function mdXong(tk, kq) { D.mdh[tk] = null;
 function theGoi(g, ds, nguon, uu) {
   const dn = D.dn[g] || {}, ten = GOI_NGAN[g].replace('Gói ', '');
   const tt = (typeof TTD_VE === 'object' && TTD_VE && TTD_VE[g]) || null;   // 0.11.0 PD94: tay nắm, nhãn "Ưu tiên n", nút lên / xuống (khối THUTU)
-  const coTk = ds.some(x => x.da_noi), coDong = x => nguon.some(y => y.ma === x.ma && y.trangthai === 'dung');
+  const coDong = x => nguon.some(y => y.ma === x.ma && y.trangthai === 'dung'), maDung = vcMaDung(nguon);   // SUA-M13-UT: nhãn "Đang dùng" (C-a)
   // QĐ164 (Z6-TK): mới cài hoặc đã gỡ hết thì thẻ hiện 01 dòng "Chưa có tài khoản" (N10)
   const rong = !ds.length || (ds.length === 1 && !ds[0].da_noi && !ds[0].khong_ro && !coDong(ds[0]));
   let h = '<div class="the o-goi"><div class="dong">' + (tt ? tt.nam : '') + logoGoi(g) + '<div class="f1"><div class="t16 b7">' + esc(GOI_TEN[g]) + '</div><div class="t12 phu">Phí cố định tháng'
@@ -1419,6 +1419,7 @@ function theGoi(g, ds, nguon, uu) {
   else ds.forEach(x => { const n = nguon.find(y => y.ma === x.ma) || {};
     if (g === 'claude' && mdMo.includes(x.taikhoan) && !x.da_noi && !x.ma_daihan) return;   // hộp Đang kết nối thay ô (Z13)
     const go = (x.da_noi || coDong(x) || x.ma_daihan) && !(dn.url && dn.tk === x.taikhoan);
+    if (x.da_noi) { h += vcTk(g, x, n, tt, maDung); return; }   // SUA-M13-UT (QĐ770 C3): tài khoản đã kết nối = 01 khung; chưa kết nối giữ .tk-dong
     const nutGo = go ? '<button class="btn-chu go-tk" data-go-goi="' + g + '" data-go-tk="' + x.taikhoan + '">' + ICON['user-minus'] + 'Gỡ tài&nbsp;khoản</button>' : '';
     const mdHet = g === 'claude' && x.ma_daihan && x.ma_daihan.het, cl = g === 'claude';
     h += '<div class="tk-dong"' + tieuHetMh(n, x.taikhoan) + '>' + ((tt && tt.trai[x.taikhoan]) || '') + '<span class="anh-dd mini' + (x.da_noi || mdHet ? '' : ' xam') + '">' + x.taikhoan + '</span><div class="f1"><b>' + tenTk(x) + '</b>'
@@ -1456,7 +1457,7 @@ function theGoi(g, ds, nguon, uu) {
       ? '<button class="btn btn-chinh" data-md-lay="' + chua.taikhoan + '">' + ICON['log-in'] + 'Kết nối Claude</button><button class="btn btn-phu" data-md-dan="' + chua.taikhoan + '">' + ICON['key-round'] + 'Dán mã</button>'
       : chua && !dn.url && g !== 'claude' ? '<button class="btn btn-chinh" data-dn-goi="' + g + '" data-dn-tk="' + chua.taikhoan + '">' + ICON['log-in'] + 'Kết nối ChatGPT</button>' : '')
     + (them && !dn.url ? '<button class="btn btn-phu" data-them-goi="' + g + '">' + ICON['user-plus'] + 'Thêm tài khoản ' + ten + ' khác</button>' : '')
-    + (coTk ? ds.filter(x => x.da_noi).map(x => { const n = nguon.find(y => y.ma === x.ma); return n ? '<button class="btn btn-phu" data-goithu="' + esc(n.id) + '">Gọi thử' + (ds.length > 1 ? ' tài khoản ' + x.taikhoan : '') + '</button>' : ''; }).join('') : '')
+    // SUA-M13-UT (QĐ770 C3): "Gọi thử" chuyển vào nút "…" của từng tài khoản (cùng lời gọi /mohinh/{id}/goithu)
     + '</div></div>';
   return h;
 }
@@ -1466,6 +1467,93 @@ const tenTk = x => { const tk = 'Tài&nbsp;khoản&nbsp;' + x.taikhoan;
   return (x.ten_hien ? esc(x.ten_hien) : tk) + (x.goi_ten ? '&nbsp;·&nbsp;<span class="nw">' + esc(x.goi_ten) + '</span>' : ''); };
 // Số ô tài khoản còn trống đầu tiên (giữ số theo tài khoản: gỡ Tài khoản 1 thì Tài khoản 2 giữ tên)
 const oTrong = ds => [1, 2].find(n => !ds.some(x => x.taikhoan === n));
+// <M13_TK> SUA-M13-UT – khung tài khoản thẻ gói màn 13 (QĐ770 C3 + đính chính, QĐ771 C-b, QĐ773 A; CDA phiếu 23 mục 101.1–101.3;
+// bản vẽ chuẩn CDO 132.Ve_HC1015C_Thetaikhoan/0.Bandung/ve_hc1015c.mjs). Tài khoản đã kết nối = 01 khung: đầu khung (tay nắm, số, tên,
+// ▲ ▼, nút "…"); thân thẳng cột chữ tên: nhãn + "Dùng gần nhất lúc …" · dòng gói · Cửa sổ 05 giờ | Tuần này · giờ đo · "Chuyển sang
+// mã dài hạn" hiện thẳng. Gọi thử, Gỡ tài khoản (+ Lấy mã mới, Dán mã khi đã có mã dài hạn) vào nút "…". Tên không vừa ô 01 dòng cạnh
+// ▲ ▼ → ▲ ▼ ẩn, "Lên" / "Xuống" đứng đầu menu "…" (QĐ773; xét từng tài khoản – CPO 17:26).
+// Lấy từ JAVIS dashboard/console.js 3844–3880 (planAccts: hàng tài khoản – tên, trạng thái, nhãn tài khoản đang dùng = tài khoản đầu
+// tiên còn chạy được, nút "…" canh phải) và 4771–4800 (menu "…": "Lên" khi không đứng đầu, "Xuống" khi không đứng cuối, mục gỡ tách
+// vạch cuối menu) – commit 40774792, MIT (tailieu/Giayphep_Javis_MIT.txt). Viết lại theo khuôn IGM360: hộp nổi role=menu #tha-ht
+// (QĐ448, không tấm trượt), lời gọi giữ nguyên (data-goithu, data-go-goi, data-md-lay, data-md-dan, data-ttd-len / data-ttd-xuong).
+const CHU_M13 = {dung: 'Đang dùng', ganNhat: 'Dùng gần nhất lúc ', chuaChay: 'Chưa chạy lượt nào'};   // QĐ771 (Tudien 87, 88); chuaChay TẠM M13-01 – CDO VE-132C, CPO 101.2 điểm 2 (QĐ648)
+// C-a (QĐ771, như JAVIS console.js 3839): tài khoản gói đứng đầu thứ tự còn chạy được (không tạm nghỉ, không mô hình hết hạn mức)
+const vcMaDung = nguon => ((nguon || []).find(n => n.trangthai === 'dung' && n.loai === 'goi' && !n.tk_nghi_den && !(n.het_mh || []).length) || {}).ma || null;
+const vcHm = n => { const o = (ten, v, k) => { const p = pct(v), cu = k in D.hmCu ? D.hmCu[k] : (p ?? 0); D.hmCu[k] = p ?? 0;
+    return '<div><span class="h phu">' + ten + '</span><div class="s"><div class="td" style="height:4px"><div class="tdf" data-w="' + (p ?? 0) + '" style="width:' + cu
+      + '%;background:' + (p >= 90 ? 'var(--h-canh)' : 'var(--h-chinh)') + '"></div></div><b class="so">' + (p == null ? 'chưa&nbsp;đo' : Math.round(p) + '%') + '</b></div></div>'; };
+  return '<div class="vc-hm2">' + o('Cửa sổ 05 giờ', n.tyle_5gio, (n.ma || '') + '|5') + o('Tuần này', n.tyle_tuan, (n.ma || '') + '|t') + '</div>'
+    + (n.da_datlai_luc   // Z12 (3): qua giờ đặt lại
+      ? '<div class="vc-phu" title="Qua giờ đặt lại: khung 05 giờ mới bắt đầu, số dùng về 0%">Đã đặt lại lúc ' + esc(gio(n.da_datlai_luc)) + '&nbsp;· số mới có sau lượt gọi AI kế&nbsp;tiếp</div>'
+      : '<div class="vc-phu" title="Số đo sau mỗi lượt gọi AI; màn này tự làm mới 01 phút/lần">' + (n.do_luc ? 'Đo lúc ' + esc(luc(n.do_luc))
+        + (n.datlai_5gio_luc ? '&nbsp;· đặt lại 05&nbsp;giờ lúc ' + esc(gio(n.datlai_5gio_luc)) : '') : 'Chưa đo: số hiện sau lần gọi AI đầu tiên') + '</div>'); };
+// Dòng gói (bản vẽ 132 goiDong) + dòng kiểm mã / hướng dẫn của theMd (QĐ216 – giữ, không bỏ thông tin)
+function vcGoi(g, x) {
+  const md = x.ma_daihan, tk = x.taikhoan, k = x.kiem_md, canh = md && (md.het || md.vang);
+  let h = '<span>' + esc(x.mota_goi || '') + '</span>';
+  if (g === 'claude' && md) h += '<span class="md-chip' + (canh ? ' canh' : '') + '">' + icoMau(ICON['key-round'], canh ? 'var(--canh)' : 'var(--dat)', 13)
+    + (md.het ? CHU_MDH + ' hết hạn ' + esc(ngay(md.han)) : CHU_MDH + ' ••••' + esc(md.kytu_cuoi || '')) + '</span>'
+    + (md.het ? '<span class="md-han canh">tài khoản ' + tk + ' ngừng&nbsp;chạy</span>' : '<span' + (canh ? ' class="md-han canh"' : '') + '>hết hạn ' + esc(ngay(md.han)) + ' · còn ' + hai(md.con_ngay) + '&nbsp;ngày</span>');
+  else if (g === 'claude') h += '<span class="md-chip xem">Đăng nhập kiểu&nbsp;cũ</span>' + nutMdGt();
+  let p = '<div class="vc-goi">' + h + '</div>';
+  if (g === 'claude' && md && k) p += k.dat ? '<div class="md-han dat-chu dong-i">' + icoMau(ICON['circle-check'], 'var(--dat)', 13) + nbsp(CHU_Z15.kiemDat + gioKiem(k.luc)) + '</div>'   // 16
+    : '<div class="md-han canh dong-i" title="' + (k.het_hanmuc ? CHU_Z15.kiemHanMucRe : CHU_Z15.kiemLoiRe) + '">' + icoMau(ICON['circle-alert'], 'var(--canh)', 13) + nbsp(CHU_Z15.kiemLoi + gioKiem(k.luc)) + '</div>';   // 17
+  const chuaKiem = g === 'claude' && md && !md.het && x.chua_kiem_trung;   // QĐ216 N6
+  if (chuaKiem) p += '<div class="md-han xem" title="' + CHU_Z15.chuaKiemRe + '">' + nbsp(CHU_Z15.chuaKiem) + '</div>';   // 18
+  if (chuaKiem && !coBaoLayLai('claude', tk)) p += '<div class="md-hd"><div class="b6 t13">' + CHU_Z15.hdTieu + '</div><div class="t13">' + cum(CHU_Z15.hdChu) + '</div>'   // 19
+    + '<button class="btn btn-phu nho" data-dn-goi="claude" data-dn-tk="' + tk + '">' + ICON['user-check'] + nbsp(CHU_Z15.hdNut) + '</button></div>';
+  return p; }
+function vcTk(g, x, n, tt, maDung) {
+  const tk = x.taikhoan, cl = g === 'claude', md = x.ma_daihan, dung = !!maDung && x.ma === maDung, khoa = g + ':' + tk;
+  const nhan = dung ? '<span class="vc-dung"><i></i>' + esc(CHU_M13.dung) + '</span>'
+    : cl && md && md.het ? '<span class="nhan n-canh"><i></i>Mã hết hạn</span>' : (tt && tt.nhan[tk]) || '<span class="nhan n-dat"><i></i>Đã kết nối</span>';   // R24: nhãn vàng khi không chạy (khối THUTU)
+  const gan = '<span class="phu">' + esc(n.dung_gannhat_luc ? CHU_M13.ganNhat + luc(n.dung_gannhat_luc) : CHU_M13.chuaChay) + '</span>';   // QĐ771 C-b, QĐ636 (luc theo múi đã chọn)
+  const ba = '<button type="button" class="vc-ib" data-vc-ba="' + khoa + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">' + icoMau(ICON.ellipsis, 'var(--chu)', 16) + '</button>';
+  const chinh = cl && !md ? '<div class="vc-nut"><button class="btn btn-phu nho" data-md-lay="' + tk + '">' + ICON['key-round'] + 'Chuyển sang ' + CHU_MDH.toLowerCase().replace(/ /g, '&nbsp;') + '</button></div>' : '';   // QĐ770: hiện thẳng, 01 cú bấm
+  return '<div class="vc-tk' + (dung ? ' dung' : '') + '" data-vc-tk="' + khoa + '"' + tieuHetMh(n, tk) + '><div class="vc-dau">' + ((tt && tt.trai[tk]) || '')
+    + '<span class="anh-dd mini">' + tk + '</span><div class="vc-ten"><b>' + tenTk(x) + '</b></div>' + ((tt && tt.phai[tk]) || '') + ba + '</div>'
+    + '<div class="vc-than"><div class="vc-tt">' + nhan + gan + '</div>' + vcGoi(g, x) + vcHm(n) + chinh + '</div></div>'
+    + (cl && coBaoLayLai(g, tk) ? baoLayLai(D.trungChu[g], tk) : '');   // Y38f L3: A8
+}
+// Mục menu "…" của 01 tài khoản – dựng lúc mở từ D.md (không giữ HTML cũ)
+function vcMuc(g, tk) {
+  const d = D.md || {}, x = ((d.goi || {})[g] || []).find(y => y.taikhoan === tk); if (!x) return '';
+  const n = (d.nguon || []).find(y => y.ma === x.ma) || {}, md = x.ma_daihan, dn = D.dn[g] || {}, ds = ttdDs(d.nguon), i = ds.indexOf(x.ma);
+  const hep = !!document.querySelector('#ds-nguonai .vc-tk.vc-hep[data-vc-tk="' + g + ':' + tk + '"]');
+  const muc = (ic, chu, them, lop) => '<button type="button" class="tha-muc' + (lop ? ' ' + lop : '') + '" role="menuitem" tabindex="-1" data-vc-muc ' + them + '>'
+    + icoMau(ICON[ic], lop ? 'var(--xanh-chu)' : 'var(--chu)', 16) + '<span>' + chu + '</span></button>';
+  const o = [];
+  if (hep && i >= 0) {   // QĐ773: "Lên" / "Xuống" đầu menu; tài khoản đầu không có "Lên", cuối không có "Xuống" (cùng luật nút ▲ ▼ ttdLn)
+    if (i > 0 && ttdLoai(ds[i - 1]) === ttdLoai(x.ma)) o.push(muc('arrow-up', esc(CHU_TTD.T04[1]), 'data-ttd-len="' + esc(x.ma) + '"'));
+    if (i < ds.length - 1 && ttdLoai(ds[i + 1]) === ttdLoai(x.ma)) o.push(muc('arrow-down', esc(CHU_TTD.T04[2]), 'data-ttd-xuong="' + esc(x.ma) + '"')); }
+  if (g === 'claude' && md) o.push(muc('refresh-cw', 'Lấy mã&nbsp;mới', 'data-md-lay="' + tk + '"'), muc('key-round', 'Dán mã', 'data-md-dan="' + tk + '"'));
+  if (n.id) o.push(muc('plug-zap', 'Gọi thử', 'data-goithu="' + esc(n.id) + '"'));
+  if ((x.da_noi || n.trangthai === 'dung' || md) && !(dn.url && dn.tk === tk)) o.push('<div class="ht-vach" role="separator"></div>',
+    muc('user-minus', 'Gỡ tài&nbsp;khoản', 'data-go-goi="' + g + '" data-go-tk="' + tk + '"', 'vc-go'));
+  return o.length ? '<div class="ht-menu-ds" role="menu" aria-label="' + esc(CHU_P14B.them) + '">' + o.join('') + '</div>' : ''; }
+const VC = {mo: null, dangMo: false};
+function vcMoMenu(nut, khoa) {   // cùng hộp nổi, cách đặt (p14ViTri), bộ phím (↑ ↓ Home End Esc Tab) với menu ⋯ màn 08
+  const e = $('#tha-ht') || (() => { $('#khung').insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-ht" hidden></div>'); return $('#tha-ht'); })();
+  const dang = VC.dangMo && VC.mo === khoa; dongTha(); VC.mo = null; if (dang) return;
+  const [g, tk] = khoa.split(':'), h = vcMuc(g, Number(tk)); if (!h) return;
+  e.innerHTML = h; e.hidden = false; delete e.dataset.con; VC.mo = khoa; P14.nut = nut; P14.menu = '';   // Esc (bộ phím menu ⋯) trả con trỏ về đúng nút "…" này
+  const v = p14ViTri(nut.getBoundingClientRect(), innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
+  e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v['left'] + 'px'; e.style['top'] = v['top'] + 'px';
+  const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
+// QĐ773: đo lúc ▲ ▼ đang hiện – tên đặt tạm 01 dòng (nowrap) rộng hơn ô tên + 0,5 px → tài khoản đó ẩn ▲ ▼ (bản vẽ 132 mục 9);
+// thân khung lùi đúng tới cột chữ tên (QĐ678, lệch 0 px). Gọi sau mỗi lần vẽ màn 13 và khi đổi khổ màn.
+function vcHep() {
+  $$('#ds-nguonai .vc-tk').forEach(b => { const tn = b.querySelector('.vc-ten'), bb = tn && tn.querySelector('b'), th = b.querySelector('.vc-than');
+    if (!bb || !tn.clientWidth) return;   // màn 13 đang ẩn: chưa đo
+    b.classList.remove('vc-hep');
+    if (b.querySelector('.vc-dau>.ttd-ln')) { const ws = bb.style.whiteSpace; bb.style.whiteSpace = 'nowrap'; const r = bb.scrollWidth > tn.clientWidth + 0.5; bb.style.whiteSpace = ws; b.classList.toggle('vc-hep', r); }
+    if (th) { th.style.marginLeft = '0px'; th.style.marginLeft = Math.max(0, Math.round(tn.getBoundingClientRect().left - th.getBoundingClientRect().left)) + 'px'; } }); }
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-vc-ba]'), m = $('#tha-ht');   // pha bắt: trạng thái menu TRƯỚC khi bộ bấm chung đóng .tha
+    VC.dangMo = !!b && !!m && !m.hidden && VC.mo === b.dataset.vcBa; }, true);
+  document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#tha-ht [data-vc-muc]')) { VC.mo = null; setTimeout(dongTha, 0); } });   // bấm 01 mục → đóng menu
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => vcHep()); }
+// </M13_TK>
 // QĐ164 (Z6-TK): thêm tài khoản khác luôn qua 01 hộp hỏi lại; gói chưa có tài khoản thì vào đăng nhập luôn
 async function themTk(g) {
   const ds = (D.md && D.md.goi[g]) || [], ten = GOI_NGAN[g].replace('Gói ', ''), so = ds.filter(x => x.da_noi).length;
@@ -1499,7 +1587,7 @@ function veMoHinh() {
     + '</div><div class="kv"><span>Chi phí AI tháng&nbsp;' + d.thang.thang + '</span><span class="trai-so"><b class="so">' + usd(d.thang.tien_that_usd)
       + '</b><span class="so-tk">' + vnd(d.thang.tien_that_usd, d.ty_gia_usd) + '</span></span></div>'
     + '</div>' + (coDoi ? ttdNutDoi() : '');
-  TTD_VE = null; requestAnimationFrame(() => ttdDatDoi());   // ⇅ đặt theo vị trí thẻ thật
+  TTD_VE = null; requestAnimationFrame(() => { vcHep(); ttdDatDoi(); });   // SUA-M13-UT QĐ773 (đo tên) rồi ⇅ đặt theo vị trí thẻ thật
   requestAnimationFrame(() => document.querySelectorAll('#ds-nguonai .tdf[data-w]').forEach(e => { e.style.width = e.dataset.w + '%'; }));   // Z12: trượt tới số mới
   const dau = d.nguon.find(n => n.trangthai === 'dung');
   // QĐ178 (Z10): nút "Đổi" mở hộp chọn dùng chung danh sách với màn 08; mặc định lưu ở G08 theo loại việc
@@ -5112,6 +5200,7 @@ async function ttdLuu(moi) {
 }
 async function nutTtd(t, d) {   // trả true khi nút thuộc khối Thứ tự dùng (Enter / Space bấm được – thẻ <button>)
   const ds = D.md ? ttdDs(D.md.nguon) : [];
+  if (d.vcBa) { vcMoMenu(t, d.vcBa); return true; }   // SUA-M13-UT: nút "…" của tài khoản (khối M13_TK)
   if ('ttdDoi' in d) { await ttdLuu(ttdDoiThe(ds)); return true; }
   if (d.ttdLen) { await ttdLuu(ttdDoiTk(ds, d.ttdLen, -1)); return true; }
   if (d.ttdXuong) { await ttdLuu(ttdDoiTk(ds, d.ttdXuong, 1)); return true; }
@@ -5123,7 +5212,7 @@ const KEO_TTD = {el: null};
 function ttdBatDau(ev) {
   const n = ev.target && ev.target.closest && ev.target.closest('#p13 .ttd-nam'); if (!n || ev.button !== 0) return;
   if (ev.pointerType === 'touch' || ttdCam()) return;   // S5: cảm ứng chỉ dùng nút
-  const the = n.dataset.ttdThe, el = n.closest(the ? '.o-goi' : '.tk-dong'); if (!el) return;
+  const the = n.dataset.ttdThe, el = n.closest(the ? '.o-goi' : '.tk-dong, .vc-tk'); if (!el) return;   // SUA-M13-UT: tài khoản gói trong khung .vc-tk
   Object.assign(KEO_TTD, {loai: the ? 'the' : 'tk', ma: the || n.dataset.ttdTk, el, x0: ev.clientX, y0: ev.clientY, pid: ev.pointerId, dich: null});
   try { n.setPointerCapture(ev.pointerId); } catch (e) { /* trình duyệt cũ */ }
   el.classList.add('ttd-keo'); ev.preventDefault();
@@ -5137,7 +5226,7 @@ function ttdDi(ev) {
   dx = Math.max(g.left - tr, Math.min(g.right - (tr + r0.width), dx)); dy = Math.max(g['top'] - tp, Math.min(g.bottom - tp - r0.height, dy));
   k.el.dataset.ttdX = dx; k.el.dataset.ttdY = dy; k.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
   const chon = k.loai === 'the' ? [...l.querySelectorAll(':scope > .o-goi')].filter(e => e !== k.el && e.querySelector('[data-ttd-the]'))
-    : [...k.el.parentElement.querySelectorAll(':scope > .tk-dong')].filter(e => e !== k.el && e.querySelector('[data-ttd-tk]'));
+    : [...k.el.parentElement.querySelectorAll(':scope > .tk-dong, :scope > .vc-tk')].filter(e => e !== k.el && e.querySelector('[data-ttd-tk]'));
   // thẻ: con trỏ trong thẻ đích; tài khoản: chỉ xét chiều dọc (tay nắm nằm ngoài mép trái dòng – M24), chỉ trong cùng thẻ (S4)
   const t = chon.find(e => { const r = e.getBoundingClientRect(); return (k.loai === 'tk' || (ev.clientX >= r.left && ev.clientX <= r.right)) && ev.clientY >= r['top'] && ev.clientY <= r.bottom; });
   chon.forEach(e => e.classList.toggle('ttd-dich', e === t));

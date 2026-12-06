@@ -52,6 +52,11 @@ def doan_ham(a, dau):
     return a[i:a.index("\n}\n", i) + 3]
 
 
+def khoi_m13(js):   # SUA-M13-UT: khung tài khoản thẻ gói (QĐ770 C3, QĐ771, QĐ773) – theGoi gọi vcMaDung / vcTk
+    i = js.index("// <M13_TK> ")
+    return js[i:js.index("// </M13_TK>", i) + len("// </M13_TK>")]
+
+
 def khoi_ttd(js):
     i = js.index("// <THUTU> ")
     return js[i:js.index("// </THUTU>", i) + len("// </THUTU>")]
@@ -79,6 +84,8 @@ DUNG_SAN = ("const GOI_NGAN = {claude: 'Gói Claude', chatgpt: 'Gói ChatGPT'}; 
             "const dnLuc = () => 'lúc 1'; const gio = s => s; const luc = s => s; const theMd = () => ''; const coBaoLayLai = () => false;"
             "const baoLayLai = () => ''; const thanhHm = () => ''; const theMdHet = () => ''; const theMdKetNoi = () => ''; const giuTienTo = s => s;"
             "const canhTk = () => ''; const mdLoai = () => null; const tenMh = m => m;"
+            "const pct = v => v ?? null; const CHU_P14B = {them: 'Thêm thao tác'}; const nutMdGt = () => ''; const CHU_Z15 = {}; const gioKiem = s => s;"
+            "const ngay = s => s; const dongTha = () => {}; const P14 = {}; const p14ViTri = () => ({left: 0, top: 0});"
             "const TEN_NGUON_GOI = {claude: 'Claude · Code', chatgpt: 'ChatGPT · Codex'};"
             "const tenNguon = n => !n ? '' : n.goi ? TEN_NGUON_GOI[n.goi] + (n.taikhoan > 1 ? ' · Tài khoản ' + n.taikhoan : '') : 'Khóa ' + (n.ten || '');"
             "const EL = {}; const $ = q => (EL[q] = EL[q] || {innerHTML: '', textContent: '', querySelectorAll: () => []}); const $$ = () => [];"
@@ -93,8 +100,8 @@ def chay(sau, js=None):
     js = js if js is not None else doc("app.js")
     ma = (DUNG_SAN + "const NGUON_GOC = " + json.dumps(NGUON, ensure_ascii=False) + ";\n"
           + "const D = {md: " + json.dumps(MD, ensure_ascii=False) + ", dn: {}, mdh: {}, trung: {}, trungTk: {}, trungChu: {},"
-          + " dsmh: {loai_viec: {trochuyen: 'Trò chuyện AI', dexuat: 'Đề xuất ở mục Chờ duyệt', viecnen_chung: 'Việc nền chung'}}};\n"
-          + khoi_ttd(js) + "\n" + doan_ham(js, "function theGoi(g, ds, nguon, uu) {") + doan_ham(js, "function veMoHinh() {") + "\n" + sau)
+          + " hmCu: {}, dsmh: {loai_viec: {trochuyen: 'Trò chuyện AI', dexuat: 'Đề xuất ở mục Chờ duyệt', viecnen_chung: 'Việc nền chung'}}};\n"
+          + khoi_ttd(js) + "\n" + khoi_m13(js) + "\n" + doan_ham(js, "function theGoi(g, ds, nguon, uu) {") + doan_ham(js, "function veMoHinh() {") + "\n" + sau)
     with tempfile.TemporaryDirectory() as tm:
         p = Path(tm) / "t.js"
         p.write_text(ma, encoding="utf-8")
@@ -216,7 +223,8 @@ class KiemPD94(unittest.TestCase):
                  " veMoHinh(); console.log(JSON.stringify($('#ds-nguonai').innerHTML));")
         self.assertIn('<span class="nhan n-xem" title="Tài khoản 1 đang tạm nghỉ đến 20:45"><i></i>Tạm nghỉ đến 20:45</span>', r)
         self.assertIn('<span class="nhan n-xem" title="het 2"><i></i>Hết hạn mức đến 21:00</span>', r)   # giờ sớm nhất
-        self.assertEqual(r.count("Đã kết nối"), 1)                       # ChatGPT tài khoản 1 chạy được: nhãn cũ
+        # SUA-M13-UT (QĐ771 C-a, như JAVIS console.js 3839): ChatGPT tài khoản 1 = tài khoản đầu còn chạy được → "Đang dùng" thay "Đã kết nối"
+        self.assertEqual((r.count("Đã kết nối"), r.count("Đang dùng")), (0, 1))
         b = chay("console.log(JSON.stringify([ttdNhan({het_mh: [{ma: 'opus'}]}, 1), ttdNhan({}, 1), ttdNhan(null, 1)]));")
         self.assertEqual(b, ['<span class="nhan n-xem" title="het 1"><i></i>Hết hạn mức</span>', "", ""])
 
