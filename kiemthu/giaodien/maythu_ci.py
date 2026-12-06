@@ -47,6 +47,8 @@ LUOT = [
     ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360", "CHEDO": "toi"}),   # SUA-C905 – Tối
     ("M31", {"BAI": "M31", "KHO": "414,390,360"}),   # SUA-C907 (QĐ763, QA c907): hộp báo sau khi chạm tin AI nhãn dài – Sáng
     ("M31", {"BAI": "M31", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-C907 – Tối
+    ("M32", {"BAI": "M32", "KHO": "1440,414,390,360"}),   # SUA-C907-NHAN (Quychuan 121, QĐ772): 27 nhãn nguồn · mô hình thật – Sáng
+    ("M32", {"BAI": "M32", "KHO": "1440,414,390,360", "CHEDO": "toi"}),   # SUA-C907-NHAN – Tối
     ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
@@ -84,7 +86,7 @@ LUOT = [
 # (cột "Giây" của bảng tóm tắt từng phần).
 PHAN_DO = os.environ.get("PHAN_DO", "")
 SO_PHAN = 3
-NHOM_DO = {"M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
+NHOM_DO = {"M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M32": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
 
 
@@ -184,6 +186,20 @@ def cham(bai, d):
                     kq.append(f"{k}: cột {g.get('cot')} (cần {can})")
             if k in ("6_thu", "7_thu_tai_lai") and len(g.get("dai_nut") or []) != 3:
                 kq.append(f"{k}: dải có {len(g.get('dai_nut') or [])} nút (cần 03)")
+    elif bai == "M32":   # SUA-C907-NHAN (CPO 06/12/2026; Quychuan 121, QĐ772; bộ đo CDO 133 ca_nhan_450.mjs)
+        if g.get("loi_man"):
+            kq.append(f"không đo được: {g.get('loi_man')}")
+        else:
+            if g.get("so_nhan") != 27:
+                kq.append(f"đo {g.get('so_nhan')} / 27 nhãn")
+            hong = [x for x in g.get("kq") or [] if x.get("loi")]
+            if hong:
+                kq.append(f"{len(hong)} / 27 nhãn lỗi: " + "; ".join(x["nhan"] + " – " + ", ".join(x["loi"]) for x in hong[:4]))
+            if (g.get("sw") or 0) > (g.get("cw") or 0):
+                kq.append(f"cuộn ngang: bề rộng trang {g.get('sw')} > khung {g.get('cw')}")
+            c = g.get("ds_cx")
+            if not c or c[0] < -0.5 or c[2] > (g.get("cw") or 0) + 0.5 or c[1] < -0.5:
+                kq.append(f"danh sách cảm xúc không mở hoặc ra ngoài màn: {c}")
     elif bai == "M31":   # SUA-C907 (CPO 06/12/2026: hộp trọn trong màn, ✕ trong màn, đè ô nhập 0, bấm ✕ đóng được; QĐ763 0 che hàng nút tin cuối)
         if g.get("loi_man"):
             kq.append(f"không đo được: {g.get('loi_man')}")
@@ -214,11 +230,20 @@ def cham(bai, d):
                     kq.append(f"{ten}: giờ không đứng riêng 01 hàng: {ds}")
                 if not ds or ds[-1] == ["nut"]:
                     kq.append(f"{ten}: nút đứng một mình ở hàng cuối: {ds}")
-                if len(ds) != 2:   # bản vẽ tc0110.js 376: giờ + 01 hàng nút · nhãn · cảm xúc (CDO SOAT-L1L3)
-                    kq.append(f"{ten}: {len(ds)} hàng (bản vẽ 02 hàng): {ds}")
-                nc = (hg or {}).get("nhan_cx")
-                if nc is None or nc < -0.5 or nc > 12.5:   # bản dựng: lề trái nút cảm xúc 08 + khe hàng 04
-                    kq.append(f"{ten}: nhãn không dồn phải sát nút cảm xúc (khe {nc}, cần 0–12)")
+                if (hg or {}).get("rieng"):   # QĐ772: nhãn không vừa ô → hàng riêng dưới hàng nút, canh phải
+                    if len(ds) != 3 or ds[2] != ["nhan"] or (ds[1] or [None])[-1] != "nut":
+                        kq.append(f"{ten}: nhãn hàng riêng nhưng hàng không đúng (giờ / nút … cảm xúc / nhãn): {ds}")
+                    le = (hg or {}).get("le")
+                    if le is None or abs(le) > 1:
+                        kq.append(f"{ten}: nhãn hàng riêng không canh phải (lề {(hg or {}).get('le')})")
+                else:
+                    if len(ds) != 2:   # bản vẽ tc0110.js 376: giờ + 01 hàng nút · nhãn · cảm xúc (CDO SOAT-L1L3)
+                        kq.append(f"{ten}: {len(ds)} hàng (bản vẽ 02 hàng): {ds}")
+                    if ((hg or {}).get("cao") or 0) > 44.5:   # QĐ772: cao hơn 44 thì phải xuống hàng riêng
+                        kq.append(f"{ten}: nhãn cao {(hg or {}).get('cao')} > 44 mà không xuống hàng riêng")
+                    nc = (hg or {}).get("nhan_cx")
+                    if nc is None or nc < -0.5 or nc > 12.5:   # bản dựng: lề trái nút cảm xúc 08 + khe hàng 04
+                        kq.append(f"{ten}: nhãn không dồn phải sát nút cảm xúc (khe {nc}, cần 0–12)")
             phu = g.get("phu") or []   # CDA mục 100: lưới L1–L3 chỉ cho dòng mô hình; dòng phụ .mh-vang / .tn-tocdo giữ flex, không canh phải
             if len(phu) != 2 or any(p.get("display") != "flex" or p.get("canh") == "right" for p in phu):
                 kq.append(f"dòng phụ trong tin bị đổi dạng: {phu}")
@@ -887,7 +912,7 @@ def main():
             gui(mo, "/dangnhap/ma2lop", {"ma_tam": b1["ma_tam"], "ma": totp.ma_cua_buoc(khoa, totp.buoc())})
         phien = next(c.value for c in kho if c.name == "igm360_phien")
         che(phien)
-        if any(x in ("M25", "M31") for x, _ in LUOT):   # 0.11.0 P19 PD84: dữ liệu giả M25 (cuộc, tin AI, tệp trong thư mục lượt) trên thư mục tạm của lượt này; SUA-C907: M31 dùng cuộc m25-ht
+        if any(x in ("M25", "M31", "M32") for x, _ in LUOT):   # 0.11.0 P19 PD84: dữ liệu giả M25 (cuộc, tin AI, tệp trong thư mục lượt) trên thư mục tạm của lượt này; SUA-C907: M31 dùng cuộc m25-ht
             gieo_m25(dl, phien, int(os.environ.get("CONG_NGHE", "8393")))
         for bai, bien in LUOT:
             if (bai, bien) not in chon:   # SUA-CI-40P: lượt thuộc phần kia (dữ liệu M25 vẫn gieo theo đủ LUOT ở trên)

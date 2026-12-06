@@ -930,7 +930,7 @@ const DO_M30 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
 const DO_M31 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
   try { await moHt('m25-ht'); ve(); await ngu(800); if (typeof cuonDay === 'function') cuonDay(true); await ngu(300); } catch (e) { return {loi_man: 'mở cuộc: ' + e.message}; }
   const ai = [...document.querySelectorAll('#ds-tin > .tn.ai')].filter(e => e.getClientRects().length), tn = ai[ai.length - 1]; if (!tn) return {loi_man: 'không thấy tin AI'};
-  const m = tn.querySelector('.tn-meta:not(.mh-vang)'), nh = m && [...m.childNodes].find(n => n.nodeType === 3); if (!nh) return {loi_man: 'không thấy nhãn nguồn'};
+  const m = tn.querySelector('.tn-meta:not(.mh-vang)'), nh = m && (m.querySelector('.tt-nhan') || [...m.childNodes].find(n => n.nodeType === 3)); if (!nh) return {loi_man: 'không thấy nhãn nguồn'};   // SUA-C907-NHAN: nhãn bọc .tt-nhan
   nh.textContent = 'ChatGPT Plus\u00a0· GPT-5.1 Codex Max (số mẫu)';
   bao('Tin này không còn trong lịch sử đã lưu', 'thongtin'); await ngu(600);
   const p = tn.querySelector('.tn-noi .mk') || tn.querySelector('.tn-noi'); p.click(); await ngu(800);
@@ -950,12 +950,63 @@ const DO_M31 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
     const ds = []; it.sort((a, b) => a.r['top'] - b.r['top']).forEach(o => { const c = (o.r['top'] + o.r.bottom) / 2, v = ds.find(q => c > q.t && c < q.b);
       if (v) { v.ds.push(o.k); v.t = Math.min(v.t, o.r['top']); v.b = Math.max(v.b, o.r.bottom); } else ds.push({t: o.r['top'], b: o.r.bottom, ds: [o.k]}); });
     const cuoi = dn.length ? dn.reduce((a, r) => r.bottom > a.bottom ? r : a) : null;
-    return {hang: ds.map(q => q.ds), nhan_cx: cuoi && cx ? +(cx.getBoundingClientRect().left - cuoi.right).toFixed(1) : null}; };
-  kq.dai = hang(); nh.textContent = 'Claude · Code · Opus'; await ngu(300); kq.ngan = hang();
+    const nk = it.find(o => o.k === 'nhan'), mr = m.getBoundingClientRect(), le = nk ? +(mr.right - parseFloat(getComputedStyle(m).paddingRight) - nk.r.right).toFixed(1) : null;
+    return {hang: ds.map(q => q.ds), nhan_cx: cuoi && cx ? +(cx.getBoundingClientRect().left - cuoi.right).toFixed(1) : null,
+      rieng: !!(nh.classList && nh.classList.contains('rieng')), cao: nk ? +(nk.r.bottom - nk.r['top']).toFixed(1) : null, le};   // SUA-C907-NHAN (QĐ772): hàng riêng canh phải
+  };
+  kq.dai = hang(); nh.textContent = 'Claude · Code · Opus'; if (typeof nhanVua === 'function') nhanVua(tn); await ngu(300); kq.ngan = hang();
   // CDA mục 100: dòng phụ trong tin đang chạm (.tn-meta.mh-vang app.js 3175, .tn-meta.tn-tocdo app.js 3994) giữ dạng hàng, không canh phải
   kq.phu = ['mh-vang', 'tn-tocdo'].map(l => { const d = document.createElement('div'); d.className = 'tn-meta ' + l; d.innerHTML = '<span>Dòng phụ (số mẫu)</span>';
     m.parentNode.insertBefore(d, m); const c = getComputedStyle(d), o = {lop: l, display: c.display, canh: c.textAlign}; d.remove(); return o; });
   x.click(); await ngu(300); kq.dong = h.hidden; return kq; })()`;
+
+// M32 (SUA-C907-NHAN, CPO 06/12/2026; Quychuan dòng 121, QĐ772; bộ đo CDO 133 ca_nhan_450.mjs): 27 nhãn nguồn · mô hình thật (TEN_NGUON_GOI,
+// TEN_NGUON_HANG, tenHang, "Mặc định", 02 tên tự đặt – số mẫu) dưới tin AI đang chạm: đủ chữ, không tràn, không đè nút, tên mô hình 01 dòng,
+// "·" không đứng đầu dòng; điện thoại: không vừa ô (tràn ngang / cao > 44) → hàng riêng dưới hàng nút, canh phải; vừa ô → cạnh nút cảm xúc.
+// Mở danh sách cảm xúc lúc nhãn dài nhất: trọn trong màn. Mã cũ (nhãn chữ trần) vẫn đo được để thấy ĐỎ
+const DO_M32 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { await moHt('m25-ht'); ve(); await ngu(800); if (typeof cuonDay === 'function') cuonDay(true); await ngu(300); } catch (e) { return {loi_man: 'mở cuộc: ' + e.message}; }
+  const ai = [...document.querySelectorAll('#ds-tin > .tn.ai')].filter(e => e.getClientRects().length), tn = ai[ai.length - 1]; if (!tn) return {loi_man: 'không thấy tin AI'};
+  const m = tn.querySelector('.tn-meta:not(.mh-vang)'); if (!m) return {loi_man: 'không thấy dòng mô hình'};
+  let sp = m.querySelector('.tt-nhan'); if (!sp) { const t = [...m.childNodes].find(n => n.nodeType === 3); if (!t) return {loi_man: 'không thấy nhãn nguồn'}; sp = document.createElement('span'); t.replaceWith(sp); }
+  const mb = document.getElementById('app').classList.contains('mb');
+  if (mb) { const p = tn.querySelector('.tn-noi .mk') || tn.querySelector('.tn-noi'); p.click(); await ngu(800); } else { tn.classList.add('mo'); await ngu(300); }
+  if (!tn.classList.contains('mo')) return {loi_man: 'chạm tin không mở hàng nút'};
+  const NB = String.fromCharCode(160), ds = [];
+  ['Haiku', 'Sonnet', 'Opus', 'Fable', 'Mythos', 'Mặc định'].forEach(x => ds.push([TEN_NGUON_GOI.claude, x]));
+  ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5-codex'].forEach(s => ds.push([TEN_NGUON_GOI.chatgpt, tenHang(s)]));
+  ds.push([TEN_NGUON_GOI.chatgpt, 'Mặc định']);
+  Object.entries(TEN_NGUON_HANG).forEach(([k, t]) => ds.push([t.replace(' · ', NB + '·' + NB), k === 'anthropic' ? 'Opus' : k === 'openai' ? tenHang('gpt-6.2-astra') : 'Mặc định']));
+  ['Cổng AI nội bộ công ty', 'Máy chủ DeepSeek văn phòng Hà Nội'].forEach(t => ds.push([t, 'Mặc định']));
+  const dat = s => { if (typeof nhanHtmlTu === 'function') { const d = document.createElement('div'); d.innerHTML = nhanHtmlTu(s, true); const moi = d.firstElementChild; sp.replaceWith(moi); sp = moi; }
+    else sp.innerHTML = cum(s); if (typeof nhanVua === 'function') nhanVua(tn); };
+  const rg = document.createRange(), kq = [];
+  for (const [ng, mh] of ds) { dat(ng + ' · ' + mh); await ngu(30);
+    const mr = m.getBoundingClientRect(), cs = getComputedStyle(m), trong = [mr.left + parseFloat(cs.paddingLeft), mr.right - parseFloat(cs.paddingRight)];
+    const nut = [...m.querySelectorAll('button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden' && !b.closest('.tt-cx-ds')).map(b => b.getBoundingClientRect());
+    const cx = m.querySelector('.tt-cx-nut').getBoundingClientRect(), kt = [], w = document.createTreeWalker(sp, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) for (let i = 0; i < n.length; i++) { rg.setStart(n, i); rg.setEnd(n, i + 1); const k = rg.getClientRects()[0];
+      kt.push(k ? [n.data[i], k.left, k['top'], k.right, k.bottom] : [n.data[i], null]); }
+    const chu = kt.map(c => c[0]).join(''), co = kt.filter(c => c[1] !== null && c[0].trim()), loi = [];
+    if (kt.some(c => c[1] === null && c[0].trim())) loi.push('ký tự không hiện');
+    if (sp.scrollWidth > sp.clientWidth + 0.5) loi.push('tràn ngang ' + (sp.scrollWidth - sp.clientWidth));
+    if (co.some(c => c[1] < trong[0] - 0.5 || c[3] > trong[1] + 0.5)) loi.push('chữ ra ngoài dòng');
+    const de = co.filter(c => nut.some(b => Math.min(c[3], b.right) - Math.max(c[1], b.left) > 0.5 && Math.min(c[4], b.bottom) - Math.max(c[2], b['top']) > 0.5)).length;
+    if (de) loi.push('chữ đè nút ' + de);
+    const j = chu.lastIndexOf('·'), mo = kt.slice(j + 1).filter(c => c[1] !== null && c[0].trim());
+    if (new Set(mo.map(c => Math.round(c[2]))).size > 1) loi.push('tên mô hình tách dòng');
+    kt.forEach((c, i) => { if (c[0] !== '·' || c[1] === null) return; const tr = kt.slice(0, i).filter(d => d[1] !== null && d[0].trim()).pop();
+      if (!tr || Math.round(tr[2]) !== Math.round(c[2])) loi.push('"·" đứng đầu dòng'); });
+    const L = co.length ? {l: Math.min(...co.map(c => c[1])), t: Math.min(...co.map(c => c[2])), r: Math.max(...co.map(c => c[3])), b: Math.max(...co.map(c => c[4]))} : null;
+    const rieng = sp.classList.contains('rieng'), cao = L ? +(L.b - L.t).toFixed(1) : 0;
+    if (mb && L && rieng) { if (L.t < cx.bottom - 0.5) loi.push('hàng riêng không nằm dưới hàng nút'); if (trong[1] - L.r > 1) loi.push('hàng riêng không canh phải ' + (trong[1] - L.r).toFixed(1)); }
+    if (mb && L && !rieng) { if (cao > 44.5) loi.push('nhãn cao ' + cao + ' mà không xuống hàng riêng'); const k = cx.left - L.r; if (k < -0.5 || k > 12.5) loi.push('nhãn không sát nút cảm xúc (khe ' + k.toFixed(1) + ')'); }
+    if (!mb && L && new Set(co.map(c => Math.round(c[2]))).size > 1) loi.push('máy tính: nhãn xuống dòng');
+    kq.push({nhan: chu.split(NB).join(' '), rieng, cao, loi}); }
+  const nc = m.querySelector('.tt-cx-nut'); nc.click(); await ngu(300); const dc = m.querySelector('.tt-cx-ds'), cw = document.documentElement.clientWidth;
+  const r = dc && !dc.hidden ? dc.getBoundingClientRect() : null, ds_cx = r ? [r.left, r['top'], r.right, r.bottom].map(x => +x.toFixed(1)) : null;
+  if (r) nc.click(); await ngu(200);
+  return {W: innerWidth, cw, sw: document.documentElement.scrollWidth, mb, so_nhan: kq.length, so_rieng: kq.filter(x => x.rieng).length, ds_cx, kq}; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
@@ -997,6 +1048,7 @@ for (const kho of KHO) {
   if (BAI.includes('M27')) CA.push(...CA_M27(kho));   // 0.11.0 P19 PD84, PD117, PD118 (QĐ714–QĐ716)
   if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
+  if (BAI.includes('M32')) CA.push({ten: 'M32_nhan', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M32, anh: false});   // SUA-C907-NHAN
   if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907
   if (BAI.includes('M30')) CA.push({ten: 'M30_bang', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 400, do: DO_M30, anh: false});   // SUA-C905
   if (BAI.includes('M19')) CA.push({ten: 'M19_dai', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M19), cho_sau: 500, do: DO_M19, anh: kho[0] === 1440 || kho[2]});   // 0.11.0 T10-02

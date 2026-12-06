@@ -1239,6 +1239,19 @@ const canhTk = ten => '<div class="canh-tk">' + icoMau(ICON['circle-alert'], 'va
 const tenLoai = n => n && n.goi ? TEN_NGUON_GOI[n.goi] : tenNguon(n);
 const nhanTraLoi = x => { const n = timNguon(x.nguon_id), mh = mhThucDung(x);
   return n ? tenLoai(n) + ' · ' + (mh ? tenMh(mh, n.id, n, true) : 'Mặc định') : (x.nguon || 'Trợ lý AI'); };   // N3: tên ngắn
+// SUA-C907-NHAN (Quychuan dòng 121; QĐ772 ảnh 450): nhãn bọc .tt-nhan; tên mô hình / "Mặc định" (sau " · " cuối) bọc .tt-mh không ngắt – giữ cụm,
+// không ngắt sau gạch nối; "·" đi theo cụm trước (cum). Chữ nhãn không đổi (nhanTraLoi, QĐ178)
+const nhanHtmlTu = (t, co) => { const i = co ? t.lastIndexOf(' · ') : -1;
+  return '<span class="tt-nhan">' + (i < 0 ? cum(t) : cum(t.slice(0, i + 3)) + '<span class="tt-mh">' + esc(t.slice(i + 3)) + '</span>') + '</span>'; };
+const nhanHtml = x => nhanHtmlTu(nhanTraLoi(x), !!timNguon(x.nguon_id));
+// QĐ772: điện thoại, tin đang hiện hàng nút (.mo) – nhãn không vừa ô (tràn ngang hoặc cao hơn 44 px) → .rieng: hàng riêng dưới hàng nút, canh
+// phải, đủ chữ; vừa ô thì giữ chỗ cũ cạnh nút cảm xúc. Gọi khi chạm tin và khi đổi khổ
+function nhanVua(tn) {
+  const sp = tn && tn.querySelector('.tn-meta > .tt-nhan'); if (!sp) return;
+  sp.classList.remove('rieng');
+  const app = document.querySelector('#app'); if (!app || !app.classList.contains('mb') || !tn.classList.contains('mo')) return;
+  if (sp.scrollWidth > sp.clientWidth + 0.5 || sp.getBoundingClientRect().height > 44.5) sp.classList.add('rieng');
+}
 const tieuTraLoi = x => { const p = [], mh = mhThucDung(x), dp = x.du_phong;
   if (mh) p.push('Bản cụ thể: ' + mh);
   if (x.chay_tk) p.push('chạy bằng tài khoản ' + x.chay_tk + (dp && dp.tk ? ' (dự phòng, ' + (dp.rieng ? chuHetMh(dp, timNguon(x.nguon_id), dp.tk)
@@ -2804,6 +2817,7 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
   const app = document.querySelector('#app'); if (!app || !app.classList.contains('mb') || e.closest('button,a,input,textarea,summary')) return;
   const tn = e.closest('#ds-tin .tn'); document.querySelectorAll('#ds-tin .tn.mo').forEach(o => { if (o !== tn) o.classList.remove('mo'); });
   if (tn) tn.classList.toggle('mo');
+  if (tn && typeof nhanVua === 'function') nhanVua(tn);   // SUA-C907-NHAN (QĐ772): nhãn không vừa ô → hàng riêng (trước baoCho: tin cao thêm)
   if (tn && typeof baoCho === 'function') baoCho();   // SUA-C907 (QĐ763): hàng nút điện thoại xuống dòng làm tin cao thêm – hộp báo đang hiện thì chừa chỗ lại
 });
 // Cụm b – khối trích trên ô nhập (QĐ747 bản vẽ P16_trich_*: ngay trên ô nhập, cách 8 px, cùng mép trái / phải; nền --xam, bo 8, 0 vạch trái;
@@ -2924,6 +2938,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   let hen = 0; const sau = f => { if (!hen) hen = requestAnimationFrame(() => { hen = 0; f(); }); };
   document.addEventListener('scroll', () => sau(ttMocCapNhat), true);
   window.addEventListener('resize', () => sau(ttVeMoc));
+  window.addEventListener('resize', () => document.querySelectorAll('#ds-tin .tn.ai.mo').forEach(nhanVua));   // SUA-C907-NHAN (QĐ772): đổi khổ → đo lại nhãn
   document.addEventListener('click', ev => { if (ev.target && ev.target.classList && ev.target.classList.contains('tt-nen')) ttMocDong(); });
   const ds = document.querySelector('#ds-tin'); if (ds && typeof MutationObserver === 'function') new MutationObserver(() => sau(ttVeMoc)).observe(ds, {childList: true});
 }
@@ -3174,7 +3189,7 @@ function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh s�
     + (typeof ttCnHtml === 'function' ? ttCnHtml(x, arguments[2]) : '')   // T7-07 PD58 cụm d: nút chọn nhanh – chỉ tin AI cuối
     + (x.ghim_hong || x.md_hong ? '<div class="tn-meta mh-vang"' + ((x.ghim_hong || x.md_hong || {}).loi_ct ? ' title="' + esc((x.ghim_hong || x.md_hong).loi_ct) + '"' : '') + '>' + icoMau(ICON['circle-alert'], 'var(--xem)', 13) + '<span>' + chuGhimHong(x) + '</span></div>' : '')
     + (typeof nhanhTin === 'function' ? nhanhTin(x) : '')   // T8-06 06-4: "Hãng chưa nhận Trả lời nhanh…" (phu.tocdo chuan)
-    + '<div class="tn-meta"' + (tieuTraLoi(x) ? ' title="' + esc(tieuTraLoi(x)) + '"' : '') + '>' + cum(nhanTraLoi(x)) + '<button class="nut-ico nho" title="' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '" aria-label="' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '" data-chep-tin="' + esc(x.id) + '">' + ICON.copy + '</button>'
+    + '<div class="tn-meta"' + (tieuTraLoi(x) ? ' title="' + esc(tieuTraLoi(x)) + '"' : '') + '>' + (typeof nhanHtml === 'function' ? nhanHtml(x) : cum(nhanTraLoi(x))) + '<button class="nut-ico nho" title="' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '" aria-label="' + (typeof ttChep === 'function' ? ttChep() : 'Chép') + '" data-chep-tin="' + esc(x.id) + '">' + ICON.copy + '</button>'
     + (typeof ttAi === 'function' ? ttAi(x) : '') + '</div></div></div>';   // T7-07 PD58: giờ, Trích dẫn, cảm xúc (ẩn lúc nghỉ)
 }
 function veTin(ds, giu) { D.tin = ds; $('#ds-tin').innerHTML = ds.map(tinHtml).join(''); S.tc = ds.length ? 'co' : 'rong'; ve();

@@ -563,6 +563,10 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .tn.ai.mo .tn-meta:has(>[data-chep-tin]):not(:has(.gt-nut)),.mb .tn.ai:focus-within .tn-meta:has(>[data-chep-tin]):not(:has(.gt-nut)){grid-template-columns:auto auto minmax(0,1fr) auto}
 .mb .tn.ai.mo .tn-meta .tt-gio,.mb .tn.ai:focus-within .tn-meta .tt-gio{grid-column:1/-1;justify-self:start;text-align:left}
 .mb .tn.ai.mo .tn-meta .tt-gian,.mb .tn.ai:focus-within .tn-meta .tt-gian{display:none}
+/* SUA-C907-NHAN (Quychuan dòng 121; QĐ772 ảnh 450): tên mô hình / "Mặc định" không ngắt; điện thoại, nhãn không vừa ô (nhanVua app.js) →
+   hàng riêng dưới hàng nút, canh phải, đủ chữ */
+.tt-mh{white-space:nowrap}
+.mb .tn.ai.mo .tn-meta .tt-nhan.rieng,.mb .tn.ai:focus-within .tn-meta .tt-nhan.rieng{grid-column:1/-1;order:2}
 /* 0.11.0 P16 T7-07 PD58 cụm d: nút chọn nhanh cuối tin AI (bản vẽ chat.js dòng 196; nhãn cỡ 11 của bản vẽ → 12 theo Quychuan 06 cỡ) */
 .tt-cn{align-self:stretch;border-top:1px solid var(--ke);padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .tt-cn-dau{display:flex;gap:8px;align-items:center;font-size:13px}
