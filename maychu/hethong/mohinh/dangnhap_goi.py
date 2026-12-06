@@ -672,23 +672,33 @@ def dat_thu_tu(ds_id: list, nguoi: str, thumuc: Path | None = None) -> dict:
     return {"cu": cu, "moi": [d["ma"] for d in moi]}
 
 
-def _mohinh_gannhat(thumuc: Path | None = None) -> dict:
-    """N15: {nguon_ai_id: mã mô hình} của lần gọi AI gần nhất có ghi mô hình (G04 `mohinh_id` → G08 `ma_mohinh`)."""
+def _gannhat(thumuc: Path | None = None) -> tuple[dict, dict]:
+    """01 lần đọc G04 cho 02 khóa của thẻ màn 13 (CDA phiếu 23 mục 101.3 G11):
+    - N15 `mohinh_gannhat`: {nguon_ai_id: mã mô hình} của lần gọi gần nhất có ghi mô hình, mọi `ketqua`
+      (G04 `mohinh_id` → G08 `ma_mohinh`) – giữ cách tính cũ (G11b);
+    - QĐ771 C-b `dung_gannhat_luc`: {nguon_ai_id: `luc`} của lượt `ketqua = 'xong'` gần nhất – tính cả việc nền, lượt chờ
+      duyệt; không tính `het_hanmuc` / `loi` / `quagio` / `huy` (mục 101.1 G2, CPO 101.2 điểm 1)."""
     cn = ketnoi.mo("Nhatky", thumuc)
     try:
-        cap = cn.execute("SELECT nguon_ai_id, mohinh_id FROM nhatky_ai WHERE mohinh_id IS NOT NULL ORDER BY luc").fetchall()
+        cap = cn.execute("SELECT nguon_ai_id, mohinh_id, ketqua, luc FROM nhatky_ai"
+                         " WHERE mohinh_id IS NOT NULL OR ketqua = 'xong' ORDER BY luc").fetchall()
     finally:
         cn.close()
-    if not cap:
-        return {}
-    gan = dict(cap)   # dòng sau đè dòng trước: còn lại lần gần nhất của mỗi nguồn
+    gan, dung = {}, {}
+    for n, m, kq, luc in cap:   # dòng sau đè dòng trước: còn lại lần gần nhất của mỗi nguồn
+        if m is not None:
+            gan[n] = m
+        if kq == "xong":
+            dung[n] = luc
+    if not gan:
+        return {}, dung
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
         ten = dict(cn.execute(f"SELECT id, ma_mohinh FROM mohinh_ai WHERE id IN ({','.join('?' * len(gan))})",
                               list(gan.values())).fetchall())
     finally:
         cn.close()
-    return {n: ten[m] for n, m in gan.items() if m in ten}
+    return {n: ten[m] for n, m in gan.items() if m in ten}, dung
 
 
 def danh_sach(thumuc: Path | None = None) -> list[dict]:
@@ -700,10 +710,11 @@ def danh_sach(thumuc: Path | None = None) -> list[dict]:
         dong = thu_tu([dict(zip(cot, r)) for r in cn.execute(f"SELECT {', '.join(cot)} FROM nguon_ai")])
     finally:
         cn.close()
-    gan = _mohinh_gannhat(thumuc)
+    gan, dung = _gannhat(thumuc)
     bay = muigio.bay()
     for d in dong:
         d["mohinh_gannhat"] = gan.get(d["id"])
+        d["dung_gannhat_luc"] = dung.get(d["id"])   # QĐ771 C-b: "Dùng gần nhất lúc …"; chưa có lượt xong → None
         for tl, dl in (("tyle_5gio", "datlai_5gio_luc"), ("tyle_tuan", "datlai_tuan_luc")):   # 0.7.7: qua giờ đặt lại = 0%
             try:
                 if d.get(dl) and datetime.fromisoformat(d[dl]) <= bay:

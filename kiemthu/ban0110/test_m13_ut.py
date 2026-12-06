@@ -1,0 +1,133 @@
+"""Bài kiểm 0.11.0 SUA-M13-UT P1 – khóa `dung_gannhat_luc` của thẻ tài khoản màn 13 (QĐ771 C-b; CDA phiếu 23 mục 101.1
+G1–G8, mục 101.3 G11a–G11d; CPO quyết mục 101.2). "Dùng gần nhất lúc" = giờ lượt AI có `ketqua = 'xong'` gần nhất của
+nguồn (tính cả việc nền, lượt chờ duyệt); 0 bảng / cột; `mohinh_gannhat` giữ cách tính cũ (mọi `ketqua`, có `mohinh_id`);
+01 lần đọc G04 mỗi lần `danh_sach`. Dữ liệu tạm (khung NenP20), 0 CLI thật, 0 mạng, không ghi /dulieu."""
+import re
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from kiemthu.ban0110.khung_p20 import NenP20
+from maychu.dulieu import ketnoi, maso
+from maychu.hethong.mohinh import dangnhap_goi
+
+GOC = Path(__file__).resolve().parents[2]
+H = {"X-IGM360": "1"}
+NGAY = "2026-12-06T"
+
+
+def gio(hhmm: str) -> str:
+    return NGAY + hhmm + ":00+07:00"
+
+
+class KiemM13UT(NenP20):
+    def luot(self, nid, hhmm, ketqua, mohinh_id=None, viecnen_id=None, lydo=None):
+        nk = ketnoi.mo("Nhatky")
+        try:
+            nk.execute("INSERT INTO nhatky_ai (id, luc, nguon_ai_id, mohinh_id, ketqua, viecnen_id, lydo) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       (maso.tao(), gio(hhmm), nid, mohinh_id, ketqua, viecnen_id, lydo))
+        finally:
+            nk.close()
+
+    def ds(self) -> dict:
+        return {d["id"]: d for d in dangnhap_goi.danh_sach()}
+
+    def test_g7_chi_luot_xong(self):
+        """G7: xong 10:00 + loi / het_hanmuc / huy / quagio sau đó → 10:00; nguồn chỉ có loi → null."""
+        for hhmm, kq in (("10:00", "xong"), ("11:00", "loi"), ("12:00", "het_hanmuc"), ("13:00", "huy"), ("14:00", "quagio")):
+            self.luot(self.c1, hhmm, kq)
+        self.luot(self.g1, "09:00", "loi")
+        d = self.ds()
+        self.assertEqual(d[self.c1]["dung_gannhat_luc"], gio("10:00"))
+        self.assertIsNone(d[self.g1]["dung_gannhat_luc"])            # G4: null, không "" / 0
+
+    def test_g7_viecnen_va_cho_duyet_duoc_tinh(self):
+        """G7 (CPO 101.2 điểm 1): lượt xong có `lydo` cho_duyet và lượt xong có `viecnen_id` đều được tính."""
+        self.luot(self.c1, "08:00", "xong")
+        self.luot(self.c1, "09:30", "xong", lydo="cho_duyet:tep")
+        self.luot(self.g1, "08:00", "xong")
+        self.luot(self.g1, "10:45", "xong", viecnen_id=maso.tao())
+        d = self.ds()
+        self.assertEqual(d[self.c1]["dung_gannhat_luc"], gio("09:30"))
+        self.assertEqual(d[self.g1]["dung_gannhat_luc"], gio("10:45"))
+
+    def test_g4_nguon_da_xoa_va_chua_dung(self):
+        """G4: lượt của nguồn không còn trong G06 không làm lỗi; nguồn chưa có lượt nào → null."""
+        self.luot(maso.tao(), "10:00", "xong")
+        d = self.ds()
+        self.assertEqual({d[self.c1]["dung_gannhat_luc"], d[self.g1]["dung_gannhat_luc"]}, {None})
+
+    def test_g11c_hai_khoa_tach_biet(self):
+        """G11c: xong 10:00 mô hình A + het_hanmuc 10:05 mô hình B → mohinh_gannhat = B, dung_gannhat_luc = 10:00;
+        xong 10:10 không ghi mô hình → dung_gannhat_luc = 10:10, mohinh_gannhat vẫn B."""
+        a, b = self.mh(self.c1, "mo-hinh-a-m13"), self.mh(self.c1, "mo-hinh-b-m13")
+        self.luot(self.c1, "10:00", "xong", mohinh_id=a)
+        self.luot(self.c1, "10:05", "het_hanmuc", mohinh_id=b)
+        d = self.ds()[self.c1]
+        self.assertEqual((d["mohinh_gannhat"], d["dung_gannhat_luc"]), ("mo-hinh-b-m13", gio("10:00")))
+        self.luot(self.c1, "10:10", "xong")
+        d = self.ds()[self.c1]
+        self.assertEqual((d["mohinh_gannhat"], d["dung_gannhat_luc"]), ("mo-hinh-b-m13", gio("10:10")))
+        self.assertIsNone(self.ds()[self.g1]["mohinh_gannhat"])
+
+    def test_g11a_mot_lan_doc_g04(self):
+        """G11a: đúng 01 lệnh execute trên kết nối Nhatky mỗi lần danh_sach (đọc tên mô hình ở Viecnen giữ như cũ)."""
+        a = self.mh(self.c1, "mo-hinh-a-m13")
+        self.luot(self.c1, "10:00", "xong", mohinh_id=a)
+        self.luot(self.g1, "10:01", "xong")
+        goc, dem = ketnoi.mo, []
+
+        class Dem:
+            def __init__(self, cn):
+                self._cn = cn
+
+            def execute(self, *a, **k):
+                dem.append(a[0])
+                return self._cn.execute(*a, **k)
+
+            def __getattr__(self, ten):
+                return getattr(self._cn, ten)
+
+        def mo(ten, *a, **k):
+            cn = goc(ten, *a, **k)
+            return Dem(cn) if ten == "Nhatky" else cn
+        with mock.patch.object(ketnoi, "mo", side_effect=mo):
+            d = {x["id"]: x for x in dangnhap_goi.danh_sach()}
+        self.assertEqual(len(dem), 1, dem)
+        self.assertIn("nhatky_ai", dem[0])
+        self.assertEqual((d[self.c1]["mohinh_gannhat"], d[self.c1]["dung_gannhat_luc"]), ("mo-hinh-a-m13", gio("10:00")))
+        self.assertEqual(d[self.g1]["dung_gannhat_luc"], gio("10:01"))
+
+    def test_g11d_mot_cho_quet_g04(self):
+        """G11d: `FROM nhatky_ai` chỉ còn 01 chỗ trong dangnhap_goi.py; hàm cũ `_mohinh_gannhat` không còn."""
+        ma = (GOC / "maychu" / "hethong" / "mohinh" / "dangnhap_goi.py").read_text(encoding="utf-8")
+        self.assertEqual(len(re.findall(r"FROM nhatky_ai\b", ma)), 1)
+        self.assertFalse("def _mohinh_gannhat(" in ma, "hàm cũ _mohinh_gannhat còn")
+
+    def khach(self):
+        from fastapi.testclient import TestClient
+        from maychu import khoidong
+        from maychu.web import api
+        khoidong.app.dependency_overrides[api.can_dang_nhap] = lambda: {"nguoidung_id": self.ng, "vaitro": "chu"}
+        self.addCleanup(khoidong.app.dependency_overrides.clear)
+        return TestClient(khoidong.app)
+
+    def test_g8_get_mohinh_va_a38(self):
+        """G8 + G5 (QĐ738 (1)): máy chủ thật – GET /api/mohinh và A38 POST /api/mohinh/thutu đều có khóa trong mỗi nguồn."""
+        self.luot(self.c1, "10:00", "xong")
+        c = self.khach()
+        g = c.get("/api/mohinh", headers=H)
+        self.assertEqual(g.status_code, 200)
+        xem = {n["id"]: n for n in g.json()["nguon"]}
+        self.assertTrue(all("dung_gannhat_luc" in n for n in xem.values()))
+        self.assertEqual(xem[self.c1]["dung_gannhat_luc"], gio("10:00"))
+        self.assertIsNone(xem[self.g1]["dung_gannhat_luc"])
+        r = c.post("/api/mohinh/thutu", json={"thutu": [self.g1, self.c1]}, headers=H)
+        self.assertEqual(r.status_code, 200)
+        moi = {n["id"]: n for n in r.json()["nguon"]}
+        self.assertEqual(moi[self.c1]["dung_gannhat_luc"], gio("10:00"))
+        self.assertIn("dung_gannhat_luc", moi[self.g1])
+
+
+if __name__ == "__main__":
+    unittest.main()
