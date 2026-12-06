@@ -101,6 +101,32 @@ class NenGiong(unittest.TestCase):
         self.assertEqual(r.status_code, ma_http, r.text)
         self.assertEqual(r.json()["detail"], {"ma": ma})
 
+    def goi_theo_khuc(self, duong, so_khuc=1024, co=1024):
+        """Gọi thẳng ứng dụng ASGI, thân gửi từng khúc (TestClient đọc hết thân rồi mới gửi 01 lần) → (mã, thân trả,
+        số khúc máy chủ đã đọc). Thân mặc định 1 MB = 1.024 khúc × 1 KB."""
+        from maychu import khoidong
+        self.api()   # đặt giả đăng nhập Chủ
+        da, ra = [0], {"than": b""}
+
+        async def nhan():
+            if da[0] >= so_khuc:
+                return {"type": "http.disconnect"}
+            da[0] += 1
+            return {"type": "http.request", "body": b"a" * co, "more_body": da[0] < so_khuc}
+
+        async def gui(m):
+            if m["type"] == "http.response.start":
+                ra["ma"] = m["status"]
+            elif m["type"] == "http.response.body":
+                ra["than"] += m.get("body", b"")
+
+        pham_vi = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+                   "path": duong, "raw_path": duong.encode(), "query_string": b"", "root_path": "",
+                   "headers": [(b"host", b"testserver"), (b"content-type", b"application/json"), (b"x-igm360", b"1")],
+                   "client": ("testclient", 50000), "server": ("testserver", 80)}
+        asyncio.run(khoidong.app(pham_vi, nhan, gui))
+        return ra.get("ma"), json.loads(ra["than"] or b"null"), da[0]
+
     def f04(self):
         cn = ketnoi.mo("Nhatky", self.dl)
         try:
@@ -164,6 +190,16 @@ class KiemDoc(NenGiong):
         self.assertEqual(self.doc({"chu": "a" * 600}).status_code, 200)
         self.assertEqual(self.doc({"chu": "```\n" + "x" * 3000 + "\n```\nCâu đọc " + "b" * 590}).status_code, 200)   # trần tính sau làm sạch
         self.assertEqual(len(self.goi), 2)
+
+    def test_than_lon_dung_doc_som(self):   # CDA 117 D14, CPO 07/12 01:4x: thân 1 MB gửi theo khúc → 400 khi chưa đọc hết
+        ma, than, da = self.goi_theo_khuc("/api/giong/doc")
+        self.assertEqual((ma, than), (400, {"detail": {"ma": "qua_lon"}}))
+        self.assertLessEqual(da, gd.TOIDA_THAN // 1024 + 1)   # dừng ngay khi vượt 8 KB, không giữ cả 1 MB trong bộ nhớ
+        self.assertEqual(self.goi, [])
+        ma, than, da = self.goi_theo_khuc("/api/giong")   # đổi giọng: trần 1 KB
+        self.assertEqual((ma, than), (400, {"detail": {"ma": "qua_lon"}}))
+        self.assertLessEqual(da, 2)
+        self.assertEqual(self.dong_p01(), [])
 
     def test_qua_nhieu(self):   # điều 3: 60 lần / phút / người; người khác không bị chặn
         for _ in range(gd.TOIDA_LAN_PHUT):
