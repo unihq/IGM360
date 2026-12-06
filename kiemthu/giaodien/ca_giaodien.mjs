@@ -886,11 +886,13 @@ const DO_M01H = `(() => { const kq = ${DO_M01}; try { localStorage.removeItem('i
 // cuộc thì hàng cuộc ở đầu màn, linh vật mặc định giữa màn không chạm tới (QA đo trên dữ liệu nhiều cuộc)
 const CO_M01D = ['52', '72', '100', '150'];
 const VAO_M01D = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); if (typeof p14MbDs === 'function') p14MbDs(true); await ngu(500); })()`;
-const Y_M01D = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); const b = [...document.querySelectorAll('#ds-ht .ht-ba')].find(e => e.getClientRects().length);
+// O2 CDA phiếu 23 mục 103 (CPO QĐ723, QĐ681 (4)): thêm ca linh vật ngang 02 nút chân danh sách #tc-chan ("Trò chuyện mới", "Tạo thư mục")
+const Y_M01D = (chon = '#ds-ht .ht-ba') => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); const b = [...document.querySelectorAll('${chon}')].find(e => e.getClientRects().length);
   if (b) { const r = b.getBoundingClientRect(); try { localStorage.setItem('igm360_lv_y', String(Math.min(.94, Math.max(.06, (r['top'] + r.bottom) / 2 / innerHeight)))); } catch (e) {} }
   if (typeof lvnVe === 'function') lvnVe(); await ngu(300); })()`;
 const DO_M01D = `(() => { const so_ba = [...document.querySelectorAll('#ds-ht .ht-ba')].filter(e => e.getClientRects().length).length, ds_mb = !!document.querySelector('#p08.ds-mb');
-  const kq = ${DO_M01H}; kq.so_ba = so_ba; kq.ds_mb = ds_mb; try { localStorage.removeItem('igm360_lv_y'); } catch (e) {} return kq; })()`;
+  const so_chan = [...document.querySelectorAll('#tc-chan button')].filter(e => e.getClientRects().length).length;
+  const kq = ${DO_M01H}; kq.so_ba = so_ba; kq.ds_mb = ds_mb; kq.so_chan = so_chan; try { localStorage.removeItem('igm360_lv_y'); } catch (e) {} return kq; })()`;
 
 // M01T (DUNG-P13 B, CPO 06/12/2026; CDA phiếu 23 mục 97): bài tự chặn kiểu đột biến cho cách đo từng dòng của M01 – chèn khối thử ở đầu
 // trang đang mở rồi chạy DO_M01. Phải ĐỎ: a×b chữ 01 dòng, h×i / d×e / j×k chữ đè dòng 01 / 02 / 03 câu dài, c×n nút đè dòng 02, q×r chữ
@@ -1044,7 +1046,8 @@ for (const kho of KHO) {
   const nho = kho[0] === 1440 || kho[0] === 390;
   for (const t of MAN) {
     if (BAI.includes('M01')) CA.push({ten: 'M01_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01, anh: false});
-    if (BAI.includes('M01D') && kho[2] && t === '08') for (const co of CO_M01D) CA.push({ten: 'M01D_p08_' + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M01D, VAO_M01H(co), Y_M01D), cho_sau: 500, do: DO_M01D, anh: false});   // SUA-P08-DS
+    if (BAI.includes('M01D') && kho[2] && t === '08') for (const co of CO_M01D) for (const [vt, chon] of [['', '#ds-ht .ht-ba'], ['chan_', '#tc-chan button']])
+      CA.push({ten: 'M01D_p08_' + vt + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M01D, VAO_M01H(co), Y_M01D(chon)), cho_sau: 500, do: DO_M01D, anh: false});   // SUA-P08-DS (+ O2 chân)
     if (BAI.includes('M01K') && !kho[2]) CA.push({ten: 'M01K_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01K), cho_sau: 500, do: DO_M01K, anh: false});   // KEP-MT
     if (BAI.includes('M01H') && kho[2]) for (const co of CO_M01H) CA.push({ten: 'M01H_p' + t + '_' + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01H(co)), cho_sau: 500, do: DO_M01H, anh: false});   // QĐ767
     if (BAI.includes('M01T')) CA.push({ten: 'M01T_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01T), cho_sau: 300, do: DO_M01T, anh: false});   // DUNG-P13 B

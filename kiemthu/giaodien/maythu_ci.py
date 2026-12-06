@@ -118,6 +118,8 @@ def cham(bai, d):
     if bai in ("M01", "M01K", "M01H", "M01D"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
         if bai == "M01D" and (not g.get("ds_mb") or not g.get("so_ba")):
             kq.append(f"ca rỗng: dạng danh sách {g.get('ds_mb')}, {g.get('so_ba')} nút ⋯ hiện (cần ≥ 01)")
+        if bai == "M01D" and "_chan_" in str(d.get("ten")) and not g.get("so_chan"):   # O2 CDA mục 103: ca chân phải có nút chân hiện
+            kq.append("ca rỗng: 0 nút chân danh sách (#tc-chan) hiện")
         if g.get("so_de"):
             kq.append(f"đè {g['so_de']}: {g['de'][:2]}")
         if g.get("so_che"):
