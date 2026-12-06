@@ -8,12 +8,16 @@
 - Ghi tệp tạm cùng thư mục rồi đổi tên (không có lúc nào tệp đích ghi dở). Đổi ảnh / về gốc: SAU khi ghi P01 xóa đúng tệp
   tên cũ, không quét cả thư mục (16q điều 7); tệp tạm sót quá 01 giờ dọn ở lần tải sau (CDA 84 (4)).
 - Mất tệp (người quản trị xóa tay, đĩa hỏng) → coi như linh vật gốc (16q).
+- 01 khóa trong tiến trình (`_KHOA`) bọc trọn `luu` / `ve_goc`: kiểm tệp có sẵn + đọc tên cũ + ghi P01 + xóa tệp cũ cùng
+  01 vùng khóa – 02 lần tải chen nhau không làm P01 trỏ tệp vừa bị xóa (CDA phiếu 23 mục 87, QA GN-T1005-1, CPO
+  SUA-T1005-KHOA). Máy chủ chạy 01 tiến trình (chay.py: uvicorn không --workers) nên khóa trong tiến trình là đủ.
 """
 import hashlib
 import os
 import re
 import struct
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -30,6 +34,7 @@ MAU_TEN = re.compile(r"[0-9a-f]{20}\.(png|jpg|webp|gif)")
 KIEU = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}
 # Chữ G3 mục 7 (QĐ569 (7), app.js CHU_G3['7'][2]) – 01 câu cho mọi lỗi tải ảnh; mã lỗi ở trường "ma"
 CHU_LOI = "Chỉ nhận ảnh PNG, JPEG, WEBP, GIF, tối đa 2 MB."
+_KHOA = threading.Lock()
 _SOF = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
 
 
@@ -177,22 +182,24 @@ def luu(b: bytes, nguoi: str, goc: Path | None = None) -> dict:
     loai = kiem(b)
     ten = hashlib.sha256(b).hexdigest()[:20] + "." + loai
     tm = thumuc(goc)
-    tm.mkdir(parents=True, exist_ok=True)
-    _don_tam(tm)
-    dich = tm / ten
-    if not dich.is_file():
-        fd, tam = tempfile.mkstemp(prefix=TIENTO_TAM, dir=tm)
-        try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(b)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tam, dich)
-        except BaseException:
-            Path(tam).unlink(missing_ok=True)
-            raise
-    return {**dat_anh(ten, nguoi, goc), "anh": ten}
+    with _KHOA:
+        tm.mkdir(parents=True, exist_ok=True)
+        _don_tam(tm)
+        dich = tm / ten
+        if not dich.is_file():
+            fd, tam = tempfile.mkstemp(prefix=TIENTO_TAM, dir=tm)
+            try:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(b)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tam, dich)
+            except BaseException:
+                Path(tam).unlink(missing_ok=True)
+                raise
+        return {**dat_anh(ten, nguoi, goc), "anh": ten}
 
 
 def ve_goc(nguoi: str, goc: Path | None = None) -> dict:
-    return {**dat_anh("", nguoi, goc), "anh": None}
+    with _KHOA:
+        return {**dat_anh("", nguoi, goc), "anh": None}

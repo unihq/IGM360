@@ -240,6 +240,42 @@ class KiemTaiAnh(NenAnh):
         self.assertEqual(c.post("/api/linhvat/anh_rieng/goc", json={}).status_code, 403)
         self.assertEqual(self.anh_trong_thumuc(), [])
 
+    def test_hai_lan_tai_dan_nhau(self):   # CDA phiếu 23 mục 87, QA GN-T1005-1, CPO SUA-T1005-KHOA: 16q điều 7 chỉ xóa tệp không còn ai dùng
+        import threading
+        x, y = png(10, 10), gif()
+        tx = linhvat.luu(x, self.ng, self.dl)["anh"]                          # đang dùng X
+        a_ghi, b_xong = threading.Event(), threading.Event()
+        that = thongso.dat_linhvat_anh
+
+        def cham(ten, nguoi, goc=None):                                        # A: ghi P01 = Y rồi dừng trước bước xóa X
+            kq = that(ten, nguoi, goc)
+            if ten.endswith(".gif"):
+                a_ghi.set()
+                b_xong.wait(1.0)                                               # có khóa: B chờ ngoài → hết 1 giây A đi tiếp
+            return kq
+        loi = []
+
+        def chay(b):
+            try:
+                linhvat.luu(b, self.ng, self.dl)
+            except Exception as e:   # noqa: BLE001
+                loi.append(repr(e))
+
+        with mock.patch.object(linhvat.thongso, "dat_linhvat_anh", side_effect=cham):
+            ta = threading.Thread(target=chay, args=(y,))
+            ta.start()
+            self.assertTrue(a_ghi.wait(10))
+            tb = threading.Thread(target=lambda: (chay(x), b_xong.set()))      # B: tải lại X đúng lúc A chưa xóa X
+            tb.start()
+            ta.join(10)
+            tb.join(10)
+        self.assertEqual(loi, [])
+        dung = self.p01()
+        self.assertEqual(dung, tx)                                             # B xong sau cùng → X đang dùng
+        self.assertTrue((self.tm / dung).is_file(), "P01 trỏ tệp đã xóa")
+        self.assertEqual(self.anh_trong_thumuc(), [tx])                        # Y (tệp cũ của B) xóa đúng 01 tệp, X còn
+        self.assertEqual(linhvat.dang_dung(self.dl), tx)
+
     def test_chi_chu_doi_anh(self):   # CPO SUA-T1005-QUYEN: Bando 16q điều 8 "Chỉ Chủ đổi được ảnh của mình"; mẫu api.py /mohinh/thutu
         ten = self.tai(png()).json()["anh"]                                       # Chủ đặt 01 ảnh
         so_f04 = len(self.f04())
