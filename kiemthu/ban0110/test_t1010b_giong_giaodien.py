@@ -54,7 +54,8 @@ async function api(duong, than) { API.push([duong, than === undefined ? null : t
   if (duong === '/giong' && than) { if (VAI !== 'chu') throw new Error('chi_chu'); return {giong: than.giong, doi: true}; }
   return {giong: 'namminh', ds: ['hoaimy', 'namminh']}; }
 const EL = {}; const $ = q => EL[q] || null;
-const document = {activeElement: null, querySelectorAll: () => [], querySelector: q => EL[q] || null, addEventListener() {}};
+const NGHE = {}; const document = {activeElement: null, querySelectorAll: () => [], querySelector: q => EL[q] || null,
+  addEventListener(t, f) { (NGHE[t] = NGHE[t] || []).push(f); }};
 globalThis.CSS = {escape: s => s};
 const S = {g: '08', dn: null}; let VE = 0; const ve = () => { VE++; };
 const GOI = []; let LOI = new Set(), MA = 502, MANG = new Set(), GIAI = new Set();
@@ -133,6 +134,12 @@ VAI = 'nhanvien'; veGiongNoi(); a.ngan_nv = EL['#ngan-giongnoi'].innerHTML;
 KHO.igm360_doc_tu = '0'; veGiongNoi(); a.ngan_tat = EL['#ngan-giongnoi'].innerHTML; delete KHO.igm360_doc_tu;
 VAI = 'chu'; API.length = 0; await gdDoiGiong('hoaimy'); a.doi = [API.slice(), GD.giong];
 VAI = 'nhanvien'; API.length = 0; await gdDoiGiong('namminh'); a.doi_nv = [API.length, BAO.length > 0];
+// CDA E24 (CPO 00:55 "chỉ Chủ đổi giọng"): đổi ô chọn giọng – vai không phải Chủ 0 lời gọi; Chủ 01 lời gọi POST /giong
+const doiO = async v => { for (const f of NGHE.change || []) f({target: {matches: q => q === '[data-gdgiong]', value: v}}); await ngu(); };
+VAI = 'nhanvien'; API.length = 0; await doiO('hoaimy'); a.ev_nv = API.slice();
+VAI = 'chu'; API.length = 0; await doiO('hoaimy'); a.ev_chu = API.slice(); a.so_nghe = (NGHE.change || []).length;
+// CPO E23 (luật CPO 00:53 phần an toàn): tên giọng từ máy chủ có < > " hiện nguyên chữ, không thành thẻ
+GD.ds = ['<b>x"y']; veGiongNoi(); a.ngan_doc = EL['#ngan-giongnoi'].innerHTML; GD.ds = null;
 // Thử loa: mọi vai trò, gửi kèm giọng đang chọn ở ô
 EL['[data-gdgiong]'] = {value: 'namminh'}; lam(); gdThu(); await ngu(); a.thu = [GOI.length ? GOI[0].than : null, GD.tin]; gdThu(); a.thu2 = GD.tin;
 a.kho = Object.keys(KHO);
@@ -181,6 +188,13 @@ class KiemTinh(unittest.TestCase):
         self.assertIn(":not(:has(.gt-nut)):not(:has(.gd-nut)){grid-template-columns:auto auto minmax(0,1fr) auto}", self.ix)
         self.assertIn(".tn-meta .gd-nut.dang{width:auto;", self.ix)
         self.assertIn("#app.mb #ngan-giongnoi .gd-o{flex:1;min-width:0;width:auto;height:44px}", self.ix)
+        # CDO SOAT-T1010b: (1) điện thoại Dừng đọc chỉ icon (QĐ694 tc0110.js 24); (3) công tắc cùng hàng; (4) khe 08 cho ô chọn 360
+        self.assertIn("#app.mb .tn-meta .gd-nut.dang .gd-chu{display:none}#app.mb .tn-meta .gd-nut.dang{padding:0}", self.ix)
+        self.assertIn("#app.mb #ngan-giongnoi .cg-d>.cg-tt{flex:1 1 0}", self.ix)
+        self.assertIn("#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;margin-left:42px;gap:8px}", self.ix)
+
+    def test_nhan_du_phong_khong_ngat(self):   # CDO SOAT-T1010b (2), QĐ772: "Trợ lý AI" giữ 01 cụm
+        self.assertIn("(x.nguon || 'Trợ\\u00a0lý\\u00a0AI'); };", self.app)
 
 
 @unittest.skipUnless(kn_node.CO_NODE, "không có node")
@@ -268,6 +282,12 @@ class KiemChayThat(unittest.TestCase):
         self.assertIn('aria-checked="false"', a["ngan_tat"])
         self.assertEqual(a["doi"], [[["/giong", {"giong": "hoaimy"}]], "hoaimy"])
         self.assertEqual(a["doi_nv"], [1, True])   # máy chủ chặn 403 → báo lỗi
+        self.assertEqual(a["so_nghe"], 1)   # CDA E24: 01 bộ nghe đổi ô chọn giọng
+        self.assertEqual(a["ev_nv"], [])   # vai không phải Chủ đổi ô: 0 lời gọi
+        self.assertEqual(a["ev_chu"], [["/giong", {"giong": "hoaimy"}]])
+        d = a["ngan_doc"]   # CPO E23: tên giọng từ máy chủ đã thoát, không thành thẻ
+        self.assertNotIn("<b>", d)
+        self.assertIn('<option value="&lt;b>x&quot;y">&lt;b>x&quot;y</option>', d)
         self.assertEqual(a["thu"], [{"chu": "Xin chào, đây là giọng đọc câu trả lời.", "giong": "namminh"}, "#thu"])
         self.assertIsNone(a["thu2"])
         self.assertEqual(a["kho"], [])

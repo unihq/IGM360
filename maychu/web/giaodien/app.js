@@ -1523,7 +1523,7 @@ const canhTk = ten => '<div class="canh-tk">' + icoMau(ICON['circle-alert'], 'va
   + ' trên cùng phần mềm, hãng có thể khóa tài&nbsp;khoản.</span></div>';
 const tenLoai = n => n && n.goi ? TEN_NGUON_GOI[n.goi] : tenNguon(n);
 const nhanTraLoi = x => { const n = timNguon(x.nguon_id), mh = mhThucDung(x);
-  return n ? tenLoai(n) + ' · ' + (mh ? tenMh(mh, n.id, n, true) : 'Mặc định') : (x.nguon || 'Trợ lý AI'); };   // N3: tên ngắn
+  return n ? tenLoai(n) + ' · ' + (mh ? tenMh(mh, n.id, n, true) : 'Mặc định') : (x.nguon || 'Trợ\u00a0lý\u00a0AI'); };   // N3: tên ngắn; T10-10b (CDO SOAT-T1010b (2), QĐ772): nhãn dự phòng không ngắt giữa cụm
 // SUA-C907-NHAN (Quychuan dòng 121; QĐ772 ảnh 450): nhãn bọc .tt-nhan; tên mô hình / "Mặc định" (sau " · " cuối) bọc .tt-mh không ngắt – giữ cụm,
 // không ngắt sau gạch nối; "·" đi theo cụm trước (cum). Chữ nhãn không đổi (nhanTraLoi, QĐ178)
 const nhanHtmlTu = (t, co) => { const i = co ? t.lastIndexOf(' · ') : -1;

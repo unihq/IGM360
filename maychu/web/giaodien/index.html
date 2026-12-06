@@ -544,6 +544,8 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 /* T10-10b (bản vẽ tc0110.js 376): giờ · Trích dẫn · Sao chép · Ghim · Nghe đọc – Ghim, Nghe đọc đứng sau Sao chép (cùng order, theo thứ tự trong mã) */
 #app:not(.mb) .tn.ai:hover .tn-meta .tt-nut.gt-nut,.tn.ai:focus-within .tn-meta .tt-nut.gt-nut,.tn.ai.mo .tn-meta .tt-nut.gt-nut,#app:not(.mb) .tn.ai:hover .tn-meta .tt-nut.gd-nut,.tn.ai:focus-within .tn-meta .tt-nut.gd-nut,.tn.ai.mo .tn-meta .tt-nut.gd-nut{order:-2}
 .tn-meta .gd-nut.dang{width:auto;padding:0 8px;gap:4px;color:var(--xanh-chu);font-size:12px;white-space:nowrap}
+/* CDO SOAT-T1010b (1) (QĐ694 tc0110.js 24, QĐ424): điện thoại nút Dừng đọc chỉ icon, rộng 44 như nút khác */
+#app.mb .tn-meta .gd-nut.dang .gd-chu{display:none}#app.mb .tn-meta .gd-nut.dang{padding:0}
 #app:not(.mb) .tn.ai:hover .tn-meta .tt-gian,.tn.ai:focus-within .tn-meta .tt-gian,.tn.ai.mo .tn-meta .tt-gian{display:block;flex:1;order:-1}
 #app:not(.mb) .tn.ai:hover .tn-meta .tt-cx,.tn.ai:focus-within .tn-meta .tt-cx,.tn.ai.mo .tn-meta .tt-cx{display:inline-flex;order:1}
 .tt-cx{position:relative;align-items:center;margin-left:8px}
@@ -1519,7 +1521,8 @@ body:not(.dien-thoai) .luoi-tk{grid-template-columns:repeat(auto-fit,minmax(280p
 #ngan-giongnoi{gap:0}
 #ngan-giongnoi .gd-tr{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
 #ngan-giongnoi .gd-o{width:200px;height:36px}
-#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;margin-left:42px}
+#app.mb #ngan-giongnoi .gd-tr{flex-basis:100%;margin-left:42px;gap:8px}   /* CDO SOAT-T1010b (4) (lv_cd.js 86, QĐ447): 360 ô chọn đủ chữ */
+#app.mb #ngan-giongnoi .cg-d>.cg-tt{flex:1 1 0}   /* CDO SOAT-T1010b (3) (QĐ694 Linhvat_06, QĐ678): công tắc cùng hàng, bên phải */
 #app.mb #ngan-giongnoi .gd-o{flex:1;min-width:0;width:auto;height:44px}
 #app.mb #ngan-giongnoi .gd-tr .btn{height:44px}
 .cg-d{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 8px 10px 4px;min-height:60px}
