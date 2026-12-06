@@ -207,11 +207,27 @@ function bao(t, loai) {
   const cn = typeof datCaoNhap === 'function' ? datCaoNhap() : 0; e.classList.toggle('tren-nhap', cn > 0);   // 0.11.0 T8-01 PD70: màn 08 – trên ô nhập
   e.style['bottom'] = viTriBao();
   e.hidden = false; clearTimeout(bao.h); if (!giu) bao.h = setTimeout(() => { e.hidden = true; }, 3200);
+  bao.loai = loai; if (typeof baoCho === 'function') baoCho();   // 0.11.0 P18 T9-07 QĐ763: hộp thông tin trên ô nhập → vùng tin chừa chỗ
 }
 function baoBoCuoc() {   // 0.11.0 P18 T9-06 T906-1 (HC-P18-1, CDO 121): đổi cuộc / Trò chuyện mới → hộp báo đang hiện của cuộc cũ ẩn
   const e = typeof document !== 'undefined' && document.querySelector && document.querySelector('#tb-msg'); if (!e) return;
   clearTimeout(bao.h); e.hidden = true;
 }
+function baoCho() {   // 0.11.0 P18 T9-07 QĐ763 (HC-P18-6 B, CDO 123 T907-1…10): hộp báo thông tin (9) hiện trên ô nhập màn 08 → vùng tin
+  // chừa chỗ: đệm dưới .tc-than thêm (đáy vùng tin nhìn thấy − đỉnh hộp) + 08, rồi về đáy nếu đang theo đáy → 0 che hàng nút tin cuối, kể cả
+  // tin mới đến (đệm ở .tc-than, veTin chỉ vẽ lại #ds-tin). Hộp ẩn (✕, đổi cuộc, Trò chuyện mới, tự tắt, câu chờ xong) → bộ theo dõi thuộc tính
+  // hidden bỏ phần chừa ngay, tin cuối dịch xuống 01 lần. Đo getBoundingClientRect (số thô – G02); 0 chữ mới, 0 màu mới; 0 khóa lưu.
+  const d = typeof document !== 'undefined' && document.querySelector ? document : null; if (!d) return;
+  const t = d.querySelector('#p08 .tc-than'), e = d.querySelector('#tb-msg'); if (!t || !t.style || !e) return;
+  if (!baoCho.mo && typeof MutationObserver === 'function') {
+    baoCho.mo = new MutationObserver(() => { if (e.hidden) baoCho(); }); baoCho.mo.observe(e, {attributes: true, attributeFilter: ['hidden']}); }
+  if (t.dataset && t.dataset.choBao !== undefined) { t.style['paddingBottom'] = ''; delete t.dataset.choBao; }
+  if (e.hidden || bao.loai !== 'thongtin' || !e.classList || !e.classList.contains('tren-nhap') || !t.getBoundingClientRect) return;
+  const n = d.querySelector('#p08 .tc-day'), rt = t.getBoundingClientRect(), rb = e.getBoundingClientRect(); if (!rt.height || !rb.height) return;
+  const day = Math.min(rt.bottom, n && n.getBoundingClientRect ? n.getBoundingClientRect()['top'] : rt.bottom);   // vùng cuộn là cả trang: đáy = mép trên ô nhập
+  const cho = Math.ceil(day - rb['top']) + 8; if (cho <= 0 || !t.dataset) return;
+  t.dataset.choBao = cho; t.style['paddingBottom'] = ((parseFloat(getComputedStyle(t).paddingBottom) || 0) + cho) + 'px';
+  if (typeof CU === 'object' && CU.theo && typeof vungCuon === 'function') { const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight; } }
 function xacnhan(tieu, chu, nut, cb, ico) { const dau = $('#h-xacnhan .hop-dau svg');
   if (dau) { if (!xacnhan.goc) xacnhan.goc = dau.outerHTML; dau.outerHTML = ico ? icoMau(ICON[ico], 'var(--xanh-chu)', 20) : xacnhan.goc; }
   $('#h-xacnhan [data-tieu]').textContent = tieu; $('#xn-chu').innerHTML = chu;
@@ -3289,7 +3305,7 @@ function caoNhap() {
   const r = d.getBoundingClientRect(); return r.height ? Math.max(0, innerHeight - r['top']) : 0; }
 function datCaoNhap() { const c = caoNhap(); if (c) document.documentElement.style.setProperty('--cao-nhap', c + 'px'); return c; }
 function onDoiCo() {   // L-C8A-1 (QA, QĐ757): cửa sổ đổi cỡ → tính lại cao ô theo trần 40% mới (mã gốc app.js 4999–5011 cũng tính lại), rồi --cao-nhap
-  onCao($('#tc-o')); datCaoNhap(); }
+  onCao($('#tc-o')); datCaoNhap(); if (typeof baoCho === 'function') baoCho(); }   // T9-07 QĐ763: đổi khổ → tính lại phần chừa
 function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, khối ô nhập / cửa sổ đổi cỡ → đặt lại --cao-nhap
   if (onGan.xong) return; onGan.xong = true;
   document.addEventListener('compositionstart', ev => { if (ev.target && ev.target.id === 'tc-o') ON.go = true; });
@@ -4223,18 +4239,23 @@ const CHU_COT = {thu: 'Thu gọn cột', mo: 'Mở lại cột',   // QĐ686 (an
   tim: 'Tìm hội thoại cũ'};   // QĐ687 (anh "A. 03 nút"): nút tìm ở dải – mở lại cột + con trỏ vào ô tìm
 const KHOA_COT = 'igm360_tc_cot', KHOA_THU = 'igm360_tc_thu', COT_MD = 260, COT_MIN = 240, COT_MAX = 420, KHE_COT = 8, KHUNG_MIN = 480;
 const tranCot = khung => Math.max(COT_MIN, Math.min(COT_MAX, khung - KHE_COT - KHUNG_MIN));
+const COT_HEP = COT_MIN + KHE_COT + KHUNG_MIN;   // 0.11.0 P18 T9-07 QĐ764: .tc dưới 728 (cửa sổ 769–983) thì đủ 03 cột khung < 480 (QĐ714)
 const kepCot = (w, khung) => { const t = tranCot(khung), s = w === null || w === undefined ? '' : String(w).trim(), n = Number(s);
   return s === '' || !Number.isFinite(n) ? Math.min(COT_MD, t) : Math.round(Math.max(COT_MIN, Math.min(t, n))); };
 const docCot = () => { try { return localStorage.getItem(KHOA_COT); } catch (e) { return null; } };
 const luuCot = w => { try { localStorage.setItem(KHOA_COT, String(w)); } catch (e) { /* máy chặn lưu: lần sau dùng mặc định */ } };
 const docThu = () => { try { return localStorage.getItem(KHOA_THU) === '1'; } catch (e) { return false; } };   // giá trị lạ: coi là mở
 // QĐ716 (0.11.0 PD117 (10); CDA QD716-DL): người dùng tự bấm thu / mở = lựa chọn mới → ghi khóa như cũ + bỏ cờ trang S.thuTam
-function datThu(thu, p) { S.thuTam = false; try { localStorage.setItem(KHOA_THU, thu ? '1' : '0'); } catch (e) { /* máy chặn lưu */ } if (p) p.classList.toggle('thu-cot', thu); }
+function datThu(thu, p) { S.thuTam = false; S.cotMoTay = !thu; try { localStorage.setItem(KHOA_THU, thu ? '1' : '0'); } catch (e) { /* máy chặn lưu */ } if (p) p.classList.toggle('thu-cot', thu); }
 function veCot(w) {   // áp độ rộng (đã kẹp) + trạng thái thu gọn lên #p08; điện thoại không áp
   const p = $('#p08'), tc = p && p.querySelector('.tc'); if (!tc || S.xem === 'mb') return null;
   const k = kepCot(w === undefined ? docCot() : w, tc.clientWidth); p.style.setProperty('--tc-cot', k + 'px');
   const v = p.querySelector('.tc-vach'); if (v) { v.setAttribute('aria-valuenow', k); v.setAttribute('aria-valuemax', tranCot(tc.clientWidth)); }
-  p.classList.toggle('thu-cot', docThu() || !!S.thuTam); return k; }   // QĐ716: khung xem đang mở → cột tự thu (cờ trang, KHÔNG ghi khóa)
+  // 0.11.0 P18 T9-07 QĐ764 (CDA phiếu 23 mục 80.2): khổ hẹp tính lại mỗi lần vẽ, từ bề rộng .tc (cả 03 cột – không đổi khi thu), 0 khóa
+  // lưu mới, không dùng S.thuTam; clientWidth 0 (trang ẩn) bỏ qua; người dùng tự mở (S.cotMoTay, cờ trang) thắng tự thu (QĐ716 (b)); qua
+  // khổ rộng thì xóa cờ tự mở (ca 80.3 D2).
+  const r = tc.clientWidth, hep = r > 0 && r < COT_HEP; if (r >= COT_HEP) S.cotMoTay = false;
+  p.classList.toggle('thu-cot', docThu() || !!S.thuTam || (hep && !S.cotMoTay)); return k; }   // QĐ716: khung xem đang mở → cột tự thu (cờ trang, KHÔNG ghi khóa)
 function ganChuCot() {
   [['[data-tc-thu]', CHU_COT.thu], ['[data-tc-mo]', CHU_COT.mo], ['[data-tc-timdai]', CHU_COT.tim], ['#p08 .tc-vach', CHU_COT.keo]].forEach(([q, c]) => {
     const e = $(q); if (e) { e.setAttribute('aria-label', c); e.setAttribute('title', c); } }); }
