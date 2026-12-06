@@ -74,13 +74,35 @@ def loi_bo_chon(css):
     loi = []
     for chon, _ in quy_tac(css):
         for x in tach_chon(chon):
-            if x.startswith(TT_LVN):
+            if "[class" in x:   # SUA-T1003 (CDA 93 điểm 7, CPO A): bộ chọn theo chuỗi lớp lách được danh sách lớp
+                loi.append(x)
+            elif x.startswith(TT_LVN):
                 sau = x[len(TT_LVN):]
                 # T10-03 (CPO TRA-HOI-T1003-TOI): + tiền tố .lv-toi (Tối của linh vật nổi)
                 if not (sau.startswith(" .") or sau.startswith(".tinh ") or sau.startswith(".lv-toi ")) or not set(re.findall(r"\.([\w-]+)", sau)) <= NOI_LVN:
                     loi.append(x)
             elif not re.match(r"#s01(?![\w-])", x):
                 loi.append(x)
+    return loi
+
+
+# SUA-T1003 (CDA phiếu 23 mục 93 điểm 7; CPO TRA-HOI-SUA-T1003: A): quy tắc Tối của linh vật nổi (.lv-toi, chỉ .lvn mang) nằm ở
+# dangnhap3d.css, ngoài bài (b) <style> index.html → kiểm riêng: màu trong khối chỉ theo bảng Tối DM lv_tn.js (CPO 11:27).
+MAU_TOI_HEX = {"#C7C7C7", "#6F95ED", "#678EEB"}
+MAU_TOI_RGB = {"0,0,0", "255,255,255", "111,149,237", "103,142,235"}   # đen bóng, trắng ánh sáng, #6F95ED / #678EEB có độ trong
+
+
+def loi_mau_toi(css):
+    """Màu sai trong quy tắc có .lv-toi: mã HEX ngoài MAU_TOI_HEX, rgba ngoài MAU_TOI_RGB, màu ngoại lệ #s01."""
+    loi = []
+    for chon, khoi in quy_tac(css):
+        if ".lv-toi" not in chon:
+            continue
+        if MAU_NGOAI_LE.search(khoi):
+            loi.append((chon, "ngoai_le"))
+        loi += [(chon, h) for h in re.findall(r"#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b", khoi) if h.upper() not in MAU_TOI_HEX]
+        rgb = [",".join(re.findall(r"[\d.]+", x)[:3]) for x in re.findall(r"rgba?\(([^)]*)\)", khoi)]
+        loi += [(chon, c) for c in rgb if c not in MAU_TOI_RGB]
     return loi
 
 
@@ -246,6 +268,19 @@ class KiemTep088(unittest.TestCase):
             if MAU_NGOAI_LE.search(khoi):                                         # + 02 dạng rgba (CDA 85 G4)
                 for x in chon.split(","):
                     self.assertTrue(x.strip().startswith("#s01"), x)
+
+    def test_mau_toi_linh_vat_noi_chi_bang_dm(self):   # SUA-T1003 (CDA 93 điểm 7; CPO A)
+        toi = [c for c, _ in quy_tac(self.css) if ".lv-toi" in c]
+        self.assertEqual(len(toi), 10)                                          # 05 fill / stroke + vầng + bóng + cầu + tay + chấm
+        self.assertEqual(loi_mau_toi(self.css), [])
+        T = ":is(#s01,.lvn).lv-toi "
+        for gia in (T + '.lv-o [fill="#1456F0"]{fill:#0E44C4}', T + ".lv-cau{background:rgba(14,68,196,.5)}",
+                    T + ".tay{background:#1456F0}", T + ".lv-cham{background:rgba(8,30,90,.4)}",
+                    T + ".lv-cau{background:linear-gradient(160deg,#C7C7C7,#C7C7C7)}", T + ".lv-cau{color:#FFF}", T + ".tay{background:rgb(14,68,196)}"):
+            self.assertTrue(loi_mau_toi(gia), gia)                              # ca đột biến phải ĐỎ
+        for gia in (":is(#s01,.lvn) .lv-o [class*=be]{background:#0E44C4}", ":is(#s01,.lvn).lv-toi [class~=dia]{x:1}",
+                    "#s01 [class^=lv]{x:1}"):
+            self.assertTrue(loi_bo_chon(gia), gia)                              # [class lách danh sách lớp (CDA 93)
 
     # ---- Chữ (QĐ369, CGM-088)
     def test_chu_khau_hieu_va_nhan(self):
