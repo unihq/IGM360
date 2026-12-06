@@ -33,7 +33,8 @@ TRINHDUYET = os.environ.get("TRINHDUYET") or shutil.which("google-chrome") or sh
 # Các lượt đo (bài, biến môi trường): bộ gọn cho máy GitHub, cùng phép đo với bộ tự kiểm trên máy
 LUOT = [
     ("M01", {"BAI": "M01", "KHO": "1440,390"}),
-    ("M01T", {"BAI": "M01T", "KHO": "1440,390", "MAN": "03"}),   # DUNG-P13 B: bài tự chặn đột biến cho cách đo từng dòng của M01
+    ("M01T", {"BAI": "M01T", "KHO": "1440,390", "MAN": "03"}),
+    ("M01U", {"BAI": "M01U", "KHO": "1440,390", "MAN": "03"}),   # SUA-M01-CUON: bài tự chặn 02 chiều – cuộn khỏi khung không tính, đè thật / linh vật × nội dung vẫn bắt   # DUNG-P13 B: bài tự chặn đột biến cho cách đo từng dòng của M01
     ("M01H", {"BAI": "M01H", "KHO": "360,414"}),   # QĐ767 (HC-C10-13 A): điện thoại 360 / 414, cỡ 52 / 150, 0 đè – Sáng
     ("M01H", {"BAI": "M01H", "KHO": "360,414", "CHEDO": "toi"}),   # QĐ767 – Tối
     ("M01D", {"BAI": "M01D", "KHO": "414,390,360"}),   # SUA-P08-DS (QĐ767, QA LOI-P08-DS): danh sách cuộc màn 08 điện thoại, cỡ 52 / 72 / 100 / 150 – Sáng
@@ -89,7 +90,7 @@ LUOT = [
 PHAN_DO = os.environ.get("PHAN_DO", "")
 SO_PHAN = 3
 NHOM_DO = {"M01D": 2, "M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M32": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
-           "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
+           "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M01U": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
 
 
 def luot_cua_phan(phan: str) -> list:
@@ -140,6 +141,21 @@ def cham(bai, d):
         b = g.get("bao") or {}
         if not g.get("co_khoi") or (b.get("fg") or 0) <= 1 or (b.get("lm") or 0) <= 1:
             kq.append(f"ca xanh không đúng kiểu hộp bao: khối {g.get('co_khoi')}, giao hộp bao {b}")
+    elif bai == "M01U":   # SUA-M01-CUON (CPO 06/12/2026 QĐ723; QĐ681 (4); QA bản đồ SUA-M01-CUON): phần đã cuộn khỏi khung không tính, đè thật vẫn bắt
+        def cap_cua(x):
+            s = x[0] + " " + x[1]
+            return frozenset(re.findall(r"#(m01u-[a-e])", s) + (["lv"] if ".lvn-than" in s else []))   # tên phần tử: "#m01u-d" + lớp / thẻ liền sau
+        cap = {cap_cua(x) for x in g.get("de") or []}
+        can = [frozenset({"m01u-c", "m01u-d"})] + ([frozenset({"m01u-e", "lv"})] if dt else [])
+        for x in can:
+            if x not in cap:
+                kq.append(f"không bắt được đè thật {' × '.join(sorted(x))}")
+        if frozenset({"m01u-a", "m01u-b"}) in cap or any("#m01u-a" in " ".join(x) for x in g.get("che") or []):
+            kq.append("tính nhầm nút đã cuộn khỏi khung (m01u-a)")
+        if not g.get("co_khoi") or (dt and not g.get("lv")) or (dt and (g.get("k3_cuon") or 0) < 150):
+            kq.append(f"ca rỗng: khối {g.get('co_khoi')}, linh vật {g.get('lv')}, khung e đã cuộn {g.get('k3_cuon')}")
+        if g.get("so_de") != len(can) or any(not ("#m01u-e" in " ".join(x) or ".lvn-than" in " ".join(x)) for x in g.get("che") or []):
+            kq.append(f"số cặp đè {g.get('so_de')} (phải {len(can)}), che {g.get('so_che')}: {(g.get('de') or [])[:3]} {(g.get('che') or [])[:2]}")
     elif bai == "M02":
         for i, x in enumerate(g.get("lech") or []):
             if x is not None and x > 0.5:

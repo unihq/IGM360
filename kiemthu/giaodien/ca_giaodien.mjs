@@ -42,27 +42,42 @@ const DO_M01 = `(() => { ${CONG_CU}
     .filter(e => !e.closest('.tha:not([hidden]), .lop, [hidden]') && !e.classList.contains('bao'));
   const la = [...document.querySelectorAll('#khung *')].filter(e => vis(e) && e.children.length === 0 && (e.innerText || '').trim() && !bam.some(b => b.contains(e)));
   // chữ lá: hộp của CHÍNH dòng chữ (Range) cắt theo khung phần tử – chữ bị cắt "…" chỉ tính phần hiện (QA giữ; chữ bị cắt do M05 bắt)
-  const hop = e => { const k = e.getBoundingClientRect(); if (!la.includes(e)) return k; const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect();
+  // SUA-M01-CUON (CPO 06/12/2026 QĐ723; QĐ424, QĐ681 (4); QA XAC-M01C, XAC-M01C-2): so phần HIỆN THẬT = hộp cắt theo khung mọi tổ tiên có
+  // overflow khác visible (dừng ở phần tử fixed – thoát khung cuộn; không xét body / html) và theo cửa sổ → phần tử đã cuộn khỏi khung không
+  // tính. loDuoc (miễn trừ thanh fixed / sticky) giữ hộp chưa cắt (hop0) như cũ
+  const KHUNG = new Map(); const khung = e => { if (KHUNG.has(e)) return KHUNG.get(e); let L = 0, T = 0, P = innerWidth, D = innerHeight;
+    for (let x = e; x && x !== document.body && x !== document.documentElement; x = x.parentElement) { const s = getComputedStyle(x);
+      if (x !== e && (s.overflowX !== 'visible' || s.overflowY !== 'visible')) { const k = x.getBoundingClientRect(), l = k.left + x.clientLeft, t = k['top'] + x.clientTop;
+        L = Math.max(L, l); T = Math.max(T, t); P = Math.min(P, l + x.clientWidth); D = Math.min(D, t + x.clientHeight); }
+      if (s.position === 'fixed') break; }
+    const v = {L, T, P, D}; KHUNG.set(e, v); return v; };
+  const catK = (e, r) => { const v = khung(e), L = Math.max(r.left, v.L), T = Math.max(r['top'], v.T), P = Math.min(r.right, v.P), D = Math.min(r.bottom, v.D);
+    return {left: L, top: T, right: P, bottom: D, width: Math.max(0, P - L), height: Math.max(0, D - T)}; };
+  const hop0 = e => { const k = e.getBoundingClientRect(); if (!la.includes(e)) return k; const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect();
     const s = getComputedStyle(e); if (s.overflowX === 'visible') return r; const L = Math.max(r.left, k.left), T = Math.max(r['top'], k['top']);
     return {left: L, top: T, right: Math.min(r.right, k.right), bottom: Math.min(r.bottom, k.bottom), width: Math.max(0, Math.min(r.right, k.right) - L)}; };
+  const hop = e => catK(e, hop0(e));
   // thanh cố định / dính (QA SOAT-BODO-P1, P2): (i) cặp cả 02 bên thuộc thanh (kể cả 02 thanh khác nhau) vẫn so;
   // (ii) [thanh] × [nội dung]: chỉ bỏ qua khi vùng cuộn GẦN NHẤT chứa nội dung còn đủ LƯỢNG cuộn để kéo nó ra khỏi thanh:
   //      thanh dưới: scrollHeight − scrollTop − clientHeight ≥ r.bottom − rb['top']; thanh trên: scrollTop ≥ rb.bottom − r['top']
-  const noi = e => { for (let x = e; x && x !== document.body; x = x.parentElement) { const ps = getComputedStyle(x).position; if (ps === 'fixed' || ps === 'sticky') return x; } return null; };
+  // SUA-M01-CUON (CPO 14:39 QĐ723; QĐ767 điện thoại mọi trang trừ #p08 nội dung chừa lề phải ≥ 38, QĐ424): linh vật nổi (#lvn, fixed) ở điện thoại
+  // KHÔNG được miễn trừ như thanh – cặp linh vật × nội dung luôn so
+  const MB = !!document.querySelector('#app.mb');
+  const noi = e => { for (let x = e; x && x !== document.body; x = x.parentElement) { if (MB && x.id === 'lvn') return null; const ps = getComputedStyle(x).position; if (ps === 'fixed' || ps === 'sticky') return x; } return null; };
   const vungGan = e => { for (let x = e.parentElement; x && x !== document.body && x !== document.documentElement; x = x.parentElement) {
       if (/(auto|scroll)/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight + 2) return x; } return document.scrollingElement; };
-  const loDuoc = (e, thanh) => { const v = vungGan(e), r = hop(e), rb = thanh.getBoundingClientRect();
+  const loDuoc = (e, thanh) => { const v = vungGan(e), r = hop0(e), rb = thanh.getBoundingClientRect();
     const ch = v === document.scrollingElement ? innerHeight : v.clientHeight;
     return rb['top'] > innerHeight / 2 ? v.scrollHeight - v.scrollTop - ch >= r.bottom - rb['top'] : v.scrollTop >= rb.bottom - r['top']; };
   const boQua = (a, b) => { const na = noi(a), nb = noi(b); if (!na === !nb) return false; return na ? loDuoc(b, na) : loDuoc(a, nb); };
-  const ds = [...bam, ...la].filter(e => { const r = hop(e); return r.width > 0 && r.bottom > 0 && r['top'] < innerHeight && r.right > 0 && r.left < innerWidth; });
+  const ds = [...bam, ...la].filter(e => { const r = hop(e); return r.width > 0 && r.height > 0 && r.bottom > 0 && r['top'] < innerHeight && r.right > 0 && r.left < innerWidth; });
   // DUNG-P13 B (CPO 06/12/2026, QĐ723; QĐ424): chữ lá so theo TỪNG DÒNG (Range.getClientRects, mỗi dòng cắt theo khung như hop khi
   // overflowX khác visible) – hộp bao câu nhiều dòng trải cả bề ngang mọi dòng nên chữ đứng sau ở khoảng trống dòng cuối bị tính đè dù
   // không chồng (v704.js 317 màn 13). Nút: 01 hộp như cũ; lọc khung nhìn (ds), loDuoc vẫn dùng hộp bao (hop); so_de đếm theo cặp phần tử
-  const dong = e => { if (!la.includes(e)) return [e.getBoundingClientRect()]; const k = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e);
+  const dong = e => { if (!la.includes(e)) return [catK(e, e.getBoundingClientRect())]; const k = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e);
     const cat = getComputedStyle(e).overflowX !== 'visible';
     const r = [...g.getClientRects()].map(x => cat ? {left: Math.max(x.left, k.left), top: Math.max(x['top'], k['top']), right: Math.min(x.right, k.right), bottom: Math.min(x.bottom, k.bottom)} : x)
-      .filter(x => x.right - x.left > 0 && x.bottom - x['top'] > 0);
+      .map(x => catK(e, x)).filter(x => x.right - x.left > 0 && x.bottom - x['top'] > 0);
     return r.length ? r : [hop(e)]; };
   const DONG = new Map(ds.map(e => [e, dong(e)]));
   const de = [];
@@ -71,11 +86,12 @@ const DO_M01 = `(() => { ${CONG_CU}
       if (w1 > 1 && h1 > 1 && w1 * h1 > w * h) { w = w1; h = h1; } }
     if (w > 1 && h > 1) de.push([ten(a), ten(b), Math.round(w) + 'x' + Math.round(h)]); }
   // (iii) elementFromPoint tại tâm mỗi nút trong khung: phần tử trên cùng phải là chính nút (hoặc con của nút)
-  const che = bam.filter(e => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r['top'] + r.height / 2;
+  const tam = e => { const r = catK(e, e.getBoundingClientRect()); return r.width > 0 && r.height > 0 ? [(r.left + r.right) / 2, (r['top'] + r.bottom) / 2] : null; };   // SUA-M01-CUON
+  const che = bam.filter(e => { const c = tam(e); if (!c) return false; const [x, y] = c;
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false; const t = document.elementFromPoint(x, y); if (!t || t === e || e.contains(t)) return false;
       // (iii) cùng điều kiện (ii): nút nội dung bị thanh che chỉ bỏ qua khi còn đủ lượng cuộn để lộ ra
       const tb = noi(t); if (!tb || noi(e)) return true; return !loDuoc(e, tb); })
-    .map(e => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r['top'] + r.height / 2); return [ten(e), ten(t)]; });
+    .map(e => { const [x, y] = tam(e); const t = document.elementFromPoint(x, y); return [ten(e), ten(t)]; });
   return {so_de: de.length, de: de.slice(0, 10), so_che: che.length, che: che.slice(0, 10), so_phan_tu: ds.length}; })()`;
 
 // M01C: như M01 nhưng đo ở vị trí cuộn cuối (QA SOAT-BODO-P2 – nút cuối trang dưới thanh tab)
@@ -924,6 +940,36 @@ const DO_M01T = `(() => { const kq = ${DO_M01}; const bao = (a, b) => { const x 
   kq.dong = window.M01T_DONG || null;
   const o = document.getElementById('m01t'); kq.co_khoi = !!o; if (o) o.remove(); return kq; })()`;
 
+// M01U (SUA-M01-CUON, CPO 06/12/2026 QĐ723; QĐ681 (4) bài tự chặn 02 chiều; QA bản đồ SUA-M01-CUON ca (1) (2) (4)): chèn khối thử vào #khung
+// rồi chạy DO_M01. Phải XANH: a × b – nút a đã cuộn khỏi khung cuộn (nằm dưới đáy khung), nút b ngoài khung đặt đúng chỗ hộp chưa cắt của a.
+// Phải ĐỎ: c × d – chữ c đè nút d, cả 02 đang hiện trong khung cuộn; điện thoại thêm e × linh vật – nút e trong khung cuộn đã cuộn 200 px,
+// nằm dưới nút linh vật nép (cách cũ coi linh vật là thanh fixed, đủ lượng cuộn nên bỏ qua; QĐ767 + QĐ424: không miễn trừ)
+const VAO_M01U = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { localStorage.removeItem('igm360_lv_tat'); localStorage.removeItem('igm360_lv_y'); } catch (e) {} if (typeof lvnVe === 'function') lvnVe(); await ngu(300);
+  const kh = document.getElementById('khung'); if (!kh) return;
+  const w = document.createElement('div'); w.id = 'm01u'; w.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;z-index:1;visibility:visible';
+  // ẩn nội dung trang trong lúc thử (khối thử không đè nhầm phần tử của trang ở mọi khổ); linh vật gắn ở body nên vẫn hiện
+  [...kh.children].forEach(x => { x.dataset.m01uAn = x.style.visibility; x.style.visibility = 'hidden'; }); kh.appendChild(w);
+  const g = w.getBoundingClientRect(); const dat = (e, x, y) => { e.style.left = Math.round(x - g.left) + 'px'; e.style['top'] = Math.round(y - g['top']) + 'px'; };
+  const nut = (id, chu) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = chu;
+    b.style.cssText = 'position:absolute;width:60px;height:24px;padding:0;font-size:12px;line-height:14px'; return b; };
+  const khung = (id, cao) => { const k = document.createElement('div'); k.id = id; k.style.cssText = 'position:absolute;width:160px;height:60px;overflow:auto;background:none';
+    k.innerHTML = '<div style="position:relative;height:' + cao + 'px"></div>'; w.appendChild(k); return k; };
+  const k1 = khung('m01u-k1', 300), a = nut('m01u-a', 'Cuộn'); a.style.left = '10px'; a.style['top'] = '140px'; k1.firstChild.appendChild(a); dat(k1, 20, 140);
+  const b = nut('m01u-b', 'Ngoài'); w.appendChild(b); dat(b, 30, 280);
+  const k2 = khung('m01u-k2', 300), d = nut('m01u-d', 'Nút'); d.style.left = '10px'; d.style['top'] = '10px'; k2.firstChild.appendChild(d);
+  const c = document.createElement('span'); c.id = 'm01u-c'; c.textContent = 'Chữ đè'; c.style.cssText = 'position:absolute;left:24px;top:14px;white-space:nowrap;pointer-events:none;font-size:12px';
+  k2.firstChild.appendChild(c); dat(k2, 200, 140);
+  const lv = [...document.querySelectorAll('#lvn .lvn-than')].find(e => e.getClientRects().length);
+  window.M01U_LV = null;
+  if (lv && document.querySelector('#app.mb')) { const r = lv.getBoundingClientRect(); window.M01U_LV = [Math.round(r.left), Math.round(r['top']), Math.round(r.width), Math.round(r.height)];
+    const k3 = khung('m01u-k3', 400), e = nut('m01u-e', 'Dưới'); e.style.left = '10px'; e.style['top'] = '230px'; k3.firstChild.appendChild(e);
+    k3.style.width = '80px'; k3.style.height = '80px'; dat(k3, r.left - 20, r['top'] + r.height / 2 - 42); k3.scrollTop = 200; }
+  await ngu(150); })()`;
+const DO_M01U = `(() => { const kq = ${DO_M01}; kq.lv = window.M01U_LV || null; kq.mb = !!document.querySelector('#app.mb');
+  const w = document.getElementById('m01u'); kq.co_khoi = !!w; const k3 = document.getElementById('m01u-k3'); kq.k3_cuon = k3 ? k3.scrollTop : null;
+  if (w) w.remove(); document.querySelectorAll('#khung > [data-m01u-an]').forEach(x => { x.style.visibility = x.dataset.m01uAn; delete x.dataset.m01uAn; }); return kq; })()`;
+
 // M30 (SUA-C905, CPO 06/12/2026; luật T905 CDO 117: bảng neo mép phải khung ô nhập, không tràn; QĐ766 dải 38): mở bảng chọn mô hình ở màn 08,
 // đo bảng so với khung đáy .tc-duoi – trái ≥ max(12, mép trái khung), phải ≤ mép phải khung và ≤ cửa sổ − 12; đo xong đóng bảng.
 // Máy thử CI chưa kết nối nguồn AI (nút mô hình là dòng chữ "Chưa có nguồn AI đã kết nối"): mở bảng bằng hàm vẽ của trang (MH.noi = 'chat',
@@ -1051,6 +1097,7 @@ for (const kho of KHO) {
     if (BAI.includes('M01K') && !kho[2]) CA.push({ten: 'M01K_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01K), cho_sau: 500, do: DO_M01K, anh: false});   // KEP-MT
     if (BAI.includes('M01H') && kho[2]) for (const co of CO_M01H) CA.push({ten: 'M01H_p' + t + '_' + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01H(co)), cho_sau: 500, do: DO_M01H, anh: false});   // QĐ767
     if (BAI.includes('M01T')) CA.push({ten: 'M01T_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01T), cho_sau: 300, do: DO_M01T, anh: false});   // DUNG-P13 B
+    if (BAI.includes('M01U')) CA.push({ten: 'M01U_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01U), cho_sau: 300, do: DO_M01U, anh: false});   // SUA-M01-CUON
     if (BAI.includes('M01C')) CA.push({ten: 'M01C_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01C, anh: false});
     if (BAI.includes('M05')) CA.push({ten: 'M05_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M05, anh: false});
     if (BAI.includes('M05D')) CA.push({ten: 'M05D_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), CHEN(t)), cho_sau: 500, do: DO_M05, anh: false});
