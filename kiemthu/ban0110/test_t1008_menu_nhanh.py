@@ -145,6 +145,7 @@ for (const [i, ma] of HD.entries()) {
   k.chay[ma] = [BAM.join(','), GOI.filter(x => !['dongTha', 've', 'api:/linhvat/menu', 'veHangDuoi'].includes(x)).join(','), S.trang + '/' + S.tab, g() ? g().dataset.ra : 'go'];
   S.trang = s0;
 }
+k.kho1 = Object.keys(KHO).sort();   // ngay sau khi chạy 10 hành động
 // mic đang ghi → "Tắt mic", bấm hộ nút dừng
 lvnGhi(LVN.tat, null); lvnVe(); MIC.R = 1; BAM.length = 0; await mo([{loai: 'hanhdong', ma: 'bat_mic'}]); k.tatmic = doc()[0][0]; await chon(0); k.tatmic2 = BAM.join(','); MIC.R = null;
 // 5. lý do mờ (QĐ569 (2), bản vẽ LYDO)
@@ -186,6 +187,7 @@ NUT['.vi-tri'].rect = {top: 500, bottom: 540, height: 40}; k.ghim.push(ghim(20, 
 innerWidth = 390; innerHeight = 844; NUT['header.thanh-tren'] = El('div'); NUT['header.thanh-tren'].rect = {top: 0, bottom: 56, height: 56};
 NUT['nav.tab-duoi'] = El('div'); NUT['nav.tab-duoi'].rect = {top: 784, bottom: 844, height: 60};
 k.ghim_dt = [ghim(30, 200), ghim(700, 200), ghim(100, 200)];
+k.kho = Object.keys(KHO).sort();   // CDA O2 (phiếu 23 mục 111): mở menu, chạy mọi loại mục → không thêm khóa lưu mới
 console.log(JSON.stringify(k));
 """
 
@@ -234,6 +236,11 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(k["man"], ["man03", "man13"])   # bấm hộ mục thanh trái; lối tắt chỉ mã màn (TẠM: chưa áp boloc)
         self.assertEqual(k["chanlan"], 1)   # app.js bộ bấm chung gọi dongTha() với mọi nút khác chuông → chuông / chế độ màu mở hộ bị đóng ngay
         self.assertEqual(k["mo_mo"], [0, "1", False])   # mục mờ bấm không chạy, menu giữ
+
+    def test_khong_them_khoa_luu(self):   # CDA O2, CPO 23:37 (b): chỉ 02 khóa linh vật đã có (chỗ nhớ, tắt)
+        for kho in (self.k["kho1"], self.k["kho"]):
+            self.assertTrue(set(kho) <= {"igm360_lv_y", "igm360_lv_tat"}, kho)
+        self.assertIn("igm360_lv_tat", self.k["kho1"])   # đã chạy Tắt linh vật thật
 
     def test_hanh_dong_bam_ho(self):   # QĐ569 (1); bản vẽ MUC; CPO HOI-T1008: bấm hộ nút thật
         k, c = self.k, self.k["chay"]
