@@ -56,6 +56,43 @@ class KiemMayThuKhongCli(unittest.TestCase):
             self.assertTrue(Path(env[bien]).is_relative_to(self.tam), bien)   # trỏ vào thư mục tạm của lượt
         self.assertEqual(env["IGM360_THUMUC_DULIEU"], self.env0["IGM360_THUMUC_DULIEU"])   # giữ các biến khác
 
+    def test_kiem_loi_thi_chua_dat(self):   # CDA 109 O1: phép kiểm không chạy được / không in gì → tính CHƯA ĐẠT (không trả rỗng)
+        from unittest import mock
+        for rc, ra in ((1, ""), (0, ""), (0, "  \n")):
+            with self.subTest(rc=rc, ra=ra), mock.patch.object(self.m.subprocess, "run",
+                                                               return_value=mock.Mock(returncode=rc, stdout=ra, stderr="lỗi")):
+                self.assertTrue(self.m.kiem_khong_cli({}), "kiểm lỗi mà vẫn trả rỗng")
+
+    def test_bien_cli_tro_tep_that_ngoai_path(self):   # CDA 109 O2: biến CLI trỏ tệp có thật NGOÀI PATH – chỉ _cli() mới thấy
+        ngoai = self.tam / "ngoai_path"
+        ngoai.mkdir()
+        for bien, ten in (("IGM360_CLAUDE_CLI", "cli_rieng_1"), ("IGM360_CODEX_CLI", "cli_rieng_2")):
+            with self.subTest(bien=bien):
+                tep = ngoai / ten
+                tep.write_text("", encoding="utf-8")
+                env = self.m.moi_truong_khong_cli(self.env0, self.tam)   # PATH sạch, 02 biến trỏ tệp không có
+                env[bien] = str(tep)
+                self.assertEqual([str(tep)], self.m.kiem_khong_cli(env))
+
+    def test_may_thu_khong_cham_npm(self):   # CPO 06/12 "dò npm": npm chỉ chạy trong nangcli.nang() – vào bằng nút "Nâng công cụ AI"
+        # (POST /capnhat/congcu_ai/nang) hoặc lịch nền. Máy thử: 0 ca gọi đường nâng + lịch tắt → không chạm npm.
+        for ten in ("ca_giaodien.mjs", "chay_do.mjs", "maythu_ci.py"):
+            self.assertNotIn("congcu_ai/nang", (GOC / "kiemthu" / "giaodien" / ten).read_text(encoding="utf-8"), ten)
+        self.assertIn('IGM360_LICH="tat"', inspect.getsource(self.m.main))
+
+    def test_loc_path_du_ca_claude_va_codex(self):   # CDA 109 O3: thư mục chỉ có claude hoặc chỉ có codex đều bị bỏ khỏi PATH
+        self.assertEqual(set(self.m.CLI_THAT), {"claude", "codex"})
+        for ten in ("claude", "codex"):
+            with self.subTest(ten=ten):
+                rieng = self.tam / ("chi_" + ten)
+                rieng.mkdir()
+                for duoi in ("", ".cmd"):
+                    p = rieng / (ten + duoi)
+                    p.write_text("", encoding="utf-8")
+                    p.chmod(p.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+                env = self.m.moi_truong_khong_cli(dict(self.env0, PATH=str(rieng) + os.pathsep + os.environ.get("PATH", "")), self.tam)
+                self.assertNotIn(str(rieng), env["PATH"].split(os.pathsep))
+
     def test_main_dung_truoc_khi_bat_may_chu(self):   # nối đúng chỗ: môi trường máy chủ thử đi qua 02 hàm, kiểm TRƯỚC khi chạy uvicorn
         nguon = inspect.getsource(self.m.main)
         i_moi, i_kiem, i_bat = nguon.index("moi_truong_khong_cli("), nguon.index("kiem_khong_cli("), nguon.index('"uvicorn"')
