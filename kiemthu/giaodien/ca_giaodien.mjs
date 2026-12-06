@@ -972,16 +972,23 @@ const DO_M32 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
   const mb = document.getElementById('app').classList.contains('mb');
   if (mb) { const p = tn.querySelector('.tn-noi .mk') || tn.querySelector('.tn-noi'); p.click(); await ngu(800); } else { tn.classList.add('mo'); await ngu(300); }
   if (!tn.classList.contains('mo')) return {loi_man: 'chạm tin không mở hàng nút'};
-  const NB = String.fromCharCode(160), ds = [];
-  ['Haiku', 'Sonnet', 'Opus', 'Fable', 'Mythos', 'Mặc định'].forEach(x => ds.push([TEN_NGUON_GOI.claude, x]));
-  ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5-codex'].forEach(s => ds.push([TEN_NGUON_GOI.chatgpt, tenHang(s)]));
-  ds.push([TEN_NGUON_GOI.chatgpt, 'Mặc định']);
-  Object.entries(TEN_NGUON_HANG).forEach(([k, t]) => ds.push([t.replace(' · ', NB + '·' + NB), k === 'anthropic' ? 'Opus' : k === 'openai' ? tenHang('gpt-6.2-astra') : 'Mặc định']));
-  ['Cổng AI nội bộ công ty', 'Máy chủ DeepSeek văn phòng Hà Nội'].forEach(t => ds.push([t, 'Mặc định']));
-  const dat = s => { if (typeof nhanHtmlTu === 'function') { const d = document.createElement('div'); d.innerHTML = nhanHtmlTu(s, true); const moi = d.firstElementChild; sp.replaceWith(moi); sp = moi; }
-    else sp.innerHTML = cum(s); if (typeof nhanVua === 'function') nhanVua(tn); };
+  // CDO SOAT-NHAN + CPO NHAN-CTO-3 (QĐ176, Z9, Quychuan 121): nhãn dựng bằng ĐƯỜNG THẬT nhanHtml(x) → nhanTraLoi → tenLoai / tenNguon / tenMh
+  // trên nguồn giả gắn tạm vào D.md (trả lại sau đo) – không thay chữ trước khi đo; giu = cụm nguồn "Hãng · Công cụ" phải 01 dòng
+  const NB = String.fromCharCode(160), ds = [], md0 = D.md, gia = [];
+  const them = (n, ma, mong, giu) => { n.id = 'm32-' + gia.length; gia.push(n); ds.push([{nguon_id: n.id, mohinh: ma}, mong, giu]); };
+  [['claude-haiku-4-5', 'Haiku'], ['claude-sonnet-4-5', 'Sonnet'], ['claude-opus-5-5', 'Opus'], ['claude-fable-5-2', 'Fable'], ['claude-mythos-1', 'Mythos'], [null, 'Mặc định']]
+    .forEach(([ma, t]) => them({goi: 'claude', taikhoan: 1, ma: 'goi_claude_01'}, ma, TEN_NGUON_GOI.claude + ' · ' + t, true));
+  ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5-codex', null]
+    .forEach(s => them({goi: 'chatgpt', taikhoan: 1, ma: 'goi_chatgpt_01'}, s, TEN_NGUON_GOI.chatgpt + ' · ' + (s ? tenHang(s) : 'Mặc định'), true));
+  Object.entries(TEN_NGUON_HANG).forEach(([k, t]) => { const ma = k === 'anthropic' ? 'claude-opus-5-5' : k === 'openai' ? 'gpt-6.2-astra' : null;
+    them({loai: 'khoa_api', hang: k, ten: 'Khóa ' + k}, ma, t + ' · ' + (k === 'anthropic' ? 'Opus' : k === 'openai' ? tenHang('gpt-6.2-astra') : 'Mặc định'), true); });
+  ['Cổng AI nội bộ công ty', 'Máy chủ DeepSeek văn phòng Hà Nội'].forEach(t => them({loai: 'khoa_api', hang: 'tu_dat', ten: t}, null, t + ' · Mặc định', false));   // tên khách tự đặt (số mẫu): được xuống dòng
+  D.md = {...(md0 || {}), nguon: [...((md0 && md0.nguon) || []), ...gia]};
+  const dat = x => { const h = typeof nhanHtml === 'function' ? nhanHtml(x) : '<span class="tt-nhan">' + cum(nhanTraLoi(x)) + '</span>';
+    const d = document.createElement('div'); d.innerHTML = h; const moi = d.firstElementChild; sp.replaceWith(moi); sp = moi;
+    if (typeof nhanVua === 'function') nhanVua(tn); };
   const rg = document.createRange(), kq = [];
-  for (const [ng, mh] of ds) { dat(ng + ' · ' + mh); await ngu(30);
+  for (const [x, mong, giu] of ds) { dat(x); await ngu(30);
     const mr = m.getBoundingClientRect(), cs = getComputedStyle(m), trong = [mr.left + parseFloat(cs.paddingLeft), mr.right - parseFloat(cs.paddingRight)];
     const nut = [...m.querySelectorAll('button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden' && !b.closest('.tt-cx-ds')).map(b => b.getBoundingClientRect());
     const cx = m.querySelector('.tt-cx-nut').getBoundingClientRect(), kt = [], w = document.createTreeWalker(sp, NodeFilter.SHOW_TEXT);
@@ -1004,16 +1011,20 @@ const DO_M32 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
     if (mb && L && rieng) { if (L.t < cx.bottom - 0.5) loi.push('hàng riêng không nằm dưới hàng nút'); if (trong[1] - L.r > 1) loi.push('hàng riêng không canh phải ' + (trong[1] - L.r).toFixed(1)); }
     if (mb && L && !rieng) { if (cao > 44.5) loi.push('nhãn cao ' + cao + ' mà không xuống hàng riêng'); const k = cx.left - L.r; if (k < -0.5 || k > 12.5) loi.push('nhãn không sát nút cảm xúc (khe ' + k.toFixed(1) + ')'); }
     if (!mb && L && new Set(co.map(c => Math.round(c[2]))).size > 1) loi.push('máy tính: nhãn xuống dòng');
+    if (chu.split(NB).join(' ') !== mong.split(NB).join(' ')) loi.push('chữ khác mong đợi "' + mong.split(NB).join(' ') + '"');
+    const jn = chu.lastIndexOf('·'), ng = kt.slice(0, jn).filter(c => c[1] !== null && c[0].trim());
+    if (giu && new Set(ng.map(c => Math.round(c[2]))).size > 1) loi.push('cụm nguồn tách dòng');   // QĐ176, Z9: "Hãng · Công cụ" giữ 01 cụm
     kq.push({nhan: chu.split(NB).join(' '), rieng, cao, loi}); }
   const nc = m.querySelector('.tt-cx-nut'); nc.click(); await ngu(300); const dc = m.querySelector('.tt-cx-ds'), cw = document.documentElement.clientWidth;
   const r = dc && !dc.hidden ? dc.getBoundingClientRect() : null, ds_cx = r ? [r.left, r['top'], r.right, r.bottom].map(x => +x.toFixed(1)) : null;
   if (r) nc.click(); await ngu(200);
   // O1 (CPO 06/12/2026, QĐ723 căn cứ QĐ772): nhãn đang ở hàng riêng, chạm tin khác → tin cũ đóng, nhãn bỏ hàng riêng
   let o1 = null; const i1 = kq.findIndex(x => x.rieng);
-  if (mb && i1 >= 0) { dat(ds[i1][0] + ' · ' + ds[i1][1]); await ngu(30);
+  if (mb && i1 >= 0) { dat(ds[i1][0]); await ngu(30);
     const khac = [...document.querySelectorAll('#ds-tin > .tn')].filter(e => e !== tn && e.getClientRects().length).pop(), p2 = khac && (khac.querySelector('.tn-noi .mk') || khac.querySelector('.tn-noi') || khac);
     if (!sp.classList.contains('rieng') || !p2) o1 = {loi: 'không dựng được ca (rieng ' + sp.classList.contains('rieng') + ', tin khác ' + !!p2 + ')'};
     else { p2.click(); await ngu(300); o1 = {rieng_con: !!tn.querySelector('.tt-nhan.rieng'), mo: tn.classList.contains('mo'), khac_mo: khac.classList.contains('mo')}; } }
+  D.md = md0;
   return {W: innerWidth, cw, sw: document.documentElement.scrollWidth, mb, so_nhan: kq.length, so_rieng: kq.filter(x => x.rieng).length, ds_cx, o1, kq}; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
