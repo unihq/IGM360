@@ -32,9 +32,13 @@ class KiemHopDong(unittest.TestCase):
     def test_css_le_phai_dien_thoai(self):
         css = khoi(kn_node.doc("index.html"), CSS_A, CSS_B)
         self.assertIn("body.lvn-bat .mb .trang:not(#p08){padding-inline-end:38px}\n", css)
-        self.assertEqual(len(re.findall(r"lvn-bat", css)), 1)   # 01 quy tắc, chỉ điện thoại (.mb), trừ màn 08
+        # SUA-P08-DS (CPO QĐ723; QĐ767 "MỌI màn", QĐ424; QA LOI-P08-DS; CDA phiếu 23 mục 103 ĐẠT): màn 08 dạng danh sách điện thoại
+        # (.ds-mb) không có dải T10-02 → thêm đúng 01 quy tắc cho cột danh sách; khung tin màn 08 vẫn không đệm (QĐ456).
+        self.assertIn("body.lvn-bat .mb #p08.ds-mb .tc-trai{padding-inline-end:38px}\n", css)
+        self.assertEqual(len(re.findall(r"lvn-bat", css)), 2)   # 02 quy tắc, chỉ điện thoại (.mb): mọi trang trừ 08 + cột danh sách 08
+        self.assertEqual(len(re.findall(r"lvn-bat[^{]*(tc-than|tc-day)", css)), 0)   # không đệm khung tin / hàng nhập màn 08
         ix = kn_node.doc("index.html")
-        self.assertEqual(ix.count("lvn-bat"), 1)
+        self.assertEqual(ix.count("lvn-bat"), 2)
 
 
 @unittest.skipUnless(kn_node.CO_NODE, "không có node")
