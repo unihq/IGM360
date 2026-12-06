@@ -251,9 +251,9 @@ class KiemLuu(NenMenu):
             ({**dung, "nhan": "ệ" * 41}, "sai_loai"), ({**dung, "nhan": "a\nb"}, "sai_loai"), ({**dung, "nhan": ""}, "sai_loai"),
             ({**dung, "nhan": "   "}, "sai_loai"), ({**dung, "nhan": 5}, "sai_loai"), ({**dung, "chu": "a\x00b"}, "sai_loai"),
             ({**dung, "chu": None}, "sai_loai"),
-            ({"loai": "loitat", "nhan": "a", "man": "05", "url": "http://x.vn"}, "sai_loai"),
+            ({"loai": "loitat", "nhan": "a", "man": "05", "url": "http://x"}, "sai_loai"),   # chữ thử không tên miền (CDA 107 N1, quét 683)
             ({"loai": "loitat", "nhan": "a", "man": "05", "duong": "/p05"}, "sai_loai"),
-            ({"loai": "loitat", "nhan": "a", "man": "05", "boloc": {"u": "http://x.vn"}}, "sai_loai"),
+            ({"loai": "loitat", "nhan": "a", "man": "05", "boloc": {"u": "http://x"}}, "sai_loai"),
             ({"loai": "loitat", "nhan": "a", "man": "05", "boloc": {"u": "javascript:alert(1)"}}, "sai_loai"),
             ({"loai": "loitat", "nhan": "a", "man": "05", "boloc": {f"k{i}": "v" for i in range(9)}}, "sai_loai"),
             ({"loai": "loitat", "nhan": "a", "man": "05", "boloc": {"k": "v" * 65}}, "sai_loai"),
@@ -315,6 +315,40 @@ class KiemLuu(NenMenu):
         self.assertNotIn("request.json()", nguon)
         self.assertNotIn("request.body()", nguon)
 
+    def test_g10b_dung_doc_khi_qua_tran(self):   # M11 (CDA 107 N2): đếm byte máy chủ THẬT đã đọc ≤ TOIDA_THAN + 01 khối
+        # TestClient gom cả thân trước khi gửi nên gọi thẳng ứng dụng ASGI, phát thân 1 MB thành khối 16 KB, đếm khối đã lấy
+        import asyncio
+        from maychu import khoidong
+        from maychu.web import api
+        khoidong.app.dependency_overrides[api.can_dang_nhap] = lambda: {
+            "nguoidung_id": self.ng, "phien_id": "p1", "het_luc": "2026-12-29T10:00:00+07:00", "vaitro": "chu"}
+        self.addCleanup(khoidong.app.dependency_overrides.clear)
+        KHOI, TONG = 16 * 1024, 1024 * 1024
+        da_doc, kq = [0], {}
+
+        async def nhan():
+            if da_doc[0] >= TONG:
+                return {"type": "http.disconnect"}
+            da_doc[0] += KHOI
+            return {"type": "http.request", "body": b" " * KHOI, "more_body": da_doc[0] < TONG}
+
+        async def gui(m):
+            if m["type"] == "http.response.start":
+                kq["ma"] = m["status"]
+            elif m["type"] == "http.response.body":
+                kq["than"] = kq.get("than", b"") + m.get("body", b"")
+
+        pham_vi = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+                   "path": "/api/linhvat/menu", "raw_path": b"/api/linhvat/menu", "root_path": "", "query_string": b"",
+                   "headers": [(b"host", b"testserver"), (b"content-type", b"application/json"), (b"x-igm360", b"1")],
+                   "client": ("testclient", 50000), "server": ("testserver", 80)}
+        asyncio.run(khoidong.app(pham_vi, nhan, gui))
+        self.assertEqual(kq.get("ma"), 400, kq)
+        self.assertEqual(json.loads(kq["than"])["detail"]["ma"], "qua_lon")
+        self.assertLessEqual(da_doc[0], ml.TOIDA_THAN + KHOI)                     # dừng ngay khi vượt trần, không đọc hết 1 MB
+        self.assertLess(da_doc[0], TONG)
+        self.assertEqual(self.dong_p01(), [])
+
     def test_g11_tran_noi_dung(self):   # M2, M12: đo trên chuỗi lưu ensure_ascii=False mã UTF-8
         muc = [{"loai": "cauhoi", "nhan": f"Câu {i:02d}", "chu": f"{i:02d}" + "ệ" * 1998, "cach": "dien"} for i in range(30)]
         self.assertEqual(self.gui({"muc": muc, "rev_goc": 0}).status_code, 200)     # 30 × 2.000 ký tự có dấu (≈ 180 KB)
@@ -339,7 +373,7 @@ class KiemLuu(NenMenu):
             [{"loai": "hanhdong", "ma": "tc_moi"}, {"loai": "hanhdong", "ma": "tc_moi"}],
             [{"loai": "cauhoi", "nhan": "Lô lỗi", "chu": "a"}, {"loai": "cauhoi", "nhan": " lô LỖI ", "chu": "b"}],
             [{"loai": "cauhoi", "nhan": "A", "chu": "cùng nội dung"}, {"loai": "cauhoi", "nhan": "B", "chu": "cùng nội dung"}],
-            [{"loai": "cauhoi", "nhan": "Chờ", "chu": "a"}, {"loai": "loitat", "nhan": "chờ", "man": "05"}],
+            [{"loai": "loitat", "nhan": "Chờ", "man": "03"}, {"loai": "loitat", "nhan": " CHỜ ", "man": "05"}],   # cùng loại cùng nhãn
             [{"loai": "loitat", "nhan": "A", "man": "05", "boloc": {"x": 1, "y": "2"}},
              {"loai": "loitat", "nhan": "B", "man": "05", "boloc": {"y": "2", "x": 1}}],
         ]
@@ -348,6 +382,11 @@ class KiemLuu(NenMenu):
         khac = [{"loai": "man", "ma": "05"}, {"loai": "loitat", "nhan": "Chờ quá hạn", "man": "05", "boloc": {"x": 1}},
                 {"loai": "loitat", "nhan": "Chờ hôm nay", "man": "05", "boloc": {"x": 2}}]
         self.assertEqual(self.gui({"muc": khac, "rev_goc": 0}).status_code, 200)
+        # khác loại cùng nhãn → 02 mục khác nhau, không chặn (CPO O3 22:31, QĐ723 điểm 7; QĐ428 + mã gốc 44–50; CDA 107 N3)
+        hai = [{"loai": "cauhoi", "nhan": "Chờ", "chu": "a"}, {"loai": "loitat", "nhan": "chờ", "man": "05"}]
+        r = self.gui({"muc": hai, "rev_goc": 1})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([m["loai"] for m in r.json()["menu"]["muc"]], ["cauhoi", "loitat"])
 
     def test_g13_f04(self):   # M14: 01 dòng / lần đổi, không chứa nội dung; aibam.kiem
         bimat = "Doanh thu SKU bí mật"

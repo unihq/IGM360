@@ -165,11 +165,13 @@ def kiem_menu(muc, rev: int = 0, cu: list | None = None) -> list:
             if ma_man is not None and ma_man not in MAN_CO and ma_man not in da_man:
                 raise LoiMenu("sai_loai", i)
         # Trùng (CPO HC-C10-14; pet_menu.py 98–101): cùng màn, cùng hành động; câu hỏi mẫu / lối tắt cùng nhãn (không
-        # phân biệt hoa thường, bỏ khoảng trắng 02 đầu); câu hỏi cùng nội dung; lối tắt cùng màn + bộ lọc
+        # phân biệt hoa thường, bỏ khoảng trắng 02 đầu); câu hỏi cùng nội dung; lối tắt cùng màn + bộ lọc.
+        # Chỉ trùng TRONG CÙNG LOẠI (CPO O3 22:31, QĐ723 điểm 7; căn cứ QĐ428 + mã gốc 44–50: trùng = cùng mã mục):
+        # 01 câu hỏi mẫu và 01 lối tắt cùng nhãn là 02 mục khác loại → không chặn (CDA 107 N3)
         if d["loai"] in ("man", "hanhdong"):
             khoa = [(d["loai"], d["ma"])]
         else:
-            khoa = [("nhan", d["nhan"].strip().casefold())]
+            khoa = [(d["loai"], "nhan", d["nhan"].strip().casefold())]
             khoa.append(("chu", d["chu"].strip()) if d["loai"] == "cauhoi"
                         else ("loitat", d["man"], json.dumps(d.get("boloc", {}), sort_keys=True, ensure_ascii=False)))
         if any(k in thay for k in khoa):
