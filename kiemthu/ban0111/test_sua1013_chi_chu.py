@@ -90,6 +90,8 @@ console.log(JSON.stringify(a)); })().catch(e => { console.error(e && e.stack || 
         ix = g13.doc("index.html")
         self.assertIn(".mb .mdlv-o .muc-nhan b{white-space:normal;text-align:center;flex:1;min-width:0}", ix)
         self.assertIn(".muc-nhan b{color:var(--chu);font-weight:600;white-space:nowrap}", ix)   # khổ rộng giữ 01 dòng
+        self.assertIn(".mdlv-khoa{margin-top:0;padding:12px 18px;border-top:1px solid var(--ke)}", ix)   # CDO SUA1013 (b): thẳng chữ dòng
+        self.assertIn(".mb .mdlv-khoa{padding:14px 16px}", ix)
 
 
 if __name__ == "__main__":

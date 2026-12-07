@@ -68,7 +68,8 @@ class KiemThe(unittest.TestCase):
         self.assertLess(n, BANG_1024)               # khổ 1024: giữ bảng
         for x in ("#ds-mohinh .hang.tieu-de{display:none}", "#ds-mohinh .hang{grid-template-columns:1fr 1fr!important",
                   "#ds-mohinh .hang>[data-l]::before{content:attr(data-l);display:block", "#ds-mohinh .hang>.rong-mb{grid-column:1/-1}",
-                  "#ds-mohinh .mdlv-o{position:static}", "#ds-mohinh .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none}"):
+                  "#ds-mohinh .mdlv-o{position:static}", "#ds-mohinh .mdlv-khoa{padding:14px 16px}",
+                  "#app #ds-mohinh .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none}"):   # #app: thắng #app:not(.mb) .tc-noi (CDO SUA1013 (a))
             self.assertIn(x, m.group(2) + "}")
 
     @unittest.skipUnless(kn_node.CO_NODE, "chưa có node")
