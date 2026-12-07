@@ -64,7 +64,15 @@ LOAI = {
     # lượt việc nền → tin chỉ đọc, 0 nút mở (0.13.0 có màn 10 thì chuyển). Tên loại F05-12 ở `app.js` CHU_TBL.ten.
     # Khóa `congcu_la:<tên>:<mã G04>:` (CDA HOI-PD35-KQ cách C – `bao_su_kien`)
     "congcu_la": ("do", "ban", "08", None, "Trò chuyện AI"),
+    # 0.11.1 T10-14 (QĐ785 C; bản vẽ CDO 125.Ve_Dot3 VD3_03): đủ 07 ngày sau mốc 0.11.0 → 01 tin mức tin, icon Lucide
+    # chart-no-axes-column (bản vẽ), mở Cài đặt › Mức dùng cuộn tới khối bảng trước / sau. Khóa theo `truocsau.khoa_tin`
+    "token_truocsau": ("tin", "chart-no-axes-column", "mucdung", "md-truocsau", "Cài đặt › Mức dùng"),
 }
+# TẠM T10-14 (bản vẽ VD3_03 cột A, CPO gom duyệt chữ cuối bản – QĐ723): dòng 1, dòng 2 tin chuông so token trước / sau.
+# Không chữ "tiết kiệm", không màu xanh lá / đỏ (QĐ564); "giảm / tăng" dính số bằng dấu cách không ngắt (CDO 125 mục 5)
+CHU_TS = {"tin1": "Đã đủ 07 ngày so token sau bản {ban}",
+          "tin2": "Trò chuyện AI {a} → {b} token mỗi lượt{pa} · Việc nền {c} → {d}{pb}",
+          "giam": "giảm {p}%", "tang": "tăng {p}%", "trong": "–"}
 # QĐ641 cột A (anh "Duyệt cột A"): (07) chưa có bộ quy tắc chung, (08) vượt mức – {n}, {mức} hiện số chấm ngăn nghìn
 CHU_QUYTAC = {
     "quytac_chung_thieu": "Chưa có bộ quy tắc chung. AI đang trả lời theo phần cố định.",
@@ -462,7 +470,31 @@ def quet_banmoi(thumuc: Path | None = None, hoi_kho: bool = False) -> None:
                 _dong(w, khoa, f"Có bản mới {moi}")
 
 
-NGUON = (quet_goi, quet_khoa, quet_madaihan, quet_saoluu, quet_maychu, quet_banmoi, quet_drive_nen, quet_2lop)
+def quet_token_truocsau(thumuc: Path | None = None, bay=None) -> None:
+    """0.11.1 T10-14 (QĐ785; CDA E8): đủ 07 ngày sau mốc 0.11.0 → mở đúng 01 tin / bản mốc. Đã có dòng khóa cùng bản (mọi
+    trạng thái, kể cả đã đóng) thì không mở lại – khởi động lại, quét lại không báo lần 02. Chưa đủ ngày: chỉ đọc F04."""
+    from maychu.hethong.mohinh import truocsau
+    m = truocsau.moc(thumuc, bay)
+    if not m["du"]:
+        return
+    tien = f"{truocsau.TIEN_TO}:{m['ban']}:"
+    cau = "SELECT 1 FROM canhbao WHERE substr(khoa_chongtrung, 1, ?) = ? LIMIT 1"
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        if cn.execute(cau, (len(tien), tien)).fetchone():
+            return
+    finally:
+        cn.close()
+    kq = truocsau.tinh(thumuc, bay)
+    if not kq["du"] or kq["ban"] != m["ban"]:
+        return
+    with _Ghi(thumuc) as w:
+        if not w.execute(cau, (len(tien), tien)).fetchone():   # 02 lượt quét cùng lúc: kiểm lại trong giao dịch ghi
+            _mo(w, truocsau.khoa_tin(kq), None, None)
+
+
+NGUON = (quet_goi, quet_khoa, quet_madaihan, quet_saoluu, quet_maychu, quet_banmoi, quet_drive_nen, quet_2lop,
+         quet_token_truocsau)
 
 
 def quet(thumuc: Path | None = None) -> dict:
@@ -644,6 +676,8 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
         from maychu.hethong import capnhat
         ly = next((x["kiem"]["chu"].split(" · ", 1)[-1] for x in capnhat.lich_su() if x["ban"] == sau and x.get("kiem")), "")
         return f"Kiểm sau cập nhật bản {sau}: {ly}" if ly else f"Kiểm sau cập nhật bản {sau} chưa đạt"
+    if loai == "token_truocsau":   # T10-14 dòng 1 (TẠM CHU_TS)
+        return CHU_TS["tin1"].format(ban=sau.split(":", 1)[0])
     if loai == "tenmien_doi":   # QĐ662 dòng 1; khóa tenmien_doi:<mới>:<cũ>
         moi, _, cu = sau.partition(":")
         return "Đã bỏ tên miền riêng" if not moi else "Đã đổi tên miền riêng" if cu else "Đã đặt tên miền riêng"
@@ -670,9 +704,26 @@ def _moi(d: dict, moc: str | None, moc_ma: str | None) -> bool:
     return d["id"][:_ULID_MS] >= moc_ma[:_ULID_MS]
 
 
+def _ts_so(v) -> str:
+    return CHU_TS["trong"] if v is None else _so_cham(v)
+
+
+def _ts_doi(a, b) -> str:
+    """" (giảm 27%)" – trống khi 01 kỳ chưa chia được hoặc kỳ trước = 0; số dính chữ bằng dấu cách không ngắt."""
+    if a is None or b is None or not a:
+        return ""
+    p = round(abs(b - a) / a * 100)
+    return " (" + _nb(CHU_TS["giam" if b < a else "tang"].format(p=p)) + ")"
+
+
 def _dong2(loai: str, khoa: str) -> dict:
     """QĐ662 dòng 2 của tin sự kiện. Tên miền: chữ đủ ở máy chủ. Múi giờ: trả `mg` = [cũ, mới] + mã nước để giao diện ghi
     tên múi theo QĐ652 ("Việt Nam – Hồ Chí Minh (UTC+7)" – tên nước tiếng Việt do trình duyệt dịch, như ngăn Chung)."""
+    if loai == "token_truocsau":   # T10-14 dòng 2 (TẠM CHU_TS): Trò chuyện AI a → b token mỗi lượt (giảm x%) · Việc nền c → d (tăng y%)
+        from maychu.hethong.mohinh import truocsau
+        k = truocsau.doc_khoa(khoa)
+        (a, b), (c, d) = k["tc"], k["vn"]
+        return {"phu": CHU_TS["tin2"].format(a=_ts_so(a), b=_ts_so(b), pa=_ts_doi(a, b), c=_ts_so(c), d=_ts_so(d), pb=_ts_doi(c, d))}
     if loai == "tenmien_doi":
         from maychu.hethong.caidat import tenmien
         moi, _, cu = khoa.split(":", 1)[1].partition(":")

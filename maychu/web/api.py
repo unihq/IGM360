@@ -237,6 +237,16 @@ def muc_dung(nguon: str | None = None, p: dict = Depends(can_dang_nhap)):
     return mucdung.tong_hop(nguon=nguon or None)
 
 
+@router.get("/mucdung/truoc_sau")
+def muc_dung_truoc_sau(p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-14 (QĐ785, QĐ564; CDA E1–E9): token vào 07 ngày trước / sau mốc cập nhật 0.11.0 – chỉ đọc, chỉ Chủ (E7;
+    vai trò khác 403 {ma: chi_chu}). Đường riêng, không đổi hợp đồng `GET /mucdung`. Chưa đủ 07 ngày: chỉ mốc + N/07."""
+    if p.get("vaitro") != "chu":
+        raise HTTPException(403, {"ma": "chi_chu"})
+    from maychu.hethong.mohinh import truocsau
+    return truocsau.tinh()
+
+
 @router.post("/mucdung/tran")
 def dat_tran_5gio(body: Tran5Gio, p: dict = Depends(can_dang_nhap)):
     """QĐ564: mức trần cửa sổ 05 giờ (token) ở ngăn Mức dùng; trống = so với đỉnh 60 ngày. Ghi F04."""

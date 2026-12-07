@@ -1752,6 +1752,13 @@ body.dien-thoai .tha-tk .tha-muc,body.dien-thoai .tl-nutchu,body.dien-thoai .tl-
 .md-bd2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .md-chon{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 4px 0 10px;border:1px solid var(--vien);border-radius:8px;font-size:13px;white-space:nowrap;color:var(--chu)}
 .md-chon select{border:0;background:transparent;font:inherit;color:var(--chu);height:100%;max-width:160px}
+/* 0.11.1 T10-14 (bản vẽ VD3_03 td_dot3.js): khối bảng token trước / sau – số không tô xanh lá / đỏ (QĐ564) */
+.md-ts-bang{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));font-size:14px}
+.md-ts-bang>span{padding:10px 12px;border-bottom:1px solid var(--ke);min-width:0}.md-ts-bang>.dau{font-size:12px;font-weight:600;color:var(--phu);padding-top:4px;padding-bottom:6px}
+.md-ts-bang>.so{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.md-ts-bang>.ten{font-weight:600}.md-ts-bang>.ten small{display:block;font-size:12px;font-weight:400;color:var(--phu)}.md-ts-bang>.cuoi{border-bottom:0}
+.mb .md-ts-bang{grid-template-columns:repeat(3,minmax(0,1fr))}.mb .md-ts-bang>.dau0{display:none}.mb .md-ts-bang>.ten{grid-column:1/-1;border-bottom:0;padding-bottom:0}
+.mb .md-ts-bang>span{padding-left:4px;padding-right:4px}
 .md-chua{border:1px dashed var(--vien);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;color:var(--phu);font-size:13px;text-align:center;padding:16px}.md-chua b{color:var(--chu);font-weight:600}
 .md-nsg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
 .md-nsm{display:flex;flex-direction:column;gap:6px;min-width:0}.md-tml{font-size:13px;font-weight:600;color:var(--chu)}

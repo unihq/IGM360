@@ -5695,7 +5695,8 @@ const CHU_TBL = {dem: (n, k) => hai(n) + ' loại' + (k ? ' · ' + hai(k) + ' đ
     banmoi: 'Có bản mới', capnhat_xong: 'Cập nhật xong', cli_nang: 'Nâng công cụ AI', tenmien_doi: 'Đổi tên miền riêng', muigio_doi: 'Đổi múi giờ',
     hoso_vuot: 'Hồ sơ vượt mức',   // hoso_vuot: QĐ700 (F05-8)
     quytac_chung_thieu: 'Thiếu quy tắc chung', quytac_chung_vuot: 'Quy tắc vượt mức',   // PD30: TẠM – chưa có ở QĐ (tên loại chuông (07), (08)), chờ CDO
-    congcu_la: 'Chặn công cụ lạ'}};   // PD35: F05-12 cột A – QĐ718 (anh "Duyệt cột A")
+    congcu_la: 'Chặn công cụ lạ',   // PD35: F05-12 cột A – QĐ718 (anh "Duyệt cột A")
+    token_truocsau: 'So token trước / sau'}};   // T10-14 (QĐ785): TẠM, CPO gom duyệt cuối bản
 async function napThongBaoCd() { D.tbl = await api('/thongbao/loai'); D.tbTamTat = !!D.tbl.tamtat; veThongBaoCd(); }   // nút Mở lại / Tạm tắt dùng trạng thái mới nhất
 function veThongBaoCd() {
   const g = $('#ngan-thongbao'); if (!g || !D.tbl) return; const C = CHU_TBL, ds = D.tbl.ds;
@@ -5774,7 +5775,9 @@ function ganMd(g) {
   });
   const ch = g.querySelector('[data-mdnguon]'); if (ch) ch.onchange = () => { D.mdNguon = ch.value || null; napMucDung(); };
 }
-async function napMucDung() { D.md2 = await api('/mucdung' + (D.mdNguon ? '?nguon=' + encodeURIComponent(D.mdNguon) : '')); veMucDung(); }
+async function napMucDung() { D.md2 = await api('/mucdung' + (D.mdNguon ? '?nguon=' + encodeURIComponent(D.mdNguon) : ''));
+  if (typeof mdTsNap === 'function') await mdTsNap();   // T10-14 (QĐ785): khối bảng trước / sau, chỉ Chủ
+  veMucDung(); }
 function veMucDung() {
   const g = $('#ngan-mucdung'); if (!g || !D.md2) return; const k = D.md2, C = CHU_MDG, du = k.du, h2 = i => hai(k.gio[i]) + 'h';
   const moc = k.tran || k.dinh, tl = moc ? k.cua_so / moc : 0, lop = k.tran ? mucMd(tl) : '';
@@ -5793,6 +5796,7 @@ function veMucDung() {
   h += '</div><div class="md-os"><div class="md-tn">' + icoMau(ICON['circle-dollar-sign'] || ICON.wallet || ICON['receipt'] || '', 'var(--phu)', 16) + C.chiPhi(k.thang) + '</div>'
     + '<div class="md-so">' + fUsd(k.tien_thang) + ' USD<span class="md-tag">' + C.tamTinh + '</span></div><div class="md-ph">' + C.chiTiet(fUsd(k.phi_goi), fUsd(k.tien_api)) + '</div>'
     + '<div class="md-ph">' + C.hmThang(k.tran_tien_thang) + '</div></div></div>';
+  if (typeof mdTsHtml === 'function') h += mdTsHtml();   // T10-14: dưới 03 ô số (bản vẽ VD3_03)
   // biểu đồ 1: cửa sổ 05 giờ tại mỗi giờ
   const csMax = Math.max(...k.cs_gio), csI = k.cs_gio.indexOf(csMax);
   h += '<div class="md-bd"><div class="md-tdb"><b>' + C.bd1 + '</b>' + (du ? '<span class="r"><span class="md-cg"><i></i>' + C.nay + '</span><span class="md-cg"><i class="cu"></i>' + C.truoc + '</span></span>' : '') + '</div>'
@@ -5824,8 +5828,36 @@ function veMucDung() {
     + '<div class="md-nsm"><span class="md-tml">' + C.hmThangTen + '</span><div class="md-nsh">' + (k.tran_tien_thang == null ? '<span class="md-nhan">' + C.chuaDat + '</span>' : '<span class="md-so20">' + soVN(k.tran_tien_thang) + ' USD</span>')
     + '<button class="btn btn-phu" data-tab="thongso" data-nhom="AI">' + C.datTs + icoMau(ICON['circle-chevron-right'], 'var(--chu)', 16) + '</button></div></div></div></div>'
     + '<div class="gd-dong">' + C.chan + '</div>';
-  g.innerHTML = h; ganMd(g);
+  g.innerHTML = h; ganMd(g); if (typeof mdTsCuon === 'function') mdTsCuon();
 }
+// <MDTS> 0.11.1 T10-14 – T33 (4) khối bảng token trước / sau cập nhật 0.11.0 ở Cài đặt › Mức dùng (QĐ785 C; QĐ564 "báo anh 01 lần
+// bằng bảng trước / sau", không ô / chữ "tiết kiệm", không tô xanh lá / đỏ; bản vẽ CDO 125.Ve_Dot3 VD3_03; CDA phiếu 23 mục 82 cách B:
+// cả 03 dòng chia số lượt trò chuyện, dòng Cộng). Chỉ Chủ đọc (máy chủ 403 với vai khác). Chữ TẠM theo cột A bản vẽ – CPO gom duyệt cuối bản.
+const CHU_MDTS = {tieuDe: b => 'So token trước / sau bản ' + b, moc: (b, g, n) => 'Mốc: cập nhật ' + b + ' lúc ' + g + ' ' + n,   // TẠM VD3_03
+  truoc: '07 ngày trước', sau: '07 ngày sau', doi: 'Thay đổi', tc: 'Trò chuyện AI', nen: 'Việc nền', cong: 'Cộng',
+  dvTc: 'token mỗi lượt', dvTcCuoc: 'token mỗi lượt trò chuyện', giam: p => 'giảm\u00a0' + p + '%', tang: p => 'tăng\u00a0' + p + '%',
+  ghi: 'Token vào trung bình mỗi lượt AI chạy qua IGM360.', chuaB: n => 'Đã có ' + n + '/07 ngày sau cập nhật', chuaP: 'Đủ 07 ngày thì hiện số so.'};
+const mdTsSo = v => v == null ? '–' : soVN(v);
+const mdTsDoi = (a, b) => a == null || b == null || !a ? '–' : (b < a ? CHU_MDTS.giam : CHU_MDTS.tang)(Math.round(Math.abs(b - a) / a * 100));
+async function mdTsNap() {   // chỉ Chủ gọi; lỗi đọc → không hiện khối (ngăn Mức dùng vẫn vẽ)
+  if (typeof laChuTk !== 'function' || !laChuTk()) { D.mdTs = null; return; }
+  try { D.mdTs = await api('/mucdung/truoc_sau'); } catch (e) { D.mdTs = null; } }
+function mdTsHtml() {
+  const k = D.mdTs; if (!k || !k.moc) return ''; const C = CHU_MDTS;
+  let h = '<div class="md-bd md-ts" id="md-truocsau"><div class="md-tdb"><b>' + esc(C.tieuDe(k.ban)) + '</b><span class="r">' + esc(C.moc(k.ban, gio(k.moc), ngay(k.moc).slice(0, 5))) + '</span></div>';
+  if (!k.du) return h + '<div class="md-chua" style="height:110px"><b>' + C.chuaB(hai(k.ngay_co)) + '</b>' + C.chuaP + '</div></div>';
+  const t = k.truoc.moi_luot, s = k.sau.moi_luot;
+  h += '<div class="md-ts-bang" role="table"><span class="dau dau0" role="columnheader"></span><span class="dau so" role="columnheader">' + C.truoc
+    + '</span><span class="dau so" role="columnheader">' + C.sau + '</span><span class="dau so" role="columnheader">' + C.doi + '</span>';
+  [[C.tc, C.dvTc, 'tc'], [C.nen, C.dvTcCuoc, 'vn'], [C.cong, C.dvTcCuoc, 'cong']].forEach(([ten, dv, n], i) => { const c = i === 2 ? ' cuoi' : '';
+    h += '<span class="ten' + c + '" role="rowheader">' + ten + '<small>' + dv + '</small></span><span class="so' + c + '">' + mdTsSo(t[n]) + '</span><span class="so' + c + '">'
+      + mdTsSo(s[n]) + '</span><span class="so' + c + '">' + mdTsDoi(t[n], s[n]) + '</span>'; });
+  return h + '</div><div class="md-ghi">' + C.ghi + '</div></div>'; }
+function mdTsCuon() {   // tin chuông → Mức dùng: cuộn tới khối sau khi vẽ (ngăn nạp xong mới có khối)
+  if (!D.mdTsCuon || typeof document === 'undefined') return; const e = document.getElementById('md-truocsau'); if (!e) return;
+  D.mdTsCuon = false; e.scrollIntoView({block: 'start'}); }
+// Tin chuông token_truocsau (di = mucdung): nhánh d.di của trình bấm đặt D.mdTsCuon, ngăn nạp xong mới cuộn (d.cuon setTimeout 0 chạy trước khi có khối).
+// </MDTS>
 async function nutMucDung(t, d) {
   if (!('mdluu' in d)) return false;
   try { await api('/mucdung/tran', {tran: $('#md-tran').value.trim()}); bao(CHU_MDG.daLuu, 'xong'); } catch (e) { if (e.status) bao(cau(e.message), 'loi'); }
@@ -6407,8 +6439,8 @@ document.addEventListener('click', async ev => {
   else if ('dochet' in d) { try { await api('/thongbao/dochet', {}); } catch (e) { bao(cau(e.message), 'loi'); } await demSo(); return; }
   else if (d.di && D.anToan && d.di !== 'capnhat') { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
   else if (d.di === '08' && ('cuoc' in d || 'cuocxoa' in d)) { dongTha(); await moCuocTb(d.cuoc); }   // QĐ718: tin chuông mở đúng 01 cuộc
-  else if (d.di) { dongTha(); if (d.di === 'taikhoan' || d.di === 'ketkhoa' || d.di === 'capnhat' || d.di === 'chung') { S.trang = '09'; S.tab = d.di; napTab(); } else { S.trang = d.di; if (d.di === '09') napTab(); if (d.di === '13') napMoHinh(); if (d.di === '27') napKynang(); }   // T01-0110: tin chuông hoso_vuot mở màn 27
-    if (d.cuon) setTimeout(() => { const e = document.getElementById(d.cuon); if (e) e.scrollIntoView({block: 'start'}); }, 0); }
+  else if (d.di) { dongTha(); if (d.di === 'mucdung' || d.di === 'taikhoan' || d.di === 'ketkhoa' || d.di === 'capnhat' || d.di === 'chung') { S.trang = '09'; S.tab = d.di; napTab(); } else { S.trang = d.di; if (d.di === '09') napTab(); if (d.di === '13') napMoHinh(); if (d.di === '27') napKynang(); }   // T01-0110: tin chuông hoso_vuot mở màn 27
+    if (d.di === 'mucdung') D.mdTsCuon = true; if (d.cuon) setTimeout(() => { const e = document.getElementById(d.cuon); if (e) e.scrollIntoView({block: 'start'}); }, 0); }
   else if ('noilai' in d) { try { await api('/demso'); S.k = 'binhthuong'; bao('Đã nối lại máy chủ.', 'xong'); } catch (e) { /* vẫn mất */ } }
   else if (d.mo) { if (d.mo === 'h-2lop') datLaiDoiMay(); mo(d.mo); }
   else if ('dong' in d) dongHop();
