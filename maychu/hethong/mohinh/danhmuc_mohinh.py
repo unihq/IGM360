@@ -687,12 +687,12 @@ def dat_macdinh(loai_viec: str, mohinh_id: str | None = None, thumuc=None, nguon
         if ma:
             dong = next((r for r in (dong_cua(d["id"], ma, thumuc) for d in cung) if r), None)
             if not dong:
-                raise ValueError("Mô hình không còn dùng được")
+                raise ValueError("Mô hình này không còn dùng được. Chọn mô hình khác.")   # P17-13 cột A gom chữ 0.11.0 (QĐ781), cùng câu trochuyen.CHU_MH_SAI
             mohinh_id = dong["id"]
         else:
             nguon_id = cung[0]["id"]
     if mohinh_id is not None and not mot(mohinh_id, thumuc):
-        raise ValueError("Mô hình không còn dùng được")
+        raise ValueError("Mô hình này không còn dùng được. Chọn mô hình khác.")   # P17-13 (QĐ781)
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
         if mohinh_id is None and nguon_id is not None:

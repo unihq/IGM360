@@ -41,7 +41,7 @@ _COT = ("id", "hoithoai_id", "ma_lienket", "duongdan_tuchon", "nhan", "moc_tin_i
 
 CHU = {
     "dai": "Địa chỉ link cần từ 03 đến 64 ký tự.",   # TAM P15-06 – chờ anh chốt (QĐ648)
-    "trung": "Địa chỉ đã dùng, chọn địa chỉ khác",   # TAM QĐ733 (thay P15-07) – chờ anh chốt (QĐ648)
+    "trung": "Địa chỉ này đã có link khác dùng. Chọn địa chỉ khác.",   # P15-07 cột A gom chữ 0.11.0 (QĐ733, QĐ781)
     "nhan": "Tên quá dài",   # QĐ208 #18 (cùng câu đổi tên cuộc)
     "khong_ton_tai": "Link không tồn tại",   # TAM P15-14 – chờ anh chốt (QĐ648)
     "khong_ton_tai_2": "Link đã bị thu hồi hoặc không đúng. Hỏi lại người gửi link.",   # TAM P15-14

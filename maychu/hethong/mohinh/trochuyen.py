@@ -1180,7 +1180,7 @@ KHOA_TC = ("mohinh_id", "muc", "nhanh")   # khóa thân A27; khóa vắng = gi�
 MUC_HOP_LE = frozenset(congai.MUC_CLAUDE) | frozenset(congai.MUC_CODEX)   # QĐ441: mức Claude ∪ Codex ("none" không dùng)
 CHU_TC_SAI = "Tùy chọn không hợp lệ"   # TẠM (bảng CHU) – trang không gửi thân sai, câu chỉ hiện khi gọi đường thẳng
 CHU_MUC_SAI = "Mức suy nghĩ không hợp lệ"   # TẠM (bảng CHU) – như trên
-CHU_MH_SAI = "Mô hình không còn dùng được"   # dùng lại câu `danhmuc_mohinh.dat_macdinh`
+CHU_MH_SAI = "Mô hình này không còn dùng được. Chọn mô hình khác."   # P17-13 cột A gom chữ 0.11.0 (QĐ781); cùng câu với `danhmuc_mohinh.dat_macdinh`
 
 
 class TuyChonSai(ValueError):

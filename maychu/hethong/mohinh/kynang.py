@@ -36,14 +36,14 @@ CHU = {
     "khong_doi": "{ten}: nội dung giống bản {n} đang dùng, không tạo bản mới.",   # (17)
     "tai_xong": "Đã tải lên {ten} – bản {n}. AI dùng từ lượt sau.",              # (18)  – {ten} = `ten_hien` (N1)
 }
-# TẠM – chưa có ở QĐ (P7): câu báo của đường gọi màn 27
+# Câu báo của đường gọi màn 27 – Q16–Q20 cột A gom chữ 0.11.0 (QĐ780 đóng bản; anh duyệt QĐ781)
 CHU_PHULUC = "Phụ lục: {chu_de}"   # QĐ640 (22) – trùng `CHU_KN['22']` của giao diện (N1)
 CHU_TAM = {
-    "khong_co": "Không có kỹ năng, quy tắc này",
-    "khong_co_ban": "Không có bản này",
-    "ban_dang_dung": "Bản này đang dùng",
-    "khong_ngung": "Bộ quy tắc chung và bản nền quy tắc học không có Ngừng",
-    "thieu_git": "Máy chủ chưa lưu được tệp quy tắc (thiếu git hoặc kho lỗi). Bản đang dùng giữ nguyên.",
+    "khong_co": "Không còn kỹ năng, quy tắc này – tải lại màn để xem danh sách mới.",   # Q16
+    "khong_co_ban": "Không còn bản này – tải lại để xem các bản.",   # Q17
+    "ban_dang_dung": "Bản này đang dùng – chọn bản khác để trả về.",   # Q18
+    "khong_ngung": "Bộ quy tắc chung và bản nền quy tắc học luôn dùng, không có Ngừng.",   # Q19
+    "thieu_git": "Máy chủ chưa lưu được tệp quy tắc. Bản đang dùng giữ nguyên.",   # Q20
 }
 _COT = ("id", "ma", "ten", "phienban", "trangthai", "hieuluc_tu", "hieuluc_den", "tao_luc", "mota_khinao", "noidung",
         "nguon")

@@ -102,7 +102,7 @@ class KiemT601(NenP15):
         self.assertEqual(self.so_dong(ht), (4, 1))                                                # 02 link + 02 dòng giữ chỗ (a×64, ty-gia-myr – QĐ734)
         # QĐ733 (anh "Chọn B" 01/12 08:29; đính chính N-C6-3): địa chỉ + mã của link ĐÃ THU HỒI giữ chỗ → 409, câu TẠM
         r = c.post(f"/api/chiase/{moi}/doi", json={"duongdan": "ty-gia-moi"}, headers=H)
-        self.assertEqual((r.status_code, r.json()["detail"]), (409, "Địa chỉ đã dùng, chọn địa chỉ khác"))
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, "Địa chỉ này đã có link khác dùng. Chọn địa chỉ khác."))   # chữ đổi theo gom chữ 0.11.0 (P15-07 cột A)
         with closing(ketnoi.mo("Bot", self.dl)) as cn:                                       # mã link đã thu hồi đúng dạng địa chỉ
             cn.execute("UPDATE chiase_lienket SET ma_lienket = 'ma-cu-thu-hoi-0123456789' WHERE ma_lienket = ?", (ma,))
             cn.commit()
