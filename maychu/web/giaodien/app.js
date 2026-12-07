@@ -38,6 +38,7 @@ const CUM = ['Việc nền', 'mục Chờ duyệt', 'mục Két khóa', 'mục B
   'Mở trang', 'TikTok Shop', 'mã sàn'];   // N12, T1
 CUM.push('trả về', 'giữ được', 'an toàn', 'bản sao Drive');   // Y38d N35: câu 25, 30, 40 không ngắt giữa cụm
 CUM.push('Khóa API', 'khởi động', 'chưa được', 'Dữ liệu', 'dữ liệu');   // Y38f U14 L1 (A1), L2 (A6, A7)
+CUM.push('đường D', 'Thứ tự dùng');   // SUA-T1013 (CDO t1013_suathu; QĐ678, không ngắt dòng giữa cụm từ): cột Loại việc, Mô hình khổ 1024 không ngắt giữa cụm
 // Số luôn đi liền chữ đứng sau (04 dòng, 1.240 dòng); "tài khoản 01", "ưu tiên 2", "bản 0.5.0", "02 lớp" không tách.
 const cum = s => { let r = esc(s).replace(/(?<![\p{L}\d])(\d+(?:[.,]\d+)*) (?=\p{L})/gu, '$1&nbsp;');
   CUM.forEach(c => { c = (typeof xh === 'function' ? xh : String)(c); r = r.split(c).join(c.replace(/ /g, '&nbsp;')); });   // (d) 'chờ {gọi}'
@@ -1891,13 +1892,13 @@ function veMoHinh() {
   $('#md-ghichu').textContent = CHU_TTD.M04.replace('{viecnen_chung}', nbsp(LV.viecnen_chung || ''));   // 0.11.0 PD94 (QĐ705 (1), (2)): M04 thay câu cũ
   $('#ds-mohinh').innerHTML = '<div class="hang tieu-de" style="' + cot + '"><span>Loại việc</span><span>Mô hình</span><span>Mức suy nghĩ</span><span>Nguồn</span><span></span></div>'
     + Object.entries(LV).map(([k, v]) => { const x = mdLoai(k);   // Z10c: x.m trống = "Mặc định của nguồn" x.g
-      if (k === 'trochuyen') return '<div class="hang" style="' + cot + '"><b class="rong-mb">' + esc(v) + '</b><span data-l="Mô hình" class="ttd-md">'   // M01–M03 (QĐ705 (1))
-        + ttdIc('arrow-down-wide-narrow', 'var(--xanh-chu)', 16) + esc(CHU_TTD.M01) + '</span>' + (typeof mdlvO === 'function' ? mdlvO(k) : '') + '<span data-l="Nguồn">'
+      if (k === 'trochuyen') return '<div class="hang" style="' + cot + '"><b class="rong-mb">' + cum(v) + '</b><span data-l="Mô hình" class="ttd-md">'   // M01–M03 (QĐ705 (1))
+        + ttdIc('arrow-down-wide-narrow', 'var(--xanh-chu)', 16) + cum(CHU_TTD.M01) + '</span>' + (typeof mdlvO === 'function' ? mdlvO(k) : '') + '<span data-l="Nguồn">'
         + (dau ? cum(CHU_TTD.M02.replace('{nguồn thẻ đầu}', tenNguon(dau.goi ? {goi: dau.goi} : dau).replace(/\u00a0/g, ' '))) : 'Chưa có nguồn')
         + '</span><button class="btn-chu" data-ttd-cuon>' + ICON.pencil + 'Đổi</button></div>';
       const mat = ((D.dsmh && D.dsmh.macdinh_ct) || {})[k] && D.dsmh.macdinh_ct[k].mat;   // Đ6: nhóm đã đặt không còn tài khoản
       const iVn = k === 'viecnen_chung' ? ' <button class="nut-ico nho" data-ivn title="' + CHU_VN + '">' + icoMau(ICON['info'], 'var(--phu)', 14) + '</button>' : '';
-      return '<div class="hang" style="' + cot + '"><b class="rong-mb' + (iVn ? ' ten-i' : '') + '">' + (iVn ? '<span>' + cum(v) + '</span>' : esc(v)) + iVn + '</b><span data-l="Mô hình"' + (x && x.m ? ' title="Bản cụ thể: ' + esc(x.m.ma) + '"'
+      return '<div class="hang" style="' + cot + '"><b class="rong-mb' + (iVn ? ' ten-i' : '') + '">' + (iVn ? '<span>' + cum(v) + '</span>' : cum(v)) + iVn + '</b><span data-l="Mô hình"' + (x && x.m ? ' title="Bản cụ thể: ' + esc(x.m.ma) + '"'
         : mat ? ' title="Nguồn đã đặt không còn tài khoản nào: dùng nguồn ưu tiên 1"' : '') + '>'
         + (x && x.m ? esc(tenMh(x.m.ma, x.g.nhom, x.g)) : 'Mặc định của nguồn') + '</span>' + (typeof mdlvO === 'function' ? mdlvO(k) : '') + '<span data-l="Nguồn">'
         + (x ? cum(tenNguon(x.g)) : (dau ? cum(tenNguon(dau)) : 'Chưa có nguồn')) + '</span><button class="btn-chu" data-doimd="' + k + '">' + ICON.pencil + 'Đổi</button></div>'; }).join('')
@@ -4647,10 +4648,12 @@ function mdlvO(k) {   // ô "Mức suy nghĩ" của 01 dòng
   return '<span data-l="' + CHU_TC['15'][0] + '"><span class="mdlv-o"><button type="button" class="mh-nut muc-nut' + (mo ? ' mo' : '') + '" data-lvmuc="' + k + '"'
     + (khoa || ro ? ' aria-disabled="true" title="' + esc(khoa ? CHU_HD.khoa : CHU_MDLV_KHOA) + '"' : ' aria-expanded="' + mo + '"') + ' aria-label="' + CHU_TC['15'][0] + ': ' + esc(ten) + '">'
     + esc(ten) + icoMau(ICON['chevron-down'], 'var(--phu)', 14) + '</button>' + (mo ? mucHop({...x, lv: k, chon: dat}) : '') + '</span></span>'; }
-function mdlvSau() {   // điện thoại: hộp rộng theo thẻ dòng (CSS trái / phải 16), mở ngay dưới chip (bản vẽ A)
+function mdlvSau() {   // điện thoại / bảng hẹp thành thẻ (SUA-T1013, khổ 900 / 768): hộp rộng theo thẻ dòng (CSS trái / phải 16), mở ngay dưới chip (bản vẽ A)
   if (typeof document === 'undefined' || !document.querySelector) return;
   const n = document.querySelector('#ds-mohinh .muc-noi'), app = document.querySelector('#app');
-  if (!n || !app || !app.classList.contains('mb')) return;
+  const td = document.querySelector('#ds-mohinh .hang.tieu-de');
+  const the = !!app && (app.classList.contains('mb') || (!!td && typeof getComputedStyle === 'function' && getComputedStyle(td).display === 'none'));
+  if (!n || !the) return;
   const hg = n.closest('.hang'), c = n.parentElement.querySelector('.muc-nut'); if (!hg || !c || !c.getBoundingClientRect) return;
   n.style['top'] = Math.round(c.getBoundingClientRect().bottom - hg.getBoundingClientRect().top + 6) + 'px'; }
 function mdlvVe() { if (D.md && $('#ds-mohinh')) veMoHinh(); if (typeof veHangDuoi === 'function') veHangDuoi(); }

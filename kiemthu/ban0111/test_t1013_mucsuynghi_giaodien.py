@@ -135,7 +135,7 @@ class KiemBang(unittest.TestCase):   # bảng loại việc màn 13 (khung bài 
 
     def test_css(self):   # bản vẽ A: hộp mở dưới chip, canh phải; điện thoại rộng theo thẻ dòng
         ix = doc("index.html")
-        for x in ("#ds-mohinh{overflow:visible}", ".mdlv-o{position:relative;display:inline-flex}",
+        for x in ("#ds-mohinh{overflow:visible;container-type:inline-size}",   # SUA-T1013: thêm container (khổ 900 / 768 thành thẻ) ".mdlv-o{position:relative;display:inline-flex}",
                   ".mdlv-o .muc-noi{top:calc(100% + 6px);bottom:auto;left:auto;right:0;text-align:left;font-weight:400}",
                   ".mb #ds-mohinh .hang{position:relative;align-items:start}", ".mb .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none}"):
             self.assertIn(x, ix)

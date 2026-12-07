@@ -889,10 +889,12 @@ body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
 .muc-noi{width:400px}.hm-noi{width:300px}
 /* 0.11.1 T10-13 (QĐ777, bản vẽ A): chip + hộp Mức suy nghĩ ở bảng loại việc màn 13 – hộp mở dưới chip, canh phải chip; điện thoại
    rộng theo thẻ dòng (trái / phải 16), nhãn trong thẻ canh trên (QĐ678) */
-#ds-mohinh{overflow:visible}
+#ds-mohinh{overflow:visible;container-type:inline-size}
 .mdlv-o{position:relative;display:inline-flex}
 .mdlv-o .muc-noi{top:calc(100% + 6px);bottom:auto;left:auto;right:0;text-align:left;font-weight:400}
 .mb #ds-mohinh .hang{position:relative;align-items:start}
+/* SUA-T1013 (CDO t1013_suathu; bản vẽ A "0 tràn", QĐ678; tiền lệ QA C08 #ds-phien): bảng loại việc < 680 px (khổ 900 / 768) thành thẻ – cột Mức cần ≥ 122 px, bảng khổ 1024 rộng 696 px giữ bảng */
+@container (max-width: 679px){#ds-mohinh .hang.tieu-de{display:none} #ds-mohinh .hang{grid-template-columns:1fr 1fr!important;gap:8px 12px;padding:14px 16px;position:relative;align-items:start} #ds-mohinh .hang>[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--phu);font-weight:600} #ds-mohinh .hang>.rong-mb{grid-column:1/-1} #ds-mohinh .mdlv-o{position:static}#ds-mohinh .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none}}
 .mb .mdlv-o{position:static}
 .mb .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none}
 .mb .mdlv-o .muc-nhan b{white-space:normal;text-align:center;flex:1;min-width:0}   /* SUA-T1013 (CDO SOAT-0111-CDO-T1013, QĐ777 bản vẽ A "0 tràn", QĐ678): khổ 360 nhãn giữa xuống 02 dòng, không tràn hộp */
@@ -2958,7 +2960,7 @@ body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 a
   <path d="M11 4h10" />
   <path d="M11 8h7" />
   <path d="M11 12h4" />
-</svg><span><span id="ttd-dong1">Thứ tự dùng: kéo thẻ hoặc bấm ⇅ để đổi; ưu&nbsp;tiên&nbsp;1&nbsp;hết hạn&nbsp;mức thì sang ưu&nbsp;tiên&nbsp;2, rồi khóa&nbsp;API. </span>Số việc AI chạy cùng lúc: <b class="chu-den" id="md-songsong"></b> (đổi ở Cài&nbsp;đặt&nbsp;›&nbsp;Thông&nbsp;số).</span></div>
+</svg><span><span id="ttd-dong1">Thứ&nbsp;tự&nbsp;dùng: kéo thẻ hoặc bấm ⇅ để đổi; ưu&nbsp;tiên&nbsp;1&nbsp;hết hạn&nbsp;mức thì sang ưu&nbsp;tiên&nbsp;2, rồi khóa&nbsp;API. </span>Số việc AI chạy cùng lúc: <b class="chu-den" id="md-songsong"></b> (đổi ở Cài&nbsp;đặt&nbsp;›&nbsp;Thông&nbsp;số).</span></div>
       <div class="luoi3 goi3" id="ds-nguonai"></div>
       <div class="dau-muc"><span class="t16 b7">Mô hình mặc định theo loại việc</span><span class="phu t13" id="md-ghichu">Việc nào chưa đặt thì dùng mô hình mặc định của nguồn ưu tiên 1</span></div>
       <div class="bang" id="ds-mohinh"></div>
