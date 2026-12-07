@@ -3,6 +3,28 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 chữ cái) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.11.0
+Tóm tắt: Linh vật nổi, nghe đọc, ô nhập mới
+Nâng dữ liệu: không
+- Trò chuyện AI: ô nhập nhiều dòng (Enter gửi, Shift + Enter xuống dòng); nút +, kéo thả, dán ảnh để gửi kèm tệp; AI đọc được chữ trong tệp Word, Excel, PDF.
+- Hàng dưới ô nhập: chọn mô hình và mức suy nghĩ, vòng hạn mức, micro ghi âm thành chữ; mỗi cuộc nhớ riêng mô hình và mức suy nghĩ.
+- Gõ thêm khi AI đang trả lời: câu xếp hàng chờ (tối đa 10 câu); nút Dừng và phím Esc; Tua lại từ 01 câu để hỏi lại từ đó.
+- Tin AI: vẽ bảng, danh sách, khối lệnh có nút sao chép; hiệu ứng đang nghĩ, "Đã chạy n bước", nguồn tham khảo.
+- Dưới mỗi tin: thả cảm xúc, trích tin để hỏi tiếp, sao chép, nghe đọc; nút chọn nhanh khi AI hỏi lại; gợi ý câu tiếp theo (bật ở nút +); gõ "/" để mở danh sách lệnh.
+- Ghim tin: thanh ghim ở đầu cuộc, danh sách ghim, "Đưa lên đầu"; thanh mốc câu hỏi để nhảy nhanh tới câu đã hỏi.
+- Vùng tin tự theo tin mới; nút tròn về tin mới nhất.
+- Danh sách hội thoại: menu ⋯ đổi tên, lưu trữ, xóa; tải thêm khi cuộn.
+- Cuộc đã xóa: xem lại (chỉ đọc), Lấy lại, Xóa vĩnh viễn.
+- Cuộc dài: AI tự tóm các lượt cũ để đọc tiếp; xem bản tóm, bật hoặc tắt ở Thông số.
+- Chia sẻ link: trang link xem và tải được tệp AI tạo; mã QR, "Tải ảnh QR" ra tệp ảnh nền trắng; Quản lý link ghi trạng thái cuộc.
+- Nghe đọc câu trả lời: chọn giọng ở Cài đặt › Giọng nói, bấm Nghe đọc ở từng tin.
+- Linh vật nổi ở mọi màn, đổi vẻ mặt theo lượt AI, hợp chế độ Tối; chỉnh cỡ, thay ảnh riêng (chỉ Chủ); bấm linh vật mở menu nhanh, tự thêm, bỏ, sắp mục ở Cài đặt › Linh vật.
+- Màn "Kỹ năng, quy tắc": xem, sửa kỹ năng và quy tắc của AI; duyệt đề xuất kỹ năng; AI ghi tệp phải qua bước duyệt.
+- AI xưng hô theo từng người dùng; hồ sơ gửi AI tối đa 4.000 ký tự, có báo khi rút gọn.
+- Thứ tự dùng nguồn AI; tự chuyển tài khoản khi hết hạn mức; dọn tệp phiên Codex quá 30 ngày.
+- Sao lưu hằng ngày thêm bộ não, hồ sơ và tệp giữ cùng link.
+- AI gọi công cụ lạ: dừng cả lượt, báo chuông.
+
 ## 0.10.1
 Tóm tắt: Đầu màn đứng yên, thanh trái mới
 Nâng dữ liệu: không

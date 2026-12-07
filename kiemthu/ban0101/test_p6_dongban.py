@@ -32,10 +32,17 @@ class KiemDongBan(unittest.TestCase):
         ngoai = [x for x in doi if not x.startswith(CHO_PHEP) and x not in CHO_PHEP_TEP]
         self.assertEqual(ngoai, [], "tệp đổi ngoài 05 chỗ cho phép")
 
+    @unittest.skipUnless(shutil.which("git"), "máy không có git")
     def test_pd23_thaydoi_khop_version(self):   # CPO chốt A: VERSION + mục THAYDOI anh duyệt lưu cùng 01 lần ("Bản 0.10.1")
         from maychu.hethong import capnhat
-        ban = (GOC / "VERSION").read_text(encoding="utf-8").strip()
-        muc = next((m for m in capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8")) if m["ban"] == ban), None)
+        # 0.11.0 (QĐ780 đóng bản): VERSION lên 0.11.0 – đọc VERSION, THAYDOI ở mốc main 0.10.1 (MOC_HET, cùng cách khóa trên);
+        # câu kiểm giữ nguyên; bản 0.11.0 kiểm ở kiemthu/ban0110/test_dongban_0110.py
+        doc = lambda tep: subprocess.run(["git", "show", MOC_HET + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+        rv, rt = doc("VERSION"), doc("THAYDOI.md")
+        if rv.returncode or rt.returncode:
+            self.skipTest("máy chạy không có commit mốc d9a2bc5")
+        ban = rv.stdout.strip()
+        muc = next((m for m in capnhat.phan_tich_thaydoi(rt.stdout) if m["ban"] == ban), None)
         self.assertIsNotNone(muc, f"THAYDOI thiếu mục {ban}")
         self.assertIn(ban, ("0.10.0", "0.10.1"))
         if ban == "0.10.1":   # 0.10.1 không nâng lược đồ (PD22)
