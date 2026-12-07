@@ -1762,8 +1762,12 @@ body.dien-thoai .tha-tk .tha-muc,body.dien-thoai .tl-nutchu,body.dien-thoai .tl-
 .md-ts-bang>span{padding:10px 12px;border-bottom:1px solid var(--ke);min-width:0}.md-ts-bang>.dau{font-size:12px;font-weight:600;color:var(--phu);padding-top:4px;padding-bottom:6px}
 .md-ts-bang>.so{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .md-ts-bang>.ten{font-weight:600}.md-ts-bang>.ten small{display:block;font-size:12px;font-weight:400;color:var(--phu)}.md-ts-bang>.cuoi{border-bottom:0}
-.mb .md-ts-bang{grid-template-columns:repeat(3,minmax(0,1fr))}.mb .md-ts-bang>.dau0{display:none}.mb .md-ts-bang>.ten{grid-column:1/-1;border-bottom:0;padding-bottom:0}
-.mb .md-ts-bang>span{padding-left:4px;padding-right:4px}
+/* SUA-T1014 (CDO SOAT-0111-CDO-T1014, số đo t1014_197bff0_va2 / va3; QĐ785, QĐ678, không ngắt cụm): theo bề rộng khối, không theo .mb */
+.md-ts{container-type:inline-size}
+@container (max-width: 559px){.md-ts-bang{grid-template-columns:repeat(3,minmax(0,1fr))}.md-ts-bang>.dau0{display:none}.md-ts-bang>.ten{grid-column:1/-1;border-bottom:0;padding-bottom:0}.md-ts-bang>span{padding-left:4px;padding-right:4px}}
+@container (max-width: 299px){.md-ts-bang>.dau.so{white-space:normal}}
+@container (max-width: 239px){.md-ts-bang{grid-template-columns:1fr}.md-ts-bang>.dau{display:none}.md-ts-bang>.so{text-align:left;padding-top:4px;padding-bottom:4px;border-bottom:0}.md-ts-bang>.so::before{content:attr(data-l);display:block;font-size:11px;font-weight:600;color:var(--phu)}.md-ts-bang>.so.cuoi:last-child{padding-bottom:10px}}
+.mb .md-ts{scroll-margin-top:68px}
 .md-chua{border:1px dashed var(--vien);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;color:var(--phu);font-size:13px;text-align:center;padding:16px}.md-chua b{color:var(--chu);font-weight:600}
 .md-nsg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
 .md-nsm{display:flex;flex-direction:column;gap:6px;min-width:0}.md-tml{font-size:13px;font-weight:600;color:var(--chu)}

@@ -56,18 +56,19 @@ class KiemKhoi(unittest.TestCase):
         kq = chay("API_TRA = {moc: '2026-12-01T08:30:00+07:00', ban: '0.11.0', ngay_co: 3, so_ngay: 7, du: false}; await mdTsNap();"
                   "console.log(JSON.stringify(mdTsHtml()));")
         self.assertIn('id="md-truocsau"', kq)
-        self.assertIn("So token trước / sau bản 0.11.0", kq)
-        self.assertIn("Mốc: cập nhật 0.11.0 lúc ", kq)
+        self.assertIn("So token trước / sau bản" + NB + "0.11.0", kq)         # SUA-T1014: số bản dính chữ trước
+        self.assertIn("Mốc: cập nhật" + NB + "0.11.0 lúc ", kq)
         self.assertIn("<b>Đã có 03/07 ngày sau cập nhật</b>Đủ 07 ngày thì hiện số so.", kq)
         self.assertNotIn("md-ts-bang", kq)
 
     def test_du_bang_03_dong(self):   # cách B: Trò chuyện AI, Việc nền, Cộng; giảm / tăng dính số
         kq = chay("API_TRA = " + json.dumps(DU) + "; await mdTsNap(); console.log(JSON.stringify(mdTsHtml()));")
-        for x in ("07 ngày trước", "07 ngày sau", "Thay đổi", "Trò chuyện AI<small>token mỗi lượt</small>",
+        for x in ('role="columnheader">07&nbsp;ngày trước</span>', 'role="columnheader">07&nbsp;ngày sau</span>',   # SUA-T1014: chỉ ngắt sau cụm "07 ngày" (CPO 18:33)
+                  'role="columnheader">Thay đổi</span>', "Trò chuyện AI<small>token mỗi lượt</small>",
                   "Việc nền<small>token mỗi lượt trò chuyện</small>", "Cộng<small>token mỗi lượt trò chuyện</small>",
-                  '<span class="so">2.000</span><span class="so">1.200</span><span class="so">giảm' + NB + '40%</span>',
-                  '<span class="so">200</span><span class="so">400</span><span class="so">tăng' + NB + '100%</span>',
-                  '<span class="so cuoi">2.200</span><span class="so cuoi">1.600</span><span class="so cuoi">giảm' + NB + '27%</span>',
+                  '<span class="so" data-l="07 ngày trước">2.000</span><span class="so" data-l="07 ngày sau">1.200</span><span class="so" data-l="Thay đổi">giảm' + NB + '40%</span>',
+                  '<span class="so" data-l="07 ngày trước">200</span><span class="so" data-l="07 ngày sau">400</span><span class="so" data-l="Thay đổi">tăng' + NB + '100%</span>',
+                  '<span class="so cuoi" data-l="07 ngày trước">2.200</span><span class="so cuoi" data-l="07 ngày sau">1.600</span><span class="so cuoi" data-l="Thay đổi">giảm' + NB + '27%</span>',
                   "Token vào trung bình mỗi lượt AI chạy qua IGM360."):
             self.assertIn(x, kq)
         self.assertEqual(kq.count('role="rowheader"'), 3)
@@ -79,7 +80,7 @@ class KiemKhoi(unittest.TestCase):
         d = json.loads(json.dumps(DU))
         d["truoc"]["moi_luot"] = {"tc": None, "vn": None, "cong": None}
         kq = chay("API_TRA = " + json.dumps(d) + "; await mdTsNap(); console.log(JSON.stringify(mdTsHtml()));")
-        self.assertIn('<span class="so">–</span><span class="so">1.200</span><span class="so">–</span>', kq)
+        self.assertIn('<span class="so" data-l="07 ngày trước">–</span><span class="so" data-l="07 ngày sau">1.200</span><span class="so" data-l="Thay đổi">–</span>', kq)
 
     def test_cuon_toi_khoi_khi_bam_tin(self):
         kq = chay("D.mdTsCuon = true; mdTsCuon(); const a = CUON; D.coKhoi = true; mdTsCuon(); mdTsCuon();"
@@ -107,7 +108,7 @@ class KiemGan(unittest.TestCase):
 
     def test_css(self):
         self.assertIn(".md-ts-bang{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));font-size:14px}", self.html)
-        self.assertIn(".mb .md-ts-bang>.ten{grid-column:1/-1;border-bottom:0;padding-bottom:0}", self.html)
+        self.assertIn(".md-ts-bang>.ten{grid-column:1/-1;border-bottom:0;padding-bottom:0}", self.html)   # SUA-T1014: trong @container 559
 
 
 if __name__ == "__main__":
