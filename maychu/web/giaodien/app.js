@@ -5840,7 +5840,7 @@ function veMucDung() {
 // <MDTS> 0.11.1 T10-14 – T33 (4) khối bảng token trước / sau cập nhật 0.11.0 ở Cài đặt › Mức dùng (QĐ785 C; QĐ564 "báo anh 01 lần
 // bằng bảng trước / sau", không ô / chữ "tiết kiệm", không tô xanh lá / đỏ; bản vẽ CDO 125.Ve_Dot3 VD3_03; CDA phiếu 23 mục 82 cách B:
 // cả 03 dòng chia số lượt trò chuyện, dòng Cộng). Chỉ Chủ đọc (máy chủ 403 với vai khác). Chữ TẠM theo cột A bản vẽ – CPO gom duyệt cuối bản.
-const CHU_MDTS = {tieuDe: b => 'So token trước / sau bản\u00a0' + b, moc: (b, g, n) => 'Mốc: cập nhật\u00a0' + b + ' lúc ' + g + '\u00a0' + n,   // TẠM VD3_03; số bản / giờ ngày dính chữ trước (SUA-T1014, không ngắt cụm)
+const CHU_MDTS = {tieuDe: b => 'So token trước / sau bản\u00a0' + b, moc: (b, g, n) => 'Mốc: cập\u00a0nhật\u00a0' + b + ' lúc ' + g + '\u00a0' + n,   // TẠM VD3_03; số bản / giờ ngày dính chữ trước, "cập nhật" không ngắt (SUA-T1014, QA LOI-0111-QA-G14)
   truoc: '07 ngày trước', sau: '07 ngày sau', doi: 'Thay đổi', tc: 'Trò chuyện AI', nen: 'Việc nền', cong: 'Cộng',
   dvTc: 'token mỗi lượt', dvTcCuoc: 'token mỗi lượt trò chuyện', giam: p => 'giảm\u00a0' + p + '%', tang: p => 'tăng\u00a0' + p + '%',
   ghi: 'Token vào trung bình mỗi lượt AI chạy qua IGM360.', chuaB: n => 'Đã có ' + n + '/07 ngày sau cập nhật', chuaP: 'Đủ 07 ngày thì hiện số so.'};

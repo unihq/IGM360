@@ -33,7 +33,7 @@ class KiemKhoiHep(unittest.TestCase):
         self.assertIn("role=\"columnheader\">' + cum(C.truoc)", self.js)          # "07 ngày" dính (CPO 18:33)
         self.assertIn("role=\"columnheader\">' + cum(C.sau)", self.js)
         self.assertIn("tieuDe: b => 'So token trước / sau bản\\u00a0' + b", self.js)
-        self.assertIn("'Mốc: cập nhật\\u00a0' + b + ' lúc ' + g + '\\u00a0' + n", self.js)
+        self.assertIn("'Mốc: cập\\u00a0nhật\\u00a0' + b + ' lúc ' + g + '\\u00a0' + n", self.js)   # QA LOI-0111-QA-G14: 768 ngắt 'cập' / 'nhật'
         self.assertEqual(self.js.count("data-l=\"' + C.truoc + '\""), 1)            # nhãn cho khối ≤ 239 px xếp dọc
         self.assertEqual(self.js.count("data-l=\"' + C.sau + '\""), 1)
         self.assertEqual(self.js.count("data-l=\"' + C.doi + '\""), 1)

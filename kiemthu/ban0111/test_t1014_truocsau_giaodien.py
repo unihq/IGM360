@@ -57,7 +57,7 @@ class KiemKhoi(unittest.TestCase):
                   "console.log(JSON.stringify(mdTsHtml()));")
         self.assertIn('id="md-truocsau"', kq)
         self.assertIn("So token trước / sau bản" + NB + "0.11.0", kq)         # SUA-T1014: số bản dính chữ trước
-        self.assertIn("Mốc: cập nhật" + NB + "0.11.0 lúc ", kq)
+        self.assertIn("Mốc: cập" + NB + "nhật" + NB + "0.11.0 lúc ", kq)   # QA LOI-0111-QA-G14: cụm "cập nhật" không ngắt
         self.assertIn("<b>Đã có 03/07 ngày sau cập nhật</b>Đủ 07 ngày thì hiện số so.", kq)
         self.assertNotIn("md-ts-bang", kq)
 
