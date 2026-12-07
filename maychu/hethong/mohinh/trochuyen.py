@@ -101,11 +101,12 @@ def _bay_gio() -> str:
 
 def _ghi_tin(cn, hoithoai_id: str, vai: str, noidung: str, nhatky_ai_id=None, *, ma: str | None = None,
              trangthai: str | None = None, tra_loi_cho: str | None = None, phu: dict | None = None,
-             tep: list | None = None) -> dict:
+             tep: list | None = None, kenh_nguon: str | None = None) -> dict:
     """Hàm ghi H08 duy nhất (thiết kế 0.8 Q5). Y40b L1: tin + bảng nối + bảng ảo + `cap_nhat_luc` trong 01 giao dịch; người gọi
     chưa mở giao dịch thì hàm tự mở `BEGIN IMMEDIATE`, lỗi ở bước nào thì `ROLLBACK` (không còn tin thiếu chỉ mục).
     N0: `ma` (mã tin định sẵn, để G02 ghi trước tin hỏi), `trangthai`, `tra_loi_cho`, `phu` (H08 `phu_json`, QĐ350).
-    0.11.0 PD17: `tep` = tệp đính kèm của tin hỏi [{ma_tep, ten, co}] → H08 `tep_json` (cột có sẵn, 0 cột mới)."""
+    0.11.0 PD17: `tep` = tệp đính kèm của tin hỏi [{ma_tep, ten, co}] → H08 `tep_json` (cột có sẵn, 0 cột mới).
+    0.11.1 T10-11b: `kenh_nguon` (cột có sẵn) – lời nói trong cuộc gọi giọng ghi "goi_giong" (CDA 84 (3))."""
     t = {"id": ma or maso.tao(), "hoithoai_id": hoithoai_id, "vai": vai, "noidung": noidung, "nhatky_ai_id": nhatky_ai_id,
          "luc": _bay_gio(), "trangthai": trangthai, "tra_loi_cho": tra_loi_cho, "phu": phu}
     if tep:
@@ -115,10 +116,10 @@ def _ghi_tin(cn, hoithoai_id: str, vai: str, noidung: str, nhatky_ai_id=None, *,
         cn.execute("BEGIN IMMEDIATE")
     try:
         cn.execute("INSERT INTO tinnhan (id, hoithoai_id, vai, noidung, nhatky_ai_id, luc, trangthai, tra_loi_cho, phu_json,"
-                   " tep_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   " tep_json, kenh_nguon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                    (t["id"], hoithoai_id, vai, noidung, nhatky_ai_id, t["luc"], trangthai, tra_loi_cho,
                     json.dumps(phu, ensure_ascii=False) if phu else None,
-                    json.dumps(tep, ensure_ascii=False) if tep else None))
+                    json.dumps(tep, ensure_ascii=False) if tep else None, kenh_nguon))
         timchu.ghi_tin(cn, t["id"], noidung)   # 0.8.0 (QĐ229): chỉ mục tìm chữ cùng giao dịch
         cn.execute("UPDATE hoithoai SET cap_nhat_luc = ? WHERE id = ?", (t["luc"], hoithoai_id))
         if tu_mo:

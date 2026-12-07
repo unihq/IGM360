@@ -58,6 +58,12 @@ async def vongdoi(_app: FastAPI):
         except Exception:  # noqa: BLE001
             import logging
             logging.getLogger(__name__).exception("mở lại tự nâng công cụ AI lỗi")
+        try:   # 0.11.1 T10-11b: cuộc gọi giọng còn 'dang_goi' do máy chủ tắt giữa cuộc → 'loi' (không chặn tua lại mãi)
+            from maychu.hethong.giong import goi as giong_goi
+            giong_goi.don_cuoc_treo()
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).exception("dọn cuộc gọi giọng treo lỗi")
         try:   # QĐ279 (PTD-15 6.2 điểm 3): dọn 01 lần tệp sao lưu đã dồn, dòng chờ mất tệp; chạy lại không đổi gì
             from maychu.dulieu import saoluu
             saoluu.don_khi_khoidong()

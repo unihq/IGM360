@@ -1466,6 +1466,75 @@ def giong_goi_trangthai(p: dict = Depends(can_dang_nhap)):
     return giong_goi.trang_thai(p)
 
 
+def _loi_goi(ma: str, http: int) -> JSONResponse:
+    return JSONResponse({"detail": ma, "ma": ma}, status_code=http)   # CPO TRA-HOI-T1011b (1): khuôn {"detail", "ma"}
+
+
+@router.post("/giong/goi")
+async def giong_goi_bat(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-11b (QĐ446, QĐ449, QĐ703 (a); hợp đồng 02 đầu Dauvao_Cum10_CTO mục 2.3): bắt tay SDP {sdp, hoithoai_id?} →
+    {cuoc_id, sdp}. Lỗi {detail, ma}: 400 sdp_sai (thân > 65 KB dừng đọc) · 404 khong_co · 409 dang_goi · 429 het_han_muc ·
+    503 chua_duoc_bat | dung_co_ban · 504 het_gio. Mọi người đã đăng nhập (máy chủ tự xét bật được chưa – T10-11a)."""
+    from maychu.hethong.giong import goi as giong_goi
+    b = bytearray()
+    async for khoi in request.stream():
+        b += khoi
+        if len(b) > giong_goi.TRAN_THAN:
+            return _loi_goi("sdp_sai", 400)
+    try:
+        than = json.loads(bytes(b) or b"null")
+    except ValueError:
+        return _loi_goi("sdp_sai", 400)
+    try:
+        return await asyncio.to_thread(giong_goi.bat_dau, p, than)
+    except giong_goi.LoiGoi as e:
+        return _loi_goi(e.ma, e.http)
+
+
+@router.post("/giong/goi/{cuoc_id}/ketthuc")
+def giong_goi_ket(cuoc_id: str, p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-11b: gác máy → {thoiluong_giay}; đã gác → trả số đã ghi; không phải cuộc của người gọi → 404 khong_co."""
+    from maychu.hethong.giong import goi as giong_goi
+    try:
+        return giong_goi.ket_thuc(cuoc_id, p["nguoidung_id"])
+    except LookupError:
+        return _loi_goi("khong_co", 404)
+
+
+@router.get("/giong/goi/{cuoc_id}/sukien")
+async def giong_goi_sukien(cuoc_id: str, request: Request, tu: int = 0, p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-11b (CPO TRA-HOI-T1011b chọn A; CDA 133.5 B10): luồng sự kiện (SSE) của 01 cuộc gọi, khuôn như lượt
+    trò chuyện: chu {vai, chu, xong, tin_id?} · hoithoai {hoithoai_id} · ket_thuc {ly_do}. Có `id:`, phát lại từ `tu` hoặc
+    Last-Event-ID, 15 giây không có gì thì gửi dòng giữ kết nối. Cuộc người khác / không có → cùng 404 khong_co.
+    Không gửi SDP."""
+    from maychu.hethong.giong import goi as giong_goi
+    c = giong_goi.lay_cuoc(cuoc_id, p["nguoidung_id"])
+    if c is None:
+        return _loi_goi("khong_co", 404)
+    try:
+        tu = max(tu, int(request.headers.get("last-event-id") or 0))
+    except ValueError:
+        pass
+
+    async def phat():
+        da = tu
+        while True:
+            ds = await asyncio.to_thread(c.doi, da, 15)
+            if not ds:
+                if c.ket_thuc:
+                    return
+                yield ": giu\n\n"
+                continue
+            for ev in ds:
+                da = ev["so"]
+                yield f"id: {ev['so']}\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
+                if ev["loai"] == "ket_thuc":
+                    return
+
+    return StreamingResponse(phat(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @router.get("/giong")
 def giong_dang_dung(p: dict = Depends(can_dang_nhap)):
     """0.11.0 T10-10a: giọng đọc đang dùng {giong, ds: [mã]} – mọi vai trò đã đăng nhập đọc được."""

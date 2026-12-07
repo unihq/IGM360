@@ -17,7 +17,7 @@ CODEX_HOME); tiến trình chết thì lần sau mở lại; so số bản Codex
 - `initialize` bật `capabilities.experimentalApi` (phương thức `thread/realtime/*` gắn thử nghiệm ở rust-v0.172.0).
 - 01 khóa cho mỗi nguồn: 02 lời gọi cùng lúc chỉ mở 01 tiến trình (CDA A11); máy chủ dừng → `dung_het` (khoidong.vongdoi).
 - `trang_thai` chỉ đọc G06 + bản Codex đã ghi, KHÔNG mở app-server (CDA – ngoài QĐ, không chặn).
-- Bắt tay SDP, H12, lời nói → H08: T10-11b. Tua lại / xóa hẳn: T10-11c.
+- Bắt tay SDP, H12, lời nói → H08: T10-11b (0.11.1, phần cuối tệp). Tua lại / xóa hẳn: T10-11c.
 """
 import json
 import logging
@@ -27,9 +27,10 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 
-from maychu.dulieu import ketnoi
+from maychu.dulieu import ketnoi, maso, muigio
 
 GIAY_KHOI_DAU = 20          # initialize (mã gốc chờ 20 giây)
 TOI_THIEU = (0, 172, 0)     # CPO T1011a-LYDO (2): bản duy nhất đã đối chiếu `thread/realtime/*`
@@ -215,7 +216,9 @@ def lay_may(tk: int) -> MayAS:
 
 
 def dung_het() -> None:
-    """Máy chủ dừng (khoidong.vongdoi): dừng mọi app-server (cả nhóm tiến trình)."""
+    """Máy chủ dừng (khoidong.vongdoi): dừng mọi app-server (cả nhóm tiến trình). 0.11.1 T10-11b: kết thúc cuộc đang gọi
+    trước (H12 'loi', bộ đệm AI vẫn ghi)."""
+    ket_het()
     with _KHOA:
         ds = list(_MAY.values())
         _MAY.clear()
@@ -281,3 +284,429 @@ def trang_thai(p: dict | None, thumuc: Path | None = None) -> dict:
     if het:   # QĐ776: hết lượt gói ở mọi tài khoản ChatGPT đã đăng nhập
         return khong("het_luot")
     return {"duoc_bat": True, "nguon": f"chatgpt_{tk:02d}", "ly_do": None}
+
+
+# ---------------- 0.11.1 T10-11b – bắt tay SDP, H12, lời nói → H08, luồng sự kiện ----------------
+# Căn cứ: QĐ446, QĐ449, QĐ703 (a), QĐ786; hợp đồng 02 đầu Dauvao_Cum10_CTO mục 2.3 (QĐ738 (1)); CDA phiếu 23 mục 84 (3), 84.3,
+# 133.5 B10, B11; CPO TRA-HOI-T1011b (07/12/2026): đường SSE /sukien, mã lỗi khuôn {"detail", "ma"}, H07 tạo ở câu nói đầu.
+# Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): tham số
+# `thread/start` (ephemeral, sandbox read-only, approvalPolicy never, thư mục tạm), tham số `thread/realtime/start` v3 WebRTC,
+# lịch sử cuộc làm `initialItems` (12 tin, 8.000 ký tự), chờ SDP 25 giây, nhận biết lỗi hết hạn mức, chữ người dùng chỉ chốt
+# khi có `transcript/done`, bộ đệm đoạn cuối của AI. Viết lại theo khuôn IGM360: HTTP POST thay WebSocket (CPO QĐ723), máy chủ
+# ghi H08 / H12 / F04, sự kiện cho trang theo khuôn luồng sự kiện lượt (`luot.Luot.phat` / `doi`); không giao việc cho bộ não
+# trong cuộc gọi (không bật cờ giao việc của app-server, không công cụ), không lưu tiếng (QĐ449).
+GIAY_LUONG = 40         # thread/start (mã gốc 40 giây)
+GIAY_BAT_DAU = 30       # thread/realtime/start (mã gốc 30 giây)
+GIAY_SDP = 25           # hợp đồng 2.3: chờ SDP trả lời tối đa 25 giây → 504 het_gio
+GIAY_DUNG = 5           # thread/realtime/stop khi gác
+GIU_XONG_GIAY = 120     # cuộc đã xong giữ trong bộ nhớ để trang nối lại luồng sự kiện (như lượt)
+TRAN_SDP = 64 * 1024    # SDP offer của trình duyệt chỉ vài KB
+TRAN_THAN = TRAN_SDP + 1024
+LS_TIN, LS_CHU, LS_MOT = 12, 8000, 2000   # lịch sử cuộc gửi kèm (mã gốc HISTORY_ITEMS, HISTORY_CHARS, 2.000 / tin)
+KENH = "goi_giong"      # H08.kenh_nguon (CDA 84 (3); cột chữ có sẵn, 0 đổi lược đồ)
+NCC = "chatgpt_{:02d}"  # H12.nhacungcap = mã nguồn (QĐ703 (a))
+# Lời dặn cho mô hình giọng (không phải chữ giao diện); trong cuộc gọi chưa có công cụ tra dữ liệu.
+LOI_DAN = ("Bạn là trợ lý AI của phần mềm IGM360, đang nói chuyện với người dùng qua cuộc gọi bằng giọng nói. Nói tiếng Việt "
+           "tự nhiên, ngắn 01 đến 02 câu. Xưng hô đúng theo cách người dùng đang xưng, không tự đổi. Chuyện trò, giải thích "
+           "kiến thức chung thì trả lời thẳng. Câu cần số liệu thật của doanh nghiệp hay thao tác trong phần mềm thì KHÔNG đoán: "
+           "nói ngắn là trong cuộc gọi chưa tra được, mời người dùng hỏi ở ô trò chuyện. Bị chen ngang thì dừng ngay và nghe.")
+CHI_DAN_LUONG = "Reply only: [FINAL]"                     # mã gốc: lượt Codex nào lỡ chạy cũng không làm gì
+CHI_DAN_BAT_DAU = "Do no work. Reply only: [FINAL]"
+LOI_GOI = {"sdp_sai": 400, "khong_co": 404, "dang_goi": 409, "het_han_muc": 429, "chua_duoc_bat": 503, "dung_co_ban": 503,
+           "het_gio": 504}
+
+
+class LoiGoi(Exception):
+    """Lỗi đường gọi giọng: `ma` ∈ LOI_GOI, `http` = mã trạng thái (hợp đồng 2.3)."""
+
+    def __init__(self, ma: str):
+        super().__init__(ma)
+        self.ma, self.http = ma, LOI_GOI[ma]
+
+
+class Cuoc:
+    """01 cuộc gọi đang mở. Sự kiện cho trang: chu {vai, chu, xong, tin_id?} · hoithoai {hoithoai_id} · ket_thuc {ly_do}."""
+
+    def __init__(self, nguoi: str, tk: int, may: "MayAS", luong: str, hoithoai_id, nguon_id, thumuc):
+        self.id, self.nguoi, self.tk, self.may, self.luong = maso.tao(), nguoi, tk, may, luong
+        self.hoithoai_id, self.nguon_id, self.thumuc = hoithoai_id, nguon_id, thumuc
+        self.q = None
+        self.dem_ai = ""          # bộ đệm delta AI (CDA 84.3)
+        self.dem_nguoi = ""       # chữ người đang nói (chỉ để hiện nháp; ghi H08 khi có done)
+        self.bat_mono = time.monotonic()
+        self.su_kien: list = []
+        self.dieu = threading.Condition()
+        self.ket_thuc = False
+        self.xong_mono = 0.0
+        self.thoiluong = 0
+        self._khoa_ket = threading.Lock()
+        self.khoa_xl = threading.Lock()   # 01 thông báo xử lý xong mới ghi bộ đệm khi gác (không ghi trùng)
+        self._sdp = None
+
+    def phat(self, loai: str, **du) -> None:
+        with self.dieu:
+            self.su_kien.append({"so": len(self.su_kien) + 1, "loai": loai, **du})
+            if loai == "ket_thuc":
+                self.ket_thuc, self.xong_mono = True, time.monotonic()
+            self.dieu.notify_all()
+
+    def doi(self, tu: int, giay: float) -> list:
+        """Sự kiện có số > `tu`; chưa có thì chờ tối đa `giay` giây (khuôn `luot.Luot.doi`)."""
+        with self.dieu:
+            if len(self.su_kien) <= tu and not self.ket_thuc:
+                self.dieu.wait(giay)
+            return list(self.su_kien[tu:])
+
+
+_CUOC: dict = {}        # cuoc_id → Cuoc (đang gọi + đã xong ≤ GIU_XONG_GIAY)
+_THEO_NGUOI: dict = {}  # nguoidung_id → cuoc_id đang gọi (hoặc "" khi đang bắt tay): 01 người 01 cuộc
+_KHOA_CUOC = threading.Lock()
+
+
+def xoa_so() -> None:
+    """Bài kiểm: bỏ sổ cuộc trong bộ nhớ (như máy chủ vừa khởi động lại)."""
+    with _KHOA_CUOC:
+        _CUOC.clear()
+        _THEO_NGUOI.clear()
+
+
+def _don_so() -> None:
+    het = time.monotonic() - GIU_XONG_GIAY
+    for ma in [m for m, c in _CUOC.items() if c.ket_thuc and c.xong_mono < het]:
+        _CUOC.pop(ma, None)
+
+
+def lay_cuoc(cuoc_id: str, nguoi: str):
+    """Cuộc của đúng người gọi (đang gọi hoặc vừa xong); người khác / không có → None (cùng 404 – CDA B10)."""
+    with _KHOA_CUOC:
+        _don_so()
+        c = _CUOC.get(str(cuoc_id))
+    return c if c is not None and c.nguoi == nguoi else None
+
+
+def _kiem_than(than) -> tuple:
+    if not isinstance(than, dict):
+        raise LoiGoi("sdp_sai")
+    sdp, ht = than.get("sdp"), than.get("hoithoai_id")
+    if not isinstance(sdp, str) or not sdp.startswith("v=") or len(sdp.encode("utf-8")) > TRAN_SDP:
+        raise LoiGoi("sdp_sai")
+    if ht is not None and (not isinstance(ht, str) or not ht or len(ht) > 64):
+        raise LoiGoi("sdp_sai")
+    return sdp, ht
+
+
+def _lich_su(hoithoai_id, thumuc) -> list:
+    """Tin người / AI gần nhất của cuộc làm `initialItems` (như mã gốc restore_history): ≤ 12 tin, mỗi tin ≤ 2.000 ký tự,
+    tổng ≤ 8.000 ký tự; bỏ tin hệ thống, tin lỗi."""
+    if not hoithoai_id:
+        return []
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        ds = cn.execute("SELECT vai, noidung FROM tinnhan WHERE hoithoai_id = ? AND vai IN ('nguoi', 'ai')"
+                        " AND (trangthai IS NULL OR trangthai = 'xong') AND noidung IS NOT NULL AND noidung != ''"
+                        " ORDER BY luc DESC, rowid DESC LIMIT ?", (hoithoai_id, LS_TIN)).fetchall()
+    finally:
+        cn.close()
+    ra, con = [], LS_CHU
+    for vai, chu in ds:
+        chu = str(chu)[:min(LS_MOT, con)].strip()
+        if chu:
+            ra.insert(0, {"role": "user" if vai == "nguoi" else "assistant", "text": chu})
+            con -= len(chu)
+        if con <= 0:
+            break
+    return ra
+
+
+def _tham_so(luong: str, sdp: str, lich_su: list) -> dict:
+    ts = {"threadId": luong, "version": "v3", "outputModality": "audio", "transport": {"type": "webrtc", "sdp": sdp},
+          "prompt": LOI_DAN, "includeStartupContext": False, "delegationAckFiller": False,
+          "flushTranscriptTailOnSessionEnd": False, "realtimeStartInstructions": CHI_DAN_BAT_DAU}
+    if lich_su:
+        ts["initialItems"] = lich_su
+    return ts
+
+
+def _id_nguon(tk: int, thumuc) -> str | None:
+    from maychu.hethong.mohinh import dangnhap_goi as dg
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        r = cn.execute("SELECT id FROM nguon_ai WHERE ma = ?", (dg.ma_nguon("chatgpt", tk),)).fetchone()
+    finally:
+        cn.close()
+    return r[0] if r else None
+
+
+def _f04(nguoi: str, chu: str, thumuc, ketqua: str = "dat") -> None:
+    from maychu.hethong.nhatky import ghi
+    try:
+        ghi("giong", "goi", chu, ketqua=ketqua, nguoi_id=nguoi, thumuc=thumuc)
+    except Exception as e:  # noqa: BLE001 - nhật ký lỗi không làm hỏng cuộc gọi
+        _log.warning("goi_giong f04 loai=%s", type(e).__name__)
+
+
+def _h12_mo(c: Cuoc) -> None:
+    cn = ketnoi.mo("Bot", c.thumuc)
+    try:
+        cn.execute("INSERT INTO cuoc_goi (id, nguoidung_id, nhacungcap, hoithoai_id, batdau_luc, trangthai)"
+                   " VALUES (?, ?, ?, ?, ?, 'dang_goi')", (c.id, c.nguoi, NCC.format(c.tk), c.hoithoai_id, muigio.gio_luu()))
+        cn.commit()
+    finally:
+        cn.close()
+
+
+def _h12_dong(c: Cuoc, trangthai: str) -> None:
+    cn = ketnoi.mo("Bot", c.thumuc)
+    try:
+        cn.execute("UPDATE cuoc_goi SET ketthuc_luc = ?, thoiluong_giay = ?, trangthai = ? WHERE id = ?",
+                   (muigio.gio_luu(), c.thoiluong, trangthai, c.id))
+        cn.commit()
+    finally:
+        cn.close()
+
+
+def _ghi_loi_noi(c: Cuoc, vai: str, chu: str):
+    """01 câu nói → 01 tin H08 (vai nguoi / ai, kenh_nguon goi_giong, nhatky_ai_id trống, chỉ mục tìm chữ qua `_ghi_tin`).
+    Cuộc chưa có H07: tạo H07 (tên tự đặt PD50 từ câu đầu) + ghi H08 + gắn H12.hoithoai_id trong 01 giao dịch (CDA B11);
+    lỗi thì ROLLBACK cả 03, câu sau thử lại. Cuộc đã bị xóa hẳn giữa chừng → bỏ câu. Trả tin hoặc None."""
+    from maychu.hethong.mohinh import trochuyen
+    cn = ketnoi.mo("Bot", c.thumuc)
+    moi = None
+    try:
+        cn.execute("BEGIN IMMEDIATE")
+        ht = c.hoithoai_id
+        if ht is None:
+            moi = ht = maso.tao()
+            bay = muigio.gio_luu()
+            cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc)"
+                       " VALUES (?, 'troly', ?, ?, 'dung', ?, ?)", (ht, c.nguoi, trochuyen._ten_tu_dat(chu), bay, bay))
+            cn.execute("UPDATE cuoc_goi SET hoithoai_id = ? WHERE id = ?", (ht, c.id))
+        elif not cn.execute("SELECT 1 FROM hoithoai WHERE id = ?", (ht,)).fetchone():
+            cn.execute("ROLLBACK")
+            return None
+        t = trochuyen._ghi_tin(cn, ht, vai, chu, phu={"nguon_id": c.nguon_id} if vai == "ai" and c.nguon_id else None,
+                               kenh_nguon=KENH)
+        cn.execute("COMMIT")
+    except Exception as e:  # noqa: BLE001 - 01 câu ghi lỗi không làm rớt cuộc gọi
+        if cn.in_transaction:
+            cn.execute("ROLLBACK")
+        _log.warning("goi_giong ghi_tin loai=%s", type(e).__name__)
+        return None
+    finally:
+        cn.close()
+    if moi:
+        c.hoithoai_id = moi
+        c.phat("hoithoai", hoithoai_id=moi)
+    return t
+
+
+def _xa_dem_ai(c: Cuoc) -> None:
+    chu, c.dem_ai = c.dem_ai.strip(), ""
+    if chu:
+        t = _ghi_loi_noi(c, "ai", chu)
+        c.phat("chu", vai="ai", chu=chu, xong=True, **({"tin_id": t["id"]} if t else {}))
+
+
+def _xu_ly(c: Cuoc, tin: dict) -> str | None:
+    """01 thông báo của luồng cuộc gọi. Trả lý do kết thúc khi cuộc đã dừng ở đầu kia, None khi còn gọi."""
+    pt, p = str(tin.get("method") or ""), tin.get("params") or {}
+    vai = "nguoi" if p.get("role") == "user" else "ai"
+    if pt == "thread/realtime/transcript/delta":
+        d = str(p.get("delta") or "")
+        if not d:
+            return None
+        if vai == "nguoi":
+            c.dem_nguoi += d
+            c.phat("chu", vai="nguoi", chu=c.dem_nguoi.strip(), xong=False)
+        else:
+            c.dem_ai += d
+            c.phat("chu", vai="ai", chu=c.dem_ai.strip(), xong=False)
+        return None
+    if pt == "thread/realtime/transcript/done":
+        if vai == "nguoi":
+            chu, c.dem_nguoi = (str(p.get("text") or "").strip() or c.dem_nguoi.strip()), ""
+        else:
+            chu, c.dem_ai = (str(p.get("text") or "").strip() or c.dem_ai.strip()), ""
+        if chu:
+            t = _ghi_loi_noi(c, vai, chu)
+            c.phat("chu", vai=vai, chu=chu, xong=True, **({"tin_id": t["id"]} if t else {}))
+        return None
+    if pt == "thread/realtime/closed":
+        return "ngat"
+    if pt in ("_thoat", "thread/realtime/error"):
+        return "loi"
+    return None
+
+
+def _nghe(c: Cuoc) -> None:
+    """Luồng nền của 01 cuộc: đọc thông báo tới khi đầu kia đóng / app-server chết / người gọi gác."""
+    while not c.ket_thuc:
+        try:
+            tin = c.q.get(timeout=1)
+        except queue.Empty:
+            continue
+        if tin.get("method") == "_gac":
+            return
+        with c.khoa_xl:
+            ly_do = _xu_ly(c, tin)
+        if ly_do:
+            _ket(c, ly_do, dung=False)
+            return
+
+
+def _ket(c: Cuoc, ly_do: str, dung: bool = True) -> None:
+    """Kết thúc 01 lần duy nhất: dừng realtime, ghi bộ đệm AI còn lại (CDA 84.3), H12 + F04, báo trang, nhả chỗ người gọi."""
+    with c._khoa_ket:
+        if c.ket_thuc:
+            return
+        if dung:
+            try:
+                c.may.hoi("thread/realtime/stop", {"threadId": c.luong}, GIAY_DUNG)
+            except LoiMay:
+                pass
+        with c.khoa_xl:
+            _xa_dem_ai(c)
+        c.may.bo_theo_doi(c.luong)
+        c.thoiluong = max(0, int(round(time.monotonic() - c.bat_mono)))
+        tt = "loi" if ly_do == "loi" else "xong"
+        try:
+            _h12_dong(c, tt)
+        except Exception as e:  # noqa: BLE001
+            _log.warning("goi_giong h12 loai=%s", type(e).__name__)
+        _f04(c.nguoi, f"kết thúc cuộc gọi giọng (nguồn {NCC.format(c.tk)}, {c.thoiluong} giây)", c.thumuc,
+             "dat" if tt == "xong" else "loi")
+        c.phat("ket_thuc", ly_do=ly_do)
+        with _KHOA_CUOC:
+            if _THEO_NGUOI.get(c.nguoi) == c.id:
+                _THEO_NGUOI.pop(c.nguoi, None)
+    if c.q is not None:
+        c.q.put({"method": "_gac", "params": {}})
+
+
+def _loi_bat_tay(tin: dict) -> str:
+    from maychu.hethong.mohinh import congai
+    chu = str((tin.get("params") or {}).get("message") or "").lower()
+    return "het_han_muc" if any(x in chu for x in congai.HET_HANMUC) else "dung_co_ban"
+
+
+def bat_dau(p: dict, than, thumuc: Path | None = None) -> dict:
+    """POST /api/giong/goi → {cuoc_id, sdp}. Thứ tự: thân → cuộc của người gọi → 01 người 01 cuộc → trạng thái T10-11a →
+    app-server → thread/start → H12 'dang_goi' + F04 → realtime/start → chờ SDP 25 giây. Lỗi sau khi có H12 → H12 'loi'."""
+    sdp, ht = _kiem_than(than)
+    nguoi = p["nguoidung_id"]
+    if ht is not None:
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            co = cn.execute("SELECT 1 FROM hoithoai WHERE id = ? AND nguoidung_id = ? AND loai = 'troly'"
+                            " AND (trangthai IS NULL OR trangthai != 'daxoa')", (ht, nguoi)).fetchone()
+        finally:
+            cn.close()
+        if not co:
+            raise LoiGoi("khong_co")
+    with _KHOA_CUOC:
+        if nguoi in _THEO_NGUOI:
+            raise LoiGoi("dang_goi")
+        _THEO_NGUOI[nguoi] = ""
+    c = None
+    try:
+        st = trang_thai(p, thumuc)
+        if not st["duoc_bat"]:
+            raise LoiGoi("het_han_muc" if st["ly_do"] == "het_luot" else "chua_duoc_bat")
+        tk = int(st["nguon"].rsplit("_", 1)[1])
+        try:
+            may = lay_may(tk)
+            tm = tempfile.mkdtemp(prefix="igm360_goi_luong_")
+            try:
+                kq = may.hoi("thread/start", {"ephemeral": True, "cwd": tm, "sandbox": "read-only", "approvalPolicy": "never",
+                                              "developerInstructions": CHI_DAN_LUONG}, GIAY_LUONG)
+            finally:
+                shutil.rmtree(tm, ignore_errors=True)
+        except LoiMay as e:
+            _log.warning("goi_giong luong loai=%s", e.ma)
+            raise LoiGoi("dung_co_ban") from None
+        luong = str(((kq or {}).get("thread") or {}).get("id") or "")
+        if not luong:
+            raise LoiGoi("dung_co_ban")
+        c = Cuoc(nguoi, tk, may, luong, ht, _id_nguon(tk, thumuc), thumuc)
+        c.q = may.theo_doi(luong)
+        _h12_mo(c)
+        _f04(nguoi, f"bắt đầu cuộc gọi giọng (nguồn {NCC.format(tk)})", thumuc)
+        with _KHOA_CUOC:
+            _CUOC[c.id] = c
+        try:
+            may.hoi("thread/realtime/start", _tham_so(luong, sdp, _lich_su(ht, thumuc)), GIAY_BAT_DAU)
+        except LoiMay as e:
+            _log.warning("goi_giong bat_dau loai=%s", e.ma)
+            raise LoiGoi("dung_co_ban") from None
+        het = time.monotonic() + GIAY_SDP
+        while True:
+            con = het - time.monotonic()
+            if con <= 0:
+                raise LoiGoi("het_gio")
+            try:
+                tin = c.q.get(timeout=con)
+            except queue.Empty:
+                raise LoiGoi("het_gio") from None
+            pt = tin.get("method")
+            if pt == "thread/realtime/sdp":
+                tra = str((tin.get("params") or {}).get("sdp") or "")
+                if tra:
+                    break
+                raise LoiGoi("dung_co_ban")
+            if pt == "thread/realtime/error":
+                raise LoiGoi(_loi_bat_tay(tin))
+            if _xu_ly(c, tin):
+                raise LoiGoi("dung_co_ban")
+        with _KHOA_CUOC:
+            _THEO_NGUOI[nguoi] = c.id
+        threading.Thread(target=_nghe, args=(c,), daemon=True, name="igm360-goi-" + c.id).start()
+        return {"cuoc_id": c.id, "sdp": tra}
+    except BaseException:
+        if c is not None:
+            _ket(c, "loi")
+        with _KHOA_CUOC:
+            if _THEO_NGUOI.get(nguoi) in ("", None if c is None else c.id):
+                _THEO_NGUOI.pop(nguoi, None)
+        raise
+
+
+def ket_thuc(cuoc_id: str, nguoi: str, thumuc: Path | None = None) -> dict:
+    """POST /api/giong/goi/{cuoc_id}/ketthuc → {thoiluong_giay}. Đang gọi → gác; đã xong → trả số đã ghi (bấm 02 lần vẫn
+    200). Không phải cuộc của người gọi / không có → LookupError (404)."""
+    c = lay_cuoc(cuoc_id, nguoi)
+    if c is not None:
+        _ket(c, "gac")
+        return {"thoiluong_giay": c.thoiluong}
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        r = cn.execute("SELECT thoiluong_giay, trangthai FROM cuoc_goi WHERE id = ? AND nguoidung_id = ?",
+                       (str(cuoc_id), nguoi)).fetchone()
+    finally:
+        cn.close()
+    if not r or r[1] == "dang_goi":
+        raise LookupError("khong_co")
+    return {"thoiluong_giay": int(r[0] or 0)}
+
+
+def ket_het(ly_do: str = "loi") -> None:
+    """Máy chủ dừng: kết thúc mọi cuộc đang gọi (H12 'loi', bộ đệm AI vẫn ghi)."""
+    with _KHOA_CUOC:
+        ds = [c for c in _CUOC.values() if not c.ket_thuc]
+    for c in ds:
+        _ket(c, ly_do)
+
+
+def don_cuoc_treo(thumuc: Path | None = None) -> int:
+    """Khởi động: H12 'dang_goi' không có trong sổ (máy chủ đã tắt giữa cuộc) → 'loi' + giờ kết thúc, để không chặn tua lại
+    (T10-11c) mãi. Trả số dòng đã đóng."""
+    with _KHOA_CUOC:
+        dang = [c.id for c in _CUOC.values() if not c.ket_thuc]
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        dau = ",".join("?" * len(dang))
+        n = cn.execute("UPDATE cuoc_goi SET trangthai = 'loi', ketthuc_luc = COALESCE(ketthuc_luc, ?) WHERE trangthai = 'dang_goi'"
+                       + (f" AND id NOT IN ({dau})" if dang else ""), (muigio.gio_luu(), *dang)).rowcount
+        cn.commit()
+    finally:
+        cn.close()
+    return n
