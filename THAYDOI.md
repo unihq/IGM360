@@ -3,6 +3,18 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 chữ cái) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.11.1
+Tóm tắt: Gọi AI bằng giọng, mức suy nghĩ theo loại việc
+Nâng dữ liệu: không
+- Gọi bằng giọng: bấm nút ở hàng dưới ô nhập hoặc ở menu linh vật để nói chuyện thẳng với AI qua ChatGPT Live; lời hai bên ghi thành tin thường trong cuộc trò chuyện.
+- Thanh gọi hiện Đang kết nối, Đang nghe, AI đang nói, Đang làm: {việc}, Mic đang tắt, Đang nối lại; có nút tắt mic và kết thúc cuộc gọi; màn hẹp chỉ còn icon, không cắt chữ.
+- Trước khi gọi có câu báo: tiếng nói và các tin gần nhất của cuộc trò chuyện được gửi tới OpenAI, kể cả khi cuộc đang dùng AI hãng khác; phần mềm không lưu tiếng.
+- ChatGPT Live chưa mở được thì cuộc gọi tự chuyển sang đường Cơ bản: nói vào micro, AI trả lời bằng giọng đọc.
+- Cài đặt › Giọng nói: chọn Cách gọi (ChatGPT Live · Cơ bản, chỉ Chủ đổi), chọn Giọng khi gọi; khi chưa dùng được ChatGPT Live thì ghi lý do và cách mở.
+- Cuộc đang gọi thì chưa tua lại được; Xóa vĩnh viễn cuộc trò chuyện xóa luôn dữ liệu giọng nói của cuộc.
+- Màn Mô hình AI: đặt Mức suy nghĩ riêng cho từng loại việc; chỉ tài khoản Chủ đổi, tài khoản khác chỉ xem.
+- Cài đặt › Mức dùng: bảng so token mỗi lượt 07 ngày trước và sau bản 0.11.0 (Trò chuyện AI, Việc nền, Cộng); đủ 07 ngày có tin chuông.
+
 ## 0.11.0
 Tóm tắt: Linh vật nổi, nghe đọc, ô nhập mới
 Nâng dữ liệu: không
