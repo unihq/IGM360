@@ -4,7 +4,8 @@ CPO T1011a-CHUTAT, T1011a-CHUTAT-2 07/12/2026: `het_luot`, `chu_tat`, thông s�
 
 Hợp đồng 02 đầu (QĐ738 (1)):
 - GET /api/giong/goi/trangthai → 200 {"duoc_bat": bool, "nguon": "chatgpt_NN" | null, "ly_do": null | "chua_dang_nhap" |
-  "nguon_khong_ho_tro" | "chu_tat" | "codex_cu" | "het_luot"} – đúng 03 khóa; 401 khi chưa đăng nhập.
+  "nguon_khong_ho_tro" | "chu_tat" | "codex_cu" | "het_luot", "bao": bool} – đúng 04 khóa (khóa `bao` thêm ở 0.11.1 T10-12b,
+  QĐ703 (a)); 401 khi chưa đăng nhập.
   Ví dụ: api('/api/giong/goi/trangthai') → {duoc_bat: true, nguon: "chatgpt_02", ly_do: null}.
 - Tiến trình: `goi.lay_may(tk)` → 01 `codex app-server` / nguồn (CODEX_HOME theo nguồn); `goi.dung_het()` khi máy chủ dừng.
 app-server giả `as_goi_gia.py` chạy bằng trình Python của bài kiểm – 0 CLI thật, 0 mạng.
@@ -206,8 +207,11 @@ class KiemTrangThai(NenGoi):
 
     def tt(self, vaitro="chu"):
         r = goi.trang_thai({"nguoidung_id": self.ng, "vaitro": vaitro})
-        self.assertEqual(set(r), {"duoc_bat", "nguon", "ly_do"})                # A10: đúng 03 khóa
+        # A10: đúng 04 khóa – khóa thứ 04 `bao` thêm ở 0.11.1 T10-12b theo QĐ703 (a) "câu báo gửi giọng ra nước ngoài hiện cho
+        # người chưa có dòng F04 bật giọng" (CPO TRA-HOI-T1012b-BAO A); bài riêng ở kiemthu/ban0111/test_t1012b_goi_caidat.py
+        self.assertEqual(set(r), {"duoc_bat", "nguon", "ly_do", "bao"})
         self.assertIn(r["ly_do"], (None, *goi.LY_DO))
+        self.assertIs(r.pop("bao"), True)   # QĐ703 (a): các bài ở đây chưa có dòng F04 bắt đầu cuộc gọi
         return r
 
     def test_chua_dang_nhap(self):
@@ -234,7 +238,7 @@ class KiemTrangThai(NenGoi):
         bat = {"duoc_bat": True, "nguon": "chatgpt_02", "ly_do": None}
         for vaitro in ("chu", "nhanvien"):                                     # công tắc chưa có dòng = bật
             self.assertEqual(self.tt(vaitro), bat)
-        self.assertEqual(goi.trang_thai(None), bat)
+        self.assertEqual(goi.trang_thai(None), {**bat, "bao": True})   # QĐ703 (a): không có người → vẫn hiện câu báo
         self.assertNotIn("chi_chu", goi.LY_DO)                                 # CPO T1011a-CHUTAT-2: bỏ chi_chu
         self.nguon(2, dungchung=0)                                             # dùng riêng → GĐ 1 không
         self.assertEqual(self.tt("chu"), {"duoc_bat": False, "nguon": None, "ly_do": "nguon_khong_ho_tro"})
@@ -308,8 +312,8 @@ class KiemTrangThai(NenGoi):
         self.nguon(2)
         self.da_noi[2] = True
         self.addCleanup(khoidong.app.dependency_overrides.clear)
-        for gt, vaitro, mong in (("bat", "nhanvien", {"duoc_bat": True, "nguon": "chatgpt_02", "ly_do": None}),
-                                 ("tat", "chu", {"duoc_bat": False, "nguon": None, "ly_do": "chu_tat"})):
+        for gt, vaitro, mong in (("bat", "nhanvien", {"duoc_bat": True, "nguon": "chatgpt_02", "ly_do": None, "bao": True}),   # bao: QĐ703 (a)
+                                 ("tat", "chu", {"duoc_bat": False, "nguon": None, "ly_do": "chu_tat", "bao": True})):
             self.live(gt)
             khoidong.app.dependency_overrides[api.can_dang_nhap] = lambda v=vaitro: {"nguoidung_id": self.ng, "vaitro": v}
             r = c.get("/api/giong/goi/trangthai", headers=H)

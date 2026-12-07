@@ -5,7 +5,8 @@
 lệnh của bài: bài ghi từng dòng JSON vào `<thư mục ghi>/phat.jsonl`; app-server giả đọc dòng mới mỗi 50 ms và phát ra
 stdout, chữ "$T" trong `threadId` thay bằng mã luồng mới nhất.
 Kịch bản: thuong (trả SDP) · im_sdp (không trả SDP) · loi_sdp (báo lỗi thay SDP) · het (báo hết hạn mức thay SDP) ·
-loi_luong (`thread/start` trả lỗi) · loi_batdau (`thread/realtime/start` trả lỗi).
+loi_luong (`thread/start` trả lỗi) · loi_batdau (`thread/realtime/start` trả lỗi) · loi_giong (`thread/realtime/listVoices` trả
+lỗi) · giong_la (listVoices trả mã lạ – T10-12b).
 """
 import json
 import os
@@ -79,6 +80,13 @@ for dong in sys.stdin:
             gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": "webrtc failed"}})
         elif kb == "het":
             gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": "You've hit your usage limit."}})
+    elif pt == "thread/realtime/listVoices":   # T10-12b: danh sách giọng (khuôn RealtimeVoicesList, camelCase)
+        if kb == "loi_giong":
+            gui({"id": ma, "error": {"code": -32600, "message": "khong co"}})
+            continue
+        v3 = ["MARIN", "a b", 5, "<x>", "marin"] if kb == "giong_la" else ["juniper", "maple", "cove", "marin", "aube"]
+        gui({"id": ma, "result": {"voices": {"v1": ["juniper", "cove"], "v2": ["alloy", "marin"], "v3": v3,
+                                             "defaultV1": "cove", "defaultV2": "marin"}}})
     elif pt == "thread/realtime/stop":
         t = (tin.get("params") or {}).get("threadId")
         gui({"id": ma, "result": {}})

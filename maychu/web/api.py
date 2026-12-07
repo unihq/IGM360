@@ -1470,6 +1470,72 @@ def _loi_goi(ma: str, http: int) -> JSONResponse:
     return JSONResponse({"detail": ma, "ma": ma}, status_code=http)   # CPO TRA-HOI-T1011b (1): khuôn {"detail", "ma"}
 
 
+async def _than_nho(request: Request, tran: int = 1024):
+    """Thân JSON ≤ `tran` byte của 02 đường cài đặt gọi giọng; quá cỡ / không phải JSON → None (đường gọi trả 400 sai_than)."""
+    b = bytearray()
+    async for khoi in request.stream():
+        b += khoi
+        if len(b) > tran:
+            return None
+    try:
+        return json.loads(bytes(b).decode("utf-8")) if b else None
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
+@router.get("/giong/goi/congtac")
+def giong_goi_congtac(p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-12b (QĐ693 (2), QĐ776; CPO TRA-HOI-T1012b (1) A): ô "Cách gọi" ChatGPT Live / Cơ bản = công tắc P01
+    `goi_giong_live` → {bat}. Mọi vai trò đã đăng nhập đọc được."""
+    from maychu.hethong.giong import goi as giong_goi
+    return giong_goi.doc_congtac()
+
+
+@router.post("/giong/goi/congtac")
+async def giong_goi_dat_congtac(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-12b: đổi công tắc {bat} → {bat}; có hiệu lực ở cuộc gọi kế tiếp. Chỉ Chủ – 403 chi_chu, kiểm trước khi đọc
+    thân; thân sai → 400 sai_than. F04 `giong` / `goi_live` 01 dòng khi đổi. Lỗi khuôn {detail, ma} như hợp đồng 2.3."""
+    from maychu.hethong.giong import goi as giong_goi
+    if p.get("vaitro") != "chu":
+        return _loi_goi("chi_chu", 403)
+    than = await _than_nho(request)
+    try:
+        kq = await asyncio.to_thread(giong_goi.dat_congtac, than.get("bat") if isinstance(than, dict) else None,
+                                     p["nguoidung_id"])
+    except giong_goi.LoiGoi as e:
+        return _loi_goi(e.ma, e.http)
+    if kq["doi"]:
+        ghi_f04("giong", "goi_live", "ChatGPT Live khi gọi: " + ("bật" if kq["bat"] else "tắt"), nguoi_id=p["nguoidung_id"])
+    return {"bat": kq["bat"]}
+
+
+@router.get("/giong/goi/giong")
+async def giong_goi_giong(p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-12b (QĐ694 (1) G03; CPO TRA-KQ-GIONG-T1012b): giọng khi gọi {giong: mã | null, ds: [mã]} – ds lấy từ
+    app-server `thread/realtime/listVoices` (v3); chưa có nguồn / lỗi → []. Mọi vai trò đã đăng nhập đọc được."""
+    from maychu.hethong.giong import goi as giong_goi
+    return await asyncio.to_thread(giong_goi.doc_giong)
+
+
+@router.post("/giong/goi/giong")
+async def giong_goi_dat_giong(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-12b: đổi giọng khi gọi {giong: mã | "" | null} → {giong}; "" / null = Mặc định (QĐ186). Chỉ Chủ – 403
+    chi_chu trước khi đọc thân; mã không có trong danh sách app-server → 400 sai_giong; thân sai → 400 sai_than. F04 khi đổi."""
+    from maychu.hethong.giong import goi as giong_goi
+    if p.get("vaitro") != "chu":
+        return _loi_goi("chi_chu", 403)
+    than = await _than_nho(request)
+    if not isinstance(than, dict):
+        return _loi_goi("sai_than", 400)
+    try:
+        kq = await asyncio.to_thread(giong_goi.dat_giong, than.get("giong"), p["nguoidung_id"])
+    except giong_goi.LoiGoi as e:
+        return _loi_goi(e.ma, e.http)
+    if kq["doi"]:
+        ghi_f04("giong", "doi_giong_goi", "đổi giọng khi gọi: " + (kq["giong"] or "mặc định"), nguoi_id=p["nguoidung_id"])
+    return {"giong": kq["giong"]}
+
+
 @router.post("/giong/goi")
 async def giong_goi_bat(request: Request, p: dict = Depends(can_dang_nhap)):
     """0.11.1 T10-11b (QĐ446, QĐ449, QĐ703 (a); hợp đồng 02 đầu Dauvao_Cum10_CTO mục 2.3): bắt tay SDP {sdp, hoithoai_id?} →

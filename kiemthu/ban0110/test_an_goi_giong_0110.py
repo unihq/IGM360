@@ -1,6 +1,8 @@
 """Bài kiểm 0.11.0 – đóng bản (QĐ780): chưa có cuộc gọi giọng (T10-12 dời 0.11.1) nên mục "Gọi bằng giọng" ẩn hẳn ở menu nhanh
 linh vật và bộ chọn Thêm mục (tập `LVM_AN`, `lvmMuc` trả null); mục khác giữ nguyên; máy chủ vẫn nhận mã `goi_giong`
 (menu_linhvat.HANHDONG_CO) để bản sau chỉ cần bỏ khỏi tập.
+QĐ782 (anh 07/12/2026 "B. Ẩn tới 0.11.1"): bản 0.11.1 có gọi giọng (T10-12a, T10-12b) thì hiện lại – tập LVM_AN rỗng, mục hiện ở menu
+nhanh và bộ chọn Thêm mục; các bài dưới đổi theo QĐ782.
 Chạy `lvmMuc` thật của app.js bằng node (kn_node), không trình duyệt. 0 CLI thật, 0 mạng.
 """
 import json
@@ -52,16 +54,16 @@ class AnGoiGiong0110(unittest.TestCase):
         self.assertNotIn("LOI", self.kq)
 
     def test_tap_an_chi_goi_giong(self):
-        self.assertEqual(self.kq["an"], ["goi_giong"])
+        self.assertEqual(self.kq["an"], [])   # QĐ782: 0.11.1 hiện lại
 
     def test_lvmmuc_an_goi_giong_giu_muc_khac(self):
         m = self.kq["muc"]
-        self.assertIsNone(m["goi_giong"])
-        self.assertEqual(sorted(k for k, v in m.items() if v), sorted(k for k in m if k != "goi_giong"))
+        self.assertEqual(m["goi_giong"], "Gọi bằng giọng")   # QĐ782: 0.11.1 hiện lại
+        self.assertEqual(sorted(k for k, v in m.items() if v), sorted(m))
         self.assertEqual(m["thong_bao"], "Thông báo")
 
     def test_menu_nhanh_bo_muc(self):
-        self.assertEqual(self.kq["menu"], ["thong_bao", "08"])
+        self.assertEqual(self.kq["menu"], ["goi_giong", "thong_bao", "08"])   # QĐ782: 0.11.1 hiện lại
 
     def test_bo_chon_va_menu_di_qua_lvmmuc(self):   # 02 chỗ hiện mục đều lọc theo lvmMuc nên mục ẩn không ra
         chon = khoi(self.js, "function lvtChonHtml() {", "\n}\n")

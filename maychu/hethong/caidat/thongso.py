@@ -56,6 +56,10 @@ DANHMUC = [
     # cho cả nguồn dùng chung (tắt → mọi người, kể cả Chủ), giá trị bat / tat, chưa có dòng = bat; nhãn nội bộ
     # (AN_O_THONGSO); đường đổi làm ở T10-12 (CHI_DUONG_RIENG); không khởi tạo dòng
     ("goi_giong_live", 2, "Gọi bằng giọng", "chu", "", None, None, ""),
+    # 0.11.1 T10-12b (QĐ694 (1) G03; CPO TRA-KQ-GIONG-T1012b): mã giọng ChatGPT Live khi gọi (danh sách lấy từ app-server
+    # `thread/realtime/listVoices`), chưa có dòng / trống = Mặc định của app-server (QĐ186); nhãn nội bộ (AN_O_THONGSO); chỉ Chủ
+    # đổi qua `dat_giong_goi` (CHI_DUONG_RIENG); không khởi tạo dòng
+    ("giong_goi", 2, "Giọng khi gọi", "chu", "", None, None, ""),
     ("quytac_chung_muc_canhbao", 2, "Báo khi bộ quy tắc chung dài quá", "so", "ký tự", "8000", None, ""),
     ("quytac_chung_muc_chan", 2, "Không nhận bộ quy tắc chung dài quá", "so", "ký tự", "50000", None, ""),
     ("nguong_tien_ai_tuapdung", 2, "Ngưỡng tự duyệt", "so", "đ", None, None,
@@ -121,7 +125,8 @@ AN_O_THONGSO = {"tunang_congcu_ai",   # công tắc đặt ở chỗ khác theo 
                 "linhvat_anh",                # T10-05: Cài đặt › Linh vật (T10-06)
                 "menu_linhvat",               # T10-07: Cài đặt › Linh vật, khối Menu linh vật (T10-09)
                 "giong_doc",                  # T10-10a: Cài đặt › Giọng nói (T10-10b)
-                "goi_giong_live"}             # T10-11a: công tắc "Gọi bằng giọng" (T10-12)
+                "goi_giong_live",             # T10-11a: công tắc "Gọi bằng giọng" (T10-12)
+                "giong_goi"}                  # T10-12b: Cài đặt › Giọng nói, dòng Giọng khi gọi
 GIAI_THICH = {"saoluu_drive": "Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive."}   # QĐ278 Z21 dòng 1
 # QĐ390 (phương án A, CDA 16g), SOAT-KH090 (a): cờ "Đăng nhập 02 lớp" là thông số hệ thống P01, không nằm trong DANHMUC
 # (không hiện ở ngăn Thông số, không đếm vào số đã đặt). Chỉ đổi qua 02 đường riêng /api/2lop/tat, /api/2lop/bat và lệnh
@@ -134,7 +139,8 @@ CHI_DUONG_RIENG = {CO_2LOP, "muigio", "muigio_doisoat",   # QĐ636: múi giờ c
                    "linhvat_anh",                           # T10-05: chỉ đổi qua `dat_linhvat_anh` (`linhvat.dat_anh`)
                    "menu_linhvat",                          # T10-07: chỉ đổi qua `ghi_doc_sua` (`menu_linhvat.luu`)
                    "giong_doc",                             # T10-10a: chỉ đổi qua `dat_giong_doc` (`giong.doc.dat`)                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
-                   "goi_giong_live"}                        # T10-11a: đường đổi riêng làm ở T10-12
+                   "goi_giong_live",                        # T10-12b: chỉ đổi qua `dat_goi_live` (`giong.goi.dat_congtac`)
+                   "giong_goi"}                             # T10-12b: chỉ đổi qua `dat_giong_goi` (`giong.goi.dat_giong`)
 
 
 def _hom_nay() -> str:
@@ -379,6 +385,20 @@ def dat_giong_doc(ma: str, nguoi: str, thumuc: Path | None = None) -> dict:
     kiểm Chủ và ghi 01 dòng F04 khi giá trị đổi."""
     aibam.kiem(nguoi)
     return _ghi_gat("giong_doc", ma, nguoi, "Đổi giọng đọc", thumuc)
+
+
+def dat_goi_live(bat: bool, nguoi: str, thumuc: Path | None = None) -> dict:
+    """0.11.1 T10-12b (QĐ693 (2), QĐ776 "Chủ vẫn tắt được cho AI dùng chung"): ghi công tắc "Cách gọi" bat / tat – có hiệu lực ở
+    cuộc gọi kế tiếp. Chỉ gọi từ `giong.goi.dat_congtac` (đã kiểm kiểu); đường gọi kiểm Chủ và ghi 01 dòng F04 khi giá trị đổi."""
+    aibam.kiem(nguoi)
+    return _ghi_gat("goi_giong_live", "bat" if bat else "tat", nguoi, "Bật / tắt ChatGPT Live khi gọi", thumuc)
+
+
+def dat_giong_goi(ma: str, nguoi: str, thumuc: Path | None = None) -> dict:
+    """0.11.1 T10-12b: ghi mã giọng khi gọi ("" = Mặc định). Chỉ gọi từ `giong.goi.dat_giong` (đã kiểm mã theo danh sách của
+    app-server); đường gọi kiểm Chủ và ghi 01 dòng F04 khi giá trị đổi."""
+    aibam.kiem(nguoi)
+    return _ghi_gat("giong_goi", ma, nguoi, "Đổi giọng khi gọi" if ma else "Về giọng mặc định khi gọi", thumuc)
 
 
 def ghi_doc_sua(ten: str, ham, nguoi: str, ghichu: str, thumuc: Path | None = None) -> dict:

@@ -257,7 +257,9 @@ class KiemT1009b(unittest.TestCase):
         self.assertIn('aria-disabled="true"', m15)
         self.assertIn("<small>Màn này chưa có</small>", m15)   # QĐ569 (2) lý do; mã gốc openPicker: mục không có mờ kèm lý do
         self.assertIn('data-mo="1"', m15)
-        self.assertIn("Màn này chưa có", re.search(r'<button[^>]*data-lvt-chon="hanhdong:goi_giong"[^>]*>.*?</button>', c).group(0))   # TẠM HOI-T1008 (1)
+        gg = re.search(r'<button[^>]*data-lvt-chon="hanhdong:goi_giong"[^>]*>.*?</button>', c).group(0)   # QĐ782: 0.11.1 hiện lại, thêm được
+        self.assertNotIn("Màn này chưa có", gg)
+        self.assertNotIn("aria-disabled", gg)
 
     def test_ly_do_luc_mo_khong_chan(self):   # micro chưa cho dùng: vẫn thêm được (lý do chỉ hiện ở menu nổi lúc chạy)
         c = self.kq["micTat"]

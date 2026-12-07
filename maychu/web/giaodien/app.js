@@ -522,10 +522,11 @@ if (typeof document === 'object' && document.addEventListener)   // bài cắt k
 const CHU_LVM = {dong: 'Đóng menu linh vật', menu: 'Menu linh vật',   // bản vẽ DM QĐ692 lv_noi.js 97, 125
   tat: 'Đã tắt linh vật. Bật lại ở Cài đặt › Linh vật.',   // QĐ692 L12 (hộp báo thông tin, giữ tới ✕ – QĐ667; CDO SOAT-T1008 điểm 1)
   tatMic: 'Tắt mic'};   // TẠM (CPO HOI-T1008 (3)): bản vẽ MUC chỉ có "Bật mic"; QĐ569 (1) "Bật mic / Tắt mic"
-// TẠM (CPO HOI-T1008 (1)): "Gọi bằng giọng" mờ, lý do CHU_G3['2'][0] tới T10-11 (chưa có cuộc gọi giọng)
+// QĐ782 (0.11.1 T10-12b): "Gọi bằng giọng" chạy như nút gọi ở ô nhập; mờ kèm lý do CHU_G3['2'][2] khi trình duyệt không gọi được
+// (Live không dùng được và không có nhận dạng giọng) – thay mục mờ "Màn này chưa có" (CPO HOI-T1008 (1)) của 0.11.0
 // QĐ780 (đóng 0.11.0, chưa có cuộc gọi giọng – T10-12 dời 0.11.1): mục trong LVM_AN ẩn hẳn ở menu nhanh và bộ chọn Thêm mục
 // (lvmMuc trả null) nên bản này không còn đường thêm mục; máy chủ vẫn nhận mã (menu_linhvat.HANHDONG_CO) để 0.11.1 bật lại chỉ cần bỏ khỏi tập
-const LVM_AN = new Set(['goi_giong']);
+const LVM_AN = new Set();   // QĐ782: 0.11.1 có gọi giọng (T10-12a, T10-12b) – "Gọi bằng giọng" hiện lại; tập để trống cho bản sau
 // Hành động: [icon, tên] – tên là số thì lấy CHU_G3['1'][số] (QĐ569 (1)), chữ thì theo bản vẽ MUC 88–93 (QĐ692); 'chedo' = icon nút Chế độ màu
 const LVM_HD = {thong_bao: ['bell', 'Thông báo'], caidat_linhvat: ['settings', 'Cài đặt linh vật'], tat_linhvat: ['power', 6],
   bat_mic: ['mic', 'Bật mic'], goi_giong: ['audio-lines', 1], tc_moi: ['message-square-plus', 2], tim_hoithoai: ['search', 3],
@@ -548,7 +549,7 @@ function lvmMuc(m, c) {   // 01 mục đã lưu + trạng thái lúc mở → {i
   if (m.loai === 'cauhoi') return typeof m.nhan === 'string' && m.nhan && typeof m.chu === 'string' ? {ic: 'message-square-text', nhan: m.nhan, ly: an} : null;
   const h = m.loai === 'hanhdong' && typeof m.ma === 'string' && Object.prototype.hasOwnProperty.call(LVM_HD, m.ma) ? LVM_HD[m.ma] : null;
   if (!h || LVM_AN.has(m.ma)) return null;   // QĐ780: mục ẩn ở bản này
-  const ly = c.anToan && !LVM_ANTOAN.has(m.ma) ? L[1] : m.ma === 'goi_giong' ? L[0] : m.ma === 'bat_mic' && !c.mic ? L[2]
+  const ly = c.anToan && !LVM_ANTOAN.has(m.ma) ? L[1] : m.ma === 'goi_giong' && !c.goi ? L[2] : m.ma === 'bat_mic' && !c.mic ? L[2]
     : m.ma === 'tra_loi_nhanh' && !c.nhanh ? L[3] : m.ma === 'tim_hoithoai' && !c.ht ? L[4] : '';
   return {ic: h[0], nhan: m.ma === 'bat_mic' && c.micBat ? CHU_LVM.tatMic : lvmTen(h[1]), ly};
 }
@@ -557,7 +558,8 @@ function lvmCanh() {   // trạng thái lúc mở menu cho lvmMuc
   try { nhanh = typeof hdChon === 'function' && typeof nhanhCo === 'function' && nhanhCo(hdChon()); } catch (e) { /* chưa nạp mô hình: không có */ }
   return {anToan: !!D.anToan, ten: ma => (typeof TEN === 'object' && TEN && TEN[ma]) || '',   // tên màn theo bộ tên đã duyệt (icon.js, QĐ88)
     man: ma => { const e = document.querySelector('nav.menu .muc[data-trang="' + ma + '"]'); return !!e && !e.hidden; },   // mục thanh trái có, không ẩn
-    mic: typeof micCo === 'function' && micCo(window), micBat: !!MIC.R, nhanh, ht: !!D.htId};
+    mic: typeof micCo === 'function' && micCo(window), micBat: !!MIC.R, nhanh, ht: !!D.htId,
+    goi: typeof goiDuoc === 'function' && goiDuoc()};   // T10-12b: Live hoặc Cơ bản dùng được
 }
 function lvmIc(ic, mo) {   // icon 18 màu --phu như bản vẽ, mục mờ --vien (bản vẽ: ic(i, ly ? '' : …) + CSS --vien); màn: icon đã duyệt (icon.js ICO, QĐ88)
   const s = ic.startsWith('man:') ? typeof ICO === 'object' && ICO[ic.slice(4)] : ic === 'mic' ? MIC_SVG.mic.replace('<svg', '<svg style="flex:none;color:var(--phu)"')
@@ -652,6 +654,7 @@ async function lvmChay(x) {   // chạy 01 mục đã chọn (đã qua lvmMuc: m
     bao(CHU_LVM.tat, 'thongtin'); }   // QĐ692 L12: báo nơi bật lại
   else if (x.ma === 'tc_moi') { await ve08(); bam('[data-tc-moi]'); }
   else if (x.ma === 'bat_mic') { await ve08(); bam(MIC.R ? '[data-micdung]' : '[data-mic]'); }
+  else if (x.ma === 'goi_giong') { await ve08(); if (!GOI.tt) await goiNapTT(); goiBam(); }   // QĐ782: như bấm nút gọi ở ô nhập
   else if (x.ma === 'tim_hoithoai') { await ve08();
     if (S.xem === 'mb') { if (typeof p14MbDs === 'function') p14MbDs(true); const i = $('#tc-tim input'); if (i) i.focus(); } else bam('[data-tc-timdai]'); }
   else if (x.ma === 'tra_loi_nhanh') { await ve08(); const p = nhanhChon(!nhanhDang()); veHangDuoi(); p.then(() => veHangDuoi()); }
@@ -3282,7 +3285,8 @@ function veGiongNoi() {   // ngăn Cài đặt › Giọng nói – 02 dòng ở
     + '<div class="cg-d">' + icCg('') + '<span class="cg-tt">' + C[2] + (chu ? '' : '<span class="cg-pt">' + esc(CHU_GD.khoa) + '</span>') + '</span><span class="gd-tr">'
     + '<select class="o-nhap gd-o" data-gdgiong aria-label="' + C[2] + '"' + (chu ? '' : ' disabled') + '>'
     + (GD.ds || Object.keys(GD_TEN)).map(k => '<option value="' + esc(k) + '"' + (k === gi ? ' selected' : '') + '>' + esc(GD_TEN[k] || k) + '</option>').join('') + '</select>'
-    + '<button type="button" class="btn btn-phu" data-gdthu aria-pressed="' + (GD.tin === '#thu') + '">' + icoMau(ICON.play, 'var(--chu)', 16) + esc(C[4]) + '</button></span></div>';
+    + '<button type="button" class="btn btn-phu" data-gdthu aria-pressed="' + (GD.tin === '#thu') + '">' + icoMau(ICON.play, 'var(--chu)', 16) + esc(C[4]) + '</button></span></div>'
+    + (typeof goiCdHtml === 'function' ? goiCdHtml() : '');   // T10-12b: Gọi bằng giọng (Cách gọi, Giọng khi gọi), Micro – Thử mic
 }
 async function gdNap() { const k = await api('/giong'); GD.giong = k.giong; GD.ds = Array.isArray(k.ds) ? k.ds : null; veGiongNoi(); }
 async function gdDoiGiong(v) {   // chỉ Chủ; máy chủ chặn 403 với vai trò khác
@@ -3815,6 +3819,7 @@ function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id; if (typeof tdVeNutDung =
   const hu = e => { if (typeof huSuKien === 'function' && huSuKien(e)) huVe(); };   // PD56: buoc, buoc_ct, chữ đầu, đổi nguồn → vẽ lại dòng trạng thái
   es.onmessage = m => { if (LUOT.id !== id) return; let e; try { e = JSON.parse(m.data); } catch (_) { return; }
     if (typeof lvSuKien === 'function') lvSuKien(e);   // 0.11.0 T10-03: vẻ mặt linh vật nổi theo sự kiện lượt
+    if (typeof goiSauLuot === 'function') goiSauLuot(e);   // 0.11.1 T10-12b: cuộc gọi Cơ bản – Đang làm, đọc câu trả lời rồi nghe tiếp
     if (e.loai === 'chu') { LUOT.chu += e.them || ''; hu(e); henVe(); }
     else if (e.loai === 'lam_lai') { LUOT.chu = ''; hu(e); henVe(); }                   // T3, H8: xóa sạch chữ dở
     else if (e.loai === 'buoc' || e.loai === 'buoc_ct') hu(e);
@@ -3824,6 +3829,7 @@ function theoLuot(id, ds, gh) { boLuot(); LUOT.id = id; if (typeof tdVeNutDung =
     else if (e.loai === 'loi') { boLuot(); if (D.htId) moHt(D.htId); } };              // N3, M2: tải lại cuộc, không để chữ dở
   // QĐ358 N2 câu 2: luồng đóng → tự tải lại hội thoại; chỉ khi tải lại cũng lỗi mới hỏi lại luồng để lấy câu báo của máy chủ
   es.onerror = () => { if (es.readyState === 2 && LUOT.id === id) { boLuot(); if (typeof lvTheoLuot === 'function') lvTheoLuot('cho');   // T10-03: luồng đóng → Nghỉ
+    if (typeof goiSauLuot === 'function') goiSauLuot({loai: 'loi'});   // T10-12b: cuộc gọi Cơ bản nghe tiếp
     if (D.htId) moHt(D.htId).catch(async () => {
     try { await api('/trochuyen/luot/' + encodeURIComponent(id) + '/sukien'); } catch (e) { bao(cau(e.message), 'loi'); } }); } }; }
 // QĐ347 H1, QĐ352: đang chờ cập nhật – câu báo ngay dưới câu hỏi vừa gửi (khung "Cần xem", không ghi vào hội thoại,
@@ -4616,13 +4622,14 @@ if (typeof document !== 'undefined') hdGan();
 // bị từ chối), gửi offer qua POST /api/giong/goi, nhận answer rồi nói chuyện thẳng với OpenAI; lời 02 bên máy chủ ghi H08 và đẩy về
 // qua luồng /api/giong/goi/{cuoc_id}/sukien → tin trò chuyện thường (0 dấu "từ cuộc gọi"; tin AI "ChatGPT · Codex · Mặc định" vì
 // app-server không báo mô hình giọng, IGM360 không gửi mô hình). "AI đang nói" đo mức âm track nhận về (ngưỡng 0,01, giữ 400 ms).
-// Tiếng phát qua thẻ audio tạo bằng createElement (0 tệp âm, 0 đường dẫn tạm – giữ CSP). Đường dự phòng, trạng thái chưa bật: T10-12b
-// (GOI_LUI).
+// Tiếng phát qua thẻ audio tạo bằng createElement (0 tệp âm, 0 đường dẫn tạm – giữ CSP). Đường Cơ bản, Cài đặt › Giọng nói: phần T10-12b
+// cuối khối.
 // Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md):
 // dashboard/voice-live.js startWebRTC, attachRemote, waitIce, setMuted – viết lại.
-const CHU_GOI = {nut: 'Gọi bằng giọng', bao: 'Tiếng nói được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi; phần mềm không lưu tiếng.',
+const CHU_GOI = {nut: 'Gọi bằng giọng',   // bao TẠM (QĐ787: gửi các tin gần nhất khi bắt đầu gọi + báo rõ; thay câu QĐ568 (5))
+  bao: 'Tiếng nói và các tin gần nhất của cuộc trò chuyện được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi, kể cả khi cuộc trò chuyện đang dùng AI hãng khác; phần mềm không lưu tiếng.',
   goi: 'Gọi', live: 'ChatGPT Live', ketnoi: 'Đang kết nối', nghe: 'Đang nghe', noi: 'AI đang nói', tat: 'Mic đang tắt', nolai: 'Đang nối lại',
-  tatMic: 'Tắt mic', batMic: 'Bật mic', cup: 'Cúp máy'};   // QĐ691 T1–T4, QĐ568 (5) – đã duyệt
+  tatMic: 'Tắt mic', batMic: 'Bật mic', cup: 'Cúp máy'};   // QĐ691 T1–T4 – đã duyệt
 const goiSvg = p => '<svg style="flex:none;vertical-align:middle;color:var(--chu)" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"'
   + ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
 const GOI_SVG = {   // Lucide (ISC) – nét theo bản vẽ tc0110.js EX2 (QĐ691)
@@ -4638,9 +4645,12 @@ function goiVeNut() {   // nút tròn ngay sau nút micro (bản vẽ tc0110.js 
   let b = document.querySelector('[data-goi]');
   if (!b) { mic.insertAdjacentHTML('afterend', '<button type="button" class="mic-tron nut-goi" data-goi hidden></button>'); b = document.querySelector('[data-goi]');
     b.innerHTML = icoMau(ICON['audio-lines'], 'var(--phu)', 18); b.setAttribute('aria-label', CHU_GOI.nut); b.title = CHU_GOI.nut; }
-  b.hidden = !!GOI.c || !goiCo(window) || !(GOI.tt && GOI.tt.duoc_bat); }
-function goiBam() {   // câu báo trước MỖI cuộc gọi (QĐ568 (5), bản vẽ TC_goi_bao) – bấm Gọi mới xin micro
-  if (GOI.c) return; xacnhan(CHU_GOI.nut, esc(CHU_GOI.bao), CHU_GOI.goi, () => goiBatDau(), 'audio-lines'); }
+  b.hidden = !!GOI.c || !goiDuoc(); }   // Live không dùng được nhưng có nhận dạng giọng → vẫn hiện (đường Cơ bản, QĐ776)
+function goiBam() {   // Live: câu báo (QĐ787, bản vẽ TC_goi_bao) chỉ cho người chưa có dòng F04 bắt đầu cuộc gọi (QĐ703 (a); máy chủ trả khóa
+  if (GOI.c) return;  // `bao`, CPO TRA-HOI-T1012b-BAO A) – bấm Gọi mới xin micro; đã gọi rồi thì vào thẳng; Live không dùng được → Cơ bản
+  if (goiLive() && GOI.tt && GOI.tt.bao === false) goiBatDau();
+  else if (goiLive()) xacnhan(CHU_GOI.nut, esc(CHU_GOI.bao), CHU_GOI.goi, () => goiBatDau(), 'audio-lines');
+  else goiCoBan(!(GOI.tt && GOI.tt.ly_do === 'chu_tat')); }   // Chủ đã chọn Cơ bản: vào thẳng, không câu báo (CPO TRA-HOI-T1012b (1) A)
 const goiGio = c => { const s = Math.max(0, Math.floor((Date.now() - c.bd) / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 function goiChoIce(pc, ms) { return new Promise(res => { if (pc.iceGatheringState === 'complete') return res();
   const h = setTimeout(res, ms); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(h); res(); } }; }); }
@@ -4663,11 +4673,13 @@ async function goiBatDau() {
     await pc.setLocalDescription(await pc.createOffer()); await goiChoIce(pc, GOI_ICE);
     if (GOI.c !== c) return;
     const kq = await api('/giong/goi', {sdp: pc.localDescription.sdp, hoithoai_id: c.ht}); c.id = kq.cuoc_id;
+    if (GOI.tt) GOI.tt.bao = false;   // máy chủ đã ghi dòng F04 bắt đầu cuộc gọi → lần sau vào thẳng (QĐ703 (a))
     if (GOI.c !== c) { goiGac(kq.cuoc_id); return; }   // đã cúp trong lúc bắt tay
     await pc.setRemoteDescription({type: 'answer', sdp: kq.sdp});
     goiNghe(c);
-  } catch (e) { if (GOI.c !== c) return; goiDon(c, false);
-    if (e && e.matKetNoi) bao(e.message, 'loi'); else if (typeof GOI_LUI === 'object') GOI_LUI.loi((e && e.ma) || 'loi'); } }
+  } catch (e) { if (GOI.c !== c) return; goiDon(c, false, true);
+    if (e && e.matKetNoi) { bao(e.message, 'loi'); return; }
+    goiCoBan(true); goiNapTT(); } }   // QĐ776: Live không mở được → tự chuyển Cơ bản, 01 câu báo T5, không hộp hỏi
 function goiNhan(c, st) {   // tiếng AI: thẻ audio phát, bộ đo mức âm báo "AI đang nói"
   if (GOI.c !== c) return;
   try { c.the.srcObject = st; const p = c.the.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* trình duyệt chặn phát: vẫn còn chữ */ }
@@ -4678,7 +4690,8 @@ function goiNhan(c, st) {   // tiếng AI: thẻ audio phát, bộ đo mức âm
       const noi = to || (c.noi && bay - c.to <= GOI_GIU); if (noi !== c.noi) { c.noi = noi; goiVe(); } }, 50); } catch (e) { /* không đo được: giữ Đang nghe */ } }
 function goiNoi(c) {   // trạng thái đường nối: nối xong → Đang nghe; rớt → Đang nối lại; hỏng hẳn → cúp
   if (GOI.c !== c || !c.pc) return; const s = c.pc.connectionState;
-  if (s === 'connected') c.st = 'nghe'; else if (s === 'disconnected') c.st = 'nolai'; else if (s === 'failed') { goiCup(); return; }
+  if (s === 'connected') { c.thong = true; c.st = 'nghe'; } else if (s === 'disconnected') c.st = 'nolai';
+  else if (s === 'failed') { const lui = !c.thong; goiDon(c, false, lui); if (lui) goiCoBan(true); return; }   // chưa thông lần nào → lùi Cơ bản (QĐ776)
   goiVe(); }
 function goiNghe(c) {   // luồng sự kiện của cuộc (khuôn lượt trò chuyện)
   const es = c.es = new EventSource('/api/giong/goi/' + encodeURIComponent(c.id) + '/sukien');
@@ -4710,13 +4723,15 @@ function goiVeNhap(c) {   // chữ đang nói (chưa chốt): người chữ nh�
 function goiVe() {   // thanh gọi trên ô nhập (bản vẽ TC_goi_*): chấm · ChatGPT Live · trạng thái · giờ · Tắt mic · Cúp máy; cập nhật tại chỗ (giữ nút đang chọn)
   if (typeof document === 'undefined') return; const c = GOI.c, n = document.querySelector('#p08 .tc-nhap'); let b = document.getElementById('goi-thanh');
   if (!c) { if (b) b.remove(); clearInterval(GOI.dem); GOI.dem = null; goiVeNut(); return; }
-  if (!b && n) { n.insertAdjacentHTML('beforebegin', '<div class="goi-thanh" id="goi-thanh"><i class="goi-dot" aria-hidden="true"></i><b class="may">' + CHU_GOI.live
-    + '</b><span class="tt" role="status"></span><span class="gio"></span><button type="button" class="goi-nut" data-goimic></button><button type="button" class="goi-nut cup" data-goicup aria-label="'
+  if (!b && n) { n.insertAdjacentHTML('beforebegin', '<div class="goi-thanh" id="goi-thanh"><i class="goi-dot" aria-hidden="true"></i><b class="may">'
+    + (c.coban ? CHU_GOI_CB.may : CHU_GOI.live) + '</b><span class="tt" role="status"></span><span class="gio"></span><button type="button" class="goi-nut" data-goimic></button><button type="button" class="goi-nut cup" data-goicup aria-label="'
     + CHU_GOI.cup + '">' + icoMau(GOI_SVG['phone-off'], 'var(--canh)', 16) + '<span class="nhan">' + CHU_GOI.cup + '</span></button></div>'); b = document.getElementById('goi-thanh'); }
   if (!b) return;
-  const st = c.st === 'nolai' || c.st === 'ketnoi' ? c.st : c.tat ? 'tat' : c.noi ? 'noi' : 'nghe';
+  const may = b.querySelector('.may'), ten = c.coban ? CHU_GOI_CB.may : CHU_GOI.live; if (may && may.textContent !== ten) may.textContent = ten;
+  const st = c.st === 'nolai' || c.st === 'ketnoi' ? c.st : c.tat ? 'tat' : c.st === 'lam' ? 'lam' : (c.noi || c.st === 'noi') ? 'noi' : 'nghe';
   b.dataset.st = st === 'nolai' ? 'ketnoi' : st; b.classList.toggle('dt', !!document.querySelector('#app.mb'));
-  const tt = b.querySelector('.tt'); if (tt.textContent !== CHU_GOI[st]) tt.textContent = CHU_GOI[st];
+  const chu = st === 'lam' ? (c.viec ? CHU_GOI_CB.lam.replace('{việc}', c.viec) : CHU_GOI_CB.lamViec) : CHU_GOI[st];
+  const tt = b.querySelector('.tt'); if (tt.textContent !== chu) tt.textContent = chu;
   b.querySelector('.gio').textContent = goiGio(c);
   const m = b.querySelector('[data-goimic]'), nhan = c.tat ? CHU_GOI.batMic : CHU_GOI.tatMic;
   if (m.getAttribute('aria-label') !== nhan) { m.setAttribute('aria-pressed', String(c.tat)); m.setAttribute('aria-label', nhan);
@@ -4725,12 +4740,17 @@ function goiVe() {   // thanh gọi trên ô nhập (bản vẽ TC_goi_*): chấ
   goiVeNut(); }
 function goiMic() { const c = GOI.c; if (!c) return; c.tat = !c.tat;   // tắt mic: track còn (bật lại ngay), không gửi tiếng
   try { if (c.mic) c.mic.getAudioTracks().forEach(t => { t.enabled = !c.tat; }); } catch (e) { /* bỏ qua */ }
+  if (c.coban) { if (c.tat && c.r) { const r = c.r; c.r = null; try { r.abort(); } catch (e) { /* bỏ qua */ } c.nhap.nguoi = ''; goiVeNhap(c); }
+    else if (!c.tat) goiCbNghe(c); }   // Cơ bản: tắt mic = thôi nghe; bật lại = nghe tiếp (đang chờ AI thì chờ xong)
   goiVe(); }
 function goiGac(id, giu) { const u = '/api/giong/goi/' + encodeURIComponent(id) + '/ketthuc';
   return fetch(u, {method: 'POST', credentials: 'same-origin', keepalive: !!giu, headers: {'Content-Type': 'application/json', 'X-IGM360': '1'}, body: '{}'}).catch(() => {}); }
 function goiCup() { const c = GOI.c; if (c) goiDon(c, false); }
-function goiDon(c, daKet) {   // kết thúc phía trang: nhả micro, đóng đường nối, luồng sự kiện; máy chủ chưa kết thúc thì báo gác máy
+function goiDon(c, daKet, lui) {   // kết thúc phía trang: nhả micro, đóng đường nối, luồng sự kiện; máy chủ chưa kết thúc thì báo gác máy
   if (!c || GOI.c !== c) return; GOI.c = null;
+  if (c.coban) { const r = c.r; c.r = null; try { if (r) r.abort(); } catch (e) { /* bỏ qua */ }
+    if (GD.tin !== null) gdDung();   // đang đọc câu trả lời: dừng đọc
+    goiVeNhap(null); goiVe(); return; }   // tin đã là lượt thường: không vẽ lại cuộc
   if (c.id && !daKet) goiGac(c.id);
   try { if (c.es) c.es.close(); } catch (e) { /* bỏ qua */ }
   clearInterval(c.do);
@@ -4739,10 +4759,129 @@ function goiDon(c, daKet) {   // kết thúc phía trang: nhả micro, đóng đ
   try { if (c.the) { c.the.pause(); c.the.srcObject = null; } } catch (e) { /* bỏ qua */ }
   try { if (c.ac) c.ac.close().catch(() => {}); } catch (e) { /* bỏ qua */ }
   goiVeNhap(null); goiVe();
-  if (c.ht && D.htId === c.ht && typeof moHt === 'function') moHt(c.ht).catch(() => {}); }   // vẽ lại cuộc bằng tin đã lưu
+  if (!lui && c.ht && D.htId === c.ht && typeof moHt === 'function') moHt(c.ht).catch(() => {}); }   // vẽ lại cuộc bằng tin đã lưu
+// T10-12b – đường Cơ bản + Cài đặt › Giọng nói (QĐ447, QĐ691 T2, T3, T5; QĐ693 (2); QĐ694 (1) G03, G05–G08; QĐ775; QĐ776; QĐ782;
+// QĐ787; CPO TRA-HOI-T1012b (1) A, (3) A + SUA-TRA-T1012b-3, TRA-KQ-GIONG-T1012b). Live không dùng được (trạng thái máy chủ, bắt tay
+// lỗi, đường nối hỏng trước khi thông) → cuộc gọi tự chuyển đường Cơ bản, 01 câu báo T5 (QĐ776, không hộp hỏi); Chủ đã chọn Cơ bản
+// (ly_do chu_tat) → vào thẳng, không câu báo. Cơ bản: nhận dạng giọng của trình duyệt (01 câu) → lượt trò chuyện thường (guiTin) →
+// đọc câu trả lời bằng giọng đọc (gdDoc, T10-10) → nghe tiếp; không nghe trong lúc AI làm / đọc (không tự nghe lại tiếng của loa).
+// Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md):
+// dashboard/app.js chuyenSangCoBan, doiDuongGoi (lùi Cơ bản, câu báo 01 lần); dashboard/voice-catalog.js GIOI, tenDep (giới tính giọng
+// gọi, tên viết hoa chữ đầu) – viết lại.
+const CHU_GOI_CB = {may: 'Cơ bản', lam: 'Đang làm: {việc}', bao: 'ChatGPT Live chưa mở được, cuộc gọi chuyển sang đường Cơ bản.',
+  lamViec: 'Đang làm việc'};   // lamViec TẠM (CPO SUA-TRA-T1012b-3; mẫu call.working_plain) – còn lại đã duyệt QĐ691 T2, T3, T5
+const goiNb = s => s.replace(/ /g, ' ');   // cụm không ngắt dòng (bản vẽ 141)
+const GOI_LYDO_DAU = 'Đang dùng ' + goiNb('đường Cơ bản') + '. ';
+const GOI_LYDO = {   // TẠM L1–L5 (cột A CDO, bản vẽ 141.Ve_T1012_Lydo gn_t1012.js LYDO) – dòng phụ dưới "Giọng khi gọi" khi Live chưa dùng được
+  chua_dang_nhap: GOI_LYDO_DAU + 'Muốn dùng ' + goiNb('ChatGPT Live') + ': nối ' + goiNb('ChatGPT · Codex') + ' ở ' + goiNb('màn Mô hình AI') + '.',
+  codex_cu: GOI_LYDO_DAU + 'Muốn dùng ' + goiNb('ChatGPT Live') + ': bấm ' + goiNb('Nâng công cụ AI') + ' ở ' + goiNb('màn Cập nhật') + '.',
+  het_luot: GOI_LYDO_DAU + goiNb('Gói ChatGPT') + ' đang hết ' + goiNb('hạn mức') + '; ' + goiNb('ChatGPT Live') + ' dùng lại khi gói mở lại.',
+  chu_tat: GOI_LYDO_DAU + goiNb('Chủ đã tắt') + ' ' + goiNb('ChatGPT Live') + ' cho ' + goiNb('AI dùng chung') + '.',
+  nguon_khong_ho_tro: GOI_LYDO_DAU + goiNb('Nguồn AI') + ' của bạn chưa có ' + goiNb('ChatGPT Live') + '.'};
+const CHU_GOI_CD = {coban: 'Nói vào micro, AI trả lời bằng giọng đọc ở trên.', cach: 'Cách gọi', giong: 'Giọng khi gọi', macdinh: 'Mặc định',
+  gioi: {f: 'Nữ', m: 'Nam'}, micro: 'Micro', microPt: 'Tiếng nói được gửi tới dịch vụ nhận dạng giọng nói của trình duyệt (máy chủ của hãng) để chuyển thành chữ; phần mềm không lưu tiếng.',
+  dangNghe: 'Đang nghe…', dungThu: 'Dừng thử', micHd: 'Bấm biểu tượng ổ khóa cạnh địa chỉ trang, chọn Cho phép micro, rồi bấm Thử mic.'};   // QĐ694 G03, G05–G08 + bản vẽ lv_cd.js 84–97; "Mặc định" QĐ186
+const GOI_GIOI = {juniper: 'f', maple: 'f', sol: 'f', vale: 'f', arbor: 'm', breeze: 'm', cove: 'm', ember: 'm', spruce: 'm',
+  marin: 'f', coral: 'f', sage: 'f', shimmer: 'f', nova: 'f', cedar: 'm', ash: 'm', ballad: 'm', echo: 'm', verse: 'm', fable: 'm', onyx: 'm'};
+const goiTenGiong = ma => { const s = String(ma || ''), g = Object.prototype.hasOwnProperty.call(GOI_GIOI, s) ? GOI_GIOI[s] : '';
+  return (s.charAt(0).toUpperCase() + s.slice(1)) + (g ? ' · ' + CHU_GOI_CD.gioi[g] : ''); };   // không có trong bảng → chỉ tên
+const GOI_CB_NGHI = 250, GOI_CB_LAI = 200, GOI_THU_CAO = [6, 10, 16, 12, 18, 8, 4, 4];
+const GOI_CD = {bat: null, giong: null, ds: null, thu: null, chan: false};
+const goiLive = () => !!(GOI.tt && GOI.tt.duoc_bat) && goiCo(window);
+const goiDuoc = () => goiLive() || micCo(window);
+function goiCoBan(baoTruoc) {   // vào đường Cơ bản; baoTruoc: báo T5 (Live không mở được)
+  if (GOI.c) return;
+  if (!micCo(window)) return;   // trình duyệt không nhận dạng giọng: không có đường lùi (nút ẩn khi Live cũng không dùng được)
+  const c = GOI.c = {coban: true, ht: D.htId || null, st: 'nghe', tat: false, noi: false, bd: Date.now(), nhap: {nguoi: '', ai: ''}, r: null, cho: false,
+    viec: '', lai: 0, chot: '', loi: null};
+  if (baoTruoc) bao(CHU_GOI_CB.bao, 'thongtin');
+  goiVe(); goiCbNghe(c); }
+function goiCbNghe(c) {   // nghe 01 câu bằng nhận dạng giọng của trình duyệt
+  if (GOI.c !== c || c.tat || c.cho || c.r) return;
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) { goiCup(); return; }
+  const r = c.r = new R(); r.lang = 'vi-VN'; r.continuous = false; r.interimResults = true; c.chot = ''; c.loi = null;
+  r.onresult = ev => { if (c.r !== r) return; let tam = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) c.chot += x[0].transcript; else tam += x[0].transcript; }
+    c.nhap.nguoi = (c.chot + ' ' + tam).trim(); goiVeNhap(c); };
+  r.onerror = ev => { if (c.r === r) c.loi = ev && ev.error; };
+  r.onend = () => { if (c.r !== r) return; c.r = null; if (GOI.c !== c) return;
+    const chu = c.chot.trim(); c.nhap.nguoi = ''; goiVeNhap(c);
+    if (c.loi === 'not-allowed' || c.loi === 'service-not-allowed') { goiCup(); bao(CHU_HD.micChan, 'loi'); return; }
+    if (chu) { c.lai = 0; goiCbGui(c, chu); return; }
+    if (++c.lai > GOI_CB_LAI) { goiCup(); return; }   // im lặng quá lâu: cúp như hết lượt nghe của micro
+    setTimeout(() => goiCbNghe(c), GOI_CB_NGHI); };
+  try { r.start(); } catch (e) { c.r = null; goiCup(); } }
+async function goiCbGui(c, chu) {   // câu đã chốt → lượt trò chuyện thường (dòng nguồn theo QĐ189 của lượt thật)
+  c.cho = true; c.st = 'lam'; c.viec = ''; goiVe();
+  try { await guiTin(chu); } catch (e) { /* guiTin tự báo lỗi */ }
+  if (GOI.c !== c) return; c.ht = D.htId || c.ht;
+  if (!LUOT.id) goiCbTiep(c); }   // không mở được lượt: nghe lại
+function goiSauLuot(e) {   // sự kiện lượt (theoLuot): bước công cụ → "Đang làm: {việc}"; xong → đọc câu trả lời rồi nghe tiếp
+  const c = GOI.c; if (!c || !c.coban || !c.cho || !e) return;
+  if (e.loai === 'buoc') { c.viec = huTen(e.ten); goiVe(); return; }
+  if (e.loai !== 'xong' && e.loai !== 'dung' && e.loai !== 'loi') return;
+  const tl = e.loai === 'xong' ? e.tra_loi : null;
+  if (tl && tl.id && typeof tl.noidung === 'string' && tl.noidung.trim()) {
+    GD.daTu = tl.id; c.st = 'noi'; goiVe();   // tự đọc (QĐ430) bỏ qua tin này: cuộc gọi đọc
+    Promise.resolve(gdDoc(tl.id, tl.noidung)).catch(() => {}).then(() => goiCbTiep(c)); }
+  else goiCbTiep(c); }
+function goiCbTiep(c) { if (GOI.c !== c) return; c.cho = false; c.st = 'nghe'; c.viec = ''; goiVe(); goiCbNghe(c); }
+// ---- Cài đặt › Giọng nói: Gọi bằng giọng (Cách gọi = công tắc P01 của Chủ) · Giọng khi gọi + dòng lý do · Micro – Thử mic
+async function goiCdNap() {
+  const [a, b] = await Promise.all([api('/giong/goi/congtac').catch(() => null), api('/giong/goi/giong').catch(() => null), goiNapTT()]);
+  if (a && typeof a.bat === 'boolean') GOI_CD.bat = a.bat;
+  if (b) { GOI_CD.giong = typeof b.giong === 'string' ? b.giong : null; GOI_CD.ds = Array.isArray(b.ds) ? b.ds.filter(x => typeof x === 'string') : []; }
+  veGiongNoi(); }
+function goiCdHtml() {
+  const C = CHU_GOI_CD, chu = laChuTk(), live = GOI_CD.bat !== false, tt = GOI.tt, khoa = chu ? '' : ' disabled';
+  let h = '<div class="cg-d">' + icCg('audio-lines') + '<span class="cg-tt">' + esc(CHU_G3['1'][1]) + '<span class="cg-pt">' + cum(live ? CHU_GOI.bao : C.coban)
+    + '</span></span><span class="cg-seg" role="radiogroup" aria-label="' + C.cach + '">' + [[true, CHU_GOI.live], [false, CHU_GOI_CB.may]].map(([v, t]) =>
+      '<button type="button" class="cg-sg' + (v === live ? ' on' : '') + '" role="radio" aria-checked="' + (v === live) + '" data-goilive="' + (v ? '1' : '0') + '"' + khoa + '>'
+      + t + '</button>').join('') + '</span></div>';
+  if (live) {
+    const ly = tt && !tt.duoc_bat && Object.prototype.hasOwnProperty.call(GOI_LYDO, tt.ly_do) ? tt.ly_do : '', ds = (GOI_CD.ds || []).slice();
+    if (GOI_CD.giong && !ds.includes(GOI_CD.giong)) ds.unshift(GOI_CD.giong);
+    h += '<div class="cg-d lv-con"><span class="cg-tt">' + C.giong + (ly ? '<span class="cg-pt" data-goilydo="' + ly + '">' + GOI_LYDO[ly] + '</span>' : '')
+      + '</span><span class="gd-tr"><select class="o-nhap gd-o" data-goigiong aria-label="' + C.giong + '"' + khoa + '>'
+      + ['', ...ds].map(k => '<option value="' + esc(k) + '"' + (k === (GOI_CD.giong || '') ? ' selected' : '') + '>' + esc(k ? goiTenGiong(k) : C.macdinh) + '</option>').join('')
+      + '</select></span></div>'; }
+  const thu = !!GOI_CD.thu;
+  h += '<div class="cg-d gd-mic">' + icCg('mic') + '<span class="cg-tt">' + C.micro + '<span class="cg-pt">' + C.microPt + '</span></span><span class="lv-mic">'
+    + (thu ? '<span class="lv-moi" role="status">' + icoMau(ICON.mic, 'var(--dat)', 16) + C.dangNghe + '<span class="lv-muc" aria-hidden="true">'
+      + GOI_THU_CAO.map(v => '<b class="t" style="height:' + v + 'px"></b>').join('') + '</span></span>' : '')
+    + '<button type="button" class="btn btn-phu" data-goithu aria-pressed="' + thu + '">' + icoMau(ICON[thu ? 'square' : 'mic'], 'var(--chu)', 16)
+    + (thu ? C.dungThu : esc(CHU_G1['6'][3])) + '</button></span>'
+    + (GOI_CD.chan ? '<div class="lv-bao" role="alert">' + icoMau(ICON['circle-alert'], 'var(--canh)', 16) + '<span>' + esc(CHU_HD.micChan) + '. ' + C.micHd + '</span></div>' : '')
+    + '</div>';
+  return h; }
+async function goiCdLive(bat) {   // chỉ Chủ; máy chủ chặn 403 với vai trò khác
+  if (!laChuTk() || GOI_CD.bat === bat) return;
+  try { const k = await api('/giong/goi/congtac', {bat}); GOI_CD.bat = k.bat; } catch (e) { bao(cau(e.message), 'loi'); }
+  await goiNapTT(); veGiongNoi(); }
+async function goiCdGiong(v) {
+  try { const k = await api('/giong/goi/giong', {giong: v}); GOI_CD.giong = k.giong; } catch (e) { bao(cau(e.message), 'loi'); }
+  veGiongNoi(); }
+async function goiThuMic() {   // Thử mic: mức âm 08 vạch (bản vẽ lv_cd.js 93); bấm lần nữa / rời ngăn thì dừng
+  if (GOI_CD.thu) { goiThuDung(); return; }
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({audio: true}); } catch (e) { GOI_CD.chan = true; veGiongNoi(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext, t = GOI_CD.thu = {st, ac: null, hen: null}; GOI_CD.chan = false;
+  try { t.ac = new AC(); const an = t.ac.createAnalyser(); an.fftSize = 512; t.ac.createMediaStreamSource(st).connect(an); const buf = new Float32Array(an.fftSize);
+    t.hen = setInterval(() => { const g = document.getElementById('ngan-giongnoi');
+      if (GOI_CD.thu !== t || !g || !g.isConnected || g.offsetParent === null) { goiThuDung(); return; }
+      an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const n = Math.min(8, Math.round(Math.sqrt(s / buf.length) * 80));
+      g.querySelectorAll('.lv-muc b').forEach((b, i) => b.classList.toggle('t', i >= n)); }, 80); } catch (e) { /* không đo được: vẫn hiện Đang nghe */ }
+  veGiongNoi(); }
+function goiThuDung() { const t = GOI_CD.thu; GOI_CD.thu = null; if (!t) return; clearInterval(t.hen);
+  try { t.st.getTracks().forEach(x => x.stop()); } catch (e) { /* bỏ qua */ }
+  try { if (t.ac) t.ac.close().catch(() => {}); } catch (e) { /* bỏ qua */ }
+  veGiongNoi(); }
 if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('click', ev => { const t = ev.target && ev.target.closest ? ev.target.closest('[data-goi],[data-goimic],[data-goicup]') : null; if (!t) return;
-    if (t.hasAttribute('data-goi')) goiBam(); else if (t.hasAttribute('data-goimic')) goiMic(); else goiCup(); });
+  document.addEventListener('click', ev => { const t = ev.target && ev.target.closest ? ev.target.closest('[data-goi],[data-goimic],[data-goicup],[data-goilive],[data-goithu]') : null;
+    if (!t) return;
+    if (t.hasAttribute('data-goi')) goiBam(); else if (t.hasAttribute('data-goimic')) goiMic(); else if (t.hasAttribute('data-goicup')) goiCup();
+    else if (t.hasAttribute('data-goilive')) goiCdLive(t.dataset.goilive === '1'); else goiThuMic(); });
+  document.addEventListener('change', ev => { const t = ev.target; if (t && t.hasAttribute && t.hasAttribute('data-goigiong')) goiCdGiong(t.value); });
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', () => { if (GOI.c && GOI.c.id) goiGac(GOI.c.id, true); }); }
 // </GOIGIONG>
 async function guiTin(chu) {
@@ -4789,6 +4928,7 @@ async function napTab() {
     else if (S.tab === 'linhvat') { LVS.loiNap = false; veLinhVat(); if (!lvsDoi()) lvsNap(false); }   // T10-09a: vào ngăn → tải menu đã lưu
     else if (S.tab === 'taikhoan') await napTaiKhoan();
     else if (S.tab === 'capnhat') { veCapNhat(await api('/capnhat')); await napCongCu(); }   // Y46: khối Công cụ AI
+    if (S.tab === 'giongnoi' && typeof goiCdNap === 'function') await goiCdNap();   // T10-12b: khối Gọi bằng giọng
   } catch (e) { if (e.status && e.status !== 401) bao(cau(e.message), 'loi'); }
 }
 

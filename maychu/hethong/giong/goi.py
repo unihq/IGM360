@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -262,15 +263,18 @@ def live_bat(thumuc: Path | None = None) -> bool:
 
 
 def trang_thai(p: dict | None, thumuc: Path | None = None) -> dict:
-    """GET /api/giong/goi/trangthai: {duoc_bat, nguon, ly_do} – đúng 03 khóa. Máy chủ tự tính từ phiên đăng nhập + G06 +
+    """GET /api/giong/goi/trangthai: {duoc_bat, nguon, ly_do, bao} – đúng 04 khóa. Máy chủ tự tính từ phiên đăng nhập + G06 +
     bản Codex + công tắc P01, không nhận cờ từ trình duyệt (QĐ703 (a), QĐ693 (2)). Không mở app-server. Nguồn dùng chung:
     Chủ bật tính năng cho cả nguồn (QĐ693 nguyên văn "để tk chủ bật tính năng là đúng"), công tắc tắt thì mọi người – kể cả
     Chủ – không bật được (QĐ776 "Chủ vẫn tắt được cho AI dùng chung"; CPO T1011a-CHUTAT-2, bỏ `chi_chu`). `p` chỉ để
-    đường gọi qua `can_dang_nhap`."""
+    đường gọi qua `can_dang_nhap` và lấy người của phiên cho khóa `bao` (T10-12b, QĐ703 (a): câu báo gửi giọng ra nước
+    ngoài chỉ hiện cho người chưa có dòng F04 bắt đầu cuộc gọi giọng)."""
     from maychu.hethong.mohinh import nangcli
 
+    bao = can_bao((p or {}).get("nguoidung_id"), thumuc)
+
     def khong(ly_do):
-        return {"duoc_bat": False, "nguon": None, "ly_do": ly_do}
+        return {"duoc_bat": False, "nguon": None, "ly_do": ly_do, "bao": bao}
 
     tk, dungchung, het = _nguon(thumuc)
     if tk is None:
@@ -283,7 +287,40 @@ def trang_thai(p: dict | None, thumuc: Path | None = None) -> dict:
         return khong("codex_cu")
     if het:   # QĐ776: hết lượt gói ở mọi tài khoản ChatGPT đã đăng nhập
         return khong("het_luot")
-    return {"duoc_bat": True, "nguon": f"chatgpt_{tk:02d}", "ly_do": None}
+    return {"duoc_bat": True, "nguon": f"chatgpt_{tk:02d}", "ly_do": None, "bao": bao}
+
+
+# T10-12b – khóa `bao` (QĐ703 (a) "câu báo gửi giọng ra nước ngoài hiện cho người chưa có dòng F04 bật giọng"; CPO
+# TRA-HOI-T1012b-BAO chọn A; CDA phiếu 23 mục 136 K1–K9). Chỉ đọc (SELECT), lọc theo người của phiên. F04 không có chỉ mục
+# ngoài khóa chính (không thêm – đổi lược đồ, K5) → nhớ "đã có" trong bộ nhớ khi lần đọc thấy CÓ dòng; chưa có thì đọc lại
+# mỗi lần (người đó có thể vừa gọi xong). Đọc lỗi → vẫn hiện câu báo (K4, QĐ446).
+F04_BAT_DAU = "bắt đầu cuộc gọi giọng%"
+_DA_CO_DONG: set = set()   # {(thư mục dữ liệu, nguoi_id)} đã có dòng F04 bắt đầu cuộc gọi giọng
+_KHOA_DA_CO = threading.Lock()
+
+
+def can_bao(nguoi: str | None, thumuc: Path | None = None) -> bool:
+    """True = người này chưa có dòng F04 bắt đầu cuộc gọi giọng → trang hiện câu báo trước khi gọi."""
+    if not nguoi:
+        return True
+    khoa = (str(thumuc), str(nguoi))
+    with _KHOA_DA_CO:
+        if khoa in _DA_CO_DONG:
+            return False
+    try:
+        cn = ketnoi.mo("Nhatky", thumuc)
+        try:
+            co = cn.execute("SELECT 1 FROM nhatky_thaotac WHERE nguoi_id = ? AND congcu = 'giong' AND lenhcon = 'goi'"
+                            " AND thamso_tomtat LIKE ? LIMIT 1", (str(nguoi), F04_BAT_DAU)).fetchone() is not None
+        finally:
+            cn.close()
+    except Exception as e:  # noqa: BLE001 - K4: đọc lỗi → vẫn hiện câu báo
+        _log.warning("goi_giong bao loai=%s", type(e).__name__)
+        return True
+    if co:
+        with _KHOA_DA_CO:
+            _DA_CO_DONG.add(khoa)
+    return not co
 
 
 # ---------------- 0.11.1 T10-11b – bắt tay SDP, H12, lời nói → H08, luồng sự kiện ----------------
@@ -313,7 +350,7 @@ LOI_DAN = ("Bạn là trợ lý AI của phần mềm IGM360, đang nói chuyệ
 CHI_DAN_LUONG = "Reply only: [FINAL]"                     # mã gốc: lượt Codex nào lỡ chạy cũng không làm gì
 CHI_DAN_BAT_DAU = "Do no work. Reply only: [FINAL]"
 LOI_GOI = {"sdp_sai": 400, "khong_co": 404, "dang_goi": 409, "het_han_muc": 429, "chua_duoc_bat": 503, "dung_co_ban": 503,
-           "het_gio": 504}
+           "het_gio": 504, "sai_than": 400, "sai_giong": 400}
 
 
 class LoiGoi(Exception):
@@ -419,12 +456,14 @@ def _lich_su(hoithoai_id, thumuc) -> list:
     return ra
 
 
-def _tham_so(luong: str, sdp: str, lich_su: list) -> dict:
+def _tham_so(luong: str, sdp: str, lich_su: list, giong: str | None = None) -> dict:
     ts = {"threadId": luong, "version": "v3", "outputModality": "audio", "transport": {"type": "webrtc", "sdp": sdp},
           "prompt": LOI_DAN, "includeStartupContext": False, "delegationAckFiller": False,
           "flushTranscriptTailOnSessionEnd": False, "realtimeStartInstructions": CHI_DAN_BAT_DAU}
     if lich_su:
         ts["initialItems"] = lich_su
+    if giong:   # T10-12b: chỉ gửi khi Chủ đã chọn; Mặc định → app-server tự chọn (core_rtc.rs `params.voice.unwrap_or`)
+        ts["voice"] = giong
     return ts
 
 
@@ -642,7 +681,7 @@ def bat_dau(p: dict, than, thumuc: Path | None = None) -> dict:
         with _KHOA_CUOC:
             _CUOC[c.id] = c
         try:
-            may.hoi("thread/realtime/start", _tham_so(luong, sdp, _lich_su(ht, thumuc)), GIAY_BAT_DAU)
+            may.hoi("thread/realtime/start", _tham_so(luong, sdp, _lich_su(ht, thumuc), _giong_luu(thumuc)), GIAY_BAT_DAU)
         except LoiMay as e:
             _log.warning("goi_giong bat_dau loai=%s", e.ma)
             raise LoiGoi("dung_co_ban") from None
@@ -718,3 +757,74 @@ def don_cuoc_treo(thumuc: Path | None = None) -> int:
     finally:
         cn.close()
     return n
+
+
+# ---------------- 0.11.1 T10-12b – công tắc "Cách gọi" + giọng khi gọi (Cài đặt › Giọng nói) ----------------
+# Căn cứ: QĐ693 (2), QĐ694 (1) G03, QĐ776 "Chủ vẫn tắt được cho AI dùng chung"; CPO TRA-HOI-T1012b (1) A, TRA-KQ-GIONG-T1012b.
+# Danh sách giọng lấy từ app-server `thread/realtime/listVoices` (bản v3 – IGM360 gọi v3), không có bảng giọng riêng trong mã
+# máy chủ; giọng đã lưu gửi ở `thread/realtime/start` khóa `voice` (realtime.rs 391; app-server kiểm lại theo danh sách của bản).
+TEN_GIONG = "giong_goi"
+GIAY_DS_GIONG = 10
+_MA_GIONG = re.compile(r"[a-z][a-z0-9_]{0,29}")
+
+
+def doc_congtac(thumuc: Path | None = None) -> dict:
+    """GET /api/giong/goi/congtac → {bat}. Đọc lỗi / chưa có dòng / giá trị lạ → bật (QĐ776)."""
+    return {"bat": live_bat(thumuc)}
+
+
+def dat_congtac(bat, nguoi: str, thumuc: Path | None = None) -> dict:
+    """POST /api/giong/goi/congtac {bat} → {bat, doi}. Đường gọi đã kiểm Chủ; F04 ở đường gọi khi `doi`."""
+    from maychu.hethong.caidat import thongso
+    if not isinstance(bat, bool):
+        raise LoiGoi("sai_than")
+    kq = thongso.dat_goi_live(bat, nguoi, thumuc)
+    return {"bat": bat, "doi": bool(kq.get("doi"))}
+
+
+def _giong_luu(thumuc: Path | None = None) -> str | None:
+    """Mã giọng đã lưu ở P01; trống / hỏng / đọc lỗi → None (Mặc định)."""
+    from maychu.hethong.caidat import thongso
+    try:
+        gt = thongso.doc_mot(TEN_GIONG, None, thumuc)
+    except Exception:  # noqa: BLE001 - đọc lỗi coi như Mặc định
+        return None
+    return gt if isinstance(gt, str) and _MA_GIONG.fullmatch(gt) else None
+
+
+def ds_giong(thumuc: Path | None = None) -> list:
+    """Danh sách giọng v3 của app-server nguồn đang dùng. Chưa có nguồn → [] (không mở app-server); app-server lỗi → []."""
+    tk = _nguon(thumuc)[0]
+    if tk is None:
+        return []
+    try:
+        kq = lay_may(tk).hoi("thread/realtime/listVoices", {}, GIAY_DS_GIONG)
+    except Exception as e:  # noqa: BLE001 - LoiMay / không mở được tiến trình: chỉ ghi tên lỗi
+        _log.warning("goi_giong ds_giong loai=%s", getattr(e, "ma", type(e).__name__))
+        return []
+    v3 = ((kq or {}).get("voices") or {}).get("v3")
+    ra = []
+    for x in v3 if isinstance(v3, list) else []:
+        if isinstance(x, str) and _MA_GIONG.fullmatch(x) and x not in ra:
+            ra.append(x)
+    return ra
+
+
+def doc_giong(thumuc: Path | None = None) -> dict:
+    """GET /api/giong/goi/giong → {giong: mã | None, ds: [mã]}."""
+    return {"giong": _giong_luu(thumuc), "ds": ds_giong(thumuc)}
+
+
+def dat_giong(giong, nguoi: str, thumuc: Path | None = None) -> dict:
+    """POST /api/giong/goi/giong {giong} → {giong, doi}. "" / None = Mặc định; mã phải có trong danh sách của app-server."""
+    from maychu.hethong.caidat import thongso
+    if giong is None or giong == "":
+        ma = ""
+    elif not isinstance(giong, str):
+        raise LoiGoi("sai_than")
+    elif giong not in ds_giong(thumuc):
+        raise LoiGoi("sai_giong")
+    else:
+        ma = giong
+    kq = thongso.dat_giong_goi(ma, nguoi, thumuc)
+    return {"giong": ma or None, "doi": bool(kq.get("doi"))}

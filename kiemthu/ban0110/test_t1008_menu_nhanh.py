@@ -256,7 +256,7 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(c["bat_mic"][0], "mic")
         self.assertEqual(c["tim_hoithoai"][0], "timdai")
         self.assertEqual(c["tra_loi_nhanh"][1], "dongHop,napTroChuyen,nhanhChon:true")
-        self.assertEqual(c["goi_giong"][0:2], ["", ""])   # TẠM HOI-T1008 (1): mờ, không chạy
+        self.assertEqual(c["goi_giong"][0:2], ["", ""])   # QĐ782: bài này không có gọi giọng (goiDuoc) → mờ, không chạy
         self.assertEqual(c["tat_linhvat"][3], "go")   # tắt linh vật → gỡ khỏi trang
         self.assertEqual(c["tat_linhvat"][1], "bao:thongtin:Đã tắt linh vật. Bật lại ở Cài đặt › Linh vật.")   # QĐ692 L12, QĐ667 (CDO SOAT-T1008 điểm 1)
         self.assertEqual((k["tatmic"], k["tatmic2"]), ("Tắt mic", "micdung"))
@@ -268,7 +268,7 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(L["Bật mic"], "Trình duyệt chưa cho dùng micro")
         self.assertEqual(L["Trả lời nhanh"], "Mô hình đang chọn không có Trả lời nhanh")   # CDO SOAT-T1008 điểm 2: không ngắt giữa cụm
         self.assertEqual(L["Tìm hội thoại"], "Mở 01 cuộc trò chuyện trước")
-        self.assertEqual(L["Gọi bằng giọng"], "Màn này chưa có")
+        self.assertEqual(L["Gọi bằng giọng"], "Trình duyệt chưa cho dùng micro")   # QĐ782 (0.11.1 T10-12b): thay "Màn này chưa có"
         self.assertEqual([L[x] for x in ("Thông báo", "Chế độ màu", "Cài đặt linh vật", "Cập nhật", "Trò chuyện mới", "Tắt linh vật", "Trò chuyện AI", "a")],
                          [""] * 8)
         an = "Chế độ an toàn: chỉ mở được Cài đặt"
@@ -304,7 +304,7 @@ class KiemHopDong(unittest.TestCase):
 
     def test_nguon_va_tam(self):
         self.assertIn("Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md,", self.k)
-        self.assertEqual(self.k.count("TẠM (CPO HOI-T1008"), 2)   # (1) Gọi bằng giọng, (3) Tắt mic; (2) lối tắt boloc đã bỏ ở T10-09b (CPO HOI-T1009b A)
+        self.assertEqual(self.k.count("TẠM (CPO HOI-T1008"), 1)   # (3) Tắt mic; (1) Gọi bằng giọng bỏ ở 0.11.1 (QĐ782); (2) lối tắt boloc đã bỏ ở T10-09b (CPO HOI-T1009b A)
         self.assertIn("const LVM_MAC = [{loai: 'man', ma: '08'}, {loai: 'hanhdong', ma: 'thong_bao'}, {loai: 'man', ma: '13'},", self.k)
 
     def test_khong_innerhtml_chu_nguoi_dung(self):   # chỉ 01 innerHTML: chuỗi icon cố định

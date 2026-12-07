@@ -857,7 +857,7 @@ body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
 .goi-thanh .goi-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--vien)}
 .goi-thanh[data-st="nghe"] .goi-dot{background:var(--dat)}
 .goi-thanh[data-st="noi"] .goi-dot{background:var(--xanh-chu);box-shadow:0 0 0 4px rgba(var(--xanh-rgb),.18)}
-.goi-thanh[data-st="ketnoi"] .goi-dot{background:var(--xem)}
+.goi-thanh[data-st="ketnoi"] .goi-dot,.goi-thanh[data-st="lam"] .goi-dot{background:var(--xem)}   /* T10-12b: Đang làm (Cơ bản) như Đang kết nối */
 .goi-thanh[data-st="tat"] .goi-dot{background:var(--canh)}
 .goi-thanh .may{font-weight:600;flex:none}
 .goi-thanh .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1546,6 +1546,17 @@ body:not(.dien-thoai) .luoi-tk{grid-template-columns:repeat(auto-fit,minmax(280p
    cùng 01 hàng, không đủ (360) thì Thử loa xuống hàng riêng, canh phải (gd-tr flex-wrap, flex-end) */
 #app.mb #ngan-giongnoi .gd-o{min-width:156px}
 #app.mb #ngan-giongnoi .gd-tr .btn{height:44px}
+/* 0.11.1 T10-12b ngăn Giọng nói – Gọi bằng giọng, Giọng khi gọi (dòng con), Micro – Thử mic (bản vẽ QĐ694 lv_cd.js 84–97, QĐ775 bản vẽ 141) */
+#ngan-giongnoi .lv-mic{display:flex;align-items:center;gap:8px;flex:none;justify-content:flex-end}
+#ngan-giongnoi .lv-muc{display:flex;gap:3px;align-items:flex-end;height:20px}
+#ngan-giongnoi .lv-muc b{width:4px;border-radius:2px;background:var(--dat)}
+#ngan-giongnoi .lv-muc b.t{background:var(--ke)}
+#ngan-giongnoi .lv-moi{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--chu)}
+#ngan-giongnoi .lv-bao{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:18px;color:var(--chu);padding:10px 12px;border:1px solid var(--ke);border-radius:8px;margin-top:8px}
+#ngan-giongnoi .lv-bao{flex-basis:100%}
+#ngan-giongnoi .lv-con{padding:0 8px 12px 46px;border-top:0!important}
+#app.mb #ngan-giongnoi .lv-con{padding-left:4px}
+#app.mb #ngan-giongnoi .lv-mic{flex-basis:100%}
 .cg-d{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 8px 10px 4px;min-height:60px}
 .cg-d+.cg-d{border-top:1px solid var(--ke)}
 .cg-tt{flex:1 1 220px;min-width:0;line-height:20px}

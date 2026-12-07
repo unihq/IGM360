@@ -5,6 +5,9 @@ Căn cứ:
   chấm · "ChatGPT Live" · trạng thái · giờ · "Tắt mic" / "Bật mic" · "Cúp máy" phone-off màu --canh; điện thoại ẩn tên đường và chữ
   nút, nút 44); chữ T1–T4 đã duyệt; QĐ568 (5) câu báo "Tiếng nói được gửi thẳng tới OpenAI…" trước khi gọi; QĐ569 "Trình duyệt
   chưa cho dùng micro".
+- QĐ787 (0.11.1 T10-12b): câu báo trước khi gọi đổi sang câu TẠM "Tiếng nói và các tin gần nhất…" (gửi tin gần nhất khi bắt đầu gọi); QĐ776:
+  bắt tay lỗi / đường nối hỏng trước khi thông → tự chuyển Cơ bản (bài T10-12b) – trình duyệt giả ở đây không có nhận dạng giọng nên
+  không có đường lùi, hành vi Live giữ nguyên.
 - HC-C10-6 (CPO áp như mã gốc, Tasklist 07/12/2026 13:50): lời 02 bên thành tin trò chuyện thường, 0 dấu "từ cuộc gọi".
 - DINHCHINH-T1012a + TRA-DINHCHINH-T1012a (CPO 07/12/2026): dòng nguồn theo QĐ189 "Hãng · Công cụ · Mô hình", mô hình theo QĐ186
   (công cụ báo → đã gửi → "Mặc định"): app-server không báo mô hình giọng, IGM360 không gửi → tin AI mohinh, mohinh_bao trống, 0 tên
@@ -29,12 +32,18 @@ KHOI_A, KHOI_B = "// <GOIGIONG>", "// </GOIGIONG>"
 CHU_DUYET = {"nut": "Gọi bằng giọng", "goi": "Gọi", "live": "ChatGPT Live", "ketnoi": "Đang kết nối", "nghe": "Đang nghe",
              "noi": "AI đang nói", "tat": "Mic đang tắt", "nolai": "Đang nối lại", "tatMic": "Tắt mic", "batMic": "Bật mic",
              "cup": "Cúp máy",
-             "bao": "Tiếng nói được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi; phần mềm không lưu tiếng."}
+             "bao": "Tiếng nói và các tin gần nhất của cuộc trò chuyện được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi, kể cả khi "
+                    "cuộc trò chuyện đang dùng AI hãng khác; phần mềm không lưu tiếng."}   # QĐ787 (TẠM) thay câu QĐ568 (5)
 
 
 def khoi(app):
     i = app.index(KHOI_A)
     return app[i:app.index(KHOI_B, i) + len(KHOI_B)]
+
+
+def khoi_a(app):   # phần T10-12a của khối (trước phần T10-12b)
+    k = khoi(app)
+    return k[:k.index("// T10-12b –")]
 
 
 NEN = r"""
@@ -63,6 +72,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const ICON = {'audio-lines': '<svg audio-lines/>'};
 const icoMau = (s, mau, co) => '[' + s + ' ' + mau + ' ' + co + ']';
 const CHU_HD = {micChan: 'Trình duyệt chưa cho dùng micro'};
+const micCo = w => !!(w && (w.SpeechRecognition || w.webkitSpeechRecognition));   // T10-12b: trình duyệt giả không có nhận dạng giọng
 const D = {htId: null, tin: []}; const S = {tc: 'rong'}; let VE = 0; const ve = () => { VE++; };
 const CU = {theo: true}; const cuonDay = () => {};
 const TIEUDE = {textContent: ''}; const $ = q => (q === '#tc-tieude' ? TIEUDE : null);
@@ -188,15 +198,17 @@ class KiemTinh(unittest.TestCase):
         cls.ix = kn_node.doc("index.html")
         cls.k = khoi(cls.app)
 
-    def test_chu_da_duyet(self):   # QĐ691 T1–T4, QĐ568 (5): chữ chép nguyên; 0 chữ mới, 0 TẠM
+    def test_chu_da_duyet(self):   # QĐ691 T1–T4 chữ chép nguyên; câu báo QĐ787 TẠM (01 chỗ) – phần T10-12a 0 TẠM khác
         m = re.search(r"const CHU_GOI = \{(.*?)\};", self.k, re.S).group(1)
         chu = dict(re.findall(r"(\w+): '([^']*)'", m))
         self.assertEqual(chu, CHU_DUYET)
-        self.assertNotIn("TẠM", self.k)
+        self.assertEqual(khoi_a(self.app).count("TẠM"), 1)
+        self.assertIn("// bao TẠM (QĐ787", khoi_a(self.app))
 
     def test_nhan_nguon_theo_qd189(self):   # DINHCHINH-T1012a: tin AI qua nhanTraLoi; 0 nhãn "ChatGPT Live" / "Cơ bản" ở dòng nguồn
-        self.assertEqual(self.k.count("'ChatGPT Live'"), 1)              # chỉ tên đường trên thanh gọi (T2)
-        self.assertNotIn("Cơ bản", self.k)
+        ka = khoi_a(self.app)
+        self.assertEqual(ka.count("'ChatGPT Live'"), 1)                  # chỉ tên đường trên thanh gọi (T2)
+        self.assertNotIn("'Cơ bản'", ka)                                  # tên đường Cơ bản ở CHU_GOI_CB (T10-12b)
         self.assertNotIn("x.nguon =", self.k)
         self.assertNotIn("gpt-live", self.k)                                 # 0 tên mô hình ghi cứng (QĐ186)
         self.assertIn("const mhThucDung = x => x.mohinh_bao || x.mohinh || null;", self.app)
