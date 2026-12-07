@@ -1126,6 +1126,27 @@ const DO_M32 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
   D.md = md0;
   return {W: innerWidth, cw, sw: document.documentElement.scrollWidth, mb, so_nhan: kq.length, so_rieng: kq.filter(x => x.rieng).length, ds_cx, o1, kq}; })()`;
 
+// M34 (SUA-CHUNG-360; QĐ779 anh "Chọn A", cách B3 CDO 139 mục 2; quy chuẩn "không ngắt dòng giữa một cụm từ", QĐ678, QĐ767): điện thoại
+// Cài đặt › Chung, khối "Chế độ màu" – linh vật bật (cỡ 150, lề 38) / tắt: 03 nút 01 hàng, chữ mỗi nút 01 dòng không bị cắt (trong nút, khung
+// cha), mép trái khối thẳng mép icon, mép phải thẳng mép phải hàng (thẻ dưới), 0 đè linh vật, 0 cuộn ngang. Đo xong trả khóa linh vật
+const VAO_M34 = tat => `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  try { localStorage.removeItem('igm360_lv_y'); localStorage.setItem('igm360_lv_co', '150'); ${tat ? "localStorage.setItem('igm360_lv_tat', '1');" : "localStorage.removeItem('igm360_lv_tat');"} } catch (e) {}
+  if (typeof lvnVe === 'function') lvnVe(); await ngu(300);
+  const b = [...document.querySelectorAll('[data-tab="chung"]')].find(e => e.offsetParent !== null) || document.querySelector('[data-tab="chung"]');
+  if (b) { b.click(); await ngu(900); } scrollTo(0, 0); await ngu(200); })()`;
+const DO_M34 = `(() => { const xong = kq => { try { localStorage.removeItem('igm360_lv_tat'); localStorage.removeItem('igm360_lv_co'); } catch (e) {} return kq; };
+  const seg = [...document.querySelectorAll('.cg-seg')].find(e => e.getClientRects().length); if (!seg) return xong({loi_man: 'không thấy khối Chế độ màu'});
+  const d = seg.closest('.cg-d'), dr = d.getBoundingClientRect(), ds = getComputedStyle(d), sr = seg.getBoundingClientRect(), ic = d.querySelector('.cg-ic').getBoundingClientRect();
+  let clip = innerWidth; for (let x = seg.parentElement; x; x = x.parentElement) { if (getComputedStyle(x).overflowX !== 'visible') { clip = Math.min(clip, x.getBoundingClientRect().right); break; } }
+  const nut = [...seg.querySelectorAll('.cg-sg')].map(b => { const r = b.getBoundingClientRect(), tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), hop = [];
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) if (n.nodeValue.trim()) { const rg = document.createRange(); rg.selectNodeContents(n); hop.push(...rg.getClientRects()); }   // chỉ chữ, bỏ icon
+    const dong = new Set(hop.filter(q => q.width > 1).map(q => Math.round(q['top']))).size;
+    return {chu: b.textContent.trim(), l: +r.left.toFixed(1), r: +r.right.toFixed(1), w: +r.width.toFixed(1), h: Math.round(r.height), tr: Math.round(r['top']), d: Math.round(r.bottom), dong, tran: b.scrollWidth > b.clientWidth + 1}; });
+  const g = document.getElementById('lvn'), lt = g && g.querySelector('.lvn-than'), lv = lt && lt.getClientRects().length && document.body.classList.contains('lvn-bat') ? lt.getBoundingClientRect() : null;
+  return xong({W: innerWidth, cw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, lv_bat: !!lv, clip: +clip.toFixed(1),
+    seg: [+sr.left.toFixed(1), +sr.right.toFixed(1)], hang_phai: +(dr.right - parseFloat(ds.paddingRight)).toFixed(1), ic: [+ic.left.toFixed(1), +ic.right.toFixed(1)], nut,
+    de: lv ? nut.filter(n => !(n.r <= lv.left || n.l >= lv.right || n.d <= lv['top'] || n.tr >= lv.bottom)).map(n => n.chu) : []}); })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 for (const kho of KHO) {
@@ -1172,6 +1193,8 @@ for (const kho of KHO) {
   if (BAI.includes('M25')) CA.push(...CA_M25(kho));   // 0.11.0 P19 PD84 (QĐ710): khung xem cách ly – dữ liệu maythu_ci.gieo_m25
   if (BAI.includes('M08')) CA.push({ten: 'M08_p13', kho, chedo: CHEDO, cho: 2200, truoc: MO('13'), cho_sau: 800, do: DO_M08, anh: true});
   if (BAI.includes('M08')) CA.push({ten: 'M08_tk', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('13'), DAT_TTD('truoc')), cho_sau: 800, do: DO_M08, anh: true});   // SUA-M08-VCTK: dữ liệu mẫu có tài khoản đã nối (cùng mẫu M24_tk)
+  if (BAI.includes('M34') && kho[2]) for (const tat of [false, true])   // SUA-CHUNG-360 (QĐ779)
+    CA.push({ten: 'M34_chung_' + (tat ? 'tat' : 'bat'), kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), VAO_M34(tat)), cho_sau: 500, do: DO_M34, anh: false});
   if (BAI.includes('M33')) CA.push({ten: 'M33_giongnoi', kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 300, do: DO_M33, anh: false});   // T10-10b
   if (BAI.includes('M32')) CA.push({ten: 'M32_nhan', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M32, anh: false});   // SUA-C907-NHAN
   if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907

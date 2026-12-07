@@ -38,8 +38,8 @@ LUOT = [
     ("M01H", {"BAI": "M01H", "KHO": "360,414"}),   # QĐ767 (HC-C10-13 A): điện thoại 360 / 414, cỡ 52 / 150, 0 đè – Sáng
     ("M01H", {"BAI": "M01H", "KHO": "360,414", "CHEDO": "toi"}),   # QĐ767 – Tối
     ("M01L", {"BAI": "M01L", "KHO": "1440,1024", "MAN": "09"}),   # SUA-T1006-H13 (CPO áp A; QĐ424, QĐ681 (4)): ngăn Linh vật cỡ 124 / 150, trước / sau ảnh riêng, 0 đè
-    ("M01D", {"BAI": "M01D", "KHO": "414,390,360"}),   # SUA-P08-DS (QĐ767, QA LOI-P08-DS): danh sách cuộc màn 08 điện thoại, cỡ 52 / 72 / 100 / 150 – Sáng
-    ("M01D", {"BAI": "M01D", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-P08-DS – Tối
+    ("M01D", {"BAI": "M01D,M34", "KHO": "414,390,360"}),   # + M34 SUA-CHUNG-360 (QĐ779): khối Chế độ màu Chung, linh vật bật / tắt; SUA-P08-DS (QĐ767, QA LOI-P08-DS): danh sách cuộc màn 08 điện thoại, cỡ 52 / 72 / 100 / 150 – Sáng
+    ("M01D", {"BAI": "M01D,M34", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-P08-DS + M34 – Tối
     ("M02", {"BAI": "M02", "KHO": "1440,390"}),
     ("M03", {"BAI": "M03", "KHO": "1440,1024,390"}),
     ("M03", {"BAI": "M03", "KHO": "390", "CHEDO": "toi"}),   # L02-05PX: vạch 01 px chỉ thấy ở Tối
@@ -119,12 +119,48 @@ def gan(a, b, sai=0.5):
     return a is not None and b is not None and abs(a - b) <= sai
 
 
+def cham_m34(g, ten):
+    """SUA-CHUNG-360 (QĐ779; cách B3 CDO 139 mục 2; quy chuẩn không ngắt dòng, QĐ678, QĐ767): khối Chế độ màu ở điện thoại."""
+    if g.get("loi_man"):
+        return [f"không đo được: {g.get('loi_man')}"]
+    kq, nut = [], g.get("nut") or []
+    if len(nut) != 3:
+        return [f"ca rỗng: {len(nut)} nút Chế độ màu (cần 03)"]
+    if g.get("lv_bat") != ten.endswith("_bat"):
+        kq.append(f"ca sai trạng thái linh vật: hiện {g.get('lv_bat')}")
+    if (g.get("sw") or 0) > (g.get("cw") or 0):
+        kq.append(f"cuộn ngang: {g.get('sw')} > {g.get('cw')}")
+    for n in nut:
+        if n.get("dong") != 1:
+            kq.append(f"nút {n.get('chu')!r}: chữ {n.get('dong')} dòng (quy chuẩn không ngắt dòng)")
+        if n.get("tran"):
+            kq.append(f"nút {n.get('chu')!r}: chữ bị cắt trong nút")
+        if n["r"] > (g.get("clip") or 0) + 0.5:
+            kq.append(f"nút {n.get('chu')!r}: bị khung cắt {n['r'] - g['clip']:.1f} px")
+        if n.get("h", 0) < 44:
+            kq.append(f"nút {n.get('chu')!r}: cao {n.get('h')} < 44")
+    if len({n.get("tr") for n in nut}) != 1:
+        kq.append(f"03 nút không cùng 01 hàng: {[n.get('tr') for n in nut]}")
+    seg, ic = g.get("seg") or [0, 0], g.get("ic") or [0, 0]
+    if abs(seg[0] - ic[0]) > 1:
+        kq.append(f"mép trái khối {seg[0]} không thẳng mép icon {ic[0]} (QĐ779)")
+    if abs(seg[1] - (g.get("hang_phai") or 0)) > 1:
+        kq.append(f"mép phải khối {seg[1]} không thẳng mép phải hàng {g.get('hang_phai')} (QĐ678)")
+    if abs(seg[1] - max(n["r"] for n in nut)) > 3 or abs(min(n["l"] for n in nut) - seg[0]) > 3:   # cách B3: 03 nút giãn đều hết khối, không tràn khối
+        kq.append(f"03 nút không giãn hết khối {seg}: {[(n['l'], n['r']) for n in nut]} (cách B3)")
+    if g.get("de"):
+        kq.append(f"linh vật đè nút: {g.get('de')}")
+    return kq
+
+
 def cham(bai, d):
     """Trả danh sách lỗi (rỗng = đạt) của 01 ca theo ngưỡng của phiếu dựng mục 5.2."""
     g, kq = d.get("gt") or {}, []
     if d.get("loi"):
         return ["lỗi chạy: " + str(d["loi"])[:120]]
     dt = d["kho"].startswith("390")
+    if bai == "M01D" and str(d.get("ten", "")).startswith("M34_"):   # SUA-CHUNG-360: ca M34 đi chung lượt M01D (giữ 48 lượt)
+        return cham_m34(g, str(d.get("ten")))
     if bai in ("M01", "M01K", "M01H", "M01D", "M01L"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
         if bai == "M01L" and g.get("so_nut", 0) < (2 if str(d.get("ten", "")).endswith("_anh") else 1):   # SUA-T1006-H13: ca phải có nút sát mép
             kq.append(f"ca rỗng: {g.get('so_nut')} nút ở dòng Hình ngăn Linh vật (trước ảnh cần 01, sau ảnh cần 02)")

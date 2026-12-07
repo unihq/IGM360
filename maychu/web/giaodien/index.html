@@ -1569,7 +1569,9 @@ body:not(.dien-thoai) .luoi-tk{grid-template-columns:repeat(auto-fit,minmax(280p
 .mg-l{margin:10px 0 0 20px;display:flex;flex-direction:column;gap:4px}
 .xm-l{margin-top:12px}
 @media (max-width:1199px){.cg-d .cg-seg{flex-basis:auto}}
-body.dien-thoai .cg-seg{flex-basis:100%;margin-left:42px}body.dien-thoai .cg-sg{height:44px}
+/* SUA-CHUNG-360 (QĐ779 anh "Chọn A"; cách B3 CDO 139 mục 2): điện thoại khối Chế độ màu bỏ thụt 42, 01 hàng, mép trái thẳng mép icon,
+   mép phải thẳng thẻ dưới; 03 nút giãn đều, lề trong 08 – chữ nút đủ ở 360 / 390 / 414 khi linh vật bật / tắt (QĐ767 lề 38) */
+body.dien-thoai .cg-seg{display:flex;margin-left:0;flex-basis:100%;max-width:100%}body.dien-thoai .cg-sg{height:44px;flex:1 1 auto;justify-content:center;padding:0 8px}
 body.dien-thoai .tm-r{grid-template-columns:1fr;gap:4px}body.dien-thoai .tm-th{display:none}body.dien-thoai .tm-nl{display:inline-block}
 body.dien-thoai .tm-h{flex-wrap:wrap}body.dien-thoai .tm-h .cg-onhap,body.dien-thoai .tm-h .btn,body.dien-thoai .mg-o{flex:1 1 100%;height:44px;max-width:none}
 body.dien-thoai .mg-p{width:auto}body.dien-thoai .mg-i,body.dien-thoai .tm-x .btn-chu{min-height:44px}
