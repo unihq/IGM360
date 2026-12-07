@@ -885,6 +885,14 @@ body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
 .tc-noi{position:absolute;bottom:calc(100% + 6px);left:0;z-index:60;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);padding:12px;font-size:13px;color:var(--chu);display:flex;flex-direction:column;gap:4px}
 .tc-noi-tieu{font-weight:700}
 .muc-noi{width:400px}.hm-noi{width:300px}
+/* 0.11.1 T10-13 (QĐ777, bản vẽ A): chip + hộp Mức suy nghĩ ở bảng loại việc màn 13 – hộp mở dưới chip, canh phải chip; điện thoại
+   rộng theo thẻ dòng (trái / phải 16), nhãn trong thẻ canh trên (QĐ678) */
+#ds-mohinh{overflow:visible}
+.mdlv-o{position:relative;display:inline-flex}
+.mdlv-o .muc-noi{top:calc(100% + 6px);bottom:auto;left:auto;right:0;text-align:left;font-weight:400}
+.mb #ds-mohinh .hang{position:relative;align-items:start}
+.mb .mdlv-o{position:static}
+.mb .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none}
 .muc-nhanh{display:flex;align-items:center;gap:8px;border-top:1px solid var(--ke);margin-top:10px;padding-top:10px}   /* T8-06 TC_muc c20 */
 .muc-nhanh .nut-gat{margin-left:0}
 .mb .muc-nhanh .nut-gat{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}   /* điện thoại: ô bấm 44 */

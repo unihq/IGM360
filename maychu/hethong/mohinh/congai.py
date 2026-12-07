@@ -1822,6 +1822,25 @@ def muc_luot(cau: str | None, muc_cuoc: str | None) -> dict:
     return {"chon": chon, "thap": loc_cau.cau_don_gian(cau)}
 
 
+def _muc_goi(cau, muc_cuoc, thumuc, loai_viec, chi_nguon_id, muc_thap, ma_phien) -> dict | None:
+    """Mức suy nghĩ của 01 lượt (giá trị `_MUC`). Trò chuyện: PD44 – mức cuộc (H07) > 0.11.1 T10-13 mức loại việc Trò chuyện AI
+    > câu đơn giản → Thấp > mặc định mô hình (CDA D4); lượt chạy tiếp sau duyệt (`ma_phien`) không gắn. Việc khác: T8-07 PD63
+    `muc_thap` giữ nguyên; không thì mức loại việc nếu đã đặt (QĐ777). Gọi thử (`chi_nguon_id`) không áp. Đọc P01 lỗi → như chưa đặt."""
+    la_tc = loai_viec == "trochuyen" and not chi_nguon_id
+    if la_tc and ma_phien:
+        return None
+    if not la_tc and (chi_nguon_id or muc_thap):
+        return {"chon": None, "thap": True} if muc_thap and not chi_nguon_id else None
+    try:
+        lv = danhmuc_mohinh.muc_lv(loai_viec, thumuc)
+    except Exception:  # noqa: BLE001 - không đọc được P01 → giữ cách cũ
+        lv = None
+    if la_tc:
+        m = muc_luot(cau, muc_cuoc)
+        return {**m, "chon": lv} if m["chon"] is None and lv else m
+    return {"chon": lv, "thap": False} if lv else None
+
+
 def muc_claude(mohinh: str | None = None) -> str | None:
     """Mức `--effort` của lượt Claude: mức cuộc đã chọn (nếu Claude có nấc đó) > "low" khi câu đơn giản > mức mặc định của
     mô hình gửi rõ (0.11.0 T8-03 HC-P17-4 C – bảng tài liệu ở danhmuc_mohinh; mô hình không rõ → không gắn)."""
@@ -2647,8 +2666,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     sem = _cho_phep()
     la_tc = loai_viec == "trochuyen" and not chi_nguon_id
     tra_web = _TRA_WEB.set(la_tc and loc_cau.can_tra_web(cau_kn or cau))   # QĐ195: chỉ trò chuyện của anh; PD43 (QĐ563)
-    muc = _MUC.set(muc_luot(cau_kn or cau, muc_cuoc) if la_tc and not ma_phien
-                   else ({"chon": None, "thap": True} if muc_thap and not la_tc and not chi_nguon_id else None))   # PD44; T8-07 PD63
+    muc = _MUC.set(_muc_goi(cau_kn or cau, muc_cuoc, thumuc, loai_viec, chi_nguon_id, muc_thap, ma_phien))   # PD44; PD63; T10-13
     tk_nh = _NHANH.set(nhanh is True if la_tc else None)   # T8-06: QĐ453 chỉ Trò chuyện (việc nền, Gọi thử: None)
     as_nen = _AS_NEN.set({} if muc_thap and not la_tc and not chi_nguon_id else None)   # T8-07 RA-T807-1 B
     web_tat = _WEB_TAT.set(la_tc and not _TRA_WEB.get())   # PD43 C3c-4: Codex app-server tắt công cụ web

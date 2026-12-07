@@ -60,6 +60,10 @@ DANHMUC = [
     # `thread/realtime/listVoices`), chưa có dòng / trống = Mặc định của app-server (QĐ186); nhãn nội bộ (AN_O_THONGSO); chỉ Chủ
     # đổi qua `dat_giong_goi` (CHI_DUONG_RIENG); không khởi tạo dòng
     ("giong_goi", 2, "Giọng khi gọi", "chu", "", None, None, ""),
+    # 0.11.1 T10-13 (QĐ546 (5), QĐ777; CDA phiếu 23 mục 133.3 D1): mức suy nghĩ theo loại việc, JSON {loại việc: mức}, loại việc
+    # chưa đặt = mức mặc định của mô hình; nhãn nội bộ (AN_O_THONGSO); chỉ đổi qua `danhmuc_mohinh.dat_muc_lv` (CHI_DUONG_RIENG);
+    # không khởi tạo dòng
+    ("mucsuynghi_loaiviec", 2, "Mức suy nghĩ theo loại việc", "chu", "", None, None, ""),
     ("quytac_chung_muc_canhbao", 2, "Báo khi bộ quy tắc chung dài quá", "so", "ký tự", "8000", None, ""),
     ("quytac_chung_muc_chan", 2, "Không nhận bộ quy tắc chung dài quá", "so", "ký tự", "50000", None, ""),
     ("nguong_tien_ai_tuapdung", 2, "Ngưỡng tự duyệt", "so", "đ", None, None,
@@ -126,7 +130,8 @@ AN_O_THONGSO = {"tunang_congcu_ai",   # công tắc đặt ở chỗ khác theo 
                 "menu_linhvat",               # T10-07: Cài đặt › Linh vật, khối Menu linh vật (T10-09)
                 "giong_doc",                  # T10-10a: Cài đặt › Giọng nói (T10-10b)
                 "goi_giong_live",             # T10-11a: công tắc "Gọi bằng giọng" (T10-12)
-                "giong_goi"}                  # T10-12b: Cài đặt › Giọng nói, dòng Giọng khi gọi
+                "giong_goi",                  # T10-12b: Cài đặt › Giọng nói, dòng Giọng khi gọi
+                "mucsuynghi_loaiviec"}        # T10-13: màn Mô hình AI, cột Mức suy nghĩ (CDA 23 dòng 2496, D1)
 GIAI_THICH = {"saoluu_drive": "Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive."}   # QĐ278 Z21 dòng 1
 # QĐ390 (phương án A, CDA 16g), SOAT-KH090 (a): cờ "Đăng nhập 02 lớp" là thông số hệ thống P01, không nằm trong DANHMUC
 # (không hiện ở ngăn Thông số, không đếm vào số đã đặt). Chỉ đổi qua 02 đường riêng /api/2lop/tat, /api/2lop/bat và lệnh
@@ -140,7 +145,8 @@ CHI_DUONG_RIENG = {CO_2LOP, "muigio", "muigio_doisoat",   # QĐ636: múi giờ c
                    "menu_linhvat",                          # T10-07: chỉ đổi qua `ghi_doc_sua` (`menu_linhvat.luu`)
                    "giong_doc",                             # T10-10a: chỉ đổi qua `dat_giong_doc` (`giong.doc.dat`)                         # QĐ634: tên miền chỉ đổi qua `doi_tenmien`
                    "goi_giong_live",                        # T10-12b: chỉ đổi qua `dat_goi_live` (`giong.goi.dat_congtac`)
-                   "giong_goi"}                             # T10-12b: chỉ đổi qua `dat_giong_goi` (`giong.goi.dat_giong`)
+                   "giong_goi",                             # T10-12b: chỉ đổi qua `dat_giong_goi` (`giong.goi.dat_giong`)
+                   "mucsuynghi_loaiviec"}                   # T10-13: chỉ đổi qua `ghi_doc_sua` (`danhmuc_mohinh.dat_muc_lv`)
 
 
 def _hom_nay() -> str:

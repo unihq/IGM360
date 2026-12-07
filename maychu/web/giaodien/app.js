@@ -1886,20 +1886,21 @@ function veMoHinh() {
   const dau = d.nguon.find(n => n.trangthai === 'dung');
   // QĐ178 (Z10): nút "Đổi" mở hộp chọn dùng chung danh sách với màn 08; mặc định lưu ở G08 theo loại việc
   const LV = (D.dsmh && D.dsmh.loai_viec) || {trochuyen: 'Trò chuyện AI', trichvanban: 'Trích văn bản (đường D)', dexuat: 'Đề xuất ở mục Chờ duyệt', baocaosang: 'Viết báo cáo sáng'};
-  const cot = 'grid-template-columns:1.4fr 1fr 1fr 70px';
+  const cot = 'grid-template-columns:1.3fr 1fr 0.9fr 1fr 70px';   // 0.11.1 T10-13 (QĐ777): thêm cột Mức suy nghĩ (bản vẽ A)
   $('#md-ghichu').textContent = CHU_TTD.M04.replace('{viecnen_chung}', nbsp(LV.viecnen_chung || ''));   // 0.11.0 PD94 (QĐ705 (1), (2)): M04 thay câu cũ
-  $('#ds-mohinh').innerHTML = '<div class="hang tieu-de" style="' + cot + '"><span>Loại việc</span><span>Mô hình</span><span>Nguồn</span><span></span></div>'
+  $('#ds-mohinh').innerHTML = '<div class="hang tieu-de" style="' + cot + '"><span>Loại việc</span><span>Mô hình</span><span>Mức suy nghĩ</span><span>Nguồn</span><span></span></div>'
     + Object.entries(LV).map(([k, v]) => { const x = mdLoai(k);   // Z10c: x.m trống = "Mặc định của nguồn" x.g
       if (k === 'trochuyen') return '<div class="hang" style="' + cot + '"><b class="rong-mb">' + esc(v) + '</b><span data-l="Mô hình" class="ttd-md">'   // M01–M03 (QĐ705 (1))
-        + ttdIc('arrow-down-wide-narrow', 'var(--xanh-chu)', 16) + esc(CHU_TTD.M01) + '</span><span data-l="Nguồn">'
+        + ttdIc('arrow-down-wide-narrow', 'var(--xanh-chu)', 16) + esc(CHU_TTD.M01) + '</span>' + (typeof mdlvO === 'function' ? mdlvO(k) : '') + '<span data-l="Nguồn">'
         + (dau ? cum(CHU_TTD.M02.replace('{nguồn thẻ đầu}', tenNguon(dau.goi ? {goi: dau.goi} : dau).replace(/\u00a0/g, ' '))) : 'Chưa có nguồn')
         + '</span><button class="btn-chu" data-ttd-cuon>' + ICON.pencil + 'Đổi</button></div>';
       const mat = ((D.dsmh && D.dsmh.macdinh_ct) || {})[k] && D.dsmh.macdinh_ct[k].mat;   // Đ6: nhóm đã đặt không còn tài khoản
       const iVn = k === 'viecnen_chung' ? ' <button class="nut-ico nho" data-ivn title="' + CHU_VN + '">' + icoMau(ICON['info'], 'var(--phu)', 14) + '</button>' : '';
       return '<div class="hang" style="' + cot + '"><b class="rong-mb' + (iVn ? ' ten-i' : '') + '">' + (iVn ? '<span>' + cum(v) + '</span>' : esc(v)) + iVn + '</b><span data-l="Mô hình"' + (x && x.m ? ' title="Bản cụ thể: ' + esc(x.m.ma) + '"'
         : mat ? ' title="Nguồn đã đặt không còn tài khoản nào: dùng nguồn ưu tiên 1"' : '') + '>'
-        + (x && x.m ? esc(tenMh(x.m.ma, x.g.nhom, x.g)) : 'Mặc định của nguồn') + '</span><span data-l="Nguồn">'
+        + (x && x.m ? esc(tenMh(x.m.ma, x.g.nhom, x.g)) : 'Mặc định của nguồn') + '</span>' + (typeof mdlvO === 'function' ? mdlvO(k) : '') + '<span data-l="Nguồn">'
         + (x ? cum(tenNguon(x.g)) : (dau ? cum(tenNguon(dau)) : 'Chưa có nguồn')) + '</span><button class="btn-chu" data-doimd="' + k + '">' + ICON.pencil + 'Đổi</button></div>'; }).join('');
+  if (typeof mdlvSau === 'function') mdlvSau();   // T10-13: hộp Mức suy nghĩ đang mở (điện thoại)
 }
 async function napMoHinh() { const o = $('#ds-nguonai');   // N26: máy chủ hỏi CLI từng tài khoản, có thể mất vài giây
   if (!D.md && o && !o.innerHTML.trim()) o.innerHTML = '<div class="the t13 phu dong">' + ICON.loader + 'Đang tải nguồn AI…</div>';
@@ -1936,6 +1937,7 @@ const icoMau = (svg, mau, co) => svg.replace(/stroke="[^"]*"/, 'stroke="currentC
 let luotDs = 0;
 // 0.11.0 T9-01 PD66 (QĐ557 J10): `molai` = mở bộ chọn mô hình → `?moi=1` (gói ChatGPT đọc lại tệp danh mục trên đĩa, 0 lượt mạng)
 async function napDsMh(molai) { const luot = ++luotDs; let moi; try { moi = await api('/mohinh/danhsach' + (molai ? '?moi=1' : '')); } catch (e) { return false; }
+  if (typeof mdlvNap === 'function') await mdlvNap();   // T10-13: mức suy nghĩ theo loại việc (bảng màn 13 + chip ô nhập)
   if (luot !== luotDs) return false;
   const doi = JSON.stringify(moi) !== JSON.stringify(D.dsmh); D.dsmh = moi;
   if (moi.nhom.some(g => g.dang_tai)) setTimeout(async () => { if (await napDsMh()) veLaiMh(); }, 2500);
@@ -4454,20 +4456,21 @@ function hdChon() {   // {g, m, nac, md, ten nguồn} của mô hình cuộc đa
   const nac = c.m ? (c.m.muc || []) : c.g && c.g.nhom === 'goi_claude' ? ['low', 'medium', 'high', 'xhigh', 'max'] : [];
   const ng = c.g && typeof timNguon === 'function' ? timNguon(c.g.nguon_id) : null;
   return {g: c.g, m: c.m, nac, md: c.m ? c.m.muc_macdinh || null : null, ng, tenNg: ng && typeof tenNguon === 'function' ? tenNguon(ng) : ''}; }
-function mucHop(x) {   // hộp "Mức suy nghĩ" (TC_muc; TH_mo khi chưa chọn và mô hình không báo mặc định)
-  const chon = mucDang(), dang = chon && x.nac.includes(chon) ? chon : x.md, i = x.nac.indexOf(dang), n = x.nac.length;
+function mucHop(x) {   // hộp "Mức suy nghĩ" (TC_muc; TH_mo khi chưa chọn và mô hình không báo mặc định); x.lv = loại việc (T10-13)
+  const chon = x.lv ? x.chon : mucDang(), dang = chon && x.nac.includes(chon) ? chon : (x.lv || typeof mucLvTc !== 'function' ? null : mucLvTc(x)) || x.md, i = x.nac.indexOf(dang), n = x.nac.length;
+  const at = x.lv ? 'data-lvtruc="' + x.lv + '"' : 'data-muctruc', an = k => (x.lv ? 'data-lv="' + x.lv + '" data-lvnac="' : 'data-mucnac="') + k + '"';
   const vt = j => (n > 1 ? 100 * j / (n - 1) : 0);
   return '<div class="tc-noi muc-noi" role="dialog" aria-label="' + CHU_TC['15'][0] + '"><div class="tc-noi-tieu">' + CHU_TC['15'][0] + '</div>'
     + '<div class="t12 phu">' + esc(CHU_TC['15'][1]) + '</div>'
-    + '<div class="muc-truc" role="slider" tabindex="0" data-muctruc aria-label="' + CHU_TC['15'][0] + '" aria-valuemin="0" aria-valuemax="' + (n - 1)
+    + '<div class="muc-truc" role="slider" tabindex="0" ' + at + ' aria-label="' + CHU_TC['15'][0] + '" aria-valuemin="0" aria-valuemax="' + (n - 1)
     + '"' + (i >= 0 ? ' aria-valuenow="' + i + '" aria-valuetext="' + esc(mucTen(dang)) + '"' : ' aria-valuetext="' + esc(CHU_HD.theoHangGiua) + '"') + '>'
     + '<i class="muc-nen"></i>' + (i > 0 ? '<i class="muc-day" style="width:' + vt(i) + '%"></i>' : '')
-    + x.nac.map((k, j) => '<button type="button" class="muc-nac' + (j === i ? ' on' : j < i ? ' qua' : '') + '" style="left:' + vt(j) + '%" data-mucnac="' + k
-      + '" tabindex="-1" aria-label="' + esc(mucTen(k)) + '"><i></i></button>').join('') + '</div>'
+    + x.nac.map((k, j) => '<button type="button" class="muc-nac' + (j === i ? ' on' : j < i ? ' qua' : '') + '" style="left:' + vt(j) + '%" ' + an(k)
+      + ' tabindex="-1" aria-label="' + esc(mucTen(k)) + '"><i></i></button>').join('') + '</div>'
     + '<div class="muc-nhan t12 phu"><span>Nhanh' + NB + 'hơn</span><b>' + (i >= 0 ? esc(mucTen(dang)) + (dang === x.md ? ' <span class="phu">·' + NB
       + CHU_TC['15'][4] + '</span>' : '') : esc(CHU_HD.theoHangGiua)) + '</b><span>Kỹ' + NB + 'hơn</span></div>'
-    + '<div class="t12 phu">' + CHU_TC['15'][5] + (x.tenNg ? ' ·' + NB + esc(x.tenNg) : '') + '</div>'
-    + (typeof nhanhCo === 'function' && nhanhCo(x) ? nhanhHang(x) : '') + '</div>'; }   // T8-06: công tắc Trả lời nhanh (06-3: ẩn khi mô hình không hỗ trợ)
+    + '<div class="t12 phu">' + (x.lv ? CHU_MDLV.ap : CHU_TC['15'][5]) + (x.tenNg ? ' ·' + NB + esc(x.tenNg) : '') + '</div>'
+    + (!x.lv && typeof nhanhCo === 'function' && nhanhCo(x) ? nhanhHang(x) : '') + '</div>'; }   // T8-06: công tắc Trả lời nhanh (06-3: ẩn khi mô hình không hỗ trợ)
 function hmHop(x) {   // hộp "Hạn mức gói" (TC_hanmuc)
   const n = x.ng || {}, d = CHU_TC['16'];
   const dong = (ten, pt, dl) => typeof pt !== 'number' ? '' : '<div class="hm-dong"><span>' + nbsp(ten) + '</span><span class="hm-thanh"><i style="width:'
@@ -4479,7 +4482,8 @@ function veHangDuoi() {   // vẽ 02 chip sau nút chọn mô hình (#mh-chat) �
   const em = $('#muc-chat'), eh = $('#hm-chat'); if (!em || !eh || !em.insertAdjacentHTML) return;
   const x = hdChon(), khoa = !x.nac.length, chon = mucDang();
   const nh = typeof nhanhCo === 'function' && nhanhCo(x) && nhanhDang();   // T8-06 06-5 (TẠM cách A): icon zap 14 trước chữ chip khi bật
-  const ten = !khoa && chon ? mucTen(chon) : !khoa && x.md ? mucTen(x.md) : CHU_HD.theoHang;
+  const thuc = !khoa && !chon ? (typeof mucLvTc === 'function' && mucLvTc(x)) || x.md : null;   // CPO TRA-HOI-T1013 (2): chưa chọn → mức loại việc Trò chuyện AI > mặc định
+  const ten = !khoa && chon ? mucTen(chon) : thuc ? mucTen(thuc) : CHU_HD.theoHang;
   em.hidden = !x.g;
   em.innerHTML = !x.g ? '' : '<button type="button" class="mh-nut muc-nut' + (HD.mo === 'muc' ? ' mo' : '') + '" data-mucnut aria-label="' + CHU_TC['15'][0] + ': '
     + esc(ten) + (nh ? ' ·' + NB + CHU_G1['1'][0] : '') + '"' + (khoa ? ' aria-disabled="true" aria-describedby="muc-khoa-nhan"' : ' aria-expanded="' + (HD.mo === 'muc') + '"') + '>'
@@ -4611,12 +4615,63 @@ function hdGan() {   // gắn 01 lần: nút micro, chip, phím
     if (MIC.R && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target && ev.target.id !== 'tc-o') { ev.preventDefault(); micPhim(true); return; }
     if (ev.key === 'Escape' && HD.mo) { hdDong(); return; }
     const s = ev.target && ev.target.closest ? ev.target.closest('[data-muctruc]') : null; if (!s) return;
-    const x = hdChon(), i = Math.max(0, x.nac.indexOf(mucDang() || x.md)), n = x.nac.length;
+    const x = hdChon(), i = Math.max(0, x.nac.indexOf(mucDang() || (typeof mucLvTc === 'function' && mucLvTc(x)) || x.md)), n = x.nac.length;
     const j = {ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, Home: 0, End: n - 1}[ev.key];
     if (j === undefined || !n) return; ev.preventDefault();
     const k = x.nac[Math.max(0, Math.min(n - 1, j))]; mucChon(k).then(() => { veHangDuoi(); const t = document.querySelector('[data-muctruc]'); if (t) t.focus(); }); }); }
 if (typeof document !== 'undefined') hdGan();
 // </HANGDUOI>
+// <MUCLV> 0.11.1 T10-13 – mức suy nghĩ theo loại việc (T08; QĐ435, QĐ441, QĐ546 (5); QĐ777 cột "Mức suy nghĩ" màn Mô hình AI –
+// bản vẽ CDO 125.Ve_Dot3 VD3_02 bố cục A; CDA phiếu 23 mục 133.3 D1–D6; CPO TRA-HOI-T1013 (1) B, (2)). Dùng lại chip + hộp
+// "Mức suy nghĩ" của ô nhập (mucHop): chân hộp đổi chữ, bỏ "Trả lời nhanh" (của cuộc trò chuyện). Dòng chưa đặt hiện mức mặc
+// định của mô hình; nguồn không có thang và dòng việc nền chạy Codex (lệnh exec không nhận mức – QĐ374) → chip mờ "Theo hãng".
+// Lưu: POST /api/mohinh/mucsuynghi {loai_viec, muc} → {muc} (P01 `mucsuynghi_loaiviec`).
+const CHU_MDLV = {ap: 'Áp cho loại việc này'};   // TẠM T08-1 (QĐ777; CDO 125.Ve_Dot3 cột A)
+const MDLV = {mo: null};   // loại việc đang mở hộp
+const MUC_CL = ['low', 'medium', 'high', 'xhigh', 'max'];   // QĐ441: thang Claude 05 nấc
+function mdlvMh(k) {   // {g, m, nac, md, tenNg} của mô hình sẽ chạy loại việc k (thứ tự như máy chủ `macdinh_khoa`)
+  const x = mdLoai(k) || (k !== 'trochuyen' && k !== 'viecnen_chung' ? mdLoai('viecnen_chung') : null) || {g: nhomChinh(), m: null};
+  const g = x.g, m = x.m, codexNen = k !== 'trochuyen' && !!g && g.nhom === 'goi_chatgpt';   // CPO TRA-HOI-T1013 (1) B
+  const nac = !g || codexNen ? [] : m ? (m.muc || []) : g.nhom === 'goi_claude' ? MUC_CL : [];
+  const ng = g && typeof timNguon === 'function' ? timNguon(g.nguon_id) : null;
+  return {g, m, nac, md: m ? m.muc_macdinh || null : null, tenNg: ng && typeof tenNguon === 'function' ? tenNguon(ng) : ''}; }
+// CPO TRA-HOI-T1013 (2): chip ô nhập hiện mức THỰC DÙNG – mức cuộc (H07) > mức loại việc Trò chuyện AI > mặc định của mô hình (CDA D4)
+const mucLvTc = x => { const l = (D.mucLv || {}).trochuyen; return l && x.nac.includes(l) ? l : null; };
+function mdlvO(k) {   // ô "Mức suy nghĩ" của 01 dòng
+  const x = mdlvMh(k), khoa = !x.nac.length, dat = (D.mucLv || {})[k] || null, dang = dat && x.nac.includes(dat) ? dat : x.md;
+  const ten = khoa ? CHU_HD.theoHang : mucTen(dang), mo = !khoa && MDLV.mo === k;
+  return '<span data-l="' + CHU_TC['15'][0] + '"><span class="mdlv-o"><button type="button" class="mh-nut muc-nut' + (mo ? ' mo' : '') + '" data-lvmuc="' + k + '"'
+    + (khoa ? ' aria-disabled="true" title="' + esc(CHU_HD.khoa) + '"' : ' aria-expanded="' + mo + '"') + ' aria-label="' + CHU_TC['15'][0] + ': ' + esc(ten) + '">'
+    + esc(ten) + icoMau(ICON['chevron-down'], 'var(--phu)', 14) + '</button>' + (mo ? mucHop({...x, lv: k, chon: dat}) : '') + '</span></span>'; }
+function mdlvSau() {   // điện thoại: hộp rộng theo thẻ dòng (CSS trái / phải 16), mở ngay dưới chip (bản vẽ A)
+  if (typeof document === 'undefined' || !document.querySelector) return;
+  const n = document.querySelector('#ds-mohinh .muc-noi'), app = document.querySelector('#app');
+  if (!n || !app || !app.classList.contains('mb')) return;
+  const hg = n.closest('.hang'), c = n.parentElement.querySelector('.muc-nut'); if (!hg || !c || !c.getBoundingClientRect) return;
+  n.style['top'] = Math.round(c.getBoundingClientRect().bottom - hg.getBoundingClientRect().top + 6) + 'px'; }
+function mdlvVe() { if (D.md && $('#ds-mohinh')) veMoHinh(); if (typeof veHangDuoi === 'function') veHangDuoi(); }
+async function mdlvChon(k, m) {   // hiện ngay, máy chủ trả bảng mới; lỗi thì trả lại
+  const cu = D.mucLv || {}; D.mucLv = {...cu, [k]: m}; mdlvVe();
+  try { const kq = await api('/mohinh/mucsuynghi', {loai_viec: k, muc: m}); if (kq && kq.muc) D.mucLv = kq.muc; }
+  catch (e) { D.mucLv = cu; bao(cau(e.message), 'loi'); }
+  mdlvVe(); const s = document.querySelector('[data-lvtruc]'); if (s) s.focus(); }
+async function mdlvNap() { try { const kq = await api('/mohinh/mucsuynghi'); D.mucLv = kq && kq.muc ? kq.muc : {}; } catch (e) { /* giữ bảng cũ */ } }
+function mdlvGan() {
+  document.addEventListener('click', ev => {
+    const t = ev.target.closest ? ev.target.closest('[data-lvmuc],[data-lvnac]') : null;
+    if (!t) { if (MDLV.mo && !(ev.target.closest && ev.target.closest('.mdlv-o .muc-noi'))) { MDLV.mo = null; mdlvVe(); } return; }
+    if (t.hasAttribute('data-lvnac')) { mdlvChon(t.dataset.lv, t.dataset.lvnac); return; }
+    if (t.getAttribute('aria-disabled') === 'true') return;
+    MDLV.mo = MDLV.mo === t.dataset.lvmuc ? null : t.dataset.lvmuc; mdlvVe(); });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && MDLV.mo) { MDLV.mo = null; mdlvVe(); return; }
+    const s = ev.target && ev.target.closest ? ev.target.closest('[data-lvtruc]') : null; if (!s) return;
+    const k = s.dataset.lvtruc, x = mdlvMh(k), n = x.nac.length, dat = (D.mucLv || {})[k];
+    const i = Math.max(0, x.nac.indexOf(dat && x.nac.includes(dat) ? dat : x.md));
+    const j = {ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, Home: 0, End: n - 1}[ev.key];
+    if (j === undefined || !n) return; ev.preventDefault(); mdlvChon(k, x.nac[Math.max(0, Math.min(n - 1, j))]); }); }
+if (typeof document !== 'undefined') mdlvGan();
+// </MUCLV>
 // <GOIGIONG> 0.11.1 T10-12a – gọi giọng ChatGPT Live phía trình duyệt (QĐ446, QĐ691 bản vẽ TC_goi_*, QĐ568 (5) câu báo trước khi gọi;
 // QĐ186 + QĐ189 dòng nguồn tin AI). Trình duyệt dựng RTCPeerConnection (track mic + kênh dữ liệu "oai-events" – offer thiếu kênh này
 // bị từ chối), gửi offer qua POST /api/giong/goi, nhận answer rồi nói chuyện thẳng với OpenAI; lời 02 bên máy chủ ghi H08 và đẩy về

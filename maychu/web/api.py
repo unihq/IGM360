@@ -1483,6 +1483,30 @@ async def _than_nho(request: Request, tran: int = 1024):
         return None
 
 
+@router.get("/mohinh/mucsuynghi")
+def muc_loaiviec(p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-13 (QĐ777; CDA phiếu 23 mục 133.3 D2): mức suy nghĩ theo loại việc {muc: {loại việc: mức}} – loại việc chưa
+    đặt không có khóa (trang hiện mức mặc định của mô hình). Mọi vai trò đã đăng nhập đọc được."""
+    return {"muc": danhmuc_mohinh.doc_muc_lv()}
+
+
+@router.post("/mohinh/mucsuynghi")
+async def dat_muc_loaiviec(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.1 T10-13 (QĐ546 (5), QĐ777; CDA D2, D3, D5): đặt mức 01 loại việc {loai_viec, muc | null} → {muc: cả bảng}; null =
+    về mặc định của mô hình. Thân > 1 KB dừng đọc / không phải JSON → 400 sai_than; 400 sai_loai_viec, sai_muc. F04 khi đổi."""
+    than = await _than_nho(request)
+    if not isinstance(than, dict):
+        return _loi_goi("sai_than", 400)
+    lv, m = than.get("loai_viec"), than.get("muc")
+    try:
+        kq = await asyncio.to_thread(danhmuc_mohinh.dat_muc_lv, lv, m, p["nguoidung_id"])
+    except danhmuc_mohinh.LoiMucLv as e:
+        return _loi_goi(e.ma, 400)
+    if kq["doi"]:
+        ghi_f04("mohinh", "doi_muc_loaiviec", f"{lv}: {m or 'mặc định của mô hình'}", nguoi_id=p["nguoidung_id"])
+    return {"muc": kq["muc"]}
+
+
 @router.get("/giong/goi/congtac")
 def giong_goi_congtac(p: dict = Depends(can_dang_nhap)):
     """0.11.1 T10-12b (QĐ693 (2), QĐ776; CPO TRA-HOI-T1012b (1) A): ô "Cách gọi" ChatGPT Live / Cơ bản = công tắc P01

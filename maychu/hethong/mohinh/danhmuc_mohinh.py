@@ -496,6 +496,74 @@ def danh_sach(thumuc=None, nap_nen: bool = True, moi: bool = False) -> dict:
     return {"nhom": nhom, "macdinh": macdinh(thumuc), "macdinh_ct": macdinh_chi_tiet(thumuc), "loai_viec": LOAI_VIEC}
 
 
+# ---------------- 0.11.1 T10-13 – mức suy nghĩ theo loại việc (T08) ----------------
+# Căn cứ: QĐ435, QĐ441 (thang theo nguồn, không có "Tắt"), QĐ546 (5) (01 thông số P01, 0 lược đồ), QĐ777 (cột "Mức suy nghĩ"
+# màn Mô hình AI); CDA phiếu 23 mục 133.3 D1–D6; CPO TRA-HOI-T1013 (1) B: dòng việc nền chạy Codex hiện "Theo hãng" (lệnh Codex
+# exec không nhận mức – QĐ374). Lúc chạy lượt: mức cuộc (H07) > mức loại việc > mặc định (`congai._muc_goi`, D4).
+TS_MUC_LV = "mucsuynghi_loaiviec"
+TRAN_MUC_LV = 512   # D5: 05 loại việc × mức ngắn ≈ 120 ký tự; giá trị dài hơn coi như hỏng
+
+
+class LoiMucLv(ValueError):
+    """Lỗi đặt mức theo loại việc: `ma` ∈ {sai_loai_viec, sai_muc}."""
+
+    def __init__(self, ma: str):
+        super().__init__(ma)
+        self.ma = ma
+
+
+def _muc_hop_le() -> set[str]:
+    from maychu.hethong.mohinh import congai
+    return set(congai.MUC_CLAUDE) | set(congai.MUC_CODEX)   # D4: chỉ giá trị trong danh sách cố định ("none" không có)
+
+
+def _loc_muc_lv(gt) -> dict:
+    """D3: đọc JSON P01, bỏ khóa ngoài LOAI_VIEC và mức ngoài danh sách cố định; hỏng / quá trần → {}."""
+    if not isinstance(gt, str) or not gt or len(gt) > TRAN_MUC_LV:
+        return {}
+    try:
+        d = json.loads(gt)
+    except ValueError:
+        return {}
+    if not isinstance(d, dict):
+        return {}
+    hl = _muc_hop_le()
+    return {k: v for k, v in d.items() if k in LOAI_VIEC and isinstance(v, str) and v in hl}
+
+
+def doc_muc_lv(thumuc=None) -> dict:
+    """{loại việc: mức} đã đặt (loại việc chưa đặt không có khóa)."""
+    from maychu.hethong.caidat import thongso
+    return _loc_muc_lv(thongso.doc_mot(TS_MUC_LV, None, thumuc))
+
+
+def muc_lv(loai_viec: str | None, thumuc=None) -> str | None:
+    return doc_muc_lv(thumuc).get(loai_viec) if loai_viec else None
+
+
+def dat_muc_lv(loai_viec, muc, nguoi: str, thumuc=None) -> dict:
+    """Đặt mức của 01 loại việc (`muc` None = về mặc định của mô hình) → {doi, muc: bảng sau khi ghi}. Đọc – sửa – ghi trong
+    01 giao dịch (`thongso.ghi_doc_sua`); đường gọi (API) ghi F04 khi `doi`."""
+    from maychu.hethong.caidat import thongso
+    if not isinstance(loai_viec, str) or loai_viec not in LOAI_VIEC:
+        raise LoiMucLv("sai_loai_viec")
+    if muc is not None and (not isinstance(muc, str) or muc not in _muc_hop_le()):
+        raise LoiMucLv("sai_muc")
+
+    def ham(cu):
+        d = _loc_muc_lv(cu)
+        if d.get(loai_viec) == muc:
+            return None
+        if muc is None:
+            d.pop(loai_viec, None)
+        else:
+            d[loai_viec] = muc
+        return json.dumps(d, ensure_ascii=False, sort_keys=True)
+
+    kq = thongso.ghi_doc_sua(TS_MUC_LV, ham, nguoi, "Đổi mức suy nghĩ theo loại việc", thumuc)
+    return {"doi": bool(kq.get("doi")), "muc": doc_muc_lv(thumuc)}
+
+
 def _ban_claude(thumuc=None) -> str | None:
     from maychu.hethong.mohinh import nangcli
     try:
