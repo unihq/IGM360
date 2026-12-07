@@ -852,6 +852,24 @@ body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
 .mic-tron:hover,.mic-tron:focus-visible{background:var(--xam)}
 .mb .mic-tron{width:44px;height:44px}
 .nut-mic.khong-mic{display:none}
+/* 0.11.1 T10-12a gọi giọng – thanh gọi trên ô nhập (bản vẽ QĐ691 tc0110.js 146–160; cùng mép trái / phải .tc-nhap) */
+.goi-thanh{display:flex;align-items:center;gap:10px;border:1px solid var(--ke);border-radius:12px;background:var(--khoi);padding:6px 6px 6px 12px;margin:0 24px 8px;max-width:860px;align-self:center;width:calc(100% - 48px);box-sizing:border-box;font-size:13px;color:var(--chu)}
+.goi-thanh .goi-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--vien)}
+.goi-thanh[data-st="nghe"] .goi-dot{background:var(--dat)}
+.goi-thanh[data-st="noi"] .goi-dot{background:var(--xanh-chu);box-shadow:0 0 0 4px rgba(var(--xanh-rgb),.18)}
+.goi-thanh[data-st="ketnoi"] .goi-dot{background:var(--xem)}
+.goi-thanh[data-st="tat"] .goi-dot{background:var(--canh)}
+.goi-thanh .may{font-weight:600;flex:none}
+.goi-thanh .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goi-thanh .gio{color:var(--phu);font-variant-numeric:tabular-nums;flex:none}
+.goi-nut{height:32px;border:1px solid var(--vien);border-radius:8px;background:none;color:var(--chu);display:inline-flex;align-items:center;gap:6px;padding:0 10px;font:inherit;font-size:13px;font-weight:600;flex:none;cursor:pointer}
+.goi-nut[aria-pressed="true"]{background:var(--xam)}
+.goi-nut.cup{color:var(--canh);border-color:var(--canh)}
+.goi-thanh.dt{gap:8px;padding:4px 4px 4px 10px}
+.goi-thanh.dt .may,.goi-thanh.dt .nhan{display:none}
+.goi-thanh.dt .goi-nut{width:44px;height:44px;padding:0;justify-content:center}
+.mb .goi-thanh{margin:0 12px 8px;width:calc(100% - 24px)}
+#goi-nhap .tn-noi.nhap{color:var(--phu)}
 #mic-ghi{flex:1;align-self:stretch;display:flex;flex-direction:column;gap:4px;min-width:0}
 .tc-nhap.ghi>:not(#mic-ghi){display:none!important}
 .mic-bao{display:flex;gap:6px;align-items:flex-start;padding:2px 6px 0;line-height:18px}

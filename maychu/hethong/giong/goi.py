@@ -289,8 +289,8 @@ def trang_thai(p: dict | None, thumuc: Path | None = None) -> dict:
 # ---------------- 0.11.1 T10-11b – bắt tay SDP, H12, lời nói → H08, luồng sự kiện ----------------
 # Căn cứ: QĐ446, QĐ449, QĐ703 (a), QĐ786; hợp đồng 02 đầu Dauvao_Cum10_CTO mục 2.3 (QĐ738 (1)); CDA phiếu 23 mục 84 (3), 84.3,
 # 133.5 B10, B11; CPO TRA-HOI-T1011b (07/12/2026): đường SSE /sukien, mã lỗi khuôn {"detail", "ma"}, H07 tạo ở câu nói đầu.
-# Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): tham số
-# `thread/start` (ephemeral, sandbox read-only, approvalPolicy never, thư mục tạm), tham số `thread/realtime/start` v3 WebRTC,
+# Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/voice_live.py,
+# server/main.py – tham số `thread/start` (ephemeral, sandbox read-only, approvalPolicy never, thư mục tạm), tham số `thread/realtime/start` v3 WebRTC,
 # lịch sử cuộc làm `initialItems` (12 tin, 8.000 ký tự), chờ SDP 25 giây, nhận biết lỗi hết hạn mức, chữ người dùng chỉ chốt
 # khi có `transcript/done`, bộ đệm đoạn cuối của AI. Viết lại theo khuôn IGM360: HTTP POST thay WebSocket (CPO QĐ723), máy chủ
 # ghi H08 / H12 / F04, sự kiện cho trang theo khuôn luồng sự kiện lượt (`luot.Luot.phat` / `doi`); không giao việc cho bộ não
@@ -325,7 +325,8 @@ class LoiGoi(Exception):
 
 
 class Cuoc:
-    """01 cuộc gọi đang mở. Sự kiện cho trang: chu {vai, chu, xong, tin_id?} · hoithoai {hoithoai_id} · ket_thuc {ly_do}."""
+    """01 cuộc gọi đang mở. Sự kiện cho trang: chu {vai, chu, xong, tin_id?; tin AI đã chốt thêm nguon_id, mohinh,
+    mohinh_bao} · hoithoai {hoithoai_id} · ket_thuc {ly_do}."""
 
     def __init__(self, nguoi: str, tk: int, may: "MayAS", luong: str, hoithoai_id, nguon_id, thumuc):
         self.id, self.nguoi, self.tk, self.may, self.luong = maso.tao(), nguoi, tk, may, luong
@@ -500,11 +501,19 @@ def _ghi_loi_noi(c: Cuoc, vai: str, chu: str):
     return t
 
 
+def _phat_xong(c: Cuoc, vai: str, chu: str, t) -> None:
+    """Câu đã chốt cho trang. Tin AI kèm nguồn để dòng nguồn theo QĐ189 + QĐ186 (T10-12a): app-server không báo mô hình
+    giọng và IGM360 không gửi mô hình khi mở luồng → mohinh, mohinh_bao trống, trang hiện "Mặc định"."""
+    du = {"tin_id": t["id"], "luc": t["luc"]} if t else {}
+    if vai == "ai":
+        du.update(nguon_id=c.nguon_id, mohinh=None, mohinh_bao=None)
+    c.phat("chu", vai=vai, chu=chu, xong=True, **du)
+
+
 def _xa_dem_ai(c: Cuoc) -> None:
     chu, c.dem_ai = c.dem_ai.strip(), ""
     if chu:
-        t = _ghi_loi_noi(c, "ai", chu)
-        c.phat("chu", vai="ai", chu=chu, xong=True, **({"tin_id": t["id"]} if t else {}))
+        _phat_xong(c, "ai", chu, _ghi_loi_noi(c, "ai", chu))
 
 
 def _xu_ly(c: Cuoc, tin: dict) -> str | None:
@@ -528,8 +537,7 @@ def _xu_ly(c: Cuoc, tin: dict) -> str | None:
         else:
             chu, c.dem_ai = (str(p.get("text") or "").strip() or c.dem_ai.strip()), ""
         if chu:
-            t = _ghi_loi_noi(c, vai, chu)
-            c.phat("chu", vai=vai, chu=chu, xong=True, **({"tin_id": t["id"]} if t else {}))
+            _phat_xong(c, vai, chu, _ghi_loi_noi(c, vai, chu))
         return None
     if pt == "thread/realtime/closed":
         return "ngat"
