@@ -3546,7 +3546,9 @@ if (tdCoTrang()) tdVeNutDung();
 // Không lưu ghim ở trình duyệt (0 localStorage); chữ ghim qua esc(); trang chỉ đọc khóa `ma` của 409.
 const GT = {ds: [], ht: null, dang: false, mat: null, xoa: false, mo: false, mats: []}, GT_LAT_TOI_DA = 20;   // T9-03b: mo = danh sách ghim mở; mats = tin đã ghim báo mất (QĐ762)   // lật trang tối đa 20 lần × 200 tin (CDA 70.3: có điểm dừng)
 const gtCo = x => !!x && x.vai === 'ai' && String(x.noidung || '').trim() !== '';   // M3 = B: tin AI đã lưu, có chữ
-const gtChu = s => ttMdChu(s).replace(/\s+/g, ' ').trim();   // chữ thường 01 dòng (như khối trích L3b)
+const CHU_GT_TRONG = 'Câu trả lời đã ghim';   // TẠM P18-01 cột A (CDO) – chờ anh chốt (QĐ780 gom chữ); B = CHU_G1['9'][0]
+const gtChu = s => ttMdChu(s).replace(/\s+/g, ' ').trim() || CHU_GT_TRONG;   // chữ thường 01 dòng (như khối trích L3b); tin không có chữ
+// (chỉ ảnh, ảnh không chú thích) → chữ thay ở thanh ghim, danh sách ghim, nhãn đọc "Đi tới tin đã ghim: …" (P18-01)
 const gtViec = bo => (bo === 'dau' ? CHU_G1['9'][5] : bo ? CHU_G1['9'][6] : CHU_G1['8'][0]).toLowerCase();   // {việc} của TẠM P14-03 = chữ nút viết thường (T9-03b: 'dau' = đưa lên đầu)
 function gtNut(x) {   // nút trong hàng thao tác tin AI (cùng cỡ nút Trích dẫn: 28 × 28, điện thoại 44 × 44)
   if (!gtCo(x) || GT.xoa) return '';   // cuộc trong mục Đã xóa chỉ đọc → không Ghim tin / Bỏ ghim (QĐ727 (1), CPO T903a-SUA)
