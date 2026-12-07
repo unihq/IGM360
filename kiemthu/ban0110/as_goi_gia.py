@@ -4,7 +4,7 @@
 việc, TÊN biến môi trường (không ghi giá trị, trừ CODEX_HOME); sau đó mỗi tin nhận được 01 dòng.
 Kịch bản: thuong · im (không trả initialize) · chet (thoát ngay sau initialized) · duyet (gửi 01 yêu cầu duyệt sau
 initialized) · thongbao (yêu cầu "phat" → trả lời rồi phát 01 thông báo theo threadId) · bam (như thuong nhưng không tự
-thoát khi stdin đóng).
+thoát khi stdin đóng) · loi (initialize trả lỗi). Mọi kịch bản in 01 dòng dấu vết ra stderr (bài A12: stderr phải bị bỏ).
 """
 import json
 import os
@@ -25,6 +25,8 @@ def gui(d):
 
 
 luu({"lenh": sys.argv[3:], "cwd": os.getcwd(), "bien": sorted(os.environ), "codex_home": os.environ.get("CODEX_HOME")})
+sys.stderr.write("DAU-VET-STDERR-AS-GIA\n")
+sys.stderr.flush()
 for dong in sys.stdin:
     try:
         tin = json.loads(dong)
@@ -33,7 +35,9 @@ for dong in sys.stdin:
     luu({"nhan": tin})
     pt = tin.get("method")
     if pt == "initialize":
-        if kb != "im":
+        if kb == "loi":
+            gui({"id": tin["id"], "error": {"code": -32600, "message": "khong khoi dong"}})
+        elif kb != "im":
             gui({"id": tin["id"], "result": {"userAgent": "gia/0.172.0"}})
     elif pt == "initialized":
         if kb == "chet":

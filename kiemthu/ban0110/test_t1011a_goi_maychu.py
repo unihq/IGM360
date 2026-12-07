@@ -151,6 +151,26 @@ class KiemTienTrinh(NenGoi):
         self.assertNotIn(2, goi._MAY)
         self.assertEqual(len(self.tien_trinh()), 1)
 
+    def test_a12_stderr_bo_di(self):   # A12 (QĐ446): stderr app-server không đổ vào nhật ký máy chủ
+        goc, ds = goi.subprocess.Popen, []
+
+        def nghe(*a, **k):
+            ds.append(k)
+            return goc(*a, **k)
+        with mock.patch.object(goi.subprocess, "Popen", side_effect=nghe):
+            m = goi.lay_may(2)
+        self.assertTrue(m.song)
+        self.assertEqual(len(ds), 1)
+        self.assertIs(ds[0].get("stderr"), goi.subprocess.DEVNULL)              # app-server giả in dấu vết ra stderr
+        self.assertIsNone(m.pr.stderr)                                         # không giữ ống stderr để đọc
+
+    def test_initialize_tra_loi(self):   # ngoài QĐ, không chặn: initialize trả lỗi → không coi là đã khởi động
+        self.kb = "loi"
+        with self.assertRaises(goi.LoiMay) as e:
+            goi.lay_may(2)
+        self.assertEqual(e.exception.ma, "tra_loi_loi")
+        self.assertNotIn(2, goi._MAY)
+
     def test_dung_het(self):   # A11: máy chủ dừng → mọi app-server dừng (giết thật, không chờ tự thoát), sổ rỗng
         self.kb = "bam"
         a, b = goi.lay_may(2), goi.lay_may(3)
