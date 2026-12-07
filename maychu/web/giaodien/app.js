@@ -1231,6 +1231,7 @@ ICON.monitor = svgLucide('monitor', ['<rect width="20" height="14" x="2" y="3" r
 ICON['mic-vocal'] = ICON['mic-vocal'] || svgLucide('mic-vocal', ['m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12',
   'M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5', '<circle cx="16" cy="7" r="5" />']);   // T10-10b ngăn Giọng nói (QĐ694 lv_cd.js 85; Lucide ISC)
 ICON.play = ICON.play || svgLucide('play', ['<polygon points="6 3 20 12 6 21 6 3" />']);   // T10-10b nút Thử loa (QĐ694 lv_cd.js 87; Lucide ISC)
+ICON.mic = ICON.mic || svgLucide('mic', ['M12 19v3', 'M19 10v2a7 7 0 0 1-14 0v-2', '<rect x="9" y="2" width="6" height="13" rx="3" />']);   // T10-12b dòng Micro, nút Thử mic (QĐ694 lv_cd.js 92–93; Lucide ISC)
 ICON.scaling = ICON.scaling || svgLucide('scaling', ['M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M14 15H9v-5', 'M16 3h5v5', 'M21 3 9 15']);   // QĐ692 I03 dòng Kích cỡ (Lucide ISC)
 ICON.smile = ICON.smile || svgLucide('smile', ['<circle cx="12" cy="12" r="10" />', 'M8 14s1.5 2 4 2 4-2 4-2', '<line x1="9" x2="9.01" y1="9" y2="9" />', '<line x1="15" x2="15.01" y1="9" y2="9" />']);   // QĐ692 I02 ngăn Linh vật (Lucide ISC)
 ICON['circle-chevron-right'] = svgLucide('circle-chevron-right', ['<circle cx="12" cy="12" r="10" />', 'm10 8 4 4-4 4']);   // QĐ585
