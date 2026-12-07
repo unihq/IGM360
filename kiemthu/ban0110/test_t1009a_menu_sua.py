@@ -31,6 +31,7 @@ def dong(js, dau):
 
 
 GIA = r"""
+const LVM_AN = new Set();   // QĐ780 (đóng 0.11.0) ẩn "Gọi bằng giọng" theo tập LVM_AN; bài này kiểm hành vi khi mục còn hiện – tập rỗng
 const NGHE = {}; let FOCUS = null; const VE = []; const GOI = [];
 const document = {addEventListener: (t, f) => { (NGHE[t] = NGHE[t] || []).push(f); }, querySelector: q => { const e = {q, focus() { FOCUS = q; }, disabled: false}; return e; }};
 const S = {trang: '09', tab: 'linhvat'}; const D = {}; let CHU = true; const laChuTk = () => CHU;

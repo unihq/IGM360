@@ -523,6 +523,9 @@ const CHU_LVM = {dong: 'Đóng menu linh vật', menu: 'Menu linh vật',   // b
   tat: 'Đã tắt linh vật. Bật lại ở Cài đặt › Linh vật.',   // QĐ692 L12 (hộp báo thông tin, giữ tới ✕ – QĐ667; CDO SOAT-T1008 điểm 1)
   tatMic: 'Tắt mic'};   // TẠM (CPO HOI-T1008 (3)): bản vẽ MUC chỉ có "Bật mic"; QĐ569 (1) "Bật mic / Tắt mic"
 // TẠM (CPO HOI-T1008 (1)): "Gọi bằng giọng" mờ, lý do CHU_G3['2'][0] tới T10-11 (chưa có cuộc gọi giọng)
+// QĐ780 (đóng 0.11.0, chưa có cuộc gọi giọng – T10-12 dời 0.11.1): mục trong LVM_AN ẩn hẳn ở menu nhanh và bộ chọn Thêm mục
+// (lvmMuc trả null) nên bản này không còn đường thêm mục; máy chủ vẫn nhận mã (menu_linhvat.HANHDONG_CO) để 0.11.1 bật lại chỉ cần bỏ khỏi tập
+const LVM_AN = new Set(['goi_giong']);
 // Hành động: [icon, tên] – tên là số thì lấy CHU_G3['1'][số] (QĐ569 (1)), chữ thì theo bản vẽ MUC 88–93 (QĐ692); 'chedo' = icon nút Chế độ màu
 const LVM_HD = {thong_bao: ['bell', 'Thông báo'], caidat_linhvat: ['settings', 'Cài đặt linh vật'], tat_linhvat: ['power', 6],
   bat_mic: ['mic', 'Bật mic'], goi_giong: ['audio-lines', 1], tc_moi: ['message-square-plus', 2], tim_hoithoai: ['search', 3],
@@ -544,7 +547,7 @@ function lvmMuc(m, c) {   // 01 mục đã lưu + trạng thái lúc mở → {i
   }
   if (m.loai === 'cauhoi') return typeof m.nhan === 'string' && m.nhan && typeof m.chu === 'string' ? {ic: 'message-square-text', nhan: m.nhan, ly: an} : null;
   const h = m.loai === 'hanhdong' && typeof m.ma === 'string' && Object.prototype.hasOwnProperty.call(LVM_HD, m.ma) ? LVM_HD[m.ma] : null;
-  if (!h) return null;
+  if (!h || LVM_AN.has(m.ma)) return null;   // QĐ780: mục ẩn ở bản này
   const ly = c.anToan && !LVM_ANTOAN.has(m.ma) ? L[1] : m.ma === 'goi_giong' ? L[0] : m.ma === 'bat_mic' && !c.mic ? L[2]
     : m.ma === 'tra_loi_nhanh' && !c.nhanh ? L[3] : m.ma === 'tim_hoithoai' && !c.ht ? L[4] : '';
   return {ic: h[0], nhan: m.ma === 'bat_mic' && c.micBat ? CHU_LVM.tatMic : lvmTen(h[1]), ly};

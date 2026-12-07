@@ -34,6 +34,7 @@ def dong(js, dau):
 
 # DOM giả tối thiểu: EL[bộ chọn] = phần tử giả; bộ chọn trong #ngan-linhvat lấy trạng thái từ lần vẽ gần nhất (VE)
 GIA = r"""
+const LVM_AN = new Set();   // QĐ780 (đóng 0.11.0) ẩn "Gọi bằng giọng" theo tập LVM_AN; bài này kiểm hành vi khi mục còn hiện – tập rỗng
 const NGHE = {}; let FOCUS = null; const VE = []; const GOI = []; const MO = []; let DONG = 0; let HOP = null; const EL = {};
 const CSS = {escape: s => s}; ICON['badge-info'] = ICON['badge-info'] || '<svg data-i="badge-info"></svg>';   // app.js nạp sau khối (svgLucide)
 const nutVe = q => {   // nút trong lần vẽ gần nhất khớp bộ chọn [data-x="y"] → thuộc tính đọc từ chuỗi HTML

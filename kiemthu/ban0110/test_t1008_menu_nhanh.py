@@ -96,6 +96,7 @@ const $ = q => document.querySelector(q);
 """
 
 CA = r"""
+LVM_AN.clear();   // QĐ780 (đóng 0.11.0) ẩn "Gọi bằng giọng" theo tập LVM_AN; bài này kiểm hành vi khi mục còn hiện – tập rỗng
 const cho = () => new Promise(r => setTimeout(r, 0));
 const g = () => document.getElementById('lvn'), than = () => g().querySelector('.lvn-than'), menu = () => g().querySelector('.lvn-menu');
 const mi = () => menu().querySelectorAll('.lvn-mi');
