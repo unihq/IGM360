@@ -97,6 +97,11 @@ M31_NGAN_RIENG = {414: False, 390: False, 360: True}
 # 390 / 414 01 hàng; ô tối thiểu từng giọng (CDO thang ảnh)
 M33_THU_HANG_DUOI = {1440: False, 414: False, 390: False, 360: True}
 M33_O_TOITHIEU = {"Hoài My · Nữ": 130, "Nam Minh · Nam": 154}
+# SUA-CI-TREO (Run 346, 07/12/2026: dogiaodien (2) quá 40 phút, GitHub không giữ nhật ký job bị hủy → không biết lượt nào treo):
+# (1) in 01 dòng khi bắt đầu / xong từng lượt (flush ngay) để nhật ký còn dấu lượt đang chạy; (2) mỗi lượt tối đa GIAY_LUOT giây –
+# quá thì ghi lỗi lượt đó vào bảng, dọn trình duyệt của lượt, chạy tiếp lượt sau (01 lượt treo không làm hủy cả phần).
+# Lượt dài nhất đo trên máy CTO 07/12 = 178 giây (M01D); phần 2 = 1.265 giây → 01 lượt treo vẫn xong dưới 40 phút.
+GIAY_LUOT = 600
 SO_PHAN = 3
 NHOM_DO = {"M01D": 2, "M19": 2, "M01K": 2, "M30": 2, "M31": 2, "M32": 2, "M04": 2, "M27": 2, "M14": 2, "M26": 2, "M22": 2, "M24": 2, "M06": 2,
            "M05": 3, "M29": 3, "M01": 3, "M01T": 3, "M01U": 3, "M23": 3, "M03": 3, "M08": 3, "M11": 3, "M10": 3}
@@ -1044,6 +1049,15 @@ def kiem_khong_cli(env: dict) -> list:
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+def don_trinhduyet() -> None:
+    """SUA-CI-TREO (2): lượt quá giờ thì subprocess chỉ dừng node; trình duyệt chay_do.mjs mở (máy GitHub: nhóm tiến trình riêng)
+    còn giữ cổng điều khiển CONG_DB → lượt sau không mở được. Chỉ dọn trên máy GitHub (biến GITHUB_ACTIONS), lọc đúng cổng của
+    bộ đo; máy anh (Windows) không chạy lệnh này."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" or os.name == "nt" or not shutil.which("pkill"):
+        return
+    subprocess.run(["pkill", "-f", "--", "--remote-debugging-port=" + os.environ.get("CONG_DB", "9361")], check=False)
+
+
 def main():
     chon = luot_cua_phan(PHAN_DO)   # SUA-CI-40P: lượt của phần này (sai PHAN_DO thì dừng trước khi dựng máy thử)
     tam = Path(tempfile.mkdtemp(prefix="maythu-do-"))
@@ -1092,9 +1106,19 @@ def main():
             nhan = nhan_luot(bai, bien)
             thu_muc = ra / (bai + ("_toi" if nhan != bai else ""))
             env = dict(os.environ, CONG=CONG, PHIEN=phien, TRINHDUYET=TRINHDUYET, KHONG_ANH="1", **bien)
-            r = subprocess.run([NODE, str(DAY / "chay_do.mjs"), str(DAY / "ca_giaodien.mjs"), str(thu_muc)], env=env, capture_output=True, text=True,
-                               encoding="utf-8", timeout=1800)
+            print(f"[{time.strftime('%H:%M:%S')}] bắt đầu {nhan}", flush=True)   # SUA-CI-TREO (1)
+            try:
+                r = subprocess.run([NODE, str(DAY / "chay_do.mjs"), str(DAY / "ca_giaodien.mjs"), str(thu_muc)], env=env, capture_output=True,
+                                   text=True, encoding="utf-8", timeout=GIAY_LUOT)
+            except subprocess.TimeoutExpired:   # SUA-CI-TREO (2): lượt treo → ghi lỗi, dọn trình duyệt của lượt, sang lượt sau
+                don_trinhduyet()
+                giay[nhan] = round(time.monotonic() - t0)
+                print(f"[{time.strftime('%H:%M:%S')}] QUÁ {GIAY_LUOT} giây {nhan}", flush=True)
+                dong_bang.append((nhan, 0, 0, [f"bộ đo quá {GIAY_LUOT} giây – lượt treo"]))
+                loi_tong += 1
+                continue
             giay[nhan] = round(time.monotonic() - t0)   # SUA-CI-40P: giây của lượt (gồm gieo / dọn dữ liệu M16) để chia phần
+            print(f"[{time.strftime('%H:%M:%S')}] xong {nhan} {giay[nhan]} giây, mã {r.returncode}", flush=True)   # SUA-CI-TREO (1)
             tep = thu_muc / "ketqua.json"
             if r.returncode != 0 or not tep.exists():
                 dong_bang.append((nhan, 0, 0, ["bộ đo không chạy xong: " + (r.stderr or "")[-200:].replace("\n", " ")]))
