@@ -723,7 +723,7 @@ def _dong2(loai: str, khoa: str) -> dict:
         from maychu.hethong.mohinh import truocsau
         k = truocsau.doc_khoa(khoa)
         (a, b), (c, d) = k["tc"], k["vn"]
-        return {"phu": CHU_TS["tin2"].format(a=_ts_so(a), b=_ts_so(b), pa=_ts_doi(a, b), c=_ts_so(c), d=_ts_so(d), pb=_ts_doi(c, d))}
+        return {"phu": CHU_TS["tin2"].format(a=_ts_so(a), b=_ts_so(b), pa=_ts_doi(a, b), c=_ts_so(c), d=_ts_so(d), pb=_ts_doi(c, d)).replace("token mỗi lượt", _nb("token mỗi lượt")).replace(" → ", _nb(" → "))}
     if loai == "tenmien_doi":
         from maychu.hethong.caidat import tenmien
         moi, _, cu = khoa.split(":", 1)[1].partition(":")

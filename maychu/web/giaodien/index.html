@@ -896,7 +896,7 @@ body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
 /* SUA-T1013 (CDO t1013_suathu; bản vẽ A "0 tràn", QĐ678; tiền lệ QA C08 #ds-phien): bảng loại việc < 680 px (khổ 900 / 768) thành thẻ – cột Mức cần ≥ 122 px, bảng khổ 1024 rộng 696 px giữ bảng */
 @container (max-width: 679px){#ds-mohinh .hang.tieu-de{display:none} #ds-mohinh .hang{grid-template-columns:1fr 1fr!important;gap:8px 12px;padding:14px 16px;position:relative;align-items:start} #ds-mohinh .hang>[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--phu);font-weight:600} #ds-mohinh .hang>.rong-mb{grid-column:1/-1} #ds-mohinh .mdlv-o{position:static}#app #ds-mohinh .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none} #ds-mohinh .mdlv-khoa{padding:14px 16px}}
 .mb .mdlv-o{position:static}
-.mb .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none}
+.mb .mdlv-o .muc-noi{left:16px;right:16px;width:auto;max-width:none}.mb #ds-mohinh .muc-noi{scroll-margin-bottom:68px}
 .mb .mdlv-o .muc-nhan b{white-space:normal;text-align:center;flex:1;min-width:0}   /* SUA-T1013 (CDO SOAT-0111-CDO-T1013, QĐ777 bản vẽ A "0 tràn", QĐ678): khổ 360 nhãn giữa xuống 02 dòng, không tràn hộp */
 .mdlv-khoa{margin-top:0;padding:12px 18px;border-top:1px solid var(--ke)}   /* QĐ789: dòng khóa dưới bảng loại việc – thẳng chữ dòng (CDO SOAT-0111-CDO-SUA1013 (b)) */
 .mb .mdlv-khoa{padding:14px 16px}
@@ -1713,6 +1713,8 @@ body.dien-thoai .tha-tk .tha-muc,body.dien-thoai .tl-nutchu,body.dien-thoai .tl-
 
 #app:not(.mb) #p09{gap:16px}#p09 .cd-cum{margin-top:0}.mb #p09 .cd-cum{margin-top:4px}
 #p09 .cd-td>.phu{margin:0}
+#p09{container-type:inline-size}
+@container (max-width: 559px){#p09 .cd-cum{grid-template-columns:minmax(0,1fr)}#p09:not(.man2) .cd-ct{display:none}#p09.man2 .cd-menu{display:none}#p09.man2 .cd-lui{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:-12px;flex:none}}
 .mb #p09 :is(.btn,.btn-chu,.cg-onhap,.o-nhap,.mg-o){min-height:44px}.mb #p09 input:not([type=checkbox]){min-height:42px}
 /* Ngăn Thông báo (DM-CAIDAT-010): nhóm theo mức, mỗi loại 01 dòng (icon · tên · công tắc hoặc "Luôn báo"); 0 vạch trái (QĐ575) */
 #ngan-thongbao{gap:0}

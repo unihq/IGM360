@@ -4670,7 +4670,8 @@ function mdlvGan() {
     if (!t) { if (MDLV.mo && !(ev.target.closest && ev.target.closest('.mdlv-o .muc-noi'))) { MDLV.mo = null; mdlvVe(); } return; }
     if (t.hasAttribute('data-lvnac')) { mdlvChon(t.dataset.lv, t.dataset.lvnac); return; }
     if (t.getAttribute('aria-disabled') === 'true') return;
-    MDLV.mo = MDLV.mo === t.dataset.lvmuc ? null : t.dataset.lvmuc; mdlvVe(); });
+    MDLV.mo = MDLV.mo === t.dataset.lvmuc ? null : t.dataset.lvmuc; mdlvVe();
+    if (MDLV.mo) { const n = document.querySelector('#ds-mohinh .muc-noi'); if (n && n.scrollIntoView) n.scrollIntoView({block: 'nearest'}); } });
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && MDLV.mo) { MDLV.mo = null; mdlvVe(); return; }
     const s = ev.target && ev.target.closest ? ev.target.closest('[data-lvtruc]') : null; if (!s) return;
@@ -5637,7 +5638,7 @@ dienIco(document); veBa(); ganChuCot();
 
 // ---- Màn 09 ngăn Két khóa (bản DM-03NGAN-0100; QĐ661: 1440 bảng, 1024 và 390 hàng gọn + nút ⋯ mở Đổi / Xóa; chữ bản GĐ 1 màn 09, QĐ297)
 ICON.ellipsis = ICON.ellipsis || svgLucide('ellipsis', ['<circle cx="12" cy="12" r="1" />', '<circle cx="19" cy="12" r="1" />', '<circle cx="5" cy="12" r="1" />']);   // Lucide (ISC): nút ⋯
-const CHU_KK = {tong: (n, h, s) => hai(n) + ' khóa · ' + hai(h) + ' hết hạn · ' + hai(s) + ' sắp hết hạn',
+const CHU_KK = {tong: (n, h, s) => hai(n) + ' khóa · ' + hai(h) + ' hết\u00a0hạn · ' + hai(s) + ' sắp\u00a0hết\u00a0hạn',
   ghi: n => 'Khóa được mã hóa, AI không đọc được. Màn này chỉ hiện 04 ký tự cuối. Báo trước <b>' + hai(n) + ' ngày</b> khi khóa sắp hết hạn, đổi số ngày ở ngăn Thông số.',
   cot: ['Dịch vụ · dùng cho', 'Khóa', 'Hạn', 'Dùng lần cuối', 'Trạng thái'], dung: 'Đang dùng', sap: 'Sắp hết hạn', het: 'Hết hạn',
   con: n => 'Còn ' + hai(n) + ' ngày', khongHan: 'Không đặt hạn', doi: 'Đổi', xoa: 'Xóa', them: 'Đổi, Xóa', chung: 'Dùng chung',

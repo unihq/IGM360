@@ -30,7 +30,7 @@ class KiemKetKhoa(unittest.TestCase):
                   "doiT: t => 'Đổi khóa · ' + t", "han: 'Hạn (nếu có)'", "luuGhi: 'Lưu xong, khóa được mã hóa và chỉ hiện 04 ký tự cuối.'",
                   "luu: 'Lưu khóa'", "daLuu: 'Đã lưu khóa. Màn chỉ hiện 04 ký tự cuối.'", "xoaT: t => 'Xóa khóa ' + t + '?'",
                   "xoaC: 'Nguồn đang dùng khóa này sẽ ngừng lấy số cho tới khi có khóa mới. Xóa rồi không lấy lại được.'",
-                  "them: 'Đổi, Xóa'", "' khóa · ' + hai(h) + ' hết hạn · ' + hai(s) + ' sắp hết hạn'"):
+                  "them: 'Đổi, Xóa'", "' khóa · ' + hai(h) + ' hết\\u00a0hạn · ' + hai(s) + ' sắp\\u00a0hết\\u00a0hạn'"):   # QĐ792: 360 không ngắt cụm, chữ giữ
             self.assertIn(c, self.js, c)
         self.assertIn("rong: 'Chưa có khóa nào trong két.'};   // rong: QĐ670 (anh duyệt)", self.js)
 

@@ -184,7 +184,8 @@ class KiemTinChuong(NenTs):   # E8
         self.assertEqual((x["muc"], x["icon"], x["di"], x["cuon"], x["noi"]),
                          ("tin", "chart-no-axes-column", "mucdung", "md-truocsau", "Cài đặt › Mức dùng"))
         self.assertEqual(x["chu"], "Đã đủ 07 ngày so token sau bản 0.11.0")
-        self.assertEqual(x["phu"], f"Trò chuyện AI 2.000 → 1.200 token mỗi lượt (giảm{nb}40%) · Việc nền 200 → 400 (tăng{nb}100%)")
+        # QĐ791 (7): tin 360 không ngắt "token mỗi lượt", "a → b" (CDO VA-0111-07LOI) – chữ giữ, dấu cách thành không ngắt
+        self.assertEqual(x["phu"], f"Trò chuyện AI 2.000{nb}→{nb}1.200 token{nb}mỗi{nb}lượt (giảm{nb}40%) · Việc nền 200{nb}→{nb}400 (tăng{nb}100%)")
         cn = ketnoi.mo("Dulieu_Chinh", self.dl)
         try:
             cn.execute("UPDATE canhbao SET trangthai = 'dadong' WHERE khoa_chongtrung LIKE 'token%'")   # đã đóng vẫn không mở lại
@@ -202,7 +203,8 @@ class KiemTinChuong(NenTs):   # E8
         self.khoidong("0.11.0", MOC)
         self.g04(MOC + timedelta(days=1), 500, tc=False)
         thongbao.quet_token_truocsau(self.dl, MOC + timedelta(days=8))
-        self.assertEqual(self.ds()[0]["phu"], "Trò chuyện AI – → – token mỗi lượt · Việc nền – → –")
+        nb = thongbao.NB   # QĐ791 (7)
+        self.assertEqual(self.ds()[0]["phu"], f"Trò chuyện AI –{nb}→{nb}– token{nb}mỗi{nb}lượt · Việc nền –{nb}→{nb}–")
 
     def test_trong_lich_quet(self):
         self.assertIn(thongbao.quet_token_truocsau, thongbao.NGUON)
