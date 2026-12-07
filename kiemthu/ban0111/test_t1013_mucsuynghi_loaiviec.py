@@ -102,7 +102,7 @@ class KiemApi(NenMuc):
         from maychu import khoidong
         from maychu.web import api
         self.app, self.api = khoidong.app, api
-        self.vao(self.ng, "nhanvien")
+        self.vao(self.ng, "chu")   # QĐ789 (07/12/2026 16:38): chỉ Chủ đổi mức theo loại việc – vai khác ở test_sua1013_chi_chu
         self.addCleanup(self.app.dependency_overrides.clear)
         self.c = TestClient(self.app)
 

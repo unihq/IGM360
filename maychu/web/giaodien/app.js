@@ -1900,7 +1900,8 @@ function veMoHinh() {
       return '<div class="hang" style="' + cot + '"><b class="rong-mb' + (iVn ? ' ten-i' : '') + '">' + (iVn ? '<span>' + cum(v) + '</span>' : esc(v)) + iVn + '</b><span data-l="Mô hình"' + (x && x.m ? ' title="Bản cụ thể: ' + esc(x.m.ma) + '"'
         : mat ? ' title="Nguồn đã đặt không còn tài khoản nào: dùng nguồn ưu tiên 1"' : '') + '>'
         + (x && x.m ? esc(tenMh(x.m.ma, x.g.nhom, x.g)) : 'Mặc định của nguồn') + '</span>' + (typeof mdlvO === 'function' ? mdlvO(k) : '') + '<span data-l="Nguồn">'
-        + (x ? cum(tenNguon(x.g)) : (dau ? cum(tenNguon(dau)) : 'Chưa có nguồn')) + '</span><button class="btn-chu" data-doimd="' + k + '">' + ICON.pencil + 'Đổi</button></div>'; }).join('');
+        + (x ? cum(tenNguon(x.g)) : (dau ? cum(tenNguon(dau)) : 'Chưa có nguồn')) + '</span><button class="btn-chu" data-doimd="' + k + '">' + ICON.pencil + 'Đổi</button></div>'; }).join('')
+    + (typeof mdlvChiXem === 'function' && mdlvChiXem() ? '<div class="tm-k2 mdlv-khoa">' + icoMau(ICON.lock, 'var(--phu)', 14) + '<span>' + esc(CHU_MDLV_KHOA) + '</span></div>' : '');   // QĐ789: dòng khóa dưới bảng
   if (typeof mdlvSau === 'function') mdlvSau();   // T10-13: hộp Mức suy nghĩ đang mở (điện thoại)
 }
 async function napMoHinh() { const o = $('#ds-nguonai');   // N26: máy chủ hỏi CLI từng tài khoản, có thể mất vài giây
@@ -4628,6 +4629,8 @@ if (typeof document !== 'undefined') hdGan();
 // định của mô hình; nguồn không có thang và dòng việc nền chạy Codex (lệnh exec không nhận mức – QĐ374) → chip mờ "Theo hãng".
 // Lưu: POST /api/mohinh/mucsuynghi {loai_viec, muc} → {muc} (P01 `mucsuynghi_loaiviec`).
 const CHU_MDLV = {ap: 'Áp cho loại việc này'};   // TẠM T08-1 (QĐ777; CDO 125.Ve_Dot3 cột A)
+const CHU_MDLV_KHOA = 'Chỉ tài khoản Chủ đổi mức suy nghĩ';   // TẠM (QĐ648) – QĐ789 chỉ Chủ đổi; mẫu CHU_LVANH.khoa (HC-C10-12 A); máy chủ 403 chi_chu
+const mdlvChiXem = () => typeof laChuTk === 'function' && !laChuTk();   // QĐ789: không phải Chủ → cột chỉ đọc
 const MDLV = {mo: null};   // loại việc đang mở hộp
 const MUC_CL = ['low', 'medium', 'high', 'xhigh', 'max'];   // QĐ441: thang Claude 05 nấc
 function mdlvMh(k) {   // {g, m, nac, md, tenNg} của mô hình sẽ chạy loại việc k (thứ tự như máy chủ `macdinh_khoa`)
@@ -4639,10 +4642,10 @@ function mdlvMh(k) {   // {g, m, nac, md, tenNg} của mô hình sẽ chạy lo�
 // CPO TRA-HOI-T1013 (2): chip ô nhập hiện mức THỰC DÙNG – mức cuộc (H07) > mức loại việc Trò chuyện AI > mặc định của mô hình (CDA D4)
 const mucLvTc = x => { const l = (D.mucLv || {}).trochuyen; return l && x.nac.includes(l) ? l : null; };
 function mdlvO(k) {   // ô "Mức suy nghĩ" của 01 dòng
-  const x = mdlvMh(k), khoa = !x.nac.length, dat = (D.mucLv || {})[k] || null, dang = dat && x.nac.includes(dat) ? dat : x.md;
-  const ten = khoa ? CHU_HD.theoHang : mucTen(dang), mo = !khoa && MDLV.mo === k;
+  const x = mdlvMh(k), khoa = !x.nac.length, ro = !khoa && mdlvChiXem(), dat = (D.mucLv || {})[k] || null, dang = dat && x.nac.includes(dat) ? dat : x.md;
+  const ten = khoa ? CHU_HD.theoHang : mucTen(dang), mo = !khoa && !ro && MDLV.mo === k;
   return '<span data-l="' + CHU_TC['15'][0] + '"><span class="mdlv-o"><button type="button" class="mh-nut muc-nut' + (mo ? ' mo' : '') + '" data-lvmuc="' + k + '"'
-    + (khoa ? ' aria-disabled="true" title="' + esc(CHU_HD.khoa) + '"' : ' aria-expanded="' + mo + '"') + ' aria-label="' + CHU_TC['15'][0] + ': ' + esc(ten) + '">'
+    + (khoa || ro ? ' aria-disabled="true" title="' + esc(khoa ? CHU_HD.khoa : CHU_MDLV_KHOA) + '"' : ' aria-expanded="' + mo + '"') + ' aria-label="' + CHU_TC['15'][0] + ': ' + esc(ten) + '">'
     + esc(ten) + icoMau(ICON['chevron-down'], 'var(--phu)', 14) + '</button>' + (mo ? mucHop({...x, lv: k, chon: dat}) : '') + '</span></span>'; }
 function mdlvSau() {   // điện thoại: hộp rộng theo thẻ dòng (CSS trái / phải 16), mở ngay dưới chip (bản vẽ A)
   if (typeof document === 'undefined' || !document.querySelector) return;
@@ -4652,6 +4655,7 @@ function mdlvSau() {   // điện thoại: hộp rộng theo thẻ dòng (CSS tr
   n.style['top'] = Math.round(c.getBoundingClientRect().bottom - hg.getBoundingClientRect().top + 6) + 'px'; }
 function mdlvVe() { if (D.md && $('#ds-mohinh')) veMoHinh(); if (typeof veHangDuoi === 'function') veHangDuoi(); }
 async function mdlvChon(k, m) {   // hiện ngay, máy chủ trả bảng mới; lỗi thì trả lại
+  if (mdlvChiXem()) return;   // QĐ789: chỉ Chủ đổi (máy chủ vẫn chặn 403)
   const cu = D.mucLv || {}; D.mucLv = {...cu, [k]: m}; mdlvVe();
   try { const kq = await api('/mohinh/mucsuynghi', {loai_viec: k, muc: m}); if (kq && kq.muc) D.mucLv = kq.muc; }
   catch (e) { D.mucLv = cu; bao(cau(e.message), 'loi'); }

@@ -1503,7 +1503,10 @@ def muc_loaiviec(p: dict = Depends(can_dang_nhap)):
 @router.post("/mohinh/mucsuynghi")
 async def dat_muc_loaiviec(request: Request, p: dict = Depends(can_dang_nhap)):
     """0.11.1 T10-13 (QĐ546 (5), QĐ777; CDA D2, D3, D5): đặt mức 01 loại việc {loai_viec, muc | null} → {muc: cả bảng}; null =
-    về mặc định của mô hình. Thân > 1 KB dừng đọc / không phải JSON → 400 sai_than; 400 sai_loai_viec, sai_muc. F04 khi đổi."""
+    về mặc định của mô hình. Thân > 1 KB dừng đọc / không phải JSON → 400 sai_than; 400 sai_loai_viec, sai_muc. F04 khi đổi.
+    QĐ789 (anh 07/12/2026 16:38 "Đồng ý"): chỉ Chủ đổi – vai trò khác 403 chi_chu, kiểm trước khi đọc thân (khuôn /giong/goi/congtac)."""
+    if p.get("vaitro") != "chu":
+        return _loi_goi("chi_chu", 403)
     than = await _than_nho(request)
     if not isinstance(than, dict):
         return _loi_goi("sai_than", 400)
