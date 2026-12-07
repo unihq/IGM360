@@ -2080,6 +2080,8 @@ def tua_lai(tin_id: str, nguoidung_id: str, thumuc=None) -> dict:
                 raise BiChan("cho_duyet")
             if antoan.dang_cho_kiem(thumuc):
                 raise BiChan("cho_kiem")
+            if cn.execute("SELECT 1 FROM cuoc_goi WHERE hoithoai_id = ? AND trangthai = 'dang_goi' LIMIT 1", (ht,)).fetchone():
+                raise BiChan("dang_chay")   # 0.11.1 T10-11c (CDA 84 (2b)): đang gọi giọng – lời nói đang ghi vào cuối cuộc; H12 giữ
             cn.execute("CREATE TEMP TABLE IF NOT EXISTS _tua (id TEXT PRIMARY KEY)")
             cn.execute("DELETE FROM _tua")
             ds = cn.execute(f"SELECT id, vai, tep_json, phu_json, giongnoi_id FROM tinnhan WHERE hoithoai_id = ? AND"
@@ -2460,14 +2462,24 @@ def xoa_han(hoithoai_id: str, thumuc=None) -> None:
     """Xóa hẳn 01 cuộc 'daxoa' (CDA 16.2). CDA N-C5a-1 (phiếu 23 mục 17): phần NGOÀI Bot làm TRƯỚC – tệp phiên Claude theo H14
     (cờ) + dòng H14, tệp đề xuất / dấu của cuộc; lỗi ở đây → ném lỗi, H07 còn 'daxoa' → vòng dọn sau gặp lại, làm tiếp. Giao
     dịch Bot SAU CÙNG, đúng thứ tự khóa ngoại – (1) cắt bản tóm + `tomtat_den_tin_id`, (2) chỉ mục tìm chữ từng tin, (3) bảng trỏ
-    tới tin + `chiase_lienket` (H18 – link thu hồi), (4) bảng trỏ tới cuộc, (5) H08, (6) H07."""
+    tới tin + `chiase_lienket` (H18 – link thu hồi), (4) bảng trỏ tới cuộc, (5) H08, (6) H07.
+    0.11.1 T10-11c (QĐ201, QĐ450 bảng 9; CDA 84 (1), 84.2): `secure_delete` như tua lại; H11 của cuộc (theo `giongnoi_id` + mã
+    tin, lấy TRƯỚC khi xóa H08) xóa SAU H08 (H08 trỏ H11); H11 không gắn tin của cuộc (H03) không đụng."""
     _xoa_phien_cuoc(hoithoai_id, thumuc)
     _xoa_tep_dx_cuoc(hoithoai_id, thumuc)
     _xoa_tep_link_cuoc(hoithoai_id, thumuc)   # T6-05 (CDA phiếu 23 mục 30): NGOÀI Bot, trước Bot (N-C5a-1)
     cn = ketnoi.mo("Bot", thumuc)
     try:
+        cn.execute("PRAGMA secure_delete = ON")   # T10-11c (CDA 84.2): chữ đã xóa ghi đè số 0
         cn.execute("BEGIN IMMEDIATE")
         try:
+            cn.execute("CREATE TEMP TABLE IF NOT EXISTS _xoa_h11 (id TEXT PRIMARY KEY)")
+            cn.execute("DELETE FROM _xoa_h11")
+            cn.execute("INSERT OR IGNORE INTO _xoa_h11 (id) SELECT giongnoi_id FROM tinnhan WHERE hoithoai_id = ?"
+                       " AND giongnoi_id IS NOT NULL", (hoithoai_id,))
+            cn.execute("CREATE TEMP TABLE IF NOT EXISTS _xoa_tin (id TEXT PRIMARY KEY)")
+            cn.execute("DELETE FROM _xoa_tin")
+            cn.execute("INSERT INTO _xoa_tin (id) SELECT id FROM tinnhan WHERE hoithoai_id = ?", (hoithoai_id,))
             cn.execute("UPDATE hoithoai SET tomtat = NULL, tomtat_den_tin_id = NULL WHERE id = ?", (hoithoai_id,))
             for (t,) in cn.execute("SELECT id FROM tinnhan WHERE hoithoai_id = ?", (hoithoai_id,)).fetchall():
                 timchu.xoa_tin(cn, t)
@@ -2476,6 +2488,9 @@ def xoa_han(hoithoai_id: str, thumuc=None) -> None:
             for b in _BANG_THEO_CUOC:
                 cn.execute(f"DELETE FROM {b} WHERE hoithoai_id = ?", (hoithoai_id,))
             cn.execute("DELETE FROM tinnhan WHERE hoithoai_id = ?", (hoithoai_id,))
+            cn.execute("DELETE FROM giongnoi_luot WHERE id IN (SELECT id FROM _xoa_h11) OR tin_id IN (SELECT id FROM _xoa_tin)")
+            cn.execute("DELETE FROM _xoa_h11")
+            cn.execute("DELETE FROM _xoa_tin")
             cn.execute("DELETE FROM hoithoai WHERE id = ?", (hoithoai_id,))
             cn.execute("COMMIT")
         except BaseException:
