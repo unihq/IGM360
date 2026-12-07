@@ -868,8 +868,8 @@ body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
 .goi-thanh.dt{gap:8px;padding:4px 4px 4px 10px}
 .goi-thanh.dt .may,.goi-thanh.dt .nhan{display:none}
 .goi-thanh.dt .goi-nut{width:44px;height:44px;padding:0;justify-content:center}
-/* QĐ788 (bản vẽ CDO 145.Ve_Thanhgoi_1024): thanh gọi rộng ≤ 479 px (cố định 396,9 + chữ trạng thái dài nhất 81) → nút chỉ còn icon 32 × 32 như điện thoại QĐ691; theo bề rộng thanh, không theo khổ màn */
-@container (max-width: 479px){.goi-thanh .goi-nut .nhan{display:none}.goi-thanh .goi-nut{width:32px;padding:0;justify-content:center}}
+/* QĐ788 (bản vẽ CDO 145.Ve_Thanhgoi_1024, sửa ngưỡng SOAT-0111-CDO-QD788): phần nội dung thanh gọi (thanh trừ 20 px viền + đệm) ≤ 459 px (cố định 396,9 + chữ trạng thái dài nhất 81 − 20) → nút chỉ còn icon 32 × 32 như điện thoại QĐ691; theo bề rộng thanh, không theo khổ màn */
+@container (max-width: 459px){.goi-thanh .goi-nut .nhan{display:none}.goi-thanh .goi-nut{width:32px;padding:0;justify-content:center}}
 .mb .goi-thanh{margin:0 12px 8px;width:calc(100% - 24px)}
 #goi-nhap .tn-noi.nhap{color:var(--phu)}
 #mic-ghi{flex:1;align-self:stretch;display:flex;flex-direction:column;gap:4px;min-width:0}
