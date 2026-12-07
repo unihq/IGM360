@@ -853,7 +853,7 @@ body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
 .mb .mic-tron{width:44px;height:44px}
 .nut-mic.khong-mic{display:none}
 /* 0.11.1 T10-12a gọi giọng – thanh gọi trên ô nhập (bản vẽ QĐ691 tc0110.js 146–160; cùng mép trái / phải .tc-nhap) */
-.goi-thanh{display:flex;align-items:center;gap:10px;border:1px solid var(--ke);border-radius:12px;background:var(--khoi);padding:6px 6px 6px 12px;margin:0 24px 8px;max-width:860px;align-self:center;width:calc(100% - 48px);box-sizing:border-box;font-size:13px;color:var(--chu)}
+.goi-thanh{display:flex;align-items:center;gap:10px;border:1px solid var(--ke);border-radius:12px;background:var(--khoi);padding:6px 6px 6px 12px;margin:0 24px 8px;max-width:860px;align-self:center;width:calc(100% - 48px);box-sizing:border-box;font-size:13px;color:var(--chu);container-type:inline-size}
 .goi-thanh .goi-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--vien)}
 .goi-thanh[data-st="nghe"] .goi-dot{background:var(--dat)}
 .goi-thanh[data-st="noi"] .goi-dot{background:var(--xanh-chu);box-shadow:0 0 0 4px rgba(var(--xanh-rgb),.18)}
@@ -868,6 +868,8 @@ body.dien-thoai .tcm-hop .tk-x,.mb .tk-go{width:44px;height:44px}
 .goi-thanh.dt{gap:8px;padding:4px 4px 4px 10px}
 .goi-thanh.dt .may,.goi-thanh.dt .nhan{display:none}
 .goi-thanh.dt .goi-nut{width:44px;height:44px;padding:0;justify-content:center}
+/* QĐ788 (bản vẽ CDO 145.Ve_Thanhgoi_1024): thanh gọi rộng ≤ 479 px (cố định 396,9 + chữ trạng thái dài nhất 81) → nút chỉ còn icon 32 × 32 như điện thoại QĐ691; theo bề rộng thanh, không theo khổ màn */
+@container (max-width: 479px){.goi-thanh .goi-nut .nhan{display:none}.goi-thanh .goi-nut{width:32px;padding:0;justify-content:center}}
 .mb .goi-thanh{margin:0 12px 8px;width:calc(100% - 24px)}
 #goi-nhap .tn-noi.nhap{color:var(--phu)}
 #mic-ghi{flex:1;align-self:stretch;display:flex;flex-direction:column;gap:4px;min-width:0}

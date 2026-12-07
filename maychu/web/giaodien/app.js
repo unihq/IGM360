@@ -4781,7 +4781,7 @@ function goiVe() {   // thanh gọi trên ô nhập (bản vẽ TC_goi_*): chấ
   if (!c) { if (b) b.remove(); clearInterval(GOI.dem); GOI.dem = null; goiVeNut(); return; }
   if (!b && n) { n.insertAdjacentHTML('beforebegin', '<div class="goi-thanh" id="goi-thanh"><i class="goi-dot" aria-hidden="true"></i><b class="may">'
     + (c.coban ? CHU_GOI_CB.may : CHU_GOI.live) + '</b><span class="tt" role="status"></span><span class="gio"></span><button type="button" class="goi-nut" data-goimic></button><button type="button" class="goi-nut cup" data-goicup aria-label="'
-    + CHU_GOI.cup + '">' + icoMau(GOI_SVG['phone-off'], 'var(--canh)', 16) + '<span class="nhan">' + CHU_GOI.cup + '</span></button></div>'); b = document.getElementById('goi-thanh'); }
+    + CHU_GOI.cup + '" title="' + CHU_GOI.cup + '">' + icoMau(GOI_SVG['phone-off'], 'var(--canh)', 16) + '<span class="nhan">' + CHU_GOI.cup + '</span></button></div>'); b = document.getElementById('goi-thanh'); }
   if (!b) return;
   const may = b.querySelector('.may'), ten = c.coban ? CHU_GOI_CB.may : CHU_GOI.live; if (may && may.textContent !== ten) may.textContent = ten;
   const st = c.st === 'nolai' || c.st === 'ketnoi' ? c.st : c.tat ? 'tat' : c.st === 'lam' ? 'lam' : (c.noi || c.st === 'noi') ? 'noi' : 'nghe';
@@ -4790,7 +4790,7 @@ function goiVe() {   // thanh gọi trên ô nhập (bản vẽ TC_goi_*): chấ
   const tt = b.querySelector('.tt'); if (tt.textContent !== chu) tt.textContent = chu;
   b.querySelector('.gio').textContent = goiGio(c);
   const m = b.querySelector('[data-goimic]'), nhan = c.tat ? CHU_GOI.batMic : CHU_GOI.tatMic;
-  if (m.getAttribute('aria-label') !== nhan) { m.setAttribute('aria-pressed', String(c.tat)); m.setAttribute('aria-label', nhan);
+  if (m.getAttribute('aria-label') !== nhan) { m.setAttribute('aria-pressed', String(c.tat)); m.setAttribute('aria-label', nhan); m.title = nhan;   // QĐ788: thanh hẹp chỉ còn icon
     m.innerHTML = icoMau(GOI_SVG[c.tat ? 'mic' : 'mic-off'], 'var(--chu)', 16) + '<span class="nhan">' + nhan + '</span>'; }
   if (!GOI.dem) GOI.dem = setInterval(() => { const g = document.querySelector('#goi-thanh .gio'); if (g && GOI.c) g.textContent = goiGio(GOI.c); }, 1000);
   goiVeNut(); }
