@@ -78,6 +78,9 @@ class KiemTienTrinh(NenGoi):
     def test_lenh_moi_truong_khoi_dong(self):   # A3, A4, A6; QĐ374: danh sách trắng, CODEX_HOME theo nguồn, tắt công cụ lệnh
         m = goi.lay_may(2)
         self.assertTrue(m.song)
+        # 0.11.2: lay_may trả về ngay sau khi GHI 'initialized' vào ống; tiến trình giả ghi sổ sau khi ĐỌC → chờ sổ có đủ 02 tin
+        # (đủ bộ Docker 5eca070 đỏ 01 lần IndexError vì đọc sổ sớm)
+        self.assertTrue(self.cho(lambda: len(self.tien_trinh()) == 1 and len(self.tien_trinh()[0][1]) >= 2))
         (dau, nhan), = self.tien_trinh()
         self.assertEqual(dau["lenh"], ["cli-khong-co", "app-server", "--disable", "shell_tool", "--disable", "view_image"])
         self.assertNotIn("OPENAI_" + "API_KEY", dau["bien"])                    # A3: không mang biến ngoài danh sách trắng
