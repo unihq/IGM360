@@ -76,6 +76,15 @@ class KiemHopDong(unittest.TestCase):
         self.assertNotIn("TẠM", khoi(self.k, "const CHU_LVN = {", "};"))   # TẠM của khối giữ 01 chỗ (test_t1003)
         self.assertNotIn("igm360_lv_ben", self.app.replace(self.k, ""))   # khóa chỉ ở khối linh vật nổi
 
+    @unittest.skipUnless(kn_node.CO_NODE, "không có node")
+    def test_dong_phu_khong_ngat_cum(self):   # CDO soát T1104: "vẻ mặt", "theo việc AI", "sát mép", "nép vào" giữ liền
+        from kiemthu.ban0111.test_sua1013_hep import chay as chay_cum
+        kq = chay_cum("console.log(JSON.stringify([cum(" + json.dumps(re.search(r"phu: '([^']+)'", self.k).group(1)) + "), "
+                      "cum('Câu trả lời được gửi để đọc thành tiếng.')]));")
+        for c in ("vẻ&nbsp;mặt", "theo&nbsp;việc&nbsp;AI", "sát&nbsp;mép", "nép&nbsp;vào"):
+            self.assertIn(c, kq[0])
+        self.assertIn("thành&nbsp;tiếng", kq[1])   # T11-03 dòng phụ Đọc câu trả lời
+
     def test_css_mep_trai(self):
         c = self.css
         for dong in ('.lvn[data-ben="trai"]{right:auto;left:0}', '.lvn[data-ben="trai"] .lvn-than{transform:translateX(-48%)}',

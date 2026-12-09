@@ -197,12 +197,12 @@ class KiemGiaoDien(unittest.TestCase):
         if r.returncode:
             raise AssertionError(r.stderr[-2000:])
         cls.a = json.loads(r.stdout)
-        cls.loi = re.search(r"const CHU_GD = \{[^}]*?loi: '([^']+)'", app).group(1)
+        cls.loi = re.search(r"const CHU_GD = \{[^}]*?loi: '([^']+)'", app).group(1).replace(chr(92) + "u00a0", chr(0xA0))   # chữ nguồn ghi mã thoát \u00a0 như dòng khác
 
     def test_chu_tam(self):   # Chu_Tam_RS0111 R2 cột A
         self.assertEqual(self.loi.replace("\u00a0", " "), "Giọng đọc đã chọn chưa phát được. Bấm thử lại sau ít phút.")
         # CDO soát lần 02: không ngắt dòng giữa cụm "phát được", "thử lại", "ít phút" (hộp báo đặt textContent)
-        for c in ("phát\u00a0được", "thử\u00a0lại", "ít\u00a0phút"):
+        for c in ("phát\u00a0được", "Bấm\u00a0thử\u00a0lại", "sau\u00a0ít\u00a0phút"):   # CDO soát lần 03
             self.assertIn(c, self.loi)
 
     def test_loi_01_lan_doc_tiep_cung_giong(self):
