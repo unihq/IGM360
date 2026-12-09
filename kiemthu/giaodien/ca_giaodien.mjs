@@ -1147,8 +1147,34 @@ const DO_M34 = `(() => { const xong = kq => { try { localStorage.removeItem('igm
     seg: [+sr.left.toFixed(1), +sr.right.toFixed(1)], hang_phai: +(dr.right - parseFloat(ds.paddingRight)).toFixed(1), ic: [+ic.left.toFixed(1), +ic.right.toFixed(1)], nut,
     de: lv ? nut.filter(n => !(n.r <= lv.left || n.l >= lv.right || n.d <= lv['top'] || n.tr >= lv.bottom)).map(n => n.chu) : []}); })()`;
 
+// M35 (0.11.2 T11-07; QĐ678; quy chuẩn không ngắt dòng giữa 01 cụm từ, không cắt chữ): Cài đặt › Cập nhật, bảng Lịch sử cập nhật ở máy
+// tính 1280 / 1100 / 1024 / 900 / 768 (Cài đặt có cột menu nên khung bảng hẹp). 03 hàng mẫu vẽ bằng veCapNhat (không phụ thuộc dữ liệu
+// máy thử). Đo: ô Nội dung rộng từ 200 px, 0 chữ bị cắt, 0 tiếng bị bẻ 02 dòng, mọi ô nằm trong hàng, 0 cuộn ngang. Đi chung lượt M11
+const KHO_M35 = [[1280, 800, false], [1100, 800, false], [1024, 768, false], [900, 800, false], [768, 1024, false]];
+const VAO_M35 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  const t = [...document.querySelectorAll('[data-tab="capnhat"]')].find(e => e.offsetParent !== null); if (t) { t.click(); await ngu(1500); }
+  const d = (typeof D !== 'undefined') && D.capnhat; if (!d || typeof veCapNhat !== 'function') return;
+  const tt = Object.assign({}, d.tomtat || {}, {'9.9.3': 'Chuông đọc từng tin, linh vật đổi mép và nhớ chỗ', '9.9.1': 'Trò chuyện với AI, kỹ năng và quy tắc'});
+  veCapNhat(Object.assign({}, d, {tomtat: tt, lichsu: [{ban: '9.9.3', luc: '2026-12-09T12:00:00+07:00', kiem: {dat: true, chu: 'đạt 06/06 bước'}},
+    {ban: '9.9.2', luc: '2026-12-07T21:00:00+07:00', kiem: {dat: false, chu: 'cảnh báo 01 bước'}}, {ban: '9.9.1', luc: '2026-12-05T09:00:00+07:00', kiem: null}]}));
+  await ngu(400); })()`;
+const DO_M35 = `(() => { const ls = document.getElementById('ls-capnhat'); if (!ls || !ls.offsetParent) return {loi_man: 'không thấy bảng Lịch sử cập nhật'};
+  const bang = ls.parentElement, br = bang.getBoundingClientRect(), td = bang.querySelector('.hang.tieu-de');
+  const hang = [...ls.querySelectorAll(':scope > .hang')].map(h => { const o = [...h.children], hr = h.getBoundingClientRect();
+    const nd = o.find(x => x.dataset.l === 'Nội dung'), nc = o.find(x => x.dataset.l === 'Ngày cài'); if (!nd || !nc) return {thieu_o: true};
+    const bevo = [], tw = document.createTreeWalker(nd, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) { let i = 0; for (const m of n.nodeValue.split(' ')) { if (m.trim()) { const r = document.createRange();
+      r.setStart(n, i); r.setEnd(n, i + m.length); if (new Set([...r.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q['top']))).size > 1) bevo.push(m); }
+      i += m.length + 1; } }
+    return {ban: o[0].textContent, nd_w: Math.round(nd.getBoundingClientRect().width), cat: nd.scrollWidth > nd.clientWidth + 1 || nc.scrollWidth > nc.clientWidth + 1,
+      bevo: bevo.slice(0, 3), ngoai: o.filter(x => { const r = x.getBoundingClientRect(); return r.right > hr.right + 0.5 || r.left < hr.left - 0.5; }).length}; });
+  return {W: innerWidth, bang: [Math.round(br.left), Math.round(br.width)], td_hien: !!(td && td.getClientRects().length), hang,
+    cuon_ngang: document.documentElement.scrollWidth > innerWidth + 1}; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
+if (BAI.includes('M35')) for (const k of KHO_M35)   // T11-07: khổ riêng của M35, không theo KHO của lượt
+  CA.push({ten: 'M35_lscn', kho: k, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), VAO_M35), cho_sau: 400, do: DO_M35, anh: false});
 for (const kho of KHO) {
   const nho = kho[0] === 1440 || kho[0] === 390;
   for (const t of MAN) {

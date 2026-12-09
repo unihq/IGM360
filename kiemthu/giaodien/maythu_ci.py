@@ -56,7 +56,7 @@ LUOT = [
     ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
-    ("M11", {"BAI": "M11", "KHO": "1440,1024"}),
+    ("M11", {"BAI": "M11,M35", "KHO": "1440,1024"}),   # + M35 T11-07 (QĐ678): bảng Lịch sử cập nhật 1280 / 1100 / 1024 / 900 / 768 (khổ riêng, giữ 48 lượt)
     ("M12", {"BAI": "M12", "KHO": "1440"}),
     ("M14", {"BAI": "M14", "KHO": "1440,1024,390"}),   # 0.11.0 P7: màn 27 Kỹ năng, quy tắc (Kynang_03, 04, 06)
     ("M14", {"BAI": "M14", "KHO": "1440,1024,390", "CHEDO": "toi"}),
@@ -158,6 +158,30 @@ def cham_m34(g, ten):
     return kq
 
 
+def cham_m35(g):
+    """T11-07 (QĐ678; không ngắt dòng giữa 01 cụm từ, không cắt chữ): bảng Lịch sử cập nhật – ô Nội dung đọc được ở mọi khổ máy tính."""
+    if g.get("loi_man"):
+        return [f"không đo được: {g.get('loi_man')}"]
+    hang, kq = g.get("hang") or [], []
+    if len(hang) != 3:
+        return [f"ca rỗng: {len(hang)} hàng (cần 03 hàng mẫu)"]
+    for h in hang:
+        if h.get("thieu_o"):
+            kq.append("hàng thiếu ô Nội dung / Ngày cài")
+            continue
+        if (h.get("nd_w") or 0) < 200:
+            kq.append(f"bản {h.get('ban')}: ô Nội dung rộng {h.get('nd_w')} px < 200")
+        if h.get("cat"):
+            kq.append(f"bản {h.get('ban')}: chữ bị cắt")
+        if h.get("bevo"):
+            kq.append(f"bản {h.get('ban')}: tiếng bị bẻ 02 dòng {h.get('bevo')}")
+        if h.get("ngoai"):
+            kq.append(f"bản {h.get('ban')}: {h.get('ngoai')} ô ra ngoài hàng")
+    if g.get("cuon_ngang"):
+        kq.append("trang cuộn ngang")
+    return kq
+
+
 def cham(bai, d):
     """Trả danh sách lỗi (rỗng = đạt) của 01 ca theo ngưỡng của phiếu dựng mục 5.2."""
     g, kq = d.get("gt") or {}, []
@@ -166,6 +190,8 @@ def cham(bai, d):
     dt = d["kho"].startswith("390")
     if bai == "M01D" and str(d.get("ten", "")).startswith("M34_"):   # SUA-CHUNG-360: ca M34 đi chung lượt M01D (giữ 48 lượt)
         return cham_m34(g, str(d.get("ten")))
+    if bai == "M11" and str(d.get("ten", "")).startswith("M35_"):   # T11-07: ca M35 đi chung lượt M11
+        return cham_m35(g)
     if bai in ("M01", "M01K", "M01H", "M01D", "M01L"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
         if bai == "M01L" and g.get("so_nut", 0) < (2 if str(d.get("ten", "")).endswith("_anh") else 1):   # SUA-T1006-H13: ca phải có nút sát mép
             kq.append(f"ca rỗng: {g.get('so_nut')} nút ở dòng Hình ngăn Linh vật (trước ảnh cần 01, sau ảnh cần 02)")
