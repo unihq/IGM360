@@ -46,6 +46,12 @@ class KiemCss(unittest.TestCase):
         app = (GOC / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8")
         self.assertIn('<span data-l="Nội dung">', app)
         self.assertIn('<span data-l="Ngày cài" class="so">', app)
+        self.assertIn('<b class="so" data-l="Bản">\' + esc(x.ban)', app)   # CDO SOAT-0112-CDO-T1107: nhãn Bản – thẳng hàng Ngày cài
+
+    def test_dien_thoai_khong_nhan_ban(self):
+        self.assertIn('.mb .ls-cn .hang>[data-l="Bản"]::before{content:none}', HTML)
+        self.assertIn(".mb .hang>[data-l]::before{content:attr(data-l)", HTML)   # quy tắc chung điện thoại đứng trước, nhãn Bản bị chặn sau
+        self.assertLess(HTML.index(".mb .hang>[data-l]::before"), HTML.index('.mb .ls-cn .hang>[data-l="Bản"]::before'))
 
 
 class KiemDoM35(unittest.TestCase):
@@ -56,7 +62,7 @@ class KiemDoM35(unittest.TestCase):
         spec.loader.exec_module(cls.m)
 
     def ca(self, **them):
-        h = {"ban": "9.9.3", "nd_w": 364, "cat": False, "bevo": [], "ngoai": 0}
+        h = {"ban": "9.9.3", "lech": 0, "nd_w": 364, "cat": False, "bevo": [], "ngoai": 0}
         h.update(them)
         return {"ten": "M35_lscn", "kho": "900x800", "chedo": "sang", "gt": {"hang": [dict(h), dict(h, ban="9.9.2"), dict(h, ban="9.9.1")], "cuon_ngang": False}}
 
@@ -70,6 +76,9 @@ class KiemDoM35(unittest.TestCase):
         self.assertTrue(any("bị cắt" in x for x in self.m.cham("M11", self.ca(cat=True))))
         self.assertTrue(any("bẻ" in x for x in self.m.cham("M11", self.ca(bevo=["Chuông"]))))
         self.assertTrue(any("ngoài hàng" in x for x in self.m.cham("M11", self.ca(ngoai=1))))
+        for lech in (8.5, None):   # số đo CDO trên a46f892: lệch 08–09 px
+            self.assertTrue(any("lệch ngày cài" in x for x in self.m.cham("M11", self.ca(lech=lech))), lech)
+        self.assertEqual(self.m.cham("M11", self.ca(lech=1)), [])
         d = self.ca()
         d["gt"]["cuon_ngang"] = True
         self.assertIn("trang cuộn ngang", self.m.cham("M11", d))

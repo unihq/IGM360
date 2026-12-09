@@ -1149,7 +1149,8 @@ const DO_M34 = `(() => { const xong = kq => { try { localStorage.removeItem('igm
 
 // M35 (0.11.2 T11-07; QĐ678; quy chuẩn không ngắt dòng giữa 01 cụm từ, không cắt chữ): Cài đặt › Cập nhật, bảng Lịch sử cập nhật ở máy
 // tính 1280 / 1100 / 1024 / 900 / 768 (Cài đặt có cột menu nên khung bảng hẹp). 03 hàng mẫu vẽ bằng veCapNhat (không phụ thuộc dữ liệu
-// máy thử). Đo: ô Nội dung rộng từ 200 px, 0 chữ bị cắt, 0 tiếng bị bẻ 02 dòng, mọi ô nằm trong hàng, 0 cuộn ngang. Đi chung lượt M11
+// máy thử). Đo: ô Nội dung rộng từ 200 px, 0 chữ bị cắt, 0 tiếng bị bẻ 02 dòng, mọi ô nằm trong hàng, 0 cuộn ngang, số bản thẳng
+// hàng ngày cài (dòng chữ đầu, lệch ≤ 01 px – CDO SOAT-0112-CDO-T1107). Đi chung lượt M11
 const KHO_M35 = [[1280, 800, false], [1100, 800, false], [1024, 768, false], [900, 800, false], [768, 1024, false]];
 const VAO_M35 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
   const t = [...document.querySelectorAll('[data-tab="capnhat"]')].find(e => e.offsetParent !== null); if (t) { t.click(); await ngu(1500); }
@@ -1166,7 +1167,10 @@ const DO_M35 = `(() => { const ls = document.getElementById('ls-capnhat'); if (!
     for (let n = tw.nextNode(); n; n = tw.nextNode()) { let i = 0; for (const m of n.nodeValue.split(' ')) { if (m.trim()) { const r = document.createRange();
       r.setStart(n, i); r.setEnd(n, i + m.length); if (new Set([...r.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q['top']))).size > 1) bevo.push(m); }
       i += m.length + 1; } }
-    return {ban: o[0].textContent, nd_w: Math.round(nd.getBoundingClientRect().width), cat: nd.scrollWidth > nd.clientWidth + 1 || nc.scrollWidth > nc.clientWidth + 1,
+    const dau = e => { const g = document.createRange(); g.selectNodeContents(e); const r = [...g.getClientRects()].filter(q => q.width > 0);
+      return r.length ? r[0]['top'] : null; };   // dòng chữ đầu của ô (không tính nhãn ::before)
+    const tb = dau(o[0]), tn = dau(nc);
+    return {ban: o[0].textContent, lech: tb === null || tn === null ? null : Math.round(Math.abs(tb - tn) * 10) / 10, nd_w: Math.round(nd.getBoundingClientRect().width), cat: nd.scrollWidth > nd.clientWidth + 1 || nc.scrollWidth > nc.clientWidth + 1,
       bevo: bevo.slice(0, 3), ngoai: o.filter(x => { const r = x.getBoundingClientRect(); return r.right > hr.right + 0.5 || r.left < hr.left - 0.5; }).length}; });
   return {W: innerWidth, bang: [Math.round(br.left), Math.round(br.width)], td_hien: !!(td && td.getClientRects().length), hang,
     cuon_ngang: document.documentElement.scrollWidth > innerWidth + 1}; })()`;

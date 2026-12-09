@@ -242,9 +242,11 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .hang>.rong-mb{grid-column:1/-1}
 /* 0.11.2 T11-07 (QĐ678): bảng Lịch sử cập nhật ở máy tính – Cài đặt có cột menu nên khung bảng hẹp (476 px ở 1100, 276 px ở 900), cột
    120px 1fr 160px còn 0–134 px cho Nội dung. Khung dưới 600 px: ẩn hàng tiêu đề; hàng 01 Bản | Ngày cài, hàng 02 Nội dung rộng hết
-   hàng; nhãn ô lấy từ data-l (như điện thoại). Điện thoại (.mb) giữ cách cũ */
+   hàng; nhãn ô lấy từ data-l (như điện thoại), ô Bản cũng có nhãn để số bản thẳng hàng ngày cài (CDO SOAT-0112-CDO-T1107).
+   Điện thoại (.mb) giữ cách cũ: không hiện nhãn Bản */
 .ls-cn{container-type:inline-size}
 @container (max-width:599px){#app:not(.mb) .ls-cn .hang.tieu-de{display:none}#app:not(.mb) .ls-cn .hang{grid-template-columns:1fr 1fr!important;gap:8px 12px;padding:14px 16px}#app:not(.mb) .ls-cn .hang>[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--phu);font-weight:600}#app:not(.mb) .ls-cn .hang>[data-l="Nội dung"]{grid-column:1/-1;order:1}}
+.mb .ls-cn .hang>[data-l="Bản"]::before{content:none}
 .md-khoi{padding:0 0 6px 40px}
 .md-chip{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;margin-top:6px;border:1px solid var(--vien-dat);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600;color:var(--dat)}
 .md-chip.canh{border-color:var(--vien-canh);color:var(--canh)}

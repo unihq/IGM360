@@ -177,6 +177,8 @@ def cham_m35(g):
             kq.append(f"bản {h.get('ban')}: tiếng bị bẻ 02 dòng {h.get('bevo')}")
         if h.get("ngoai"):
             kq.append(f"bản {h.get('ban')}: {h.get('ngoai')} ô ra ngoài hàng")
+        if h.get("lech") is None or h["lech"] > 1:   # CDO SOAT-0112-CDO-T1107: số bản thẳng hàng ngày cài
+            kq.append(f"bản {h.get('ban')}: số bản lệch ngày cài {h.get('lech')} px (QĐ678)")
     if g.get("cuon_ngang"):
         kq.append("trang cuộn ngang")
     return kq
