@@ -3199,7 +3199,7 @@ function ttCxHtml(x) {   // nút Bày tỏ cảm xúc (đã chọn → hiện đ
 // `_splitForLatency` 1263–1276 (câu đầu riêng ≤ 160, dài thì cắt ở dấu phẩy 20–160), `_splitIntoChunks` 1477–1491 (gộp câu thành
 // khúc ≤ 600), `_speakBrowser` 1405–1427 (lùi giọng trình duyệt, khúc ≤ 200), `stopSpeaking` (mã phiên đọc) – viết lại: thêm cắt cứng
 // ở khoảng trắng cho câu dài hơn trần, bỏ khối mã trước khi cắt, phát qua AudioContext thay phần tử âm thanh.
-const GD = {ky: 'igm360_doc_tu', phien: 0, tin: null, nguon: null, ac: null, giong: null, ds: null, daTu: null};
+const GD = {ky: 'igm360_doc_tu', phien: 0, tin: null, nguon: null, ac: null, giong: null, ds: null, daTu: null, phat: false, hen: null};   // T11-02: phat = đã có tiếng, hen = canh nút Thử loa
 // TẠM (chữ chưa duyệt – CPO gom vào gói chữ cuối bản 0.11.0): nút đang đọc, dòng người không phải Chủ, câu Thử loa
 const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi được giọng đọc.', thu: 'Xin chào, đây là giọng đọc câu trả lời.'};
 const GD_TEN = {hoaimy: 'Hoài My · Nữ', namminh: 'Nam Minh · Nam'};   // QĐ447; bản vẽ lv_cd.js 86 "Hoài My · Nữ" (G01 giới tính sau tên)
@@ -3251,7 +3251,7 @@ function gdTrinhDuyet(chu, ph) {   // lùi giọng trình duyệt: đọc phần
 }
 async function gdDoc(id, chu, giong) {   // đọc 01 câu trả lời (hoặc câu Thử loa); bấm đọc tin khác thì dừng tin đang đọc
   gdDung(); const ph = ++GD.phien, ds = gdCat(chu); if (!ds.length) return;
-  GD.tin = id; gdVeNut();
+  GD.tin = id; GD.phat = false; gdVeNut();
   try { const ac = gdAc(); if (ac.state === 'suspended' && ac.resume) await ac.resume(); } catch (e) { /* lùi ở dưới */ }
   let i = 0;
   try {
@@ -3259,16 +3259,18 @@ async function gdDoc(id, chu, giong) {   // đọc 01 câu trả lời (hoặc c
     for (; i < ds.length; i++) {
       const bf = await sau; if (ph !== GD.phien) return;
       sau = i + 1 < ds.length ? gdLay(ds[i + 1], giong, ph) : null; if (sau) sau.catch(() => {});   // tải trước khúc kế
+      if (!GD.phat) { GD.phat = true; gdVeNut(); }   // T11-02: có tiếng → nút Thử loa từ loader sang icon vuông
       await gdPhat(bf); if (ph !== GD.phien) return;
     }
-  } catch (e) { if (ph === GD.phien && e.status !== 401) await gdTrinhDuyet(ds.slice(i).join(' '), ph); }   // đọc tiếp từ khúc hỏng; hết phiên đăng nhập thì thôi
-  if (ph === GD.phien) { GD.tin = null; gdVeNut(); }
+  } catch (e) { if (ph === GD.phien && e.status !== 401) { GD.phat = true; gdVeNut(); await gdTrinhDuyet(ds.slice(i).join(' '), ph); } }   // đọc tiếp từ khúc hỏng; hết phiên đăng nhập thì thôi
+  if (ph === GD.phien) { GD.tin = null; GD.phat = false; gdVeNut(); }
 }
 function gdDung() {   // dừng mọi tiếng đang đọc (máy chủ + trình duyệt), nút về Nghe đọc
   GD.phien++; const n = GD.nguon; GD.nguon = null;
   if (n) try { n.stop(); } catch (e) { /* đã dừng */ }
   try { if (typeof speechSynthesis === 'object' && speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* trình duyệt không có */ }
-  if (GD.tin !== null) { GD.tin = null; gdVeNut(); }
+  if (GD.hen) { clearInterval(GD.hen); GD.hen = null; }
+  GD.phat = false; if (GD.tin !== null) { GD.tin = null; gdVeNut(); }
 }
 function gdNut(x) {   // nút Nghe đọc (CHU_TC 11[6], icon speech) – tin đang đọc: Dừng đọc (icon square --xanh-chu, có chữ – tc0110.js 134)
   if (!x || x.vai === 'nguoi' || typeof x.noidung !== 'string' || !gdSach(x.noidung)) return '';
@@ -3281,7 +3283,16 @@ function gdVeNut() {   // vẽ lại các nút đọc đang hiện, giữ tiêu 
   document.querySelectorAll('[data-doc-tin]').forEach(o => { const x = (D.tin || []).find(y => y.id === o.dataset.docTin), tieu = document.activeElement === o;
     if (!x) return; o.outerHTML = gdNut(x);
     if (tieu) { const n = document.querySelector('[data-doc-tin="' + CSS.escape(x.id) + '"]'); if (n) n.focus(); } });
-  const t = document.querySelector('[data-gdthu]'); if (t) t.setAttribute('aria-pressed', String(GD.tin === '#thu'));
+  const t = document.querySelector('[data-gdthu]'); if (t) { const tieu = document.activeElement === t; t.outerHTML = gdThuNut();   // T11-02
+    if (tieu) { const n = document.querySelector('[data-gdthu]'); if (n) n.focus(); } }
+}
+// T11-02 (lời anh 09/12/2026 08:57 điểm 3; CPO tự áp 09:21 – A của CDO): nút Thử loa theo mẫu nút Thử mic (GN_S_1440_Thumic): nghỉ play +
+// "Thử loa"; ngay lúc bấm loader đứng yên + "Dừng thử" (bấm được để hủy; Quychuan 339, QĐ369); có tiếng: icon vuông + "Dừng thử" (QĐ691 T6,
+// QĐ694 G07) – cùng chữ nên nút không đổi bề rộng giữa tải và phát; xong / dừng / lỗi về "Thử loa". 0 chữ mới
+function gdThuNut() {
+  const dang = GD.tin === '#thu', ico = !dang ? 'play' : GD.phat ? 'square' : 'loader';
+  return '<button type="button" class="btn btn-phu" data-gdthu aria-pressed="' + dang + '"' + (ico === 'loader' ? ' aria-busy="true"' : '') + '>'
+    + icoMau(ICON[ico], 'var(--chu)', 16) + (dang ? esc(CHU_GOI_CD.dungThu) : esc(CHU_G1['6'][4])) + '</button>';
 }
 function gdBam(id) {   // bấm Nghe đọc / Dừng đọc
   if (GD.tin === id) { gdDung(); return; }
@@ -3299,7 +3310,7 @@ function veGiongNoi() {   // ngăn Cài đặt › Giọng nói – 02 dòng ở
     + '<div class="cg-d">' + icCg('') + '<span class="cg-tt">' + C[2] + (chu ? '' : '<span class="cg-pt">' + esc(CHU_GD.khoa) + '</span>') + '</span><span class="gd-tr">'
     + '<select class="o-nhap gd-o" data-gdgiong aria-label="' + C[2] + '"' + (chu ? '' : ' disabled') + '>'
     + (GD.ds || Object.keys(GD_TEN)).map(k => '<option value="' + esc(k) + '"' + (k === gi ? ' selected' : '') + '>' + esc(GD_TEN[k] || k) + '</option>').join('') + '</select>'
-    + '<button type="button" class="btn btn-phu" data-gdthu aria-pressed="' + (GD.tin === '#thu') + '">' + icoMau(ICON.play, 'var(--chu)', 16) + esc(C[4]) + '</button></span></div>'
+    + gdThuNut() + '</span></div>'
     + (typeof goiCdHtml === 'function' ? goiCdHtml() : '');   // T10-12b: Gọi bằng giọng (Cách gọi, Giọng khi gọi), Micro – Thử mic
 }
 async function gdNap() { const k = await api('/giong'); GD.giong = k.giong; GD.ds = Array.isArray(k.ds) ? k.ds : null; veGiongNoi(); }
@@ -3310,6 +3321,9 @@ async function gdDoiGiong(v) {   // chỉ Chủ; máy chủ chặn 403 với vai
 function gdThu() {   // Thử loa: đọc câu mẫu bằng giọng đang chọn ở ô (mọi vai trò); bấm lần nữa thì dừng
   if (GD.tin === '#thu') { gdDung(); return; }
   const o = document.querySelector('[data-gdgiong]'); gdDoc('#thu', CHU_GD.thu, o ? o.value : null);
+  // T11-02: rời ngăn Giọng nói (nút không còn hiện) thì tự dừng – như Thử mic (goiThuMic)
+  GD.hen = setInterval(() => { const n = document.querySelector('[data-gdthu]');
+    if (GD.tin !== '#thu') { clearInterval(GD.hen); GD.hen = null; } else if (!n || !n.isConnected || n.offsetParent === null) gdDung(); }, 250);
 }
 if (typeof document === 'object' && document.addEventListener) document.addEventListener('change', ev => {
   if (ev.target && ev.target.matches && ev.target.matches('[data-gdgiong]') && laChuTk()) gdDoiGiong(ev.target.value); });
