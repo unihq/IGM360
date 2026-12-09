@@ -200,7 +200,10 @@ class KiemGiaoDien(unittest.TestCase):
         cls.loi = re.search(r"const CHU_GD = \{[^}]*?loi: '([^']+)'", app).group(1)
 
     def test_chu_tam(self):   # Chu_Tam_RS0111 R2 cột A
-        self.assertEqual(self.loi, "Giọng đọc đã chọn chưa phát được. Bấm thử lại sau ít phút.")
+        self.assertEqual(self.loi.replace("\u00a0", " "), "Giọng đọc đã chọn chưa phát được. Bấm thử lại sau ít phút.")
+        # CDO soát lần 02: không ngắt dòng giữa cụm "phát được", "thử lại", "ít phút" (hộp báo đặt textContent)
+        for c in ("phát\u00a0được", "thử\u00a0lại", "ít\u00a0phút"):
+            self.assertIn(c, self.loi)
 
     def test_loi_01_lan_doc_tiep_cung_giong(self):
         m = self.a["mot"]

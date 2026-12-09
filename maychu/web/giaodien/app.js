@@ -38,6 +38,7 @@ const CUM = ['Việc nền', 'mục Chờ duyệt', 'mục Két khóa', 'mục B
   'Mở trang', 'TikTok Shop', 'mã sàn'];   // N12, T1
 CUM.push('trả về', 'giữ được', 'an toàn', 'bản sao Drive');   // Y38d N35: câu 25, 30, 40 không ngắt giữa cụm
 CUM.push('Khóa API', 'khởi động', 'chưa được', 'Dữ liệu', 'dữ liệu');   // Y38f U14 L1 (A1), L2 (A6, A7)
+CUM.push('thành tiếng');   // 0.11.2 T11-03 (CDO soát lần 02; không ngắt dòng giữa cụm từ): dòng phụ Đọc câu trả lời khổ 360
 CUM.push('đường D', 'Thứ tự dùng');   // SUA-T1013 (CDO t1013_suathu; QĐ678, không ngắt dòng giữa cụm từ): cột Loại việc, Mô hình khổ 1024 không ngắt giữa cụm
 // Số luôn đi liền chữ đứng sau (04 dòng, 1.240 dòng); "tài khoản 01", "ưu tiên 2", "bản 0.5.0", "02 lớp" không tách.
 const cum = s => { let r = esc(s).replace(/(?<![\p{L}\d])(\d+(?:[.,]\d+)*) (?=\p{L})/gu, '$1&nbsp;');
@@ -3221,7 +3222,7 @@ const GD = {ky: 'igm360_doc_tu', phien: 0, tin: null, nguon: null, ac: null, gio
 // TẠM (chữ chưa duyệt – CPO gom vào gói chữ cuối bản 0.11.0): nút đang đọc, dòng người không phải Chủ, câu Thử loa;
 // loi = hộp báo khi khúc đọc vẫn lỗi sau lần thử lại (bản 0.11.2 T11-03, Chu_Tam_RS0111 R2 cột A – gói chữ cuối bản 0.11.2)
 const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi được giọng đọc.', thu: 'Xin chào, đây là giọng đọc câu trả lời.',
-  loi: 'Giọng đọc đã chọn chưa phát được. Bấm thử lại sau ít phút.'};
+  loi: 'Giọng đọc đã chọn chưa phát được. Bấm thử lại sau ít phút.'};   // dấu cách không ngắt (U+00A0): hộp báo đặt textContent – không ngắt giữa cụm (Ve_Anh mục 3)
 const GD_TEN = {hoaimy: 'Hoài My · Nữ', namminh: 'Nam Minh · Nam'};   // QĐ447; bản vẽ lv_cd.js 86 "Hoài My · Nữ" (G01 giới tính sau tên)
 const gdBat = () => lvnDoc(GD.ky) !== '0';
 function gdSach(t) {   // bỏ phần không đọc được (cùng cách làm sạch của máy chủ T10-10a): khối mã, ảnh, thẻ, đường dẫn web, dấu định dạng
