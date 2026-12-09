@@ -35,6 +35,7 @@ class KiemT01(unittest.TestCase):
         ma = ("const S = {trang: '03', tab: 'chung'}, goi = [];\n"
               "const dongTha = () => {}, napTab = () => goi.push('napTab'), napMoHinh = () => goi.push('napMoHinh'), napKynang = () => goi.push('napKynang');\n"
               "const setTimeout = () => {};\n"
+              "const tbDoc = () => {};\n"   # 0.11.2 T11-01 (QĐ794): nhánh bấm tin đánh dấu đã đọc trước khi chuyển màn
               "function bam(d) { if (false) {} " + nhanh + " }\n"
               "bam({di: '27'}); const a = [S.trang, goi.slice()]; goi.length = 0;\n"
               "bam({di: '13'}); const b = [S.trang, goi.slice()];\n"

@@ -10,11 +10,11 @@
 """
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from maychu.dulieu import muigio
-from maychu.dulieu import ketnoi, maso
+from maychu.dulieu import hoso, ketnoi, maso
 from maychu.hethong.caidat import thongso
 
 log = logging.getLogger("igm360.thongbao")
@@ -761,6 +761,7 @@ def danh_sach(nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
             d["cuoc_chu"], d["cuoc_tt"] = cuoc[d["dong_nguon_id"]]
             d["cuoc_co"] = True
     dong = loc_quyen(nguoi_id, dong)
+    da_doc = _da_doc(_nguoi_a18(nguoi_id, thumuc), thumuc) if nguoi_id else set()   # T11-01 (QĐ794): D05 theo người
     ten_khoa = _ten_khoa(thumuc) if any((d["khoa_chongtrung"] or "").startswith("khoa_") for d in dong) else {}
     gio_sl = _gio_saoluu([d["dong_nguon_id"] for d in dong if d["khoa_chongtrung"] == "saoluu_loi" and d["dong_nguon_id"]], thumuc)
     ten_ng = _ten_nguoi([d["dong_nguon_id"] for d in dong if (d["khoa_chongtrung"] or "").startswith("hoso_vuot:")
@@ -781,7 +782,66 @@ def danh_sach(nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
             di, noi, them = _dich_congcu_la(d)
             d2 = {**d2, **them}
         ds.append({"id": d["id"], "loai": loai, "muc": muc, "icon": icon, "di": di, "cuon": cuon, "noi": noi,
-                   "chu": chu, **d2, "luc": d["tao_luc"], "moi": _moi(d, moc, moc_ma), "tat": loai in tat and muc != "do"})
+                   "chu": chu, **d2, "luc": d["tao_luc"], "moi": _moi(d, moc, moc_ma) and d["id"] not in da_doc,
+                   "tat": loai in tat and muc != "do"})
     ds.sort(key=lambda x: x["luc"] or "", reverse=True)
     ds.sort(key=lambda x: (not x["moi"], THU_TU_MUC[x["muc"]]))
     return {"ds": ds, "so_moi": sum(1 for x in ds if x["moi"] and not x["tat"]), "moc_doc": moc}
+
+
+# ---------------- T11-01 – bấm 01 tin = đã đọc tin đó (QĐ794; CDA KT-QD794) ----------------
+# Lấy từ mã nguồn bên thứ ba (server/main.py 20873–20886 `/inbox/read` 01 tin, server/inbox.py 228–238 `danh_dau_doc`;
+# commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md) theo QĐ471, QĐ798 – viết lại theo bảng D05
+# `canhbao_doc` có sẵn (0 bảng, 0 cột, 0 chỉ mục mới). "Mới" = sau mốc "Đọc hết" (P01, QĐ165) VÀ chưa có dòng D05 của người đó.
+NGAY_GIU_DOC = 30   # PTD-06: dòng "ai đọc tin nào lúc nào" là dữ liệu cá nhân, xóa sau 30 ngày
+
+
+def _nguoi_a18(nguoidung_id: str | None, thumuc: Path | None = None) -> str | None:
+    """Mã A18 của tài khoản (F01 `nguoi_id`) khi dòng A18 còn có – khóa ngoại D05 (CDA KT-QD794 (3)); chưa nối → None."""
+    ma = hoso.ma_a18(nguoidung_id, thumuc)
+    if not ma:
+        return None
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        return ma if cn.execute("SELECT 1 FROM nguoi WHERE id = ?", (ma,)).fetchone() else None
+    finally:
+        cn.close()
+
+
+def _da_doc(nguoi_a18: str | None, thumuc: Path | None = None) -> set[str]:
+    if not nguoi_a18:
+        return set()
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        return {r[0] for r in cn.execute("SELECT canhbao_id FROM canhbao_doc WHERE nguoi_id = ?", (nguoi_a18,))}
+    finally:
+        cn.close()
+
+
+def doc_1(canhbao_id: str, nguoidung_id: str, thumuc: Path | None = None) -> dict | None:
+    """Bấm 01 tin ở chuông → ghi đã đọc tin đó cho người bấm; trả {ok, so_moi} như `/inbox/read` trả {ok, unread}.
+    Tin người đó không thấy (không có, đã đóng, `loc_quyen` bỏ, khóa sai định dạng) → None: API 404, không lộ tin có tồn tại
+    (CDA (4)). Tài khoản chưa nối A18 → 0 dòng ghi, vẫn trả số. Gọi lại không thêm dòng (UNIQUE, như `danh_dau_doc`)."""
+    tb = danh_sach(nguoidung_id, thumuc)
+    if not any(x["id"] == canhbao_id for x in tb["ds"]):
+        return None
+    a18 = _nguoi_a18(nguoidung_id, thumuc)
+    if a18:
+        cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+        try:
+            cn.execute("INSERT OR IGNORE INTO canhbao_doc (id, canhbao_id, nguoi_id, doc_luc) VALUES (?, ?, ?, ?)",
+                       (maso.tao(), canhbao_id, a18, _bay_gio()))
+        finally:
+            cn.close()
+        tb = danh_sach(nguoidung_id, thumuc)
+    return {"ok": True, "so_moi": tb["so_moi"]}
+
+
+def don_doc(ngay: int = NGAY_GIU_DOC, thumuc: Path | None = None) -> int:
+    """Lịch vòng giờ: xóa dòng D05 có `doc_luc` quá `ngay` ngày (PTD-06; CDA (7)). Giờ lưu cùng độ lệch +07:00 nên so chuỗi."""
+    moc = muigio.gio_luu(muigio.bay() - timedelta(days=ngay))
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        return cn.execute("DELETE FROM canhbao_doc WHERE doc_luc < ?", (moc,)).rowcount
+    finally:
+        cn.close()

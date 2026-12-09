@@ -8,6 +8,7 @@
 - tin "có bản mới" quét riêng theo nhịp dò bản mới (QĐ174: 05 phút, `capnhat.nhip_kiem_giay`);
 - đọc tệp phiên Codex mới nhất mỗi 10 phút để cập nhật % hạn mức gói ChatGPT, không gọi AI (QĐ192, bản 0.7.7);
 - mỗi giờ dọn thư mục lượt trò chuyện, tệp đính kèm chờ gắn, tệp lời dặn quá 03 ngày (QĐ458, bản 0.11.0 PD21).
+- mỗi giờ xóa dấu "đã đọc" tin chuông (D05) quá 30 ngày (QĐ794, PTD-06; bản 0.11.2 T11-01).
 - mỗi vòng (60 giây) dọn bản đề xuất "AI sửa giúp" màn 27 quá hạn 30 phút – vòng riêng, chỉ thư mục `_dexuat_sua/` (0.11.0 PD40).
 Việc nặng chạy ở luồng phụ để không chặn máy chủ web.
 """
@@ -76,6 +77,10 @@ async def chay_mai() -> None:
                     await asyncio.to_thread(trochuyen.don_cuoc_da_xoa)
                 except Exception:  # noqa: BLE001
                     log.exception("xóa hẳn cuộc trò chuyện quá 30 ngày lỗi")
+                try:   # 0.11.2 T11-01 (QĐ794, PTD-06): dấu "đã đọc" tin chuông D05 quá 30 ngày → xóa; lỗi không làm bỏ việc khác
+                    await asyncio.to_thread(thongbao.don_doc)
+                except Exception:  # noqa: BLE001
+                    log.exception("xóa dấu đã đọc tin chuông quá 30 ngày lỗi")
                 gio_do_cuoi = moc
             try:   # 0.11.0 PD40 (QĐ644 (4), CPO N-C2-3): vòng dọn 30 phút riêng của bản đề xuất màn 27; lỗi không làm bỏ việc khác
                 await asyncio.to_thread(quytac.don_de_xuat)

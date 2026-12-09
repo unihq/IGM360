@@ -179,6 +179,19 @@ def doc_het_thongbao(p: dict = Depends(can_dang_nhap)):
     return {"moc_doc": thongso.dat_moc_doc(nguoi=p["nguoidung_id"])}
 
 
+@router.post("/thongbao/doc")
+async def doc_mot_thongbao(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.2 T11-01 (QĐ794; như `/inbox/read` 01 tin của mã nguồn bên thứ ba – tailieu/Songuongoc.md): bấm 01 tin ở chuông →
+    ghi đã đọc tin đó vào D05 cho người bấm. Thân {id: mã tin 26 ký tự} (> 1 KB / không phải JSON / id sai → 400 sai_than);
+    tin người đó không thấy → 404 khong_co (không lộ tin có tồn tại); 200 {ok, so_moi}. Mọi người đã đăng nhập; "Đọc hết" giữ."""
+    than = await _than_nho(request)
+    ma = than.get("id") if isinstance(than, dict) else None
+    if not isinstance(ma, str) or len(ma) != 26:
+        return _loi_goi("sai_than", 400)
+    kq = await asyncio.to_thread(thongbao.doc_1, ma, p["nguoidung_id"])
+    return kq if kq is not None else _loi_goi("khong_co", 404)
+
+
 @router.get("/thongso")
 def doc_thongso(p: dict = Depends(can_dang_nhap)):
     from maychu.ketnoi import drive

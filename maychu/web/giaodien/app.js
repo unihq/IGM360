@@ -695,7 +695,16 @@ const thanTb = x => '<span class="tl-cham" aria-hidden="true"></span><span class
 // tin của 01 cuộc mang mã cuộc (`data-cuoc`, máy chủ đã lọc quyền) hoặc cờ cuộc đã xóa (`data-cuocxoa`)
 const dongTb = x => !x.di ? '<div class="tha-muc tb-dong tb718-chidoc' + (x.moi ? ' moi' : '') + '">' + thanTb(x) + '</div>'
   : '<button class="tha-muc tb-dong' + (x.moi ? ' moi' : '') + '" data-di="' + esc(x.di) + '"' + (x.cuon ? ' data-cuon="' + esc(x.cuon) + '"' : '')
-  + (x.cuoc ? ' data-cuoc="' + esc(x.cuoc) + '"' : '') + (x.cuoc_xoa ? ' data-cuocxoa' : '') + '>' + thanTb(x) + '</button>';
+  + (x.cuoc ? ' data-cuoc="' + esc(x.cuoc) + '"' : '') + (x.cuoc_xoa ? ' data-cuocxoa' : '') + ' data-tbid="' + esc(x.id) + '">' + thanTb(x) + '</button>';   // T11-01: mã tin
+// T11-01 (QĐ794; lấy từ mã nguồn bên thứ ba – dashboard/notifications.js 184–191 `docThu`, 212–214 `moThu`, commit 86e93eb5; MIT –
+// tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): bấm 01 tin = đã đọc tin đó. Đánh dấu ở trình duyệt NGAY (chấm "mới", số
+// chuông) rồi mới chuyển màn; máy chủ ghi D05 không chờ, trả số mới thì vẽ lại chuông; lỗi mạng bỏ qua (như docThu)
+function tbDoc(id) {
+  const ds = (D.tbCuoi && D.tbCuoi.thongbao) || [], x = id ? ds.find(y => y.id === id) : null;
+  if (!x || !x.moi) return;
+  x.moi = false; D.tbSoMoi = D.tbCuoi.so_moi = ds.filter(y => y.moi && !y.tat).length; D.tbCoDo = ds.some(y => y.moi && y.muc === 'do'); veBa();
+  api('/thongbao/doc', {id}).then(r => { if (r && typeof r.so_moi === 'number') { D.tbSoMoi = r.so_moi; veBa(); } }).catch(() => {});
+}
 // QĐ718 (CDA L-P8-1-CDA): bấm tin chuông của 01 cuộc → hỏi cuộc trước (không đụng lượt đang chạy của cuộc đang mở), có thì
 // sang màn 08 mở đúng cuộc; cuộc đã xóa / không còn → hộp báo thông tin, giữ màn đang xem, không lỗi trang
 const CHU_718 = {cuocMat: 'Không có cuộc trò chuyện này.'};   // TẠM (QĐ648): dùng lại câu 404 có sẵn của đường mở cuộc, chờ CDO
@@ -6447,8 +6456,8 @@ document.addEventListener('click', async ev => {
   else if ('bat2lop' in d) await gui2Lop(false);
   else if ('dochet' in d) { try { await api('/thongbao/dochet', {}); } catch (e) { bao(cau(e.message), 'loi'); } await demSo(); return; }
   else if (d.di && D.anToan && d.di !== 'capnhat') { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
-  else if (d.di === '08' && ('cuoc' in d || 'cuocxoa' in d)) { dongTha(); await moCuocTb(d.cuoc); }   // QĐ718: tin chuông mở đúng 01 cuộc
-  else if (d.di) { dongTha(); if (d.di === 'mucdung' || d.di === 'taikhoan' || d.di === 'ketkhoa' || d.di === 'capnhat' || d.di === 'chung') { S.trang = '09'; S.tab = d.di; S.cdMan = 2; napTab(); } else { S.trang = d.di; if (d.di === '09') napTab(); if (d.di === '13') napMoHinh(); if (d.di === '27') napKynang(); }   // T01-0110: tin chuông hoso_vuot mở màn 27
+  else if (d.di === '08' && ('cuoc' in d || 'cuocxoa' in d)) { tbDoc(d.tbid); dongTha(); await moCuocTb(d.cuoc); }   // QĐ718: tin chuông mở đúng 01 cuộc
+  else if (d.di) { tbDoc(d.tbid); dongTha(); if (d.di === 'mucdung' || d.di === 'taikhoan' || d.di === 'ketkhoa' || d.di === 'capnhat' || d.di === 'chung') { S.trang = '09'; S.tab = d.di; S.cdMan = 2; napTab(); } else { S.trang = d.di; if (d.di === '09') napTab(); if (d.di === '13') napMoHinh(); if (d.di === '27') napKynang(); }   // T01-0110: tin chuông hoso_vuot mở màn 27
     if (d.di === 'mucdung') D.mdTsCuon = true; if (d.cuon) setTimeout(() => { const e = document.getElementById(d.cuon); if (e) e.scrollIntoView({block: 'start'}); }, 0); }
   else if ('noilai' in d) { try { await api('/demso'); S.k = 'binhthuong'; bao('Đã nối lại máy chủ.', 'xong'); } catch (e) { /* vẫn mất */ } }
   else if (d.mo) { if (d.mo === 'h-2lop') datLaiDoiMay(); mo(d.mo); }
