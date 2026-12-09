@@ -164,8 +164,8 @@ async def _khuc_dau(luong) -> bytes:
     raise LoiDoc("edge_loi", 502)   # hết luồng mà chưa có âm thanh
 
 
-# 0.11.2 T11-03 (QĐ793, QĐ798): lấy từ mã nguồn bên thứ ba (commit
-# 86e93eb5 server/main.py `_tts_edge_stream` 21400–21441; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): Edge hay
+# Phần lấy từ mã nguồn bên thứ ba (commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/main.py
+# `_tts_edge_stream` 21400–21441 (0.11.2 T11-03; QĐ793, QĐ798). Edge hay
 # rớt 01 yêu cầu → thử lại CÙNG giọng khi chưa có byte âm thanh nào, chỉ khi lần hỏng xảy ra nhanh (lần treo lâu không nhân 03
 # thời gian chờ), đóng luồng dở trước lần sau. Viết lại: vẫn gom đủ mp3 rồi trả 01 lần (điều 8), nhật ký chỉ lần thử + tên lỗi.
 async def _goi_edge(chu: str, ma_giong: str) -> bytes:

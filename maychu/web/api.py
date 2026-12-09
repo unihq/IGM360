@@ -179,6 +179,8 @@ def doc_het_thongbao(p: dict = Depends(can_dang_nhap)):
     return {"moc_doc": thongso.dat_moc_doc(nguoi=p["nguoidung_id"])}
 
 
+# Phần lấy từ mã nguồn bên thứ ba (commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/main.py
+# `/inbox/read` 20873–20886 – viết lại (0.11.2 T11-01; QĐ794).
 @router.post("/thongbao/doc")
 async def doc_mot_thongbao(request: Request, p: dict = Depends(can_dang_nhap)):
     """0.11.2 T11-01 (QĐ794; như `/inbox/read` 01 tin của mã nguồn bên thứ ba – tailieu/Songuongoc.md): bấm 01 tin ở chuông →

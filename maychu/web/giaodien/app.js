@@ -696,7 +696,7 @@ const thanTb = x => '<span class="tl-cham" aria-hidden="true"></span><span class
 const dongTb = x => !x.di ? '<div class="tha-muc tb-dong tb718-chidoc' + (x.moi ? ' moi' : '') + '">' + thanTb(x) + '</div>'
   : '<button class="tha-muc tb-dong' + (x.moi ? ' moi' : '') + '" data-di="' + esc(x.di) + '"' + (x.cuon ? ' data-cuon="' + esc(x.cuon) + '"' : '')
   + (x.cuoc ? ' data-cuoc="' + esc(x.cuoc) + '"' : '') + (x.cuoc_xoa ? ' data-cuocxoa' : '') + ' data-tbid="' + esc(x.id) + '">' + thanTb(x) + '</button>';   // T11-01: mã tin
-// T11-01 (QĐ794; lấy từ mã nguồn bên thứ ba – dashboard/notifications.js 184–191 `docThu`, 212–214 `moThu`, commit 86e93eb5; MIT –
+// T11-01 (QĐ794; Phần lấy từ mã nguồn bên thứ ba – dashboard/notifications.js 184–191 `docThu`, 212–214 `moThu`, commit 86e93eb5; MIT –
 // tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): bấm 01 tin = đã đọc tin đó. Đánh dấu ở trình duyệt NGAY (chấm "mới", số
 // chuông) rồi mới chuyển màn; máy chủ ghi D05 không chờ, trả số mới thì vẽ lại chuông; lỗi mạng bỏ qua (như docThu)
 function tbDoc(id) {
@@ -2171,7 +2171,8 @@ const CHU_G1 = {
   '4': ["Hãng chưa nhận Trả lời nhanh, đã chạy ở tốc độ thường."],
   '5': ["Tiếng nói được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi; phần mềm không lưu tiếng."],
   '6': ["Giọng nói", "Đọc câu trả lời", "Giọng đọc", "Thử mic", "Thử loa"],
-  '7': ["Chữ câu trả lời được gửi tới Microsoft để đọc thành tiếng; Microsoft không chạy thì dùng giọng của trình duyệt."],
+  // '7': TẠM R3 cột A (0.11.2 T11-03, QĐ793: bỏ lùi giọng trình duyệt) – anh duyệt cuối bản
+  '7': ["Chữ câu trả lời được gửi tới Microsoft để đọc thành tiếng."],
   '8': ["Ghim tin"],
   '9': ["Tin nhắn", "+{n} ghim", "Danh sách ghim ({n})", "Thu gọn", "Tùy chọn ghim", "Đưa lên đầu", "Bỏ ghim", "Đi tới tin đã ghim: {chữ}", "Tin này không còn trong lịch sử đã lưu"],
   '10': ["Cuộc này đã có 100 ghim. Bỏ bớt 01 ghim để ghim tin mới."],
@@ -3244,6 +3245,7 @@ function gdPhat(bf) {   // phát 01 khúc; dừng (gdDung) cũng kết thúc l�
   return new Promise(xong => { const ac = gdAc(), n = ac.createBufferSource(); n.buffer = bf; n.connect(ac.destination);
     n.onended = () => { if (GD.nguon === n) GD.nguon = null; xong(); }; GD.nguon = n; n.start(); });
 }
+// 0.11.2 T11-03 (QĐ793, QĐ798). Phần lấy từ mã nguồn bên thứ ba (commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/voice.js `_chunkFailed` 1408–1414 – viết lại.
 function gdLay2(chu, giong, ph) {   // T11-03 (_chunkFailed): khúc lỗi → thử lại 01 lần cùng giọng, yêu cầu mới; 401 / đã dừng thì thôi
   return gdLay(chu, giong, ph).catch(e => { if (e.status === 401 || ph !== GD.phien) throw e; return gdLay(chu, giong, ph); });
 }

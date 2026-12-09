@@ -82,7 +82,7 @@ MONG_G1 = {
     "4": "Hãng chưa nhận Trả lời nhanh, đã chạy ở tốc độ thường.",
     "5": "Tiếng nói được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi; phần mềm không lưu tiếng.",
     "6": "Giọng nói · Đọc câu trả lời · Giọng đọc · Thử mic · Thử loa",
-    "7": "Chữ câu trả lời được gửi tới Microsoft để đọc thành tiếng; Microsoft không chạy thì dùng giọng của trình duyệt.",
+    "7": "Chữ câu trả lời được gửi tới Microsoft để đọc thành tiếng.",   # 0.11.2 T11-03 (QĐ793 bỏ lùi giọng trình duyệt): chữ chờ duyệt R3 cột A
     "8": "Ghim tin",
     "9": "Tin nhắn · +{n} ghim · Danh sách ghim ({n}) · Thu gọn · Tùy chọn ghim · Đưa lên đầu · Bỏ ghim · Đi tới tin đã ghim: {chữ} · Tin này không còn trong lịch sử đã lưu",
     "10": "Cuộc này đã có 100 ghim. Bỏ bớt 01 ghim để ghim tin mới.",

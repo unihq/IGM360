@@ -790,8 +790,8 @@ def danh_sach(nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
 
 
 # ---------------- T11-01 – bấm 01 tin = đã đọc tin đó (QĐ794; CDA KT-QD794) ----------------
-# Lấy từ mã nguồn bên thứ ba (server/main.py 20873–20886 `/inbox/read` 01 tin, server/inbox.py 228–238 `danh_dau_doc`;
-# commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md) theo QĐ471, QĐ798 – viết lại theo bảng D05
+# Phần lấy từ mã nguồn bên thứ ba (commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/main.py
+# 20873–20886 `/inbox/read` 01 tin, server/inbox.py 228–238 `danh_dau_doc` – theo QĐ471, QĐ798 viết lại theo bảng D05
 # `canhbao_doc` có sẵn (0 bảng, 0 cột, 0 chỉ mục mới). "Mới" = sau mốc "Đọc hết" (P01, QĐ165) VÀ chưa có dòng D05 của người đó.
 NGAY_GIU_DOC = 30   # PTD-06: dòng "ai đọc tin nào lúc nào" là dữ liệu cá nhân, xóa sau 30 ngày
 
