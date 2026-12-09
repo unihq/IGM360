@@ -20,7 +20,8 @@ from kiemthu.ban0110 import kn_node
 
 KHOI_A, KHOI_B = "// <LVNOI> ", "// </LVNOI>"
 CSS_A, CSS_B = "/* <LVNOI> ", "/* </LVNOI> */"
-L01 = "Nổi ở mép phải mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh, kéo lên, xuống để đổi chỗ."
+# 0.11.2 T11-04 (QĐ795 02 mép thay "mép phải"): dòng phụ = chữ chờ duyệt R1 cột A (cũ: "Nổi ở mép phải mọi trang, … kéo lên, xuống để đổi chỗ.")
+L01 = "Nổi ở mép màn hình mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh; kéo để đổi chỗ, thả sát mép thì nép vào."
 
 
 def khoi(s, a, b):
@@ -44,7 +45,7 @@ class KiemHopDong(unittest.TestCase):
     def test_khoa_trinh_duyet_va_khong_goi_may_chu(self):   # CDA 81: khóa igm360_<tên>, 0 API
         self.assertIn("const LVN = {ky: 'igm360_lv_y', tat: 'igm360_lv_tat', keo: null, boBam: false, bien: [.06, .94]};", self.k)
         # T10-04 (Tasklist_0110 T10-04 "lưu trình duyệt"; CTO HD-T1001, CPO CHỐT 129 R3): + khóa cỡ igm360_lv_co
-        self.assertEqual(sorted(set(re.findall(r"igm360_\w+", self.k))), ["igm360_lv_co", "igm360_lv_tat", "igm360_lv_y"])
+        self.assertEqual(sorted(set(re.findall(r"igm360_\w+", self.k))), ["igm360_lv_ben", "igm360_lv_co", "igm360_lv_tat", "igm360_lv_y"])   # 0.11.2 T11-04 (QĐ795): + khóa mép igm360_lv_ben (ghi khi thả)
         for cam in ("api(", "fetch(", "EventSource", "XMLHttpRequest", "sessionStorage"):
             self.assertNotIn(cam, self.k, cam)
 
@@ -267,7 +268,7 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(kq["ve01"], 0)
         self.assertEqual(kq["chan"], [1, "50.00%"])
         self.assertEqual(kq["api"], 0)   # K12
-        self.assertEqual(kq["khoa"], ["igm360_lv_y"])
+        self.assertEqual(kq["khoa"], ["igm360_lv_ben", "igm360_lv_y"])   # 0.11.2 T11-04 (QĐ795): + khóa mép igm360_lv_ben (ghi khi thả)
         # CPO T1001-KEP-DT: điện thoại kẹp theo thanh trên 0–56, thanh dưới H−60–H, cỡ 52 → tâm ∈ [(56 + 26 + 8) / H, (H − 60 − 26 − 8) / H]
         # = linh vật cách 02 thanh ≥ 08 px (0 px² đè); thứ tự: khóa 0 / 0,03 / 0,45 / 0,99 / 1, kéo lên sát đỉnh, khóa ghi, kéo xuống sát đáy
         self.assertEqual(kq["thanh"], {"360": ["11.54%", "11.54%", "45.00%", "87.95%", "87.95%", "11.54%", "0.1154", "87.95%"],

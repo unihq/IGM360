@@ -310,9 +310,18 @@ addEventListener('pointermove', e => { const s01 = $('#s01');   // phông nền:
 // Thân = bản sao hình linh vật 3D màn 01 (dangnhap3d.css :is(#s01,.lvn)), bỏ bệ xanh + dấu xong / lỗi; T10-03: giữ bóng đất, vẻ
 // mặt theo lượt (LVL); cỡ theo khóa igm360_lv_co (T10-04, mặc định máy tính 72, điện thoại < 700 điểm ảnh 52); bấm bước ra kèm menu nhanh / nép (T10-08, khối <LVMENU>);
 // 0 phím mũi tên (L4: mã gốc linh vật không có); z 15 dưới mọi thanh, menu, lớp hộp (L5); máy yếu / giảm chuyển động → .tinh (L6).
-const CHU_LVN = {mo: 'Mở menu linh vật', ten: 'Linh vật',   // QĐ692 L13 nhãn đọc; tên dòng, ngăn theo ảnh LV_S_*_Macdinh; L01 dòng phụ
-  phu: 'Nổi ở mép phải mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh, kéo lên, xuống để đổi chỗ.'};
+const CHU_LVN = {mo: 'Mở menu linh vật', ten: 'Linh vật',   // QĐ692 L13 nhãn đọc; tên dòng, ngăn theo ảnh LV_S_*_Macdinh
+  // dòng phụ: 0.11.2 T11-04 (QĐ795 02 mép, thay L01 "mép phải") – chữ chờ anh duyệt R1 cột A, gói chữ cuối bản 0.11.2
+  phu: 'Nổi ở mép màn hình mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh; kéo để đổi chỗ, thả sát mép thì nép vào.'};
 const LVN = {ky: 'igm360_lv_y', tat: 'igm360_lv_tat', keo: null, boBam: false, bien: [.06, .94]};
+// 0.11.2 T11-04 (QĐ795, QĐ798) – mép trái / phải như mã gốc linh vật.
+// Phần lấy từ mã nguồn bên thứ ba (commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/pet.js – viết lại:
+// kéo qua nửa màn thì đổi mép (pet.js 933–945); thả cách mép > nửa cỡ thì đứng ngoài hiện đủ thân, ném sát mép thì nép (pet.js 951–963);
+// data-ngoai (đứng ngoài) tách khỏi data-ra (bước ra kèm menu T10-08) như data-out / data-menu (pet.js 895–902): đóng menu khi đang đứng
+// ngoài thì vẫn đứng ngoài; mở lại trang thì nép (pet.js 450). Khóa igm360_lv_ben = trai / phai; vắng, lạ, chặn lưu → phai (chuanHoa
+// pet.js 425–431); chiều cao vẫn igm360_lv_y. Không chừa lề trái, không kẹp theo thanh trái (CPO 09/12/2026 09:27 theo QĐ778, QĐ795).
+const LVN_BEN = 'igm360_lv_ben';
+const lvnBen = () => (lvnDoc(LVN_BEN) === 'trai' ? 'trai' : 'phai');
 const lvnDt = () => innerWidth < 700;
 function lvnY(v, dt) {   // giá trị khóa → tâm theo phần chiều cao; vắng, rỗng, không phải số, ngoài 0–1 → 0,5 / điện thoại 0,45
   const s = typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
@@ -377,8 +386,8 @@ function lvCoNhan(px) {   // "tên mức gần nhất · số px"; cách đều 
   return b[1] + ' · ' + px + ' px';
 }
 function lvnCo(g) {   // cỡ hiện lúc nép tối đa 72: máy tính màn Trò chuyện (QĐ701), điện thoại MỌI màn (QĐ767); bước ra, kéo đúng cỡ hiện
-  const c = (S.trang === '08' || lvnDt()) && g.dataset.ra !== '1' ? Math.min(LV_CO.hien, LV_CO.nep08) : LV_CO.hien;
-  g.style.setProperty('--co', c + 'px'); g.style.setProperty('--k', (c / 206).toFixed(4));
+  const c = (S.trang === '08' || lvnDt()) && g.dataset.ra !== '1' && g.dataset.ngoai !== '1' ? Math.min(LV_CO.hien, LV_CO.nep08) : LV_CO.hien;   // T11-04: đứng ngoài = đủ cỡ
+  LVN.co = c; g.style.setProperty('--co', c + 'px'); g.style.setProperty('--k', (c / 206).toFixed(4));
 }
 function lvnLe(co) {   // SUA-T1006-H13 (CPO áp A; QĐ424 "không che nút", QĐ767 dòng 6139 máy tính CPO tự quyết theo QĐ424; CDO 130 mục 7):
   // máy tính, linh vật đang hiện, trừ trang 08 (QĐ701 nép 72): lề phải trang = max(28, lộ − 30), lộ = round(cỡ × 0,52) – phần linh vật nép
@@ -432,16 +441,21 @@ function lvnDung() {
   const sk = document.createElement('span'); sk.className = 'sk'; sk.setAttribute('aria-hidden', 'true');
   lvnHinh(sk);   // T10-06: ảnh riêng hoặc linh vật gốc
   b.appendChild(sk); g.appendChild(b);
-  b.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; LVN.keo = {id: ev.pointerId, x: ev.clientX, y: ev.clientY, dang: false};
+  b.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; LVN.keo = {id: ev.pointerId, x: ev.clientX, y: ev.clientY, dang: false, ngoai: g.dataset.ngoai};
     try { b.setPointerCapture(ev.pointerId); } catch (e) { /* trình duyệt cũ: kéo trong nút */ } });
   b.addEventListener('pointermove', ev => { const k = LVN.keo; if (!k || k.id !== ev.pointerId) return;
     if (!k.dang && Math.abs(ev.clientX - k.x) + Math.abs(ev.clientY - k.y) < 5) return;
     if (!k.dang && g.dataset.ra === '1') lvnRa(g, false);   // T10-08: bắt đầu kéo thì đóng menu
-    k.dang = true; g.dataset.keo = '1'; lvnDatY(g, ev.clientY / innerHeight); });
+    k.dang = true; g.dataset.keo = '1'; g.dataset.ben = ev.clientX < innerWidth / 2 ? 'trai' : 'phai';   // T11-04: qua nửa màn đổi mép (pet.js 943)
+    lvnDatY(g, ev.clientY / innerHeight); });
   const tha = (ev, huy) => { const k = LVN.keo; if (!k || k.id !== ev.pointerId) return; LVN.keo = null; if (!k.dang) return;
-    delete g.dataset.keo; lvnRa(g, false);   // thả: hút về mép phải, nép (QĐ424, QĐ456); Trò chuyện nép tối đa 72 (QĐ701)
+    delete g.dataset.keo;   // T11-04: hủy → trả mép, chỗ, thế đứng đã có; thả → cách mép > nửa cỡ thì đứng ngoài, sát mép thì nép (pet.js 961–962)
+    if (huy) { g.dataset.ben = lvnBen(); if (k.ngoai) g.dataset.ngoai = k.ngoai; else delete g.dataset.ngoai; }
+    else g.dataset.ngoai = Math.min(ev.clientX, innerWidth - ev.clientX) > (LVN.co || 0) * 0.5 ? '1' : '0';
+    lvnRa(g, false);   // thả: hút về mép gần nhất (QĐ424, QĐ456, QĐ795); Trò chuyện nép tối đa 72 (QĐ701)
+    lvnLeBen(g, lvnDt());
     if (huy) { lvnDatY(g, lvnY(lvnDoc(LVN.ky), lvnDt())); return; }
-    const y = lvnKep(ev.clientY / innerHeight); lvnDatY(g, y); lvnGhi(LVN.ky, String(+y.toFixed(4)));
+    const y = lvnKep(ev.clientY / innerHeight); lvnDatY(g, y); lvnGhi(LVN.ky, String(+y.toFixed(4))); lvnGhi(LVN_BEN, g.dataset.ben);
     LVN.boBam = true; setTimeout(() => { LVN.boBam = false; }, 0); };
   b.addEventListener('pointerup', ev => tha(ev, false)); b.addEventListener('pointercancel', ev => tha(ev, true));
   b.addEventListener('click', ev => { if (LVN.boBam) { LVN.boBam = false; return; } lvnRa(g, g.dataset.ra !== '1', !!ev && ev.detail === 0); });
@@ -458,12 +472,14 @@ function lvnVe() {   // cuối ve() và khi đổi khổ: màn 01 / đang tắt 
     const dt = lvnDt(), k = lvnDoc(LV_CO.ky), chon = lvCoChon(k === null && LV_CO.tam ? String(LV_CO.tam) : k, dt);   // T10-04; chặn lưu: giữ cỡ vừa kéo trong phiên
     const co = LV_CO.hien = dt ? Math.min(chon, LV_CO.tranDt) : chon;   // điện thoại hiện tối đa 100 (R3)
     g.classList.toggle('dt', dt); g.classList.toggle('tinh', lvTinh()); g.classList.toggle('lv-toi', lvnToi());
+    if (!LVN.keo) g.dataset.ben = lvnBen();   // T11-04: mép đã nhớ
     lvnCo(g);
     LVN.bien = lvnBien(dt, co);   // đo thanh sau khi đặt cỡ, ngoài setProperty (G02)
     if (!LVN.keo) lvnDatY(g, lvnY(lvnDoc(LVN.ky), dt));
-    lvnLe(dt ? 0 : co);   // H13: sau cùng – lỗi ở đây không chặn đặt cỡ, chỗ
+    lvnLeBen(g, dt);   // H13: sau cùng – lỗi ở đây không chặn đặt cỡ, chỗ
   } catch (e) { /* linh vật lỗi: bỏ qua, trang vẫn dùng được */ }
 }
+function lvnLeBen(g, dt) { try { lvnLe(dt || g.dataset.ben === 'trai' ? 0 : LV_CO.hien); } catch (e) { /* lề lỗi: không chặn thả, vẽ */ } }   // T11-04: lề phải máy tính chỉ khi ở mép phải (QĐ795)
 function lvnGat(bat) { lvnGhi(LVN.tat, bat ? null : '1'); lvnVe(); }   // Cài đặt › Linh vật: bật = xóa khóa tắt, chỗ nhớ giữ riêng
 if (typeof addEventListener === 'function') addEventListener('resize', () => lvnVe());
 // </LVNOI>

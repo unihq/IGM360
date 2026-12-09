@@ -1329,10 +1329,17 @@ body.xt-keo iframe{pointer-events:none}
 /* <LVNOI> 0.11.0 T10-01 linh vật nổi (QĐ424, QĐ456; bản vẽ DM QĐ692 lv_noi.js; CPO L5: z dưới mọi thanh 20+, menu 30 / 60, lớp hộp 80; 0 màu xanh ngoại lệ – CDA 85 G4) */
 .lvn{position:fixed;right:0;top:50%;z-index:15;width:var(--co);height:var(--co);transform:translateY(-50%);pointer-events:none}
 .lvn-than{display:block;position:relative;width:100%;height:100%;padding:0;border:0;background:none;cursor:grab;pointer-events:auto;touch-action:none;transform:translateX(48%);transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+/* 0.11.2 T11-04 (QĐ795, QĐ798; CDO VE-0111-CDO). Phần lấy từ mã nguồn bên thứ ba (commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md,
+   tailieu/Songuongoc.md): dashboard/style.css 5103–5107, 5185–5186 – viết lại. Mép trái – nép −48%; đứng ngoài
+   (data-ngoai), bước ra, kéo → hiện đủ thân; đặt trước dòng transform:none để dòng đó thắng */
+.lvn[data-ben="trai"]{right:auto;left:0}
+.lvn[data-ben="trai"] .lvn-than{transform:translateX(-48%)}
 .lvn[data-ra="1"] .lvn-than,.lvn[data-keo] .lvn-than{transform:none}
+.lvn[data-ngoai="1"] .lvn-than{transform:none}
 .lvn[data-keo] .lvn-than{cursor:grabbing;transition:none}
 .lvn-than:focus-visible{outline:2px solid var(--xanh-chu);outline-offset:4px;border-radius:50%}
 .lvn.dt[data-ra="1"]{right:12px}
+.lvn.dt[data-ben="trai"][data-ra="1"]{right:auto;left:12px}
 .lvn .sk{position:absolute;inset:0;display:block;pointer-events:none}
 .lvn .lv-o{transform:translateY(calc(22px * var(--k)))}
 .lvn.tinh .lvn-than{transition:none}
@@ -1449,6 +1456,7 @@ html.toi #ngan-linhvat .lv-chon{box-shadow:0 8px 24px rgba(var(--bong),.45)}
  background:var(--khoi);border:1px solid var(--ke);border-radius:12px;box-shadow:0 8px 24px rgba(var(--bong),.15);pointer-events:auto}
 .lvn-menu[hidden]{display:none}
 html.toi .lvn-menu{box-shadow:0 8px 24px rgba(var(--bong),.45)}
+.lvn[data-ben="trai"] .lvn-menu{right:auto;left:calc(100% + 10px)}   /* T11-04: mép trái mở menu sang phải (style.css 5186) */
 .lvn-mi{display:grid;grid-template-columns:18px minmax(0,1fr);column-gap:10px;align-items:center;flex:none;width:100%;min-height:40px;margin:0;padding:8px 12px 8px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;line-height:20px;color:var(--chu);text-align:left;white-space:nowrap;cursor:pointer}
 .lvn-mi span{overflow:hidden;text-overflow:ellipsis}
 .lvn-mi:hover,.lvn-mi:focus-visible{background:var(--xam)}

@@ -154,7 +154,7 @@ class KiemChayThat(unittest.TestCase):
         self.assertEqual(kq["bien"], {"44": "10.19%", "150": "13.51%"})   # (56 + 22 + 8) / 844 · (56 + 50 + 8) / 844
         self.assertEqual(kq["chan"], ["98px", 100, "100px"])   # chặn lưu: giữ cỡ vừa kéo trong phiên (98 ở keo97), kéo tiếp vẫn đổi
         self.assertEqual(kq["api"], 0)
-        self.assertEqual(kq["ky"], ["igm360_lv_co", "igm360_lv_y"])
+        self.assertEqual(kq["ky"], ["igm360_lv_ben", "igm360_lv_co", "igm360_lv_y"])   # 0.11.2 T11-04 (QĐ795): + khóa mép igm360_lv_ben (ghi khi thả)
 
 
 if __name__ == "__main__":

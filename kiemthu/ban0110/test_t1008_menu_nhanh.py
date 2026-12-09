@@ -240,7 +240,7 @@ class KiemChayThat(unittest.TestCase):
 
     def test_khong_them_khoa_luu(self):   # CDA O2, CPO 23:37 (b): chỉ 02 khóa linh vật đã có (chỗ nhớ, tắt)
         for kho in (self.k["kho1"], self.k["kho"]):
-            self.assertTrue(set(kho) <= {"igm360_lv_y", "igm360_lv_tat"}, kho)
+            self.assertTrue(set(kho) <= {"igm360_lv_y", "igm360_lv_tat", "igm360_lv_ben"}, kho)   # 0.11.2 T11-04 (QĐ795): + khóa mép igm360_lv_ben (ghi khi thả)
         self.assertIn("igm360_lv_tat", self.k["kho1"])   # đã chạy Tắt linh vật thật
 
     def test_hanh_dong_bam_ho(self):   # QĐ569 (1); bản vẽ MUC; CPO HOI-T1008: bấm hộ nút thật
