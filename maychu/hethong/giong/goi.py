@@ -663,6 +663,13 @@ def _la_401(tin: dict) -> bool:
     return bool(re.search(r"(?<!\d)401(?!\d)", chu)) or "unauthorized" in chu.lower()
 
 
+def _con_cuoc_khac(c: "Cuoc") -> bool:
+    """0.11.2 T11-06 (CPO SOAT-0112-CDA-T11-06 (2)): còn cuộc khác chưa kết thúc dùng cùng tiến trình app-server của nguồn
+    (người khác gọi cùng nguồn) → không đóng tiến trình khi gặp 401, để không cắt cuộc đó."""
+    with _KHOA_CUOC:
+        return any(x is not c and x.may is c.may and not x.ket_thuc for x in _CUOC.values())
+
+
 def _mo_lai_401(c: "Cuoc", sdp: str, ht, thumuc) -> None:
     """0.11.2 T11-06: 401 lúc bắt tay → đóng app-server của nguồn, mở mới (đọc lại đăng nhập), mở luồng mới, gửi lại
     realtime/start cùng SDP; giữ H12 của cuộc. Lỗi app-server → 503 dung_co_ban như cũ."""
@@ -759,6 +766,9 @@ def bat_dau(p: dict, than, thumuc: Path | None = None) -> dict:
                 _ghi_loi_realtime(c.tk, tin, "bat_tay")
                 if thu_lai and _la_401(tin):   # T11-06: 01 lần, không vòng; lần 02 vẫn 401 → như cũ
                     thu_lai = False
+                    if _con_cuoc_khac(c):   # còn cuộc khác trên cùng tiến trình → không đóng, trả lỗi như cũ (về Cơ bản)
+                        _log.warning("goi_giong khong_mo_lai_401 con_cuoc=1 nguon=chatgpt_%02d", c.tk)
+                        raise LoiGoi(_loi_bat_tay(tin))
                     _mo_lai_401(c, sdp, ht, thumuc)
                     het = time.monotonic() + GIAY_SDP
                     continue

@@ -7,7 +7,8 @@ stdout, chữ "$T" trong `threadId` thay bằng mã luồng mới nhất.
 Kịch bản: thuong (trả SDP) · im_sdp (không trả SDP) · loi_sdp (báo lỗi thay SDP) · het (báo hết hạn mức thay SDP) ·
 loi_luong (`thread/start` trả lỗi) · loi_batdau (`thread/realtime/start` trả lỗi) · loi_giong (`thread/realtime/listVoices` trả
 lỗi) · giong_la (listVoices trả mã lạ – T10-12b) · 401_mot (0.11.2 T11-06: tiến trình đầu báo lỗi 401 thay SDP, tiến trình
-sau trả SDP – đếm bằng tệp `dem_401` trong thư mục ghi) · 401_hai (mọi tiến trình đều báo 401).
+sau trả SDP – đếm bằng tệp `dem_401` trong thư mục ghi) · 401_hai (mọi tiến trình đều báo 401) · 401_sau (CPO
+SOAT-0112-CDA-T11-06 (2): trong 01 tiến trình, realtime/start lần đầu trả SDP, các lần sau báo 401).
 """
 import json
 import os
@@ -52,6 +53,7 @@ def phat_theo_lenh():
 
 threading.Thread(target=phat_theo_lenh, daemon=True).start()
 so = 0
+so_bd = 0   # số lần realtime/start của tiến trình này (401_sau)
 for dong in sys.stdin:
     try:
         tin = json.loads(dong)
@@ -79,9 +81,10 @@ for dong in sys.stdin:
             gui({"method": "thread/realtime/sdp", "params": {"threadId": t, "sdp": "v=0 tra-loi"}})
         elif kb == "loi_sdp":
             gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": "webrtc failed"}})
-        elif kb in ("401_mot", "401_hai"):
+        elif kb in ("401_mot", "401_hai", "401_sau"):
             dem = os.path.join(ghi, "dem_401")
-            if kb == "401_hai" or not os.path.exists(dem):
+            so_bd += 1
+            if kb == "401_hai" or (kb == "401_mot" and not os.path.exists(dem)) or (kb == "401_sau" and so_bd > 1):
                 open(dem, "a", encoding="utf-8").close()
                 khoa_gia = "sk-" + "proj-" + "A" * 40   # ghép lúc chạy (không để chuỗi giống khóa trong kho)
                 gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": (
