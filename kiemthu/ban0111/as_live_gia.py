@@ -6,7 +6,8 @@ lệnh của bài: bài ghi từng dòng JSON vào `<thư mục ghi>/phat.jsonl`
 stdout, chữ "$T" trong `threadId` thay bằng mã luồng mới nhất.
 Kịch bản: thuong (trả SDP) · im_sdp (không trả SDP) · loi_sdp (báo lỗi thay SDP) · het (báo hết hạn mức thay SDP) ·
 loi_luong (`thread/start` trả lỗi) · loi_batdau (`thread/realtime/start` trả lỗi) · loi_giong (`thread/realtime/listVoices` trả
-lỗi) · giong_la (listVoices trả mã lạ – T10-12b).
+lỗi) · giong_la (listVoices trả mã lạ – T10-12b) · 401_mot (0.11.2 T11-06: tiến trình đầu báo lỗi 401 thay SDP, tiến trình
+sau trả SDP – đếm bằng tệp `dem_401` trong thư mục ghi) · 401_hai (mọi tiến trình đều báo 401).
 """
 import json
 import os
@@ -78,6 +79,16 @@ for dong in sys.stdin:
             gui({"method": "thread/realtime/sdp", "params": {"threadId": t, "sdp": "v=0 tra-loi"}})
         elif kb == "loi_sdp":
             gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": "webrtc failed"}})
+        elif kb in ("401_mot", "401_hai"):
+            dem = os.path.join(ghi, "dem_401")
+            if kb == "401_hai" or not os.path.exists(dem):
+                open(dem, "a", encoding="utf-8").close()
+                khoa_gia = "sk-" + "proj-" + "A" * 40   # ghép lúc chạy (không để chuỗi giống khóa trong kho)
+                gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": (
+                    "Realtime call failed: 401 Unauthorized\nAuthorization: Bearer " + "eyJ" + "x" * 30 + "\u0007 key " + khoa_gia
+                    + " " + "z" * 500)}})
+            else:
+                gui({"method": "thread/realtime/sdp", "params": {"threadId": t, "sdp": "v=0 tra-loi-lan-2"}})
         elif kb == "het":
             gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": "You've hit your usage limit."}})
     elif pt == "thread/realtime/listVoices":   # T10-12b: danh sách giọng (khuôn RealtimeVoicesList, camelCase)

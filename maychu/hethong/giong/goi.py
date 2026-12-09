@@ -216,6 +216,21 @@ def lay_may(tk: int) -> MayAS:
         return m
 
 
+def dong_may(tk: int, chi=None) -> bool:
+    """0.11.2 T11-06 (CPO LIVE-401): đóng app-server Live của nguồn `tk` (lần gọi sau mở mới, đọc lại đăng nhập). `chi` = MayAS
+    cụ thể: chỉ đóng khi nó còn là tiến trình đang dùng của nguồn (luồng khác đã mở lại thì thôi). Cuộc khác đang chạy trên
+    tiến trình này kết thúc 'loi' như khi app-server chết. Trả True khi đã đóng."""
+    with _KHOA:
+        khoa = _KHOA_TK.setdefault(tk, threading.Lock())
+    with khoa:
+        m = _MAY.get(tk)
+        if m is None or (chi is not None and m is not chi):
+            return False
+        _MAY.pop(tk, None)
+    m.dong()
+    return True
+
+
 def dung_het() -> None:
     """Máy chủ dừng (khoidong.vongdoi): dừng mọi app-server (cả nhóm tiến trình). 0.11.1 T10-11b: kết thúc cuộc đang gọi
     trước (H12 'loi', bộ đệm AI vẫn ghi)."""
@@ -580,7 +595,10 @@ def _xu_ly(c: Cuoc, tin: dict) -> str | None:
         return None
     if pt == "thread/realtime/closed":
         return "ngat"
-    if pt in ("_thoat", "thread/realtime/error"):
+    if pt == "thread/realtime/error":
+        _ghi_loi_realtime(c.tk, tin, "cuoc")
+        return "loi"
+    if pt == "_thoat":
         return "loi"
     return None
 
@@ -630,6 +648,51 @@ def _ket(c: Cuoc, ly_do: str, dung: bool = True) -> None:
         c.q.put({"method": "_gac", "params": {}})
 
 
+def _ghi_loi_realtime(tk: int, tin: dict, buoc: str) -> None:
+    """0.11.2 T11-06 (CDA KT-QD799): nhật ký máy chủ ghi chữ lỗi `params.message` của bên cung cấp (đã che mã / khóa, bỏ
+    xuống dòng, ≤ 300 ký tự – `kekhoa.che_loi`); không ghi SDP, lời thoại, mã luồng."""
+    from maychu.hethong.kekhoa.che import che_loi
+    _log.warning("goi_giong loi_realtime buoc=%s nguon=chatgpt_%02d chu=%s", buoc, tk,
+                 che_loi((tin.get("params") or {}).get("message")))
+
+
+def _la_401(tin: dict) -> bool:
+    """0.11.2 T11-06 (CPO LIVE-401): realtime/error do đăng nhập hết hạn (HTTP 401) – app-server giữ đăng nhập trong bộ nhớ,
+    đường realtime không tự làm mới khi gặp 401."""
+    chu = str((tin.get("params") or {}).get("message") or "")
+    return bool(re.search(r"(?<!\d)401(?!\d)", chu)) or "unauthorized" in chu.lower()
+
+
+def _mo_lai_401(c: "Cuoc", sdp: str, ht, thumuc) -> None:
+    """0.11.2 T11-06: 401 lúc bắt tay → đóng app-server của nguồn, mở mới (đọc lại đăng nhập), mở luồng mới, gửi lại
+    realtime/start cùng SDP; giữ H12 của cuộc. Lỗi app-server → 503 dung_co_ban như cũ."""
+    cu = c.may
+    cu.bo_theo_doi(c.luong)
+    dong_may(c.tk, cu)
+    try:
+        may = lay_may(c.tk)
+        luong = _mo_luong(may)
+        c.may, c.luong = may, luong
+        c.q = may.theo_doi(luong)
+        may.hoi("thread/realtime/start", _tham_so(luong, sdp, _lich_su(ht, thumuc), _giong_luu(thumuc)), GIAY_BAT_DAU)
+    except LoiMay as e:
+        _log.warning("goi_giong mo_lai_401 loai=%s", e.ma)
+        raise LoiGoi("dung_co_ban") from None
+
+
+def _mo_luong(may: "MayAS") -> str:
+    tm = tempfile.mkdtemp(prefix="igm360_goi_luong_")
+    try:
+        kq = may.hoi("thread/start", {"ephemeral": True, "cwd": tm, "sandbox": "read-only", "approvalPolicy": "never",
+                                      "developerInstructions": CHI_DAN_LUONG}, GIAY_LUONG)
+    finally:
+        shutil.rmtree(tm, ignore_errors=True)
+    luong = str(((kq or {}).get("thread") or {}).get("id") or "")
+    if not luong:
+        raise LoiMay("khong_luong")
+    return luong
+
+
 def _loi_bat_tay(tin: dict) -> str:
     from maychu.hethong.mohinh import congai
     chu = str((tin.get("params") or {}).get("message") or "").lower()
@@ -662,18 +725,10 @@ def bat_dau(p: dict, than, thumuc: Path | None = None) -> dict:
         tk = int(st["nguon"].rsplit("_", 1)[1])
         try:
             may = lay_may(tk)
-            tm = tempfile.mkdtemp(prefix="igm360_goi_luong_")
-            try:
-                kq = may.hoi("thread/start", {"ephemeral": True, "cwd": tm, "sandbox": "read-only", "approvalPolicy": "never",
-                                              "developerInstructions": CHI_DAN_LUONG}, GIAY_LUONG)
-            finally:
-                shutil.rmtree(tm, ignore_errors=True)
+            luong = _mo_luong(may)
         except LoiMay as e:
             _log.warning("goi_giong luong loai=%s", e.ma)
             raise LoiGoi("dung_co_ban") from None
-        luong = str(((kq or {}).get("thread") or {}).get("id") or "")
-        if not luong:
-            raise LoiGoi("dung_co_ban")
         c = Cuoc(nguoi, tk, may, luong, ht, _id_nguon(tk, thumuc), thumuc)
         c.q = may.theo_doi(luong)
         _h12_mo(c)
@@ -685,7 +740,7 @@ def bat_dau(p: dict, than, thumuc: Path | None = None) -> dict:
         except LoiMay as e:
             _log.warning("goi_giong bat_dau loai=%s", e.ma)
             raise LoiGoi("dung_co_ban") from None
-        het = time.monotonic() + GIAY_SDP
+        het, thu_lai = time.monotonic() + GIAY_SDP, True
         while True:
             con = het - time.monotonic()
             if con <= 0:
@@ -701,6 +756,12 @@ def bat_dau(p: dict, than, thumuc: Path | None = None) -> dict:
                     break
                 raise LoiGoi("dung_co_ban")
             if pt == "thread/realtime/error":
+                _ghi_loi_realtime(c.tk, tin, "bat_tay")
+                if thu_lai and _la_401(tin):   # T11-06: 01 lần, không vòng; lần 02 vẫn 401 → như cũ
+                    thu_lai = False
+                    _mo_lai_401(c, sdp, ht, thumuc)
+                    het = time.monotonic() + GIAY_SDP
+                    continue
                 raise LoiGoi(_loi_bat_tay(tin))
             if _xu_ly(c, tin):
                 raise LoiGoi("dung_co_ban")

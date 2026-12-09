@@ -9,6 +9,7 @@ Két khóa: khóa chủ (`khoachu.py`), cất – đọc – đổi – xóa kh�
 - `khoachu.py`: khóa chủ là 01 tệp quyền 600 trong ổ dữ liệu, không nằm trong bản sao lưu.
 - `kho.py`: chỉ lưu bản mã và 04 ký tự cuối.
 - `che.py`: mẫu mã dài hạn và dấu che.
+- `che.py` `che_loi` (0.11.2 T11-06): chữ lỗi của bên cung cấp AI ghi nhật ký máy chủ – `che` + khóa sk-…, Bearer …, bỏ ký tự điều khiển, ≤ 300 ký tự. `che` giữ cách che cũ.
 
 ## 3. Luật bắt buộc
 

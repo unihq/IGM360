@@ -31,6 +31,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import shutil
@@ -59,6 +60,7 @@ _PHIEN: dict[tuple, dict] = {}
 _KHOA = threading.Lock()
 _NHO_TRANGTHAI: dict[tuple, tuple] = {}
 NHO_GIAY = 30
+_log = logging.getLogger(__name__)
 
 
 def _cli(goi: str) -> str:
@@ -407,6 +409,18 @@ def _dang_xuat(goi: str, taikhoan: int) -> bool:
     return not trang_thai(goi, taikhoan, bo_nho=True)["da_noi"]
 
 
+def _dong_live(goi: str, taikhoan: int) -> None:
+    """0.11.2 T11-06 (CPO LIVE-401): gỡ / đăng nhập lại tài khoản ChatGPT → đóng app-server gọi giọng của nguồn đó (nó giữ
+    đăng nhập cũ trong bộ nhớ); lần gọi sau mở mới. Lỗi không chặn gỡ / đăng nhập."""
+    if goi != "chatgpt":
+        return
+    try:
+        from maychu.hethong.giong import goi as goi_giong
+        goi_giong.dong_may(taikhoan)
+    except Exception as e:  # noqa: BLE001
+        _log.warning("dangnhap dong_live loai=%s", type(e).__name__)
+
+
 def _ket_thuc(goi: str, taikhoan: int, nguoi: str = "hethong") -> dict:
     p = _PHIEN.pop((goi, taikhoan), None)
     if p:
@@ -415,6 +429,7 @@ def _ket_thuc(goi: str, taikhoan: int, nguoi: str = "hethong") -> dict:
     tt = trang_thai(goi, taikhoan, bo_nho=True)
     if not tt["da_noi"]:
         return {"loi": "CLI báo xong nhưng kiểm lại vẫn chưa đăng nhập: bấm Đăng nhập lại"}
+    _dong_live(goi, taikhoan)
     c = chup_song(taikhoan) if goi == "claude" else None
     if taikhoan >= 1:   # QĐ164 ý 1: chặn nối trùng (QĐ216 N4: so dấu băm, kể cả tài khoản đang dùng mã dài hạn); Y38i G1: cả ô 1
         tk = tim_trung(goi, taikhoan, (c["email_bam"], c["tochuc_bam"]) if c else dinh_danh_bam(goi, taikhoan))
@@ -444,6 +459,7 @@ def go(goi: str, taikhoan: int, thumuc: Path | None = None, xungho: dict | None 
     p = _PHIEN.pop((goi, taikhoan), None)
     if p:
         _dung(p)
+    _dong_live(goi, taikhoan)
     if goi == "claude":   # 0.7.8 Đ5: gỡ là xóa mã dài hạn ở Két khóa, dừng lượt lấy mã dở
         from maychu.hethong.mohinh import madaihan
         madaihan.huy_lay(taikhoan)

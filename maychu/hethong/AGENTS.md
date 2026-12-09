@@ -23,6 +23,7 @@ Phần hệ thống: cập nhật (`capnhat.py`), an toàn cập nhật và quay
 - F04 chỉ ghi thêm, không sửa, không xóa dòng cũ.
 - Tên miền (QĐ634): `/tls-check` chỉ trả 200 cho tên riêng đã lưu và lời hỏi không có tiêu đề chuyển tiếp; không đổi đường này, không thêm đường "bắt tất cả" trả 200; luôn giữ khối tên gốc `{$DOMAIN_NAME}`; dò DNS, đọc chứng chỉ chỉ trong luồng riêng có hạn giờ, không gọi dịch vụ ngoài.
 - Giọng đọc (QĐ447, QĐ451): thư viện `edge_tts` chỉ nạp trong `giong/doc.py` `_goi_edge`; chữ đi trong thân POST, không ghi chữ vào nhật ký, không ghi âm thanh ra tệp; Edge lỗi trả 502 để giao diện lùi giọng trình duyệt.
+- Gọi giọng Live (0.11.2 T11-06, QĐ799): `params.message` của realtime/error chỉ ghi nhật ký qua `kekhoa.che.che_loi`; lỗi 401 lúc bắt tay → `goi.dong_may` + mở app-server mới, thử lại đúng 01 lần (không vòng); gỡ / đăng nhập lại ChatGPT → `dangnhap_goi._dong_live` đóng app-server của nguồn đó.
 - Tác động của 01 lần cập nhật do mã của bản ĐANG CHẠY quyết định; báo trước khi cập nhật phải đọc mã bản đang chạy.
 
 ## 4. Được chứa / không được chứa
