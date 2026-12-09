@@ -311,7 +311,7 @@ addEventListener('pointermove', e => { const s01 = $('#s01');   // phông nền:
 // mặt theo lượt (LVL); cỡ theo khóa igm360_lv_co (T10-04, mặc định máy tính 72, điện thoại < 700 điểm ảnh 52); bấm bước ra kèm menu nhanh / nép (T10-08, khối <LVMENU>);
 // 0 phím mũi tên (L4: mã gốc linh vật không có); z 15 dưới mọi thanh, menu, lớp hộp (L5); máy yếu / giảm chuyển động → .tinh (L6).
 const CHU_LVN = {mo: 'Mở menu linh vật', ten: 'Linh vật',   // QĐ692 L13 nhãn đọc; tên dòng, ngăn theo ảnh LV_S_*_Macdinh
-  // dòng phụ: 0.11.2 T11-04 (QĐ795 02 mép, thay L01 "mép phải") – chữ chờ anh duyệt R1 cột A, gói chữ cuối bản 0.11.2
+  // dòng phụ: 0.11.2 T11-04 (QĐ795 02 mép, thay L01 "mép phải") – chữ anh duyệt R1 cột A (QĐ800)
   phu: 'Nổi ở\u00a0mép\u00a0màn\u00a0hình mọi\u00a0trang, đổi\u00a0vẻ\u00a0mặt theo\u00a0việc\u00a0AI đang\u00a0làm. Bấm\u00a0để\u00a0mở menu\u00a0nhanh; kéo\u00a0để\u00a0đổi\u00a0chỗ, thả\u00a0sát\u00a0mép thì\u00a0nép\u00a0vào.'};   // \u00a0: giữ liền cụm từ khi xuống dòng (CDO đo 08 khổ, 0.11.2)
 const LVN = {ky: 'igm360_lv_y', tat: 'igm360_lv_tat', keo: null, boBam: false, bien: [.06, .94]};
 // 0.11.2 T11-04 (QĐ795, QĐ798) – mép trái / phải như mã gốc linh vật.
@@ -2207,7 +2207,7 @@ const CHU_G1 = {
   '4': ["Hãng chưa nhận Trả lời nhanh, đã chạy ở tốc độ thường."],
   '5': ["Tiếng nói được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi; phần mềm không lưu tiếng."],
   '6': ["Giọng nói", "Đọc câu trả lời", "Giọng đọc", "Thử mic", "Thử loa"],
-  // '7': TẠM R3 cột A (0.11.2 T11-03, QĐ793: bỏ lùi giọng trình duyệt) – anh duyệt cuối bản
+  // '7': R3 cột A (0.11.2 T11-03, QĐ793: bỏ lùi giọng trình duyệt) – anh duyệt QĐ800, thay câu QĐ568 dòng 7
   '7': ["Chữ\u00a0câu\u00a0trả\u00a0lời được\u00a0gửi\u00a0tới Microsoft để\u00a0đọc thành\u00a0tiếng."],
   '8': ["Ghim tin"],
   '9': ["Tin nhắn", "+{n} ghim", "Danh sách ghim ({n})", "Thu gọn", "Tùy chọn ghim", "Đưa lên đầu", "Bỏ ghim", "Đi tới tin đã ghim: {chữ}", "Tin này không còn trong lịch sử đã lưu"],
@@ -3239,7 +3239,7 @@ function ttCxHtml(x) {   // nút Bày tỏ cảm xúc (đã chọn → hiện đ
 // ở khoảng trắng cho câu dài hơn trần, bỏ khối mã trước khi cắt, phát qua AudioContext thay phần tử âm thanh.
 const GD = {ky: 'igm360_doc_tu', phien: 0, tin: null, nguon: null, ac: null, giong: null, ds: null, daTu: null, phat: false, hen: null};   // T11-02: phat = đã có tiếng, hen = canh nút Thử loa
 // TẠM (chữ chưa duyệt – CPO gom vào gói chữ cuối bản 0.11.0): nút đang đọc, dòng người không phải Chủ, câu Thử loa;
-// loi = hộp báo khi khúc đọc vẫn lỗi sau lần thử lại (bản 0.11.2 T11-03, Chu_Tam_RS0111 R2 cột A – gói chữ cuối bản 0.11.2)
+// loi = hộp báo khi khúc đọc vẫn lỗi sau lần thử lại (bản 0.11.2 T11-03; chữ anh duyệt R2 cột A, QĐ800)
 const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi được giọng đọc.', thu: 'Xin chào, đây là giọng đọc câu trả lời.',
   loi: 'Giọng\u00a0đọc đã\u00a0chọn chưa\u00a0phát\u00a0được. Bấm\u00a0thử\u00a0lại sau\u00a0ít\u00a0phút.'};   // dấu cách không ngắt (U+00A0): hộp báo đặt textContent – không ngắt dòng giữa cụm từ
 const GD_TEN = {hoaimy: 'Hoài My · Nữ', namminh: 'Nam Minh · Nam'};   // QĐ447; bản vẽ lv_cd.js 86 "Hoài My · Nữ" (G01 giới tính sau tên)

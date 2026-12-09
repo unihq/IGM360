@@ -1,5 +1,5 @@
 """Bài kiểm 0.11.0 – đóng bản (QĐ780): VERSION 0.11.0 + mục THAYDOI anh duyệt lưu cùng 01 lần ("Bản 0.11.0"); 0.11.0 không
-nâng lược đồ (giữ bản 5), "Nâng dữ liệu: không", dòng Tóm tắt dưới 50 chữ cái, có dòng có gì mới. 0 CLI thật, 0 mạng.
+nâng lược đồ (giữ bản 5), "Nâng dữ liệu: không", dòng Tóm tắt dưới 50 ký tự, có dòng có gì mới. 0 CLI thật, 0 mạng.
 """
 import shutil
 import subprocess

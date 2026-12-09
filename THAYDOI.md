@@ -1,7 +1,17 @@
 # Thay đổi của IGM360
 
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
-Dòng "Tóm tắt:" ngắn (dưới 50 chữ cái) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
+Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
+
+## 0.11.2
+Tóm tắt: Đã đọc từng tin chuông, linh vật đổi mép, nhớ chỗ
+Nâng dữ liệu: không
+- Chuông thông báo: bấm vào 01 tin thì tin đó thành đã đọc, số trên chuông giảm theo; nút Đọc hết giữ như cũ.
+- Cài đặt › Giọng nói: bấm Thử loa thì nút đổi thành Dừng thử, bấm lại để dừng; đọc xong tự về Thử loa.
+- Đọc câu trả lời: đoạn nào đọc lỗi thì tự đọc lại 01 lần bằng đúng giọng đã chọn, không đổi giọng giữa chừng; vẫn lỗi thì dừng và báo.
+- Linh vật: kéo được sang mép trái hoặc mép phải; thả sát mép thì nép vào, thả xa mép thì đứng ngoài.
+- Linh vật nhớ chỗ theo từng người: đăng nhập ở máy hoặc trình duyệt khác vẫn hiện đúng mép, đúng chiều cao đã đặt.
+- Gọi bằng giọng: đăng nhập ChatGPT vừa hết hạn thì phần mềm tự kết nối lại và thử thêm 01 lần, vẫn lỗi thì chuyển sang Cơ bản như cũ; gỡ hoặc đăng nhập lại tài khoản ChatGPT thì lần gọi sau dùng ngay đăng nhập mới.
 
 ## 0.11.1
 Tóm tắt: Gọi AI bằng giọng, mức suy nghĩ theo loại việc

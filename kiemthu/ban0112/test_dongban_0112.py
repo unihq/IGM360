@@ -1,0 +1,36 @@
+"""Bài kiểm 0.11.2 – đóng bản (QĐ800, anh 09/12/2026 15:16 "Duyệt cột A"): VERSION 0.11.2 + mục THAYDOI anh duyệt
+(Tóm tắt R4, 06 dòng có gì mới) lưu cùng 01 lần ("Bản 0.11.2"); 0.11.2 không nâng lược đồ (giữ bản 5), "Nâng dữ liệu: không", dòng
+Tóm tắt dưới 50 ký tự, 06 dòng có gì mới, cụm từ giữ liền bằng dấu cách không ngắt (U+00A0); mục 0.11.1 vẫn đọc được ngay sau.
+0 CLI thật, 0 mạng.
+"""
+import unittest
+from pathlib import Path
+
+from maychu.dulieu import khoitao
+from maychu.hethong import capnhat
+
+GOC = Path(__file__).resolve().parents[2]
+TOMTAT = "Đã\u00a0đọc từng\u00a0tin\u00a0chuông, linh\u00a0vật đổi\u00a0mép, nhớ\u00a0chỗ"
+
+
+class DongBan0112(unittest.TestCase):
+    def test_version_0112(self):
+        self.assertEqual((GOC / "VERSION").read_text(encoding="utf-8").strip(), "0.11.2")
+
+    def test_thaydoi_khop_version(self):
+        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        self.assertEqual([m["ban"] for m in ds[:2]], ["0.11.2", "0.11.1"])   # mục mới nhất đứng đầu
+        muc = ds[0]
+        self.assertIs(muc["nang_dulieu"], False)
+        self.assertEqual(muc["tomtat"], TOMTAT)   # chữ anh duyệt QĐ800 R4
+        self.assertLess(len(muc["tomtat"]), 50)   # dưới 50 ký tự, cùng luật ngay06 test_suagiaodien_u2
+        self.assertEqual(len(muc["dong"]), 6)
+        self.assertTrue(all("\u00a0" in d for d in muc["dong"]))   # cụm từ giữ liền (CDO 106/106 khổ)
+        self.assertEqual(ds[1]["tomtat"], "Gọi AI bằng giọng, mức suy nghĩ theo loại việc")
+
+    def test_luoc_do_giu_ban_5(self):
+        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
