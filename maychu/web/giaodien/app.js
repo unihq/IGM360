@@ -38,9 +38,6 @@ const CUM = ['Việc nền', 'mục Chờ duyệt', 'mục Két khóa', 'mục B
   'Mở trang', 'TikTok Shop', 'mã sàn'];   // N12, T1
 CUM.push('trả về', 'giữ được', 'an toàn', 'bản sao Drive');   // Y38d N35: câu 25, 30, 40 không ngắt giữa cụm
 CUM.push('Khóa API', 'khởi động', 'chưa được', 'Dữ liệu', 'dữ liệu');   // Y38f U14 L1 (A1), L2 (A6, A7)
-CUM.push('thành tiếng');   // 0.11.2 T11-03 (CDO soát lần 02; không ngắt dòng giữa cụm từ): dòng phụ Đọc câu trả lời khổ 360
-CUM.unshift('theo việc AI');   // 0.11.2 T11-04 (CDO soát T1104): đứng trước 'việc AI' để nối trước cụm ngắn hơn
-CUM.push('vẻ mặt', 'sát mép', 'nép vào');   // 0.11.2 T11-04: dòng phụ Linh vật nổi khổ 360, 390
 CUM.push('đường D', 'Thứ tự dùng');   // SUA-T1013 (CDO t1013_suathu; QĐ678, không ngắt dòng giữa cụm từ): cột Loại việc, Mô hình khổ 1024 không ngắt giữa cụm
 // Số luôn đi liền chữ đứng sau (04 dòng, 1.240 dòng); "tài khoản 01", "ưu tiên 2", "bản 0.5.0", "02 lớp" không tách.
 const cum = s => { let r = esc(s).replace(/(?<![\p{L}\d])(\d+(?:[.,]\d+)*) (?=\p{L})/gu, '$1&nbsp;');
@@ -315,7 +312,7 @@ addEventListener('pointermove', e => { const s01 = $('#s01');   // phông nền:
 // 0 phím mũi tên (L4: mã gốc linh vật không có); z 15 dưới mọi thanh, menu, lớp hộp (L5); máy yếu / giảm chuyển động → .tinh (L6).
 const CHU_LVN = {mo: 'Mở menu linh vật', ten: 'Linh vật',   // QĐ692 L13 nhãn đọc; tên dòng, ngăn theo ảnh LV_S_*_Macdinh
   // dòng phụ: 0.11.2 T11-04 (QĐ795 02 mép, thay L01 "mép phải") – chữ chờ anh duyệt R1 cột A, gói chữ cuối bản 0.11.2
-  phu: 'Nổi ở mép màn hình mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh; kéo để đổi chỗ, thả sát mép thì nép vào.'};
+  phu: 'Nổi ở\u00a0mép\u00a0màn\u00a0hình mọi\u00a0trang, đổi\u00a0vẻ\u00a0mặt theo\u00a0việc\u00a0AI đang\u00a0làm. Bấm\u00a0để\u00a0mở menu\u00a0nhanh; kéo\u00a0để\u00a0đổi\u00a0chỗ, thả\u00a0sát\u00a0mép thì\u00a0nép\u00a0vào.'};   // \u00a0: giữ liền cụm từ khi xuống dòng (CDO đo 08 khổ, 0.11.2)
 const LVN = {ky: 'igm360_lv_y', tat: 'igm360_lv_tat', keo: null, boBam: false, bien: [.06, .94]};
 // 0.11.2 T11-04 (QĐ795, QĐ798) – mép trái / phải như mã gốc linh vật.
 // Phần lấy từ mã nguồn bên thứ ba (commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/pet.js – viết lại:
@@ -2211,7 +2208,7 @@ const CHU_G1 = {
   '5': ["Tiếng nói được gửi thẳng tới OpenAI (máy chủ ở nước ngoài) trong lúc gọi; phần mềm không lưu tiếng."],
   '6': ["Giọng nói", "Đọc câu trả lời", "Giọng đọc", "Thử mic", "Thử loa"],
   // '7': TẠM R3 cột A (0.11.2 T11-03, QĐ793: bỏ lùi giọng trình duyệt) – anh duyệt cuối bản
-  '7': ["Chữ câu trả lời được gửi tới Microsoft để đọc thành tiếng."],
+  '7': ["Chữ\u00a0câu\u00a0trả\u00a0lời được\u00a0gửi\u00a0tới Microsoft để\u00a0đọc thành\u00a0tiếng."],
   '8': ["Ghim tin"],
   '9': ["Tin nhắn", "+{n} ghim", "Danh sách ghim ({n})", "Thu gọn", "Tùy chọn ghim", "Đưa lên đầu", "Bỏ ghim", "Đi tới tin đã ghim: {chữ}", "Tin này không còn trong lịch sử đã lưu"],
   '10': ["Cuộc này đã có 100 ghim. Bỏ bớt 01 ghim để ghim tin mới."],
@@ -3244,7 +3241,7 @@ const GD = {ky: 'igm360_doc_tu', phien: 0, tin: null, nguon: null, ac: null, gio
 // TẠM (chữ chưa duyệt – CPO gom vào gói chữ cuối bản 0.11.0): nút đang đọc, dòng người không phải Chủ, câu Thử loa;
 // loi = hộp báo khi khúc đọc vẫn lỗi sau lần thử lại (bản 0.11.2 T11-03, Chu_Tam_RS0111 R2 cột A – gói chữ cuối bản 0.11.2)
 const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi được giọng đọc.', thu: 'Xin chào, đây là giọng đọc câu trả lời.',
-  loi: 'Giọng đọc đã chọn chưa phát\u00a0được. Bấm\u00a0thử\u00a0lại sau\u00a0ít\u00a0phút.'};   // dấu cách không ngắt (U+00A0): hộp báo đặt textContent – không ngắt dòng giữa cụm từ
+  loi: 'Giọng\u00a0đọc đã\u00a0chọn chưa\u00a0phát\u00a0được. Bấm\u00a0thử\u00a0lại sau\u00a0ít\u00a0phút.'};   // dấu cách không ngắt (U+00A0): hộp báo đặt textContent – không ngắt dòng giữa cụm từ
 const GD_TEN = {hoaimy: 'Hoài My · Nữ', namminh: 'Nam Minh · Nam'};   // QĐ447; bản vẽ lv_cd.js 86 "Hoài My · Nữ" (G01 giới tính sau tên)
 const gdBat = () => lvnDoc(GD.ky) !== '0';
 function gdSach(t) {   // bỏ phần không đọc được (cùng cách làm sạch của máy chủ T10-10a): khối mã, ảnh, thẻ, đường dẫn web, dấu định dạng

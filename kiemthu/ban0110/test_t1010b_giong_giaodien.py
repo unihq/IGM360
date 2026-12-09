@@ -33,7 +33,7 @@ def khoi(app):
 def chu_that(app):
     """Chữ đã duyệt lấy thẳng từ app.js (CHU_G1 dòng 6, 7; CHU_TC dòng 11) – không chép tay vào bài."""
     g6 = re.search(r"^  '6': (\[\"Giọng nói\".*?\]),$", app, re.M).group(1)
-    g7 = re.search(r"^  '7': (\[\"Chữ câu trả lời được gửi tới Microsoft.*?\]),$", app, re.M).group(1)
+    g7 = re.search(r"^  '7': (\[\"Chữ.*?Microsoft.*?\]),$", app, re.M).group(1)   # 0.11.2: chữ có \u00a0 giữ liền cụm
     t11 = re.search(r"^  '11': (\[\"\{giờ\}\".*?\]),$", app, re.M).group(1)
     return json.loads(g6), json.loads(g7), json.loads(t11)
 

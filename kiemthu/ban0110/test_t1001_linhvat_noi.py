@@ -21,7 +21,7 @@ from kiemthu.ban0110 import kn_node
 KHOI_A, KHOI_B = "// <LVNOI> ", "// </LVNOI>"
 CSS_A, CSS_B = "/* <LVNOI> ", "/* </LVNOI> */"
 # 0.11.2 T11-04 (QĐ795 02 mép thay "mép phải"): dòng phụ = chữ chờ duyệt R1 cột A (cũ: "Nổi ở mép phải mọi trang, … kéo lên, xuống để đổi chỗ.")
-L01 = "Nổi ở mép màn hình mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh; kéo để đổi chỗ, thả sát mép thì nép vào."
+L01 = "Nổi ở\\u00a0mép\\u00a0màn\\u00a0hình mọi\\u00a0trang, đổi\\u00a0vẻ\\u00a0mặt theo\\u00a0việc\\u00a0AI đang\\u00a0làm. Bấm\\u00a0để\\u00a0mở menu\\u00a0nhanh; kéo\\u00a0để\\u00a0đổi\\u00a0chỗ, thả\\u00a0sát\\u00a0mép thì\\u00a0nép\\u00a0vào."   # 0.11.2: chữ trong mã nguồn giữ liền cụm bằng \u00a0 (CDO đo 08 khổ)
 
 
 def khoi(s, a, b):

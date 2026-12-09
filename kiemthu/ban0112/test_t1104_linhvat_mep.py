@@ -14,7 +14,8 @@ import unittest
 from pathlib import Path
 
 from kiemthu.ban0110 import kn_node
-from kiemthu.ban0110.test_t1001_linhvat_noi import CSS_A, CSS_B, DOM, KHOI_A, KHOI_B, khoi
+from kiemthu.ban0110.test_t1001_linhvat_noi import CSS_A, CSS_B, DOM, KHOI_A, KHOI_B, L01, khoi
+from kiemthu.ban0111.test_sua1013_hep import chay as chay_cum
 
 GOC = Path(__file__).resolve().parents[2]
 
@@ -71,19 +72,27 @@ class KiemHopDong(unittest.TestCase):
         self.assertIn("const LVN_BEN = 'igm360_lv_ben';", self.k)
         self.assertIn("const lvnBen = () => (lvnDoc(LVN_BEN) === 'trai' ? 'trai' : 'phai');", self.k)
         self.assertEqual(self.k.count("lvnGhi(LVN_BEN"), 1)   # chỉ ghi khi thả
-        self.assertIn("phu: 'Nổi ở mép màn hình mọi trang, đổi vẻ mặt theo việc AI đang làm. Bấm để mở menu nhanh; kéo để đổi chỗ, "
-                      "thả sát mép thì nép vào.'};", self.k)
+        self.assertIn("phu: '" + L01 + "'};", self.k)
         self.assertNotIn("TẠM", khoi(self.k, "const CHU_LVN = {", "};"))   # TẠM của khối giữ 01 chỗ (test_t1003)
         self.assertNotIn("igm360_lv_ben", self.app.replace(self.k, ""))   # khóa chỉ ở khối linh vật nổi
 
     @unittest.skipUnless(kn_node.CO_NODE, "không có node")
-    def test_dong_phu_khong_ngat_cum(self):   # CDO soát T1104: "vẻ mặt", "theo việc AI", "sát mép", "nép vào" giữ liền
-        from kiemthu.ban0111.test_sua1013_hep import chay as chay_cum
-        kq = chay_cum("console.log(JSON.stringify([cum(" + json.dumps(re.search(r"phu: '([^']+)'", self.k).group(1)) + "), "
-                      "cum('Câu trả lời được gửi để đọc thành tiếng.')]));")
-        for c in ("vẻ&nbsp;mặt", "theo&nbsp;việc&nbsp;AI", "sát&nbsp;mép", "nép&nbsp;vào"):
-            self.assertIn(c, kq[0])
-        self.assertIn("thành&nbsp;tiếng", kq[1])   # T11-03 dòng phụ Đọc câu trả lời
+    def test_dong_phu_khong_ngat_cum(self):   # CDO SOAT-0112-CDO-CUM (đo 08 khổ): 03 chữ mới giữ liền cụm bằng U+00A0 đặt trong chữ
+        app = kn_node.doc("app.js")
+        nguon = [re.search(r"^  phu: '(Nổi ở[^']+)'", app, re.M).group(1),
+                 re.search(r"^  loi: '(Giọng[^']+)'", app, re.M).group(1),
+                 re.search(r'^  \'7\': \["(Chữ[^"]+)"\]', app, re.M).group(1)]
+        kq = chay_cum("console.log(JSON.stringify([" + ", ".join("'" + x + "'" for x in nguon) + "].map(s => [s, cum(s)])));")
+        mong = ["Nổi ở~mép~màn~hình mọi~trang, đổi~vẻ~mặt theo~việc~AI đang~làm. Bấm~để~mở menu~nhanh; kéo~để~đổi~chỗ, "
+                "thả~sát~mép thì~nép~vào.",
+                "Giọng~đọc đã~chọn chưa~phát~được. Bấm~thử~lại sau~ít~phút.",
+                "Chữ~câu~trả~lời được~gửi~tới Microsoft để~đọc thành~tiếng."]
+        for (that, qua_cum), m in zip(kq, mong):
+            self.assertEqual(that, m.replace("~", "\u00a0"))
+            self.assertEqual(qua_cum, that)   # cum() không đổi thêm chỗ ngắt (không thêm CUM chung)
+        for c in ("'thành tiếng'", "'theo việc AI'", "'vẻ mặt'", "'sát mép'", "'nép vào'"):
+            self.assertNotIn("CUM.push(" + c, app)
+        self.assertNotIn("CUM.unshift(", app)
 
     def test_css_mep_trai(self):
         c = self.css
