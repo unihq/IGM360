@@ -15,7 +15,7 @@ GOC = Path(__file__).resolve().parents[2]
 MOC = "d9a2bc5"   # main 0.10.1
 TEP_BOC_CHU = {"maychu/hethong/mohinh/docchu.py"}   # PD20 (tên đề xuất ở phiếu dựng): tệp duy nhất được nhập pypdf
 TEP_GIONG = "maychu/hethong/giong/doc.py"            # T10-10a: tệp duy nhất được nhập edge_tts
-GOI_GIONG = ["edge-tts==7.3.1", "aiohttp==3.14.5", "tabulate==0.10.0", "aiohappyeyeballs==2.7.1", "aiosignal==1.4.0",
+GOI_GIONG = ["edge-tts==7.4.2", "aiohttp==3.14.5", "tabulate==0.10.0", "aiohappyeyeballs==2.7.1", "aiosignal==1.4.0",
              "attrs==26.1.0", "frozenlist==1.8.0", "multidict==7.2.1", "propcache==0.5.4", "yarl==1.25.1"]   # QĐ451, phiếu PD04
 
 

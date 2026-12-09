@@ -1462,7 +1462,7 @@ async def giong_doc(request: Request, p: dict = Depends(can_dang_nhap)):
     """0.11.0 T10-10a (QĐ447, QĐ451; Bando 16s bảng 8; hợp đồng Dauvao_Cum10_CTO dòng T10-10a, CPO 07/12 POST): thân JSON
     {chu ≤ 600 ký tự sau làm sạch, giong? hoaimy | namminh} → 200 audio/mpeg (`Cache-Control: no-store`). Lỗi {ma}: 400
     thieu_chu | qua_dai | sai_giong | qua_lon (thân > 8 KB, dừng đọc) · 429 qua_nhieu (> 60 lần / phút / người) · 502 edge_loi
-    (giao diện lùi giọng trình duyệt). Mọi người đã đăng nhập; 0 dòng F04, không ghi chữ (điều 6), không lưu âm thanh (điều 8).
+    (máy chủ đã thử lại cùng giọng; giao diện thử lại 01 lần rồi dừng + báo – 0.11.2 T11-03). Mọi người đã đăng nhập; 0 dòng F04, không ghi chữ (điều 6), không lưu âm thanh (điều 8).
     """
     b = bytearray()
     async for khoi in request.stream():

@@ -2,7 +2,7 @@
 CPO 06/12/2026 07:25 (1) giọng lưu P01, (2) phát bằng Web Audio – 0 nới CSP; CPO 07/12/2026 xác nhận POST theo bảng 8 điều 2).
 
 Phần lấy từ mã nguồn bên thứ ba (commit 40774792 server/main.py `_tts_edge_stream`, `/tts`: nạp thư viện trong hàm, lỗi dịch
-vụ thành 502 để trình duyệt lùi giọng; dashboard/voice.js `_cleanForTTS`: gỡ khối mã, dấu định dạng trước khi đọc; MIT –
+vụ thành 502 để trình duyệt biết khúc hỏng; dashboard/voice.js `_cleanForTTS`: gỡ khối mã, dấu định dạng trước khi đọc; MIT –
 tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md), viết lại theo khuôn IGM360:
 
 - Điều 1: trình duyệt chỉ gọi `POST /api/giong/doc` của IGM360; máy chủ gọi Microsoft. CSP giữ nguyên (`khoidong.py`).
@@ -10,7 +10,10 @@ tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md), viết lại theo khuôn I
 - Điều 3: cần phiên đăng nhập (`can_dang_nhap`); trần TOIDA_KYTU ký tự sau làm sạch, thân thô ≤ TOIDA_THAN byte;
   ≤ TOIDA_LAN_PHUT lần / phút / người.
 - Điều 4: `lam_sach` gỡ khối mã, mã trong dòng, thẻ, đường dẫn web, dấu định dạng trước khi gửi.
-- Điều 5: Edge lỗi, bị chặn, quá GIAY_CHO giây, không có âm thanh → LoiDoc 502 `edge_loi`; trình duyệt lùi giọng trình duyệt.
+- Điều 5: Edge lỗi, bị chặn, quá hạn, không có âm thanh → LoiDoc 502 `edge_loi`. 0.11.2 T11-03 (QĐ793, QĐ796; CPO tự áp
+  09/12/2026 09:18): chưa có byte âm thanh mà hỏng nhanh (< THU_LAI_NHANH giây) thì thử lại cùng giọng, tối đa 03 lần, nghỉ
+  THU_LAI_NGHI; GIAY_CHO tính tới byte âm thanh đầu tiên, GIAY_CA_KHUC cho cả khúc (CDA G3). Giao diện thử lại 01 lần rồi dừng
+  + báo, không đổi sang giọng của trình duyệt.
 - Điều 6: nhật ký máy chủ chỉ ghi số đo (số ký tự, giây, byte, tên loại lỗi), không ghi chữ; 0 dòng F04 cho mỗi lần đọc.
 - Điều 8: âm thanh gom trong bộ nhớ (≤ TOIDA_AM byte) rồi trả 01 lần, không ghi tệp.
 - Thư viện `edge_tts` chỉ được nạp trong 01 hàm `_goi_edge` (điều kiện CDA của QĐ451).
@@ -37,7 +40,10 @@ TOIDA_KYTU = 600                        # khúc đọc của giao diện ≤ 600
 TOIDA_THAN = 8192                       # 600 ký tự × ≤ 4 byte + khóa JSON
 TOIDA_LAN_PHUT = 60                     # bảng 8 điều 3
 TOIDA_AM = 4 * 1024 * 1024              # trần âm thanh gom trong bộ nhớ (điều 8)
-GIAY_CHO = 20                           # điều 5: quá hạn → lùi giọng trình duyệt
+GIAY_CHO = 20                           # điều 5: chờ byte âm thanh đầu tiên (T11-03, CDA G3)
+GIAY_CA_KHUC = 60                       # T11-03: trần cả khúc – đo 09/12/2026 máy Windows, 06 lần × 600 ký tự: byte đầu 0,53–16,56 giây, cả khúc 1,22–48,27 giây
+THU_LAI_NGHI = (0.3, 0.8)               # T11-03: nghỉ trước lần thử 02, 03 (mã gốc _TTS_EDGE_RETRY_DELAYS)
+THU_LAI_NHANH = 5.0                     # T11-03: chỉ thử lại lần hỏng nhanh hơn chừng này giây (mã gốc _TTS_EDGE_RETRY_FAST_S)
 GIAY_NOI = 10
 
 _log = logging.getLogger(__name__)
@@ -151,12 +157,41 @@ def cho_doc(nguoi: str, luc: float | None = None) -> bool:
         return True
 
 
+async def _khuc_dau(luong) -> bytes:
+    async for khuc in luong:
+        if khuc.get("type") == "audio" and khuc.get("data"):
+            return khuc["data"]
+    raise LoiDoc("edge_loi", 502)   # hết luồng mà chưa có âm thanh
+
+
+# 0.11.2 T11-03 (QĐ793, QĐ798): lấy từ mã nguồn bên thứ ba (commit
+# 86e93eb5 server/main.py `_tts_edge_stream` 21400–21441; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): Edge hay
+# rớt 01 yêu cầu → thử lại CÙNG giọng khi chưa có byte âm thanh nào, chỉ khi lần hỏng xảy ra nhanh (lần treo lâu không nhân 03
+# thời gian chờ), đóng luồng dở trước lần sau. Viết lại: vẫn gom đủ mp3 rồi trả 01 lần (điều 8), nhật ký chỉ lần thử + tên lỗi.
 async def _goi_edge(chu: str, ma_giong: str) -> bytes:
     """01 hàm duy nhất nạp `edge_tts` (QĐ451, điều kiện CDA). Gom khúc âm thanh trong bộ nhớ, không ghi tệp."""
     import edge_tts   # nạp trong hàm: chỉ đường đọc dùng, máy chủ khởi động không kéo thư viện
-    gom = bytearray()
-    giao = edge_tts.Communicate(chu, GIONG[ma_giong], rate=TOC_DO, connect_timeout=GIAY_NOI, receive_timeout=GIAY_CHO)
-    async for khuc in giao.stream():
+    so_lan = len(THU_LAI_NGHI) + 1
+    for lan in range(1, so_lan + 1):
+        bd = time.monotonic()
+        luong = edge_tts.Communicate(chu, GIONG[ma_giong], rate=TOC_DO, connect_timeout=GIAY_NOI, receive_timeout=GIAY_CHO).stream()
+        try:
+            async with asyncio.timeout(GIAY_CHO):   # CDA G3: hạn tính tới byte âm thanh đầu tiên
+                dau = await _khuc_dau(luong)
+            break
+        except Exception as e:  # noqa: BLE001 - mạng, bị chặn, quá hạn, không có âm thanh
+            try:
+                await luong.aclose()   # đóng kết nối dở trước lần sau
+            except Exception:  # noqa: BLE001
+                pass
+            if lan >= so_lan or time.monotonic() - bd >= THU_LAI_NHANH:
+                raise
+            _log.warning("giong_doc thu_lai lan=%d/%d loai=%s", lan, so_lan, type(e).__name__)
+            await asyncio.sleep(THU_LAI_NGHI[lan - 1])
+    gom = bytearray(dau)
+    if len(gom) > TOIDA_AM:   # điều 8: trần cả khúc đầu
+        raise LoiDoc("edge_loi", 502)
+    async for khuc in luong:
         if khuc.get("type") == "audio" and khuc.get("data"):
             gom += khuc["data"]
             if len(gom) > TOIDA_AM:
@@ -168,13 +203,13 @@ async def tong_hop(chu: str, ma_giong: str) -> bytes:
     """Chữ đã kiểm → mp3. Mọi lỗi của dịch vụ / thư viện → LoiDoc 502 edge_loi (điều 5). Nhật ký chỉ ghi số đo (điều 6)."""
     bd = time.monotonic()
     try:
-        am = await asyncio.wait_for(_goi_edge(chu, ma_giong), GIAY_CHO)
+        am = await asyncio.wait_for(_goi_edge(chu, ma_giong), GIAY_CA_KHUC)   # T11-03: trần cả khúc (byte đầu: GIAY_CHO trong _goi_edge)
         if not am:
             raise LoiDoc("edge_loi", 502)
     except LoiDoc as e:
         _log.warning("giong_doc loi ky_tu=%d giay=%.2f loai=%s", len(chu), time.monotonic() - bd, e.ma)
         raise
-    except Exception as e:  # noqa: BLE001 - mạng, bị chặn, quá hạn, thiếu thư viện: đều lùi giọng trình duyệt
+    except Exception as e:  # noqa: BLE001 - mạng, bị chặn, quá hạn, thiếu thư viện: đều 502 (giao diện thử lại 01 lần rồi dừng + báo)
         _log.warning("giong_doc loi ky_tu=%d giay=%.2f loai=%s", len(chu), time.monotonic() - bd, type(e).__name__)
         raise LoiDoc("edge_loi", 502) from None
     _log.info("giong_doc ky_tu=%d giay=%.2f byte=%d", len(chu), time.monotonic() - bd, len(am))

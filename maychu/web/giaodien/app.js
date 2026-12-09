@@ -3191,22 +3191,27 @@ function ttCxHtml(x) {   // nút Bày tỏ cảm xúc (đã chọn → hiện đ
 }
 // <GIONG> 0.11.0 T10-10b – nghe đọc câu trả lời (QĐ430 nút Nghe đọc + tự đọc theo công tắc; QĐ447 Hoài My, Nam Minh; QĐ694 bản vẽ
 // Cài đặt › Giọng nói lv_cd.js 84–87, hàng nút tc0110.js 376, nút Dừng đọc tc0110.js 134; CPO HOI-T1010b-PHAMVI 07/12/2026).
-// Máy chủ T10-10a: POST /api/giong/doc {chu ≤ 600 ký tự, giong?} → mp3. Lỗi bất kỳ (502 edge_loi, 429, mất mạng, giải mã) → đọc
-// tiếp phần còn lại bằng giọng của trình duyệt (speechSynthesis, vi-VN) – câu G1 dòng 7. Âm thanh giải mã trong bộ nhớ (AudioContext)
+// Máy chủ T10-10a: POST /api/giong/doc {chu ≤ 600 ký tự, giong?} → mp3. 0.11.2 T11-03 (QĐ793, CPO tự áp 09/12/2026 09:18 – thay phần
+// lùi giọng trình duyệt của QĐ447): khúc lỗi (502 edge_loi, 429, mất mạng, giải mã) → thử lại 01 lần cùng giọng; vẫn lỗi → dừng + báo
+// (CHU_GD.loi), không đổi giọng giữa chừng; 401 → màn đăng nhập như api(). Âm thanh giải mã trong bộ nhớ (AudioContext)
 // – 0 tệp, 0 đường dẫn tạm (bảng 8 điều 8); khúc kế tải trước trong lúc khúc đang phát. Công tắc "Đọc câu trả lời" = tự đọc khi lượt
 // xong; lưu theo máy (khóa igm360_doc_tu: vắng / '1' bật, '0' tắt), không lưu máy chủ. Đổi giọng: chỉ Chủ (T10-10a 403 chi_chu).
 // Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/voice.js
 // `_splitForLatency` 1263–1276 (câu đầu riêng ≤ 160, dài thì cắt ở dấu phẩy 20–160), `_splitIntoChunks` 1477–1491 (gộp câu thành
-// khúc ≤ 600), `_speakBrowser` 1405–1427 (lùi giọng trình duyệt, khúc ≤ 200), `stopSpeaking` (mã phiên đọc) – viết lại: thêm cắt cứng
+// khúc ≤ 600), `stopSpeaking` (mã phiên đọc); commit 86e93eb5 `_chunkFailed` 1408–1414, 1318–1321 (T11-03) – viết lại: thêm cắt cứng
 // ở khoảng trắng cho câu dài hơn trần, bỏ khối mã trước khi cắt, phát qua AudioContext thay phần tử âm thanh.
 const GD = {ky: 'igm360_doc_tu', phien: 0, tin: null, nguon: null, ac: null, giong: null, ds: null, daTu: null, phat: false, hen: null};   // T11-02: phat = đã có tiếng, hen = canh nút Thử loa
-// TẠM (chữ chưa duyệt – CPO gom vào gói chữ cuối bản 0.11.0): nút đang đọc, dòng người không phải Chủ, câu Thử loa
-const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi được giọng đọc.', thu: 'Xin chào, đây là giọng đọc câu trả lời.'};
+// TẠM (chữ chưa duyệt – CPO gom vào gói chữ cuối bản 0.11.0): nút đang đọc, dòng người không phải Chủ, câu Thử loa;
+// loi = hộp báo khi khúc đọc vẫn lỗi sau lần thử lại (bản 0.11.2 T11-03, Chu_Tam_RS0111 R2 cột A – gói chữ cuối bản 0.11.2)
+const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi được giọng đọc.', thu: 'Xin chào, đây là giọng đọc câu trả lời.',
+  loi: 'Giọng đọc đã chọn chưa phát được. Bấm thử lại sau ít phút.'};
 const GD_TEN = {hoaimy: 'Hoài My · Nữ', namminh: 'Nam Minh · Nam'};   // QĐ447; bản vẽ lv_cd.js 86 "Hoài My · Nữ" (G01 giới tính sau tên)
 const gdBat = () => lvnDoc(GD.ky) !== '0';
 function gdSach(t) {   // bỏ phần không đọc được (cùng cách làm sạch của máy chủ T10-10a): khối mã, ảnh, thẻ, đường dẫn web, dấu định dạng
   return String(t || '').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(/[*_#>|~`]+/g, ' ').replace(/^\s*[-+]\s+/gm, '').replace(/\s+/g, ' ').trim();
+    .replace(/<[^>]+>/g, ' ').replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\s*[—–]\s*/g, ', ').replace(/\s*\|\s*/g, ', ')   // T11-03 (CDA G1): gạch ngang dài, gạch đứng → ", " như doc.py 107–108
+    .replace(/[*_#>|~`]+/g, ' ').replace(/^\s*[-+]\s+/gm, '').replace(/\s+/g, ' ').trim();
 }
 const gdCau = t => t ? t.split(/(?<=[.!?…]["'”)\]]*)\s+/).filter(Boolean).map(s => s + ' ') : [];   // "0.11.0", "1,5" không phải hết câu
 function gdKhuc(cau, max) {   // gộp câu thành khúc ≤ max; câu dài hơn max cắt ở khoảng trắng gần nhất (không có thì cắt cứng ở max)
@@ -3227,7 +3232,7 @@ function gdCat(t) {   // khúc đầu ≤ 160 cho tiếng ra sớm, các khúc s
   return (dau ? [dau] : []).concat(gdKhuc(cau, 600));
 }
 const gdAc = () => GD.ac || (GD.ac = new (window.AudioContext || window.webkitAudioContext)());
-async function gdLay(chu, giong, ph) {   // 01 khúc → AudioBuffer; mọi lỗi ném ra để lùi giọng trình duyệt; 401 → màn đăng nhập như api()
+async function gdLay(chu, giong, ph) {   // 01 khúc → AudioBuffer; mọi lỗi ném ra; 401 → màn đăng nhập như api()
   const r = await fetch('/api/giong/doc', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-IGM360': '1'},
     body: JSON.stringify(giong ? {chu, giong} : {chu})});
   if (r.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
@@ -3239,15 +3244,8 @@ function gdPhat(bf) {   // phát 01 khúc; dừng (gdDung) cũng kết thúc l�
   return new Promise(xong => { const ac = gdAc(), n = ac.createBufferSource(); n.buffer = bf; n.connect(ac.destination);
     n.onended = () => { if (GD.nguon === n) GD.nguon = null; xong(); }; GD.nguon = n; n.start(); });
 }
-function gdTrinhDuyet(chu, ph) {   // lùi giọng trình duyệt: đọc phần còn lại, khúc ≤ 200, tiếng Việt
-  return new Promise(xong => {
-    const sy = typeof speechSynthesis === 'object' && speechSynthesis;
-    if (!sy || typeof SpeechSynthesisUtterance !== 'function') { xong(); return; }
-    const ds = gdKhuc(gdCau(chu), 200), vi = (sy.getVoices ? sy.getVoices() : []).find(v => /^vi/i.test(v.lang)); let i = 0;
-    const tiep = () => { if (ph !== GD.phien || i >= ds.length) { xong(); return; }
-      const u = new SpeechSynthesisUtterance(ds[i++]); u.lang = 'vi-VN'; if (vi) u.voice = vi; u.onend = tiep; u.onerror = tiep; sy.speak(u); };
-    tiep();
-  });
+function gdLay2(chu, giong, ph) {   // T11-03 (_chunkFailed): khúc lỗi → thử lại 01 lần cùng giọng, yêu cầu mới; 401 / đã dừng thì thôi
+  return gdLay(chu, giong, ph).catch(e => { if (e.status === 401 || ph !== GD.phien) throw e; return gdLay(chu, giong, ph); });
 }
 async function gdDoc(id, chu, giong) {   // đọc 01 câu trả lời (hoặc câu Thử loa); bấm đọc tin khác thì dừng tin đang đọc
   gdDung(); const ph = ++GD.phien, ds = gdCat(chu); if (!ds.length) return;
@@ -3255,14 +3253,14 @@ async function gdDoc(id, chu, giong) {   // đọc 01 câu trả lời (hoặc c
   try { const ac = gdAc(); if (ac.state === 'suspended' && ac.resume) await ac.resume(); } catch (e) { /* lùi ở dưới */ }
   let i = 0;
   try {
-    let sau = gdLay(ds[0], giong, ph);
+    let sau = gdLay2(ds[0], giong, ph);
     for (; i < ds.length; i++) {
       const bf = await sau; if (ph !== GD.phien) return;
-      sau = i + 1 < ds.length ? gdLay(ds[i + 1], giong, ph) : null; if (sau) sau.catch(() => {});   // tải trước khúc kế
+      sau = i + 1 < ds.length ? gdLay2(ds[i + 1], giong, ph) : null; if (sau) sau.catch(() => {});   // tải trước khúc kế
       if (!GD.phat) { GD.phat = true; gdVeNut(); }   // T11-02: có tiếng → nút Thử loa từ loader sang icon vuông
       await gdPhat(bf); if (ph !== GD.phien) return;
     }
-  } catch (e) { if (ph === GD.phien && e.status !== 401) { GD.phat = true; gdVeNut(); await gdTrinhDuyet(ds.slice(i).join(' '), ph); } }   // đọc tiếp từ khúc hỏng; hết phiên đăng nhập thì thôi
+  } catch (e) { if (ph === GD.phien) { gdDung(); if (e.status !== 401) bao(CHU_GD.loi, 'loi'); } }   // T11-03: đã thử lại vẫn lỗi → dừng + báo; hết phiên đăng nhập thì thôi
   if (ph === GD.phien) { GD.tin = null; GD.phat = false; gdVeNut(); }
 }
 function gdDung() {   // dừng mọi tiếng đang đọc (máy chủ + trình duyệt), nút về Nghe đọc

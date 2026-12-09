@@ -96,14 +96,14 @@ await het(); a.b2 = [GOI.length, PHAT.slice()];
 for (let i = 0; i < 6; i++) await het(); await p;
 a.b3 = {goi: GOI.map(g => [g.url, g.method, g.h['X-IGM360'], g.h['Content-Type'], Object.keys(g.than), g.than.chu.length]), phat: PHAT.slice(),
   khuc: gdCat(NOIDUNG).length, chu: GOI.map(g => g.than.chu).join(' ') === gdCat(NOIDUNG).join(' '), tin: GD.tin, noi: NOI.length};
-// 502 ở khúc 02 → giọng trình duyệt đọc phần còn lại, không gọi máy chủ thêm
-lam(); LOI = new Set([1]); const p2 = gdDoc('t1', NOIDUNG); await ngu(); await het(); await ngu(20); await p2;
+// 0.11.2 T11-03 (QĐ793, CPO tự áp 09/12/2026 09:18 – thay lùi giọng trình duyệt của QĐ447): 502 ở khúc 02 cả 02 lần → dừng + báo,
+// không đọc bằng giọng trình duyệt
+lam(); BAO.length = 0; LOI = new Set([1, 2]); const p2 = gdDoc('t1', NOIDUNG); await ngu(); await het(); await ngu(20); await p2;
 const k = gdCat(NOIDUNG);
-a.c502 = {goi: GOI.length, phat: PHAT.slice(), noi_vi: NOI.every(x => x[1] === 'vi-VN'), noi_dai: Math.max(...NOI.map(x => x[0].length)),
-  noi: NOI.map(x => x[0]).join(' ') === k.slice(1).join(' '), tin: GD.tin};
-// 502 ngay khúc đầu → đọc cả câu trả lời bằng giọng trình duyệt
-lam(); LOI = new Set([0]); await gdDoc('t1', NOIDUNG);
-a.c502dau = {goi: GOI.length, phat: PHAT.length, noi: NOI.map(x => x[0]).join(' ') === k.join(' ')};
+a.c502 = {goi: GOI.length, phat: PHAT.slice(), noi: NOI.length, bao: BAO.length, tin: GD.tin};
+// 502 ngay khúc đầu cả 02 lần → dừng + báo
+lam(); BAO.length = 0; LOI = new Set([0, 1]); await gdDoc('t1', NOIDUNG);
+a.c502dau = {goi: GOI.length, phat: PHAT.length, noi: NOI.length, bao: BAO.length};
 // công tắc: tắt ('0') → lượt xong không tự đọc; vắng (mặc định) / '1' → tự đọc; tin người dùng không đọc
 lam(); KHO.igm360_doc_tu = '0'; gdTuDoc(TIN); await ngu(); a.tat = [GOI.length, NOI.length, PHAT.length, GD.tin];
 delete KHO.igm360_doc_tu; gdTuDoc({id: 'n1', vai: 'nguoi', noidung: 'Câu hỏi của tôi.'}); await ngu(); a.nguoi = GOI.length;
@@ -112,11 +112,11 @@ lam(); KHO.igm360_doc_tu = '1'; gdTuDoc(TIN); await ngu(); a.bat1 = GOI.length >
 // 01 lần / lượt: sự kiện xong lặp lại cho cùng tin (nối lại luồng, vẽ lại) không đọc lại; tin mới thì đọc
 lam(); gdTuDoc(TIN); await ngu(); const g1 = GOI.length; gdDung(); gdTuDoc(TIN); gdTuDoc({...TIN}); await ngu();
 a.lap = [g1 > 0, GOI.length === g1, GD.tin]; gdTuDoc({id: 't9', vai: 'ai', noidung: 'Tin mới.'}); await ngu(); a.lap_moi = GD.tin; gdDung();
-// 429, mất mạng, giải mã lỗi ở khúc 02 → giọng trình duyệt đọc tiếp từ khúc hỏng
+// 429, mất mạng, giải mã lỗi ở khúc 02 cả 02 lần → dừng + báo (T11-03), không giọng trình duyệt
 a.loi_khac = {};
-for (const [ten, dat] of [['429', () => { LOI = new Set([1]); MA = 429; }], ['mang', () => { MANG = new Set([1]); }], ['giai', () => { GIAI = new Set([1]); }]]) {
-  lam(); dat(); const pp = gdDoc('t1', NOIDUNG); await ngu(); await het(); await ngu(20); await pp;
-  a.loi_khac[ten] = [GOI.length, PHAT.slice(), NOI.map(x => x[0]).join(' ') === gdCat(NOIDUNG).slice(1).join(' '), GD.tin]; }
+for (const [ten, dat] of [['429', () => { LOI = new Set([1, 2]); MA = 429; }], ['mang', () => { MANG = new Set([1, 2]); }], ['giai', () => { GIAI = new Set([1, 2]); }]]) {
+  lam(); BAO.length = 0; dat(); const pp = gdDoc('t1', NOIDUNG); await ngu(); await het(); await ngu(20); await pp;
+  a.loi_khac[ten] = [GOI.length, PHAT.slice(), NOI.length, BAO.length, GD.tin]; }
 // 401 → về màn đăng nhập như api(), không đọc bằng giọng trình duyệt
 lam(); LOI = new Set([0]); MA = 401; S.g = '08'; await gdDoc('t1', NOIDUNG); a.l401 = [S.g, S.dn, NOI.length, PHAT.length, GD.tin];
 // dừng giữa chừng: nguồn đang phát dừng, giọng trình duyệt hủy, không phát thêm
@@ -163,7 +163,7 @@ class KiemTinh(unittest.TestCase):
         self.assertIn("// Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/voice.js", self.k)
         self.assertEqual(self.k.count("TẠM"), 1)   # CPO (3): chữ chưa duyệt đánh dấu 01 chỗ
         self.assertIn("fetch('/api/giong/doc', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-IGM360': '1'}", self.k)
-        self.assertIn("u.lang = 'vi-VN'", self.k)
+        self.assertNotIn("u.lang = 'vi-VN'", self.k)   # 0.11.2 T11-03 (QĐ793, CPO tự áp 09/12/2026 09:18): bỏ lùi giọng trình duyệt
 
     def test_gan_vao_man(self):   # QĐ430 tự đọc khi lượt xong; nút bấm; ngăn sau Mức dùng (QĐ694); hàng nút tc0110.js 376
         self.assertIn("boLuot(); if (e.loai === 'xong' && typeof gdTuDoc === 'function') gdTuDoc(e.tra_loi);   /* T10-10b QĐ430: công tắc bật → tự đọc */ "
@@ -240,10 +240,10 @@ class KiemChayThat(unittest.TestCase):
         self.assertTrue(b["chu"])
         self.assertEqual(b["phat"], ["mp3-%d" % i for i in range(b["khuc"])])
         self.assertEqual((b["tin"], b["noi"]), (None, 0))
-        # 502 → giọng trình duyệt đọc phần còn lại (CPO bài bắt buộc 2; câu G1 dòng 7)
-        self.assertEqual(a["c502"], {"goi": 2, "phat": ["mp3-0"], "noi_vi": True, "noi_dai": a["c502"]["noi_dai"], "noi": True, "tin": None})
-        self.assertLessEqual(a["c502"]["noi_dai"], 200)
-        self.assertEqual(a["c502dau"], {"goi": 1, "phat": 0, "noi": True})
+        # 0.11.2 T11-03 (QĐ793, CPO tự áp 09/12/2026 09:18 – thay CPO bài bắt buộc 2 "lùi giọng trình duyệt"): khúc lỗi thử lại 01 lần
+        # cùng giọng; vẫn lỗi → dừng + báo, 0 lần đọc bằng giọng trình duyệt
+        self.assertEqual(a["c502"], {"goi": 3, "phat": ["mp3-0"], "noi": 0, "bao": 1, "tin": None})
+        self.assertEqual(a["c502dau"], {"goi": 2, "phat": 0, "noi": 0, "bao": 1})
         # công tắc (CPO bài bắt buộc 1; mặc định bật; lưu theo máy)
         self.assertEqual(a["tat"], [0, 0, 0, None])
         self.assertEqual(a["nguoi"], 0)
@@ -251,8 +251,8 @@ class KiemChayThat(unittest.TestCase):
         self.assertTrue(a["bat1"])
         self.assertEqual(a["lap"], [True, True, None])   # CDA 119: bật = 01 lần / lượt, vẽ lại / nối lại luồng không đọc lại
         self.assertEqual(a["lap_moi"], "t9")
-        for ten in ("429", "mang", "giai"):   # CDA 119: 429 / mất mạng / giải mã lỗi → giọng trình duyệt từ khúc hỏng
-            self.assertEqual(a["loi_khac"][ten], [2, ["mp3-0"], True, None], ten)
+        for ten in ("429", "mang", "giai"):   # CDA 119 + T11-03: 429 / mất mạng / giải mã lỗi 02 lần → dừng + báo, không giọng trình duyệt
+            self.assertEqual(a["loi_khac"][ten], [3, ["mp3-0"], 0, 1, None], ten)
         self.assertEqual(a["l401"], ["01", "hethan", 0, 0, None])
         self.assertEqual(a["dung"], {"stop": True, "huy": 1, "phat": 1, "tin": None})
         self.assertEqual(a["bam"], [True, "t2"])

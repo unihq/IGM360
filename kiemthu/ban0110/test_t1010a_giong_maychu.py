@@ -323,7 +323,7 @@ class KiemNguon(unittest.TestCase):
         self.assertEqual(len(d[0].strip().strip("|").split("|")), 8)
         self.assertIn("maychu/hethong/giong/doc.py", d[0])
         gp = (GOC / "tailieu/Giayphep_Benthuba.md").read_text(encoding="utf-8")
-        self.assertIn("| edge-tts (thư viện Python, `requirements.txt`) | 7.3.1 (PyPI) | LGPLv3", gp)
+        self.assertIn("| edge-tts (thư viện Python, `requirements.txt`) | 7.4.2 (PyPI) | LGPLv3", gp)   # QĐ796: 7.3.1 → 7.4.2
         self.assertNotIn("riseup", gp)   # kho công khai không ghi email
         k = (GOC / "maychu/khoidong.py").read_text(encoding="utf-8")
         self.assertIn("\"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \"\n"
