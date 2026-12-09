@@ -1431,6 +1431,29 @@ def linhvat_ve_goc(p: dict = Depends(can_dang_nhap)):
     return {"anh": None}
 
 
+@router.get("/linhvat/vitri")
+def linhvat_vitri(p: dict = Depends(can_dang_nhap)):
+    """0.11.2 T11-05 (QĐ799): chỗ linh vật nổi đã lưu của người đăng nhập {vitri: {ben, y} | null}; người theo phiên (F01 →
+    A18), không theo thân. Chưa nối A18 / chưa lưu → null (giao diện giữ bản trình duyệt)."""
+    ma = hoso.ma_a18(p["nguoidung_id"])
+    return {"vitri": hoso.vitri_lv(ma) if ma else None}
+
+
+@router.post("/linhvat/vitri")
+async def linhvat_ghi_vitri(request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.11.2 T11-05 (QĐ799; CDA KT-QD799): giao diện gọi khi thả linh vật. Thân {ben: trai | phai, y: số 0,06–0,94}
+    (> 1 KB / không phải JSON / sai khuôn → 400 sai_than, 0 ghi); chưa nối A18 → 404 khong_co; 200 {ok, vitri}.
+    Ghi đầu tệp hoso/<mã A18>.md (0 bảng, 0 cột), không gửi AI. Mọi người đã đăng nhập."""
+    than = await _than_nho(request)
+    if not isinstance(than, dict) or hoso.kiem_vitri_lv(than.get("ben"), than.get("y")) is None:
+        return _loi_goi("sai_than", 400)
+    ma = hoso.ma_a18(p["nguoidung_id"])
+    if not ma:
+        return _loi_goi("khong_co", 404)
+    v = await asyncio.to_thread(hoso.ghi_vitri_lv, ma, than["ben"], than["y"])
+    return {"ok": True, "vitri": v}
+
+
 @router.get("/linhvat/menu")
 def linhvat_menu(p: dict = Depends(can_dang_nhap)):
     """0.11.0 T10-07 (QĐ428, QĐ454, QĐ692; hợp đồng Dauvao_Cum10_CTO mục 2.2): menu linh vật đang dùng

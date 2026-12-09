@@ -457,6 +457,7 @@ function lvnDung() {
     lvnLeBen(g, lvnDt());
     if (huy) { lvnDatY(g, lvnY(lvnDoc(LVN.ky), lvnDt())); return; }
     const y = lvnKep(ev.clientY / innerHeight); lvnDatY(g, y); lvnGhi(LVN.ky, String(+y.toFixed(4))); lvnGhi(LVN_BEN, g.dataset.ben);
+    if (typeof lvVtGui === 'function') lvVtGui(g.dataset.ben, +y.toFixed(4));   // T11-05: lưu theo người (khối <LVVT>)
     LVN.boBam = true; setTimeout(() => { LVN.boBam = false; }, 0); };
   b.addEventListener('pointerup', ev => tha(ev, false)); b.addEventListener('pointercancel', ev => tha(ev, true));
   b.addEventListener('click', ev => { if (LVN.boBam) { LVN.boBam = false; return; } lvnRa(g, g.dataset.ra !== '1', !!ev && ev.detail === 0); });
@@ -523,6 +524,25 @@ if (typeof document === 'object' && document.addEventListener)   // bài cắt k
   document.addEventListener('change', ev => { const i = ev.target; if (!i || !i.matches || !i.matches('[data-lvanh-tep]')) return;
     const f = i.files && i.files[0]; i.value = ''; if (f) lvAnhTai(f); });
 // </LVANH>
+
+// <LVVT> 0.11.2 T11-05 – nhớ chỗ linh vật nổi theo người khi đổi máy (QĐ799 "A. Làm cả 02 việc"; CDA KT-LV-MAYCHU phương án D,
+// KT-QD799). Phần lấy từ mã nguồn bên thứ ba (commit 86e93eb5; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/pet.js
+// ghiServer 391–402 (gửi khi thả, lỗi mạng bỏ qua – trình duyệt đã giữ), 1133–1140 (vẽ theo trình duyệt trước, hỏi máy chủ, có
+// bản thì đè) – viết lại: đường riêng /linhvat/vitri theo người (đầu tệp hồ sơ), không phải tệp cài đặt chung. Lời gọi máy chủ để
+// ngoài <LVNOI> (lvnVe 0 lời gọi): đúng 01 GET khi vào phần mềm; đã thả trong lúc chờ GET thì giữ chỗ vừa thả.
+const LVV = {tha: false};
+async function lvVtNap() {
+  try {
+    const d = await api('/linhvat/vitri'), v = d && d.vitri;
+    if (LVV.tha || !v || (v.ben !== 'trai' && v.ben !== 'phai') || typeof v.y !== 'number' || !(v.y >= .06 && v.y <= .94)) return;
+    lvnGhi(LVN.ky, String(v.y)); lvnGhi(LVN_BEN, v.ben); lvnVe();
+  } catch (e) { /* lỗi mạng / máy chủ: giữ chỗ trình duyệt */ }
+}
+function lvVtGui(ben, y) {   // gọi từ lvnDung khi thả (không gọi lúc kéo); gửi không chờ
+  LVV.tha = true;
+  try { api('/linhvat/vitri', {ben, y}).catch(() => { /* giữ chỗ trình duyệt */ }); } catch (e) { /* như trên */ }
+}
+// </LVVT>
 
 // <LVMENU> 0.11.0 T10-08 – menu nhanh khi bấm linh vật (QĐ424, QĐ428 05 mục mặc định, QĐ454 "như mã gốc", QĐ692 bản vẽ DM lv_noi.js
 // menuHtml / MUC / LYDO; chữ QĐ569 (1), (2); CPO HOI-T1008 (1)–(3); Tasklist_0110 T10-08; Dauvao_Cum10_CTO T10-08; máy chủ T10-07
@@ -696,7 +716,7 @@ async function vaoPhanMem() {
   if (D.anToan) { S.trang = '09'; S.tab = 'capnhat'; ve(); napTab(); return; }   // 0.7.9 lớp 2: chỉ mở Cài đặt › Cập nhật
   if (location.hash === DAU_SAU_CN) {   // CDO U21 G1: vừa tải lại sau cập nhật → mở đúng Cài đặt › Cập nhật để thấy thẻ kết quả
     S.trang = '09'; S.tab = 'capnhat'; history.replaceState(null, '', location.pathname + location.search); }
-  ve(); demSo(); lvAnhNap();   // T10-06 (A6): 01 GET ảnh linh vật riêng khi vào phần mềm
+  ve(); demSo(); lvAnhNap(); lvVtNap();   // T10-06 (A6): 01 GET ảnh linh vật riêng khi vào phần mềm
   if (S.trang === '09') napTab();
 }
 // ---- Chuông thông báo bước 1 (QĐ165, bản vẽ Z7b): số = dòng Mới (sau mốc đọc); nhóm Mới rồi Đã xem, còn mở

@@ -11,9 +11,16 @@
 - Ghi nguyên tử (tệp tạm cùng thư mục rồi đổi tên 01 lần), thư mục quyền 700, tệp quyền 600 (như `bonao.khoi_tao`).
 - Chữ cố định dạng mẫu `{Gọi}` / `{gọi}` / `{Xưng}` / `{xưng}` (Bổ sung QĐ598 (3)): `ghep_xungho` thay theo hồ sơ,
   mẫu viết hoa thì viết hoa chữ đầu. Bot trả lời khách (H09) không dùng hồ sơ này (Bổ sung QĐ598 (4)).
+- 0.11.2 T11-05 (QĐ799; CDA KT-LV-MAYCHU phương án D, KT-QD799): đầu tệp thêm `lv_ben` (trai / phai), `lv_y` (0,06–0,94) –
+  chỗ linh vật nổi của người đó, theo người không theo máy. Mọi lần ghi (xưng hô, chỗ linh vật) giữ mọi khóa khác của đầu tệp
+  và phần tự do; đọc – sửa – ghi trong khóa riêng từng người, tệp tạm tên riêng mỗi lần. `doc` không trả 02 khóa này (không
+  gửi AI).
 """
+import math
 import os
 import re
+import secrets
+import threading
 from pathlib import Path
 
 from maychu.dulieu import ketnoi, muigio
@@ -26,6 +33,10 @@ TOIDA_KYTU = 20
 _TEN_TEP = re.compile(r"[0-9A-Za-z_-]{1,64}")
 MUC_GUI = 4000         # Bổ sung QĐ614 (3): mức gửi AI của phần tự do – số đã chốt (phiếu PD13), không phải TẠM
 DAU_CAT = "…"          # dấu cuối dòng đã rút
+BEN_LV = ("trai", "phai")   # 0.11.2 T11-05: mép linh vật nổi (khóa trình duyệt igm360_lv_ben)
+Y_LV = (0.06, 0.94)         # tâm linh vật theo phần chiều cao màn (khóa igm360_lv_y, lvnKep)
+_KHOA_NGUOI: dict = {}      # tên tệp hồ sơ → threading.Lock: đọc – sửa – ghi 01 người không chen nhau
+_KHOA = threading.Lock()
 
 
 def thumuc_hoso(thumuc: Path | None = None) -> Path:
@@ -80,7 +91,7 @@ def _ghi_nguyen_tu(duong: Path, chu: str) -> None:
     goc = duong.parent
     goc.mkdir(parents=True, exist_ok=True)
     os.chmod(goc, 0o700)
-    tam = goc / f".{duong.name}.{os.getpid()}.tam"
+    tam = goc / f".{duong.name}.{os.getpid()}.{secrets.token_hex(6)}.tam"   # T11-05: tên riêng mỗi lần ghi (02 luồng không đè)
     fd = os.open(tam, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
@@ -97,19 +108,63 @@ def _ghi_nguyen_tu(duong: Path, chu: str) -> None:
         raise
 
 
+def _khoa(duong: Path) -> threading.Lock:
+    with _KHOA:
+        return _KHOA_NGUOI.setdefault(duong.name, threading.Lock())
+
+
+def _sua_dau(duong: Path, moi: dict) -> None:
+    """T11-05: đọc – sửa – ghi đầu tệp trong khóa của người đó: khóa trong `moi` thay / thêm, mọi khóa khác và phần tự do
+    giữ nguyên; goi, xung, luc đứng đầu như cũ. Gọi trong `with _khoa(duong)`."""
+    try:
+        dau, tudo = _tach(duong.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        dau, tudo = {}, ""
+    dau.update(moi)
+    thu_tu = [k for k in ("goi", "xung", "luc") if k in dau] + [k for k in dau if k not in ("goi", "xung", "luc")]
+    _ghi_nguyen_tu(duong, "---\n" + "".join(f"{k}: {dau[k]}\n" for k in thu_tu) + "---\n" + tudo)
+
+
 def ghi_xungho(nguoi_id: str, goi: str, xung: str, thumuc: Path | None = None) -> dict:
-    """Ghi cách xưng hô đã học (lần mới nhất thắng); giữ phần tự do. Sai khuôn → ValueError, không ghi."""
+    """Ghi cách xưng hô đã học (lần mới nhất thắng); giữ phần tự do và mọi khóa khác của đầu tệp (T11-05: lv_ben, lv_y).
+    Sai khuôn → ValueError, không ghi."""
     g, x = kiem_tu(goi), kiem_tu(xung)
     if not g or not x:
         raise ValueError("xưng hô sai khuôn")
     duong = duong_hoso(nguoi_id, thumuc)
-    try:
-        _, tudo = _tach(duong.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError):
-        tudo = ""
     luc = muigio.gio_luu()
-    _ghi_nguyen_tu(duong, f"---\ngoi: {g}\nxung: {x}\nluc: {luc}\n---\n{tudo}")
+    with _khoa(duong):
+        _sua_dau(duong, {"goi": g, "xung": x, "luc": luc})
     return {"goi": g, "xung": x, "luc": luc}
+
+
+def kiem_vitri_lv(ben, y) -> dict | None:
+    """T11-05: chỗ linh vật nổi đúng khuôn → {ben, y} (y làm tròn 04 số lẻ); mép ngoài trai / phai, y không phải số thật
+    (chuỗi, đúng / sai, NaN, vô cực) hoặc ngoài 0,06–0,94 → None."""
+    if ben not in BEN_LV or isinstance(y, bool) or not isinstance(y, (int, float)) or not math.isfinite(y):
+        return None
+    return {"ben": ben, "y": round(float(y), 4)} if Y_LV[0] <= y <= Y_LV[1] else None
+
+
+def vitri_lv(nguoi_id: str, thumuc: Path | None = None) -> dict | None:
+    """T11-05: chỗ linh vật nổi đã lưu của 01 người; chưa có, tệp hỏng, sai khuôn → None (giao diện giữ bản trình duyệt)."""
+    try:
+        dau, _ = _tach(duong_hoso(nguoi_id, thumuc).read_text(encoding="utf-8"))
+        return kiem_vitri_lv(dau.get("lv_ben"), float(dau.get("lv_y", "")))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+
+
+def ghi_vitri_lv(nguoi_id: str, ben, y, thumuc: Path | None = None) -> dict:
+    """T11-05 (QĐ799): ghi chỗ linh vật nổi (chỉ gọi khi thả); giữ xưng hô, mọi khóa khác và phần tự do. Sai khuôn →
+    ValueError, không ghi."""
+    v = kiem_vitri_lv(ben, y)
+    if v is None:
+        raise ValueError("chỗ linh vật sai khuôn")
+    duong = duong_hoso(nguoi_id, thumuc)
+    with _khoa(duong):
+        _sua_dau(duong, {"lv_ben": v["ben"], "lv_y": repr(v["y"])})
+    return v
 
 
 def cua_nguoidung(nguoidung_id: str | None, thumuc: Path | None = None) -> dict:
