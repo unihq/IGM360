@@ -282,18 +282,19 @@ def luocdo_bonao(thumuc: Path | None = None) -> bool:
         return False
     if bonao.chay_git(bonao.thumuc_bonao(thumuc) / bonao.CHUNG, "rev-parse", "--verify", "-q", "HEAD").returncode != 0:
         return False
-    if chimuc.kiem(bonao.CHUNG, thumuc):
-        return True
-    try:
-        p = chimuc.duong(bonao.CHUNG, thumuc)
-        for x in (p, p.with_name(p.name + "-wal"), p.with_name(p.name + "-shm")):
-            x.unlink(missing_ok=True)
-        chimuc.dung_lai(bonao.CHUNG, thumuc, ep=True)
-    except Exception:  # noqa: BLE001
-        import logging
-        logging.getLogger(__name__).exception("dựng lại chỉ mục bộ não lúc kiểm lỗi")
-        return False
-    return chimuc.kiem(bonao.CHUNG, thumuc)
+    with chimuc._KHOA:   # CDA SOAT-0121a N2: xóa + dựng lại chỉ mục trong 01 khóa với việc dựng chỉ mục khác
+        if chimuc.kiem(bonao.CHUNG, thumuc):
+            return True
+        try:
+            p = chimuc.duong(bonao.CHUNG, thumuc)
+            for x in (p, p.with_name(p.name + "-wal"), p.with_name(p.name + "-shm")):
+                x.unlink(missing_ok=True)
+            chimuc.dung_lai(bonao.CHUNG, thumuc, ep=True)
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).exception("dựng lại chỉ mục bộ não lúc kiểm lỗi")
+            return False
+        return chimuc.kiem(bonao.CHUNG, thumuc)
 
 
 def kiem_sau_khi_chay(viec, thumuc: Path | None = None) -> dict:

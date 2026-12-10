@@ -31,6 +31,9 @@ PHIENBAN_CHIMUC = "1"
 TOI_DA_DOAN = 1400
 log = logging.getLogger(__name__)
 _KHOA = threading.RLock()
+# CDA SOAT-0121a N4: 01 hằng chung cho "đã vào kho" – chỉ mục, khử trùng S1 (kho.py) cùng dùng
+DA_VAO_KHO = ("xong", "cat")
+SQL_DA_VAO_KHO = "('" + "', '".join(DA_VAO_KHO) + "')"
 
 LUOCDO = """
 CREATE TABLE IF NOT EXISTS chimuc_meta (khoa TEXT PRIMARY KEY NOT NULL, giatri TEXT NOT NULL);
@@ -123,7 +126,7 @@ def _h16_xong(thumuc: Path | None) -> dict[str, str]:
     cn = ketnoi.mo("Bot", thumuc)
     try:
         return {r[0]: r[1] for r in cn.execute(
-            "SELECT id, nhom_id FROM tailieu_gan WHERE loai = 'kho' AND boc_trangthai IN ('xong', 'cat') AND go_luc IS NULL")}
+            "SELECT id, nhom_id FROM tailieu_gan WHERE loai = 'kho' AND boc_trangthai IN " + SQL_DA_VAO_KHO + " AND go_luc IS NULL")}
     finally:
         cn.close()
 

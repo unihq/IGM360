@@ -272,7 +272,8 @@ def _ghi_nguyen_tu(p: Path, chu: str) -> None:
 
 def ghi_va_commit(ma: str, phan: tuple, chu: str, thongdiep: str, thumuc_dl: Path | None = None) -> dict:
     """K2: ghi 01 tệp + 01 commit chỉ chứa tệp đó, giữ `KHOA_GIT` suốt 02 bước. Chữ giống bản đang có → không commit.
-    Trả {duong, commit (mã ngắn | None)}. Lỗi git → LoiGhi (tệp đã ghi để người gọi xóa)."""
+    Trả {duong, commit (mã ngắn | None)}. Lỗi git → hoàn tác ngay trong khóa (CDA SOAT-0121a N1: tệp mới bỏ khỏi chỉ mục git
+    rồi xóa; tệp đã có trả về bản HEAD) rồi LoiGhi – `git status` sạch."""
     if not isinstance(thongdiep, str) or not thongdiep.startswith(TIEN_TO_COMMIT):
         raise ValueError("tiền tố commit không hợp lệ")
     git = _git()
@@ -283,17 +284,30 @@ def ghi_va_commit(ma: str, phan: tuple, chu: str, thongdiep: str, thumuc_dl: Pat
         goc = thumuc(ma, thumuc_dl)
         if not la_kho_git(goc):
             raise LoiGhi("bộ não chưa có kho git")
-        _ghi_nguyen_tu(p, chu)
         rel = p.relative_to(goc).as_posix()
+        moi = chay_git(goc, "cat-file", "-e", "HEAD:" + rel, git=git).returncode != 0
+        _ghi_nguyen_tu(p, chu)
         if chay_git(goc, "add", "--", rel, git=git).returncode != 0:
+            _hoan_tac(goc, rel, p, moi, git)
             raise LoiGhi("git add lỗi")
         if chay_git(goc, "diff", "--cached", "--quiet", "--", rel, git=git).returncode == 0:
             return {"duong": p, "commit": None}
         r = chay_git(goc, "commit", "-q", "--no-verify", "-m", thongdiep, "--only", "--", rel, git=git)
         if r.returncode != 0:
+            _hoan_tac(goc, rel, p, moi, git)
             raise LoiGhi("git commit lỗi")
         h = chay_git(goc, "rev-parse", "--short", "HEAD", git=git)
         return {"duong": p, "commit": (h.stdout or "").strip() or None}
+
+
+def _hoan_tac(goc: Path, rel: str, p: Path, moi: bool, git: str) -> None:
+    """Gọi trong `KHOA_GIT`: tệp mới → bỏ khỏi chỉ mục + xóa; tệp đã có → chỉ mục và tệp về bản HEAD."""
+    if moi:
+        chay_git(goc, "rm", "-q", "--cached", "--ignore-unmatch", "--", rel, git=git)
+        p.unlink(missing_ok=True)
+    else:
+        chay_git(goc, "reset", "-q", "--", rel, git=git)
+        chay_git(goc, "checkout", "-q", "--", rel, git=git)
 
 
 def kho_cha_san_sang(thumuc: Path | None = None) -> bool:

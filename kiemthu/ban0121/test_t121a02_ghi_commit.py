@@ -48,6 +48,29 @@ class KiemT121a02(NenP7):
             bonao.ghi_va_commit("chung", ("sources", "x.md"), "chữ", "kho: thử", thumuc_dl=self.dl)
         self.assertEqual(list(ngoai.iterdir()), [])
 
+    def test_commit_loi_hoan_tac_sach(self):   # CDA SOAT-0121a N1: commit lỗi → git status sạch, tệp mới xóa, tệp cũ về HEAD
+        self.can_git()
+        from unittest import mock
+        chung = self.dl / "bonao" / "chung"
+        goc_chay = bonao.chay_git
+
+        def hong(goc, *doi_so, **kw):
+            if doi_so and doi_so[0] == "commit":
+                import subprocess
+                return subprocess.CompletedProcess(doi_so, 1, "", "hỏng")
+            return goc_chay(goc, *doi_so, **kw)
+        with mock.patch.object(bonao, "chay_git", hong):
+            with self.assertRaises(bonao.LoiGhi):
+                bonao.ghi_va_commit("chung", ("sources", "01H15", "moi.md"), "mới", "kho: nạp moi", thumuc_dl=self.dl)
+        self.assertFalse((chung / "sources" / "01H15" / "moi.md").exists())
+        self.assertEqual(self.gitc("status", "--porcelain").stdout.strip(), "")
+        bonao.ghi_va_commit("chung", ("sources", "01H15", "cu.md"), "bản 1", "kho: nạp cu", thumuc_dl=self.dl)
+        with mock.patch.object(bonao, "chay_git", hong):
+            with self.assertRaises(bonao.LoiGhi):
+                bonao.ghi_va_commit("chung", ("sources", "01H15", "cu.md"), "bản 2", "kho: sửa cu", thumuc_dl=self.dl)
+        self.assertEqual((chung / "sources" / "01H15" / "cu.md").read_text(encoding="utf-8"), "bản 1")
+        self.assertEqual(self.gitc("status", "--porcelain").stdout.strip(), "")
+
     def test_ghi_va_commit_dung_tep(self):
         self.can_git()
         chung = self.dl / "bonao" / "chung"
