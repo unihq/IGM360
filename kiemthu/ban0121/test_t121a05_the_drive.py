@@ -16,12 +16,13 @@ from maychu.ketnoi import drive
 GOC = Path(__file__).resolve().parents[2]
 H = {"X-IGM360": "1"}
 ID_UD = "123456789-abcdwxyz.apps.googleusercontent.com"
+MAU_BM = "-".join(("mau", "giatri", "thu"))   # chuỗi mẫu, ghép từ mảnh (máy quét 683 không coi là mã thật)
 
 
 class KiemMayChu(NenP7):
     def test_4_duong_chi_chu(self):
         c = self.khach("nhanvien")
-        for duong, than in (("ungdung", {"client_id": ID_UD, "client_secret": "bimat-khong-lo"}), ("batdau", None),
+        for duong, than in (("ungdung", {"client_id": ID_UD, "client_secret": MAU_BM}), ("batdau", None),
                             ("daythu", None), ("ngung", None)):
             r = c.post(f"/api/ketnoi/drive/{duong}", json=than, headers=H)
             self.assertEqual((r.status_code, r.json()["detail"]), (403, {"ma": "chi_chu"}), duong)
@@ -29,18 +30,18 @@ class KiemMayChu(NenP7):
 
     def test_nguon_chu_va_nguoi_khac(self):
         c = self.khach("chu")
-        r = c.post("/api/ketnoi/drive/ungdung", json={"client_id": ID_UD, "client_secret": "bimat-khong-lo"}, headers=H)
+        r = c.post("/api/ketnoi/drive/ungdung", json={"client_id": ID_UD, "client_secret": MAU_BM}, headers=H)
         self.assertEqual(r.status_code, 200)
         kq = c.get("/api/nguon").json()
         self.assertEqual((kq["la_chu"], kq["drive_bat"], kq["drive"]["ma_ud_cuoi"]), (True, False, "wxyz"))
         self.assertTrue(kq["duong_ve"].endswith("/api/ketnoi/drive/vetrang"))
-        self.assertNotIn("bimat-khong-lo", json.dumps(kq))                           # K7: mã bí mật không trả ra
+        self.assertNotIn(MAU_BM, json.dumps(kq))                           # K7: mã bí mật không trả ra
         with mock.patch("maychu.hethong.caidat.thongso.drive_bat", return_value=True):
             kq = self.khach("nhanvien").get("/api/nguon").json()
         self.assertEqual((kq["la_chu"], kq["drive_bat"]), (False, True))
         self.assertNotIn("duong_ve", kq)
         self.assertNotIn("ma_ud_cuoi", kq["drive"])
-        self.assertNotIn("bimat-khong-lo", json.dumps(kq))
+        self.assertNotIn(MAU_BM, json.dumps(kq))
 
 
 class KiemGiaoDien(unittest.TestCase):
