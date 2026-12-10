@@ -195,6 +195,20 @@ class KiemNap(NenKho):
         kq = docchu.boc(self.dl / "khong_co.txt")                          # gọi cũ (không trần) giữ nguyên
         self.assertIsNone(kq)
 
+    def test_tran_dung_bang_trang_mot(self):                           # CDA N5: trần rơi vào khe ngăn trang vẫn báo cắt, 01 lần đọc trang
+        from pypdf import PageObject
+        from maychu.hethong.mohinh import docchu
+        tep = self.dl / "Ba_trang.pdf"
+        tep.write_bytes(pdf_mau(["Doanh thu thang mot " * 3, "Chi phi van chuyen " * 3, "Trang ba khong doc"]))
+        dai = docchu.boc(tep)["chu"].index("\n\n[Trang 2]")             # độ dài khối trang 1
+        goc = PageObject.extract_text
+        for tran in (dai, dai + 1, dai + 2):
+            with mock.patch.object(PageObject, "extract_text", autospec=True, side_effect=goc) as dem:
+                kq = docchu.boc(tep, tran_kytu=tran)
+            self.assertEqual((kq.get("cat_tran"), dem.call_count), (True, 1), tran)   # CDA M3: thôi đọc trang 2, 3
+            self.assertNotIn("[Trang 2]", kq["chu"])
+            self.assertLessEqual(len(kq["chu"]), tran)
+
     def test_trung_cung_project(self):
         self.nap("BaoCao.pdf", self.pdf())
         r = self.nap("BaoCao.pdf", self.pdf())

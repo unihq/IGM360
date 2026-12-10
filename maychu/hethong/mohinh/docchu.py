@@ -248,9 +248,10 @@ def _boc_pdf(duong: Path, ten: str, tran_kytu: int | None = None) -> dict:
         if "password" in str(e).lower() or "decrypt" in str(e).lower():
             return {"chu": None, "bao": [_bao("mat_khau", ten)]}
         raise
-    bao, ra, quet, tong = [], [], [], 0
+    bao, ra, quet, tong, dung_som = [], [], [], 0, False
     for i in range(min(so_trang, PDF_TRANG_TOIDA)):
         if tran_kytu is not None and tong >= tran_kytu:   # 0.12.1a kho: đủ trần ký tự thì thôi đọc trang sau (RAM)
+            dung_som = True   # CDA N5: còn trang chưa đọc → luôn là cắt trần, kể cả khi chữ đã bóc ≤ trần (khe 02 ký tự ngăn trang)
             break
         try:
             s = (doc.pages[i].extract_text() or "").strip()
@@ -265,7 +266,10 @@ def _boc_pdf(duong: Path, ten: str, tran_kytu: int | None = None) -> dict:
         bao.append(_bao("anh_quet", ten, trang=", ".join(str(x) for x in quet)))
     if so_trang > PDF_TRANG_TOIDA:
         bao.append(_bao("cat_trang", ten))
-    return {"chu": "\n\n".join(ra), "bao": bao}
+    kq = {"chu": "\n\n".join(ra), "bao": bao}
+    if dung_som:
+        kq["cat_tran"] = True
+    return kq
 
 
 def boc(duong: Path, ten: str | None = None, tran_kytu: int | None = None) -> dict | None:
