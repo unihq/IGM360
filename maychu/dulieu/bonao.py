@@ -13,6 +13,7 @@ sao lưu nén thư mục (`saoluu._nen_thumuc`) – bản nén không chụp gi�
 """
 import logging
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -37,6 +38,15 @@ THUMUC_PHULUC = "Quytac_Chung_AI"
 GITIGNORE_CHA = "\n".join(("/*", "!/.gitignore", f"!/{TEP_LOI}", f"!/{TEP_HOC}", f"!/{THUMUC_PHULUC}/")) + "\n"
 # Git của máy chủ không đọc cấu hình máy (ký commit, móc, đổi xuống dòng): mọi lần chạy cùng 01 kết quả
 TEN_COMMIT = "IGM360"
+# 0.12.1a T121a-01 (QĐ578, QĐ584, QĐ814; CDA phiếu 24 mục 6.7.3): `bonao/<mã bộ não>/sources/<mã H15>/<mã H16>.md`.
+# Mã bộ não do máy chủ cấp, chỉ ASCII thường không dấu (tên hiển thị có dấu để 0.13.0); `chung` là bộ não mặc định.
+THUMUC_NGUON = "sources"
+MA_BONAO = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
+# Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa server/default_brain.py `_BAD_CHARS` 34, `valid_folder` 42–49; MIT –
+# tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): 01 đoạn đường, không ẩn, không `..`, không ký tự đường dẫn;
+# IGM360 siết thêm: chỉ ASCII thường, số, `_`, `-` (mã gốc giữ tên có dấu – bài học 0.705.1, phiếu 24 mục 6.1).
+_KY_TU_XAU = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+THONGDIEP_KHOITAO = "khoitao: tạo bộ não"
 
 
 def _moi_truong_git() -> dict:
@@ -73,8 +83,75 @@ def la_kho_git(noi: Path) -> bool:
     return r.returncode == 0 and r.stdout.strip() == "true"
 
 
+def ma_hop_le(ma) -> bool:
+    """T121a-01: mã bộ não dùng làm 01 tên thư mục dưới `bonao/` (xem chú thích `_KY_TU_XAU`)."""
+    n = ma if isinstance(ma, str) else ""
+    if not n or n != n.strip() or n in (".", "..") or n.startswith(".") or _KY_TU_XAU.search(n):
+        return False
+    return bool(MA_BONAO.fullmatch(n))
+
+
+def thumuc(ma: str, thumuc_dl: Path | None = None) -> Path:
+    """`<dữ liệu>/bonao/<mã>/`; mã sai luật → ValueError (đường luôn do máy chủ dựng từ mã, không nhận đường từ ngoài)."""
+    if not ma_hop_le(ma):
+        raise ValueError("mã bộ não không hợp lệ")
+    return thumuc_bonao(thumuc_dl) / ma
+
+
+def ma_cua_project(bonao_h15) -> str:
+    """Bộ não của 01 project = cột H15 `bonao`; rỗng → `chung` (QĐ584). Mã sai luật → ValueError."""
+    ma = bonao_h15.strip() if isinstance(bonao_h15, str) else ""
+    if not ma:
+        return CHUNG
+    if not ma_hop_le(ma):
+        raise ValueError("mã bộ não không hợp lệ")
+    return ma
+
+
+def _co_commit(noi: Path, git: str) -> bool:
+    return chay_git(noi, "rev-parse", "--verify", "-q", "HEAD", git=git).returncode == 0
+
+
+def _dung_bonao(noi: Path, git: str) -> str:
+    """Thư mục 700 + `sources/` 700 + kho git + đúng 01 commit đầu `khoitao:` (phiếu 16 mục 9.43 điểm 6). Chạy lại: không
+    thêm gì. Trả "moi" | "co_san" | "loi"."""
+    nguon = noi / THUMUC_NGUON
+    nguon.mkdir(parents=True, exist_ok=True)
+    for p in (noi, nguon):
+        os.chmod(p, 0o700)
+    with KHOA_GIT:   # N2: mọi lệnh ghi git ở `bonao/` qua 01 khóa chung với sao lưu nén (C5 (a))
+        moi = not la_kho_git(noi)
+        if moi:
+            r = chay_git(noi, "init", "-q", git=git)
+            if r.returncode != 0 or not la_kho_git(noi):
+                log.error("tạo kho git bộ não lỗi: mã thoát %s", r.returncode)
+                return "loi"
+        if not _co_commit(noi, git):
+            r = chay_git(noi, "commit", "-q", "--allow-empty", "--no-verify", "-m", THONGDIEP_KHOITAO, git=git)
+            if r.returncode != 0:
+                log.error("commit đầu bộ não lỗi: mã thoát %s", r.returncode)
+                return "loi"
+    return "moi" if moi else "co_san"
+
+
+def tao_bonao(ma: str, thumuc_dl: Path | None = None) -> str:
+    """T121a-01: tạo 01 bộ não `bonao/<mã>/` (chưa có nút tạo / đổi tên / xóa – 0.13.0, QĐ578).
+    Trả "moi" | "co_san" | "thieu_git" | "loi"."""
+    noi = thumuc(ma, thumuc_dl)
+    git = _git()
+    if not git:
+        return "thieu_git"
+    thumuc_bonao(thumuc_dl).mkdir(parents=True, exist_ok=True)
+    try:
+        return _dung_bonao(noi, git)
+    except (OSError, subprocess.SubprocessError):
+        log.exception("tạo bộ não lỗi")
+        return "loi"
+
+
 def khoi_tao(thumuc: Path | None = None) -> dict:
-    """Tạo `bonao/chung/` (quyền 700) và `git init` cho `chung/`. Trả {"chung": "moi" | "co_san" | "thieu_git" | "loi"}."""
+    """Tạo `bonao/chung/` (quyền 700) và `git init` cho `chung/`. Trả {"chung": "moi" | "co_san" | "thieu_git" | "loi"}.
+    0.12.1a T121a-01: thêm `sources/` và commit đầu `khoitao:` (cả `chung/` cũ chưa commit) – giá trị trả về giữ như 0.10.0."""
     goc = thumuc_bonao(thumuc)
     chung = goc / CHUNG
     chung.mkdir(parents=True, exist_ok=True)
@@ -83,18 +160,16 @@ def khoi_tao(thumuc: Path | None = None) -> dict:
     cha = khoi_tao_cha(thumuc)   # PD29: kho cha (0.11.0); kết quả ghi nhật ký máy, không đổi giá trị trả về của 0.10.0
     if cha in ("thieu_git", "loi"):
         log.warning("kho git thư mục cha bộ não: %s", cha)
-    if la_kho_git(chung):
-        return {"chung": "co_san"}
     git = _git()
     if not git:
         log.warning("chưa có git trong máy: chưa tạo kho git bộ não chung")
         return {"chung": "thieu_git"}
-    with KHOA_GIT:   # N2: mọi lệnh ghi git ở `bonao/` qua 01 khóa chung với sao lưu nén (C5 (a))
-        r = chay_git(chung, "init", "-q", git=git)
-    if r.returncode != 0 or not la_kho_git(chung):
-        log.error("tạo kho git bộ não chung lỗi: mã thoát %s", r.returncode)
-        return {"chung": "loi"}
-    return {"chung": "moi"}
+    try:
+        kq = _dung_bonao(chung, git)
+    except (OSError, subprocess.SubprocessError):
+        log.exception("tạo bộ não chung lỗi")
+        kq = "loi"
+    return {"chung": kq}
 
 
 def khoi_tao_cha(thumuc: Path | None = None) -> str:
