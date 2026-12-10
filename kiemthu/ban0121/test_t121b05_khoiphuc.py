@@ -156,6 +156,20 @@ class KiemKhoiPhuc(NenKho):
         self.assertEqual(len(self.h16()), 2)
         self.assertEqual(self.tep_tam(), [])
 
+    def test_tep_drive_bi_sua_lech_bam(self):                                               # CDA M9 (QĐ504, QĐ506)
+        cu = self.nap_xong("Doanh thu thang mot ban goc")
+        moi = self.thay(cu, "Doanh thu thang hai")
+        for ma in self.drive_tep:
+            self.drive_tep[ma] += b"%% sua tren Drive"
+        so_h16 = len(self.h16())
+        r = self.khoi_phuc(cu)
+        self.assertEqual((r.status_code, r.json()["detail"]["ma"]), (409, "lech_bam"))
+        self.assertEqual(r.json()["detail"]["chu"], kho.CHU["lech_bam"].format(ten="BaoCao.pdf"))
+        self.assertEqual(self.dong(moi)[:2], ("xong", None))                                  # bản hiện tại giữ
+        self.assertEqual(len(self.h16()), so_h16)                                             # 0 nạp
+        self.assertEqual(self.tep_tam(), [])
+        self.assertEqual(self.tim("ban goc"), [])
+
     def test_drive_loi(self):
         cu = self.nap_xong("Doanh thu thang mot")
         moi = self.thay(cu, "Doanh thu thang hai")

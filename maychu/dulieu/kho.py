@@ -63,6 +63,7 @@ CHU = {
     "dang_dung": "{ten} đang là bản AI dùng, không cần khôi phục.",                          # TẠM (T121b-05, QĐ648)
     "mat_tep_drive": "Tệp gốc của {ten} không còn trên Google Drive nên không khôi phục được.",  # TẠM (T121b-05, QĐ648)
     "loi_drive": "Chưa tải được {ten} từ Google Drive. Thử lại sau.",                        # TẠM (T121b-05, QĐ648)
+    "lech_bam": "Tệp gốc của {ten} trên Google Drive đã khác bản đã nạp nên không khôi phục được.",   # TẠM (T121b-05 M9, QĐ648)
 }
 
 
@@ -540,7 +541,8 @@ def _ban_hien(h16: str, thumuc) -> str | None:
 def khoi_phuc(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
     """0.12.1b T121b-05 (QĐ504, QĐ506; CDA 6.12 P6): khôi phục 01 bản cũ (đã gỡ / đã bị thay) = tải lại tệp gốc từ Drive theo
     B02 vào tệp tạm `tam_kho/` rồi chạy chuỗi nạp; còn bản đang dùng thay cho nó → 01 lần THAY (T121b-04), không còn → nạp lại.
-    Tệp không còn trên Drive → 409 `mat_tep_drive`; Drive lỗi → 502 `loi_drive`; vượt 300 MB → 413 – bản hiện tại giữ nguyên."""
+    Tệp không còn trên Drive → 409 `mat_tep_drive`; Drive lỗi → 502 `loi_drive`; vượt 300 MB → 413; tệp tải về khác mã băm
+    B02 đã nạp (CDA M9) → 409 `lech_bam` – bản hiện tại giữ nguyên."""
     t = _doc_h16(nhom_id, h16, p, thumuc)
     if not t["go_luc"]:
         raise LoiKho(409, "dang_dung", CHU["dang_dung"].format(ten=t["ten"]))
@@ -555,7 +557,7 @@ def khoi_phuc(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> di
         cn.close()
     cn = ketnoi.mo("Hotho", thumuc)
     try:
-        r = cn.execute("SELECT drive_file_id FROM filegoc WHERE id = ?", (fg,)).fetchone() if fg else None
+        r = cn.execute("SELECT drive_file_id, mabam_sha256 FROM filegoc WHERE id = ?", (fg,)).fetchone() if fg else None
     finally:
         cn.close()
     if not r or not r[0]:
@@ -579,6 +581,11 @@ def khoi_phuc(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> di
         _f04("khoiphuc", f"H16 {t['id']}: tải Drive lỗi ({type(e).__name__})", ketqua="loi", nguoi_id=p["nguoidung_id"], thumuc=thumuc)
         raise LoiKho(502, "loi_drive", CHU["loi_drive"].format(ten=t["ten"])) from None
     tep, mabam, co = w.xong()
+    if r[1] and mabam != r[1]:   # CDA M9 (QĐ504, QĐ506): chỉ khôi phục ĐÚNG bản đã nạp – tệp trên Drive bị sửa → không nạp
+        tep.unlink(missing_ok=True)
+        _f04("khoiphuc", f"H16 {t['id']}: tệp gốc trên Drive khác mã băm đã nạp", ketqua="loi", nguoi_id=p["nguoidung_id"],
+             thumuc=thumuc)
+        raise LoiKho(409, "lech_bam", CHU["lech_bam"].format(ten=t["ten"]))
     _f04("khoiphuc", f"khôi phục H16 {t['id']} ({co} byte)" + (f", thay H16 {hien}" if hien else ""), nguoi_id=p["nguoidung_id"],
          thumuc=thumuc)
     return bat_dau(truoc, p, t["ten"], tep, mabam, co, thumuc, True, hien)
