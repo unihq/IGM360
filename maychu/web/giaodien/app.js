@@ -6873,8 +6873,8 @@ function khnVeDs() {
   if (KHN.cuMo) { e.innerHTML = (KHN.cu || []).map(khnHtmlCu).join(''); return; }   // M12: bản cũ
   const ds = KHN.ds || [];
   e.innerHTML = (ds.length ? ds.map(khnHtmlDong).join('') : '<div class="khn-rong">' + khnIc('files', 'var(--phu)', 32) + '<div>' + khnC(CHU_KHN.K18) + '</div></div>')   // M3
-    + (KHN.soCu ? '<button type="button" class="khn-culoi" data-khn-culoi>' + khnIc('archive-restore', 'var(--phu)', 16) + '<span class="f1">' + esc(CHU_KHN.cu)
-      + '</span><span class="khn-so">' + hai(KHN.soCu) + '</span>' + khnIc('chevron-right', 'var(--phu)', 16) + '</button>' : '');   // M12: lối vào, ẩn khi 00
+    + (KHN.soCu && (KHN.drive || {noi: true}).noi ? '<button type="button" class="khn-culoi" data-khn-culoi>' + khnIc('archive-restore', 'var(--phu)', 16) + '<span class="f1">' + esc(CHU_KHN.cu)
+      + '</span><span class="khn-so">' + hai(KHN.soCu) + '</span>' + khnIc('chevron-right', 'var(--phu)', 16) + '</button>' : '');   // M12: lối vào, ẩn khi 00 / Drive chưa nối (CPO tự áp theo QĐ812)
 }
 function khnHtmlCu(x) {   // M12: tên · "Đã thay · {ngày}" (replace) / "Đã gỡ · {ngày}" (file-x), màu --phu; ⋯ → Khôi phục
   const thay = x.loai === 'thay', c = khnD(thay ? CHU_KHN.cuThay : CHU_KHN.cuGo, {'ngày': x.ngay || ''});

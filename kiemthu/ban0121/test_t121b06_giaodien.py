@@ -61,7 +61,7 @@ class KiemNganKho(unittest.TestCase):
                     "cuGoiy: 'Khôi phục là tải lại tệp gốc từ Google Drive rồi đọc lại.'"):
             self.assertIn(chu, self.js)
         self.assertIn("// TẠM – M12 Khôi phục", self.js)
-        self.assertIn("(KHN.soCu ? '<button type=\"button\" class=\"khn-culoi\" data-khn-culoi>'", self.js)   # ẩn khi 00
+        self.assertIn("(KHN.soCu && (KHN.drive || {noi: true}).noi ? '<button type=\"button\" class=\"khn-culoi\" data-khn-culoi>'", self.js)   # ẩn khi 00 / Drive chưa nối (QĐ812)
         self.assertIn("khnDuong(ma, '/cu')", self.js)
         self.assertIn("'/khoiphuc'", self.js)
         self.assertIn("(x.ban_hien ? ' ' + khnD(khnC(CHU_KHN.kpThan2)", self.js)       # bản đã gỡ: bỏ câu 2
