@@ -1293,6 +1293,20 @@ async def thay_kho(ma: str, h16: str, request: Request, p: dict = Depends(can_da
         raise _loi(e) from None
 
 
+@router.post("/nhomtc/{ma}/kho/{h16}/khoiphuc")
+async def khoiphuc_kho(ma: str, h16: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.1b T121b-05 (QĐ506; CDA 6.12 P6): khôi phục 01 bản cũ từ tệp gốc trên Drive. Trả như nạp ({ketqua: dang_nap,
+    tailieu_id} | giong_het). 404 · 409 `dang_dung` / `mat_tep_drive` / `can_drive` / `dang_boc` / `dang_thay` · 413 · 502 `loi_drive` · 507."""
+    from maychu.dulieu import kho as khotl
+    try:
+        return await asyncio.to_thread(khotl.khoi_phuc, ma, h16, p)
+    except khotl.LoiKho as e:
+        if e.ma == "khong_co":
+            raise HTTPException(404, CHU_KHONG_CO_TC) from None
+        ghi_f04(khotl.LOAI, "khoiphuc", f"từ chối khôi phục kho: {e.ma}", ketqua="bichan", nguoi_id=p["nguoidung_id"])
+        raise HTTPException(e.ma_http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})}) from None
+
+
 @router.delete("/nhomtc/{ma}/kho/{h16}")
 def go_kho(ma: str, h16: str, p: dict = Depends(can_dang_nhap)):
     """0.12.1b T121b-03 (QĐ504, QĐ810; CDA 6.12 P5): gỡ 01 tài liệu khỏi kho của project `ma`. 200 {ketqua: da_go,

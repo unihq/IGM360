@@ -8,6 +8,7 @@ Gọi API bằng httpx (thư viện đã duyệt, QĐ80); không thêm thư vi�
 - Đẩy theo hàng chờ M01; lỗi thì thử lại sau 05, 10, 20... phút, tối đa 06 giờ; đẩy xong mới xóa tệp tạm trên VPS.
 """
 import json
+import re
 import secrets
 import threading
 import time
@@ -202,6 +203,27 @@ def day_tep_kho(tep: Path, ten: str, ma_h15: str, thumuc: Path | None = None, cl
     if not ma:
         raise ValueError("Drive không trả mã tệp")
     return ma
+
+
+_MA_DRIVE = re.compile(r"[A-Za-z0-9_-]{10,200}")
+
+
+def tai_tep(drive_id: str, ghi, thumuc: Path | None = None, client=None) -> None:
+    """0.12.1b T121b-05 (CDA 6.12 P6): tải 01 tệp do IGM360 đẩy lên (quyền `drive.file` sẵn có, 0 quyền mới) bằng `alt=media`,
+    đọc theo khối 64 KB và chuyển từng khối cho `ghi` (bên gọi giữ tệp tạm, trần 300 MB) – không đọc cả tệp vào bộ nhớ.
+    Chưa nối → LookupError; tệp không còn trên Drive (anh tự xóa, QĐ504) → FileNotFoundError; mã sai → ValueError."""
+    if not isinstance(drive_id, str) or not _MA_DRIVE.fullmatch(drive_id):
+        raise ValueError("mã tệp Drive không hợp lệ")
+    if not dang_noi(thumuc):
+        raise LookupError("Chưa kết nối Drive")
+    c = _client(client)
+    h = {"Authorization": f"Bearer {_ma(thumuc, c)}"}
+    with c.stream("GET", f"{URL_API}/{drive_id}", params={"alt": "media"}, headers=h) as r:
+        if r.status_code == 404:
+            raise FileNotFoundError("tệp không còn trên Drive")
+        r.raise_for_status()
+        for khoi in r.iter_bytes(65536):
+            ghi(khoi)
 
 
 def _ten_tren_drive(tep: Path) -> str:

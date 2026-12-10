@@ -73,18 +73,22 @@ def dung(doan: list[dict], ten: dict[str, str], ma: str | None = None, tran: int
                               a=d["dong_dau"], b=d["dong_cuoi"], chu=d["noidung"]))
            for i, d in enumerate(doan, 1)]
     mo, dong = THE_MO.format(ma=ma), THE_DONG.format(ma=ma)
+    def dong_bo(bo) -> str:
+        ten_bo = "; ".join(dict.fromkeys(t for t, _ in bo[:SO_TEN_BO])) + ("; …" if len(bo) > SO_TEN_BO else "")
+        return CHU["bo"].format(k=_so(len(bo)), tran=f"{tran:,}".replace(",", "."), ten=ten_bo)
+
     co = len(CHU["dau"]) + 4 + len(mo) + len(dong) + 4
     vao: list[str] = []
-    for _ten_muc, chu in muc:
-        if vao and co + len(chu) + 2 > tran:
+    for i, (_ten_muc, chu) in enumerate(muc):
+        sau = muc[i + 1:]                                              # QA KB2: dòng "Còn … đoạn" cũng nằm trong trần
+        if vao and co + len(chu) + 2 + (len(dong_bo(sau)) + 2 if sau else 0) > tran:
             break
         vao.append(chu)
         co += len(chu) + 2
     bo = muc[len(vao):]
     ra = [CHU["dau"].format(n=_so(len(vao))), mo, *vao]
     if bo:
-        ten_bo = "; ".join(dict.fromkeys(t for t, _ in bo[:SO_TEN_BO])) + ("; …" if len(bo) > SO_TEN_BO else "")
-        ra.append(CHU["bo"].format(k=_so(len(bo)), tran=f"{tran:,}".replace(",", "."), ten=ten_bo))
+        ra.append(dong_bo(bo))
     ra.append(dong)
     return "\n\n".join(ra), doan[:len(vao)]
 

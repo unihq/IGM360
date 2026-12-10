@@ -60,6 +60,9 @@ CHU = {
     "da_go_thay": "{ten} đã gỡ khỏi kho nên không thay được. Nạp tệp mới.",                  # TẠM (T121b-04, QĐ648)
     "dang_thay": "{ten} đang được thay bằng bản khác. Chờ xong rồi thao tác lại.",           # TẠM (T121b-04, QĐ648)
     "da_thay": "{ten} đã được thay bằng bản mới. Thao tác trên bản mới.",                    # TẠM (T121b-04, QĐ648)
+    "dang_dung": "{ten} đang là bản AI dùng, không cần khôi phục.",                          # TẠM (T121b-05, QĐ648)
+    "mat_tep_drive": "Tệp gốc của {ten} không còn trên Google Drive nên không khôi phục được.",  # TẠM (T121b-05, QĐ648)
+    "loi_drive": "Chưa tải được {ten} từ Google Drive. Thử lại sau.",                        # TẠM (T121b-05, QĐ648)
 }
 
 
@@ -514,6 +517,71 @@ def _ghi_xong(thumuc, h16: str, thay_cho: str | None, **cot) -> None:
             raise
     finally:
         cn.close()
+
+
+def _ban_hien(h16: str, thumuc) -> str | None:
+    """Bản đang dùng thay cho `h16` (đi theo chuỗi `thay_cho_id`, chỉ bản đã vào kho); chuỗi kết thúc ở bản đã gỡ → None."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cur = h16
+        for _ in range(1000):
+            r = cn.execute("SELECT id, go_luc FROM tailieu_gan WHERE thay_cho_id = ? AND boc_trangthai IN " + chimuc.SQL_DA_VAO_KHO
+                           + " ORDER BY rowid DESC LIMIT 1", (cur,)).fetchone()
+            if not r:
+                return None
+            if r[1] is None:
+                return r[0]
+            cur = r[0]
+        return None
+    finally:
+        cn.close()
+
+
+def khoi_phuc(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
+    """0.12.1b T121b-05 (QĐ504, QĐ506; CDA 6.12 P6): khôi phục 01 bản cũ (đã gỡ / đã bị thay) = tải lại tệp gốc từ Drive theo
+    B02 vào tệp tạm `tam_kho/` rồi chạy chuỗi nạp; còn bản đang dùng thay cho nó → 01 lần THAY (T121b-04), không còn → nạp lại.
+    Tệp không còn trên Drive → 409 `mat_tep_drive`; Drive lỗi → 502 `loi_drive`; vượt 300 MB → 413 – bản hiện tại giữ nguyên."""
+    t = _doc_h16(nhom_id, h16, p, thumuc)
+    if not t["go_luc"]:
+        raise LoiKho(409, "dang_dung", CHU["dang_dung"].format(ten=t["ten"]))
+    try:
+        truoc = kiem_truoc(nhom_id, p, t["ten"], thumuc)
+    except LoiKho as e:
+        raise LoiKho(e.ma_http, e.ma, e.chu or chu_loi(e.ma, t["ten"])) from None
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        (fg,) = cn.execute("SELECT filegoc_id FROM tailieu_gan WHERE id = ?", (t["id"],)).fetchone()
+    finally:
+        cn.close()
+    cn = ketnoi.mo("Hotho", thumuc)
+    try:
+        r = cn.execute("SELECT drive_file_id FROM filegoc WHERE id = ?", (fg,)).fetchone() if fg else None
+    finally:
+        cn.close()
+    if not r or not r[0]:
+        raise LoiKho(409, "mat_tep_drive", CHU["mat_tep_drive"].format(ten=t["ten"]))
+    hien = _ban_hien(t["id"], thumuc)
+    if hien:
+        kiem_ban_cu(nhom_id, hien, p, thumuc)                           # bản đang dùng đang bóc / đang được thay → từ chối
+    from maychu.ketnoi import drive
+    w = TepNhan(os.path.splitext(t["ten"])[1].lower(), thumuc)
+    try:
+        drive.tai_tep(r[0], w.ghi, thumuc)
+    except LoiKho as e:                                                 # 413 vượt 300 MB (TepNhan đã xóa tệp tạm)
+        w.huy()
+        raise LoiKho(e.ma_http, e.ma, e.chu or chu_loi(e.ma, t["ten"])) from None
+    except FileNotFoundError:
+        w.huy()
+        _f04("khoiphuc", f"H16 {t['id']}: tệp gốc không còn trên Drive", ketqua="loi", nguoi_id=p["nguoidung_id"], thumuc=thumuc)
+        raise LoiKho(409, "mat_tep_drive", CHU["mat_tep_drive"].format(ten=t["ten"])) from None
+    except Exception as e:  # noqa: BLE001
+        w.huy()
+        _f04("khoiphuc", f"H16 {t['id']}: tải Drive lỗi ({type(e).__name__})", ketqua="loi", nguoi_id=p["nguoidung_id"], thumuc=thumuc)
+        raise LoiKho(502, "loi_drive", CHU["loi_drive"].format(ten=t["ten"])) from None
+    tep, mabam, co = w.xong()
+    _f04("khoiphuc", f"khôi phục H16 {t['id']} ({co} byte)" + (f", thay H16 {hien}" if hien else ""), nguoi_id=p["nguoidung_id"],
+         thumuc=thumuc)
+    return bat_dau(truoc, p, t["ten"], tep, mabam, co, thumuc, True, hien)
 
 
 def go(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:

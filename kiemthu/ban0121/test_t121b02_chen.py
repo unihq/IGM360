@@ -6,6 +6,7 @@ project có tài liệu khớp → câu gửi cả Claude và Codex mở đầu 
 project người khác → 0 khối; câu lệnh nằm trong tài liệu ở TRONG khung; phần trừ lịch sử cộng đúng độ dài khối; F04 ghi mã
 H16 + số đoạn, 0 chữ tài liệu; lượt không phải Trò chuyện → 0 khối; 01 bài gửi tin thật qua `POST /api/trochuyen`.
 """
+import unittest
 from unittest import mock
 
 from kiemthu.ban0110.khung_p13 import NenP13
@@ -203,6 +204,20 @@ class KiemDoDai(NenChen):
         with mock.patch.object(chimuc, "tim", side_effect=RuntimeError("hỏng")):
             self.hoi(self.cuoc_trong(self.h15), "doanh thu")
         self.assertNotIn(kho_chen.CHU["dau"].split("{")[0], self.cau_claude[-1])
+
+
+class KiemTranKhoi(unittest.TestCase):
+    def test_dong_bo_nam_trong_tran(self):                                             # QA KB2: 06 đoạn × 1.400 + tên dài ≤ 9.000
+        doan = [{"h16": f"H{i}", "tieude": "trang 1", "dong_dau": 1, "dong_cuoi": 9, "noidung": "x" * 1400} for i in range(6)]
+        ten = {f"H{i}": f"Ten_tep_rat_dai_{i}_" + "a" * 160 + ".pdf" for i in range(6)}
+        for tran in (9000, 6000, 4000, 3200):
+            with self.subTest(tran=tran):
+                chu, vao = kho_chen.dung(doan, ten, "0" * 16, tran)
+                self.assertLessEqual(len(chu), tran)
+                self.assertLess(len(vao), 6)
+                self.assertIn("[Còn", chu)
+        chu, vao = kho_chen.dung(doan[:1], ten, "0" * 16, 100)                         # đoạn đầu luôn đủ
+        self.assertEqual(len(vao), 1)
 
 
 class KiemHopDongHaiDau(NenChen):
