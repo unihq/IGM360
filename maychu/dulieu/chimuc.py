@@ -6,7 +6,7 @@
   Tệp không có dòng H16 `xong` (mồ côi, vd. sau Quay về) → không đưa vào chỉ mục, không tự xóa, F04 ghi danh sách (K8).
 - Dựng lại theo dấu vân tay (đường + cỡ + giờ sửa), chỉ đọc lại tệp đổi; có dấu `.bonao_chimuc_cu` (khôi phục bản nén,
   `saoluu.py` 546–547) hoặc đổi `PHIENBAN_CHIMUC` → dựng lại hết rồi xóa dấu (K10).
-- Mã H15 là cột của đoạn để 0.12.1b lọc ngay trong câu SQL (K10). Chưa có hàm tìm cho người dùng (0.12.1b).
+- Mã H15 là cột của đoạn để lọc ngay trong câu SQL (K10); hàm tìm `tim` ở cuối tệp (0.12.1b T121b-01).
 - Chuẩn hóa chữ: `timchu.chuanhoa` (đ → d) + FTS5 `unicode61 remove_diacritics 2`, cùng 01 hàm ở 02 phía (AGENTS dulieu).
 
 Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa server/memory_index.py: lược đồ `index_meta` / `memory_sources` /
@@ -19,9 +19,11 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sqlite3
 import threading
 import time
+import unicodedata
 from pathlib import Path
 
 from maychu.dulieu import bonao, ketnoi, timchu
@@ -267,3 +269,111 @@ def kiem(ma: str = bonao.CHUNG, thumuc: Path | None = None) -> bool:
             cn.close()
     except (sqlite3.DatabaseError, OSError, ValueError):
         return False
+
+
+# ---- 0.12.1b T121b-01: tìm kho (QĐ463, QĐ479 L1 L2, QĐ805; CDA phiếu 24 mục 6.5 A1, 6.12 (2), P7) -----------------------
+# Lấy cách chấm của mã nguồn bên thứ ba (commit 91b5c0aa server/memory_index.py `_norm` 51–55, `_terms` 112–115,
+# `retrieve` 547–696; MIT): từ hỏi bỏ dấu, bỏ từ đệm, tối đa 16 từ; FTS5 khớp tiền tố từng từ (OR); điểm đoạn
+# 0,22 + tỉ lệ từ hỏi có trong đoạn × 0,72 (trần 0,98); độ tin = điểm đầu × 0,65 + độ phủ × 0,35; dưới ngưỡng 0,38 → 0 đoạn.
+# Viết lại: lọc project + danh sách tài liệu hợp lệ ngay trong câu SQL (K10); bỏ mục "luôn gửi", nới theo đồ thị, đọc lại
+# tệp nguồn, mâu thuẫn (thuộc mục tri thức – 0.12.2); bỏ đoạn chỉ khớp tiền tố mà không có từ hỏi nào (CTO, QĐ723).
+SO_DOAN_CHEN = 6          # QĐ479 L1
+NGUONG_TIN = 0.38         # QĐ479 L2
+TOI_DA_TU = 16         # mã gốc: 16 từ của câu hỏi (+ trạng thái việc – IGM360 không có)
+UNG_VIEN = 20
+_TU_RE = re.compile(r"[^\W_]{2,}", re.UNICODE)
+_TU_DEM = frozenset({"cua", "cho", "voi", "nhung", "mot", "nay", "kia", "the", "anh", "toi", "co", "khong", "la", "gi",
+                     "nho", "and", "for", "that", "what", "does"})
+
+
+def _bo_dau(chu: str) -> list[str]:
+    """Các từ (≥ 02 ký tự) đã đổi đ → d, bỏ dấu, chữ thường – cùng cách FTS5 `remove_diacritics 2` tách."""
+    tho = unicodedata.normalize("NFKD", timchu.chuanhoa(chu).casefold())
+    return _TU_RE.findall("".join(c for c in tho if not unicodedata.combining(c)))
+
+
+def tu_hoi(chu: str) -> list[str]:
+    return [x for x in dict.fromkeys(_bo_dau(chu)) if x not in _TU_DEM][:TOI_DA_TU]
+
+
+def _h16_hop_le(thumuc: Path | None, nhom_ids: list[str]) -> list[str]:
+    """CDA 6.12 (2): H16 kho của các project người hỏi, chưa gỡ, đã vào kho – đọc lúc tìm (gỡ / bóc lại sau khi dựng
+    chỉ mục cũng bị loại ngay)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        dau = ",".join("?" for _ in nhom_ids)
+        return [r[0] for r in cn.execute(
+            f"SELECT id FROM tailieu_gan WHERE loai = 'kho' AND go_luc IS NULL AND boc_trangthai IN {SQL_DA_VAO_KHO}"
+            f" AND nhom_id IN ({dau})", tuple(nhom_ids))]
+    finally:
+        cn.close()
+
+
+def _sua_hong(ma: str, thumuc: Path | None) -> None:
+    """Chỉ mục hỏng → xóa tệp, dựng lại từ thư mục bộ não (như `antoan` T121a-04; chỉ mục không sao lưu – K10)."""
+    with _KHOA:
+        if kiem(ma, thumuc):
+            return
+        p = duong(ma, thumuc)
+        for x in (p, p.with_name(p.name + "-wal"), p.with_name(p.name + "-shm")):
+            x.unlink(missing_ok=True)
+        dung_lai(ma, thumuc, ep=True)
+
+
+def _ung_vien(ma: str, thumuc: Path | None, tu: list[str], nhom_ids: list[str], h16: list[str]) -> list[tuple]:
+    khop = " OR ".join('"' + t.replace('"', "") + '"*' for t in tu)
+    n1, n2 = ",".join("?" for _ in nhom_ids), ",".join("?" for _ in h16)
+    cn = mo(ma, thumuc)
+    try:
+        if _meta(cn, "phienban") is None:
+            cn.close()
+            dung_lai(ma, thumuc)
+            cn = mo(ma, thumuc)
+        return cn.execute(
+            "SELECT d.id, t.tailieu_id, d.nhom_id, d.tieude, d.dong_dau, d.dong_cuoi, d.noidung, bm25(chimuc_tim) AS hang"
+            " FROM chimuc_tim JOIN chimuc_doan d ON d.id = chimuc_tim.rowid JOIN chimuc_tep t ON t.duong = d.duong"
+            f" WHERE chimuc_tim MATCH ? AND d.nhom_id IN ({n1}) AND t.tailieu_id IN ({n2})"
+            " ORDER BY hang LIMIT ?", (khop, *nhom_ids, *h16, UNG_VIEN)).fetchall()
+    finally:
+        cn.close()
+
+
+def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thumuc: Path | None = None) -> dict:
+    """Tìm đoạn kho khớp câu hỏi trong các project `nhom_ids` (của chính người hỏi – người gọi kiểm). Trả
+    {doan: [{h16, nhom_id, tieude, dong_dau, dong_cuoi, noidung, diem}], do_tin, do_phu}; không ghi F04 (đoạn là chữ tài liệu)."""
+    rong = {"doan": [], "do_tin": 0.0, "do_phu": 0.0}
+    tu = tu_hoi(cau)
+    nhom_ids = [x for x in dict.fromkeys(nhom_ids or []) if x]
+    if not tu or not nhom_ids:
+        return rong
+    h16 = _h16_hop_le(thumuc, nhom_ids)
+    if not h16:
+        return rong
+    try:
+        hang = _ung_vien(ma, thumuc, tu, nhom_ids, h16)
+    except sqlite3.DatabaseError:
+        hang = None
+    if not hang and not kiem(ma, thumuc):
+        _sua_hong(ma, thumuc)
+        hang = _ung_vien(ma, thumuc, tu, nhom_ids, h16)
+    bo = set(tu)
+    chon = []
+    for thu, r in enumerate(hang or []):
+        trung = len(bo & set(_bo_dau(r[3] + " " + r[6])))
+        if not trung:
+            continue
+        chon.append((min(0.98, 0.22 + trung / len(tu) * 0.72), -thu, r))
+    chon.sort(key=lambda x: (-x[0], -x[1]))
+    chon = chon[:max(1, min(int(toi_da or SO_DOAN_CHEN), SO_DOAN_CHEN))]
+    if not chon:
+        return rong
+    gom = set()
+    for _, _, r in chon:
+        gom.update(_bo_dau(r[3] + " " + r[6]))
+    do_phu = len(bo & gom) / len(bo)
+    do_tin = min(1.0, chon[0][0] * 0.65 + do_phu * 0.35)
+    if do_tin < NGUONG_TIN:
+        return {"doan": [], "do_tin": round(do_tin, 6), "do_phu": round(do_phu, 6)}
+    return {"doan": [{"h16": r[1], "nhom_id": r[2], "tieude": r[3], "dong_dau": r[4], "dong_cuoi": r[5], "noidung": r[6],
+                      "diem": round(d, 6)} for d, _, r in chon],
+            "do_tin": round(do_tin, 6), "do_phu": round(do_phu, 6)}
