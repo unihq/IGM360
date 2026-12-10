@@ -1,0 +1,194 @@
+"""Móc PreToolUse `Read|Grep|Glob` của lượt Trò chuyện Claude có kho (0.12.1b T121b-08; QĐ543 K2, QĐ805; CDA phiếu 24 mục
+6.12 P1 cột B, 6.19 Đ3, Đ7; thử thật T121b-10 E1–E13 trên Claude Code 2.1.331, 2.1.337 – `Thuthat_IGM360/thu_kho_t10.py`).
+
+CLI chạy `<python> -I moc_kho.py <tệp phạm vi của lượt>` (đường ghép bằng `shlex.quote` ở `congai._caidat_claude`), đưa JSON
+lần gọi công cụ vào stdin. Tệp phạm vi (máy chủ ghi lúc dựng `--settings`, trong `tam_luot/_duyet/<lượt>/` – AI không đọc
+được) = {"kho": thư mục kho, "h16": [mã tài liệu hợp lệ], "dem": tệp đếm}. Chỉ thư viện chuẩn.
+
+Lớp chặn chính là CLI: `blockReadsOutsideWorkingDirectories` + `--add-dir` đúng 01 thư mục kho + luật `deny` (E1–E13). Móc là
+lớp thêm, chỉ xét đường NẰM TRONG thư mục kho (theo chữ hoặc theo `realpath`):
+  (0) công cụ khác / JSON hỏng → không trả quyết định; thiếu / hỏng tệp phạm vi → `deny` mọi `Read|Grep|Glob`;
+  (1) đường dưới thư mục kho mà `realpath` ra ngoài (liên kết tượng trưng) → `deny` (Đ3);
+  (2) `Read` tệp không phải `<H16 hợp lệ>.md` (tệp mồ côi, tài liệu đã gỡ) → `deny`; `Grep` / `Glob` khi thư mục kho có
+      mục lạ (không phải `<H16 hợp lệ>.md`) → `deny` (không lọc được từng tệp) – hướng dẫn dùng `Read`;
+  (3) `Read` tệp > 8.000 ký tự mà không có `limit`, hoặc khoảng `offset` / `limit` > 8.000 ký tự → `deny` kèm cách đọc theo
+      đoạn (A4);
+  (4) đếm lần chạm kho trong khóa tệp (`flock` – các lần gọi cùng 01 tin chạy SONG SONG, E7): lần thứ 04 → `deny` (A3);
+  (5) đạt → không trả quyết định (luật CLI quyết). Đường ngoài kho (tệp đính kèm của lượt) → không đếm.
+Đ7: không ghi tham số, không ghi chữ tài liệu ở đâu cả.
+"""
+import json
+import os
+import sys
+
+CONGCU = ("Read", "Grep", "Glob")
+DONG_TOIDA = 2000   # `Read` của Claude Code cắt mỗi dòng dài hơn 2.000 ký tự
+TOIDA_LAN = 3
+TRAN_DOC = 8000
+# Chữ gửi AI (CLI thêm tiền tố "PreToolUse:Read hook error:") – TẠM T121b-08 (QĐ648; bảng chữ tạm của bản)
+LY_DO = {
+    "het_lan": "IGM360: đã đọc kho 03 lần trong lượt này. Trả lời bằng phần đã đọc.",
+    "ngoai": "IGM360: tệp này không thuộc kho của thư mục trò chuyện này.",
+    "khong_co": "IGM360: tài liệu này không còn trong kho. Chỉ đọc các tệp có tên trong danh sách kho của câu hỏi.",
+    "quet": "IGM360: không tìm / liệt kê được cả thư mục kho lúc này. Đọc từng tệp bằng Read.",
+    "dai": ("IGM360: tệp dài {n} ký tự, mỗi lần đọc tối đa {tran} ký tự. Đọc theo đoạn bằng Read với offset và limit"
+            " (số dòng), ví dụ offset=1, limit={goi_y}."),
+}
+
+
+def _trong(con: str, cha: str) -> bool:
+    try:
+        return os.path.commonpath([con, cha]) == cha
+    except ValueError:
+        return False
+
+
+def _duong(v: dict) -> str | None:
+    ti = v.get("tool_input")
+    if not isinstance(ti, dict):
+        return None
+    p = ti.get("file_path") if v.get("tool_name") == "Read" else ti.get("path")
+    if not isinstance(p, str) or not p or "\x00" in p:
+        return None
+    cwd = v.get("cwd")
+    if not os.path.isabs(p):
+        if not isinstance(cwd, str) or not os.path.isabs(cwd):
+            return None
+        p = os.path.join(cwd, p)
+    return os.path.abspath(p)
+
+
+def _khoa(fd: int, bat: bool) -> None:
+    """Khóa riêng tệp đếm: Linux `flock` (máy chủ); Windows `msvcrt.locking` byte 0 (máy làm mã chạy bài kiểm)."""
+    try:
+        import fcntl
+    except ImportError:
+        import msvcrt
+        os.lseek(fd, 0, 0)
+        msvcrt.locking(fd, msvcrt.LK_LOCK if bat else msvcrt.LK_UNLCK, 1)
+        return
+    fcntl.flock(fd, fcntl.LOCK_EX if bat else fcntl.LOCK_UN)
+
+
+def _dem(tep: str) -> int:
+    """Tăng số đếm trong khóa tệp; trả số sau khi tăng."""
+    fd = os.open(tep, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        _khoa(fd, True)
+        os.lseek(fd, 0, 0)
+        try:
+            n = int(os.read(fd, 32) or b"0")
+        except ValueError:
+            n = TOIDA_LAN
+        n += 1
+        os.lseek(fd, 0, 0)
+        os.ftruncate(fd, 0)
+        os.write(fd, str(n).encode())
+        _khoa(fd, False)
+        return n
+    finally:
+        os.close(fd)
+
+
+def _co_ky_tu(p: str) -> int:
+    with open(p, encoding="utf-8", errors="replace") as f:
+        return len(f.read())
+
+
+def _khoang(p: str, offset, limit) -> int:
+    """Số ký tự của các dòng [offset, offset + limit) (đếm từ 1, như `Read`)."""
+    a = offset if isinstance(offset, int) and not isinstance(offset, bool) and offset > 0 else 1
+    n, co = 0, 0
+    with open(p, encoding="utf-8", errors="replace") as f:
+        for i, dong in enumerate(f, 1):
+            if i < a:
+                continue
+            if n >= limit:
+                break
+            co += min(len(dong), DONG_TOIDA)
+            n += 1
+    return co
+
+
+def xet(v, pv: dict | None) -> tuple[str | None, str]:
+    """(quyết định, lý do); None = không trả quyết định."""
+    if not isinstance(v, dict) or v.get("tool_name") not in CONGCU:
+        return None, ""
+    if not pv or not isinstance(pv.get("kho"), str):
+        return "deny", LY_DO["ngoai"]
+    kho = os.path.realpath(pv["kho"])
+    p = _duong(v)
+    if p is None:
+        return None, ""                                               # không đường: CLI xét theo thư mục làm việc
+    that = os.path.realpath(p)
+    chu_trong, that_trong = _trong(p, os.path.abspath(pv["kho"])) or _trong(p, kho), _trong(that, kho)
+    if not chu_trong and not that_trong:
+        return None, ""                                               # ngoài kho: không đếm (tệp đính kèm của lượt)
+    if not that_trong:
+        return "deny", LY_DO["ngoai"]                                 # (1) liên kết ra ngoài
+    hop_le = {f"{x}.md" for x in pv.get("h16") or [] if isinstance(x, str)}
+    ten = v["tool_name"]
+    ti = v.get("tool_input") or {}
+    if ten == "Read":
+        if os.path.dirname(that) != kho or os.path.basename(that) not in hop_le or os.path.islink(p):
+            return "deny", LY_DO["khong_co"]                          # (2)
+    else:
+        try:
+            muc = os.listdir(kho)
+        except OSError:
+            return "deny", LY_DO["quet"]
+        if any(m not in hop_le or os.path.islink(os.path.join(kho, m)) for m in muc):
+            return "deny", LY_DO["quet"]                              # (2) có mục lạ – không lọc được từng tệp
+    if ten == "Read":
+        try:
+            co = _co_ky_tu(that)
+            lim = ti.get("limit")
+            if co > TRAN_DOC:
+                if not isinstance(lim, int) or isinstance(lim, bool) or lim <= 0 or _khoang(that, ti.get("offset"), lim) > TRAN_DOC:
+                    return "deny", LY_DO["dai"].format(n=f"{co:,}".replace(",", "."), tran="8.000", goi_y=60)   # (3)
+        except OSError:
+            return "deny", LY_DO["khong_co"]
+    try:
+        if _dem(pv["dem"]) > TOIDA_LAN:
+            return "deny", LY_DO["het_lan"]                           # (4)
+    except (OSError, KeyError, TypeError):
+        return "deny", LY_DO["het_lan"]
+    return None, ""
+
+
+def chay(argv: list, vao: str) -> str:
+    pv = None
+    try:
+        if argv and argv[0]:
+            with open(argv[0], encoding="utf-8") as f:
+                pv = json.load(f)
+    except (OSError, ValueError):
+        pv = None
+    try:
+        v = json.loads(vao)
+    except ValueError:
+        v = None
+    try:
+        qd, ly = xet(v, pv)
+    except Exception:  # noqa: BLE001 - lỗi bất ngờ: chặn nếu đường chạm kho
+        qd, ly = ("deny", LY_DO["ngoai"]) if isinstance(v, dict) and v.get("tool_name") in CONGCU else (None, "")
+    if qd is None:
+        return ""
+    return json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": qd,
+                                              "permissionDecisionReason": ly}})
+
+
+def main() -> int:
+    try:
+        vao = sys.stdin.buffer.read().decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001
+        vao = ""
+    ra = chay(sys.argv[1:], vao)
+    if ra:
+        sys.stdout.write(ra + "\n")
+        sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
