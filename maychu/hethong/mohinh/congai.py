@@ -1592,7 +1592,7 @@ CHU_KHO_CL = {
     "dong": "{h16}.md – {ten}",
     "bo": "[Còn {k} tài liệu không liệt kê ở đây.]",
     # CDA M14 (B3): tài liệu nạp trước khi tách dòng có dòng dài hơn mức Read hiện được
-    "dai": ("Tài liệu có dấu (*) có dòng dài hơn 2.000 ký tự: Read chỉ hiện 2.000 ký tự đầu của dòng đó. Cần phần sau thì báo"
+    "dai": ("Tài liệu có dấu (*) có dòng dài hơn 8.000 ký tự: dòng đó không đọc được bằng Read. Cần phần đó thì báo"
             " người dùng thay tài liệu đó bằng chính tệp gốc để máy chủ đọc lại."),
     "dau_sao": " (*)",
 }

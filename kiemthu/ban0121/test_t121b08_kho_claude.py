@@ -133,7 +133,7 @@ class KiemCaiDat(NenT08):
     def test_tai_lieu_cu_dong_dai_co_dau(self):                                             # CDA M14 (B3)
         self.goi()
         self.assertNotIn(congai.CHU_KHO_CL["dai"], self.vao[-1])
-        h16b = self.nap("Bản cũ 01 dòng.pdf", "## trang 1\n\n" + "chữ " * 700 + "\n")
+        h16b = self.nap("Bản cũ 01 dòng.pdf", "## trang 1\n\n" + "chữ " * 2100 + "\n")   # 8.400 ký tự > trần đọc (E14)
         self.goi()
         cau = self.vao[-1]
         self.assertIn(congai.CHU_KHO_CL["dai"], cau)
@@ -282,6 +282,14 @@ class KiemMoc(NenT08):
         goi_y = int(re.search(r"limit=(\d+)", r["permissionDecisionReason"]).group(1))
         self.assertEqual(goi_y, 4)
         self.assertIsNone(self.doc(p, offset=1, limit=goi_y))                                # đọc đúng gợi ý → không bị từ chối lại
+
+    def test_dong_dai_hon_tran_bi_chan(self):                                               # E14: Read không cắt dòng – 01 dòng 20.000 ký tự
+        p = self.kho / f"{self.h16}.md"
+        p.write_text("Dòng đầu\n" + "y" * 20000 + "\nDòng cuối\n", encoding="utf-8")
+        r = self.doc(p, offset=2, limit=1)
+        self.assertEqual(r["permissionDecision"], "deny")
+        self.assertIn(moc_kho.LY_DO["dong_dai"], r["permissionDecisionReason"])
+        self.assertIsNone(self.doc(p, offset=1, limit=1))                                    # dòng ngắn vẫn đọc được
 
     @unittest.skipIf(os.name == "nt", "liên kết tượng trưng cần quyền quản trị trên Windows – chạy trên máy GitHub")
     def test_lien_ket_ra_ngoai(self):                                                       # Đ3, A2

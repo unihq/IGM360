@@ -22,9 +22,11 @@ import os
 import sys
 
 CONGCU = ("Read", "Grep", "Glob")
-DONG_TOIDA = 2000   # `Read` của Claude Code cắt mỗi dòng dài hơn 2.000 ký tự
 TOIDA_LAN = 3
 TRAN_DOC = 8000
+# CDA M14 B1 – E14 đo thật 11/12/2026 (Claude Code 2.1.331 + 2.1.337): `Read` trả NGUYÊN dòng 6.000 ký tự (không cắt ở 2.000).
+# Không dựa vào mức cắt dòng của `Read`: đếm độ dài thật; dòng dài hơn trần đọc (8.000) thì `Read` không đọc được trong trần.
+DONG_TOIDA = TRAN_DOC
 # Chữ gửi AI (CLI thêm tiền tố "PreToolUse:Read hook error:") – TẠM T121b-08 (QĐ648; bảng chữ tạm của bản)
 LY_DO = {
     "het_lan": "IGM360: đã đọc kho 03 lần trong lượt này. Trả lời bằng phần đã đọc.",
@@ -33,6 +35,7 @@ LY_DO = {
     "quet": "IGM360: không tìm / liệt kê được cả thư mục kho lúc này. Đọc từng tệp bằng Read.",
     "dai": ("IGM360: tệp dài {n} ký tự, mỗi lần đọc tối đa {tran} ký tự. Đọc theo đoạn bằng Read với offset và limit"
             " (số dòng), ví dụ offset=1, limit={goi_y}."),
+    "dong_dai": " Tệp có dòng dài hơn 8.000 ký tự: dòng đó không đọc được bằng Read.",
 }
 
 
@@ -110,7 +113,7 @@ def _khoang(p: str, offset, limit) -> int:
                 continue
             if n >= limit:
                 break
-            co += min(len(dong), DONG_TOIDA)
+            co += len(dong)                                           # E14: Read không cắt dòng – đếm thật
             n += 1
     return co
 
@@ -150,9 +153,10 @@ def xet(v, pv: dict | None) -> tuple[str | None, str]:
             lim = ti.get("limit")
             if co > TRAN_DOC:
                 if not isinstance(lim, int) or isinstance(lim, bool) or lim <= 0 or _khoang(that, ti.get("offset"), lim) > TRAN_DOC:
-                    # CDA M14 (B4): gợi ý limit theo dòng dài nhất thật (Read cắt dòng ở DONG_TOIDA) – đọc đúng gợi ý thì không bị từ chối lại
+                    # CDA M14 (B4): gợi ý limit theo dòng dài nhất thật – đọc đúng gợi ý thì không bị từ chối lại (trừ dòng > trần)
                     goi_y = max(1, TRAN_DOC // (min(dmax, DONG_TOIDA) + 1))
-                    return "deny", LY_DO["dai"].format(n=f"{co:,}".replace(",", "."), tran="8.000", goi_y=goi_y)   # (3)
+                    return "deny", LY_DO["dai"].format(n=f"{co:,}".replace(",", "."), tran="8.000", goi_y=goi_y) + (
+                        LY_DO["dong_dai"] if dmax > DONG_TOIDA else "")   # (3)
         except OSError:
             return "deny", LY_DO["khong_co"]
     try:
