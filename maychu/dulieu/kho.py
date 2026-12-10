@@ -647,6 +647,115 @@ def go(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
     return xong
 
 
+# ---- 0.12.1b T121b-06 (QĐ818, QĐ819; CDA phiếu 24 K7): 03 đường đọc cho ngăn kho – danh sách, tìm, xem bản chữ.
+# Không ghi F04 (chỉ đọc), không trả đường tệp; project không phải của người gọi → LoiKho 404 (không lộ có tồn tại).
+BAN_CHU_TOIDA = 2_000_000   # = trần bóc (`cat_tran`): bản chữ xem trên màn trả trọn
+
+
+def _project_cua(nhom_id: str, p: dict, thumuc) -> tuple[str, str]:
+    """(mã bộ não, tên project) khi project của người gọi, chưa xóa; không thì LoiKho 404."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        r = cn.execute("SELECT nguoidung_id, bonao, ten FROM nhom_trochuyen WHERE id = ? AND (trangthai IS NULL OR trangthai != 'daxoa')",
+                       (nhom_id,)).fetchone() if isinstance(nhom_id, str) else None
+    finally:
+        cn.close()
+    if not r or r[0] != p["nguoidung_id"]:
+        raise LoiKho(404, "khong_co")
+    return bonao.ma_cua_project(r[1]), r[2] or ""
+
+
+def _dem_trang(md: Path, duoi: str) -> int | None:
+    """K07: PDF → số tiêu đề `## trang N`; Excel → số trang tính khác nhau (`## trang tính <tên>, hàng a–b`); Word → None."""
+    if duoi not in (".pdf", ".xlsx", ".xlsm"):
+        return None
+    try:
+        with open(md, encoding="utf-8", errors="replace") as f:
+            td = [d[3:].rstrip("\n") for d in f if d.startswith("## ")]
+    except OSError:
+        return None
+    if duoi == ".pdf":
+        return sum(1 for t in td if re.fullmatch(r"trang \d+", t))
+    return len({t[len("trang tính "):].rsplit(", hàng ", 1)[0] for t in td if t.startswith("trang tính ")})
+
+
+def _ngay(luc: str | None) -> str | None:
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", luc or "")
+    return f"{m.group(3)}/{m.group(2)}/{m.group(1)}" if m else None
+
+
+def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
+    """GET …/kho: {thumuc (tên project), drive {noi, chu (câu khi chưa nối)}, tailieu [{id, ten, duoi, tt, ghichu, ngay,
+    so_trang, ban_cu {id, ten} | None}]}. Chỉ tài liệu chưa gỡ; bản mới đang thay (chờ / đang đọc / lỗi) đứng đầu, còn lại
+    theo lúc nạp mới trước. `tt`: cho (đang đẩy Drive – K05) · dang (K06) · xong (K07) · cat (K09) · loi (K08)."""
+    ma, ten_pj = _project_cua(nhom_id, p, thumuc)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        hang = cn.execute("SELECT id, mota, boc_trangthai, boc_ghichu, boc_luc, them_luc, thay_cho_id, duongdan FROM tailieu_gan"
+                          " WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL ORDER BY them_luc DESC, id DESC",
+                          (nhom_id, LOAI)).fetchall()
+        ten_cu = {}
+        cu = [r[6] for r in hang if r[6]]
+        if cu:
+            dau = ",".join("?" for _ in cu)
+            ten_cu = {r[0]: r[1] or "" for r in cn.execute(
+                f"SELECT id, mota FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NULL", tuple(cu))}
+    finally:
+        cn.close()
+    ds = []
+    for h16, ten, tt, gc, boc_luc, them_luc, thay, duongdan in hang:
+        duoi = Path(ten or "").suffix.lower()
+        n = None
+        if tt in chimuc.DA_VAO_KHO and duongdan:
+            try:
+                n = _dem_trang(bonao.duong_trong(ma, *str(duongdan).split("/"), thumuc_dl=thumuc), duoi)
+            except (bonao.LoiDuong, ValueError):
+                n = None
+        ds.append({"id": h16, "ten": ten or "", "duoi": duoi.lstrip("."), "tt": tt, "ghichu": gc if tt in ("loi", "cat") else None,
+                   "ngay": _ngay(boc_luc or them_luc), "so_trang": n,
+                   "ban_cu": {"id": thay, "ten": ten_cu[thay]} if thay in ten_cu else None})
+    ds.sort(key=lambda x: 0 if x["ban_cu"] and x["tt"] in ("cho", "dang", "loi") else 1)   # ổn định: giữ thứ tự lúc nạp
+    from maychu.hethong.caidat import thongso
+    from maychu.ketnoi import drive
+    noi = bool(thongso.drive_bat(thumuc) and drive.dang_noi(thumuc))
+    return {"thumuc": ten_pj, "drive": {"noi": noi, "chu": None if noi else CHU["can_drive_chu" if p.get("vaitro") == "chu"
+                                                                                  else "can_drive_khac"]},
+            "tailieu": ds}
+
+
+def tim_kho(nhom_id: str, cau: str, p: dict, thumuc: Path | None = None) -> dict:
+    """GET …/kho/tim?q=: {doan [{h16, ten, vitri, noidung}]} – `chimuc.tim` (T121b-01) trong đúng project này."""
+    ma, _ = _project_cua(nhom_id, p, thumuc)
+    kq = chimuc.tim(ma, str(cau or "")[:500], [nhom_id], thumuc=thumuc)
+    ds = [d["h16"] for d in kq["doan"]]
+    ten = {}
+    if ds:
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            dau = ",".join("?" for _ in ds)
+            ten = {r[0]: r[1] or "" for r in cn.execute(f"SELECT id, mota FROM tailieu_gan WHERE id IN ({dau})", tuple(ds))}
+        finally:
+            cn.close()
+    return {"doan": [{"h16": d["h16"], "ten": ten.get(d["h16"], ""), "vitri": d["tieude"] or "", "noidung": d["noidung"]}
+                     for d in kq["doan"]]}
+
+
+def ban_chu(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
+    """GET …/kho/{h16}/chu: {id, ten, tt, chu} – bản chữ AI đọc (chưa gỡ, đã vào kho); chưa có bản chữ → 404."""
+    t = _doc_h16(nhom_id, h16, p, thumuc)
+    if t["go_luc"] or t["tt"] not in chimuc.DA_VAO_KHO:
+        raise LoiKho(404, "khong_co")
+    phan = _phan_md(t, nhom_id)
+    if not phan:
+        raise LoiKho(404, "khong_co")
+    try:
+        with open(bonao.duong_trong(t["bonao"], *phan, thumuc_dl=thumuc), encoding="utf-8", errors="replace") as f:
+            chu = f.read(BAN_CHU_TOIDA + 1)
+    except (OSError, bonao.LoiDuong):
+        raise LoiKho(404, "khong_co") from None
+    return {"id": t["id"], "ten": t["ten"], "tt": t["tt"], "chu": chu[:BAN_CHU_TOIDA]}
+
+
 def _xoa_md_chua_xong(ma_bonao: str, md: Path, thumuc) -> None:
     """`.md` đã ghi mà commit lỗi: bỏ khỏi chỉ mục git và xóa tệp (git không còn tệp lạ)."""
     try:

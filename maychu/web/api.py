@@ -1320,6 +1320,33 @@ def go_kho(ma: str, h16: str, p: dict = Depends(can_dang_nhap)):
         raise HTTPException(e.ma_http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})}) from None
 
 
+def _kho_doc(lam):
+    """T121b-06: 03 đường chỉ đọc của ngăn kho – project / tài liệu không phải của mình → 404 (K7)."""
+    from maychu.dulieu import kho as khotl
+    try:
+        return lam(khotl)
+    except khotl.LoiKho as e:
+        raise HTTPException(404 if e.ma == "khong_co" else e.ma_http, CHU_KHONG_CO_TC if e.ma == "khong_co" else {"ma": e.ma}) from None
+
+
+@router.get("/nhomtc/{ma}/kho")
+def ds_kho(ma: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.1b T121b-06 (QĐ818, QĐ819): danh sách tài liệu kho của project `ma` + trạng thái Drive. 404."""
+    return _kho_doc(lambda k: k.danh_sach(ma, p))
+
+
+@router.get("/nhomtc/{ma}/kho/tim")
+def tim_kho(ma: str, q: str = "", p: dict = Depends(can_dang_nhap)):
+    """0.12.1b T121b-06 (M6): tìm trong kho của project `ma` (≤ 06 đoạn, theo điểm). 404."""
+    return _kho_doc(lambda k: k.tim_kho(ma, q, p))
+
+
+@router.get("/nhomtc/{ma}/kho/{h16}/chu")
+def chu_kho(ma: str, h16: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.1b T121b-06 (M7): bản chữ AI đọc của 01 tài liệu. 404."""
+    return _kho_doc(lambda k: k.ban_chu(ma, h16, p))
+
+
 # ---- 0.11.0 P15 T6-01 (PD51; A19–A22; QĐ439): link chia sẻ hội thoại – không hạn dùng, 01 cuộc 01 link, thu hồi được
 class DoiLienKet(BaseModel):
     nhan: str | None = None
