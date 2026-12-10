@@ -1398,6 +1398,11 @@ def _kiem_congcu_nen(ban: str, taikhoan: int, cli: str, thumuc=None) -> None:
     from maychu.hethong.mohinh import nangcli
     try:
         kq = kiem_congcu_as(taikhoan, cli)
+    except khoa_tk.TaiKhoanBiKhoa as e:   # T120-02 (QĐ803): ngắt tài khoản, bản chưa kết luận (lượt sau chạy lại như hết hạn mức)
+        khoa_tk.ngat(dangnhap_goi.ma_nguon("chatgpt", taikhoan), e.loi, thumuc)
+        with _KHOA_CC:
+            _CC_DA_CHAY.discard(ban)
+        return
     except HetHanMuc:
         # (d) CPO SOAT-P22-TL: hết hạn mức lúc kiểm = "chưa kiểm" – bỏ dấu đã chạy để lượt Codex đầu tiên sau khi hạn mức
         # dùng lại (lượt đó đi được app-server nghĩa là tài khoản đã dùng lại được) chạy lại ca này, không chờ khởi động lại
@@ -2416,6 +2421,11 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
         bao_chan_congcu(e.ten, ma, viecnen_id, thumuc)
         bo_qua.append({"nguon": ten, "lydo": str(e)})
         raise
+    except khoa_tk.TaiKhoanBiKhoa as e:   # T120-02 (QĐ803): ngắt RIÊNG tài khoản này, lượt thử nguồn kế theo thứ tự dùng
+        _ghi_g04(d, None, "loi", int((time.monotonic() - t0) * 1000), viecnen_id, thumuc, lydo="tk_khoa")
+        khoa_tk.ngat(d["ma"], e.loi, thumuc)
+        bo_qua.append({"nguon": ten, "lydo": "bị hãng khóa"})
+        return "bị hãng khóa"
     except DaDung:   # N0: bấm Dừng – không thử nguồn sau; G04 ghi `huy`
         _ghi_g04(d, None, "huy", int((time.monotonic() - t0) * 1000), viecnen_id, thumuc)
         raise

@@ -380,7 +380,7 @@ def _kiem_goi_ngan(goi: str, duong: str, ghi: dict | None = None, tk: int | None
     đúng cách cổng AI gọi.
     Trả "dat" | "hoan" | "loi". QĐ306 (anh chọn B): hết hạn mức thì chưa kiểm được → "hoan" (giữ bản cũ, lượt sau thử
     lại), không tính đạt, không tính hỏng. Lỗi khác → "loi" (chưa đạt)."""
-    from maychu.hethong.mohinh import congai, dangnhap_goi as dg
+    from maychu.hethong.mohinh import congai, dangnhap_goi as dg, khoa_tk
     try:
         if tk is None or not dg.trang_thai(goi, tk).get("da_noi"):
             return "dat"
@@ -389,6 +389,9 @@ def _kiem_goi_ngan(goi: str, duong: str, ghi: dict | None = None, tk: int | None
             congai.kiem_app_server(tk, CAU_THU, duong)
         return "dat"
     except congai.HetHanMuc:
+        return "hoan"
+    except khoa_tk.TaiKhoanBiKhoa as e:   # 0.12.0 T120-02 (QĐ803): hãng khóa tài khoản kiểm, không phải lỗi của bản mới →
+        khoa_tk.ngat(dg.ma_nguon(goi, tk), e.loi)   # ngắt tài khoản đó, hoãn như hết hạn mức (lượt sau kiểm bằng tài khoản kế)
         return "hoan"
     except Exception as e:  # noqa: BLE001 - LoiAI, hết giờ, lỗi chạy: bản mới chưa đạt
         if ghi is not None:   # LOI-NANGCLI-2

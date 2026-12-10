@@ -33,7 +33,7 @@ class KiemLoai(unittest.TestCase):
         khoa = [k.value for k in gan.value.keys]
         self.assertEqual(len(khoa), len(set(khoa)))
         muc = [v[0] for v in thongbao.LOAI.values()]
-        self.assertEqual((len(khoa), muc.count("do"), muc.count("xem"), muc.count("tin")), (27, 9, 12, 6))   # +token_truocsau (tin) – 0.11.1 T10-14, QĐ785 (tin chuông 01 lần) · +cli_defer_loi (xem) – 0.11.0 PD98 / P22, R21 (CPO P22-HOI-TL (b), phiếu mục 7) · QĐ664: 21 loại; +hoso_vuot (xem) – CPO CHU-P4-CHOT (QĐ614 (4)); +quytac_chung_thieu, quytac_chung_vuot (xem) – 0.11.0 PD30, QĐ641 (07), (08); +congcu_la (do) – 0.11.0 PD35, QĐ700, F05-13 TẠM
+        self.assertEqual((len(khoa), muc.count("do"), muc.count("xem"), muc.count("tin")), (28, 10, 12, 6))   # +tk_khoa (do) – 0.12.0 T120-02, QĐ807 (CDO Chu_0120 dòng 1, 2) · +token_truocsau (tin) – 0.11.1 T10-14, QĐ785 (tin chuông 01 lần) · +cli_defer_loi (xem) – 0.11.0 PD98 / P22, R21 (CPO P22-HOI-TL (b), phiếu mục 7) · QĐ664: 21 loại; +hoso_vuot (xem) – CPO CHU-P4-CHOT (QĐ614 (4)); +quytac_chung_thieu, quytac_chung_vuot (xem) – 0.11.0 PD30, QĐ641 (07), (08); +congcu_la (do) – 0.11.0 PD35, QĐ700, F05-13 TẠM
         self.assertEqual(thongbao.LOAI["capnhat_xong"][:3], ("tin", "package-check", "capnhat"))
 
     def test_tat_theo_loai_tu_choi_loai_do(self):

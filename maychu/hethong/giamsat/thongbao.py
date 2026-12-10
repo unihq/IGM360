@@ -67,6 +67,10 @@ LOAI = {
     # 0.11.1 T10-14 (QĐ785 C; bản vẽ CDO 125.Ve_Dot3 VD3_03): đủ 07 ngày sau mốc 0.11.0 → 01 tin mức tin, icon Lucide
     # chart-no-axes-column (bản vẽ), mở Cài đặt › Mức dùng cuộn tới khối bảng trước / sau. Khóa theo `truocsau.khoa_tin`
     "token_truocsau": ("tin", "chart-no-axes-column", "mucdung", "md-truocsau", "Cài đặt › Mức dùng"),
+    # 0.12.0 T120-02 (QĐ803, QĐ807; chữ CDO Chu_0120 dòng 1, 2 cột A): hãng khóa 01 tài khoản AI – mức Cần xử lý ngay, icon
+    # Lucide `lock` (TẠM theo CDO: chờ từ điển icon 5.17), mở màn 13 Mô hình AI. Khóa `tk_khoa:<mã nguồn>`, 01 dòng mở / tài
+    # khoản; đóng khi Chủ bật lại hoặc gỡ tài khoản (T120-03)
+    "tk_khoa": ("do", "lock", "13", None, "Mô hình AI"),
 }
 # TẠM T10-14 (bản vẽ VD3_03 cột A, CPO gom duyệt chữ cuối bản – QĐ723): dòng 1, dòng 2 tin chuông so token trước / sau.
 # Không chữ "tiết kiệm", không màu xanh lá / đỏ (QĐ564); "giảm / tăng" dính số bằng dấu cách không ngắt (CDO 125 mục 5)
@@ -355,6 +359,29 @@ def bao_su_kien(loai: str, sau: str, thumuc: Path | None = None, nhom: str | Non
         _mo(w, f"{tien_to}{sau}:{truoc or ''}", bang, dong_id)
 
 
+def bao_tk_khoa(ma_nguon: str, nguon_id: str | None, thumuc: Path | None = None) -> None:
+    """0.12.0 T120-02 (QĐ803): 01 tin `tk_khoa:<mã nguồn>` cho tài khoản AI bị hãng khóa (đã mở thì không mở thêm)."""
+    with _Ghi(thumuc) as w:
+        _mo(w, f"tk_khoa:{ma_nguon}", "nguon_ai", nguon_id)
+
+
+def dong_tk_khoa(ma_nguon: str, lydo: str, thumuc: Path | None = None) -> int:
+    """T120-03: Chủ bật lại / gỡ tài khoản → đóng tin `tk_khoa` của tài khoản đó. Trả số dòng đã đóng."""
+    with _Ghi(thumuc) as w:
+        return _dong(w, f"tk_khoa:{ma_nguon}", lydo)
+
+
+def ds_tk_khoa(thumuc: Path | None = None) -> dict:
+    """T120-03: {mã nguồn: giờ ngắt} của mọi tin `tk_khoa` còn mở – dấu hiệu "Hãng khóa" trên thẻ tài khoản (0 cột mới)."""
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        return {k[len("tk_khoa:"):]: luc for k, luc in cn.execute(
+            f"SELECT khoa_chongtrung, tao_luc FROM canhbao WHERE substr(khoa_chongtrung, 1, 8) = 'tk_khoa:'"
+            f" AND trangthai IN {CON_MO}")}
+    finally:
+        cn.close()
+
+
 def quet_2lop(thumuc: Path | None = None) -> None:
     """Giữ chuông khớp cờ: cờ tắt mà chưa có chuông thì mở, cờ bật mà còn chuông thì đóng (mỗi lượt quét 10 phút)."""
     if thongso.co_2lop_bat(thumuc):
@@ -564,6 +591,18 @@ def _ten_goi(ma: str) -> str:
     return f"{dangnhap_goi.GOI[m.group(1)]['ten']} · {_nb('Tài khoản ' + str(int(m.group(2))))}"
 
 
+def _ten_nguon_ai(nguon_id: str | None, thumuc: Path | None = None) -> str | None:
+    """T120-02: tên đã lưu của 01 nguồn G06 (Khóa API bị khóa); không thấy dòng → None."""
+    if not nguon_id:
+        return None
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        r = cn.execute("SELECT ten FROM nguon_ai WHERE id = ?", (nguon_id,)).fetchone()
+    finally:
+        cn.close()
+    return r[0] if r and r[0] else None
+
+
 def _ten_khoa(thumuc) -> dict:
     from maychu.hethong.kekhoa import kho
     cn = ketnoi.mo("Baomat", thumuc)
@@ -610,6 +649,9 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
         return CHU_QUYTAC[loai]
     if loai == "quytac_chung_vuot":    # PD30 – QĐ641 (08); số lưu lúc quét = len(cat_phan_gui(lõi)) (G09)
         return CHU_QUYTAC[loai].format(n=_so_cham(gt), muc=_so_cham(ng))
+    if loai == "tk_khoa":   # T120-02 – CDO Chu_0120 dòng 2 cột A (QĐ807)
+        ten = _ten_goi(sau) if sau.startswith("goi_") else (_ten_nguon_ai(d.get("dong_nguon_id")) or "Khóa API")
+        return f"{ten} {_nb('bị hãng khóa')}: đã ngắt, {_nb('bật lại')} ở {_nb('Mô hình AI')}"
     if loai == "goi_hetphien":
         return f"{_ten_goi(sau)} hết phiên {_nb('đăng nhập')}"
     if loai == "hanmuc_tuan":
