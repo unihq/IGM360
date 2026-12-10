@@ -27,6 +27,7 @@ URL_API = "https://www.googleapis.com/drive/v3/files"
 URL_TAI = "https://www.googleapis.com/upload/drive/v3/files"
 PHAMVI = "https://www.googleapis.com/auth/drive.file"
 THUMUC_DRIVE = "IGM360_Saoluu"
+THUMUC_KHO = "IGM360_Khotailieu"   # 0.12.1a T121a-08 (d): tệp gốc kho → IGM360_Khotailieu/<mã H15> (Q3 TẠM theo CDA)
 DV_UNGDUNG = "google_oauth_ungdung"
 DV_LAMMOI = "google_drive_lammoi"
 MA_KETNOI = "google_drive"
@@ -143,17 +144,53 @@ def _ghi_loi(thumuc, loi: str, phien: str | None = None) -> None:
         cn.close()
 
 
-def _thu_muc(c, h) -> str:
-    q = f"name = '{THUMUC_DRIVE}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+def _thu_muc(c, h, ten: str = THUMUC_DRIVE, cha: str | None = None) -> str:
+    """Tìm / tạo 01 thư mục Drive do IGM360 tạo (quyền `drive.file`). `cha` = None: thư mục ở gốc Drive (như 0.5.0).
+    Tên chỉ do máy chủ đặt (hằng số hoặc mã ULID) nên không có dấu nháy."""
+    q = f"name = '{ten}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+    if cha:
+        q += f" and '{cha}' in parents"
     r = c.get(URL_API, params={"q": q, "fields": "files(id)", "spaces": "drive"}, headers=h)
     r.raise_for_status()
     ds = r.json().get("files", [])
     if ds:
         return ds[0]["id"]
-    r = c.post(URL_API, json={"name": THUMUC_DRIVE, "mimeType": "application/vnd.google-apps.folder"},
-               params={"fields": "id"}, headers=h)
+    than = {"name": ten, "mimeType": "application/vnd.google-apps.folder"}
+    if cha:
+        than["parents"] = [cha]
+    r = c.post(URL_API, json=than, params={"fields": "id"}, headers=h)
     r.raise_for_status()
     return r.json()["id"]
+
+
+def day_mot_tep(c, h, tep: Path, ten: str, cha: str) -> str:
+    """0.12.1a T121a-08 (a, b): đẩy 01 tệp vào 01 thư mục Drive, trả `id` Drive (None khi Drive không trả). Thân gửi theo khối từ tệp mở (httpx đọc
+    từng khối 64 KB, đặt Content-Length theo cỡ tệp) – không đọc cả tệp vào bộ nhớ (tệp kho tới 300 MB, QĐ813).
+    Lỗi → ném lỗi; không xóa tệp của bên gọi."""
+    r = c.post(URL_TAI, params={"uploadType": "resumable"}, headers={**h, "X-Upload-Content-Type": "application/octet-stream"},
+               json={"name": ten, "parents": [cha]})
+    r.raise_for_status()
+    with Path(tep).open("rb") as f:
+        r = c.put(r.headers["Location"], content=f, headers={"Content-Type": "application/octet-stream"})
+    r.raise_for_status()
+    try:
+        return (r.json() or {}).get("id")
+    except ValueError:   # hàng chờ sao lưu cũ không dùng mã trả về – giữ hành vi 0.5.0
+        return None
+
+
+def day_tep_kho(tep: Path, ten: str, ma_h15: str, thumuc: Path | None = None, client=None) -> str:
+    """0.12.1a T121a-08 / T121a-06: đẩy ngay 01 tệp gốc kho (không qua hàng chờ M01) vào `IGM360_Khotailieu/<mã H15>`,
+    trả `id` Drive để kho tự ghi B02. Chưa nối → LookupError; mất quyền → PermissionError; lỗi khác → ném lại."""
+    if not dang_noi(thumuc):
+        raise LookupError("Chưa kết nối Drive")
+    c = _client(client)
+    h = {"Authorization": f"Bearer {_ma(thumuc, c)}"}
+    goc = _thu_muc(c, h, THUMUC_KHO)
+    ma = day_mot_tep(c, h, tep, ten, _thu_muc(c, h, ma_h15, goc))
+    if not ma:
+        raise ValueError("Drive không trả mã tệp")
+    return ma
 
 
 def _ten_tren_drive(tep: Path) -> str:
@@ -207,11 +244,7 @@ def _day_hang_cho(thumuc: Path | None, client, gioi_han: int) -> dict:
         try:
             if not tep.exists():
                 raise FileNotFoundError("tệp chờ đẩy không còn trên máy")
-            r = c.post(URL_TAI, params={"uploadType": "resumable"}, headers={**h, "X-Upload-Content-Type": "application/octet-stream"},
-                       json={"name": _ten_tren_drive(tep), "parents": [cha]})
-            r.raise_for_status()
-            r = c.put(r.headers["Location"], content=tep.read_bytes(), headers={"Content-Type": "application/octet-stream"})
-            r.raise_for_status()
+            day_mot_tep(c, h, tep, _ten_tren_drive(tep), cha)   # T121a-08: tách hàm chung, đọc theo khối
             _dat(thumuc, ma, trangthai="xong", xong_luc=_bay_gio(), loi_ganhat=None)
             tep.unlink(missing_ok=True)
             day += 1
