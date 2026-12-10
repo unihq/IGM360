@@ -322,6 +322,15 @@ def dung_md(chu: str, ten_tep: str) -> str:
     return "\n".join(ra)
 
 
+def _gon_ghichu(chu: str, toi_da: int = 500) -> str:
+    """Ghi chú H16 tối đa 500 ký tự; dài hơn thì cắt ở chỗ ngắt gần nhất và kết bằng "…" (QA LOI-0121a-QA-1: không cắt giữa số trang)."""
+    if len(chu) <= toi_da:
+        return chu
+    dau = chu[:toi_da - 1]
+    k = max(dau.rfind(", "), dau.rfind("; "), dau.rfind(" "))
+    return (dau[:k] if k > 0 else dau).rstrip(" ,;") + "…"
+
+
 def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, co: int, nguoi: str,
           thumuc: Path | None = None) -> str:
     """Phần chạy nền (K5). Trả trạng thái H16 cuối: xong | cat | loi."""
@@ -345,18 +354,18 @@ def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, c
         kq = docchu.boc(tep, ten, tran_kytu=TRAN_KYTU)
         if not kq or kq.get("chu") is None:
             bao = "; ".join((kq or {}).get("bao") or []) or docchu.CHU_DINHKEM["loi_doc"].format(ten=ten)
-            _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu=bao[:500], boc_luc=muigio.gio_luu())
+            _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu=_gon_ghichu(bao), boc_luc=muigio.gio_luu())
             _f04("nap", f"H16 {h16}: chưa bóc được chữ", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
             return "loi"
         cat = {docchu.CHU_DINHKEM[k].format(ten=ten) for k in ("cat_trang", "cat_hang", "cat_kytu")}
         if kq.get("cat_tran"):
-            kq["bao"] = list(kq.get("bao") or []) + [CHU["cat_tran"].format(ten=ten)]
+            kq["bao"] = [CHU["cat_tran"].format(ten=ten)] + list(kq.get("bao") or [])   # QA LOI-0121a-QA-1: câu QĐ815 đứng đầu, ghi chú cắt 500 ký tự không mất
         trangthai = "cat" if kq.get("cat_tran") or cat & set(kq.get("bao") or []) else "xong"   # bóc đến mức tối đa (QĐ460); trang ảnh quét: xong + ghi chú
         noidung = dung_md(kq["chu"], ten)
         phan = (bonao.THUMUC_NGUON, nhom, f"{h16}.md")
         md = bonao.duong_trong(ma_bonao, *phan, thumuc_dl=thumuc)
         bonao.ghi_va_commit(ma_bonao, phan, noidung, f"kho: nạp {h16}", thumuc_dl=thumuc)   # QĐ810: 01 commit kho:
-        _sua_h16(thumuc, h16, boc_trangthai=trangthai, boc_ghichu=("; ".join(kq["bao"])[:500] if kq.get("bao") else None),
+        _sua_h16(thumuc, h16, boc_trangthai=trangthai, boc_ghichu=(_gon_ghichu("; ".join(kq["bao"])) if kq.get("bao") else None),
                  boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
         md = None                                                      # đã xong: không xóa
         _f04("nap", f"H16 {h16}: nạp xong ({co} byte)", nguoi_id=nguoi, thumuc=thumuc)
