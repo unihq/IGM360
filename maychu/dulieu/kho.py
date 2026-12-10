@@ -771,8 +771,11 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
 
 # M12 Khôi phục (QĐ817 dòng T121b-06; phiếu CDA BAN-CU): bản đã gỡ / đã bị thay từng vào kho – 0 bảng / cột mới
 BAN_CU_TOIDA = 200
+# CDA KB6-G3 (a) (QA G3): bỏ bản cũ có cùng tệp gốc (B02 01 dòng / mã băm) với 01 dòng chưa gỡ cùng project, mọi trạng thái –
+# đã khôi phục / đang khôi phục / bản mới lỗi chưa gỡ; filegoc_id NULL giữ. 01 câu cho cả /kho/cu và so_ban_cu → luôn cùng số.
 _SQL_BAN_CU = ("SELECT {cot} FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NOT NULL AND boc_trangthai IN "
-               + chimuc.SQL_DA_VAO_KHO + "{sau}")
+               + chimuc.SQL_DA_VAO_KHO + " AND NOT EXISTS (SELECT 1 FROM tailieu_gan h WHERE h.nhom_id = tailieu_gan.nhom_id"
+               " AND h.loai = tailieu_gan.loai AND h.go_luc IS NULL AND h.filegoc_id = tailieu_gan.filegoc_id){sau}")
 
 
 def ban_cu(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:

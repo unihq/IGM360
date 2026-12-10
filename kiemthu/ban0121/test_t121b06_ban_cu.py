@@ -101,3 +101,89 @@ class KiemDangKhoiPhuc(NenKho):                                         # CDA: �
         self.assertEqual((x["id"], x["loai"], x["ban_hien"]), (a, "thay", {"id": b, "ten": "BaoCao_v2.pdf"}))
         r = self.c.post(f"/api/nhomtc/{self.h15}/kho/{a}/khoiphuc", headers=H)
         self.assertEqual((r.status_code, r.json()["detail"]["ma"]), (409, "dang_thay"), r.text)
+
+
+class KiemSauKhoiPhuc(NenKho):                                         # QA G3 – CDA KB6-G3 (a): bản cũ cùng tệp gốc với 01 dòng chưa gỡ → ẩn
+    def setUp(self):
+        super().setUp()
+        from pathlib import Path
+        from unittest import mock
+        from maychu.ketnoi import drive
+        self.drive_tep = {}
+
+        def day(tep, ten, h15, thumuc=None, client=None):
+            ma = self.gia(tep, ten, h15)
+            self.drive_tep[ma] = Path(tep).read_bytes()
+            return ma
+
+        def tai(ma, ghi, thumuc=None, client=None):
+            if ma not in self.drive_tep:
+                raise FileNotFoundError(ma)
+            ghi(self.drive_tep[ma])
+        self.enterContext(mock.patch.object(drive, "day_tep_kho", side_effect=day))
+        self.enterContext(mock.patch.object(drive, "tai_tep", side_effect=tai))
+
+    def nap_xong(self, chu, ten="BaoCao.pdf"):
+        return self.nap(ten, pdf_mau([chu])).json()["tailieu_id"]
+
+    def thay(self, h16, chu, ten="BaoCao_v2.pdf"):
+        from urllib.parse import quote
+        r = self.c.post(f"/api/nhomtc/{self.h15}/kho/{h16}/thay", content=pdf_mau([chu]), headers={**H, "x-ten-tep": quote(ten)})
+        kho.cho_nen(30)
+        return r.json()["tailieu_id"]
+
+    def khoi_phuc(self, h16):
+        r = self.c.post(f"/api/nhomtc/{self.h15}/kho/{h16}/khoiphuc", headers=H)
+        kho.cho_nen(30)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()["tailieu_id"]
+
+    def go(self, h16):
+        self.assertEqual(self.c.delete(f"/api/nhomtc/{self.h15}/kho/{h16}", headers=H).status_code, 200)
+
+    def cu(self):
+        j = self.c.get(f"/api/nhomtc/{self.h15}/kho/cu").json()
+        self.assertEqual(j["so_ban_cu"], self.c.get(f"/api/nhomtc/{self.h15}/kho").json()["so_ban_cu"])   # 02 đường cùng số
+        return j
+
+    def them_dong(self, tt, fg):
+        h = maso.tao()
+        self.sql("Bot", "INSERT INTO tailieu_gan (id, nhom_id, loai, mota, boc_trangthai, them_luc, filegoc_id)"
+                        " VALUES (?, ?, 'kho', 'BaoCao.pdf', ?, '2026-12-03T08:00:00+07:00', ?)", h, self.h15, tt, fg)
+        return h
+
+    def fg(self, h16):
+        return self.sql("Bot", "SELECT filegoc_id FROM tailieu_gan WHERE id = ?", h16)[0][0]
+
+    def test_khoi_phuc_ban_da_go_bien_mat(self):
+        a = self.nap_xong("Doanh thu thang mot")
+        self.go(a)
+        self.assertEqual([x["id"] for x in self.cu()["tailieu"]], [a])
+        kp = self.khoi_phuc(a)
+        self.assertEqual(self.fg(kp), self.fg(a))                                         # B02 01 dòng / mã băm
+        self.assertEqual(self.cu(), {"thumuc": "P", "so_ban_cu": 0, "tailieu": []})
+
+    def test_a_b_khoi_phuc_a(self):
+        a = self.nap_xong("Doanh thu thang mot ban goc")
+        b = self.thay(a, "Doanh thu thang hai ban moi")
+        a2 = self.khoi_phuc(a)
+        j = self.cu()
+        self.assertEqual(j["so_ban_cu"], 1)
+        (x,) = j["tailieu"]
+        self.assertEqual((x["id"], x["loai"], x["ban_hien"]), (b, "thay", {"id": a2, "ten": "BaoCao.pdf"}))
+
+    def test_dang_khoi_phuc_thi_an(self):                                                 # bản mới đã gắn tệp gốc (S5), còn cho / dang
+        a = self.nap_xong("Doanh thu thang mot")
+        self.go(a)
+        for tt in ("cho", "dang"):
+            h = self.them_dong(tt, self.fg(a))
+            self.assertEqual(self.cu()["so_ban_cu"], 0, tt)
+            self.sql("Bot", "DELETE FROM tailieu_gan WHERE id = ?", h)
+
+    def test_ban_moi_loi_an_go_thi_hien_lai(self):
+        a = self.nap_xong("Doanh thu thang mot")
+        self.go(a)
+        loi = self.them_dong("loi", self.fg(a))
+        self.assertEqual(self.cu()["tailieu"], [])
+        self.go(loi)
+        self.assertEqual([x["id"] for x in self.cu()["tailieu"]], [a])                  # bản lỗi đã gỡ không vào danh sách
