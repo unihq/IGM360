@@ -206,6 +206,89 @@ def khoi_tao_cha(thumuc: Path | None = None) -> str:
     return "moi" if moi else "co_san"
 
 
+# 0.12.1a T121a-02 (QĐ474, QĐ814; CDA phiếu 24 mục 6.7.4 K1, K2): 01 hàm ghi + commit chỉ máy chủ trong `bonao/<mã>/`.
+# Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa server/git_brain.py `commit_paths` 438–453: `git add` ĐÚNG đường, không
+# `-A`; server/team_gate.py `PROTECTED_PARTS` 77–85, dấu `HEAD` 81–85: phần tên `.git` / `HEAD` không phân biệt hoa thường;
+# MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md). Viết lại: đường do máy chủ dựng từ từng phần tên, kiểm
+# `resolve()` nằm trong bộ não, từ chối liên kết tượng trưng ở mọi cấp; giữ `KHOA_GIT` suốt ghi + commit; commit `--only`.
+TIEN_TO_COMMIT = ("khoitao:", "kho:")
+_PHAN_CAM = frozenset({".git", "head"})
+_PHAN_TEN = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]{0,99}")
+
+
+class LoiDuong(ValueError):
+    """Đường ghi trong bộ não sai luật K1 (máy chủ không ghi)."""
+
+
+class LoiGhi(RuntimeError):
+    """Ghi tệp hoặc git add / commit lỗi (K2) – người gọi xử lý (H16 `loi`, xóa `.md` chưa xong)."""
+
+
+def duong_trong(ma: str, *phan: str, thumuc_dl: Path | None = None) -> Path:
+    """K1: đường `bonao/<mã>/<phần 1>/…/<phần n>` do máy chủ dựng. Mỗi phần 01 tên ASCII (chữ, số, `.`, `_`, `-`, bắt đầu
+    bằng chữ / số); từ chối `.git`, `HEAD` (mọi kiểu hoa thường), `..`, rỗng, ký tự đường dẫn; mọi cấp đã có không là liên
+    kết tượng trưng; `resolve()` phải nằm trong bộ não."""
+    goc = thumuc(ma, thumuc_dl)
+    if not phan:
+        raise LoiDuong("thiếu tên tệp")
+    for x in phan:
+        if not isinstance(x, str) or not _PHAN_TEN.fullmatch(x) or x.casefold() in _PHAN_CAM or ".." in x:
+            raise LoiDuong("phần tên không hợp lệ")
+    p = goc.joinpath(*phan)
+    cap = goc
+    for x in (None, *phan):
+        if x is not None:
+            cap = cap / x
+        if cap.is_symlink():
+            raise LoiDuong("liên kết tượng trưng")
+    try:
+        p.resolve().relative_to(goc.resolve())
+    except (ValueError, OSError):
+        raise LoiDuong("đường ra ngoài bộ não") from None
+    return p
+
+
+def _ghi_nguyen_tu(p: Path, chu: str) -> None:
+    """Ghi nguyên tử (tệp tạm cùng thư mục rồi đổi tên 01 lần); tệp 600, thư mục 700 (khuôn `quytac._ghi_tep`)."""
+    p.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(p.parent, 0o700)
+    tam = p.with_name(f".{p.name}.{os.getpid()}.tam")
+    fd = os.open(tam, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(chu)
+        os.replace(tam, p)
+    finally:
+        tam.unlink(missing_ok=True)
+    os.chmod(p, 0o600)
+
+
+def ghi_va_commit(ma: str, phan: tuple, chu: str, thongdiep: str, thumuc_dl: Path | None = None) -> dict:
+    """K2: ghi 01 tệp + 01 commit chỉ chứa tệp đó, giữ `KHOA_GIT` suốt 02 bước. Chữ giống bản đang có → không commit.
+    Trả {duong, commit (mã ngắn | None)}. Lỗi git → LoiGhi (tệp đã ghi để người gọi xóa)."""
+    if not isinstance(thongdiep, str) or not thongdiep.startswith(TIEN_TO_COMMIT):
+        raise ValueError("tiền tố commit không hợp lệ")
+    git = _git()
+    if not git:
+        raise LoiGhi("thiếu git")
+    with KHOA_GIT:
+        p = duong_trong(ma, *phan, thumuc_dl=thumuc_dl)
+        goc = thumuc(ma, thumuc_dl)
+        if not la_kho_git(goc):
+            raise LoiGhi("bộ não chưa có kho git")
+        _ghi_nguyen_tu(p, chu)
+        rel = p.relative_to(goc).as_posix()
+        if chay_git(goc, "add", "--", rel, git=git).returncode != 0:
+            raise LoiGhi("git add lỗi")
+        if chay_git(goc, "diff", "--cached", "--quiet", "--", rel, git=git).returncode == 0:
+            return {"duong": p, "commit": None}
+        r = chay_git(goc, "commit", "-q", "--no-verify", "-m", thongdiep, "--only", "--", rel, git=git)
+        if r.returncode != 0:
+            raise LoiGhi("git commit lỗi")
+        h = chay_git(goc, "rev-parse", "--short", "HEAD", git=git)
+        return {"duong": p, "commit": (h.stdout or "").strip() or None}
+
+
 def kho_cha_san_sang(thumuc: Path | None = None) -> bool:
     """Trước khi ghi tệp quy tắc (PD28): có git và kho cha hợp lệ – thiếu thì báo, không ghi nửa chừng."""
     return khoi_tao_cha(thumuc) in ("moi", "co_san")
