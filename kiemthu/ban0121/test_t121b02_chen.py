@@ -171,6 +171,19 @@ class KiemDoDai(NenChen):
             congai._KHO.reset(tok)
         self.assertEqual((sau[0] - truoc[0], sau[1] - truoc[1]), (5002, 5002))
 
+    def test_luot_chay_tiep_khong_mang_khoi(self):                                     # CDA M6 (A5): `ma_phien` (sau duyệt) → 0 khối
+        thay = []
+
+        def goi_trong(*a, **k):
+            thay.append(congai._KHO.get())
+            raise RuntimeError("dừng sau khi đọc khối")
+        with mock.patch.object(congai, "_goi_trong", side_effect=goi_trong):
+            for ma_phien, loai in ((None, "trochuyen"), ("phien-1", "trochuyen"), (None, "goiy")):
+                with self.assertRaises(RuntimeError):
+                    congai.goi("câu", loai_viec=loai, kho="KHOI-KHO", ma_phien=ma_phien, thumuc=self.dl)
+        self.assertEqual(thay, ["KHOI-KHO", None, None])
+        self.assertIsNone(congai._KHO.get())
+
     def test_exec_du_phong_giu_khoi(self):                                             # app-server lỗi → `codex exec` dựng lại câu
         dang = {"loai": "goi_chatgpt", "ls": {"co_congcu": True, "cua_so": 400000}}
         tk, tl, td = congai._KHO.set("KHOI-KHO"), congai._LICHSU.set(object()), congai._LS_DANG.set(dang)

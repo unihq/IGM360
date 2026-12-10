@@ -52,6 +52,10 @@ CHU = {
     "loi_giua_chung": "Đọc chữ dừng giữa chừng. Nạp lại tệp này.",                                         # QĐ816
     "may_dung": "Máy chủ khởi động lại khi đang đọc tệp. Nạp lại tệp này.",                                # QĐ816
     "cat_tran": "{ten}: chỉ đọc 2.000.000\u00a0ký\u00a0tự đầu. Tách tệp để nạp phần còn lại.",   # CDO 151 mục 7 (QĐ815), duyệt QĐ816
+    "da_go": "Đã gỡ {ten} khỏi kho.",                                                       # QĐ819 K15
+    "dang_boc": "{ten} đang đọc. Chờ đọc xong rồi thao tác lại.",                           # TẠM (T121b-03, QĐ648) – chưa có chữ duyệt
+    "duong_sai": "Không tìm được bản chữ của {ten} trong kho.",                              # TẠM (T121b-03, QĐ648)
+    "loi_go": "Chưa gỡ được {ten}. Thử lại sau.",                                            # TẠM (T121b-03, QĐ648)
 }
 
 
@@ -390,6 +394,72 @@ def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, c
         _DANG_NAP.discard((nhom, mabam))
         with _KHOA_DEM:
             _LUONG.discard(threading.current_thread())
+
+
+_KHOA_H16: dict[str, threading.Lock] = {}     # P5 (b): 01 khóa / H16 – gỡ, thay cùng 01 tài liệu không chạy song song
+
+
+def _khoa_h16(h16: str) -> threading.Lock:
+    with _KHOA_DEM:
+        return _KHOA_H16.setdefault(h16, threading.Lock())
+
+
+def _doc_h16(nhom_id: str, h16: str, p: dict, thumuc) -> dict:
+    """P5 (e), K7: H16 kho thuộc project `nhom_id`, project của người gọi, chưa xóa – không thì LoiKho 404 (không lộ có tồn tại)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        r = cn.execute("SELECT t.id, t.mota, t.boc_trangthai, t.duongdan, t.go_luc, n.bonao FROM tailieu_gan t"
+                       " JOIN nhom_trochuyen n ON n.id = t.nhom_id WHERE t.id = ? AND t.nhom_id = ? AND t.loai = ?"
+                       " AND n.nguoidung_id = ? AND (n.trangthai IS NULL OR n.trangthai != 'daxoa')",
+                       (h16, nhom_id, LOAI, p["nguoidung_id"])).fetchone() if isinstance(h16, str) and isinstance(nhom_id, str) else None
+    finally:
+        cn.close()
+    if not r:
+        raise LoiKho(404, "khong_co")
+    return {"id": r[0], "ten": r[1] or "", "tt": r[2], "duongdan": r[3], "go_luc": r[4], "bonao": bonao.ma_cua_project(r[5])}
+
+
+def _phan_md(t: dict, nhom_id: str) -> tuple | None:
+    """P5 (f), K1: đường bản chữ lấy từ H16 phải đúng `sources/<H15>/<H16>.md` (không `..`, không tuyệt đối); H16 chưa có
+    bản chữ (bóc lỗi) → None; đường sai → LoiKho 409 (0 xóa). `bonao.duong_trong` kiểm thêm phần tên + `resolve()`."""
+    if not t["duongdan"]:
+        return None
+    phan = tuple(str(t["duongdan"]).split("/"))
+    if phan != (bonao.THUMUC_NGUON, nhom_id, f"{t['id']}.md"):
+        raise LoiKho(409, "duong_sai", CHU["duong_sai"].format(ten=t["ten"]))
+    return phan
+
+
+def go(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
+    """0.12.1b T121b-03 (QĐ504, QĐ810; CDA 6.12 P5): gỡ 01 tài liệu khỏi kho – xóa bản chữ + 01 commit `kho:`, đặt `go_luc`,
+    bỏ đoạn khỏi chỉ mục. Giữ tệp gốc trên Drive và dòng B02 (dùng chung giữa project – CDA 6.10 (a)). Đang bóc → 409.
+    Commit lỗi → hoàn tác, không đặt `go_luc` (LoiKho 500). Gỡ rồi → báo đã gỡ, 0 commit."""
+    t = _doc_h16(nhom_id, h16, p, thumuc)
+    xong = {"ketqua": "da_go", "tailieu_id": t["id"], "chu": CHU["da_go"].format(ten=t["ten"])}
+    with _khoa_h16(t["id"]):
+        t = _doc_h16(nhom_id, h16, p, thumuc)                           # đọc lại trong khóa
+        if t["go_luc"]:
+            return xong
+        if t["tt"] in ("cho", "dang"):                                 # P5 (a)
+            raise LoiKho(409, "dang_boc", CHU["dang_boc"].format(ten=t["ten"]))
+        phan = _phan_md(t, nhom_id)
+        if phan is not None:
+            try:
+                kq = bonao.xoa_va_commit(t["bonao"], phan, f"kho: gỡ {t['id']}", thumuc_dl=thumuc)
+            except (bonao.LoiGhi, ValueError) as e:
+                _f04("go", f"H16 {t['id']}: chưa gỡ được ({type(e).__name__})", ketqua="loi", nguoi_id=p["nguoidung_id"], thumuc=thumuc)
+                raise LoiKho(409 if isinstance(e, ValueError) else 500, "duong_sai" if isinstance(e, ValueError) else "loi_go",
+                             CHU["duong_sai" if isinstance(e, ValueError) else "loi_go"].format(ten=t["ten"])) from None
+        else:
+            kq = {"commit": None}
+        _sua_h16(thumuc, t["id"], go_luc=muigio.gio_luu())
+    _f04("go", f"gỡ H16 {t['id']} khỏi kho (commit {kq.get('commit') or 'không có'})", nguoi_id=p["nguoidung_id"], thumuc=thumuc)
+    try:
+        from maychu.dulieu import chimuc
+        chimuc.dung_lai(t["bonao"], thumuc)
+    except Exception:  # noqa: BLE001 - `tim` đã loại H16 có `go_luc`; chỉ mục dựng lại ở lần sau
+        log.exception("dựng chỉ mục sau gỡ kho lỗi")
+    return xong
 
 
 def _xoa_md_chua_xong(ma_bonao: str, md: Path, thumuc) -> None:

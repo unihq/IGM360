@@ -1250,6 +1250,19 @@ async def nap_kho(ma: str, request: Request, p: dict = Depends(can_dang_nhap)):
     return await asyncio.to_thread(khotl.bat_dau, truoc, p, ten, tep, mabam, co)
 
 
+@router.delete("/nhomtc/{ma}/kho/{h16}")
+def go_kho(ma: str, h16: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.1b T121b-03 (QĐ504, QĐ810; CDA 6.12 P5): gỡ 01 tài liệu khỏi kho của project `ma`. 200 {ketqua: da_go,
+    tailieu_id, chu} · 404 (project / tài liệu không phải của mình) · 409 `dang_boc` / `duong_sai` · 500 `loi_go`."""
+    from maychu.dulieu import kho as khotl
+    try:
+        return khotl.go(ma, h16, p)
+    except khotl.LoiKho as e:
+        if e.ma == "khong_co":
+            raise HTTPException(404, CHU_KHONG_CO_TC) from None
+        raise HTTPException(e.ma_http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})}) from None
+
+
 # ---- 0.11.0 P15 T6-01 (PD51; A19–A22; QĐ439): link chia sẻ hội thoại – không hạn dùng, 01 cuộc 01 link, thu hồi được
 class DoiLienKet(BaseModel):
     nhan: str | None = None

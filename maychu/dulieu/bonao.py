@@ -300,6 +300,36 @@ def ghi_va_commit(ma: str, phan: tuple, chu: str, thongdiep: str, thumuc_dl: Pat
         return {"duong": p, "commit": (h.stdout or "").strip() or None}
 
 
+def xoa_va_commit(ma: str, phan: tuple, thongdiep: str, thumuc_dl: Path | None = None) -> dict:
+    """0.12.1b T121b-03 (QĐ504, QĐ810; CDA 6.12 P5 (f), K1, K2): xóa 01 tệp trong bộ não + 01 commit chỉ chứa tệp đó, giữ
+    `KHOA_GIT` suốt 02 bước (cùng khuôn `ghi_va_commit`). Tệp không có trong HEAD và không có trên đĩa → {commit: None}.
+    Lỗi git → tệp và chỉ mục git về bản HEAD rồi LoiGhi – `git status` sạch, nội dung còn trong lịch sử git (QĐ810)."""
+    if not isinstance(thongdiep, str) or not thongdiep.startswith(TIEN_TO_COMMIT):
+        raise ValueError("tiền tố commit không hợp lệ")
+    git = _git()
+    if not git:
+        raise LoiGhi("thiếu git")
+    with KHOA_GIT:
+        p = duong_trong(ma, *phan, thumuc_dl=thumuc_dl)
+        goc = thumuc(ma, thumuc_dl)
+        if not la_kho_git(goc):
+            raise LoiGhi("bộ não chưa có kho git")
+        rel = p.relative_to(goc).as_posix()
+        trong_head = chay_git(goc, "cat-file", "-e", "HEAD:" + rel, git=git).returncode == 0
+        if not trong_head:
+            p.unlink(missing_ok=True)
+            return {"duong": p, "commit": None}
+        if chay_git(goc, "rm", "-q", "--ignore-unmatch", "--", rel, git=git).returncode != 0:
+            _hoan_tac(goc, rel, p, False, git)
+            raise LoiGhi("git rm lỗi")
+        r = chay_git(goc, "commit", "-q", "--no-verify", "-m", thongdiep, "--only", "--", rel, git=git)
+        if r.returncode != 0:
+            _hoan_tac(goc, rel, p, False, git)
+            raise LoiGhi("git commit lỗi")
+        h = chay_git(goc, "rev-parse", "--short", "HEAD", git=git)
+        return {"duong": p, "commit": (h.stdout or "").strip() or None}
+
+
 def _hoan_tac(goc: Path, rel: str, p: Path, moi: bool, git: str) -> None:
     """Gọi trong `KHOA_GIT`: tệp mới → bỏ khỏi chỉ mục + xóa; tệp đã có → chỉ mục và tệp về bản HEAD."""
     if moi:
