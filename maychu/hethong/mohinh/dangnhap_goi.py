@@ -473,6 +473,8 @@ def go(goi: str, taikhoan: int, thumuc: Path | None = None, xungho: dict | None 
         so = cn.execute("UPDATE nguon_ai SET trangthai = 'ngung' WHERE ma = ?", (ma_nguon(goi, taikhoan),)).rowcount
     finally:
         cn.close()
+    from maychu.hethong.mohinh import khoa_tk
+    khoa_tk.dong(ma_nguon(goi, taikhoan), "go", thumuc)   # 0.12.0 T120-03: gỡ tài khoản đang "Hãng khóa" → "Đã gỡ"
     _don(goi, taikhoan, thumuc)
     return {"ok": True, "co_dong_g06": bool(so)}
 
@@ -599,6 +601,9 @@ def ghi_nguon(goi: str, taikhoan: int, thumuc: Path | None = None, nguoi: str = 
             if d[1] == "ngung":   # PD92 (S3): gỡ rồi đăng nhập lại → xuống cuối; dòng đang dùng gọi lại giữ `uutien`
                 doi["uutien"] = (cn.execute("SELECT coalesce(max(uutien), 0) FROM nguon_ai").fetchone()[0] or 0) + 1
             phienban.sua(cn, "nguon_ai", d[0], doi)
+            if d[1] == "ngung":   # 0.12.0 T120-03: đăng nhập lại tài khoản đang "Hãng khóa" → đóng tin chuông
+                from maychu.hethong.mohinh import khoa_tk
+                khoa_tk.dong(ma, "dangnhap", thumuc)
             return d[0]
         uu = (cn.execute("SELECT coalesce(max(uutien), 0) FROM nguon_ai").fetchone()[0] or 0) + 1
         return phienban.them(cn, "nguon_ai", {"ma": ma, "ten": f"{GOI[goi]['ten']} · tài khoản {taikhoan:02d}",
@@ -728,7 +733,10 @@ def danh_sach(thumuc: Path | None = None) -> list[dict]:
         cn.close()
     gan, dung = _gannhat(thumuc)
     bay = muigio.bay()
+    from maychu.hethong.mohinh import khoa_tk
+    khoa = khoa_tk.dang_khoa(thumuc)
     for d in dong:
+        d["hang_khoa"] = khoa.get(d["ma"])   # 0.12.0 T120-03: giờ ngắt khi đang "Hãng khóa" (tin tk_khoa mở), không thì None
         d["mohinh_gannhat"] = gan.get(d["id"])
         d["dung_gannhat_luc"] = dung.get(d["id"])   # QĐ771 C-b: "Dùng gần nhất lúc …"; chưa có lượt xong → None
         for tl, dl in (("tyle_5gio", "datlai_5gio_luc"), ("tyle_tuan", "datlai_tuan_luc")):   # 0.7.7: qua giờ đặt lại = 0%
@@ -758,11 +766,13 @@ def tinh_hinh_goi(thumuc: Path | None = None) -> dict:
     from maychu.hethong.mohinh import madaihan
     madaihan.don_phien()
     ra, lan, g06 = {}, _lan_dangnhap(thumuc), _g06(thumuc)
+    from maychu.hethong.mohinh import khoa_tk
+    khoa = khoa_tk.dang_khoa(thumuc)   # 0.12.0 T120-03: `ngung` + tin tk_khoa mở = "Hãng khóa" (vẫn hiện); không tin = "Đã gỡ"
     for goi in GOI:
         ds = []
         for tk in range(1, SO_TAIKHOAN_TOIDA + 1):
             ma = ma_nguon(goi, tk)
-            if g06.get(ma) == "ngung" or (tk > 1 and g06.get(ma) != "dung"):
+            if ma not in khoa and (g06.get(ma) == "ngung" or (tk > 1 and g06.get(ma) != "dung")):
                 continue
             tt = trang_thai(goi, tk)
             if tt["da_noi"] and g06.get(ma) != "ngung" and (tk == 1 or ma in g06):
@@ -771,6 +781,6 @@ def tinh_hinh_goi(thumuc: Path | None = None) -> dict:
             them = {"ma_daihan": madaihan.thong_tin(tk, thumuc), "dang_lay_ma": madaihan.dang_lay(tk),
                     "lay_ma_tudong": madaihan.ho_tro(), "kiem_md": madaihan.kiem_gan_nhat(tk, thumuc)} if goi == "claude" else {}
             ds.append({"taikhoan": tk, "ma": ma_nguon(goi, tk), "dang_dangnhap": (goi, tk) in _PHIEN,
-                       "dangnhap_luc": lan.get(nhan_dangnhap(goi, tk)), **tt, **hs, **them})
+                       "dangnhap_luc": lan.get(nhan_dangnhap(goi, tk)), "hang_khoa": khoa.get(ma), **tt, **hs, **them})
         ra[goi] = ds
     return ra

@@ -108,3 +108,33 @@ def dang_khoa(thumuc=None) -> dict:
     """{mã nguồn: giờ ngắt} của tài khoản đang có tin chuông `tk_khoa:` còn mở – dấu hiệu "Hãng khóa" (khác "Đã gỡ")."""
     from maychu.hethong.giamsat import thongbao
     return thongbao.ds_tk_khoa(thumuc)
+
+
+def bat_lai(ma_nguon: str, nguoi: str, thumuc=None) -> dict:
+    """T120-03: Chủ bấm "Bật lại" ở màn Mô hình AI. Chỉ tài khoản đang "Hãng khóa" (tin `tk_khoa` còn mở; "Đã gỡ" thì không –
+    gỡ rồi phải kết nối lại). G06 `ngung` → `dung`, GIỮ `uutien` (đứng nguyên chỗ trong thứ tự dùng), đóng tin chuông, F04
+    kèm người bấm. Hãng còn khóa thì lượt AI kế tiếp gặp lại câu khóa và `ngat` lần nữa (01 F04 + 01 chuông mới).
+    → {"ok", "ma", "taikhoan"} | {"loi": "khong_khoa"}."""
+    from maychu.dulieu import ketnoi
+    from maychu.hethong.giamsat import thongbao
+    if ma_nguon not in dang_khoa(thumuc):
+        return {"loi": "khong_khoa"}
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        cn.execute("UPDATE nguon_ai SET trangthai = 'dung' WHERE ma = ? AND trangthai = 'ngung'", (ma_nguon,))
+    finally:
+        cn.close()
+    thongbao.dong_tk_khoa(ma_nguon, "batlai", thumuc)
+    from maychu.hethong import nhatky
+    nhatky.ghi("mohinh", "batlai", ma_nguon, nguoi_id=nguoi, thumuc=thumuc)
+    m = re.fullmatch(r"goi_(claude|chatgpt)_(\d\d)", ma_nguon)
+    return {"ok": True, "ma": ma_nguon, "taikhoan": int(m.group(2)) if m else None}
+
+
+def dong(ma_nguon: str, lydo: str, thumuc=None) -> None:
+    """T120-03: Gỡ tài khoản / đăng nhập lại → đóng tin `tk_khoa` (tài khoản thành "Đã gỡ" / dùng lại). Lỗi không chặn việc chính."""
+    try:
+        from maychu.hethong.giamsat import thongbao
+        thongbao.dong_tk_khoa(ma_nguon, lydo, thumuc)
+    except Exception:  # noqa: BLE001
+        log.exception("Đóng tin chuông tài khoản bị khóa lỗi")

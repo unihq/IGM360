@@ -730,6 +730,23 @@ def xem_mohinh(p: dict = Depends(can_dang_nhap)):
             "ty_gia_usd": None}   # QĐ122: lấy tỷ giá USD làm ở ngày 18; tới đó giao diện ghi "chưa có tỷ giá"
 
 
+class MaNguon(BaseModel):
+    ma: str
+
+
+@router.post("/mohinh/batlai")
+def nguon_bat_lai(body: MaNguon, p: dict = Depends(can_dang_nhap)):
+    """0.12.0 T120-03 (QĐ803, QĐ807): Chủ bật lại tài khoản AI đang "Hãng khóa" → {ok, ma, taikhoan}; 403 chi_chu;
+    409 khong_khoa (không đang bị khóa / đã gỡ). F04 `mohinh` / `batlai` ghi trong `khoa_tk.bat_lai`."""
+    if p.get("vaitro") != "chu":
+        raise HTTPException(403, {"ma": "chi_chu"})
+    from maychu.hethong.mohinh import khoa_tk
+    kq = khoa_tk.bat_lai(body.ma, p["nguoidung_id"])
+    if "loi" in kq:
+        raise HTTPException(409, {"ma": kq["loi"]})
+    return kq
+
+
 @router.post("/mohinh/goi/{goi}/batdau")
 def goi_bat_dau(goi: str, body: TaiKhoanGoi, p: dict = Depends(can_dang_nhap)):
     _goi(goi, body.taikhoan)
