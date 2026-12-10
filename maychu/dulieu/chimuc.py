@@ -362,7 +362,7 @@ def _ung_vien(ma: str, thumuc: Path | None, tu: list[str], nhom_ids: list[str], 
 
 def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thumuc: Path | None = None) -> dict:
     """Tìm đoạn kho khớp câu hỏi trong các project `nhom_ids` (của chính người hỏi – người gọi kiểm). Trả
-    {doan: [{h16, nhom_id, tieude, dong_dau, dong_cuoi, noidung, diem}], do_tin, do_phu}; không ghi F04 (đoạn là chữ tài liệu)."""
+    {doan: [{id, h16, nhom_id, tieude, dong_dau, dong_cuoi, noidung, diem}], do_tin, do_phu}; không ghi F04 (đoạn là chữ tài liệu)."""
     rong = {"doan": [], "do_tin": 0.0, "do_phu": 0.0}
     tu = tu_hoi(cau)
     nhom_ids = [x for x in dict.fromkeys(nhom_ids or []) if x]
@@ -407,6 +407,31 @@ def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thum
     do_tin = min(1.0, chon[0][0] * 0.65 + do_phu * 0.35)
     if do_tin < NGUONG_TIN:
         return {"doan": [], "do_tin": round(do_tin, 6), "do_phu": round(do_phu, 6)}
-    return {"doan": [{"h16": r[1], "nhom_id": r[2], "tieude": r[3], "dong_dau": r[4], "dong_cuoi": r[5], "noidung": r[6],
-                      "diem": round(d, 6)} for d, _, r in chon],
+    return {"doan": [{"id": r[0], "h16": r[1], "nhom_id": r[2], "tieude": r[3], "dong_dau": r[4], "dong_cuoi": r[5],
+                      "noidung": r[6], "diem": round(d, 6)} for d, _, r in chon],
             "do_tin": round(do_tin, 6), "do_phu": round(do_phu, 6)}
+
+
+def doan_quanh(ma: str, doan_id: int, nhom_id: str, h16: list[str], thumuc: Path | None = None) -> list[dict]:
+    """T121b-07: đoạn `doan_id` cùng 01 đoạn liền trước / sau của cùng tệp – CHỈ khi đoạn thuộc project `nhom_id` và tài
+    liệu nằm trong `h16` (lọc ngay trong câu SQL); không thì []. Trả [{id, h16, tieude, dong_dau, dong_cuoi, noidung}]."""
+    if not h16 or not isinstance(doan_id, int) or isinstance(doan_id, bool):
+        return []
+    dau = ",".join("?" for _ in h16)
+    cn = mo(ma, thumuc)
+    try:
+        r = cn.execute("SELECT d.duong FROM chimuc_doan d JOIN chimuc_tep t ON t.duong = d.duong WHERE d.id = ?"
+                       f" AND d.nhom_id = ? AND t.nhom_id = ? AND t.tailieu_id IN ({dau})",
+                       (doan_id, nhom_id, nhom_id, *h16)).fetchone()
+        if r is None:
+            return []
+        hang = cn.execute("SELECT d.id, t.tailieu_id, d.tieude, d.dong_dau, d.dong_cuoi, d.noidung FROM chimuc_doan d"
+                          " JOIN chimuc_tep t ON t.duong = d.duong WHERE d.duong = ? ORDER BY d.dong_dau, d.id",
+                          (r[0],)).fetchall()
+    finally:
+        cn.close()
+    i = next((k for k, x in enumerate(hang) if x[0] == doan_id), None)
+    if i is None:
+        return []
+    return [{"id": x[0], "h16": x[1], "tieude": x[2], "dong_dau": x[3], "dong_cuoi": x[4], "noidung": x[5]}
+            for x in hang[max(0, i - 1):i + 2]]

@@ -931,8 +931,8 @@ class _CongCuKn:
     tóm (`lichsu` = gói lượt của chính cuộc), `igm360_doc_tep` khi lượt có tệp > 20.000 ký tự (`tep` = bảng tệp của lượt)."""
 
     def __init__(self, thumuc=None, kn: bool = True, lichsu: dict | None = None, tep: list | None = None,
-                 thu_muc_luot=None, cua_so: int | None = None):
-        from maychu.hethong.mohinh import docchu, kynang
+                 thu_muc_luot=None, cua_so: int | None = None, kho: dict | None = None):
+        from maychu.hethong.mohinh import docchu, kho_congcu, kynang
         # N-C3b1-2 (CDA SOAT-C3b1): trần TỔNG ký tự trả qua 02 công cụ P13 / lượt = cửa sổ × 79 // 100 − độ dài câu đã gửi
         self.cua_so = int(cua_so or lichsu_tc.CUA_SO_THIEU)
         self.do_dai_cau = 0
@@ -944,7 +944,10 @@ class _CongCuKn:
         self.tm_luot = thu_muc_luot
         self.khai = (kynang.khai_congcu() if self.co_kn else []) + \
             ([lichsu_tc.khai_doc_lichsu()] if lichsu is not None else []) + \
-            ([docchu.khai_doc_tep()] if self.bang_tep else [])
+            ([docchu.khai_doc_tep()] if self.bang_tep else []) + \
+            (kho_congcu.khai() if kho else [])
+        # 0.12.1b T121b-07 (QĐ543 K2, QĐ805; CDA 6.5 A1, A3–A6, A8): 02 công cụ tìm / đọc kho của project cuộc
+        self.kcc, self.kho = kho_congcu, (kho_congcu.KhoCongCu(kho) if kho else None)
         self.lan = 0
         self.lan_doc = 0   # 02 công cụ P13 (N33)
         self.da_tra: dict[str, dict] = {}   # mã đã trả thân thành công (đã kiểm) → {phienban, kieu, goc}, theo thứ tự
@@ -978,6 +981,13 @@ class _CongCuKn:
     def xu_ly(self, p: dict) -> dict:
         """A1–A5: trả lời 01 lần gọi đã khớp luồng / lượt / tên (`_chay_as` đã kiểm). T3-05: tra theo tên công cụ."""
         ten = p.get("tool")
+        if self.kho is not None and ten in (self.kcc.TEN_TIM, self.kcc.TEN_DOC):
+            r = self.kho.xu_ly(ten, p.get("arguments"))   # A3: bộ đếm 03 lần riêng của kho
+            if r["ok"]:   # N-C3b1-2: chung trần tổng chữ công cụ của lượt
+                if self.da_doc + len(r["chu"]) > self.tran_tong:
+                    return _tra_cc(lichsu_tc.CHU["N43"].format(n=lichsu_tc.so_cham(self.tran_tong)), False)
+                self.da_doc += len(r["chu"])
+            return _tra_cc(r["chu"], r["ok"])
         if ten == lichsu_tc.CHU["N19"] and self.goi_ls is not None:
             return self._doc_moi(lambda: lichsu_tc.doc_lichsu(self.goi_ls, p.get("arguments")), lichsu_tc.CHU["N22_loi"])
         if ten == self.dc.CHU_DOCTEP["N23"] and self.bang_tep:
@@ -1007,6 +1017,8 @@ class _CongCuKn:
     def chu_buoc(self, it: dict) -> str:
         """K31 (C3): tên lấy từ G13 sau khi mã qua kiểm A3; còn lại vế dự phòng. T3-05: N31 (số lượt đã qua kiểm khuôn),
         N32 (tên gốc lấy từ bảng tệp của lượt) – không lấy chữ thô AI gửi."""
+        if self.kho is not None and it.get("tool") in (self.kcc.TEN_TIM, self.kcc.TEN_DOC):
+            return self.kho.chu_buoc(it.get("tool"), it.get("arguments"))   # A8: tên từ bảng H16 đã kiểm
         if it.get("tool") == lichsu_tc.CHU["N19"]:
             k = lichsu_tc.khoang_luot(it.get("arguments"))
             return lichsu_tc.CHU["N31"][0].format(tu=k[0], den=k[1]) if k else lichsu_tc.CHU["N31"][1]
@@ -1457,13 +1469,14 @@ def _congcu_luot(taikhoan: int):
     goi_ls = _LICHSU.get() if ls.get("tom_den_luot") and ls.get("co_congcu") else None
     tm = _THUMUC_LUOT.get()
     bang = ((_TEP.get() or {}).get("cc") or []) if tm is not None else []
-    if not kc and goi_ls is None and not bang:
+    pv = _KHO_PV.get()   # 0.12.1b T121b-07: lượt Trò chuyện thuộc project có kho
+    if not kc and goi_ls is None and not bang and not pv:
         return None
     thumuc = kc.get("thumuc") if kc else _DL_GOI.get()
     try:
         if not _congcu_dat(taikhoan, thumuc):
             return None
-        return _CongCuKn(thumuc, kn=bool(kc), lichsu=goi_ls, tep=bang, thu_muc_luot=tm, cua_so=ls.get("cua_so"))
+        return _CongCuKn(thumuc, kn=bool(kc), lichsu=goi_ls, tep=bang, thu_muc_luot=tm, cua_so=ls.get("cua_so"), kho=pv)
     except Exception:  # noqa: BLE001
         return None
 
@@ -2514,6 +2527,9 @@ _DL_GOI: contextvars.ContextVar = contextvars.ContextVar("igm360_thumuc_goi", de
 # ghép vào đầu câu của mọi nguồn, `_do_dai_chen` / `_tru_cho` cộng độ dài để phần lịch sử tự co. Việc nền, Gọi thử,
 # lượt chạy tiếp sau duyệt: None.
 _KHO: contextvars.ContextVar = contextvars.ContextVar("igm360_kho_chen", default=None)
+# 0.12.1b T121b-07 (QĐ543 K2; CDA 6.5 A5): phạm vi 02 công cụ kho {h15, ma, thumuc} (`kho_congcu.pham_vi`) – chỉ lượt Trò
+# chuyện không phải chạy tiếp; đường app-server có người nghe mới khai (`_congcu_luot`). Việc nền, Gọi thử: None.
+_KHO_PV: contextvars.ContextVar = contextvars.ContextVar("igm360_kho_congcu", default=None)
 
 
 def _them_kho(cau: str) -> str:
@@ -2674,7 +2690,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
         client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None,
         luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False,
         lichsu: dict | None = None, muc_cuoc: str | None = None, nhanh: bool = False, muc_thap: bool = False,
-        kho: str | None = None) -> dict:
+        kho: str | None = None, kho_pv: dict | None = None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -2715,6 +2731,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     lsv = _LICHSU.set(lichsu if la_tc and not ma_phien else None)   # P13 T3-01
     dlg = _DL_GOI.set(thumuc)   # P13 T3-05
     khv = _KHO.set(kho if la_tc and not ma_phien and kho else None)   # T121b-02 (A5): chỉ Trò chuyện, không lượt chạy tiếp
+    kpv = _KHO_PV.set(kho_pv if la_tc and not ma_phien and kho_pv else None)   # T121b-07 (A5): như trên
     try:
         try:
             kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client,
@@ -2731,6 +2748,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
             kynang.ghi_dung(kq["kynang_dung"], thumuc)   # PD33: nguồn duy nhất F04
         return kq
     finally:
+        _KHO_PV.reset(kpv)
         _KHO.reset(khv)
         _DL_GOI.reset(dlg)
         _LICHSU.reset(lsv)
