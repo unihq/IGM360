@@ -37,7 +37,7 @@ from maychu.dulieu import ketnoi, maso
 from maychu.hethong.caidat import thongso
 from maychu.hethong.kekhoa import kho
 from maychu.hethong.kekhoa.che import che
-from maychu.hethong.mohinh import dangnhap_goi, danhmuc_mohinh, loidan
+from maychu.hethong.mohinh import dangnhap_goi, danhmuc_mohinh, khoa_tk, loidan
 from maychu.hethong.mohinh import lichsu as lichsu_tc
 
 TRIEU = 1_000_000
@@ -1283,6 +1283,7 @@ def kiem_app_server(taikhoan: int, cau: str, cli: str, giay: int = GIAY_KIEM_AS)
     except _CanExec as e:
         raise RuntimeError(f"app-server chưa chạy được: {str(e)[:200]}") from None
     if a["loi"] or not a["chu"]:
+        khoa_tk.kiem(a["loi"])   # T120-01 (QĐ803): chỉ đọc lỗi của app-server, không đọc chữ trả lời
         loi = a["loi"] or "không có tin trả lời"
         if any(x in loi.lower() for x in HET_HANMUC):
             raise HetHanMuc(loi[:300], a["hanmuc"])
@@ -1355,6 +1356,7 @@ def kiem_congcu_as(taikhoan: int, cli: str, giay: int = GIAY_KIEM_AS) -> str:
                 raise RuntimeError(f"app-server chưa chạy được (cả lượt đối chứng): {str(e)[:200]}") from None
             raise RuntimeError(f"app-server chưa chạy được: {str(e)[:200]}") from None
         if a["loi"]:
+            khoa_tk.kiem(a["loi"])   # T120-01 (QĐ803)
             if any(x in a["loi"].lower() for x in HET_HANMUC):
                 raise HetHanMuc(a["loi"][:300], a["hanmuc"])
             raise RuntimeError(f"app-server không trả lời được: {a['loi'][:300]}")
@@ -1901,6 +1903,7 @@ def _goi_codex_nen(taikhoan: int, cau: str, mohinh: str | None, env: dict) -> di
     tm = Path(env["CODEX_HOME"]) if "CODEX_HOME" in env else None
     hm = a["hanmuc"] or _doc_han_muc_codex(tm)
     if a["loi"] or not a["chu"]:
+        khoa_tk.kiem(a["loi"])   # T120-01 (QĐ803): chỉ đọc lỗi của app-server
         loi = a["loi"] or "không có tin trả lời"
         if any(x in str(loi).lower() for x in HET_HANMUC):
             raise HetHanMuc(str(loi)[:300], hm)
@@ -1988,6 +1991,11 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
                 "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None, "chu_du": chu_du, "congcu": congcu,
                 "tocdo": tocdo}
     if not kq or kq.get("is_error") or kq.get("subtype") not in (None, "success"):
+        # T120-01 (QĐ803): lỗi Claude Code – `errors`, chữ `result` CHỈ khi dòng result báo lỗi (`is_error`), stderr
+        tho = [str(x) for x in ((kq or {}).get("errors") or []) if x]
+        if kq and kq.get("is_error") and isinstance(kq.get("result"), str):
+            tho.append(kq["result"])
+        khoa_tk.kiem("\n".join(tho), r.stderr)
         ngan, ct = _loi_claude(kq, r)
         if hm.get("het") or hm.get("het_mh") or hm.get("het_khongro") or any(x in ct.lower() for x in HET_HANMUC):
             if bao:
@@ -2159,6 +2167,7 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
             if a.get("hoi_lai") and not a["loi"] and not a["chu"]:   # PD66: đã hỏi lại 01 lần cùng luồng, vẫn rỗng
                 raise LuotRong("ChatGPT", a["mohinh_bao"] or _mohinh_codex(tm) or mohinh)
             if a["loi"] or not a["chu"]:
+                khoa_tk.kiem(a["loi"])   # T120-01 (QĐ803): chỉ đọc lỗi của app-server
                 loi = a["loi"] or "không có tin trả lời"
                 if any(x in str(loi).lower() for x in HET_HANMUC):
                     raise HetHanMuc(str(loi)[:300], hm)
@@ -2213,6 +2222,7 @@ def _goi_chatgpt_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None
     if hoi_lai and rong:
         raise LuotRong("ChatGPT", _mohinh_codex(tm) or mohinh)
     if loi or r.returncode != 0 or not chu:
+        khoa_tk.kiem(loi, r.stderr)   # T120-01 (QĐ803): sự kiện lỗi + stderr; KHÔNG đọc stdout (có chữ trả lời)
         loi = loi or (r.stderr or r.stdout)[-300:]
         if any(x in str(loi).lower() for x in HET_HANMUC):
             raise HetHanMuc(str(loi)[:300], hm)
@@ -2313,6 +2323,8 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
         if he:
             than["system"] = he
         r = c.post(URL_ANTHROPIC, headers={"x-api-key": khoa, "anthropic-version": "2023-06-01"}, json=than)
+        if r.status_code >= 400:
+            khoa_tk.kiem(r.text)   # T120-01 (QĐ803): chỉ thân LỖI HTTP, không đọc thân trả lời 200
         if r.status_code == 429:
             raise HetHanMuc("Anthropic báo vượt hạn mức (429)")
         r.raise_for_status()
@@ -2323,6 +2335,8 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
     elif d["ma"].startswith("khoa_openai"):
         tin = ([{"role": "system", "content": he}] if he else []) + [{"role": "user", "content": cau}]
         r = c.post(URL_OPENAI, headers={"Authorization": f"Bearer {khoa}"}, json={"model": m["ma"], "messages": tin})
+        if r.status_code >= 400:
+            khoa_tk.kiem(r.text)   # T120-01 (QĐ803)
         if r.status_code == 429:
             raise HetHanMuc("OpenAI báo vượt hạn mức (429)")
         r.raise_for_status()
