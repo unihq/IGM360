@@ -207,6 +207,12 @@ class KiemDoc(NenKho):
             self.assertIn(lenh, r["chu"][a:b], muc)
             self.assertNotIn(lenh, r["chu"][:a] + r["chu"][b:], muc)
 
+    def test_so_qua_lon_sai_thamso(self):                                                   # QA KB7 test_f_bien
+        h16 = self.nap("Báo cáo.pdf", "## trang 1\n\nDoanh thu\n")
+        k = self.cc()
+        for ts in ({"doan": 10 ** 30}, {"tailieu": h16, "tu_dong": 10 ** 30}):
+            self.assertEqual(k.xu_ly(DOC, ts), {"ok": False, "chu": KC.CHU["sai_thamso"]}, ts)
+
     def test_tu_dong_ngoai_khoang(self):
         h16 = self.nap("Sổ tay.pdf", md_trang(2))
         r = self.cc().xu_ly(DOC, {"tailieu": h16, "muc": "trang 1", "tu_dong": 99})

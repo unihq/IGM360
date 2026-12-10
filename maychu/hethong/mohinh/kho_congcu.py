@@ -261,7 +261,8 @@ class KhoCongCu:
         if not isinstance(ts, dict) or not set(ts) <= {"doan", "tailieu", "muc", "tu_dong"}:
             return {"ok": False, "chu": CHU["sai_thamso"]}
         doan, tl, muc, tu = ts.get("doan"), ts.get("tailieu"), ts.get("muc"), ts.get("tu_dong")
-        so = lambda x: isinstance(x, int) and not isinstance(x, bool) and x >= 1   # noqa: E731
+        # QA KB7 test_f_bien: số vượt INTEGER của SQLite (2^63 - 1) → sai tham số, không ra câu lỗi chung
+        so = lambda x: isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= 2 ** 63 - 1   # noqa: E731
         if doan is not None:
             if not so(doan) or tl is not None or muc is not None or tu is not None:
                 return {"ok": False, "chu": CHU["sai_thamso"]}
