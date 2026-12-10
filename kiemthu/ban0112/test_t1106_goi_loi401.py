@@ -214,7 +214,8 @@ class KiemMa(unittest.TestCase):
     def test_chi_ghi_chu_qua_che_loi(self):
         m = (GOC / "maychu/hethong/giong/goi.py").read_text(encoding="utf-8")
         self.assertEqual(m.count("che_loi("), 1)
-        self.assertEqual(m.count('.get("message")'), 3)   # _ghi_loi_realtime (qua che_loi) + _la_401, _loi_bat_tay (chỉ so chữ)
+        self.assertEqual(m.count('.get("message")'), 4)   # _ghi_loi_realtime (qua che_loi) + _la_401, _loi_bat_tay (chỉ so chữ)
+        # + _ngat_neu_khoa (0.12.0 T120-05, QĐ807: so chữ khóa; chữ ghi F04 qua che_loi trong khoa_tk.ngat)
         self.assertIn('che_loi((tin.get("params") or {}).get("message"))', m)
         self.assertNotIn("print(", m)
 

@@ -117,6 +117,14 @@ class KiemNgat(NenKhoa):
         self.assertEqual(self.tt("goi_chatgpt_01")[0], "ngung")
         self.assertEqual(len(self.chuong()), 1)
 
+    def test_f04_che_khoa(self):   # chữ lỗi ghi F04 qua che_loi (CDA KT-QD799)
+        khoa = "sk-" + "proj-" + "A" * 40   # ghép lúc chạy
+        khoa_tk.ngat("goi_claude_01", CAU_KHOA + " key " + khoa + chr(10) + "z" * 500)
+        ly = self.f04()[0][2]
+        self.assertNotIn("A" * 40, ly)
+        self.assertNotIn(chr(10), ly)
+        self.assertLessEqual(len(ly), 300)
+
     def test_ma_nguon_la_khong_ngat(self):
         self.assertFalse(khoa_tk.ngat("goi_la_01", CAU_KHOA))
         self.assertEqual((self.f04(), self.chuong()), ([], []))

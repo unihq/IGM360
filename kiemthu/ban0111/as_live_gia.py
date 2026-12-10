@@ -8,7 +8,8 @@ Kịch bản: thuong (trả SDP) · im_sdp (không trả SDP) · loi_sdp (báo l
 loi_luong (`thread/start` trả lỗi) · loi_batdau (`thread/realtime/start` trả lỗi) · loi_giong (`thread/realtime/listVoices` trả
 lỗi) · giong_la (listVoices trả mã lạ – T10-12b) · 401_mot (0.11.2 T11-06: tiến trình đầu báo lỗi 401 thay SDP, tiến trình
 sau trả SDP – đếm bằng tệp `dem_401` trong thư mục ghi) · 401_hai (mọi tiến trình đều báo 401) · 401_sau (CPO
-SOAT-0112-CDA-T11-06 (2): trong 01 tiến trình, realtime/start lần đầu trả SDP, các lần sau báo 401).
+SOAT-0112-CDA-T11-06 (2): trong 01 tiến trình, realtime/start lần đầu trả SDP, các lần sau báo 401) · khoa (0.12.0 T120-05: báo lỗi 401 kèm câu hãng khóa tài khoản
+thay SDP).
 """
 import json
 import os
@@ -94,6 +95,9 @@ for dong in sys.stdin:
                 gui({"method": "thread/realtime/sdp", "params": {"threadId": t, "sdp": "v=0 tra-loi-lan-2"}})
         elif kb == "het":
             gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": "You've hit your usage limit."}})
+        elif kb == "khoa":
+            gui({"method": "thread/realtime/error", "params": {"threadId": t, "message": (
+                "Realtime call failed: 401 Unauthorized: Your account has been deactivated")}})
     elif pt == "thread/realtime/listVoices":   # T10-12b: danh sách giọng (khuôn RealtimeVoicesList, camelCase)
         if kb == "loi_giong":
             gui({"id": ma, "error": {"code": -32600, "message": "khong co"}})

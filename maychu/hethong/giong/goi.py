@@ -597,6 +597,7 @@ def _xu_ly(c: Cuoc, tin: dict) -> str | None:
         return "ngat"
     if pt == "thread/realtime/error":
         _ghi_loi_realtime(c.tk, tin, "cuoc")
+        _ngat_neu_khoa(c, tin)
         return "loi"
     if pt == "_thoat":
         return "loi"
@@ -654,6 +655,21 @@ def _ghi_loi_realtime(tk: int, tin: dict, buoc: str) -> None:
     from maychu.hethong.kekhoa.che import che_loi
     _log.warning("goi_giong loi_realtime buoc=%s nguon=chatgpt_%02d chu=%s", buoc, tk,
                  che_loi((tin.get("params") or {}).get("message")))
+
+
+def _ngat_neu_khoa(c: "Cuoc", tin: dict) -> bool:
+    """0.12.0 T120-05 (QĐ803, QĐ807; QA BDK-0120 (1)): `realtime/error` mang câu hãng khóa tài khoản (`khoa_tk.la_loi_khoa`,
+    chỉ đọc `params.message` của tin lỗi – không đọc lời thoại) → ngắt RIÊNG tài khoản gói ChatGPT của cuộc (G06 `ngung`,
+    F04, chuông `tk_khoa`). Lần gọi sau `_nguon` bỏ tài khoản đó (`nangcli.tk_da_noi` lọc `trangthai`). True khi là khóa."""
+    from maychu.hethong.mohinh import dangnhap_goi as dg, khoa_tk
+    chu = (tin.get("params") or {}).get("message")
+    if not khoa_tk.la_loi_khoa(chu):
+        return False
+    try:
+        khoa_tk.ngat(dg.ma_nguon("chatgpt", c.tk), chu, c.thumuc)
+    except Exception as e:  # noqa: BLE001 - lỗi ghi không đổi kết quả cuộc gọi (vẫn về Cơ bản)
+        _log.warning("goi_giong ngat_khoa loai=%s", type(e).__name__)
+    return True
 
 
 def _la_401(tin: dict) -> bool:
@@ -764,6 +780,8 @@ def bat_dau(p: dict, than, thumuc: Path | None = None) -> dict:
                 raise LoiGoi("dung_co_ban")
             if pt == "thread/realtime/error":
                 _ghi_loi_realtime(c.tk, tin, "bat_tay")
+                if _ngat_neu_khoa(c, tin):   # T120-05: khóa xét trước 401 – không mở lại app-server, về Cơ bản như lỗi cũ
+                    raise LoiGoi("dung_co_ban")
                 if thu_lai and _la_401(tin):   # T11-06: 01 lần, không vòng; lần 02 vẫn 401 → như cũ
                     thu_lai = False
                     if _con_cuoc_khac(c):   # còn cuộc khác trên cùng tiến trình → không đóng, trả lỗi như cũ (về Cơ bản)

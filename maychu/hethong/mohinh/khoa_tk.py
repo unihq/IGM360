@@ -90,9 +90,10 @@ def ngat(ma_nguon: str, loi, thumuc=None) -> bool:
     if not so:
         return False
     log.warning("Hãng khóa tài khoản %s: đã ngắt riêng tài khoản này", ma_nguon)
-    try:
+    try:   # chữ lỗi qua `che_loi` (che mã dài hạn, khóa, Bearer, JWT; bỏ ký tự điều khiển; ≤ 300 ký tự – CDA KT-QD799)
         from maychu.hethong import nhatky
-        nhatky.ghi("congai", "khoa_tk", ma_nguon, ketqua="bichan", lydo=str(loi or "")[:300], thumuc=thumuc)
+        from maychu.hethong.kekhoa.che import che_loi
+        nhatky.ghi("congai", "khoa_tk", ma_nguon, ketqua="bichan", lydo=che_loi(loi), thumuc=thumuc)
     except Exception:  # noqa: BLE001
         log.exception("Ghi F04 tài khoản bị khóa lỗi")
     try:
