@@ -721,7 +721,7 @@ def _ngay(luc: str | None) -> str | None:
 
 def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
     """GET …/kho: {thumuc (tên project), drive {noi, chu (câu khi chưa nối)}, tailieu [{id, ten, duoi, tt, ghichu, ngay,
-    so_trang, ban_cu {id, ten} | None}]}. Chỉ tài liệu chưa gỡ; bản mới đang thay (chờ / đang đọc / lỗi) đứng đầu, còn lại
+    so_trang, ban_cu {id, ten} | None}], so_ban_cu}. Chỉ tài liệu chưa gỡ; bản mới đang thay (chờ / đang đọc / lỗi) đứng đầu, còn lại
     theo lúc nạp mới trước. `tt`: cho (đang đẩy Drive – K05) · dang (K06) · xong (K07) · cat (K09) · loi (K08)."""
     ma, ten_pj = _project_cua(nhom_id, p, thumuc)
     cn = ketnoi.mo("Bot", thumuc)
@@ -735,6 +735,7 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
             dau = ",".join("?" for _ in cu)
             ten_cu = {r[0]: r[1] or "" for r in cn.execute(
                 f"SELECT id, mota FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NULL", tuple(cu))}
+        (so_cu,) = cn.execute(_SQL_BAN_CU.format(cot="COUNT(*)", sau=""), (nhom_id, LOAI)).fetchone()   # M12: dòng "Bản cũ · NN"
     finally:
         cn.close()
     bam = {}                                                           # M19: mã băm tệp gốc (B02 ở Hotho) làm khóa nhớ số trang
@@ -765,7 +766,41 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
     noi = bool(thongso.drive_bat(thumuc) and drive.dang_noi(thumuc))
     return {"thumuc": ten_pj, "drive": {"noi": noi, "chu": None if noi else CHU["can_drive_chu" if p.get("vaitro") == "chu"
                                                                                   else "can_drive_khac"]},
-            "tailieu": ds}
+            "tailieu": ds, "so_ban_cu": so_cu}
+
+
+# M12 Khôi phục (QĐ817 dòng T121b-06; phiếu CDA BAN-CU): bản đã gỡ / đã bị thay từng vào kho – 0 bảng / cột mới
+BAN_CU_TOIDA = 200
+_SQL_BAN_CU = ("SELECT {cot} FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NOT NULL AND boc_trangthai IN "
+               + chimuc.SQL_DA_VAO_KHO + "{sau}")
+
+
+def ban_cu(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
+    """GET …/kho/cu: {thumuc, so_ban_cu, tailieu [{id, ten, duoi, loai: thay | go, ngay, ban_hien {id, ten} | None}]} – go_luc
+    mới trước, tối đa BAN_CU_TOIDA dòng. "thay" = có bản khác đã vào kho thay cho nó; `ban_hien` = cuối chuỗi thay như
+    `_ban_hien`, tính trong bộ nhớ từ 01 truy vấn (không gọi `_ban_hien` từng dòng). Chỉ đọc, 0 gọi Drive."""
+    _, ten_pj = _project_cua(nhom_id, p, thumuc)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        hang = cn.execute(_SQL_BAN_CU.format(cot="id, mota, go_luc", sau=" ORDER BY go_luc DESC, id DESC"), (nhom_id, LOAI)).fetchall()
+        tat = cn.execute("SELECT id, mota, go_luc, thay_cho_id FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND thay_cho_id IS NOT NULL"
+                         " AND boc_trangthai IN " + chimuc.SQL_DA_VAO_KHO + " ORDER BY rowid", (nhom_id, LOAI)).fetchall()
+    finally:
+        cn.close()
+    sau = {r[3]: r for r in tat}                                        # như _ban_hien: bản thay mới nhất (rowid lớn nhất) cho mỗi bản
+    def hien(h16):
+        cur = h16
+        for _ in range(1000):
+            r = sau.get(cur)
+            if not r:
+                return None
+            if r[2] is None:
+                return {"id": r[0], "ten": r[1] or ""}
+            cur = r[0]
+        return None
+    return {"thumuc": ten_pj, "so_ban_cu": len(hang),
+            "tailieu": [{"id": h16, "ten": ten or "", "duoi": Path(ten or "").suffix.lower().lstrip("."), "loai": "thay" if h16 in sau else "go",
+                         "ngay": _ngay(go), "ban_hien": hien(h16)} for h16, ten, go in hang[:BAN_CU_TOIDA]]}
 
 
 def tim_kho(nhom_id: str, cau: str, p: dict, thumuc: Path | None = None) -> dict:

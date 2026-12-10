@@ -1335,6 +1335,12 @@ def ds_kho(ma: str, p: dict = Depends(can_dang_nhap)):
     return _kho_doc(lambda k: k.danh_sach(ma, p))
 
 
+@router.get("/nhomtc/{ma}/kho/cu")
+def ds_kho_cu(ma: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.1b T121b-06 (QĐ817 Khôi phục; M12): bản cũ (đã gỡ / đã bị thay) của kho project `ma`, ≤ 200 dòng. 404."""
+    return _kho_doc(lambda k: k.ban_cu(ma, p))
+
+
 @router.get("/nhomtc/{ma}/kho/tim")
 def tim_kho(ma: str, q: str = "", p: dict = Depends(can_dang_nhap)):
     """0.12.1b T121b-06 (M6): tìm trong kho của project `ma` (≤ 06 đoạn, theo điểm). 404."""

@@ -52,7 +52,20 @@ class KiemNganKho(unittest.TestCase):
 
     def test_menu_dien_thoai_thang_nut(self):                                         # CDO L1 (QĐ678): không trải cả khổ như .mb .tha
         self.assertIn(".mb #tha-khn{left:auto;right:auto;width:240px}", self.css)
-        self.assertIn("esc(x.ten).replace(/_/g, '_<wbr>')", self.js)                     # hộp gỡ: tên dài ngắt ở dấu gạch (CDO góp ý)
+        self.assertIn("const khnTenNgat = t => esc(t).replace(/_/g, '_<wbr>')", self.js)   # hộp gỡ / khôi phục: tên dài ngắt ở dấu gạch (CDO góp ý)
+        self.assertIn("{'tên': khnTenNgat(x.ten)}", self.js)
+
+    def test_khoi_phuc_m12(self):                                                         # QĐ817 dòng T121b-06; bản vẽ M12 CDO – chữ TẠM
+        for chu in ("cu: 'Bản cũ'", "cuThay: 'Đã thay · {ngày}'", "cuGo: 'Đã gỡ · {ngày}'", "kp: 'Khôi phục'", "kpHoi: 'Khôi phục {tên}?'",
+                    "kpThan: 'Tải lại tệp gốc từ Google Drive và đọc lại.'", "kpThan2: '{tên} thành bản cũ.'",
+                    "cuGoiy: 'Khôi phục là tải lại tệp gốc từ Google Drive rồi đọc lại.'"):
+            self.assertIn(chu, self.js)
+        self.assertIn("// TẠM – M12 Khôi phục", self.js)
+        self.assertIn("(KHN.soCu ? '<button type=\"button\" class=\"khn-culoi\" data-khn-culoi>'", self.js)   # ẩn khi 00
+        self.assertIn("khnDuong(ma, '/cu')", self.js)
+        self.assertIn("'/khoiphuc'", self.js)
+        self.assertIn("(x.ban_hien ? ' ' + khnD(khnC(CHU_KHN.kpThan2)", self.js)       # bản đã gỡ: bỏ câu 2
+        self.assertIn(".mb .khn-culoi{height:44px}", self.css)
 
     def test_o_tim_va_nut_dien_thoai_44(self):                                         # AGENTS.md giao diện: điện thoại ≥ 44 px
         self.assertRegex(self.css, r"\.mb \.khn[^{]*\{[^}]*(min-height|height)\s*:\s*44px")
