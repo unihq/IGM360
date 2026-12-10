@@ -67,6 +67,9 @@ class KiemNganKho(unittest.TestCase):
         self.assertIn("(x.ban_hien ? ' ' + khnD(khnC(CHU_KHN.kpThan2)", self.js)       # bản đã gỡ: bỏ câu 2
         self.assertIn(".mb .khn-culoi{height:44px}", self.css)
 
+    def test_dong_tai_lieu_dien_thoai_44(self):                                         # QA G4: .khn-ct là nút khi dòng có ghi chú
+        self.assertIn(".mb .khn-ct{min-height:44px}", self.css)
+
     def test_o_tim_va_nut_dien_thoai_44(self):                                         # AGENTS.md giao diện: điện thoại ≥ 44 px
         self.assertRegex(self.css, r"\.mb \.khn[^{]*\{[^}]*(min-height|height)\s*:\s*44px")
 
