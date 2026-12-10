@@ -1023,7 +1023,8 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
             ket = [p for p in (_doc_phu(r[0]) for r in cn.execute(   # tin kết quả Lưu / Từ chối của CẢ cuộc (không chỉ trang này)
                 "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
                 (hoithoai_id, '%"loai": "' + PHU_KET_DXK + '"%'))) if isinstance(p, dict) and p.get("loai") == PHU_KET_DXK]
-            td, tt, xoa_luc = cn.execute("SELECT tieude, trangthai, xoa_luc FROM hoithoai WHERE id = ?", (hoithoai_id,)).fetchone()
+            td, tt, xoa_luc, nhom = cn.execute("SELECT tieude, trangthai, xoa_luc, nhom_id FROM hoithoai WHERE id = ?",
+                                               (hoithoai_id,)).fetchone()
             nen = _nen_cuoc(cn, hoithoai_id)
             tc = tuychon(cn, hoithoai_id)   # 0.11.0 T8-02 A27: tùy chọn theo cuộc (H07)
         finally:
@@ -1036,6 +1037,7 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
     ld = luot.dang_chay_cua(hoithoai_id)
     return {"id": hoithoai_id, "tieude": td, "tinnhan": tin, "luot_dang": ld, "luot_dang_ms": luot.da_chay_ms(ld),   # T7-05 (CPO B)
             "nen": nen, "nen_bat": bool(lichsu.NEN_BAT), "con_cu": con_cu, "trangthai": tt or "dung", "xoa_luc": xoa_luc,
+            "nhom_id": nhom,   # 0.12.1b T121b-06: chip "Tài liệu" của thư mục cuộc (QĐ818)
             "tuychon": tc, "hang_cho": [] if tt == "daxoa" else hangcho.ds(hoithoai_id),   # N-T804-1: cuộc Đã xóa 0 câu chờ
             "the_he": hangcho.THE_HE}   # T8-04 A26 (CDA 46.4)
 

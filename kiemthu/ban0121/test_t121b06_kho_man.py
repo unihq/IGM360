@@ -6,6 +6,7 @@
 from unittest import mock
 
 from kiemthu.ban0121.test_t121a06_kho import NenKho
+from kiemthu.ban0110.test_p6_thumuc_luot import pdf_mau
 from maychu.dulieu import kho, maso
 from maychu.ketnoi import drive
 
@@ -67,6 +68,47 @@ class KiemDanhSach(NenKho):
             r = self.c.get(u)
             self.assertEqual(r.status_code, 404, u)
             self.assertNotIn("BiMat", r.text)
+
+
+class KiemNhoTrang(NenKho):                                             # M19 (CDA; CPO 11/12): không đọc lại bản chữ mỗi lần mở ngăn
+    def setUp(self):
+        super().setUp()
+        kho._TRANG_NHO.clear()
+
+    def test_lan_02_khong_doc_ban_chu(self):
+        self.nap("BaoCao.pdf", self.pdf())
+        with mock.patch.object(kho, "_dem_trang", wraps=kho._dem_trang) as dem:
+            a = self.c.get(f"/api/nhomtc/{self.h15}/kho").json()["tailieu"][0]["so_trang"]
+            b = self.c.get(f"/api/nhomtc/{self.h15}/kho").json()["tailieu"][0]["so_trang"]
+        self.assertEqual((a, b, dem.call_count), (a, a, 1))
+        self.assertIsInstance(a, int)
+
+    def test_ban_chu_doi_thi_dem_lai(self):                               # khôi phục / bóc lại ghi lại bản chữ → cỡ / giờ đổi
+        self.nap("BaoCao.pdf", self.pdf())
+        a = self.c.get(f"/api/nhomtc/{self.h15}/kho").json()["tailieu"][0]["so_trang"]
+        md = self.dl / "bonao" / "chung" / "sources" / self.md()[0]
+        md.write_text(md.read_text(encoding="utf-8") + "\n## trang 99\n\nthêm\n", encoding="utf-8")
+        b = self.c.get(f"/api/nhomtc/{self.h15}/kho").json()["tailieu"][0]["so_trang"]
+        self.assertEqual(b, a + 1)
+
+
+class KiemAnhQuet(NenKho):                                             # ANH-QUET (QA KB6a; CPO 11/12)
+    def mot(self):
+        return self.c.get(f"/api/nhomtc/{self.h15}/kho").json()["tailieu"][0]
+
+    def test_mot_trang_quet(self):
+        self.nap("HoaDon.pdf", pdf_mau(["Trang mot co du chu de doc duoc.", None, "Trang ba cung co du chu de doc."]))
+        t = self.mot()
+        self.assertEqual((t["tt"], t["so_trang"], t["trang_quet"], t["so_trang_tong"], t["ghichu"]), ("xong", 2, [2], 3, None))
+
+    def test_toan_anh_quet_dem_0(self):
+        self.nap("Scan.pdf", pdf_mau([None, None]))
+        t = self.mot()
+        self.assertEqual((t["so_trang"], t["trang_quet"], t["so_trang_tong"]), (0, [1, 2], 2))
+
+    def test_ten_tep_khong_gia_duoc(self):
+        self.assertEqual(kho._trang_quet("x: trang 9 là ảnh quét, chưa đọc được chữ..pdf: trang 2, 4 là ảnh quét, chưa đọc được chữ."), [2, 4])
+        self.assertEqual(kho._trang_quet(None), [])
 
 
 class KiemTimXem(NenKho):

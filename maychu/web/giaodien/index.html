@@ -2274,6 +2274,53 @@ body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 a
 #app.mb #p13 .o-goi>.dong:has(>.ttd-uu),#app.mb #p13 .o-goi>.dong:has(>.ttd-khoa){flex-wrap:nowrap}
 #app.mb #p13 .o-goi>.dong:has(>.ttd-uu)>.f1,#app.mb #p13 .o-goi>.dong:has(>.ttd-khoa)>.f1{flex:1 1 0;min-width:0}
 #app.mb #p13 .o-goi>.dong>.ttd-uu{align-self:last baseline;line-height:17px}   /* chân chữ nhãn = chân chữ dòng "Phí cố định tháng" (dòng cuối .f1) */
+</style><style>/* <KHO> 0.12.1b T121b-06 (QĐ818 ngăn phải trong Trò chuyện; QĐ819 chữ K01–K21; bản vẽ cuối CDO VE-0121b): ngăn kho tài liệu.
+   Số đo theo bản vẽ: ngăn rộng min(420px,100%), đầu ngăn 56, thân 16/20 (máy tính chừa phải 40 cho linh vật nép mép – QĐ424, QĐ701),
+   điện thoại tấm trượt đáy 88vh bo 16, vạch kéo 40 × 4. Tiền tố khn- (kn- đã dùng cho màn Kỹ năng). 0 vạch màu mép trái (QĐ575). */
+#p08 .tc-giua{position:relative}
+.khn-lop{position:absolute;inset:0;background:rgba(var(--bong),.18);z-index:70;border-radius:inherit}
+.khn{position:absolute;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--khoi);border-left:1px solid var(--ke);box-shadow:-12px 0 32px rgba(var(--bong),.16);z-index:71;display:flex;flex-direction:column;border-radius:0 inherit inherit 0}
+.mb .khn{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;height:88vh;border-left:0;border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(var(--bong),.2);z-index:60}
+.khn-nen{position:fixed;inset:0;background:rgba(var(--bong),.35);z-index:55}
+.khn-keo{display:none}.mb .khn-keo{display:block;width:40px;height:4px;border-radius:2px;background:var(--ke);margin:8px auto 0;flex:none}
+.khn-dau{display:flex;align-items:center;gap:8px;height:56px;padding:0 12px 0 20px;border-bottom:1px solid var(--ke);flex:none}
+.mb .khn-dau{padding:0 6px 0 16px}
+.khn-ten{font-weight:700;font-size:16px;color:var(--chu);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.khn-ten span{font-weight:400;color:var(--phu)}
+.khn-than{flex:1;min-height:0;overflow-y:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:12px}
+#app:not(.mb) .khn-than{padding-right:40px}
+.mb .khn-than{padding:12px 16px 20px}
+.khn-h1{display:flex;gap:8px;align-items:center}
+.khn-o{flex:1;min-width:0;position:relative}.khn-o svg{position:absolute;left:12px;top:50%;transform:translateY(-50%)}
+.khn-o input{width:100%;height:40px;border:1px solid var(--vien);border-radius:8px;padding:0 12px 0 36px;font:inherit;font-size:14px;color:var(--chu);background:var(--khoi)}
+.khn-o input::placeholder{color:var(--goi-y)}
+.mb .khn-o input,.mb .khn .btn{height:44px}
+.mb .khn .khn-nap{width:100%;justify-content:center}
+.khn-goiy{font-size:12px;color:var(--phu);line-height:1.5}
+.khn-ds{display:flex;flex-direction:column}
+.khn-dong{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--ke)}
+.khn-ic{width:32px;height:32px;border-radius:8px;background:var(--xam);display:flex;align-items:center;justify-content:center;flex:none;margin-top:2px}
+.khn-ct{flex:1;min-width:0;display:block;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit}
+button.khn-ct{cursor:pointer}
+.khn-tn{font-size:14px;font-weight:600;color:var(--chu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px}
+.khn-tt{font-size:13px;color:var(--phu);display:flex;align-items:center;gap:6px;margin-top:2px;line-height:18px;min-width:0}
+.khn-tt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.khn-ghi{font-size:13px;color:var(--chu);line-height:1.5;margin-top:6px;text-wrap:pretty}
+.khn .khn-ba{margin:-3px -6px 0 0}.mb .khn .khn-ba{width:44px;height:44px;margin:-6px -8px 0 0}
+.mb .khn-dau .nut-ico{width:44px;height:44px}
+.khn-bao{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--vien-tin);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5;color:var(--chu);text-wrap:pretty}
+.khn-bao svg{margin-top:2px}#h-khngo .hop-than{text-wrap:pretty}
+.khn-rong{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:40px 12px 8px;color:var(--phu);font-size:14px;line-height:1.5;text-wrap:pretty}
+.khn-kq{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--ke);padding:10px 0;font:inherit;color:inherit;cursor:pointer}
+.khn-vt{font-size:12px;color:var(--phu);margin-top:4px}
+.khn-doan{font-size:13px;color:var(--chu);line-height:1.5;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.khn-doan b{font-weight:700;color:var(--chu)}
+.khn-banchu{font-size:14px;line-height:1.6;color:var(--chu);white-space:pre-wrap;word-break:break-word}
+.khn-banchu b{display:block;margin:14px 0 4px;font-size:13px;color:var(--chu)}
+.tc-dau .khn-chip svg{flex:none}
+.mb .khn-tm .ht-ba{display:flex}   /* điện thoại không có rê chuột: ⋯ hàng thư mục luôn hiện (44 px – .mb .ht-ba) */
+#h-khngo .hop-dau b{min-width:0;overflow-wrap:anywhere}   /* M9: tên tệp dài (không dấu cách) xuống dòng, không đẩy hộp cuộn ngang, không đè nút Đóng */
+/* </KHO> */
 </style><link rel="icon" href="/tainguyen/logo/favicon.ico"><link rel="apple-touch-icon" href="/tainguyen/logo/igm360_180.png"><link rel="stylesheet" href="/tainguyen/dangnhap3d.css"></head><body>
 <!-- 0.9.0 (QĐ375): lớp phông nền Mẫu 1, chép nguyên của DM; aria-hidden, không nhận bấm, không chữ -->
 <div class="pn pn1" aria-hidden="true"><i class="pn-dom a"></i><i class="pn-dom b"></i><i class="pn-dom c"></i>

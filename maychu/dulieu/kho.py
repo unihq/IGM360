@@ -665,17 +665,52 @@ def _project_cua(nhom_id: str, p: dict, thumuc) -> tuple[str, str]:
     return bonao.ma_cua_project(r[1]), r[2] or ""
 
 
+def _trang_quet(ghichu: str | None) -> list[int]:
+    """ANH-QUET: trang ảnh quét lấy từ ghi chú bóc có sẵn (câu docchu "… trang 3, 5 là ảnh quét …") – 0 cột mới (QĐ817)."""
+    m = re.findall(r": trang (\d+(?:, \d+)*) là ảnh quét, chưa đọc được chữ\.", ghichu or "")   # câu cuối: tên tệp không giả được
+    return [int(x) for x in m[-1].split(", ")] if m else []
+
+
+_TRANG_NHO: dict = {}      # M19 (CDA; CPO 11/12): số trang K07 nhớ tạm trong bộ nhớ – 0 cột / bảng mới (QĐ817)
+TRANG_NHO_TOIDA = 4096
+
+
+def _so_trang(md: Path, duoi: str, mabam: str | None) -> int | None:
+    """K07 không đọc lại trọn bản chữ mỗi lần mở ngăn kho. Khóa = mã băm tệp gốc (B02) + đuôi + cỡ / giờ sửa bản chữ (stat):
+    thay bản mới (mã băm khác), khôi phục / bóc lại (bản chữ ghi lại) → khóa đổi → đếm lại. Đo 11/12/2026 (30 PDF × 1.100
+    trang, 100 MB bản chữ): 0,37–1,11 giây / lần mở khi đếm mỗi lần; không đếm 0,05 giây."""
+    if duoi not in (".pdf", ".xlsx", ".xlsm"):
+        return None
+    try:
+        st = md.stat()
+    except OSError:
+        return None
+    khoa = (mabam or str(md), duoi, st.st_size, st.st_mtime_ns)
+    if khoa in _TRANG_NHO:
+        return _TRANG_NHO[khoa]
+    n = _dem_trang(md, duoi)
+    if len(_TRANG_NHO) >= TRANG_NHO_TOIDA:
+        _TRANG_NHO.clear()
+    _TRANG_NHO[khoa] = n
+    return n
+
+
 def _dem_trang(md: Path, duoi: str) -> int | None:
     """K07: PDF → số tiêu đề `## trang N`; Excel → số trang tính khác nhau (`## trang tính <tên>, hàng a–b`); Word → None."""
     if duoi not in (".pdf", ".xlsx", ".xlsm"):
         return None
-    try:
+    td, co_chu = [], []                                                # ANH-QUET (QA KB6a; CPO 11/12): chỉ đếm trang có chữ –
+    try:                                                               # PDF toàn ảnh quét ghi "## trang 1" rỗng → 0 trang
         with open(md, encoding="utf-8", errors="replace") as f:
-            td = [d[3:].rstrip("\n") for d in f if d.startswith("## ")]
+            for d in f:
+                if d.startswith("## "):
+                    td.append(d[3:].rstrip("\n")); co_chu.append(False)
+                elif co_chu and d.strip():
+                    co_chu[-1] = True
     except OSError:
         return None
     if duoi == ".pdf":
-        return sum(1 for t in td if re.fullmatch(r"trang \d+", t))
+        return sum(1 for t, c in zip(td, co_chu) if c and re.fullmatch(r"trang \d+", t))
     return len({t[len("trang tính "):].rsplit(", hàng ", 1)[0] for t in td if t.startswith("trang tính ")})
 
 
@@ -691,7 +726,7 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
     ma, ten_pj = _project_cua(nhom_id, p, thumuc)
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        hang = cn.execute("SELECT id, mota, boc_trangthai, boc_ghichu, boc_luc, them_luc, thay_cho_id, duongdan FROM tailieu_gan"
+        hang = cn.execute("SELECT id, mota, boc_trangthai, boc_ghichu, boc_luc, them_luc, thay_cho_id, duongdan, filegoc_id FROM tailieu_gan"
                           " WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL ORDER BY them_luc DESC, id DESC",
                           (nhom_id, LOAI)).fetchall()
         ten_cu = {}
@@ -702,17 +737,27 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
                 f"SELECT id, mota FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NULL", tuple(cu))}
     finally:
         cn.close()
+    bam = {}                                                           # M19: mã băm tệp gốc (B02 ở Hotho) làm khóa nhớ số trang
+    fg = [r[8] for r in hang if r[8]]
+    if fg:
+        cn = ketnoi.mo("Hotho", thumuc)
+        try:
+            bam = dict(cn.execute(f"SELECT id, mabam_sha256 FROM filegoc WHERE id IN ({','.join('?' for _ in fg)})", tuple(fg)).fetchall())
+        finally:
+            cn.close()
     ds = []
-    for h16, ten, tt, gc, boc_luc, them_luc, thay, duongdan in hang:
+    for h16, ten, tt, gc, boc_luc, them_luc, thay, duongdan, fg_id in hang:
         duoi = Path(ten or "").suffix.lower()
         n = None
         if tt in chimuc.DA_VAO_KHO and duongdan:
             try:
-                n = _dem_trang(bonao.duong_trong(ma, *str(duongdan).split("/"), thumuc_dl=thumuc), duoi)
+                n = _so_trang(bonao.duong_trong(ma, *str(duongdan).split("/"), thumuc_dl=thumuc), duoi, bam.get(fg_id))
             except (bonao.LoiDuong, ValueError):
                 n = None
+        quet = _trang_quet(gc) if duoi == ".pdf" and tt in chimuc.DA_VAO_KHO else []
         ds.append({"id": h16, "ten": ten or "", "duoi": duoi.lstrip("."), "tt": tt, "ghichu": gc if tt in ("loi", "cat") else None,
-                   "ngay": _ngay(boc_luc or them_luc), "so_trang": n,
+                   "ngay": _ngay(boc_luc or them_luc), "so_trang": n, "trang_quet": quet,
+                   "so_trang_tong": n + len(quet) if n is not None and tt == "xong" else None,
                    "ban_cu": {"id": thay, "ten": ten_cu[thay]} if thay in ten_cu else None})
     ds.sort(key=lambda x: 0 if x["ban_cu"] and x["tt"] in ("cho", "dang", "loi") else 1)   # ổn định: giữ thứ tự lúc nạp
     from maychu.hethong.caidat import thongso
