@@ -70,8 +70,12 @@ def mo(ma: str, thumuc: Path | None = None) -> sqlite3.Connection:
     if not p.exists():
         os.close(os.open(p, os.O_WRONLY | os.O_CREAT, 0o600))
     cn = sqlite3.connect(p, isolation_level=None, timeout=10)
-    cn.execute("PRAGMA journal_mode=WAL")
-    cn.executescript(LUOCDO)
+    try:
+        cn.execute("PRAGMA journal_mode=WAL")
+        cn.executescript(LUOCDO)
+    except BaseException:   # tệp hỏng: đóng ngay để `_sua_hong` xóa được tệp (Windows khóa tệp đang mở)
+        cn.close()
+        raise
     for x in (p, p.with_name(p.name + "-wal"), p.with_name(p.name + "-shm")):
         if x.exists():
             os.chmod(x, 0o600)
@@ -274,16 +278,19 @@ def kiem(ma: str = bonao.CHUNG, thumuc: Path | None = None) -> bool:
 # ---- 0.12.1b T121b-01: tìm kho (QĐ463, QĐ479 L1 L2, QĐ805; CDA phiếu 24 mục 6.5 A1, 6.12 (2), P7) -----------------------
 # Lấy cách chấm của mã nguồn bên thứ ba (commit 91b5c0aa server/memory_index.py `_norm` 51–55, `_terms` 112–115,
 # `retrieve` 547–696; MIT): từ hỏi bỏ dấu, bỏ từ đệm, tối đa 16 từ; FTS5 khớp tiền tố từng từ (OR); điểm đoạn
-# 0,22 + tỉ lệ từ hỏi có trong đoạn × 0,72 (trần 0,98); độ tin = điểm đầu × 0,65 + độ phủ × 0,35; dưới ngưỡng 0,38 → 0 đoạn.
+# đoạn khớp tiền tố 01 trong 08 từ đầu: 0,22 + tỉ lệ từ hỏi có trong đoạn × 0,72 (trần 0,98); chỉ khớp từ thứ 09 trở đi:
+# 0,20 + tỉ lệ × 0,72 − hạng × 0,01, sàn 0,18 (mã gốc 600, 620); độ tin = điểm đầu × 0,65 + độ phủ × 0,35; dưới 0,38 → 0 đoạn.
 # Viết lại: lọc project + danh sách tài liệu hợp lệ ngay trong câu SQL (K10); bỏ mục "luôn gửi", nới theo đồ thị, đọc lại
 # tệp nguồn, mâu thuẫn (thuộc mục tri thức – 0.12.2); bỏ đoạn chỉ khớp tiền tố mà không có từ hỏi nào (CTO, QĐ723).
 SO_DOAN_CHEN = 6          # QĐ479 L1
 NGUONG_TIN = 0.38         # QĐ479 L2
 TOI_DA_TU = 16         # mã gốc: 16 từ của câu hỏi (+ trạng thái việc – IGM360 không có)
 UNG_VIEN = 20
+TU_KHOP_DAU = 8        # mã gốc: bước khớp chính xác xét 08 từ đầu
 _TU_RE = re.compile(r"[^\W_]{2,}", re.UNICODE)
-_TU_DEM = frozenset({"cua", "cho", "voi", "nhung", "mot", "nay", "kia", "the", "anh", "toi", "co", "khong", "la", "gi",
-                     "nho", "and", "for", "that", "what", "does"})
+# Từ đệm so trên chữ CÒN DẤU (chữ thường, NFC) – so sau khi bỏ dấu thì bỏ nhầm "thẻ", "tối", "nay", "chợ", "lá"…
+_TU_DEM = frozenset({"của", "cho", "với", "những", "một", "này", "kia", "thế", "anh", "tôi", "có", "không", "là", "gì",
+                     "nhé", "nhỉ", "the", "and", "for", "that", "what", "does"})
 
 
 def _bo_dau(chu: str) -> list[str]:
@@ -293,7 +300,12 @@ def _bo_dau(chu: str) -> list[str]:
 
 
 def tu_hoi(chu: str) -> list[str]:
-    return [x for x in dict.fromkeys(_bo_dau(chu)) if x not in _TU_DEM][:TOI_DA_TU]
+    """Từ hỏi: tách trên chữ còn dấu, bỏ từ đệm (so còn dấu), rồi bỏ dấu từng từ; không trùng, tối đa TOI_DA_TU."""
+    kq: list[str] = []
+    for t in _TU_RE.findall(unicodedata.normalize("NFC", str(chu or "").casefold())):
+        if t not in _TU_DEM:
+            kq.extend(_bo_dau(t))
+    return list(dict.fromkeys(kq))[:TOI_DA_TU]
 
 
 def _h16_hop_le(thumuc: Path | None, nhom_ids: list[str]) -> list[str]:
@@ -305,6 +317,16 @@ def _h16_hop_le(thumuc: Path | None, nhom_ids: list[str]) -> list[str]:
         return [r[0] for r in cn.execute(
             f"SELECT id FROM tailieu_gan WHERE loai = 'kho' AND go_luc IS NULL AND boc_trangthai IN {SQL_DA_VAO_KHO}"
             f" AND nhom_id IN ({dau})", tuple(nhom_ids))]
+    finally:
+        cn.close()
+
+
+def _bang_tim_rong(ma: str, thumuc: Path | None) -> bool:
+    """Kiểm nhanh (02 câu LIMIT 1): có đoạn mà bảng tìm FTS5 rỗng → chỉ mục hỏng (vd. mất bảng tìm rồi tạo lại rỗng)."""
+    cn = mo(ma, thumuc)
+    try:
+        co_doan = cn.execute("SELECT 1 FROM chimuc_doan LIMIT 1").fetchone() is not None
+        return co_doan and cn.execute("SELECT 1 FROM chimuc_tim LIMIT 1").fetchone() is None
     finally:
         cn.close()
 
@@ -351,18 +373,29 @@ def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thum
         return rong
     try:
         hang = _ung_vien(ma, thumuc, tu, nhom_ids, h16)
+        hong = not hang and _bang_tim_rong(ma, thumuc)
     except sqlite3.DatabaseError:
-        hang = None
-    if not hang and not kiem(ma, thumuc):
-        _sua_hong(ma, thumuc)
-        hang = _ung_vien(ma, thumuc, tu, nhom_ids, h16)
-    bo = set(tu)
+        hang, hong = None, True
+    if hong:   # CDA SOAT-0121b-01 M4: 0 khớp chỉ kiểm nhanh (bảng tìm rỗng mà có đoạn), không chạy `kiem` cả chỉ mục
+        try:
+            _sua_hong(ma, thumuc)
+            hang = _ung_vien(ma, thumuc, tu, nhom_ids, h16)
+        except (sqlite3.DatabaseError, OSError):
+            log.warning("Chỉ mục bộ não hỏng, dựng lại chưa được", exc_info=True)
+            return rong
+    bo, dau8 = set(tu), tu[:TU_KHOP_DAU]
     chon = []
     for thu, r in enumerate(hang or []):
-        trung = len(bo & set(_bo_dau(r[3] + " " + r[6])))
+        cac = _bo_dau(r[3] + " " + r[6])
+        trung = len(bo & set(cac))
         if not trung:
             continue
-        chon.append((min(0.98, 0.22 + trung / len(tu) * 0.72), -thu, r))
+        ty = trung / len(tu)
+        if any(x.startswith(t) for t in dau8 for x in cac):
+            diem = min(0.98, 0.22 + ty * 0.72)
+        else:
+            diem = max(0.18, 0.20 + ty * 0.72 - thu * 0.01)
+        chon.append((diem, -thu, r))
     chon.sort(key=lambda x: (-x[0], -x[1]))
     chon = chon[:max(1, min(int(toi_da or SO_DOAN_CHEN), SO_DOAN_CHEN))]
     if not chon:

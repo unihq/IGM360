@@ -2401,6 +2401,7 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     ls = _dung_cho(d, thumuc)   # P13 T3-01 (CDA PTD-23 10 (4)): dựng lại câu theo nguồn đang thử (N, trần, có công cụ)
     if ls is not None:
         cau = ls["chu"]
+    cau = _them_kho(cau)   # T121b-02: khối tài liệu trích đứng đầu câu (cả câu dựng lại theo nguồn)
     dang = {"ls": {k: v for k, v in ls.items() if k != "chu"}, "loai": ls.get("loai"), "thumuc": thumuc} if ls else None
     m = re.fullmatch(r"goi_(claude|chatgpt)_(\d\d)", d["ma"] or "")
     n = _NGHE.get()
@@ -2509,6 +2510,15 @@ def _co_congcu_lichsu(d: dict, thumuc=None) -> bool:
 _LS_DANG: contextvars.ContextVar = contextvars.ContextVar("igm360_lichsu_dang_thu", default=None)
 # T3-05: thư mục dữ liệu của lượt `goi` (công cụ đọc tệp khi lượt không có kỹ năng – xét `congcu_as` đúng thư mục)
 _DL_GOI: contextvars.ContextVar = contextvars.ContextVar("igm360_thumuc_goi", default=None)
+# 0.12.1b T121b-02 (QĐ479, QĐ543 K2; CDA 6.5 A5, A6): khối "Tài liệu trích" của lượt Trò chuyện (`kho_chen.khoi`) – `_thu`
+# ghép vào đầu câu của mọi nguồn, `_do_dai_chen` / `_tru_cho` cộng độ dài để phần lịch sử tự co. Việc nền, Gọi thử,
+# lượt chạy tiếp sau duyệt: None.
+_KHO: contextvars.ContextVar = contextvars.ContextVar("igm360_kho_chen", default=None)
+
+
+def _them_kho(cau: str) -> str:
+    k = _KHO.get()
+    return k + "\n\n" + cau if k else cau
 
 
 def _tru_cho(loai: str | None, co_congcu: bool) -> int:
@@ -2519,7 +2529,7 @@ def _tru_cho(loai: str | None, co_congcu: bool) -> int:
     tệp ≤ 20.000 – cách (6)), thân kỹ năng không chèn (K23); Claude: tệp là danh sách tự mở, kỹ năng không chèn."""
     ld = _LOIDAN.get() or {}
     if loai == "goi_claude":
-        return len(ld.get("codinh") or "") + len(ld.get("dong") or "")
+        return len(ld.get("codinh") or "") + len(ld.get("dong") or "") + (len(_KHO.get()) + 2 if _KHO.get() else 0)
     if loai == "goi_chatgpt" and co_congcu:   # dự kiến công cụ `_congcu_luot` sẽ khai (cùng điều kiện)
         return _do_dai_chen(ld, *_chen_codex(bool((_TEP.get() or {}).get("cc")) and _THUMUC_LUOT.get() is not None,
                                              _KN_CC.get() is not None))
@@ -2538,7 +2548,7 @@ def _do_dai_chen(ld: dict | None, chen: str, kn_chen: str) -> int:
     """N-C3b1-3: độ dài THẬT phần ghép thêm ngoài (lịch sử + câu hỏi) – cố định, ngày giờ (`loidan.cau_codex`), chữ tệp,
     thân kỹ năng, mỗi phần + 02 ký tự nối "\\n\\n" như lúc ghép."""
     ld = ld or {}
-    return sum(len(x) + 2 for x in (ld.get("codinh"), ld.get("dong"), chen, kn_chen) if x)
+    return sum(len(x) + 2 for x in (ld.get("codinh"), ld.get("dong"), chen, kn_chen, _KHO.get()) if x)   # + khối kho (T121b-02)
 
 
 def _dung_lai(co_congcu: bool, tru: int) -> str | None:
@@ -2554,7 +2564,7 @@ def _dung_lai(co_congcu: bool, tru: int) -> str | None:
         logging.getLogger(__name__).warning("Chưa dựng lại được lịch sử theo phần chèn thật", exc_info=True)
         return None
     dang["thay"] = moi
-    return moi["chu"]
+    return _them_kho(moi["chu"])
 
 
 def _dung_lai_khong_cc() -> str | None:
@@ -2573,7 +2583,7 @@ def _dung_lai_khong_cc() -> str | None:
         logging.getLogger(__name__).warning("Chưa dựng lại được lịch sử cho đường không công cụ", exc_info=True)
         moi = lichsu_tc.dung_lichsu(g, None, {"cua_so": lichsu_tc.CUA_SO_THIEU}, False)
     dang["thay"] = moi
-    return moi["chu"]
+    return _them_kho(moi["chu"])   # T121b-02: đường exec (app-server lỗi) giữ khối tài liệu trích
 
 
 def _dung_cho(d: dict, thumuc=None) -> dict | None:
@@ -2663,7 +2673,8 @@ def _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc) -> dict:
 def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_id=None, thumuc=None,
         client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None,
         luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False,
-        lichsu: dict | None = None, muc_cuoc: str | None = None, nhanh: bool = False, muc_thap: bool = False) -> dict:
+        lichsu: dict | None = None, muc_cuoc: str | None = None, nhanh: bool = False, muc_thap: bool = False,
+        kho: str | None = None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -2703,6 +2714,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     ht = _HOITHOAI.set(hoithoai_id)   # PD35: nguồn chuông lượt bị chặn
     lsv = _LICHSU.set(lichsu if la_tc and not ma_phien else None)   # P13 T3-01
     dlg = _DL_GOI.set(thumuc)   # P13 T3-05
+    khv = _KHO.set(kho if la_tc and not ma_phien and kho else None)   # T121b-02 (A5): chỉ Trò chuyện, không lượt chạy tiếp
     try:
         try:
             kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client,
@@ -2719,6 +2731,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
             kynang.ghi_dung(kq["kynang_dung"], thumuc)   # PD33: nguồn duy nhất F04
         return kq
     finally:
+        _KHO.reset(khv)
         _DL_GOI.reset(dlg)
         _LICHSU.reset(lsv)
         _HOITHOAI.reset(ht)

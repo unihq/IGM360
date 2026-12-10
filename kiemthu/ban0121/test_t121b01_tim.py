@@ -127,6 +127,23 @@ class KiemT121b01(NenP7):
         self.assertEqual([d["h16"] for d in kq["doan"]], [h16])
         self.assertTrue(chimuc.kiem("chung", self.dl))
 
+    def test_tep_chi_muc_rac_dung_lai(self):                                       # QA KB1 (1): tệp rác → đóng kết nối, xóa, dựng lại
+        h16 = self.nap("Quy trình nhập kho hàng lạnh.\n")
+        p = chimuc.duong("chung", self.dl)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"day khong phai sqlite " * 400)
+        kq = chimuc.tim("chung", "nhập kho hàng lạnh", [self.h15], thumuc=self.dl)
+        self.assertEqual([d["h16"] for d in kq["doan"]], [h16])
+
+    def test_tu_dem_so_con_dau(self):                                              # QA KB1 (2): không bỏ nhầm từ có nghĩa
+        self.assertEqual(chimuc.tu_hoi("thẻ kho"), ["the", "kho"])
+        self.assertEqual(chimuc.tu_hoi("tối nay"), ["toi", "nay"])
+        self.assertEqual(chimuc.tu_hoi("giá ở chợ, lá cỡ lớn, ảnh"), ["gia", "cho", "la", "co", "lon", "anh"])
+        self.assertEqual(chimuc.tu_hoi("Cái này của tôi có không là gì nhé"), ["cai"])
+        self.assertEqual(chimuc.tu_hoi("Đơn hàng ĐÃ giao"), ["don", "hang", "da", "giao"])
+        h16 = self.nap("Thẻ kho tháng 12.\n")
+        self.assertEqual([d["h16"] for d in chimuc.tim("chung", "thẻ kho", [self.h15], thumuc=self.dl)["doan"]], [h16])
+
     def test_khong_ghi_chu_tai_lieu_ra_ngoai(self):                                 # trả mã + đoạn, không ghi F04
         self.nap("Bí quyết pha chế nước sốt.\n")
         chimuc.dung_lai("chung", self.dl)

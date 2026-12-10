@@ -28,7 +28,7 @@ from urllib.parse import unquote
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, timchu
-from maychu.hethong.mohinh import congai, docchu, hangcho, kynang, lichsu, loidan, luot
+from maychu.hethong.mohinh import congai, docchu, hangcho, kho_chen, kynang, lichsu, loidan, luot
 
 log = logging.getLogger("igm360.trochuyen")
 
@@ -767,6 +767,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             if not tiep:
                 them["muc_cuoc"] = _muc_cuoc(lt.hoithoai_id, thumuc)   # P13 T3-07 PD44: cuộc đã chọn mức thì giữ
             them["nhanh"] = _nhanh_cuoc(lt.hoithoai_id, thumuc)   # T8-06 (QĐ457 theo cuộc): đọc H07 lúc chạy lượt
+            if not tiep:   # T121b-02 (QĐ479, QĐ543 K2): tối đa 06 đoạn kho của project cuộc, tìm theo câu hỏi mới
+                them["kho"] = kho_chen.khoi(lt.hoithoai_id, lt.nguoidung_id, hoi.get("noidung") or "", thumuc)
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
                             ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
                             hoithoai_id=lt.hoithoai_id, mohinh_id=mohinh_id)   # PD35: nguồn chuông   # CDA (1): không viecnen_id; PD10, PD11
