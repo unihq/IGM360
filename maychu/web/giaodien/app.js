@@ -1763,7 +1763,7 @@ function theGoi(g, ds, nguon, uu) {
     h += '<div class="tk-dong"' + tieuHetMh(n, x.taikhoan) + '>' + ((tt && tt.trai[x.taikhoan]) || '') + '<span class="anh-dd mini' + (x.da_noi || mdHet ? '' : ' xam') + '">' + x.taikhoan + '</span><div class="f1"><b>' + tenTk(x) + '</b>'
       + (x.da_noi && x.mota_goi ? '<div class="t12 phu">' + esc(x.mota_goi) + '</div>' : '')
       + (cl && x.ma_daihan ? '' : '<div class="t12 phu">' + (x.da_noi ? dnLuc(x) : x.khong_ro ? 'Chưa kiểm được trạng thái' : 'Chưa kết nối') + '</div>')
-      + (x.hang_khoa ? '<div>' + hkPhu(x.hang_khoa) + '</div>' + hkNut(x.ma) : '')   // 0.12.0 T120-03
+      + (x.hang_khoa ? '<div>' + hkPhu(x.hang_khoa) + '</div>' + (laChuTk() ? '<div class="vc-nut">' + hkNut(x.ma) + '</div>' : '') : '')   // 0.12.0 T120-03
       + (cl ? '' : nutGo) + '</div>'
       + (x.hang_khoa ? hkNhan() : mdHet ? '<span class="nhan n-canh"><i></i>Mã hết hạn</span>' : (tt && tt.nhan[x.taikhoan]) || (x.da_noi ? '<span class="nhan n-dat"><i></i>Đã kết nối</span>'
         : '<span class="nhan n-xem"><i></i>Chưa kết nối</span>')) + ((tt && tt.phai[x.taikhoan]) || '') + '</div>'   // R24: nhãn vàng khi nguồn không chạy (khối THUTU)
@@ -1846,8 +1846,14 @@ function vcGoi(g, x) {
 // "Hãng khóa" = `hang_khoa` (giờ ngắt) của máy chủ; dùng lại khuôn trạng thái "Mã hết hạn": nhãn vàng · dòng phụ vàng · nút chính
 const CHU_0120 = {nhan: 'Hãng khóa', phu1: 'Ngắt lúc ', phu2: ' · nhờ hãng mở khóa rồi bật lại', nut: 'Bật lại',
   bao1: 'Đã bật lại tài khoản ', bao2: '. Hãng còn khóa thì phần mềm ngắt lại.'};
-const hkNhan = () => '<span class="nhan n-canh"><i></i>' + esc(CHU_0120.nhan) + '</span>';
-const hkPhu = iso => '<span class="md-han canh">' + nbsp(esc(CHU_0120.phu1 + denLuc(iso))) + cum(CHU_0120.phu2).replace('bật lại', 'bật&nbsp;lại') + '</span>';
+// CPO BDK-0120 màu nhãn (QĐ723; QĐ807 "nhãn vàng"): nhãn, chấm, dòng phụ màu vàng --xem (biến màu sáng / tối ở index.html), không đỏ n-canh
+const hkNhan = () => '<span class="nhan n-xem"><i style="background:var(--xem)"></i>' + esc(CHU_0120.nhan) + '</span>';
+// CDO SOAT-0120 (1), (2), (3): chỉ giữ liền từng cụm ngắn ("Ngắt lúc hh:mm", "ngày dd/mm", "mở khóa", "bật lại"…), không giữ liền cả câu
+const hkLien = (s, ds) => ds.reduce((r, c) => r.split(c).join(c.replace(/ /g, NB)), s);
+const hkPhu = iso => { const g = gio(iso), ngay = denLuc(iso).slice(g.length).trim();
+  return '<span class="md-han xem">' + nbsp(esc(CHU_0120.phu1 + g)) + (ngay ? ' ' + nbsp(esc(ngay)) : '')
+    + esc(hkLien(CHU_0120.phu2, ['mở khóa', 'bật lại'])).replace(' · ', NB + '· ') + '</span>'; };
+const hkBao = n => hkLien(CHU_0120.bao1 + n + CHU_0120.bao2, ['tài khoản ' + n, 'phần mềm', 'ngắt lại', 'còn khóa', 'bật lại']);
 const hkNut = ma => laChuTk() ? '<button class="btn btn-phu nho" data-tk-batlai="' + esc(ma) + '">' + ICON.power + esc(CHU_0120.nut) + '</button>' : '';   // icon `power` TẠM (chờ từ điển icon)
 function vcTk(g, x, n, tt, maDung) {
   const tk = x.taikhoan, cl = g === 'claude', md = x.ma_daihan, dung = !!maDung && x.ma === maDung, khoa = g + ':' + tk, hk = x.hang_khoa;
@@ -1931,7 +1937,8 @@ function veMoHinh() {
     + '<div class="the o-goi"><div class="dong"><div class="ico-tron">' + ICON['key-round'] + '</div><span class="ttd-khoa">' + ttdIc('lock', 'var(--phu)', 14) + esc(CHU_TTD.T03)
     + '</span><div class="f1"><div class="t16 b7">Khóa API</div><div class="t12 phu">Phí theo lượt</div></div></div><div class="than-goi">'
     + (khoa.length ? khoa.map((n, i) => '<div class="tk-dong">' + (dsMa.includes(n.ma) ? ttdNam('tk', n.ma) : '') + '<span class="anh-dd mini">K</span><div class="f1"><b>' + esc(tenNguon(n)) + '</b><div class="t12 phu">Cất ở mục&nbsp;Két&nbsp;khóa</div><div class="t12 phu">Ưu&nbsp;tiên&nbsp;' + (k + i + 1) + '</div>'
-        + (n.hang_khoa ? '<div>' + hkPhu(n.hang_khoa) + '</div>' + hkNut(n.ma) + '</div>' + hkNhan() : '</div>'   // 0.12.0 T120-03: Khóa API bị hãng khóa
+        + (n.hang_khoa ? '<div>' + hkNhan() + '</div><div>' + hkPhu(n.hang_khoa) + '</div>' + (laChuTk() ? '<div class="vc-nut">' + hkNut(n.ma) + '</div>' : '') + '</div>'   // 0.12.0 T120-03: Khóa API bị hãng khóa – CDO SOAT-0120 (4): nhãn trước dòng phụ, nút tự co
+          : '</div>'
           + (n.tran_tien_thang ? '<span class="nhan n-dat"><i></i>Đang dùng</span>' : '<span class="ttag xem">Chưa đặt hạn mức</span>')) + ttdLn(dsMa, n.ma) + '</div>').join('')
       : '<div class="t13 phu">Chưa có khóa API. Chưa có khóa thì phần mềm chỉ dùng gói.</div><div class="t12 xem-chu">Thêm khóa ở mục Két khóa (có ở bản sau).</div>')
     + '</div><div class="kv"><span>Chi phí AI tháng&nbsp;' + d.thang.thang + '</span><span class="trai-so"><b class="so">' + usd(d.thang.tien_that_usd)
@@ -6572,7 +6579,7 @@ document.addEventListener('click', async ev => {
   else if (d.mdHuy) { const tk = Number(d.mdHuy); try { await api('/mohinh/goi/claude/madaihan/huy', {taikhoan: tk}); } catch (e) { /* */ }
     D.mdh[tk] = null; veMoHinh(); return; }
   else if (d.tkBatlai) { t.disabled = true; const ma = d.tkBatlai, n = ((D.md && D.md.nguon) || []).find(y => y.ma === ma) || {};   // 0.12.0 T120-03 (Chu_0120 dòng 6)
-    try { const kq = await api('/mohinh/batlai', {ma: ma}); bao(CHU_0120.bao1 + (kq.taikhoan || tenNguon(n)) + CHU_0120.bao2, 'xong'); }
+    try { const kq = await api('/mohinh/batlai', {ma: ma}); bao(hkBao(kq.taikhoan || tenNguon(n)), 'xong'); }
     catch (e) { bao(cau(e.message), 'loi'); } t.disabled = false; await napMoHinh(); }
   else if (d.goGoi) { const g = d.goGoi, tk = Number(d.goTk), ten = 'tài khoản ' + tk + ' của ' + tenNguon({goi: g});
     const coMd = g === 'claude' && ((D.md && D.md.goi.claude) || []).some(x => x.taikhoan === tk && x.ma_daihan);
