@@ -209,6 +209,31 @@ class KiemNap(NenKho):
             self.assertNotIn("[Trang 2]", kq["chu"])
             self.assertLessEqual(len(kq["chu"]), tran)
 
+    def test_tran_word_dung_som(self):                                # CDA N6 (QĐ815): Word đủ trần thì thôi đọc sự kiện sau
+        from maychu.hethong.mohinh import docchu
+        doan = "".join(f"<w:p><w:r><w:t>Doan so {i:03d} co chu</w:t></w:r></w:p>" for i in range(200))
+        tep = docx_mau(self.dl / "Dai.docx", DOCX.replace("<w:body>", "<w:body>" + doan, 1))
+        goc = docchu._su_kien
+        def dem_su_kien(dem):
+            def boc_lai(*a, **k):
+                for x in goc(*a, **k):
+                    dem.append(1)
+                    yield x
+            return boc_lai
+        du, cat = [], []
+        with mock.patch.object(docchu, "_su_kien", dem_su_kien(du)):
+            kq_du = docchu.boc(tep)                                         # không trần: đọc hết (đính kèm trò chuyện, QĐ460)
+        with mock.patch.object(docchu, "_su_kien", dem_su_kien(cat)):
+            kq = docchu.boc(tep, tran_kytu=100)
+        self.assertIn("Đoạn cuối", kq_du["chu"])
+        self.assertNotIn("cat_tran", kq_du)
+        self.assertEqual(kq.get("cat_tran"), True)
+        self.assertLessEqual(len(kq["chu"]), 100)
+        self.assertTrue(kq_du["chu"].startswith(kq["chu"]))
+        self.assertLess(len(cat) * 10, len(du))                             # dừng sớm: đọc < 1/10 số sự kiện
+        kq_vua = docchu.boc(tep, tran_kytu=len(kq_du["chu"]) + 5)            # trần lớn hơn cả tệp: đọc đủ, không cắt
+        self.assertEqual((kq_vua["chu"], kq_vua.get("cat_tran")), (kq_du["chu"], None))
+
     def test_trung_cung_project(self):
         self.nap("BaoCao.pdf", self.pdf())
         r = self.nap("BaoCao.pdf", self.pdf())

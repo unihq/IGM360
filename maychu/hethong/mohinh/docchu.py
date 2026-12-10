@@ -123,22 +123,31 @@ def _su_kien(zf: zipfile.ZipFile, ten_phan: str, tran: int):
     yield from p.read_events()
 
 
-def _boc_word(duong: Path, ten: str) -> dict:
+def _boc_word(duong: Path, ten: str, tran_kytu: int | None = None) -> dict:
     chu: list[str] = []
+    tong, dung_som = 0, False
     with zipfile.ZipFile(duong) as zf:
         for _, e in _su_kien(zf, "word/document.xml", WORD_XML_TOIDA):
             if e.tag == _W + "t":
-                chu.append(e.text or "")
-            elif e.tag == _W + "tab":
-                chu.append("\t")
+                x = e.text or ""
+            elif e.tag in (_W + "tab", _W + "tc"):
+                x = "\t"
             elif e.tag in (_W + "br", _W + "cr"):
-                chu.append("\n")
-            elif e.tag == _W + "tc":
-                chu.append("\t")
+                x = "\n"
             elif e.tag in (_W + "p", _W + "tr"):
-                chu.append("\n")
+                x = "\n"
                 e.clear()
-    return {"chu": "".join(chu).strip(), "bao": []}
+            else:
+                continue
+            if tran_kytu is not None and tong > tran_kytu:   # CDA N6 (QĐ815): đủ trần mà còn chữ → thôi đọc, đánh dấu cắt
+                dung_som = True
+                break
+            chu.append(x)
+            tong += len(x)
+    kq = {"chu": "".join(chu).strip(), "bao": []}
+    if dung_som:
+        kq["cat_tran"] = True
+    return kq
 
 
 def _chu_trong(e) -> str:
@@ -283,8 +292,8 @@ def boc(duong: Path, ten: str | None = None, tran_kytu: int | None = None) -> di
     try:
         if tran_kytu is None:
             return {"word": _boc_word, "excel": _boc_excel, "pdf": _boc_pdf}[loai](duong, ten)
-        # 0.12.1a T121a-06 (kho): trần ký tự / tệp – PDF dừng đọc khi đủ trần; chữ dài hơn trần cắt, đánh dấu `cat_tran`
-        kq = _boc_pdf(duong, ten, tran_kytu) if loai == "pdf" else {"word": _boc_word, "excel": _boc_excel}[loai](duong, ten)
+        # 0.12.1a T121a-06 (kho): trần ký tự / tệp – PDF, Word dừng đọc khi đủ trần; chữ dài hơn trần cắt, đánh dấu `cat_tran`
+        kq = (_boc_pdf if loai == "pdf" else _boc_word)(duong, ten, tran_kytu) if loai != "excel" else _boc_excel(duong, ten)   # Excel ≤ 400.000 (QĐ460)
         if kq.get("chu") is not None and len(kq["chu"]) > tran_kytu:
             kq["chu"], kq["cat_tran"] = kq["chu"][:tran_kytu], True
         return kq
