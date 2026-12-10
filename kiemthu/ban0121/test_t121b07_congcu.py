@@ -62,7 +62,7 @@ class KiemKhai(unittest.TestCase):
         k = KC.khai()
         self.assertEqual([x["name"] for x in k], [TIM, DOC])
         self.assertEqual(k[0]["inputSchema"]["required"], ["cau"])
-        self.assertEqual(set(k[1]["inputSchema"]["properties"]), {"doan", "tailieu", "muc", "tu_dong"})
+        self.assertEqual(set(k[1]["inputSchema"]["properties"]), {"doan", "tailieu", "muc", "tu_dong", "tu_kytu"})
         self.assertTrue(all(x["inputSchema"]["additionalProperties"] is False for x in k))
         self.assertNotIn("max_chars", json.dumps(k))                                  # trần do máy chủ đặt
         self.assertEqual((KC.TRAN_TIM, KC.TRAN_DOC, KC.TOIDA_LAN), (6000, 8000, 3))
@@ -193,6 +193,41 @@ class KiemDoc(NenKho):
         self.assertIn(f"Dòng {tiep - 2:04d}", r2["chu"])                              # dòng tiep (đếm cả 02 dòng đầu mục)
         self.assertNotIn(f"Dòng {tiep - 3:04d}", r2["chu"])
         self.assertLessEqual(len(r2["chu"]), 8000)
+
+    def test_dong_dai_doc_noi_het(self):                                                    # CDA M14 (A), QA KB7 test_b_dong_dai
+        import random
+        rd = random.Random(14)
+        dai = "".join(rd.choice("abcdefghijklmnopqrstuvwxyz0123456789 ,.đươ") for _ in range(120000))
+        h16 = self.nap("Báo cáo 01 dòng.pdf", "## trang 1\n\n" + dai + "\nDòng cuối\n")
+        doc, ts, lan = [], {"tailieu": h16, "tu_dong": 3}, 0
+        while True:
+            r = self.cc().xu_ly(DOC, ts)                                                    # mỗi lượt 03 lần: lần nào cũng lượt mới
+            lan += 1
+            self.assertTrue(r["ok"], r["chu"][:200])
+            self.assertLessEqual(len(r["chu"]), 8000)                                       # cả khung
+            a, b = kho_chen.mo_dong(r["chu"])
+            trong = r["chu"][a:b].split("\n\n", 1)[1]                                    # bỏ thẻ mở
+            than = trong[trong.index("\n") + 1:]
+            m = re.search(r"\n\n\[Cắt trong dòng 3: còn \d+ dòng\. Đọc tiếp bằng igm360_doc_kho với tailieu = "
+                          + h16 + r", tu_dong = 3, tu_kytu = (\d+)\.\]", than)
+            if not m:
+                doc.append(than)
+                break
+            doc.append(than[:m.start()])
+            ts = {"tailieu": h16, "tu_dong": 3, "tu_kytu": int(m.group(1))}
+            self.assertEqual(int(m.group(1)), sum(len(x) for x in doc))                      # không lặp, không sót
+        noi = "".join(doc)
+        self.assertTrue(noi.startswith(dai), (len(noi), len(dai)))
+        self.assertIn("Dòng cuối", noi[len(dai):])
+        self.assertLess(lan, 20)
+
+    def test_tu_kytu_sai(self):                                                             # CDA M14: sai → sai_thamso, vẫn đếm
+        h16 = self.nap("Báo cáo.pdf", "## trang 1\n\nngắn\n")
+        k = self.cc()
+        for ts in ({"tailieu": h16, "tu_kytu": 1}, {"tailieu": h16, "tu_dong": 3, "tu_kytu": 4},
+                   {"tailieu": h16, "tu_dong": 3, "tu_kytu": -1}):
+            self.assertEqual(k.xu_ly(DOC, ts), {"ok": False, "chu": KC.CHU["sai_thamso"]}, ts)
+        self.assertEqual(k.xu_ly(DOC, {"tailieu": h16, "tu_dong": 3, "tu_kytu": 1}), {"ok": False, "chu": KC.CHU["het_lan"]})
 
     def test_ten_muc_co_lenh_trong_khung(self):
         """CDA N8: tên trang tính là 01 câu lệnh – câu lỗi không có / nhiều mục giữ tên đó TRONG khung."""

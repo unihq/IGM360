@@ -1591,6 +1591,10 @@ CHU_KHO_CL = {
             " ghi rõ tên tài liệu và trang."),
     "dong": "{h16}.md – {ten}",
     "bo": "[Còn {k} tài liệu không liệt kê ở đây.]",
+    # CDA M14 (B3): tài liệu nạp trước khi tách dòng có dòng dài hơn mức Read hiện được
+    "dai": ("Tài liệu có dấu (*) có dòng dài hơn 2.000 ký tự: Read chỉ hiện 2.000 ký tự đầu của dòng đó. Cần phần sau thì báo"
+            " người dùng thay tài liệu đó bằng chính tệp gốc để máy chủ đọc lại."),
+    "dau_sao": " (*)",
 }
 # T121b-08 (CDA 6.12 P1 B, 6.19 Đ1–Đ7): kho của lượt Trò chuyện Claude (`kho_claude`) – `_goi_claude_ld` đặt 01 lần / lượt,
 # `_goi_claude_chay` (cả lần hỏi lại PD66) dựng cờ theo đúng bản này. None = lượt không mở kho.
@@ -1601,6 +1605,16 @@ def _lenh_moc_kho(tep_pv: Path) -> str:
     import shlex
     import sys
     return " ".join(shlex.quote(str(x)) for x in (sys.executable, "-I", MOC_KHO, tep_pv))
+
+
+def _co_dong_dai(p: Path) -> bool:
+    """CDA M14 (B3): bản chữ có dòng dài hơn mức `Read` của Claude Code hiện được (`moc_kho.DONG_TOIDA`)."""
+    from maychu.hethong.mohinh import moc_kho
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            return any(len(d.rstrip("\n")) > moc_kho.DONG_TOIDA for d in f)
+    except OSError:
+        return False
 
 
 def kho_claude(pv: dict | None, thumuc_luot: Path | None) -> dict | None:
@@ -1640,10 +1654,12 @@ def kho_claude(pv: dict | None, thumuc_luot: Path | None) -> dict | None:
         ten = kho_chen._ten(h16, thumuc)
         ma = os.urandom(8).hex()
         mo, dong = kho_chen.THE_MO.format(ma=ma), kho_chen.THE_DONG.format(ma=ma)
-        dau = CHU_KHO_CL["dau"].format(duong=thu.as_posix())
+        dai = {x for x in h16 if _co_dong_dai(thu / f"{x}.md")}
+        dau = CHU_KHO_CL["dau"].format(duong=thu.as_posix()) + (" " + CHU_KHO_CL["dai"] if dai else "")
         co, ds = len(dau) + len(mo) + len(dong) + 60, []
         for x in h16:
-            d = CHU_KHO_CL["dong"].format(h16=x, ten=" ".join((ten.get(x) or x).split())[:200])
+            d = (CHU_KHO_CL["dong"].format(h16=x, ten=" ".join((ten.get(x) or x).split())[:200])
+                 + (CHU_KHO_CL["dau_sao"] if x in dai else ""))
             if co + len(d) + 1 > KHO_DS_TRAN:
                 break
             ds.append(d)

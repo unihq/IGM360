@@ -90,9 +90,14 @@ def _dem(tep: str) -> int:
         os.close(fd)
 
 
-def _co_ky_tu(p: str) -> int:
+def _co_ky_tu(p: str) -> tuple[int, int]:
+    """(số ký tự cả tệp, độ dài dòng dài nhất)."""
+    co = dmax = 0
     with open(p, encoding="utf-8", errors="replace") as f:
-        return len(f.read())
+        for dong in f:
+            co += len(dong)
+            dmax = max(dmax, len(dong))
+    return co, dmax
 
 
 def _khoang(p: str, offset, limit) -> int:
@@ -141,11 +146,13 @@ def xet(v, pv: dict | None) -> tuple[str | None, str]:
             return "deny", LY_DO["quet"]                              # (2) có mục lạ – không lọc được từng tệp
     if ten == "Read":
         try:
-            co = _co_ky_tu(that)
+            co, dmax = _co_ky_tu(that)
             lim = ti.get("limit")
             if co > TRAN_DOC:
                 if not isinstance(lim, int) or isinstance(lim, bool) or lim <= 0 or _khoang(that, ti.get("offset"), lim) > TRAN_DOC:
-                    return "deny", LY_DO["dai"].format(n=f"{co:,}".replace(",", "."), tran="8.000", goi_y=60)   # (3)
+                    # CDA M14 (B4): gợi ý limit theo dòng dài nhất thật (Read cắt dòng ở DONG_TOIDA) – đọc đúng gợi ý thì không bị từ chối lại
+                    goi_y = max(1, TRAN_DOC // (min(dmax, DONG_TOIDA) + 1))
+                    return "deny", LY_DO["dai"].format(n=f"{co:,}".replace(",", "."), tran="8.000", goi_y=goi_y)   # (3)
         except OSError:
             return "deny", LY_DO["khong_co"]
     try:

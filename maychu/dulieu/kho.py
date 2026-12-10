@@ -302,6 +302,27 @@ def _ten_tieude(s: str) -> str:
     return re.sub(r"\s+", " ", thoat(s)).strip()[:100] or "?"
 
 
+DONG_TACH = 1000   # CDA M14 (B2): dòng bản chữ mới tối đa 1.000 ký tự (Read của Claude Code cắt dòng dài; công cụ đọc theo dòng)
+
+
+def tach_dong(chu: str, n: int = DONG_TACH) -> str:
+    """CDA M14 (B2): tách mỗi dòng dài hơn `n` ký tự – cắt ở dấu cách gần nhất trước `n` (bỏ đúng 01 dấu cách đó), dòng không
+    có dấu cách thì cắt cứng. Chạy TRƯỚC `thoat` nên dòng mới bắt đầu bằng "#" vẫn được thoát (không thành tiêu đề giả).
+    Chỉ áp lúc dựng bản chữ mới – bản chữ đã lưu giữ nguyên (QĐ817)."""
+    ra = []
+    for d in chu.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        while len(d) > n:
+            k = d.rfind(" ", 1, n + 1)
+            if k > 0:
+                ra.append(d[:k])
+                d = d[k + 1:]
+            else:
+                ra.append(d[:n])
+                d = d[n:]
+        ra.append(d)
+    return "\n".join(ra)
+
+
 _TRANG = re.compile(r"\[Trang (\d+)\]\n")
 _SHEET = re.compile(r"\[([^\n\]]*)\]\n")
 
@@ -322,9 +343,9 @@ def dung_md(chu: str, ten_tep: str) -> str:
         if khoi:
             khoi[-1][1] = chu[vt:]
             for n, s in khoi:
-                ra.append(f"## trang {n}\n\n{thoat(s).strip()}\n")
+                ra.append(f"## trang {n}\n\n{thoat(tach_dong(s)).strip()}\n")
         else:
-            ra.append(f"## trang 1\n\n{thoat(chu).strip()}\n")
+            ra.append(f"## trang 1\n\n{thoat(tach_dong(chu)).strip()}\n")
     elif duoi in (".xlsx", ".xlsm"):
         for phan in chu.split("\n\n"):
             m = _SHEET.match(phan)
@@ -332,9 +353,10 @@ def dung_md(chu: str, ten_tep: str) -> str:
             dong = [d for d in dong if d.strip()]
             for i in range(0, len(dong), HANG_MOI_KHOI):
                 k = dong[i:i + HANG_MOI_KHOI]
-                ra.append(f"## trang tính {_ten_tieude(ten)}, hàng {i + 1}–{i + len(k)}\n\n" + thoat("\n\n".join(k)).strip() + "\n")
+                ra.append(f"## trang tính {_ten_tieude(ten)}, hàng {i + 1}–{i + len(k)}\n\n"
+                          + thoat(tach_dong("\n\n".join(k))).strip() + "\n")
     else:
-        ra.append(f"## văn bản\n\n{thoat(chu).strip()}\n")
+        ra.append(f"## văn bản\n\n{thoat(tach_dong(chu)).strip()}\n")
     return "\n".join(ra)
 
 
