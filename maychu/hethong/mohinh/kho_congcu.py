@@ -297,8 +297,8 @@ class KhoCongCu:
         tran = TRAN_DOC - _vo("doc")
         if muc is not None:
             k = self._tim_muc(cm, muc)
-            if isinstance(k, str):
-                return {"ok": False, "chu": k}
+            if isinstance(k, str):   # CDA N8 (A6): câu lỗi nêu tên mục (lấy từ tệp – tên trang tính) → trong khung
+                return {"ok": False, "chu": _khung("doc", k)}
             a, b = _khoang(dong, cm, k)
             dau = CHU["dau_muc"].format(ten=ten, muc=cm[k][1], h16=h16, a=a + 1, b=b, n=len(dong))
             ten_muc = cm[k][1]
