@@ -4039,7 +4039,8 @@ async function moHt(id) { boLuot(); if (typeof ttBoTrich === 'function') ttBoTri
   if (typeof GT === 'object') GT.xoa = d.trangthai === 'daxoa';   // 0.11.0 T9-03a: cuộc Đã xóa chỉ đọc → ẩn Ghim tin / Bỏ ghim (QĐ727 (1)) – trước veTin
   if (typeof ghimChuyen === 'function') ghimChuyen(id, d.tuychon);   // 0.11.0 T8-02 A27: ghim theo cuộc từ máy chủ, chuyển khóa cũ
   D.nenBat = !!d.nen_bat; D.htNen = d.nen !== false; p13NutTc();   // 0.11.0 P13 T3-06: cờ toàn hệ thống + công tắc tự tóm của cuộc
-  $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh(); if (typeof khnChip === 'function' && KHN.chip !== (d.nhom_id || null)) khnChip(d.nhom_id);   // T121b-06 M1 if (typeof p14HenDoc === 'function') p14HenDoc(id);   // P14 PD50: tự đọc sau 400 ms
+  $('#tc-tieude').textContent = d.tieude; veTin(d.tinnhan); veDsHt(); dongMh(); if (typeof p14HenDoc === 'function') p14HenDoc(id);   // P14 PD50: tự đọc sau 400 ms
+  if (typeof khnChip === 'function' && KHN.chip !== (d.nhom_id || null)) khnChip(d.nhom_id);   // T121b-06 M1
   if (typeof p14MbDs === 'function') p14MbDs(false);   // P14 điện thoại: sang màn cuộc
   if (typeof p14KhoaNhap === 'function') p14KhoaNhap({id, trangthai: d.trangthai, xoa_luc: d.xoa_luc});   // P14 2c: cuộc đã xóa chỉ đọc (HC-02)
   if (d.luot_dang) { $('#ds-tin').insertAdjacentHTML('beforeend', htmlChay(d.luot_dang_ms)); S.tc = 'dang'; ve();   // nối lại lượt đang chạy (T7-05: giữ số giây đã chạy)

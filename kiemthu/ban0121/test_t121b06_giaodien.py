@@ -38,6 +38,15 @@ class KiemNganKho(unittest.TestCase):
             self.assertRegex(v.strip(), r"^(0|1px solid var\(--(ke|vien)\))$", v)
         self.assertNotRegex(self.css, r"box-shadow\s*:\s*inset\s+\d")
 
+    def test_moc_khong_nuot_loi_goi_cu(self):                                          # QA LOI-KB6-01: móc chèn đẩy p14HenDoc vào chú thích
+        dong = (GD / "app.js").read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
+        ma = [d.split("//", 1)[0] for d in dong]                                     # phần mã trước chú thích cuối dòng
+        self.assertGreaterEqual(sum("p14HenDoc(id)" in m for m in ma), 1)             # P14 PD50: tự đọc sau 400 ms vẫn chạy
+        self.assertTrue(any("khnChip(d.nhom_id)" in m for m in ma))
+        for d in dong:                                                                # chú thích "// T121b-06 …" không được nối thêm mã
+            if "// T121b-06" in d:
+                self.assertNotRegex(d.split("// T121b-06", 1)[1], r"\bif \(|\w\([^)]*\);", d)
+
     def test_hop_go_ten_dai_xuong_dong(self):                                          # M9 – lỗi đo 11/12/2026 (390 / 1024)
         self.assertIn("#h-khngo .hop-dau b{min-width:0;overflow-wrap:anywhere}", self.css)
 
