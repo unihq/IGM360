@@ -1854,7 +1854,7 @@ const hkPhu = iso => { const g = gio(iso), ngay = denLuc(iso).slice(g.length).tr
   return '<span class="md-han xem">' + nbsp(esc(CHU_0120.phu1 + g)) + (ngay ? ' ' + nbsp(esc(ngay)) : '')
     + esc(hkLien(CHU_0120.phu2, ['mở khóa', 'bật lại'])).replace(' · ', NB + '· ') + '</span>'; };
 const hkBao = n => hkLien(CHU_0120.bao1 + n + CHU_0120.bao2, ['tài khoản ' + n, 'phần mềm', 'ngắt lại', 'còn khóa', 'bật lại']);
-const hkNut = ma => laChuTk() ? '<button class="btn btn-phu nho" data-tk-batlai="' + esc(ma) + '">' + ICON.power + nbsp(esc(CHU_0120.nut)) + '</button>' : '';   // icon `power` TẠM (chờ từ điển icon); QA LOI-0120-QA-1: giữ liền "Bật lại" (.vc-nut>.btn ở #p13 white-space:normal)
+const hkNut = ma => laChuTk() ? '<button class="btn btn-phu nho" data-tk-batlai="' + esc(ma) + '">' + ICON.power + nbsp(esc(CHU_0120.nut)) + '</button>' : '';   // icon `power` (anh giữ, QĐ808); QA LOI-0120-QA-1: giữ liền "Bật lại" (.vc-nut>.btn ở #p13 white-space:normal)
 function vcTk(g, x, n, tt, maDung) {
   const tk = x.taikhoan, cl = g === 'claude', md = x.ma_daihan, dung = !!maDung && x.ma === maDung, khoa = g + ':' + tk, hk = x.hang_khoa;
   const nhan = hk ? hkNhan() : dung ? '<span class="vc-dung"><i></i>' + esc(CHU_M13.dung) + '</span>'

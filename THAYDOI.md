@@ -3,6 +3,13 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.0
+Tóm tắt: Tự ngắt tài khoản AI bị hãng khóa
+Nâng dữ liệu: không
+- Hãng báo khóa 01 tài khoản AI thì phần mềm tự ngắt riêng tài khoản đó, các tài khoản khác vẫn chạy; chuông báo 01 lần.
+- Thẻ tài khoản ở Mô hình AI hiện nhãn vàng "Hãng khóa" và giờ ngắt; nhờ hãng mở khóa rồi bấm "Bật lại" (chỉ Chủ).
+- Gọi bằng giọng cũng không dùng tài khoản đang bị ngắt.
+
 ## 0.11.2
 Tóm tắt: Đã đọc từng tin chuông, linh vật đổi mép, nhớ chỗ
 Nâng dữ liệu: không

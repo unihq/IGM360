@@ -68,7 +68,7 @@ LOAI = {
     # chart-no-axes-column (bản vẽ), mở Cài đặt › Mức dùng cuộn tới khối bảng trước / sau. Khóa theo `truocsau.khoa_tin`
     "token_truocsau": ("tin", "chart-no-axes-column", "mucdung", "md-truocsau", "Cài đặt › Mức dùng"),
     # 0.12.0 T120-02 (QĐ803, QĐ807; chữ CDO Chu_0120 dòng 1, 2 cột A): hãng khóa 01 tài khoản AI – mức Cần xử lý ngay, icon
-    # Lucide `lock` (TẠM theo CDO: chờ từ điển icon 5.17), mở màn 13 Mô hình AI. Khóa `tk_khoa:<mã nguồn>`, 01 dòng mở / tài
+    # Lucide `lock` (anh giữ, QĐ808), mở màn 13 Mô hình AI. Khóa `tk_khoa:<mã nguồn>`, 01 dòng mở / tài
     # khoản; đóng khi Chủ bật lại hoặc gỡ tài khoản (T120-03)
     "tk_khoa": ("do", "lock", "13", None, "Mô hình AI"),
 }
