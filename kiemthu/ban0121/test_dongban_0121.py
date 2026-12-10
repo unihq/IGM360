@@ -13,7 +13,7 @@ GOC = Path(__file__).resolve().parents[2]
 TOMTAT = "Kết nối Google Drive, nền kho tài liệu"
 DONG = [   # nguyên văn ảnh 504 mục 1 (QĐ816), bỏ dấu cách không ngắt để so
     "Nguồn dữ liệu: thẻ Google Drive mới. Tài khoản Chủ dán Mã ứng dụng Google và Mã bí mật ứng dụng, sao chép Địa chỉ chuyển về "
-    "để dán vào trang Google rồi bấm Kết nối; bấm Ngừng để thôi nối. Tài khoản khác chỉ xem trạng thái.",
+    "dán vào trang Google rồi bấm Kết nối; bấm Ngừng để thôi nối. Tài khoản khác chỉ xem trạng thái.",
     "Kho tài liệu chỉ nhận tệp khi đã kết nối Google Drive; chưa nối thì máy chủ không giữ gì.",
     "Tệp gốc lưu trên Google Drive của bạn; máy chủ chỉ giữ bản chữ để AI tìm.",
     "Mỗi tệp tối đa 300 MB; tài liệu dài hơn 2.000.000 ký tự thì kho chỉ đọc phần đầu và báo.",
