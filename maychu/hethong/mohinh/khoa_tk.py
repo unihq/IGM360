@@ -24,6 +24,8 @@ import re
 log = logging.getLogger("igm360.khoa_tk")
 TIEN_TO = "tk_khoa:"   # khóa chống trùng tin chuông D03 – KHÔNG bắt đầu bằng "khoa_" (tiền tố đó là tin Khóa hết hạn)
 
+# Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/plan_ban.py
+# `_PATTERNS`, `_NOT_THE_PLAN`, `ERROR_SCAN_CHARS`, `is_ban_error` – chép gần nguyên theo QĐ802 cách C, đổi tên tiếng Việt không dấu.
 # Câu hãng in khi khóa tài khoản, chữ thường, khớp trong 01 dòng. 02 câu đầu: câu Google người dùng chép lên diễn đàn của
 # Google (12/2026); OpenAI gọi tài khoản bị vô hiệu là `account_deactivated`; API Anthropic báo "This organization has been
 # disabled." (theo mã gốc; câu báo khóa gói Claude Code, gói ChatGPT thật chưa đối chiếu được – chưa có tài khoản bị khóa).
