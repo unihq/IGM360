@@ -246,8 +246,7 @@ def kiem_sau_capnhat(lich_bat: bool, thumuc: Path | None = None) -> dict:
         except sqlite3.Error:
             tot = luocdo = False
     luocdo = luocdo and _luocdo_ban4_du(tt, ban, thumuc)
-    from maychu.dulieu import bonao
-    luocdo = luocdo and bonao.hop_le(thumuc)   # bản 5 (Đ-a, L03): `bonao/chung/` là kho git hợp lệ – không thêm điểm
+    luocdo = luocdo and luocdo_bonao(thumuc)   # bản 5 (Đ-a, L03) + 0.12.1a K9: bộ não chung + chỉ mục – không thêm điểm
     from maychu.hethong import tiendo
     tiendo.chi_tiet("kiem", thumuc, da=3, tong=6)   # QĐ251: đã chấm bản, tệp dữ liệu, lược đồ
     diem.update(dulieu=tot, luocdo=luocdo, lich=bool(lich_bat),
@@ -272,6 +271,29 @@ def kiem_sau_capnhat(lich_bat: bool, thumuc: Path | None = None) -> dict:
 
 
 CHO_KIEM_LICH_GIAY = 30
+
+
+def luocdo_bonao(thumuc: Path | None = None) -> bool:
+    """Điều kiện bộ não trong điểm "lược đồ" (không thêm điểm chấm). Bản 5: `bonao/chung/` là kho git hợp lệ. 0.12.1a
+    T121a-04 (CDA phiếu 24 K9): `chung/` có ≥ 01 commit; chỉ mục `chimuc/chung.sqlite3` toàn vẹn – hỏng / mất thì dựng lại
+    từ thư mục bộ não rồi mới chấm (chỉ mục không sao lưu, dựng lại được – phiếu 16 mục 9.41)."""
+    from maychu.dulieu import bonao, chimuc
+    if not bonao.hop_le(thumuc):
+        return False
+    if bonao.chay_git(bonao.thumuc_bonao(thumuc) / bonao.CHUNG, "rev-parse", "--verify", "-q", "HEAD").returncode != 0:
+        return False
+    if chimuc.kiem(bonao.CHUNG, thumuc):
+        return True
+    try:
+        p = chimuc.duong(bonao.CHUNG, thumuc)
+        for x in (p, p.with_name(p.name + "-wal"), p.with_name(p.name + "-shm")):
+            x.unlink(missing_ok=True)
+        chimuc.dung_lai(bonao.CHUNG, thumuc, ep=True)
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).exception("dựng lại chỉ mục bộ não lúc kiểm lỗi")
+        return False
+    return chimuc.kiem(bonao.CHUNG, thumuc)
 
 
 def kiem_sau_khi_chay(viec, thumuc: Path | None = None) -> dict:
