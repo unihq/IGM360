@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from kiemthu.ban0110 import kn_node
 from kiemthu.ban0110.khung_p7 import NenP7
 from maychu.ketnoi import drive
 
@@ -42,6 +43,15 @@ class KiemMayChu(NenP7):
         self.assertNotIn("duong_ve", kq)
         self.assertNotIn("ma_ud_cuoi", kq["drive"])
         self.assertNotIn(MAU_BM, json.dumps(kq))
+
+
+class KiemCumLoi(unittest.TestCase):
+    @unittest.skipUnless(kn_node.CO_NODE, "không có node")
+    def test_ket_noi_lai_khong_ngat(self):                               # CPO K3: câu lỗi máy chủ giữ "Kết nối lại" liền 01 dòng
+        from kiemthu.ban0111.test_sua1013_hep import chay
+        cau = "Google từ chối quyền đẩy tệp (có thể bạn đã gỡ quyền); bấm Kết nối lại"
+        self.assertIn("bấm Kết nối lại\"", (GOC / "maychu/ketnoi/drive.py").read_text(encoding="utf-8"))   # câu gốc máy chủ
+        self.assertIn("bấm Kết&nbsp;nối&nbsp;lại", chay("console.log(JSON.stringify(cum(" + json.dumps(cau) + ")));"))
 
 
 class KiemGiaoDien(unittest.TestCase):
