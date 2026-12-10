@@ -2,7 +2,7 @@
 
 - Mỗi bộ não 01 tệp `<dữ liệu>/chimuc/<mã bộ não>.sqlite3` (thư mục 700, tệp 600): NGOÀI 07 tệp dữ liệu (không vào
   `SO_BANG`), ngoài `bonao/` (không vào kho git, không vào bản nén sao lưu – dựng lại được từ thư mục bộ não).
-- Nguồn 0.12.1a: tệp `bonao/<mã>/sources/<mã H15>/<mã H16>.md` có dòng H16 `loai='kho'`, `boc_trangthai='xong'`, chưa gỡ.
+- Nguồn 0.12.1a: tệp `bonao/<mã>/sources/<mã H15>/<mã H16>.md` có dòng H16 `loai='kho'`, `boc_trangthai` `xong` / `cat` (T121a-06: bóc đến mức tối đa), chưa gỡ.
   Tệp không có dòng H16 `xong` (mồ côi, vd. sau Quay về) → không đưa vào chỉ mục, không tự xóa, F04 ghi danh sách (K8).
 - Dựng lại theo dấu vân tay (đường + cỡ + giờ sửa), chỉ đọc lại tệp đổi; có dấu `.bonao_chimuc_cu` (khôi phục bản nén,
   `saoluu.py` 546–547) hoặc đổi `PHIENBAN_CHIMUC` → dựng lại hết rồi xóa dấu (K10).
@@ -123,7 +123,7 @@ def _h16_xong(thumuc: Path | None) -> dict[str, str]:
     cn = ketnoi.mo("Bot", thumuc)
     try:
         return {r[0]: r[1] for r in cn.execute(
-            "SELECT id, nhom_id FROM tailieu_gan WHERE loai = 'kho' AND boc_trangthai = 'xong' AND go_luc IS NULL")}
+            "SELECT id, nhom_id FROM tailieu_gan WHERE loai = 'kho' AND boc_trangthai IN ('xong', 'cat') AND go_luc IS NULL")}
     finally:
         cn.close()
 

@@ -1,0 +1,400 @@
+"""Kho tài liệu project – nạp 01 tệp (0.12.1a T121a-06; QĐ812, QĐ813, QĐ506, QĐ810; CDA phiếu 24 K4, K5, K7, K8,
+mục 6.7.7 S1–S8).
+
+Thứ tự:
+- Trước khi đọc thân yêu cầu (`kiem_truoc`): project của mình (không → 404, K7) → Google Drive bật + đã nối (QĐ812) →
+  ổ trống: (ổ trống − 300 MB − byte các lượt đang nhận) < 5 GB → từ chối (QĐ813, S4, S7).
+- Nhận (`TepNhan`): ghi theo khối ra tệp tạm 600 trong `tam_kho/` (ngoài `bonao/`, `hoso/`, `chiase_tep/` – S6), băm
+  cùng lúc, vượt 300 MB → dừng, xóa tệp tạm, 413 `qua_lon` (không tin `Content-Length`).
+- `bat_dau`: trùng băm cùng project đã xong → "giống hệt", dừng (QĐ506, S1); ghi H16 `cho`; phần sau chạy nền (K5).
+- `xu_ly` (nền): khóa theo băm bao bước đẩy Drive + ghi B02 (S3); có B02 sẵn → không đẩy lần 2 (S1); đẩy ngay, không qua
+  hàng chờ M01 (QĐ812) → B02 `drive_file_id` → H16 `filegoc_id` (S5) → bóc (`docchu.boc`) → `.md` có tiêu đề do máy chủ
+  đặt, chữ tài liệu đã thoát (K4) → 01 commit `kho:` (QĐ810) → H16 `xong` → chỉ mục (T121a-03) → xóa tệp tạm.
+- Lỗi giữa chừng → H16 `loi` (giữ dòng – S8), `.md` chưa xong thì xóa, tệp tạm xóa. Khởi động: H16 kho `cho` / `dang`
+  → `loi`, tệp tạm còn sót → xóa (S2).
+- F04 ghi mã H16, cỡ; không ghi chữ tài liệu, không ghi tên tệp.
+"""
+import hashlib
+import logging
+import os
+import re
+import shutil
+import sqlite3
+import tempfile
+import threading
+from pathlib import Path
+
+from maychu.dulieu import bonao, ketnoi, maso, muigio
+
+log = logging.getLogger(__name__)
+
+MB = 1024 * 1024
+GB = 1024 * MB
+TRAN_TEP = 300 * MB           # QĐ813: 01 tệp ≤ 300 MB
+O_TRONG_TOITHIEU = 5 * GB     # QĐ813: sau khi ghi còn < 5 GB → từ chối
+SO_LAN_DAY = 3                # TẠM (Kehoach 3b.10 bước 4): thử đẩy Drive 03 lần trong lượt
+THUMUC_TAM = "tam_kho"        # S6: ngoài bonao/, hoso/, chiase_tep/
+HANG_MOI_KHOI = 100           # Excel: 01 tiêu đề `## sheet <tên>, hàng a–b` mỗi 100 hàng (CTO đặt – QĐ723)
+LOAI = "kho"
+
+# Mã ghi chú H16 chưa có chữ (chờ CDO, màn kho 0.12.1b): `loi_giua_chung`, `may_dung`. Mã lỗi chưa có chữ: `qua_lon`,
+# `o_day`, `sai_loai`.
+# Chữ người dùng thấy – bảng CDO 151.Chu_0121a (TẠM, chờ anh gom duyệt): mục 1 B, mục 2 A, mục 3 A dòng 1–2
+CHU = {
+    "can_drive_chu": "Kết nối Google Drive trước khi nạp tài liệu.",
+    "can_drive_khac": "Kho chỉ nhận tài liệu khi tài khoản Chủ đã kết nối Google Drive.",
+    "chua_day": "{ten} chưa đẩy được lên Google Drive nên kho chưa nhận. Nạp lại tệp này.",
+    "giong_het": "{ten} giống hệt bản đang có, không nạp lại.",
+    "giong_het_ten_khac": "{ten} giống hệt tài liệu \"{ten_cu}\" đã có trong kho, không nạp lại.",
+}
+
+
+class LoiKho(Exception):
+    """Lỗi trả về giao diện: `ma_http`, `ma` (mã lỗi), `chu` (câu đã duyệt hoặc None khi chữ chờ CDO)."""
+
+    def __init__(self, ma_http: int, ma: str, chu: str | None = None):
+        super().__init__(ma)
+        self.ma_http, self.ma, self.chu = ma_http, ma, chu
+
+
+_KHOA_DEM = threading.Lock()
+_DANG_NHAN = 0                                   # S7: tổng byte các lượt nạp đang nhận (01 tiến trình)
+_KHOA_BAM: dict[str, threading.Lock] = {}        # S3: 01 khóa / băm
+_DANG_NAP: set[tuple[str, str]] = set()          # (mã H15, băm) đang nạp – 02 lượt cùng tệp cùng project
+_LUONG: set[threading.Thread] = set()
+
+
+def _khoa_bam(mabam: str) -> threading.Lock:
+    with _KHOA_DEM:
+        return _KHOA_BAM.setdefault(mabam, threading.Lock())
+
+
+def dang_nhan() -> int:
+    with _KHOA_DEM:
+        return _DANG_NHAN
+
+
+def _cong_dang_nhan(n: int) -> None:
+    global _DANG_NHAN
+    with _KHOA_DEM:
+        _DANG_NHAN = max(0, _DANG_NHAN + n)
+
+
+def thumuc_tam(thumuc: Path | None = None) -> Path:
+    p = (thumuc or ketnoi.thumuc_dulieu()) / THUMUC_TAM
+    p.mkdir(parents=True, exist_ok=True)
+    os.chmod(p, 0o700)
+    return p
+
+
+def _o_trong(thumuc: Path | None) -> int:
+    return shutil.disk_usage(thumuc or ketnoi.thumuc_dulieu()).free
+
+
+def kiem_truoc(nhom_id: str, p: dict, ten: str, thumuc: Path | None = None) -> dict:
+    """Trước khi đọc thân yêu cầu. Trả {nhom_id, bonao (mã bộ não)}. Lỗi → LoiKho (0 byte ghi đĩa, 0 dòng)."""
+    nguoi = p["nguoidung_id"]
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        r = cn.execute("SELECT nguoidung_id, bonao FROM nhom_trochuyen WHERE id = ? AND (trangthai IS NULL OR trangthai != 'daxoa')",
+                       (nhom_id,)).fetchone() if isinstance(nhom_id, str) else None
+    finally:
+        cn.close()
+    if not r or r[0] != nguoi:
+        raise LoiKho(404, "khong_co")                                  # K7: không lộ project có tồn tại
+    from maychu.hethong.mohinh import docchu
+    if not docchu.la_tep_boc(Path(ten)):
+        raise LoiKho(415, "sai_loai")                                  # chỉ Word / Excel / PDF bóc được – chữ chờ CDO
+    from maychu.hethong.caidat import thongso
+    from maychu.ketnoi import drive
+    if not (thongso.drive_bat(thumuc) and drive.dang_noi(thumuc)):     # QĐ812 – cùng điều kiện `saoluu.py` 120
+        raise LoiKho(409, "can_drive", CHU["can_drive_chu" if p.get("vaitro") == "chu" else "can_drive_khac"])
+    if _o_trong(thumuc) - TRAN_TEP - dang_nhan() < O_TRONG_TOITHIEU:  # QĐ813, S4, S7
+        raise LoiKho(507, "o_day")                                     # chữ chờ CDO
+    return {"nhom_id": nhom_id, "bonao": bonao.ma_cua_project(r[1])}
+
+
+class TepNhan:
+    """Nhận thân yêu cầu theo khối ra 01 tệp tạm 600; băm cùng lúc; vượt 300 MB → LoiKho 413 (đã xóa tệp tạm)."""
+
+    def __init__(self, duoi: str = "", thumuc: Path | None = None):
+        # đuôi tệp giữ theo tên gốc: `docchu.boc` chọn cách bóc theo đuôi
+        fd, ten = tempfile.mkstemp(prefix=".nap_", suffix=duoi if re.fullmatch(r"\.[a-z0-9]{1,10}", duoi or "") else "",
+                                   dir=thumuc_tam(thumuc))
+        os.chmod(ten, 0o600)
+        self.f, self.tam, self.bam, self.co = os.fdopen(fd, "wb"), Path(ten), hashlib.sha256(), 0
+
+    def ghi(self, khoi: bytes) -> None:
+        if not khoi:
+            return
+        if self.co + len(khoi) > TRAN_TEP:
+            self.huy()
+            raise LoiKho(413, "qua_lon")                               # chữ chờ CDO
+        self.f.write(khoi)
+        self.bam.update(khoi)
+        self.co += len(khoi)
+        _cong_dang_nhan(len(khoi))
+
+    def xong(self) -> tuple[Path, str, int]:
+        self.f.close()
+        _cong_dang_nhan(-self.co)
+        return self.tam, self.bam.hexdigest(), self.co
+
+    def huy(self) -> None:
+        if not self.f.closed:
+            self.f.close()
+            _cong_dang_nhan(-self.co)
+        self.tam.unlink(missing_ok=True)
+
+
+def _h16(cn, h16: str, **cot) -> None:
+    cn.execute(f"UPDATE tailieu_gan SET {', '.join(f'{k} = ?' for k in cot)} WHERE id = ?", [*cot.values(), h16])
+
+
+def _sua_h16(thumuc, h16: str, **cot) -> None:
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        _h16(cn, h16, **cot)
+    finally:
+        cn.close()
+
+
+def _b02_theo_bam(thumuc, mabam: str):
+    cn = ketnoi.mo("Hotho", thumuc)
+    try:
+        return cn.execute("SELECT id, ten_file FROM filegoc WHERE mabam_sha256 = ?", (mabam,)).fetchone()
+    finally:
+        cn.close()
+
+
+def _f04(lenhcon: str, tomtat: str, ketqua: str = "dat", nguoi_id: str | None = None, thumuc=None) -> None:
+    try:
+        from maychu.hethong import nhatky
+        nhatky.ghi(LOAI, lenhcon, tomtat, ketqua=ketqua, nguoi_id=nguoi_id, thumuc=thumuc)
+    except Exception:  # noqa: BLE001 - ghi nhật ký lỗi không chặn nạp
+        log.exception("ghi F04 kho lỗi")
+
+
+def bat_dau(truoc: dict, p: dict, ten: str, tep: Path, mabam: str, co: int, thumuc: Path | None = None,
+            nen: bool = True) -> dict:
+    """Sau khi nhận đủ thân. Trùng → {ketqua: giong_het, chu} (tệp tạm đã xóa). Không trùng → ghi H16 `cho`, chạy nền
+    `xu_ly`, trả {ketqua: dang_nap, tailieu_id}."""
+    nhom, nguoi = truoc["nhom_id"], p["nguoidung_id"]
+    with _khoa_bam(mabam):
+        fg = _b02_theo_bam(thumuc, mabam)
+        trung = None
+        if fg:
+            cn = ketnoi.mo("Bot", thumuc)
+            try:
+                trung = cn.execute("SELECT id, mota FROM tailieu_gan WHERE loai = ? AND nhom_id = ? AND filegoc_id = ? AND go_luc IS NULL"
+                                   " AND boc_trangthai IN ('xong', 'cat')", (LOAI, nhom, fg[0])).fetchone()
+            finally:
+                cn.close()
+        if trung or (nhom, mabam) in _DANG_NAP:
+            Path(tep).unlink(missing_ok=True)
+            ten_cu = (trung[1] if trung else None) or ten
+            chu = CHU["giong_het"].format(ten=ten) if ten_cu == ten else CHU["giong_het_ten_khac"].format(ten=ten, ten_cu=ten_cu)
+            _f04("nap", f"tệp trùng bản đã có ({co} byte)", nguoi_id=nguoi, thumuc=thumuc)
+            return {"ketqua": "giong_het", "tailieu_id": trung[0] if trung else None, "chu": chu}
+        _DANG_NAP.add((nhom, mabam))
+    h16 = maso.tao()
+    try:
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            cn.execute("INSERT INTO tailieu_gan (id, nhom_id, loai, mota, them_luc, boc_trangthai) VALUES (?, ?, ?, ?, ?, 'cho')",
+                       (h16, nhom, LOAI, ten, muigio.gio_luu()))
+        finally:
+            cn.close()
+    except Exception:
+        _DANG_NAP.discard((nhom, mabam))
+        Path(tep).unlink(missing_ok=True)
+        raise
+    _f04("nap", f"nhận 01 tệp vào kho (H16 {h16}, {co} byte)", nguoi_id=nguoi, thumuc=thumuc)
+    viec = dict(h16=h16, nhom=nhom, ma_bonao=truoc["bonao"], ten=ten, tep=Path(tep), mabam=mabam, co=co, nguoi=nguoi, thumuc=thumuc)
+    if nen:
+        t = threading.Thread(target=xu_ly, kwargs=viec, name=f"kho-{h16}", daemon=True)
+        with _KHOA_DEM:
+            _LUONG.add(t)
+        t.start()
+    else:
+        xu_ly(**viec)
+    return {"ketqua": "dang_nap", "tailieu_id": h16}
+
+
+def cho_nen(giay: float | None = None) -> None:
+    """Bài kiểm / tắt máy: chờ các lượt nạp nền xong."""
+    with _KHOA_DEM:
+        ds = list(_LUONG)
+    for t in ds:
+        t.join(giay)
+
+
+def _day_drive(tep: Path, ten: str, nhom: str, thumuc) -> str:
+    from maychu.ketnoi import drive
+    loi = None
+    for _ in range(SO_LAN_DAY):
+        try:
+            return drive.day_tep_kho(tep, ten, nhom, thumuc)
+        except PermissionError:
+            raise                                                      # mất quyền: thử lại không có ích
+        except Exception as e:  # noqa: BLE001
+            loi = e
+    raise loi or RuntimeError("đẩy Drive lỗi")
+
+
+def _ghi_b02(thumuc, ten: str, mabam: str, co: int, drive_id: str, nguoi: str) -> str:
+    """S5: ghi B02 (đã đẩy Drive). Trùng băm (lượt khác ghi trước – S3) → dùng dòng có sẵn, F04 ghi mã Drive thừa."""
+    ma, bay = maso.tao(), muigio.gio_luu()
+    cn = ketnoi.mo("Hotho", thumuc)
+    try:
+        cn.execute("INSERT INTO filegoc (id, ten_file, mabam_sha256, dungluong_byte, dinhdang, noi_luu, drive_file_id, trangthai_day,"
+                   " nhan_luc, day_luc, nguoi_gui) VALUES (?, ?, ?, ?, ?, 'drive', ?, 'da_day', ?, ?, ?)",
+                   (ma, ten, mabam, co, Path(ten).suffix.lower().lstrip(".") or None, drive_id, bay, bay, nguoi))
+        return ma
+    except sqlite3.IntegrityError:
+        _f04("nap", f"tệp Drive thừa {drive_id} (B02 đã có)", ketqua="loi", thumuc=thumuc)
+        r = cn.execute("SELECT id FROM filegoc WHERE mabam_sha256 = ?", (mabam,)).fetchone()
+        if not r:
+            raise
+        return r[0]
+    finally:
+        cn.close()
+
+
+_THOAT_DONG = re.compile(r"^(\s*)(#|---)", re.M)
+
+
+def thoat(chu: str) -> str:
+    """K4: chữ tài liệu không tạo được tiêu đề, liên kết `[[…]]`, khối đầu `---` trong `.md`."""
+    chu = chu.replace("\r\n", "\n").replace("\r", "\n")
+    chu = chu.replace("[[", "[​[").replace("]]", "]​]")
+    return _THOAT_DONG.sub(lambda m: m.group(1) + "\\" + m.group(2), chu)
+
+
+def _ten_tieude(s: str) -> str:
+    return re.sub(r"\s+", " ", thoat(s)).strip()[:100] or "?"
+
+
+_TRANG = re.compile(r"\[Trang (\d+)\]\n")
+_SHEET = re.compile(r"\[([^\n\]]*)\]\n")
+
+
+def dung_md(chu: str, ten_tep: str) -> str:
+    """Bước 7: tiêu đề chỉ máy chủ đặt. PDF `## trang N`; Excel `## sheet <tên>, hàng a–b`; Word `## văn bản` (TẠM)."""
+    duoi = Path(ten_tep).suffix.lower()
+    ra: list[str] = []
+    if duoi == ".pdf":
+        khoi, truoc, vt = [], 0, 0
+        for m in _TRANG.finditer(chu):                                 # mốc `[Trang N]` của docchu: số tăng dần
+            n = int(m.group(1))
+            if n > truoc and (m.start() == 0 or chu[max(0, m.start() - 2):m.start()] == "\n\n"):
+                if khoi:
+                    khoi[-1][1] = chu[vt:m.start()]
+                khoi.append([n, ""])
+                truoc, vt = n, m.end()
+        if khoi:
+            khoi[-1][1] = chu[vt:]
+            for n, s in khoi:
+                ra.append(f"## trang {n}\n\n{thoat(s).strip()}\n")
+        else:
+            ra.append(f"## trang 1\n\n{thoat(chu).strip()}\n")
+    elif duoi in (".xlsx", ".xlsm"):
+        for phan in chu.split("\n\n"):
+            m = _SHEET.match(phan)
+            ten, dong = (m.group(1), phan[m.end():].split("\n")) if m else ("?", phan.split("\n"))
+            dong = [d for d in dong if d.strip()]
+            for i in range(0, len(dong), HANG_MOI_KHOI):
+                k = dong[i:i + HANG_MOI_KHOI]
+                ra.append(f"## sheet {_ten_tieude(ten)}, hàng {i + 1}–{i + len(k)}\n\n" + thoat("\n\n".join(k)).strip() + "\n")
+    else:
+        ra.append(f"## văn bản\n\n{thoat(chu).strip()}\n")
+    return "\n".join(ra)
+
+
+def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, co: int, nguoi: str,
+          thumuc: Path | None = None) -> str:
+    """Phần chạy nền (K5). Trả trạng thái H16 cuối: xong | cat | loi."""
+    md = None
+    try:
+        _sua_h16(thumuc, h16, boc_trangthai="dang")
+        with _khoa_bam(mabam):                                         # S3: bao bước đẩy Drive + ghi B02
+            fg = _b02_theo_bam(thumuc, mabam)
+            if fg:
+                fg_id = fg[0]                                          # S1: B02 sẵn → không đẩy Drive lần 2
+            else:
+                try:
+                    drive_id = _day_drive(tep, ten, nhom, thumuc)
+                except Exception as e:  # noqa: BLE001
+                    _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu=CHU["chua_day"].format(ten=ten), boc_luc=muigio.gio_luu())
+                    _f04("nap", f"H16 {h16}: chưa đẩy được Drive ({type(e).__name__})", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
+                    return "loi"
+                fg_id = _ghi_b02(thumuc, ten, mabam, co, drive_id, nguoi)
+            _sua_h16(thumuc, h16, filegoc_id=fg_id)                    # S5
+        from maychu.hethong.mohinh import docchu
+        kq = docchu.boc(tep, ten)
+        if not kq or kq.get("chu") is None:
+            bao = "; ".join((kq or {}).get("bao") or []) or docchu.CHU_DINHKEM["loi_doc"].format(ten=ten)
+            _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu=bao[:500], boc_luc=muigio.gio_luu())
+            _f04("nap", f"H16 {h16}: chưa bóc được chữ", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
+            return "loi"
+        cat = {docchu.CHU_DINHKEM[k].format(ten=ten) for k in ("cat_trang", "cat_hang", "cat_kytu")}
+        trangthai = "cat" if cat & set(kq.get("bao") or []) else "xong"   # bóc đến mức tối đa (QĐ460); trang ảnh quét: xong + ghi chú
+        noidung = dung_md(kq["chu"], ten)
+        phan = (bonao.THUMUC_NGUON, nhom, f"{h16}.md")
+        md = bonao.duong_trong(ma_bonao, *phan, thumuc_dl=thumuc)
+        bonao.ghi_va_commit(ma_bonao, phan, noidung, f"kho: nạp {h16}", thumuc_dl=thumuc)   # QĐ810: 01 commit kho:
+        _sua_h16(thumuc, h16, boc_trangthai=trangthai, boc_ghichu=("; ".join(kq["bao"])[:500] if kq.get("bao") else None),
+                 boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
+        md = None                                                      # đã xong: không xóa
+        _f04("nap", f"H16 {h16}: nạp xong ({co} byte)", nguoi_id=nguoi, thumuc=thumuc)
+        try:
+            from maychu.dulieu import chimuc
+            chimuc.dung_lai(ma_bonao, thumuc)
+        except Exception:  # noqa: BLE001 - chỉ mục dựng lại ở lần khởi động / lần nạp kế
+            log.exception("dựng chỉ mục sau nạp kho lỗi")
+        return trangthai
+    except Exception as e:  # noqa: BLE001
+        log.exception("nạp kho lỗi")
+        try:
+            _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu="loi_giua_chung", boc_luc=muigio.gio_luu())
+        except Exception:  # noqa: BLE001
+            log.exception("ghi H16 loi lỗi")
+        _f04("nap", f"H16 {h16}: lỗi {type(e).__name__}", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
+        return "loi"
+    finally:
+        if md is not None:
+            _xoa_md_chua_xong(ma_bonao, md, thumuc)
+        Path(tep).unlink(missing_ok=True)
+        _DANG_NAP.discard((nhom, mabam))
+        with _KHOA_DEM:
+            _LUONG.discard(threading.current_thread())
+
+
+def _xoa_md_chua_xong(ma_bonao: str, md: Path, thumuc) -> None:
+    """`.md` đã ghi mà commit lỗi: bỏ khỏi chỉ mục git và xóa tệp (git không còn tệp lạ)."""
+    try:
+        goc = bonao.thumuc(ma_bonao, thumuc)
+        with bonao.KHOA_GIT:
+            if md.exists():
+                bonao.chay_git(goc, "rm", "-q", "--cached", "--ignore-unmatch", "--", md.relative_to(goc).as_posix())
+                md.unlink(missing_ok=True)
+    except Exception:  # noqa: BLE001
+        log.exception("xóa .md chưa xong lỗi")
+
+
+def don_khoi_dong(thumuc: Path | None = None) -> dict:
+    """S2: H16 kho `cho` / `dang` → `loi`; tệp tạm kho còn sót → xóa."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        so = cn.execute("UPDATE tailieu_gan SET boc_trangthai = 'loi', boc_ghichu = 'may_dung', boc_luc = ?"
+                        " WHERE loai = ? AND boc_trangthai IN ('cho', 'dang')", (muigio.gio_luu(), LOAI)).rowcount
+    finally:
+        cn.close()
+    xoa = 0
+    tam = (thumuc or ketnoi.thumuc_dulieu()) / THUMUC_TAM
+    if tam.is_dir():
+        for p in tam.iterdir():
+            if p.is_file() or p.is_symlink():
+                p.unlink(missing_ok=True)
+                xoa += 1
+    return {"h16_loi": so, "tep_tam_xoa": xoa}

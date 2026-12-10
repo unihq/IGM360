@@ -1194,6 +1194,44 @@ def xoa_nhomtc(ma: str, p: dict = Depends(can_dang_nhap)):
     return _menu(lambda: trochuyen.xoa_nhom(ma, p["nguoidung_id"]))
 
 
+@router.post("/nhomtc/{ma}/kho")
+async def nap_kho(ma: str, request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.12.1a T121a-06 (QĐ812, QĐ813, QĐ506; CDA phiếu 24 K7, K8, S1–S8): nạp 01 tệp vào kho của project `ma`. Thân yêu
+    cầu = byte tệp, đầu báo `x-ten-tep` (như A04). Kiểm TRƯỚC khi đọc thân: project của mình (404) → loại tệp (415
+    `sai_loai`) → Google Drive (409 `can_drive`) → ổ trống (507 `o_day`); nhận > 300 MB → 413 `qua_lon`. Trả
+    {ketqua: dang_nap, tailieu_id} (phần đẩy Drive, bóc, ghi bộ não chạy nền) hoặc {ketqua: giong_het, tailieu_id, chu}."""
+    from maychu.dulieu import kho as khotl
+    ten = trochuyen.ten_tep(request.headers.get("x-ten-tep"))
+    if not ten:
+        raise HTTPException(400, docchu.CHU_DINHKEM["thieu_ten"])
+
+    def _loi(e: "khotl.LoiKho"):
+        if e.ma == "khong_co":
+            return HTTPException(404, CHU_KHONG_CO_TC)
+        return HTTPException(e.ma_http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})})
+    try:
+        truoc = await asyncio.to_thread(khotl.kiem_truoc, ma, p, ten)
+        w = await asyncio.to_thread(khotl.TepNhan, os.path.splitext(ten)[1].lower())
+    except khotl.LoiKho as e:
+        ghi_f04(khotl.LOAI, "nap", f"từ chối nạp kho: {e.ma}", ketqua="bichan", nguoi_id=p["nguoidung_id"])
+        raise _loi(e) from None
+    xong = False
+    try:
+        async for khoi in request.stream():
+            w.ghi(khoi)
+        tep, mabam, co = w.xong()
+        xong = True
+    except khotl.LoiKho as e:
+        ghi_f04(khotl.LOAI, "nap", f"từ chối nạp kho: {e.ma}", ketqua="bichan", nguoi_id=p["nguoidung_id"])
+        raise _loi(e) from None
+    except OSError:
+        raise HTTPException(400, hoso.ghep_xungho(docchu.CHU_DINHKEM["loi_luu"], _hs(p))) from None
+    finally:
+        if not xong:
+            w.huy()
+    return await asyncio.to_thread(khotl.bat_dau, truoc, p, ten, tep, mabam, co)
+
+
 # ---- 0.11.0 P15 T6-01 (PD51; A19–A22; QĐ439): link chia sẻ hội thoại – không hạn dùng, 01 cuộc 01 link, thu hồi được
 class DoiLienKet(BaseModel):
     nhan: str | None = None
