@@ -42,8 +42,8 @@ TEN_COMMIT = "IGM360"
 # Mã bộ não do máy chủ cấp, chỉ ASCII thường không dấu (tên hiển thị có dấu để 0.13.0); `chung` là bộ não mặc định.
 THUMUC_NGUON = "sources"
 MA_BONAO = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
-# Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa server/default_brain.py `_BAD_CHARS` 34, `valid_folder` 42–49; MIT –
-# tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): 01 đoạn đường, không ẩn, không `..`, không ký tự đường dẫn;
+# Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/default_brain.py
+# `_BAD_CHARS` 34, `valid_folder` 42–49 – 01 đoạn đường, không ẩn, không `..`, không ký tự đường dẫn;
 # IGM360 siết thêm: chỉ ASCII thường, số, `_`, `-` (mã gốc giữ tên có dấu – bài học 0.705.1, phiếu 24 mục 6.1).
 _KY_TU_XAU = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 THONGDIEP_KHOITAO = "khoitao: tạo bộ não"
@@ -164,12 +164,19 @@ def khoi_tao(thumuc: Path | None = None) -> dict:
     if not git:
         log.warning("chưa có git trong máy: chưa tạo kho git bộ não chung")
         return {"chung": "thieu_git"}
+    moi = not la_kho_git(chung)
+    if moi:
+        with KHOA_GIT:   # N2: mọi lệnh ghi git ở `bonao/` qua 01 khóa chung với sao lưu nén (C5 (a))
+            r = chay_git(chung, "init", "-q", git=git)
+        if r.returncode != 0 or not la_kho_git(chung):
+            log.error("tạo kho git bộ não chung lỗi: mã thoát %s", r.returncode)
+            return {"chung": "loi"}
     try:
-        kq = _dung_bonao(chung, git)
+        kq = _dung_bonao(chung, git)   # T121a-01: `sources/` + commit đầu `khoitao:` (kho đã có ở trên)
     except (OSError, subprocess.SubprocessError):
         log.exception("tạo bộ não chung lỗi")
         kq = "loi"
-    return {"chung": kq}
+    return {"chung": "moi" if moi and kq != "loi" else kq}
 
 
 def khoi_tao_cha(thumuc: Path | None = None) -> str:
@@ -207,9 +214,9 @@ def khoi_tao_cha(thumuc: Path | None = None) -> str:
 
 
 # 0.12.1a T121a-02 (QĐ474, QĐ814; CDA phiếu 24 mục 6.7.4 K1, K2): 01 hàm ghi + commit chỉ máy chủ trong `bonao/<mã>/`.
-# Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa server/git_brain.py `commit_paths` 438–453: `git add` ĐÚNG đường, không
-# `-A`; server/team_gate.py `PROTECTED_PARTS` 77–85, dấu `HEAD` 81–85: phần tên `.git` / `HEAD` không phân biệt hoa thường;
-# MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md). Viết lại: đường do máy chủ dựng từ từng phần tên, kiểm
+# Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/git_brain.py
+# `commit_paths` 438–453 – `git add` ĐÚNG đường, không `-A`; server/team_gate.py `PROTECTED_PARTS` 77–85, dấu `HEAD` 81–85 –
+# phần tên `.git` / `HEAD` không phân biệt hoa thường. Viết lại: đường do máy chủ dựng từ từng phần tên, kiểm
 # `resolve()` nằm trong bộ não, từ chối liên kết tượng trưng ở mọi cấp; giữ `KHOA_GIT` suốt ghi + commit; commit `--only`.
 TIEN_TO_COMMIT = ("khoitao:", "kho:")
 _PHAN_CAM = frozenset({".git", "head"})
