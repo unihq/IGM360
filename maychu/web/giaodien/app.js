@@ -871,8 +871,8 @@ function veCongTac(t, d) {
   const bat = t.giatri === '1';
   return '<div class="ts"><div class="ts-ten">' + esc(t.nhan) + (t.giai_thich ? '<div class="t12 phu">' + cum(t.giai_thich) + '</div>' : '')
     + (bat && !d.drive_noi ? '<div class="t12 xem-chu" style="display:flex;align-items:center;gap:4px;margin-top:2px">'   // Z21_02 (QĐ278)
-      + icoMau(ICON['cloud-alert'], 'var(--xem)', 13) + '<span>' + cum(CHU_Z21.chuaNoi) + '</span>'
-      + '<button class="btn-chu" data-cn-ketnoi>' + cum(CHU_Z21.ketNoi) + '</button></div>' : '') + '</div><div class="ts-phai"><div class="ts-gt">'
+      + icoMau(ICON['cloud-alert'], 'var(--xem)', 13) + '<span>' + cum(CHU_Z21.chuaNoi) + '</span></div>'
+      + '<div style="margin-top:2px"><button class="btn-chu" data-cn-ketnoi>' + cum(CHU_Z21.ketNoi) + '</button></div>' : '') + '</div><div class="ts-phai"><div class="ts-gt">'   // CDO SOAT-0121a-05 C3: nút dòng riêng
     + '<span class="b7 so">' + (bat ? CHU_Z21.bat : CHU_Z21.tat) + '</span><span class="t12 phu">'
     + (t.hieuluc_tu ? CHU_Z21.tu(ngay(t.hieuluc_tu)) + (t.nguoi_dat === 'hethong' ? CHU_Z21.macDinh : CHU_Z21.banDoi) : ' ') + '</span></div>'
     + '<button class="gat-o nut-gat" data-gat="' + esc(t.ten) + '" role="switch" aria-checked="' + bat + '" aria-label="' + esc(t.nhan) + '">'
@@ -887,11 +887,11 @@ async function gatCongTac(ten) {
 // QĐ811: chỉ Chủ thấy ô mã, nút (máy chủ chặn 403 chi_chu); người khác chỉ thấy trạng thái. QĐ288: công tắc sao lưu Drive tắt.
 // Mã bí mật không hiện lại sau khi lưu (CDA K7-0121a): máy chủ không trả, ô để trống. Chữ: bản vẽ QĐ94 + bảng CDO 151.Chu_0121a.
 // TẠM (QĐ809, chờ anh gom duyệt – CDO 151 mục 4 dòng 01–04, 10): CHU_NG.maBm, CHU_NG.maBmO, CHU_NG.veLai, CHU_NG.batTs, chữ "tệp" 02 chỗ.
-const CHU_NG = {tieu: 'Nơi cất bản sao lưu', ten: 'Google Drive · nơi cất bản sao lưu', get phu() { return (typeof xh === 'function' ? xh : String)('Đẩy bản sao lưu và tệp đã nạp lên Drive của {gọi}'); },
+const CHU_NG = {tieu: 'Nơi cất bản sao lưu', ten: 'Google Drive · nơi cất bản\u00a0sao\u00a0lưu', get phu() { return (typeof xh === 'function' ? xh : String)('Đẩy bản sao lưu và tệp đã nạp lên Drive của {gọi}'); },
   chua: 'Chưa kết nối', co: 'Đã kết nối', loi: 'Lỗi quyền', tat: 'Sao lưu Google Drive đang tắt: bản sao chỉ lưu trên máy chủ.', batTs: 'Bật ở Thông số',
   maUd: 'Mã ứng dụng Google', maUdO: 'Dán mã ứng dụng Google vào đây', maBm: 'Mã bí mật ứng dụng', maBmO: 'Dán mã bí mật vào đây',
   ghi: 'Lưu xong chỉ hiện 04 ký tự cuối.', veLai: 'Địa chỉ chuyển về (dán vào trang Google):', chep: 'Sao chép', ketNoi: 'Kết nối',
-  get moGg() { return (typeof xh === 'function' ? xh : String)('Mở trang Google để {gọi} bấm đồng ý'); }, chan: 'IGM360 chỉ được thấy các file do nó tạo ra trên Drive.', dayCuoi: 'Lần đẩy gần nhất',
+  get moGg() { return (typeof xh === 'function' ? xh : String)('Mở trang Google để {gọi} bấm đồng ý'); }, chan: 'IGM360 chỉ được thấy các tệp do nó tạo ra trên Drive.', dayCuoi: 'Lần đẩy gần nhất',
   choDay: 'Bản đang chờ đẩy', ngung: 'Ngừng', ketNoiLai: 'Kết nối lại', thuLai: 'Thử lại', loiDay: 'Đẩy lên Drive lỗi', tep: n => so2(n) + ' tệp'};
 const so2 = n => (n >= 0 && n < 10 ? '0' : '') + n;
 const ngCo = b => { const g = b / 1073741824, m = b / 1048576, f = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
@@ -916,9 +916,11 @@ function veNguon() {
       + (chu && d.ma_ud_cuoi ? '<div class="kv"><span class="dong" style="gap:6px">' + gi('key-round') + esc(CHU_NG.maUd) + '</span><b class="so">•••• ' + esc(d.ma_ud_cuoi) + '</b></div>' : '')
       + '<div class="kv"><span class="dong" style="gap:6px">' + gi('clock') + esc(CHU_NG.dayCuoi) + '</span><b class="so">' + esc(ngGio(d.day_cuoi)) + '</b></div>'
       + '<div class="kv"><span class="dong" style="gap:6px">' + gi('cloud-upload') + esc(CHU_NG.choDay) + '</span><b class="so">' + cum(CHU_NG.tep(so) + ' · ' + ngCo(d.cho_byte || 0)) + '</b></div></div>';
-    if (loi) h += '<div class="the bao-loi" style="border:1px solid var(--canh)"><div class="f1" style="min-width:0"><div class="b7" style="color:var(--canh)">' + cum(CHU_NG.loiDay)
-      + '</div><div class="t13 phu">' + cum(xh(d.loi || '')) + '</div></div>'
-      + (chu ? '<button class="btn btn-phu" data-ng-noi>' + nbsp(CHU_NG.ketNoiLai) + '</button><button class="btn btn-chinh" data-ng-thu>' + ICON['rotate-ccw'] + nbsp(CHU_NG.thuLai) + '</button>' : '') + '</div>';
+    if (loi) h += '<div class="the bao-loi" style="border:1px solid var(--canh)"><div class="dong" style="gap:12px;flex-wrap:wrap;align-items:center">'   // CDO C1
+      + '<div style="flex:1 1 260px;min-width:0"><div class="b7" style="color:var(--canh)">' + cum(CHU_NG.loiDay) + '</div>'
+      + (chu && d.loi ? '<div class="t13 phu">' + cum(xh(d.loi)) + '</div>' : '') + '</div>'   // CDO K2: câu có "bấm Kết nối lại" chỉ Chủ thấy
+      + (chu ? '<div class="dong" style="gap:8px;margin-left:auto"><button class="btn btn-phu" data-ng-noi>' + nbsp(CHU_NG.ketNoiLai) + '</button>' : '')
+      + (chu ? '<button class="btn btn-chinh" data-ng-thu>' + ICON['rotate-ccw'] + nbsp(CHU_NG.thuLai) + '</button></div>' : '') + '</div></div>';
     else if (chu) h += '<div class="dong" style="justify-content:flex-end"><button class="btn btn-phu" data-ng-ngung>' + nbsp(CHU_NG.ngung) + '</button></div>';
   } else if (chu) {
     h += '<label class="nhan-o t13 b6" style="display:grid;gap:6px">' + esc(CHU_NG.maUd) + '<div class="o-nhap">' + gi('key-round') + '<input id="ng-ma-ud" autocomplete="off" placeholder="'
@@ -936,7 +938,7 @@ function veNguon() {
     + '<div class="the o" id="the-drive" style="padding:20px 24px;gap:14px;margin-top:10px">' + h + '</div>';
 }
 async function nutNguon(t, d) {
-  if ('ngTs' in d) { S.trang = '09'; S.tab = 'thongso'; S.nhom = NHOM_CD[0]; ve(); napTab(); return true; }
+  if ('ngTs' in d) { S.trang = '09'; S.tab = 'thongso'; S.nhom = NHOM_CD.find(x => x.includes('sao lưu')) || NHOM_CD[0]; S.cdMan = 2; ve(); napTab(); return true; }   // CDO C2: nhóm Máy chủ, sao lưu (QĐ288)
   if ('ngChep' in d) { if (await chep((D.nguon || {}).duong_ve || '')) bao(CHU_Z15.daChep, 'xong'); return true; }
   if ('ngNoi' in d) {
     const id = $('#ng-ma-ud'), bm = $('#ng-ma-bm');
