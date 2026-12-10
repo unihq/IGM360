@@ -236,7 +236,7 @@ def _doc_trang_tinh(sk, chung: list[str], dong: list[str], bao: list[str], ten: 
             o = {}
 
 
-def _boc_pdf(duong: Path, ten: str) -> dict:
+def _boc_pdf(duong: Path, ten: str, tran_kytu: int | None = None) -> dict:
     from pypdf import PdfReader
     from pypdf.errors import PyPdfError
     try:
@@ -248,8 +248,10 @@ def _boc_pdf(duong: Path, ten: str) -> dict:
         if "password" in str(e).lower() or "decrypt" in str(e).lower():
             return {"chu": None, "bao": [_bao("mat_khau", ten)]}
         raise
-    bao, ra, quet = [], [], []
+    bao, ra, quet, tong = [], [], [], 0
     for i in range(min(so_trang, PDF_TRANG_TOIDA)):
+        if tran_kytu is not None and tong >= tran_kytu:   # 0.12.1a kho: đủ trần ký tự thì thôi đọc trang sau (RAM)
+            break
         try:
             s = (doc.pages[i].extract_text() or "").strip()
         except Exception:  # noqa: BLE001 - 01 trang hỏng không làm hỏng cả tệp: coi như trang chưa đọc được chữ
@@ -258,6 +260,7 @@ def _boc_pdf(duong: Path, ten: str) -> dict:
             quet.append(i + 1)
             continue
         ra.append(f"[Trang {i + 1}]\n{s}")
+        tong += len(ra[-1]) + 2
     if quet:
         bao.append(_bao("anh_quet", ten, trang=", ".join(str(x) for x in quet)))
     if so_trang > PDF_TRANG_TOIDA:
@@ -265,7 +268,7 @@ def _boc_pdf(duong: Path, ten: str) -> dict:
     return {"chu": "\n\n".join(ra), "bao": bao}
 
 
-def boc(duong: Path, ten: str | None = None) -> dict | None:
+def boc(duong: Path, ten: str | None = None, tran_kytu: int | None = None) -> dict | None:
     """Bóc chữ 01 tệp Word / Excel / PDF → {chu, bao}: `chu` = chữ đã bóc (None khi không đọc được), `bao` = các câu báo
     người đọc hiểu (F05 TẠM). Tệp loại khác → None (nơi gọi tự xử lý). Không bao giờ ném lỗi ra ngoài."""
     duong = Path(duong)
@@ -274,7 +277,13 @@ def boc(duong: Path, ten: str | None = None) -> dict | None:
     if loai is None:
         return None
     try:
-        return {"word": _boc_word, "excel": _boc_excel, "pdf": _boc_pdf}[loai](duong, ten)
+        if tran_kytu is None:
+            return {"word": _boc_word, "excel": _boc_excel, "pdf": _boc_pdf}[loai](duong, ten)
+        # 0.12.1a T121a-06 (kho): trần ký tự / tệp – PDF dừng đọc khi đủ trần; chữ dài hơn trần cắt, đánh dấu `cat_tran`
+        kq = _boc_pdf(duong, ten, tran_kytu) if loai == "pdf" else {"word": _boc_word, "excel": _boc_excel}[loai](duong, ten)
+        if kq.get("chu") is not None and len(kq["chu"]) > tran_kytu:
+            kq["chu"], kq["cat_tran"] = kq["chu"][:tran_kytu], True
+        return kq
     except _QuaLon as e:
         return {"chu": None, "bao": [_bao("qua_lon", ten, n=_so_mb(e.co))]}
     except _KhongAnToan:

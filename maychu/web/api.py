@@ -1208,7 +1208,8 @@ async def nap_kho(ma: str, request: Request, p: dict = Depends(can_dang_nhap)):
     def _loi(e: "khotl.LoiKho"):
         if e.ma == "khong_co":
             return HTTPException(404, CHU_KHONG_CO_TC)
-        return HTTPException(e.ma_http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})})
+        chu = e.chu or khotl.chu_loi(e.ma, ten)
+        return HTTPException(e.ma_http, {"ma": e.ma, **({"chu": chu} if chu else {})})
     try:
         truoc = await asyncio.to_thread(khotl.kiem_truoc, ma, p, ten)
         w = await asyncio.to_thread(khotl.TepNhan, os.path.splitext(ten)[1].lower())

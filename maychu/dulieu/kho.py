@@ -24,7 +24,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from maychu.dulieu import bonao, ketnoi, maso, muigio
+from maychu.dulieu import bonao, chimuc, ketnoi, maso, muigio
 
 log = logging.getLogger(__name__)
 
@@ -34,19 +34,30 @@ TRAN_TEP = 300 * MB           # QĐ813: 01 tệp ≤ 300 MB
 O_TRONG_TOITHIEU = 5 * GB     # QĐ813: sau khi ghi còn < 5 GB → từ chối
 SO_LAN_DAY = 3                # TẠM (Kehoach 3b.10 bước 4): thử đẩy Drive 03 lần trong lượt
 THUMUC_TAM = "tam_kho"        # S6: ngoài bonao/, hoso/, chiase_tep/
+TRAN_KYTU = 2_000_000          # QĐ815 (anh 10/12 18:24 "Chọn B", ảnh 503): trần ký tự / tệp nạp kho, dừng bóc khi đủ trần → H16 cat
 HANG_MOI_KHOI = 100           # Excel: 01 tiêu đề `## sheet <tên>, hàng a–b` mỗi 100 hàng (CTO đặt – QĐ723)
 LOAI = "kho"
 
-# Mã ghi chú H16 chưa có chữ (chờ CDO, màn kho 0.12.1b): `loi_giua_chung`, `may_dung`. Mã lỗi chưa có chữ: `qua_lon`,
-# `o_day`, `sai_loai`.
-# Chữ người dùng thấy – bảng CDO 151.Chu_0121a (TẠM, chờ anh gom duyệt): mục 1 B, mục 2 A, mục 3 A dòng 1–2
+# Chữ người dùng thấy – bảng CDO 151.Chu_0121a (TẠM, chờ anh gom duyệt): mục 1 B, mục 2 A, mục 3 A dòng 1–2;
+# mục 6 cột A (CDO GIAO-0121a-CHU 10/12): mã lỗi qua_lon, o_day, sai_loai, ghi chú H16 loi_giua_chung, may_dung – TẠM
 CHU = {
     "can_drive_chu": "Kết nối Google Drive trước khi nạp tài liệu.",
     "can_drive_khac": "Kho chỉ nhận tài liệu khi tài khoản Chủ đã kết nối Google Drive.",
     "chua_day": "{ten} chưa đẩy được lên Google Drive nên kho chưa nhận. Nạp lại tệp này.",
     "giong_het": "{ten} giống hệt bản đang có, không nạp lại.",
     "giong_het_ten_khac": "{ten} giống hệt tài liệu \"{ten_cu}\" đã có trong kho, không nạp lại.",
+    "qua_lon": "{ten} lớn hơn 300\u00a0MB, kho chưa nhận. Tách nhỏ tệp rồi nạp lại.",                          # TẠM
+    "o_day": "Ổ trống máy chủ không đủ để nhận {ten} (luôn giữ 5\u00a0GB trống). Dọn bớt rồi nạp lại.",          # TẠM
+    "sai_loai": "{ten}: kho chỉ nhận PDF, Word, Excel.",                                                    # TẠM
+    "loi_giua_chung": "Đọc chữ dừng giữa chừng. Nạp lại tệp này.",                                         # TẠM
+    "may_dung": "Máy chủ khởi động lại khi đang đọc tệp. Nạp lại tệp này.",                                # TẠM
+    "cat_tran": "{ten}: chỉ đọc 2.000.000\u00a0ký\u00a0tự đầu. Tách tệp để nạp phần còn lại.",   # TẠM – CDO 151 mục 7 (QĐ815)
 }
+
+
+def chu_loi(ma: str, ten: str) -> str | None:
+    """Câu báo cho mã lỗi nạp kho (413 / 415 / 507) – None khi mã không có câu riêng."""
+    return CHU[ma].format(ten=ten) if ma in ("qua_lon", "o_day", "sai_loai") else None
 
 
 class LoiKho(Exception):
@@ -104,13 +115,13 @@ def kiem_truoc(nhom_id: str, p: dict, ten: str, thumuc: Path | None = None) -> d
         raise LoiKho(404, "khong_co")                                  # K7: không lộ project có tồn tại
     from maychu.hethong.mohinh import docchu
     if not docchu.la_tep_boc(Path(ten)):
-        raise LoiKho(415, "sai_loai")                                  # chỉ Word / Excel / PDF bóc được – chữ chờ CDO
+        raise LoiKho(415, "sai_loai", chu_loi("sai_loai", ten))        # chỉ Word / Excel / PDF bóc được
     from maychu.hethong.caidat import thongso
     from maychu.ketnoi import drive
     if not (thongso.drive_bat(thumuc) and drive.dang_noi(thumuc)):     # QĐ812 – cùng điều kiện `saoluu.py` 120
         raise LoiKho(409, "can_drive", CHU["can_drive_chu" if p.get("vaitro") == "chu" else "can_drive_khac"])
     if _o_trong(thumuc) - TRAN_TEP - dang_nhan() < O_TRONG_TOITHIEU:  # QĐ813, S4, S7
-        raise LoiKho(507, "o_day")                                     # chữ chờ CDO
+        raise LoiKho(507, "o_day", chu_loi("o_day", ten))
     return {"nhom_id": nhom_id, "bonao": bonao.ma_cua_project(r[1])}
 
 
@@ -129,7 +140,7 @@ class TepNhan:
             return
         if self.co + len(khoi) > TRAN_TEP:
             self.huy()
-            raise LoiKho(413, "qua_lon")                               # chữ chờ CDO
+            raise LoiKho(413, "qua_lon")                               # câu: api ghép tên (chu_loi)
         self.f.write(khoi)
         self.bam.update(khoi)
         self.co += len(khoi)
@@ -187,7 +198,7 @@ def bat_dau(truoc: dict, p: dict, ten: str, tep: Path, mabam: str, co: int, thum
             cn = ketnoi.mo("Bot", thumuc)
             try:
                 trung = cn.execute("SELECT id, mota FROM tailieu_gan WHERE loai = ? AND nhom_id = ? AND filegoc_id = ? AND go_luc IS NULL"
-                                   " AND boc_trangthai IN ('xong', 'cat')", (LOAI, nhom, fg[0])).fetchone()
+                                   " AND boc_trangthai IN " + chimuc.SQL_DA_VAO_KHO, (LOAI, nhom, fg[0])).fetchone()
             finally:
                 cn.close()
         if trung or (nhom, mabam) in _DANG_NAP:
@@ -280,7 +291,7 @@ _SHEET = re.compile(r"\[([^\n\]]*)\]\n")
 
 
 def dung_md(chu: str, ten_tep: str) -> str:
-    """Bước 7: tiêu đề chỉ máy chủ đặt. PDF `## trang N`; Excel `## sheet <tên>, hàng a–b`; Word `## văn bản` (TẠM)."""
+    """Bước 7: tiêu đề chỉ máy chủ đặt. PDF `## trang N`; Excel `## sheet <tên>, hàng a–b`; Word `## văn bản` (cả tệp 01 khối – CDO 151 mục 6, TẠM)."""
     duoi = Path(ten_tep).suffix.lower()
     ra: list[str] = []
     if duoi == ".pdf":
@@ -331,14 +342,16 @@ def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, c
                 fg_id = _ghi_b02(thumuc, ten, mabam, co, drive_id, nguoi)
             _sua_h16(thumuc, h16, filegoc_id=fg_id)                    # S5
         from maychu.hethong.mohinh import docchu
-        kq = docchu.boc(tep, ten)
+        kq = docchu.boc(tep, ten, tran_kytu=TRAN_KYTU)
         if not kq or kq.get("chu") is None:
             bao = "; ".join((kq or {}).get("bao") or []) or docchu.CHU_DINHKEM["loi_doc"].format(ten=ten)
             _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu=bao[:500], boc_luc=muigio.gio_luu())
             _f04("nap", f"H16 {h16}: chưa bóc được chữ", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
             return "loi"
         cat = {docchu.CHU_DINHKEM[k].format(ten=ten) for k in ("cat_trang", "cat_hang", "cat_kytu")}
-        trangthai = "cat" if cat & set(kq.get("bao") or []) else "xong"   # bóc đến mức tối đa (QĐ460); trang ảnh quét: xong + ghi chú
+        if kq.get("cat_tran"):
+            kq["bao"] = list(kq.get("bao") or []) + [CHU["cat_tran"].format(ten=ten)]
+        trangthai = "cat" if kq.get("cat_tran") or cat & set(kq.get("bao") or []) else "xong"   # bóc đến mức tối đa (QĐ460); trang ảnh quét: xong + ghi chú
         noidung = dung_md(kq["chu"], ten)
         phan = (bonao.THUMUC_NGUON, nhom, f"{h16}.md")
         md = bonao.duong_trong(ma_bonao, *phan, thumuc_dl=thumuc)
@@ -356,7 +369,7 @@ def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, c
     except Exception as e:  # noqa: BLE001
         log.exception("nạp kho lỗi")
         try:
-            _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu="loi_giua_chung", boc_luc=muigio.gio_luu())
+            _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu=CHU["loi_giua_chung"], boc_luc=muigio.gio_luu())
         except Exception:  # noqa: BLE001
             log.exception("ghi H16 loi lỗi")
         _f04("nap", f"H16 {h16}: lỗi {type(e).__name__}", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
@@ -386,8 +399,8 @@ def don_khoi_dong(thumuc: Path | None = None) -> dict:
     """S2: H16 kho `cho` / `dang` → `loi`; tệp tạm kho còn sót → xóa."""
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        so = cn.execute("UPDATE tailieu_gan SET boc_trangthai = 'loi', boc_ghichu = 'may_dung', boc_luc = ?"
-                        " WHERE loai = ? AND boc_trangthai IN ('cho', 'dang')", (muigio.gio_luu(), LOAI)).rowcount
+        so = cn.execute("UPDATE tailieu_gan SET boc_trangthai = 'loi', boc_ghichu = ?, boc_luc = ?"
+                        " WHERE loai = ? AND boc_trangthai IN ('cho', 'dang')", (CHU["may_dung"], muigio.gio_luu(), LOAI)).rowcount
     finally:
         cn.close()
     xoa = 0

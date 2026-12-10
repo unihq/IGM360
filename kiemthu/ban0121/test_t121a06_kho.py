@@ -109,13 +109,13 @@ class KiemTuChoi(NenKho):
 
     def test_sai_loai(self):
         r = self.nap("anh.png", b"\x89PNG")
-        self.assertEqual((r.status_code, r.json()["detail"]), (415, {"ma": "sai_loai"}))
+        self.assertEqual((r.status_code, r.json()["detail"]), (415, {"ma": "sai_loai", "chu": "anh.png: kho chỉ nhận PDF, Word, Excel."}))   # CDO 151 mục 6 (TẠM)
         self.kiem_0_dau_vet()
 
     def test_o_trong_duoi_5gb(self):
         with mock.patch.object(kho, "_o_trong", return_value=kho.TRAN_TEP + kho.O_TRONG_TOITHIEU - 1):
             r = self.nap("BaoCao.pdf", self.pdf())
-        self.assertEqual((r.status_code, r.json()["detail"]), (507, {"ma": "o_day"}))
+        self.assertEqual((r.status_code, r.json()["detail"]), (507, {"ma": "o_day", "chu": "Ổ trống máy chủ không đủ để nhận BaoCao.pdf (luôn giữ 5\u00a0GB trống). Dọn bớt rồi nạp lại."}))
         self.kiem_0_dau_vet()
 
     def test_dang_nhan_tinh_vao_o_trong(self):                        # S7: 02 lượt cùng lúc khi ổ sát 5 GB
@@ -128,7 +128,7 @@ class KiemTuChoi(NenKho):
     def test_qua_300mb_413(self):
         with mock.patch.object(kho, "TRAN_TEP", 1000):
             r = self.nap("BaoCao.pdf", b"x" * 1001)
-        self.assertEqual((r.status_code, r.json()["detail"]), (413, {"ma": "qua_lon"}))
+        self.assertEqual((r.status_code, r.json()["detail"]), (413, {"ma": "qua_lon", "chu": "BaoCao.pdf lớn hơn 300\u00a0MB, kho chưa nhận. Tách nhỏ tệp rồi nạp lại."}))
         self.kiem_0_dau_vet()
         self.assertEqual(kho.dang_nhan(), 0)
 
@@ -181,6 +181,19 @@ class KiemNap(NenKho):
         self.assertIn("5.000 hàng", ghichu)
         self.assertTrue(chimuc.kiem("chung", self.dl))
         _ = r
+
+    def test_tran_ky_tu_pdf_cat(self):                                  # QĐ815: trần 2.000.000 ký tự / tệp, dừng bóc, H16 cat
+        from maychu.hethong.mohinh import docchu
+        with mock.patch.object(kho, "TRAN_KYTU", 30):
+            self.nap("Dai.pdf", pdf_mau(["Doanh thu thang mot " * 3, "Chi phi van chuyen " * 3, "Trang ba khong doc"]))
+        (_m, _n, tt, _f, duong, ghichu, _t), = self.h16()
+        self.assertEqual(tt, "cat")
+        self.assertIn("Dai.pdf: chỉ đọc 2.000.000\u00a0ký\u00a0tự đầu. Tách tệp để nạp phần còn lại.", ghichu)   # CDO 151 mục 7 (TẠM)
+        noi = (self.dl / "bonao" / "chung" / duong).read_text(encoding="utf-8")
+        self.assertNotIn("Trang ba", noi)
+        self.assertNotIn("## trang 3", noi)
+        kq = docchu.boc(self.dl / "khong_co.txt")                          # gọi cũ (không trần) giữ nguyên
+        self.assertIsNone(kq)
 
     def test_trung_cung_project(self):
         self.nap("BaoCao.pdf", self.pdf())
@@ -275,6 +288,7 @@ class KiemPhu(NenKho):
         (kho.thumuc_tam(self.dl) / ".nap_sot").write_bytes(b"x")
         self.assertEqual(kho.don_khoi_dong(self.dl), {"h16_loi": 2, "tep_tam_xoa": 1})
         self.assertEqual(sorted(t[2] for t in self.h16()), ["loi", "loi", "xong"])
+        self.assertEqual(sorted(t[5] or "" for t in self.h16())[1:], [kho.CHU["may_dung"]] * 2)        # CDO 151 mục 6 (TẠM)
         self.assertEqual(self.tep_tam(), [])
 
     def test_tep_tam_ngoai_thumuc_sao_luu(self):                        # S6
