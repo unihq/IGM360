@@ -50,6 +50,10 @@ class KiemNganKho(unittest.TestCase):
     def test_hop_go_ten_dai_xuong_dong(self):                                          # M9 – lỗi đo 11/12/2026 (390 / 1024)
         self.assertIn("#h-khngo .hop-dau b{min-width:0;overflow-wrap:anywhere}", self.css)
 
+    def test_menu_dien_thoai_thang_nut(self):                                         # CDO L1 (QĐ678): không trải cả khổ như .mb .tha
+        self.assertIn(".mb #tha-khn{left:auto;right:auto;width:240px}", self.css)
+        self.assertIn("esc(x.ten).replace(/_/g, '_<wbr>')", self.js)                     # hộp gỡ: tên dài ngắt ở dấu gạch (CDO góp ý)
+
     def test_o_tim_va_nut_dien_thoai_44(self):                                         # AGENTS.md giao diện: điện thoại ≥ 44 px
         self.assertRegex(self.css, r"\.mb \.khn[^{]*\{[^}]*(min-height|height)\s*:\s*44px")
 

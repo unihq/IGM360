@@ -6917,7 +6917,7 @@ async function khnThay(ma, id, tep) {
 function khnHopGo(id) {   // M9: hộp như hộp xóa cuộc – Hủy · Gỡ
   const x = (KHN.ds || []).find(y => y.id === id); if (!x) return; dongTha(); const cu = $('#h-khngo'); if (cu) cu.remove();
   const h = '<div class="lop" id="h-khngo" hidden><div class="hop" role="dialog" aria-modal="true" aria-labelledby="khngo-t"><div class="hop-dau">' + khnIc('file-x', 'var(--chu)', 18)
-    + '<b id="khngo-t" class="f1">' + khnC(khnD(CHU_KHN.K12, {'tên': x.ten})) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_KHN.dong) + '" title="' + esc(CHU_KHN.dong) + '">'
+    + '<b id="khngo-t" class="f1">' + khnD(khnC(CHU_KHN.K12), {'tên': esc(x.ten).replace(/_/g, '_<wbr>')}) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_KHN.dong) + '" title="' + esc(CHU_KHN.dong) + '">'
     + khnIc('x', 'var(--phu)', 16) + '</button></div><div class="hop-than t13">' + khnC(CHU_KHN.K13) + '</div><div class="hop-chan"><button type="button" class="btn btn-phu" data-dong>'
     + esc(CHU_KHN.K14b) + '</button><button type="button" class="btn btn-chinh" data-khn-go="' + esc(id) + '">' + khnIc('file-x', 'currentColor', 16) + esc(CHU_KHN.K14a) + '</button></div></div></div>';
   (khnMb() ? $('#app') : $('#khung')).insertAdjacentHTML('beforeend', h); if (khnMb()) $('#h-khngo').style.position = 'fixed';
