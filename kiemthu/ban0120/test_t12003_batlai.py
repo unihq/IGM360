@@ -130,6 +130,18 @@ class KiemGiaoDien(unittest.TestCase):
         self.assertIn("api('/mohinh/batlai', {ma:", self.js)
         self.assertIn("data-tk-batlai", self.js)
 
+    def test_giu_lien_cum_va_mau_vang(self):
+        """CDO SOAT-0120 (1)–(4), CPO BDK-0120, QA LOI-0120-QA-1: cụm ngắn giữ liền (Quychuan 121), nhãn vàng --xem (QĐ807)."""
+        dong = lambda ten: re.search(r"^const " + ten + r" = .*$", self.js, re.M).group(0)
+        self.assertIn("nbsp(esc(CHU_0120.nut))", dong("hkNut"))          # nút "Bật lại" không tách 02 dòng ở .vc-nut (#p13 white-space:normal)
+        self.assertIn("'mở khóa', 'bật lại'", self.js)                   # dòng phụ
+        for cum in ("'phần mềm'", "'ngắt lại'", "'còn khóa'"):           # hộp báo
+            self.assertIn(cum, dong("hkBao"))
+        self.assertIn("bao(hkBao(", self.js)
+        self.assertIn('class="nhan n-xem"', dong("hkNhan"))
+        self.assertNotIn("n-canh", dong("hkNhan"))
+        self.assertNotIn("md-han canh", self.js[self.js.index("const hkPhu"):self.js.index("const hkBao")])
+
 
 if __name__ == "__main__":
     unittest.main()
