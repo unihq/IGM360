@@ -378,6 +378,45 @@ def thay_va_commit(ma: str, phan_moi: tuple, chu: str, phan_cu: tuple | None, th
         return {"duong": p, "commit": (h.stdout or "").strip() or None}
 
 
+def hoan_tac_commit(ma: str, commit: str, thongdiep: str, thumuc_dl: Path | None = None) -> dict:
+    """0.12.1b T121b-04 (CDA N7; QĐ810): 01 commit `kho:` đảo đúng các tệp của `commit` – tệp có ở commit cha thì lấy lại bản
+    cha, không có thì xóa – giữ `KHOA_GIT`. Dùng khi commit bản chữ đã xong mà ghi dữ liệu kho lỗi: bộ não về đúng trạng thái
+    trước, lịch sử giữ cả 02 commit. Lỗi → các tệp về bản HEAD rồi LoiGhi (git status sạch)."""
+    if not isinstance(thongdiep, str) or not thongdiep.startswith(TIEN_TO_COMMIT):
+        raise ValueError("tiền tố commit không hợp lệ")
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{4,40}", commit):
+        raise ValueError("mã commit không hợp lệ")
+    git = _git()
+    if not git:
+        raise LoiGhi("thiếu git")
+    with KHOA_GIT:
+        goc = thumuc(ma, thumuc_dl)
+        r = chay_git(goc, "diff-tree", "--no-commit-id", "--name-only", "-r", commit, git=git)
+        cac = [x for x in (r.stdout or "").splitlines() if x]
+        if r.returncode != 0 or not cac:
+            raise LoiGhi("không đọc được tệp của commit")
+        trong_head = {rel: chay_git(goc, "cat-file", "-e", "HEAD:" + rel, git=git).returncode == 0 for rel in cac}
+
+        def ve_head():
+            for rel in cac:
+                _hoan_tac(goc, rel, duong_trong(ma, *rel.split("/"), thumuc_dl=thumuc_dl), not trong_head[rel], git)
+
+        for rel in cac:
+            duong_trong(ma, *rel.split("/"), thumuc_dl=thumuc_dl)          # chỉ tệp nằm trong bộ não
+            if chay_git(goc, "cat-file", "-e", f"{commit}^:{rel}", git=git).returncode == 0:
+                ok = chay_git(goc, "checkout", f"{commit}^", "--", rel, git=git).returncode == 0
+            else:
+                ok = chay_git(goc, "rm", "-q", "--ignore-unmatch", "--", rel, git=git).returncode == 0
+            if not ok:
+                ve_head()
+                raise LoiGhi("git lấy lại bản cũ lỗi")
+        if chay_git(goc, "commit", "-q", "--no-verify", "-m", thongdiep, "--only", "--", *cac, git=git).returncode != 0:
+            ve_head()
+            raise LoiGhi("git commit lỗi")
+        h = chay_git(goc, "rev-parse", "--short", "HEAD", git=git)
+        return {"commit": (h.stdout or "").strip() or None, "tep": cac}
+
+
 def _hoan_tac(goc: Path, rel: str, p: Path, moi: bool, git: str) -> None:
     """Gọi trong `KHOA_GIT`: tệp mới → bỏ khỏi chỉ mục + xóa; tệp đã có → chỉ mục và tệp về bản HEAD."""
     if moi:

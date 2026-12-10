@@ -377,19 +377,26 @@ def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, c
         noidung = dung_md(kq["chu"], ten)
         phan = (bonao.THUMUC_NGUON, nhom, f"{h16}.md")
         md = bonao.duong_trong(ma_bonao, *phan, thumuc_dl=thumuc)
-        if thay_cho:
-            with _khoa_h16(thay_cho):
+        cot = dict(boc_trangthai=trangthai, boc_ghichu=(_gon_ghichu("; ".join(kq["bao"])) if kq.get("bao") else None),
+                   boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
+        with (_khoa_h16(thay_cho) if thay_cho else contextlib.nullcontext()):
+            if thay_cho:
                 cu = _phan_cu(nhom, thay_cho, thumuc)
-                bonao.thay_va_commit(ma_bonao, phan, noidung, cu, f"kho: thay {thay_cho} bằng {h16}", thumuc_dl=thumuc)
-                _sua_h16(thumuc, h16, boc_trangthai=trangthai, boc_ghichu=(_gon_ghichu("; ".join(kq["bao"])) if kq.get("bao") else None),
-                         boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
-                _go_ban_cu(thay_cho, thumuc)
+                c = bonao.thay_va_commit(ma_bonao, phan, noidung, cu, f"kho: thay {thay_cho} bằng {h16}", thumuc_dl=thumuc)
+            else:
+                c = bonao.ghi_va_commit(ma_bonao, phan, noidung, f"kho: nạp {h16}", thumuc_dl=thumuc)   # QĐ810: 01 commit kho:
+            md = None                                                  # CDA N7: đã commit – không xóa tệp ở `finally`
+            try:
+                _ghi_xong(thumuc, h16, thay_cho, **cot)                # bản mới xong + gỡ bản cũ: 01 giao dịch
+            except Exception:
+                if c.get("commit"):                                    # bộ não về trạng thái trước: 01 commit hoàn tác
+                    try:
+                        bonao.hoan_tac_commit(ma_bonao, c["commit"], f"kho: hoàn tác {h16}", thumuc_dl=thumuc)
+                    except Exception:  # noqa: BLE001
+                        log.exception("hoàn tác commit kho lỗi")
+                raise
+        if thay_cho:
             _f04("thay", f"H16 {h16} thay H16 {thay_cho}", nguoi_id=nguoi, thumuc=thumuc)
-        else:
-            bonao.ghi_va_commit(ma_bonao, phan, noidung, f"kho: nạp {h16}", thumuc_dl=thumuc)   # QĐ810: 01 commit kho:
-            _sua_h16(thumuc, h16, boc_trangthai=trangthai, boc_ghichu=(_gon_ghichu("; ".join(kq["bao"])) if kq.get("bao") else None),
-                     boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
-        md = None                                                      # đã xong: không xóa
         _f04("nap", f"H16 {h16}: nạp xong ({co} byte)", nguoi_id=nguoi, thumuc=thumuc)
         try:
             from maychu.dulieu import chimuc
@@ -492,10 +499,19 @@ def _phan_cu(nhom_id: str, h16: str, thumuc) -> tuple | None:
     return phan if phan == (bonao.THUMUC_NGUON, nhom_id, f"{r[0]}.md") else None
 
 
-def _go_ban_cu(h16: str, thumuc) -> None:
+def _ghi_xong(thumuc, h16: str, thay_cho: str | None, **cot) -> None:
+    """CDA N7: H16 mới xong (+ gỡ bản cũ khi thay) trong 01 giao dịch – lỗi thì 0 dòng đổi."""
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        cn.execute("UPDATE tailieu_gan SET go_luc = ? WHERE id = ? AND go_luc IS NULL", (muigio.gio_luu(), h16))
+        cn.execute("BEGIN IMMEDIATE")
+        try:
+            _h16(cn, h16, **cot)
+            if thay_cho:
+                cn.execute("UPDATE tailieu_gan SET go_luc = ? WHERE id = ? AND go_luc IS NULL", (muigio.gio_luu(), thay_cho))
+            cn.execute("COMMIT")
+        except BaseException:
+            cn.execute("ROLLBACK")
+            raise
     finally:
         cn.close()
 

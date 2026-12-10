@@ -5,6 +5,7 @@
 không; trùng băm → "giống hệt", 0 dòng mới; bóc lỗi → bản cũ giữ nguyên; bản cũ đã gỡ / đang bóc / đang được thay → từ chối;
 Drive chưa nối → từ chối (QĐ812); project người khác → 404; giữ B02 bản cũ.
 """
+import sqlite3
 from unittest import mock
 from urllib.parse import quote
 
@@ -120,6 +121,45 @@ class KiemThay(NenKho):
         self.ng = ng
         self.assertEqual(r.status_code, 404)
         self.assertEqual(len(self.h16()), 1)
+
+    def test_ghi_h16_loi_sau_commit_thay(self):                                            # CDA N7: 01 commit hoàn tác, bản cũ đủ
+        cu = self.nap_xong()
+        with mock.patch.object(kho, "_ghi_xong", side_effect=sqlite3.OperationalError("database is locked")):
+            moi = self.thay(cu, "BaoCao_v2.pdf", pdf_mau(["Doanh thu thang hai"])).json()["tailieu_id"]
+        self.assertEqual(self.dong(moi)[0], "loi")
+        self.assertEqual(self.dong(cu)[:2], ("xong", None))
+        self.assertEqual(self.md(), [f"{self.h15}/{cu}.md"])
+        self.assertEqual(self.git("-C", "chung", "status", "--porcelain"), "")
+        self.assertEqual(self.commit_kho()[:2], [f"kho: hoàn tác {moi}", f"kho: thay {cu} bằng {moi}"])
+        self.assertEqual(self.tim("doanh thu thang mot"), [cu])
+
+    def test_ghi_h16_loi_sau_commit_nap(self):                                             # cùng lỗi ở đường nạp (có sẵn từ 0.12.1a)
+        with mock.patch.object(kho, "_ghi_xong", side_effect=sqlite3.OperationalError("database is locked")):
+            h16 = self.nap("BaoCao.pdf", pdf_mau(["Doanh thu"])).json()["tailieu_id"]
+        self.assertEqual(self.dong(h16)[0], "loi")
+        self.assertEqual(self.md(), [])
+        self.assertEqual(self.git("-C", "chung", "status", "--porcelain"), "")
+        self.assertEqual(self.commit_kho(), [f"kho: hoàn tác {h16}", f"kho: nạp {h16}"])
+
+    def test_hoan_tac_commit_loi_git_sach(self):
+        h16 = self.nap_xong()
+        (ma,) = [d for d in self.git("-C", "chung", "log", "--format=%h %s").splitlines() if d.endswith(f"kho: nạp {h16}")]
+        ma = ma.split()[0]
+        for xau in ("../x", "HEAD", "", None):
+            with self.subTest(xau=xau), self.assertRaises(ValueError):
+                bonao.hoan_tac_commit("chung", xau, "kho: hoàn tác", thumuc_dl=self.dl)
+        with self.assertRaises(ValueError):
+            bonao.hoan_tac_commit("chung", ma, "sai: tiền tố", thumuc_dl=self.dl)
+        that = bonao.chay_git
+
+        def loi(noi, *a, **k):
+            if a and a[0] == "commit":
+                return mock.Mock(returncode=1, stdout="", stderr="")
+            return that(noi, *a, **k)
+        with mock.patch.object(bonao, "chay_git", side_effect=loi), self.assertRaises(bonao.LoiGhi):
+            bonao.hoan_tac_commit("chung", ma, f"kho: hoàn tác {h16}", thumuc_dl=self.dl)
+        self.assertEqual(self.git("-C", "chung", "status", "--porcelain"), "")
+        self.assertEqual(self.md(), [f"{self.h15}/{h16}.md"])
 
     def test_commit_loi_giu_ban_cu(self):
         cu = self.nap_xong()
