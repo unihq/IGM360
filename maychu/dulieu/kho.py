@@ -14,6 +14,7 @@ Thứ tự:
   → `loi`, tệp tạm còn sót → xóa (S2).
 - F04 ghi mã H16, cỡ; không ghi chữ tài liệu, không ghi tên tệp.
 """
+import contextlib
 import hashlib
 import logging
 import os
@@ -56,6 +57,9 @@ CHU = {
     "dang_boc": "{ten} đang đọc. Chờ đọc xong rồi thao tác lại.",                           # TẠM (T121b-03, QĐ648) – chưa có chữ duyệt
     "duong_sai": "Không tìm được bản chữ của {ten} trong kho.",                              # TẠM (T121b-03, QĐ648)
     "loi_go": "Chưa gỡ được {ten}. Thử lại sau.",                                            # TẠM (T121b-03, QĐ648)
+    "da_go_thay": "{ten} đã gỡ khỏi kho nên không thay được. Nạp tệp mới.",                  # TẠM (T121b-04, QĐ648)
+    "dang_thay": "{ten} đang được thay bằng bản khác. Chờ xong rồi thao tác lại.",           # TẠM (T121b-04, QĐ648)
+    "da_thay": "{ten} đã được thay bằng bản mới. Thao tác trên bản mới.",                    # TẠM (T121b-04, QĐ648)
 }
 
 
@@ -191,7 +195,7 @@ def _f04(lenhcon: str, tomtat: str, ketqua: str = "dat", nguoi_id: str | None = 
 
 
 def bat_dau(truoc: dict, p: dict, ten: str, tep: Path, mabam: str, co: int, thumuc: Path | None = None,
-            nen: bool = True) -> dict:
+            nen: bool = True, thay_cho: str | None = None) -> dict:
     """Sau khi nhận đủ thân. Trùng → {ketqua: giong_het, chu} (tệp tạm đã xóa). Không trùng → ghi H16 `cho`, chạy nền
     `xu_ly`, trả {ketqua: dang_nap, tailieu_id}."""
     nhom, nguoi = truoc["nhom_id"], p["nguoidung_id"]
@@ -214,18 +218,22 @@ def bat_dau(truoc: dict, p: dict, ten: str, tep: Path, mabam: str, co: int, thum
         _DANG_NAP.add((nhom, mabam))
     h16 = maso.tao()
     try:
-        cn = ketnoi.mo("Bot", thumuc)
-        try:
-            cn.execute("INSERT INTO tailieu_gan (id, nhom_id, loai, mota, them_luc, boc_trangthai) VALUES (?, ?, ?, ?, ?, 'cho')",
-                       (h16, nhom, LOAI, ten, muigio.gio_luu()))
-        finally:
-            cn.close()
+        with (_khoa_h16(thay_cho) if thay_cho else contextlib.nullcontext()):   # T121b-04 P5 (b): xét lại trong khóa H16 cũ
+            if thay_cho:
+                kiem_ban_cu(nhom, thay_cho, p, thumuc)
+            cn = ketnoi.mo("Bot", thumuc)
+            try:
+                cn.execute("INSERT INTO tailieu_gan (id, nhom_id, loai, mota, them_luc, boc_trangthai, thay_cho_id)"
+                           " VALUES (?, ?, ?, ?, ?, 'cho', ?)", (h16, nhom, LOAI, ten, muigio.gio_luu(), thay_cho))
+            finally:
+                cn.close()
     except Exception:
         _DANG_NAP.discard((nhom, mabam))
         Path(tep).unlink(missing_ok=True)
         raise
     _f04("nap", f"nhận 01 tệp vào kho (H16 {h16}, {co} byte)", nguoi_id=nguoi, thumuc=thumuc)
-    viec = dict(h16=h16, nhom=nhom, ma_bonao=truoc["bonao"], ten=ten, tep=Path(tep), mabam=mabam, co=co, nguoi=nguoi, thumuc=thumuc)
+    viec = dict(h16=h16, nhom=nhom, ma_bonao=truoc["bonao"], ten=ten, tep=Path(tep), mabam=mabam, co=co, nguoi=nguoi, thumuc=thumuc,
+                thay_cho=thay_cho)
     if nen:
         t = threading.Thread(target=xu_ly, kwargs=viec, name=f"kho-{h16}", daemon=True)
         with _KHOA_DEM:
@@ -336,8 +344,9 @@ def _gon_ghichu(chu: str, toi_da: int = 500) -> str:
 
 
 def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, co: int, nguoi: str,
-          thumuc: Path | None = None) -> str:
-    """Phần chạy nền (K5). Trả trạng thái H16 cuối: xong | cat | loi."""
+          thumuc: Path | None = None, thay_cho: str | None = None) -> str:
+    """Phần chạy nền (K5). Trả trạng thái H16 cuối: xong | cat | loi. `thay_cho` (T121b-04, QĐ506): bản mới ghi xong mới gỡ
+    bản cũ – thêm `.md` mới + xóa `.md` cũ trong CÙNG 01 commit `kho:`, rồi đặt `go_luc` bản cũ; lỗi → bản cũ giữ nguyên."""
     md = None
     try:
         _sua_h16(thumuc, h16, boc_trangthai="dang")
@@ -368,9 +377,18 @@ def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, c
         noidung = dung_md(kq["chu"], ten)
         phan = (bonao.THUMUC_NGUON, nhom, f"{h16}.md")
         md = bonao.duong_trong(ma_bonao, *phan, thumuc_dl=thumuc)
-        bonao.ghi_va_commit(ma_bonao, phan, noidung, f"kho: nạp {h16}", thumuc_dl=thumuc)   # QĐ810: 01 commit kho:
-        _sua_h16(thumuc, h16, boc_trangthai=trangthai, boc_ghichu=(_gon_ghichu("; ".join(kq["bao"])) if kq.get("bao") else None),
-                 boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
+        if thay_cho:
+            with _khoa_h16(thay_cho):
+                cu = _phan_cu(nhom, thay_cho, thumuc)
+                bonao.thay_va_commit(ma_bonao, phan, noidung, cu, f"kho: thay {thay_cho} bằng {h16}", thumuc_dl=thumuc)
+                _sua_h16(thumuc, h16, boc_trangthai=trangthai, boc_ghichu=(_gon_ghichu("; ".join(kq["bao"])) if kq.get("bao") else None),
+                         boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
+                _go_ban_cu(thay_cho, thumuc)
+            _f04("thay", f"H16 {h16} thay H16 {thay_cho}", nguoi_id=nguoi, thumuc=thumuc)
+        else:
+            bonao.ghi_va_commit(ma_bonao, phan, noidung, f"kho: nạp {h16}", thumuc_dl=thumuc)   # QĐ810: 01 commit kho:
+            _sua_h16(thumuc, h16, boc_trangthai=trangthai, boc_ghichu=(_gon_ghichu("; ".join(kq["bao"])) if kq.get("bao") else None),
+                     boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
         md = None                                                      # đã xong: không xóa
         _f04("nap", f"H16 {h16}: nạp xong ({co} byte)", nguoi_id=nguoi, thumuc=thumuc)
         try:
@@ -430,6 +448,58 @@ def _phan_md(t: dict, nhom_id: str) -> tuple | None:
     return phan
 
 
+def _dang_thay(h16: str, thumuc) -> bool:
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        return cn.execute("SELECT 1 FROM tailieu_gan WHERE thay_cho_id = ? AND go_luc IS NULL AND boc_trangthai IN ('cho', 'dang')",
+                          (h16,)).fetchone() is not None
+    finally:
+        cn.close()
+
+
+def kiem_ban_cu(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
+    """T121b-04 (CDA 6.12 P5): bản cũ thay được – của project người gọi (404), chưa thay (409 `da_thay`), chưa gỡ (409 `da_go`),
+    không đang bóc (409 `dang_boc`), không có bản mới đang bóc thay cho nó (409 `dang_thay`)."""
+    t = _doc_h16(nhom_id, h16, p, thumuc)
+    dang = _dang_thay(t["id"], thumuc)
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        da_thay = cn.execute("SELECT 1 FROM tailieu_gan WHERE thay_cho_id = ? AND boc_trangthai IN " + chimuc.SQL_DA_VAO_KHO,
+                             (t["id"],)).fetchone() if t["go_luc"] else None
+    finally:
+        cn.close()
+    if da_thay:                                                         # P5 (b): lần thay thứ 2 cùng bản cũ
+        raise LoiKho(409, "da_thay", CHU["da_thay"].format(ten=t["ten"]))
+    if t["go_luc"]:
+        raise LoiKho(409, "da_go", CHU["da_go_thay"].format(ten=t["ten"]))
+    if t["tt"] in ("cho", "dang"):
+        raise LoiKho(409, "dang_boc", CHU["dang_boc"].format(ten=t["ten"]))
+    if dang:
+        raise LoiKho(409, "dang_thay", CHU["dang_thay"].format(ten=t["ten"]))
+    return t
+
+
+def _phan_cu(nhom_id: str, h16: str, thumuc) -> tuple | None:
+    """Phần đường `.md` bản cũ (đọc lại lúc ghi bản mới); bản cũ đã gỡ / chưa có bản chữ / đường sai → None (chỉ ghi bản mới)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        r = cn.execute("SELECT id, duongdan, go_luc FROM tailieu_gan WHERE id = ? AND nhom_id = ?", (h16, nhom_id)).fetchone()
+    finally:
+        cn.close()
+    if not r or r[2] or not r[1]:
+        return None
+    phan = tuple(str(r[1]).split("/"))
+    return phan if phan == (bonao.THUMUC_NGUON, nhom_id, f"{r[0]}.md") else None
+
+
+def _go_ban_cu(h16: str, thumuc) -> None:
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        cn.execute("UPDATE tailieu_gan SET go_luc = ? WHERE id = ? AND go_luc IS NULL", (muigio.gio_luu(), h16))
+    finally:
+        cn.close()
+
+
 def go(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
     """0.12.1b T121b-03 (QĐ504, QĐ810; CDA 6.12 P5): gỡ 01 tài liệu khỏi kho – xóa bản chữ + 01 commit `kho:`, đặt `go_luc`,
     bỏ đoạn khỏi chỉ mục. Giữ tệp gốc trên Drive và dòng B02 (dùng chung giữa project – CDA 6.10 (a)). Đang bóc → 409.
@@ -442,6 +512,8 @@ def go(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
             return xong
         if t["tt"] in ("cho", "dang"):                                 # P5 (a)
             raise LoiKho(409, "dang_boc", CHU["dang_boc"].format(ten=t["ten"]))
+        if _dang_thay(t["id"], thumuc):                                # T121b-04: bản mới đang bóc thay bản này
+            raise LoiKho(409, "dang_thay", CHU["dang_thay"].format(ten=t["ten"]))
         phan = _phan_md(t, nhom_id)
         if phan is not None:
             try:

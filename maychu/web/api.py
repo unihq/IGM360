@@ -1250,6 +1250,49 @@ async def nap_kho(ma: str, request: Request, p: dict = Depends(can_dang_nhap)):
     return await asyncio.to_thread(khotl.bat_dau, truoc, p, ten, tep, mabam, co)
 
 
+@router.post("/nhomtc/{ma}/kho/{h16}/thay")
+async def thay_kho(ma: str, h16: str, request: Request, p: dict = Depends(can_dang_nhap)):
+    """0.12.1b T121b-04 (QĐ506; CDA 6.12 P5): thay 01 tài liệu bằng bản mới. Thân + đầu báo `x-ten-tep` như nạp. Kiểm như
+    nạp (404 / 415 / 409 `can_drive` / 507 / 413) + bản cũ (409 `da_go` / `dang_boc` / `dang_thay`). Trả {ketqua: dang_nap,
+    tailieu_id (bản mới)} hoặc {ketqua: giong_het, …}. Bản cũ gỡ khi bản mới ghi xong (chạy nền)."""
+    from maychu.dulieu import kho as khotl
+    ten = trochuyen.ten_tep(request.headers.get("x-ten-tep"))
+    if not ten:
+        raise HTTPException(400, docchu.CHU_DINHKEM["thieu_ten"])
+
+    def _loi(e: "khotl.LoiKho"):
+        if e.ma == "khong_co":
+            return HTTPException(404, CHU_KHONG_CO_TC)
+        chu = e.chu or khotl.chu_loi(e.ma, ten)
+        return HTTPException(e.ma_http, {"ma": e.ma, **({"chu": chu} if chu else {})})
+    try:
+        truoc = await asyncio.to_thread(khotl.kiem_truoc, ma, p, ten)
+        await asyncio.to_thread(khotl.kiem_ban_cu, ma, h16, p)
+        w = await asyncio.to_thread(khotl.TepNhan, os.path.splitext(ten)[1].lower())
+    except khotl.LoiKho as e:
+        ghi_f04(khotl.LOAI, "thay", f"từ chối thay kho: {e.ma}", ketqua="bichan", nguoi_id=p["nguoidung_id"])
+        raise _loi(e) from None
+    xong = False
+    try:
+        async for khoi in request.stream():
+            w.ghi(khoi)
+        tep, mabam, co = w.xong()
+        xong = True
+    except khotl.LoiKho as e:
+        ghi_f04(khotl.LOAI, "thay", f"từ chối thay kho: {e.ma}", ketqua="bichan", nguoi_id=p["nguoidung_id"])
+        raise _loi(e) from None
+    except OSError:
+        raise HTTPException(400, hoso.ghep_xungho(docchu.CHU_DINHKEM["loi_luu"], _hs(p))) from None
+    finally:
+        if not xong:
+            w.huy()
+    try:
+        return await asyncio.to_thread(khotl.bat_dau, truoc, p, ten, tep, mabam, co, None, True, h16)
+    except khotl.LoiKho as e:   # bản cũ đổi trạng thái trong lúc nhận thân (xét lại trong khóa H16)
+        ghi_f04(khotl.LOAI, "thay", f"từ chối thay kho: {e.ma}", ketqua="bichan", nguoi_id=p["nguoidung_id"])
+        raise _loi(e) from None
+
+
 @router.delete("/nhomtc/{ma}/kho/{h16}")
 def go_kho(ma: str, h16: str, p: dict = Depends(can_dang_nhap)):
     """0.12.1b T121b-03 (QĐ504, QĐ810; CDA 6.12 P5): gỡ 01 tài liệu khỏi kho của project `ma`. 200 {ketqua: da_go,

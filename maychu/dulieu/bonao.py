@@ -330,6 +330,54 @@ def xoa_va_commit(ma: str, phan: tuple, thongdiep: str, thumuc_dl: Path | None =
         return {"duong": p, "commit": (h.stdout or "").strip() or None}
 
 
+def thay_va_commit(ma: str, phan_moi: tuple, chu: str, phan_cu: tuple | None, thongdiep: str,
+                   thumuc_dl: Path | None = None) -> dict:
+    """0.12.1b T121b-04 (QĐ506, QĐ810; CDA 6.12 P5): ghi bản chữ mới + xóa bản chữ cũ trong CÙNG 01 commit `kho:`, giữ
+    `KHOA_GIT` suốt các bước. `phan_cu` None hoặc tệp cũ không có trong HEAD → chỉ ghi tệp mới. Lỗi git → cả 02 tệp về
+    bản HEAD (tệp mới bỏ khỏi chỉ mục git + xóa) rồi LoiGhi – `git status` sạch."""
+    if not isinstance(thongdiep, str) or not thongdiep.startswith(TIEN_TO_COMMIT):
+        raise ValueError("tiền tố commit không hợp lệ")
+    git = _git()
+    if not git:
+        raise LoiGhi("thiếu git")
+    with KHOA_GIT:
+        p = duong_trong(ma, *phan_moi, thumuc_dl=thumuc_dl)
+        q = duong_trong(ma, *phan_cu, thumuc_dl=thumuc_dl) if phan_cu else None
+        goc = thumuc(ma, thumuc_dl)
+        if not la_kho_git(goc):
+            raise LoiGhi("bộ não chưa có kho git")
+        rel = p.relative_to(goc).as_posix()
+        rel_cu = q.relative_to(goc).as_posix() if q else None
+        moi = chay_git(goc, "cat-file", "-e", "HEAD:" + rel, git=git).returncode != 0
+        co_cu = bool(rel_cu) and chay_git(goc, "cat-file", "-e", "HEAD:" + rel_cu, git=git).returncode == 0
+
+        def hoan_tac():
+            _hoan_tac(goc, rel, p, moi, git)
+            if co_cu:
+                _hoan_tac(goc, rel_cu, q, False, git)
+
+        _ghi_nguyen_tu(p, chu)
+        cac = [rel]
+        if chay_git(goc, "add", "--", rel, git=git).returncode != 0:
+            hoan_tac()
+            raise LoiGhi("git add lỗi")
+        if co_cu:
+            if chay_git(goc, "rm", "-q", "--ignore-unmatch", "--", rel_cu, git=git).returncode != 0:
+                hoan_tac()
+                raise LoiGhi("git rm lỗi")
+            cac.append(rel_cu)
+        elif q is not None:
+            q.unlink(missing_ok=True)
+        if chay_git(goc, "diff", "--cached", "--quiet", "--", *cac, git=git).returncode == 0:
+            return {"duong": p, "commit": None}
+        r = chay_git(goc, "commit", "-q", "--no-verify", "-m", thongdiep, "--only", "--", *cac, git=git)
+        if r.returncode != 0:
+            hoan_tac()
+            raise LoiGhi("git commit lỗi")
+        h = chay_git(goc, "rev-parse", "--short", "HEAD", git=git)
+        return {"duong": p, "commit": (h.stdout or "").strip() or None}
+
+
 def _hoan_tac(goc: Path, rel: str, p: Path, moi: bool, git: str) -> None:
     """Gọi trong `KHOA_GIT`: tệp mới → bỏ khỏi chỉ mục + xóa; tệp đã có → chỉ mục và tệp về bản HEAD."""
     if moi:
