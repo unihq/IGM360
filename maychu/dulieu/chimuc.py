@@ -1,0 +1,266 @@
+"""Chỉ mục tìm chữ của bộ não (0.12.1a T121a-03; QĐ463, QĐ505, QĐ814; CDA phiếu 16 mục 9.41, phiếu 24 mục 6.7.2, K8, K10).
+
+- Mỗi bộ não 01 tệp `<dữ liệu>/chimuc/<mã bộ não>.sqlite3` (thư mục 700, tệp 600): NGOÀI 07 tệp dữ liệu (không vào
+  `SO_BANG`), ngoài `bonao/` (không vào kho git, không vào bản nén sao lưu – dựng lại được từ thư mục bộ não).
+- Nguồn 0.12.1a: tệp `bonao/<mã>/sources/<mã H15>/<mã H16>.md` có dòng H16 `loai='kho'`, `boc_trangthai='xong'`, chưa gỡ.
+  Tệp không có dòng H16 `xong` (mồ côi, vd. sau Quay về) → không đưa vào chỉ mục, không tự xóa, F04 ghi danh sách (K8).
+- Dựng lại theo dấu vân tay (đường + cỡ + giờ sửa), chỉ đọc lại tệp đổi; có dấu `.bonao_chimuc_cu` (khôi phục bản nén,
+  `saoluu.py` 546–547) hoặc đổi `PHIENBAN_CHIMUC` → dựng lại hết rồi xóa dấu (K10).
+- Mã H15 là cột của đoạn để 0.12.1b lọc ngay trong câu SQL (K10). Chưa có hàm tìm cho người dùng (0.12.1b).
+- Chuẩn hóa chữ: `timchu.chuanhoa` (đ → d) + FTS5 `unicode61 remove_diacritics 2`, cùng 01 hàm ở 02 phía (AGENTS dulieu).
+
+Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa server/memory_index.py: lược đồ `index_meta` / `memory_sources` /
+`memory_records` / FTS5 171–227, `_chunks` 254–349 (đoạn ≤ 1.400 ký tự, giữ số dòng thật), `rebuild` 368–475 (dấu vân tay,
+chỉ thay đoạn của tệp đổi, FTS cùng rowid với đoạn), `_delete_records` 477–486, `integrity_check` 698–706; MIT –
+tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md). Viết lại: tên bảng / cột tiếng Việt, 01 tệp / bộ não (mã gốc 01 tệp
+nhiều phạm vi), nguồn lọc theo H16 `xong`, bỏ chủ đề / thực thể / liên kết đồ thị (0.15.0), bỏ khối đầu tệp.
+"""
+import hashlib
+import json
+import logging
+import os
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+from maychu.dulieu import bonao, ketnoi, timchu
+
+THUMUC = "chimuc"
+PHIENBAN_CHIMUC = "1"
+TOI_DA_DOAN = 1400
+log = logging.getLogger(__name__)
+_KHOA = threading.RLock()
+
+LUOCDO = """
+CREATE TABLE IF NOT EXISTS chimuc_meta (khoa TEXT PRIMARY KEY NOT NULL, giatri TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS chimuc_tep (
+  duong TEXT PRIMARY KEY NOT NULL, loai TEXT NOT NULL, nhom_id TEXT, tailieu_id TEXT, mabam TEXT NOT NULL,
+  dau TEXT NOT NULL, so_doan INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chimuc_doan (
+  id INTEGER PRIMARY KEY, duong TEXT NOT NULL, nhom_id TEXT, tieude TEXT NOT NULL, dong_dau INTEGER NOT NULL,
+  dong_cuoi INTEGER NOT NULL, noidung TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chimuc_doan_duong ON chimuc_doan (duong);
+CREATE INDEX IF NOT EXISTS chimuc_doan_nhom ON chimuc_doan (nhom_id);
+CREATE VIRTUAL TABLE IF NOT EXISTS chimuc_tim USING fts5 (tieude, noidung, tokenize='unicode61 remove_diacritics 2');
+"""
+
+
+def thumuc_chimuc(thumuc: Path | None = None) -> Path:
+    return (thumuc or ketnoi.thumuc_dulieu()) / THUMUC
+
+
+def duong(ma: str, thumuc: Path | None = None) -> Path:
+    if not bonao.ma_hop_le(ma):
+        raise ValueError("mã bộ não không hợp lệ")
+    return thumuc_chimuc(thumuc) / f"{ma}.sqlite3"
+
+
+def mo(ma: str, thumuc: Path | None = None) -> sqlite3.Connection:
+    p = duong(ma, thumuc)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(p.parent, 0o700)
+    if not p.exists():
+        os.close(os.open(p, os.O_WRONLY | os.O_CREAT, 0o600))
+    cn = sqlite3.connect(p, isolation_level=None, timeout=10)
+    cn.execute("PRAGMA journal_mode=WAL")
+    cn.executescript(LUOCDO)
+    for x in (p, p.with_name(p.name + "-wal"), p.with_name(p.name + "-shm")):
+        if x.exists():
+            os.chmod(x, 0o600)
+    return cn
+
+
+def chia_doan(chu: str) -> list[tuple[str, int, int, str]]:
+    """Đoạn ≤ TOI_DA_DOAN ký tự theo đoạn văn (dòng trống ngăn), giữ số dòng thật; `## …` đặt tiêu đề cho các đoạn sau
+    (tiêu đề `## trang N`, `## sheet …` do máy chủ đặt lúc bóc – T121a-06). Trả [(tiêu đề, dòng đầu, dòng cuối, chữ)]."""
+    kq: list[tuple[str, int, int, str]] = []
+    tieude = ""
+    doan: list[tuple[int, str]] = []
+
+    def day(ds):
+        khoi: list[tuple[int, str]] = []
+        co = 0
+        for so, d in ds:
+            if khoi and co + len(d) + 1 > TOI_DA_DOAN:
+                kq.append((tieude, khoi[0][0], khoi[-1][0], "\n".join(x[1] for x in khoi).strip()))
+                khoi, co = [], 0
+            if len(d) > TOI_DA_DOAN:   # 01 dòng quá dài: cắt theo ký tự, giữ số dòng
+                for i in range(0, len(d), TOI_DA_DOAN):
+                    mau = d[i:i + TOI_DA_DOAN].strip()
+                    if mau:
+                        kq.append((tieude, so, so, mau))
+                continue
+            khoi.append((so, d))
+            co += len(d) + 1
+        chu_khoi = "\n".join(x[1] for x in khoi).strip()
+        if chu_khoi:
+            kq.append((tieude, khoi[0][0], khoi[-1][0], chu_khoi))
+
+    for so, d in enumerate(chu.splitlines(), 1):
+        if d.startswith("## "):
+            day(doan)
+            doan = []
+            tieude = d[3:].strip()
+            continue
+        if d.strip():
+            doan.append((so, d))
+        else:
+            day(doan)
+            doan = []
+    day(doan)
+    return kq
+
+
+def _sha(chu: str) -> str:
+    return hashlib.sha256(chu.encode("utf-8")).hexdigest()
+
+
+def _h16_xong(thumuc: Path | None) -> dict[str, str]:
+    """{mã H16: mã H15} các tài liệu kho đã bóc xong, chưa gỡ."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        return {r[0]: r[1] for r in cn.execute(
+            "SELECT id, nhom_id FROM tailieu_gan WHERE loai = 'kho' AND boc_trangthai = 'xong' AND go_luc IS NULL")}
+    finally:
+        cn.close()
+
+
+def _nguon(ma: str, thumuc: Path | None, xong: dict[str, str]) -> tuple[dict, list[str]]:
+    """({đường tương đối: (Path, mã H15, mã H16, dấu)}, [đường mồ côi]). Bỏ qua liên kết tượng trưng, tên sai luật."""
+    goc = bonao.thumuc(ma, thumuc)
+    nguon = goc / bonao.THUMUC_NGUON
+    co, mo_coi = {}, []
+    if not nguon.is_dir() or nguon.is_symlink():
+        return co, mo_coi
+    for thu in sorted(nguon.iterdir()):
+        if thu.is_symlink() or not thu.is_dir():
+            continue
+        for tep in sorted(thu.iterdir()):
+            if tep.is_symlink() or not tep.is_file() or tep.suffix != ".md" or tep.name.startswith("."):
+                continue
+            rel = tep.relative_to(goc).as_posix()
+            h16 = tep.stem
+            if xong.get(h16) != thu.name:
+                mo_coi.append(rel)
+                continue
+            st = tep.stat()
+            co[rel] = (tep, thu.name, h16, f"{st.st_mtime_ns}:{st.st_size}")
+    return co, mo_coi
+
+
+def _meta(cn, khoa, macdinh=None):
+    r = cn.execute("SELECT giatri FROM chimuc_meta WHERE khoa = ?", (khoa,)).fetchone()
+    return r[0] if r else macdinh
+
+
+def dung_lai(ma: str = bonao.CHUNG, thumuc: Path | None = None, ep: bool = False) -> dict:
+    """Đưa chỉ mục về khớp thư mục `sources/` của bộ não. Trả {dung, het, so_tep, so_doan, doi, bo, mo_coi}."""
+    with _KHOA:
+        xong = _h16_xong(thumuc)
+        co, mo_coi = _nguon(ma, thumuc, xong)
+        dauvt = _sha(json.dumps(sorted((r, v[1], v[3]) for r, v in co.items()), ensure_ascii=False))
+        cn = mo(ma, thumuc)
+        try:
+            het = bool(ep or _meta(cn, "phienban") != PHIENBAN_CHIMUC)
+            if not het and _meta(cn, "dauvantay") == dauvt:
+                return {"dung": False, "het": False, "so_tep": int(_meta(cn, "so_tep", "0")),
+                        "so_doan": int(_meta(cn, "so_doan", "0")), "doi": 0, "bo": 0, "mo_coi": mo_coi}
+            cu = {} if het else {r[0]: (r[1], r[2]) for r in cn.execute("SELECT duong, mabam, dau FROM chimuc_tep")}
+            bo = [r for r in cu if r not in co]
+            doi = []
+            for rel, (tep, h15, h16, dau) in co.items():
+                if rel in cu and cu[rel][1] == dau:
+                    continue
+                try:
+                    chu = tep.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    if rel in cu:
+                        bo.append(rel)
+                    continue
+                if rel in cu and cu[rel][0] == _sha(chu):
+                    cn.execute("UPDATE chimuc_tep SET dau = ? WHERE duong = ?", (dau, rel))
+                    continue
+                doi.append((rel, h15, h16, chu, dau))
+            cn.execute("BEGIN IMMEDIATE")
+            try:
+                if het:
+                    for bang in ("chimuc_tim", "chimuc_doan", "chimuc_tep"):
+                        cn.execute(f"DELETE FROM {bang}")
+                for rel in bo + [x[0] for x in doi]:
+                    cn.execute("DELETE FROM chimuc_tim WHERE rowid IN (SELECT id FROM chimuc_doan WHERE duong = ?)", (rel,))
+                    cn.execute("DELETE FROM chimuc_doan WHERE duong = ?", (rel,))
+                    cn.execute("DELETE FROM chimuc_tep WHERE duong = ?", (rel,))
+                for rel, h15, h16, chu, dau in doi:
+                    ds = chia_doan(chu)
+                    for tieude, d1, d2, nd in ds:
+                        so = cn.execute("INSERT INTO chimuc_doan (duong, nhom_id, tieude, dong_dau, dong_cuoi, noidung)"
+                                        " VALUES (?, ?, ?, ?, ?, ?)", (rel, h15, tieude, d1, d2, nd)).lastrowid
+                        cn.execute("INSERT INTO chimuc_tim (rowid, tieude, noidung) VALUES (?, ?, ?)",
+                                   (so, timchu.chuanhoa(tieude), timchu.chuanhoa(nd)))
+                    cn.execute("INSERT INTO chimuc_tep (duong, loai, nhom_id, tailieu_id, mabam, dau, so_doan)"
+                               " VALUES (?, 'tailieu', ?, ?, ?, ?, ?)", (rel, h15, h16, _sha(chu), dau, len(ds)))
+                so_tep = cn.execute("SELECT COUNT(*) FROM chimuc_tep").fetchone()[0]
+                so_doan = cn.execute("SELECT COUNT(*) FROM chimuc_doan").fetchone()[0]
+                for k, v in (("phienban", PHIENBAN_CHIMUC), ("dauvantay", dauvt), ("so_tep", str(so_tep)),
+                             ("so_doan", str(so_doan)), ("dung_luc", str(int(time.time())))):
+                    cn.execute("INSERT INTO chimuc_meta (khoa, giatri) VALUES (?, ?) ON CONFLICT(khoa) DO UPDATE SET "
+                               "giatri = excluded.giatri", (k, v))
+                cn.execute("COMMIT")
+            except BaseException:
+                cn.execute("ROLLBACK")
+                raise
+        finally:
+            cn.close()
+    if mo_coi:
+        _ghi_mo_coi(ma, mo_coi)
+    return {"dung": True, "het": het, "so_tep": so_tep, "so_doan": so_doan, "doi": len(doi), "bo": len(bo),
+            "mo_coi": mo_coi}
+
+
+def _ghi_mo_coi(ma: str, ds: list[str]) -> None:
+    """K8: tệp `sources/` không có dòng H16 `xong` – không xóa, F04 ghi danh sách (đường = mã, không chữ tài liệu)."""
+    try:
+        from maychu.hethong import nhatky
+        nhatky.ghi("bonao", "chimuc_mo_coi", f"{ma}: {len(ds)} tệp chưa đưa vào chỉ mục: " + ", ".join(ds[:20]),
+                   ketqua="loi")
+    except Exception:  # noqa: BLE001 - ghi nhật ký lỗi không chặn dựng chỉ mục
+        log.exception("ghi F04 tệp mồ côi lỗi")
+
+
+def cac_bonao(thumuc: Path | None = None) -> list[str]:
+    goc = bonao.thumuc_bonao(thumuc)
+    if not goc.is_dir():
+        return []
+    return sorted(p.name for p in goc.iterdir() if p.is_dir() and not p.is_symlink() and bonao.ma_hop_le(p.name))
+
+
+def dung_lai_het(thumuc: Path | None = None) -> dict:
+    """Khởi động (sau `tao_het`): dựng mọi bộ não; có dấu chỉ mục cũ → dựng hết rồi xóa dấu (K10)."""
+    ep = bonao.chimuc_cu(thumuc)
+    kq = {ma: dung_lai(ma, thumuc, ep=ep) for ma in cac_bonao(thumuc)}
+    if ep:
+        bonao.xoa_dau_chimuc(thumuc)
+    return kq
+
+
+def kiem(ma: str = bonao.CHUNG, thumuc: Path | None = None) -> bool:
+    """K9: tệp chỉ mục toàn vẹn (`quick_check` + FTS5 `integrity-check`) và số đoạn khớp số ghi ở `chimuc_meta`."""
+    p = duong(ma, thumuc)
+    if not p.exists():
+        return False
+    try:
+        cn = mo(ma, thumuc)
+        try:
+            if cn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                return False
+            cn.execute("INSERT INTO chimuc_tim (chimuc_tim) VALUES ('integrity-check')")
+            so = cn.execute("SELECT COUNT(*) FROM chimuc_doan").fetchone()[0]
+            return so == int(_meta(cn, "so_doan", "-1")) and \
+                so == cn.execute("SELECT COUNT(*) FROM chimuc_tim").fetchone()[0]
+        finally:
+            cn.close()
+    except (sqlite3.DatabaseError, OSError, ValueError):
+        return False

@@ -70,6 +70,12 @@ async def vongdoi(_app: FastAPI):
         except Exception:  # noqa: BLE001 - dọn lỗi không chặn khởi động
             import logging
             logging.getLogger(__name__).exception("dọn tệp sao lưu lúc khởi động lỗi")
+        try:   # 0.12.1a T121a-03 (K8, K10): chỉ mục bộ não khớp thư mục `sources/`; dấu chỉ mục cũ (khôi phục) → dựng hết
+            from maychu.dulieu import chimuc
+            chimuc.dung_lai_het()
+        except Exception:  # noqa: BLE001 - dựng chỉ mục lỗi không chặn khởi động (dựng lại ở lần nạp kế)
+            import logging
+            logging.getLogger(__name__).exception("dựng chỉ mục bộ não lúc khởi động lỗi")
         try:   # Y50 (QĐ301): đổi 02 chữ dấu kiểu cũ đã lưu (05 điều kiện CDA); lỗi không chặn khởi động
             from maychu.dulieu import doidau
             doidau.doi_khi_khoidong()
