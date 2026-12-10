@@ -35,23 +35,23 @@ O_TRONG_TOITHIEU = 5 * GB     # QĐ813: sau khi ghi còn < 5 GB → từ chối
 SO_LAN_DAY = 3                # TẠM (Kehoach 3b.10 bước 4): thử đẩy Drive 03 lần trong lượt
 THUMUC_TAM = "tam_kho"        # S6: ngoài bonao/, hoso/, chiase_tep/
 TRAN_KYTU = 2_000_000          # QĐ815 (anh 10/12 18:24 "Chọn B", ảnh 503): trần ký tự / tệp nạp kho, dừng bóc khi đủ trần → H16 cat
-HANG_MOI_KHOI = 100           # Excel: 01 tiêu đề `## sheet <tên>, hàng a–b` mỗi 100 hàng (CTO đặt – QĐ723)
+HANG_MOI_KHOI = 100           # Excel: 01 tiêu đề `## trang tính <tên>, hàng a–b` mỗi 100 hàng (CTO đặt – QĐ723)
 LOAI = "kho"
 
-# Chữ người dùng thấy – bảng CDO 151.Chu_0121a (TẠM, chờ anh gom duyệt): mục 1 B, mục 2 A, mục 3 A dòng 1–2;
-# mục 6 cột A (CDO GIAO-0121a-CHU 10/12): mã lỗi qua_lon, o_day, sai_loai, ghi chú H16 loi_giua_chung, may_dung – TẠM
+# Chữ người dùng thấy – bảng CDO 151.Chu_0121a, anh duyệt QĐ816 (10/12 20:25, ảnh 504 cột xanh; qua_lon dòng 11 theo hướng B):
+# mục 1 B, mục 2 A, mục 3 A dòng 1–2; mục 6 cột A: mã lỗi qua_lon, o_day, sai_loai, ghi chú H16 loi_giua_chung, may_dung; mục 7 cat_tran.
 CHU = {
     "can_drive_chu": "Kết nối Google Drive trước khi nạp tài liệu.",
     "can_drive_khac": "Kho chỉ nhận tài liệu khi tài khoản Chủ đã kết nối Google Drive.",
     "chua_day": "{ten} chưa đẩy được lên Google Drive nên kho chưa nhận. Nạp lại tệp này.",
     "giong_het": "{ten} giống hệt bản đang có, không nạp lại.",
     "giong_het_ten_khac": "{ten} giống hệt tài liệu \"{ten_cu}\" đã có trong kho, không nạp lại.",
-    "qua_lon": "{ten} lớn hơn 300\u00a0MB, kho chưa nhận. Tách nhỏ tệp rồi nạp lại.",                          # TẠM
-    "o_day": "Ổ trống máy chủ không đủ để nhận {ten} (luôn giữ 5\u00a0GB trống). Dọn bớt rồi nạp lại.",          # TẠM
-    "sai_loai": "{ten}: kho chỉ nhận PDF, Word, Excel.",                                                    # TẠM
-    "loi_giua_chung": "Đọc chữ dừng giữa chừng. Nạp lại tệp này.",                                         # TẠM
-    "may_dung": "Máy chủ khởi động lại khi đang đọc tệp. Nạp lại tệp này.",                                # TẠM
-    "cat_tran": "{ten}: chỉ đọc 2.000.000\u00a0ký\u00a0tự đầu. Tách tệp để nạp phần còn lại.",   # TẠM – CDO 151 mục 7 (QĐ815)
+    "qua_lon": "{ten} quá lớn: mỗi tệp tối đa 300\u00a0MB. Tách nhỏ tệp rồi nạp lại.",                       # QĐ816 dòng 11
+    "o_day": "Ổ trống máy chủ không đủ để nhận {ten} (luôn giữ 5\u00a0GB trống). Dọn bớt rồi nạp lại.",          # QĐ816
+    "sai_loai": "{ten}: kho chỉ nhận PDF, Word, Excel.",                                                    # QĐ816
+    "loi_giua_chung": "Đọc chữ dừng giữa chừng. Nạp lại tệp này.",                                         # QĐ816
+    "may_dung": "Máy chủ khởi động lại khi đang đọc tệp. Nạp lại tệp này.",                                # QĐ816
+    "cat_tran": "{ten}: chỉ đọc 2.000.000\u00a0ký\u00a0tự đầu. Tách tệp để nạp phần còn lại.",   # CDO 151 mục 7 (QĐ815), duyệt QĐ816
 }
 
 
@@ -291,7 +291,7 @@ _SHEET = re.compile(r"\[([^\n\]]*)\]\n")
 
 
 def dung_md(chu: str, ten_tep: str) -> str:
-    """Bước 7: tiêu đề chỉ máy chủ đặt. PDF `## trang N`; Excel `## sheet <tên>, hàng a–b`; Word `## văn bản` (cả tệp 01 khối – CDO 151 mục 6, TẠM)."""
+    """Bước 7: tiêu đề chỉ máy chủ đặt. PDF `## trang N`; Excel `## trang tính <tên>, hàng a–b`; Word `## văn bản` (cả tệp 01 khối) – chữ anh duyệt QĐ816 dòng 16, 18."""
     duoi = Path(ten_tep).suffix.lower()
     ra: list[str] = []
     if duoi == ".pdf":
@@ -316,7 +316,7 @@ def dung_md(chu: str, ten_tep: str) -> str:
             dong = [d for d in dong if d.strip()]
             for i in range(0, len(dong), HANG_MOI_KHOI):
                 k = dong[i:i + HANG_MOI_KHOI]
-                ra.append(f"## sheet {_ten_tieude(ten)}, hàng {i + 1}–{i + len(k)}\n\n" + thoat("\n\n".join(k)).strip() + "\n")
+                ra.append(f"## trang tính {_ten_tieude(ten)}, hàng {i + 1}–{i + len(k)}\n\n" + thoat("\n\n".join(k)).strip() + "\n")
     else:
         ra.append(f"## văn bản\n\n{thoat(chu).strip()}\n")
     return "\n".join(ra)

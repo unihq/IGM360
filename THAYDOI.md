@@ -3,6 +3,15 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.1
+Tóm tắt: Kết nối Google Drive, nền kho tài liệu
+Nâng dữ liệu: có
+- Nguồn dữ liệu: thẻ Google Drive mới. Tài khoản Chủ dán Mã ứng dụng Google và Mã bí mật ứng dụng, sao chép Địa chỉ chuyển về để dán vào trang Google rồi bấm Kết nối; bấm Ngừng để thôi nối. Tài khoản khác chỉ xem trạng thái.
+- Kho tài liệu chỉ nhận tệp khi đã kết nối Google Drive; chưa nối thì máy chủ không giữ gì.
+- Tệp gốc lưu trên Google Drive của bạn; máy chủ chỉ giữ bản chữ để AI tìm.
+- Mỗi tệp tối đa 300 MB; tài liệu dài hơn 2.000.000 ký tự thì kho chỉ đọc phần đầu và báo.
+- Màn nạp tài liệu có ở bản sau (0.12.1b).
+
 ## 0.12.0
 Tóm tắt: Tự ngắt tài khoản AI bị hãng khóa
 Nâng dữ liệu: không

@@ -109,7 +109,7 @@ class KiemTuChoi(NenKho):
 
     def test_sai_loai(self):
         r = self.nap("anh.png", b"\x89PNG")
-        self.assertEqual((r.status_code, r.json()["detail"]), (415, {"ma": "sai_loai", "chu": "anh.png: kho chỉ nhận PDF, Word, Excel."}))   # CDO 151 mục 6 (TẠM)
+        self.assertEqual((r.status_code, r.json()["detail"]), (415, {"ma": "sai_loai", "chu": "anh.png: kho chỉ nhận PDF, Word, Excel."}))   # CDO 151 mục 6 (duyệt QĐ816)
         self.kiem_0_dau_vet()
 
     def test_o_trong_duoi_5gb(self):
@@ -128,7 +128,7 @@ class KiemTuChoi(NenKho):
     def test_qua_300mb_413(self):
         with mock.patch.object(kho, "TRAN_TEP", 1000):
             r = self.nap("BaoCao.pdf", b"x" * 1001)
-        self.assertEqual((r.status_code, r.json()["detail"]), (413, {"ma": "qua_lon", "chu": "BaoCao.pdf lớn hơn 300\u00a0MB, kho chưa nhận. Tách nhỏ tệp rồi nạp lại."}))
+        self.assertEqual((r.status_code, r.json()["detail"]), (413, {"ma": "qua_lon", "chu": "BaoCao.pdf quá lớn: mỗi tệp tối đa 300\u00a0MB. Tách nhỏ tệp rồi nạp lại."}))
         self.kiem_0_dau_vet()
         self.assertEqual(kho.dang_nhan(), 0)
 
@@ -168,8 +168,8 @@ class KiemNap(NenKho):
         self.assertEqual([t[2] for t in self.h16()], ["xong", "xong"])
         g = self.dl / "bonao" / "chung" / "sources" / self.h15
         mx = (g / f"{r1.json()['tailieu_id']}.md").read_text(encoding="utf-8")
-        self.assertIn("## sheet Doanh thu, hàng 1–100", mx)
-        self.assertIn("## sheet Doanh thu, hàng 101–150", mx)
+        self.assertIn("## trang tính Doanh thu, hàng 1–100", mx)
+        self.assertIn("## trang tính Doanh thu, hàng 101–150", mx)
         mw = (g / f"{r2.json()['tailieu_id']}.md").read_text(encoding="utf-8")
         self.assertTrue(mw.startswith("## văn bản\n\nĐoạn một"))
         self.assertEqual(len(self.commit_kho()), 2)
@@ -188,7 +188,7 @@ class KiemNap(NenKho):
             self.nap("Dai.pdf", pdf_mau(["Doanh thu thang mot " * 3, "Chi phi van chuyen " * 3, "Trang ba khong doc"]))
         (_m, _n, tt, _f, duong, ghichu, _t), = self.h16()
         self.assertEqual(tt, "cat")
-        self.assertIn("Dai.pdf: chỉ đọc 2.000.000\u00a0ký\u00a0tự đầu. Tách tệp để nạp phần còn lại.", ghichu)   # CDO 151 mục 7 (TẠM)
+        self.assertIn("Dai.pdf: chỉ đọc 2.000.000\u00a0ký\u00a0tự đầu. Tách tệp để nạp phần còn lại.", ghichu)   # CDO 151 mục 7 (duyệt QĐ816)
         noi = (self.dl / "bonao" / "chung" / duong).read_text(encoding="utf-8")
         self.assertNotIn("Trang ba", noi)
         self.assertNotIn("## trang 3", noi)
@@ -327,7 +327,7 @@ class KiemPhu(NenKho):
         (kho.thumuc_tam(self.dl) / ".nap_sot").write_bytes(b"x")
         self.assertEqual(kho.don_khoi_dong(self.dl), {"h16_loi": 2, "tep_tam_xoa": 1})
         self.assertEqual(sorted(t[2] for t in self.h16()), ["loi", "loi", "xong"])
-        self.assertEqual(sorted(t[5] or "" for t in self.h16())[1:], [kho.CHU["may_dung"]] * 2)        # CDO 151 mục 6 (TẠM)
+        self.assertEqual(sorted(t[5] or "" for t in self.h16())[1:], [kho.CHU["may_dung"]] * 2)        # CDO 151 mục 6 (duyệt QĐ816)
         self.assertEqual(self.tep_tam(), [])
 
     def test_tep_tam_ngoai_thumuc_sao_luu(self):                        # S6

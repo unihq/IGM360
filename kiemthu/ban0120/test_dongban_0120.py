@@ -3,6 +3,8 @@
 dòng Tóm tắt dưới 50 ký tự, cụm từ giữ liền bằng dấu cách không ngắt (U+00A0); mục 0.11.2 vẫn đọc được ngay sau; 02 icon anh giữ
 (lock, power) hết TẠM. 0 CLI thật, 0 mạng.
 """
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -10,6 +12,9 @@ from maychu.dulieu import khoitao
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
+# 0.12.1 (QĐ816): VERSION lên 0.12.1 – đọc VERSION, THAYDOI ở mốc main 0.12.0 (cùng cách test_dongban_0112); câu kiểm giữ
+# nguyên; bản 0.12.1 kiểm ở kiemthu/ban0121/test_dongban_0121.py
+MOC_0120 = "69f41e7"
 TOMTAT = "Tự\u00a0ngắt tài\u00a0khoản\u00a0AI bị\u00a0hãng\u00a0khóa"
 DONG = [   # nguyên văn ảnh 496 (QĐ808), bỏ dấu cách không ngắt để so
     "Hãng báo khóa 01 tài khoản AI thì phần mềm tự ngắt riêng tài khoản đó, các tài khoản khác vẫn chạy; chuông báo 01 lần.",
@@ -18,12 +23,20 @@ DONG = [   # nguyên văn ảnh 496 (QĐ808), bỏ dấu cách không ngắt đ�
 ]
 
 
+def doc_moc(tc, tep):
+    r = subprocess.run(["git", "show", MOC_0120 + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        tc.skipTest("máy chạy không có commit mốc " + MOC_0120)
+    return r.stdout
+
+
+@unittest.skipUnless(shutil.which("git"), "máy không có git")
 class DongBan0120(unittest.TestCase):
     def test_version_0120(self):
-        self.assertEqual((GOC / "VERSION").read_text(encoding="utf-8").strip(), "0.12.0")
+        self.assertEqual(doc_moc(self, "VERSION").strip(), "0.12.0")
 
     def test_thaydoi_khop_version(self):
-        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        ds = capnhat.phan_tich_thaydoi(doc_moc(self, "THAYDOI.md"))
         self.assertEqual([m["ban"] for m in ds[:2]], ["0.12.0", "0.11.2"])   # mục mới nhất đứng đầu
         muc = ds[0]
         self.assertIs(muc["nang_dulieu"], False)

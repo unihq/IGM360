@@ -78,7 +78,7 @@ def mo(ma: str, thumuc: Path | None = None) -> sqlite3.Connection:
 
 def chia_doan(chu: str) -> list[tuple[str, int, int, str]]:
     """Đoạn ≤ TOI_DA_DOAN ký tự theo đoạn văn (dòng trống ngăn), giữ số dòng thật; `## …` đặt tiêu đề cho các đoạn sau
-    (tiêu đề `## trang N`, `## sheet …` do máy chủ đặt lúc bóc – T121a-06). Trả [(tiêu đề, dòng đầu, dòng cuối, chữ)]."""
+    (tiêu đề `## trang N`, `## trang tính …` do máy chủ đặt lúc bóc – T121a-06). Trả [(tiêu đề, dòng đầu, dòng cuối, chữ)]."""
     kq: list[tuple[str, int, int, str]] = []
     tieude = ""
     doan: list[tuple[int, str]] = []

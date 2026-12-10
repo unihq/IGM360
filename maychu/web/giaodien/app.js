@@ -887,7 +887,7 @@ async function gatCongTac(ten) {
 // <NGUON11> 0.12.1a T121a-05: thẻ Google Drive màn 11 – bản vẽ QĐ809 hướng A (CDO 150.Ve_The_Drive, giữ bố cục QĐ94 Banve_Bamthu_GD1);
 // QĐ811: chỉ Chủ thấy ô mã, nút (máy chủ chặn 403 chi_chu); người khác chỉ thấy trạng thái. QĐ288: công tắc sao lưu Drive tắt.
 // Mã bí mật không hiện lại sau khi lưu (CDA K7-0121a): máy chủ không trả, ô để trống. Chữ: bản vẽ QĐ94 + bảng CDO 151.Chu_0121a.
-// TẠM (QĐ809, chờ anh gom duyệt – CDO 151 mục 4 dòng 01–04, 10): CHU_NG.maBm, CHU_NG.maBmO, CHU_NG.veLai, CHU_NG.batTs, chữ "tệp" 02 chỗ.
+// Chữ anh duyệt QĐ816 (ảnh 504 cột xanh, CDO 151 mục 4 dòng 01–04, 10): CHU_NG.maBm, CHU_NG.maBmO, CHU_NG.veLai, CHU_NG.batTs, chữ "tệp" 02 chỗ.
 const CHU_NG = {tieu: 'Nơi cất bản sao lưu', ten: 'Google Drive · nơi cất bản\u00a0sao\u00a0lưu', get phu() { return (typeof xh === 'function' ? xh : String)('Đẩy bản sao lưu và tệp đã nạp lên Drive của {gọi}'); },
   chua: 'Chưa kết nối', co: 'Đã kết nối', loi: 'Lỗi quyền', tat: 'Sao lưu Google Drive đang tắt: bản sao chỉ lưu trên máy chủ.', batTs: 'Bật ở Thông số',
   maUd: 'Mã ứng dụng Google', maUdO: 'Dán mã ứng dụng Google vào đây', maBm: 'Mã bí mật ứng dụng', maBmO: 'Dán mã bí mật vào đây',

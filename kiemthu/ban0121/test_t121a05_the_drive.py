@@ -72,7 +72,8 @@ class KiemGiaoDien(unittest.TestCase):
         for chu in ("Mã bí mật ứng dụng", "Dán mã bí mật vào đây", "Địa chỉ chuyển về (dán vào trang Google):", "Bật ở Thông số",
                     "Đẩy bản sao lưu và tệp đã nạp lên Drive của {gọi}"):
             self.assertIn(chu, self.khoi, chu)
-        self.assertIn("TẠM (QĐ809", self.khoi)
+        self.assertIn("Chữ anh duyệt QĐ816", self.khoi)                          # QĐ816: hết TẠM
+        self.assertNotIn("TẠM", self.khoi)
 
     def test_o_ma_nut_chi_chu(self):
         ve = self.khoi[self.khoi.index("function veNguon"):self.khoi.index("async function nutNguon")]

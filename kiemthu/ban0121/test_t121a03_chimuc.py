@@ -56,7 +56,7 @@ class KiemT121a03(NenP7):
     def test_dung_tim_va_dau_van_tay(self):
         a, b = self.them_h16(), self.them_h16()
         self.ghi_md(a, "## trang 1\nDoanh thu tháng 11 tăng.\n\nĐơn hàng đổi trả.\n")
-        self.ghi_md(b, "## sheet Kho, hàng 1–5\nTồn kho cuối kỳ.\n")
+        self.ghi_md(b, "## trang tính Kho, hàng 1–5\nTồn kho cuối kỳ.\n")
         kq = chimuc.dung_lai("chung", self.dl)
         self.assertEqual((kq["dung"], kq["so_tep"], kq["so_doan"]), (True, 2, 3))
         self.assertEqual(len(self.tim("doanh thu")), 1)
@@ -67,7 +67,7 @@ class KiemT121a03(NenP7):
         self.assertFalse(chimuc.dung_lai("chung", self.dl)["dung"])
         # sửa 01 tệp → chỉ dựng tệp đó
         time.sleep(0.01)
-        self.ghi_md(b, "## sheet Kho, hàng 1–5\nHàng chậm bán.\n")
+        self.ghi_md(b, "## trang tính Kho, hàng 1–5\nHàng chậm bán.\n")
         kq = chimuc.dung_lai("chung", self.dl)
         self.assertEqual((kq["dung"], kq["het"], kq["doi"], kq["bo"]), (True, False, 1, 0))
         self.assertEqual(self.tim("tồn kho"), [])
