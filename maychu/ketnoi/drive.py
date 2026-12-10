@@ -65,6 +65,17 @@ def _ungdung(thumuc) -> dict:
     return json.loads(kho.doc(ma, thumuc))
 
 
+def ma_ung_dung_cuoi(thumuc: Path | None = None) -> str | None:
+    """0.12.1a T121a-05 (QĐ94 bản vẽ "•••• 7c2Q"): 04 ký tự cuối phần đầu mã ứng dụng (client ID, bỏ đuôi
+    `.apps.googleusercontent.com`); mã bí mật không bao giờ trả ra."""
+    try:
+        cid = _ungdung(thumuc).get("client_id") or ""
+    except (LookupError, ValueError):
+        return None
+    dau = cid.split(".apps.googleusercontent.com")[0]
+    return dau[-4:] if len(dau) >= 8 else None
+
+
 def bat_dau(duong_ve: str, nguoi_id: str, thumuc: Path | None = None) -> str:
     """Đường dẫn trang xin quyền của Google; mã chống giả gắn với người bấm, hạn 10 phút, dùng 01 lần."""
     ud = _ungdung(thumuc)

@@ -713,10 +713,13 @@ async function vaoPhanMem() {
   if (typeof datXh === 'function') datXh(toi);   // PD09 (QĐ598): xưng hô theo hồ sơ người đăng nhập
   try { D.anToan = !!(await (await fetch('/suckhoe', {cache: 'no-store'})).json()).an_toan; } catch (e) { D.anToan = false; }
   if (D.anToan) { S.trang = '09'; S.tab = 'capnhat'; ve(); napTab(); return; }   // 0.7.9 lớp 2: chỉ mở Cài đặt › Cập nhật
+  if (/^#nguon(-loi)?$/.test(location.hash)) {   // 0.12.1a T121a-05: Google chuyển về `/#nguon` → mở màn 11
+    S.trang = '11'; history.replaceState(null, '', location.pathname + location.search); }
   if (location.hash === DAU_SAU_CN) {   // CDO U21 G1: vừa tải lại sau cập nhật → mở đúng Cài đặt › Cập nhật để thấy thẻ kết quả
     S.trang = '09'; S.tab = 'capnhat'; history.replaceState(null, '', location.pathname + location.search); }
   ve(); demSo(); lvAnhNap(); lvVtNap();   // T10-06 (A6): 01 GET ảnh linh vật riêng khi vào phần mềm
   if (S.trang === '09') napTab();
+  if (S.trang === '11') napNguon();
 }
 // ---- Chuông thông báo bước 1 (QĐ165, bản vẽ Z7b): số = dòng Mới (sau mốc đọc); nhóm Mới rồi Đã xem, còn mở
 const MAU_TB = {do: ['do-n', 'var(--canh)'], xem: ['xem-n', 'var(--xem)'], tin: ['tin-n', 'var(--xanh-chu)']};
@@ -862,13 +865,14 @@ const Q26_SAU = ['quytac_chung_muc_canhbao', 'quytac_chung_muc_chan'];   // Q22,
 const veQ26 = chu => '<div class="q26-nhac t12" role="status">' + icoMau(ICON['triangle-alert'], 'var(--xem)', 14) + '<span>' + cum(chu) + '</span></div>';
 // QĐ278 (Z21 dòng 1–3): công tắc "Sao lưu Google Drive" gạt ngay (không qua hộp "Sửa"), chữ đúng bảng chữ màn 09.
 const CHU_Z21 = {tat: 'Tắt', bat: 'Bật', tu: n => 'Từ ' + n, macDinh: ' · Mặc định', get banDoi() { return (typeof xh === 'function' ? xh : String)(' · {Gọi} đổi'); },
-  chuaNoi: 'Drive chưa nối: bản sao chỉ nằm trên máy chủ.',
+  chuaNoi: 'Drive chưa nối: bản sao chỉ nằm trên máy chủ.', ketNoi: 'Kết nối Drive',   // ketNoi: 0.12.1a T121a-05 – chữ nút có sẵn CHU_CN.nutKetNoi
   hopTieu: 'Tắt sao lưu Google Drive?', hopChu: 'Bản sao chỉ nằm trên máy chủ. Máy chủ hỏng thì không lấy lại được.', hopNut: 'Tắt'};
 function veCongTac(t, d) {
   const bat = t.giatri === '1';
   return '<div class="ts"><div class="ts-ten">' + esc(t.nhan) + (t.giai_thich ? '<div class="t12 phu">' + cum(t.giai_thich) + '</div>' : '')
     + (bat && !d.drive_noi ? '<div class="t12 xem-chu" style="display:flex;align-items:center;gap:4px;margin-top:2px">'   // Z21_02 (QĐ278)
-      + icoMau(ICON['cloud-alert'], 'var(--xem)', 13) + '<span>' + cum(CHU_Z21.chuaNoi) + '</span></div>' : '') + '</div><div class="ts-phai"><div class="ts-gt">'
+      + icoMau(ICON['cloud-alert'], 'var(--xem)', 13) + '<span>' + cum(CHU_Z21.chuaNoi) + '</span>'
+      + '<button class="btn-chu" data-cn-ketnoi>' + cum(CHU_Z21.ketNoi) + '</button></div>' : '') + '</div><div class="ts-phai"><div class="ts-gt">'
     + '<span class="b7 so">' + (bat ? CHU_Z21.bat : CHU_Z21.tat) + '</span><span class="t12 phu">'
     + (t.hieuluc_tu ? CHU_Z21.tu(ngay(t.hieuluc_tu)) + (t.nguoi_dat === 'hethong' ? CHU_Z21.macDinh : CHU_Z21.banDoi) : ' ') + '</span></div>'
     + '<button class="gat-o nut-gat" data-gat="' + esc(t.ten) + '" role="switch" aria-checked="' + bat + '" aria-label="' + esc(t.nhan) + '">'
@@ -879,6 +883,73 @@ async function gatCongTac(ten) {
   const lam = async () => { try { await api('/thongso/' + encodeURIComponent(ten) + '/gat', {bat}); } catch (e) { if (e.status) bao(cau(e.message), 'loi'); } await napThongSo(); };
   if (bat) await lam(); else xacnhan(CHU_Z21.hopTieu, cum(CHU_Z21.hopChu), CHU_Z21.hopNut, lam);   // gạt bật thì không hỏi
 }
+// <NGUON11> 0.12.1a T121a-05: thẻ Google Drive màn 11 – bản vẽ QĐ809 hướng A (CDO 150.Ve_The_Drive, giữ bố cục QĐ94 Banve_Bamthu_GD1);
+// QĐ811: chỉ Chủ thấy ô mã, nút (máy chủ chặn 403 chi_chu); người khác chỉ thấy trạng thái. QĐ288: công tắc sao lưu Drive tắt.
+// Mã bí mật không hiện lại sau khi lưu (CDA K7-0121a): máy chủ không trả, ô để trống. Chữ: bản vẽ QĐ94 + bảng CDO 151.Chu_0121a.
+// TẠM (QĐ809, chờ anh gom duyệt – CDO 151 mục 4 dòng 01–04, 10): CHU_NG.maBm, CHU_NG.maBmO, CHU_NG.veLai, CHU_NG.batTs, chữ "tệp" 02 chỗ.
+const CHU_NG = {tieu: 'Nơi cất bản sao lưu', ten: 'Google Drive · nơi cất bản sao lưu', get phu() { return (typeof xh === 'function' ? xh : String)('Đẩy bản sao lưu và tệp đã nạp lên Drive của {gọi}'); },
+  chua: 'Chưa kết nối', co: 'Đã kết nối', loi: 'Lỗi quyền', tat: 'Sao lưu Google Drive đang tắt: bản sao chỉ lưu trên máy chủ.', batTs: 'Bật ở Thông số',
+  maUd: 'Mã ứng dụng Google', maUdO: 'Dán mã ứng dụng Google vào đây', maBm: 'Mã bí mật ứng dụng', maBmO: 'Dán mã bí mật vào đây',
+  ghi: 'Lưu xong chỉ hiện 04 ký tự cuối.', veLai: 'Địa chỉ chuyển về (dán vào trang Google):', chep: 'Sao chép', ketNoi: 'Kết nối',
+  get moGg() { return (typeof xh === 'function' ? xh : String)('Mở trang Google để {gọi} bấm đồng ý'); }, chan: 'IGM360 chỉ được thấy các file do nó tạo ra trên Drive.', dayCuoi: 'Lần đẩy gần nhất',
+  choDay: 'Bản đang chờ đẩy', ngung: 'Ngừng', ketNoiLai: 'Kết nối lại', thuLai: 'Thử lại', loiDay: 'Đẩy lên Drive lỗi', tep: n => so2(n) + ' tệp'};
+const so2 = n => (n >= 0 && n < 10 ? '0' : '') + n;
+const ngCo = b => { const g = b / 1073741824, m = b / 1048576, f = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
+  return b >= 1073741824 ? f(g) + ' GB' : b >= 1048576 ? f(m) + ' MB' : b ? f(b / 1024) + ' KB' : '0 GB'; };
+const ngGio = x => x ? ngay(x) + ' ' + gio(x) : '—';
+const ngLoi = e => { if (e.status) bao(cau(e.message), 'loi'); };
+async function napNguon() { try { D.nguon = await api('/nguon'); } catch (e) { ngLoi(e); return; } veNguon(); }
+function veNguon() {
+  const o = $('#nguon-drive'), n = D.nguon; if (!o || !n) return;
+  const d = n.drive || {}, chu = !!n.la_chu, noi = d.trangthai === 'dung', loi = noi && (d.phien === 'mat_quyen' || !!d.loi);
+  const gi = (k, m) => icoMau(ICON[k] || '', m || 'var(--phu)', 16);
+  const nhan = !noi ? '<span class="nhan n-xem"><i style="background:var(--xem)"></i>' + nbsp(CHU_NG.chua) + '</span>'
+    : loi ? '<span class="nhan n-canh"><i></i>' + nbsp(CHU_NG.loi) + '</span>' : '<span class="nhan n-dat"><i></i>' + nbsp(CHU_NG.co) + '</span>';
+  const logo = '<span class="logo-o" style="width:40px;height:40px">' + (ICON.logo_drive || '') + '</span>';   // QĐ92: logo gốc Google Drive (icon.js)
+  let h = '<div class="dong" style="gap:14px;align-items:flex-start">' + logo + '<div class="f1" style="min-width:0"><div class="t16 b7">' + cum(CHU_NG.ten)
+    + '</div><div class="t13 phu">' + cum(CHU_NG.phu) + '</div></div>' + nhan + '</div>';
+  if (!n.drive_bat) h += '<div class="dong t13 phu" style="gap:8px;flex-wrap:wrap">' + gi('cloud-off') + '<span class="f1">' + cum(CHU_NG.tat) + '</span>'
+    + (chu ? '<button class="btn-chu" data-ng-ts>' + nbsp(CHU_NG.batTs) + '</button>' : '') + '</div>';
+  if (noi) {
+    const hc = d.hang_cho || {}, so = (hc.cho || 0) + (hc.loi || 0);
+    h += '<div style="display:grid;gap:8px">'
+      + (chu && d.ma_ud_cuoi ? '<div class="kv"><span class="dong" style="gap:6px">' + gi('key-round') + esc(CHU_NG.maUd) + '</span><b class="so">•••• ' + esc(d.ma_ud_cuoi) + '</b></div>' : '')
+      + '<div class="kv"><span class="dong" style="gap:6px">' + gi('clock') + esc(CHU_NG.dayCuoi) + '</span><b class="so">' + esc(ngGio(d.day_cuoi)) + '</b></div>'
+      + '<div class="kv"><span class="dong" style="gap:6px">' + gi('cloud-upload') + esc(CHU_NG.choDay) + '</span><b class="so">' + cum(CHU_NG.tep(so) + ' · ' + ngCo(d.cho_byte || 0)) + '</b></div></div>';
+    if (loi) h += '<div class="the bao-loi" style="border:1px solid var(--canh)"><div class="f1" style="min-width:0"><div class="b7" style="color:var(--canh)">' + cum(CHU_NG.loiDay)
+      + '</div><div class="t13 phu">' + cum(xh(d.loi || '')) + '</div></div>'
+      + (chu ? '<button class="btn btn-phu" data-ng-noi>' + nbsp(CHU_NG.ketNoiLai) + '</button><button class="btn btn-chinh" data-ng-thu>' + ICON['rotate-ccw'] + nbsp(CHU_NG.thuLai) + '</button>' : '') + '</div>';
+    else if (chu) h += '<div class="dong" style="justify-content:flex-end"><button class="btn btn-phu" data-ng-ngung>' + nbsp(CHU_NG.ngung) + '</button></div>';
+  } else if (chu) {
+    h += '<label class="nhan-o t13 b6" style="display:grid;gap:6px">' + esc(CHU_NG.maUd) + '<div class="o-nhap">' + gi('key-round') + '<input id="ng-ma-ud" autocomplete="off" placeholder="'
+      + esc(CHU_NG.maUdO) + '"></div></label>'
+      + '<label class="nhan-o t13 b6" style="display:grid;gap:6px">' + esc(CHU_NG.maBm) + '<div class="o-nhap">' + gi('lock') + '<input id="ng-ma-bm" type="password" autocomplete="off" placeholder="'
+      + esc(CHU_NG.maBmO) + '"></div></label>'
+      + '<div class="t12 phu">' + cum(CHU_NG.ghi) + '</div>'
+      + '<div class="dong t13" style="gap:8px;flex-wrap:wrap"><span class="phu">' + cum(CHU_NG.veLai) + '</span><b class="so" style="word-break:break-all">'
+      + esc(n.duong_ve || '') + '</b><button class="btn-chu" data-ng-chep>' + ICON.copy + nbsp(CHU_NG.chep) + '</button></div>'
+      + '<div class="dong" style="gap:12px;flex-wrap:wrap"><button class="btn btn-chinh" data-ng-noi>' + ICON['external-link'] + nbsp(CHU_NG.ketNoi)
+      + '</button><span class="t13 phu">' + cum(CHU_NG.moGg) + '</span></div>';
+  }
+  h += '<div class="dong t12 phu" style="gap:8px">' + gi('shield-check') + '<span>' + cum(CHU_NG.chan) + '</span></div>';
+  o.innerHTML = '<div class="dau-muc" style="margin-top:20px"><span class="t16 b7">' + cum(CHU_NG.tieu) + '</span></div>'
+    + '<div class="the o" id="the-drive" style="padding:20px 24px;gap:14px;margin-top:10px">' + h + '</div>';
+}
+async function nutNguon(t, d) {
+  if ('ngTs' in d) { S.trang = '09'; S.tab = 'thongso'; S.nhom = NHOM_CD[0]; ve(); napTab(); return true; }
+  if ('ngChep' in d) { if (await chep((D.nguon || {}).duong_ve || '')) bao(CHU_Z15.daChep, 'xong'); return true; }
+  if ('ngNoi' in d) {
+    const id = $('#ng-ma-ud'), bm = $('#ng-ma-bm');
+    try {
+      if (id && bm && (id.value.trim() || bm.value.trim())) { await api('/ketnoi/drive/ungdung', {client_id: id.value, client_secret: bm.value}); bm.value = ''; }
+      const k = await api('/ketnoi/drive/batdau', {}); if (k && k.url) location.href = k.url;
+    } catch (e) { ngLoi(e); }
+    return true; }
+  if ('ngThu' in d) { try { await api('/ketnoi/drive/daythu', {}); } catch (e) { ngLoi(e); } await napNguon(); return true; }
+  if ('ngNgung' in d) { try { await api('/ketnoi/drive/ngung', {}); } catch (e) { ngLoi(e); } await napNguon(); return true; }
+  return false;
+}
+// </NGUON11>
 async function napThongSo() { D.thongso = await api('/thongso'); veThongSo(); }
 async function moSua(ten) {
   const t = D.thongso.thongso.find(x => x.ten === ten); D.suaK = ten;
@@ -6476,8 +6547,9 @@ document.addEventListener('click', async ev => {
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();
   if (d.set) { const [k, v] = d.set.split(':'); S[k] = v; }
   else if (D.anToan && ((d.trang && d.trang !== '09') || (d.tab && d.tab !== 'capnhat'))) { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
-  else if (d.trang) { if (S.g !== '01') { S.trang = d.trang; dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); if (d.trang === '09') napTab(); if (d.trang === '13') napMoHinh(); if (d.trang === '08') napTroChuyen(); if (d.trang === '27') napKynang(); } }   // KH-090 2.2 (a): khổ máy tính cuộn ở .cuon-trong
+  else if (d.trang) { if (S.g !== '01') { S.trang = d.trang; dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); if (d.trang === '09') napTab(); if (d.trang === '13') napMoHinh(); if (d.trang === '08') napTroChuyen(); if (d.trang === '27') napKynang(); if (d.trang === '11') napNguon(); } }   // KH-090 2.2 (a): khổ máy tính cuộn ở .cuon-trong
   else if (S.trang === '27' && await nutKynang(t, d)) { /* 0.11.0 PD24: màn 27 Kỹ năng, quy tắc */ }
+  else if (S.trang === '11' && await nutNguon(t, d)) { /* 0.12.1a T121a-05: thẻ Drive màn 11 */ }
   else if (S.trang === '13' && await nutTtd(t, d)) { /* 0.11.0 PD94, PD95: Thứ tự dùng màn 13 */ }
   else if (S.trang === '08' && await nutP13(t, d)) { /* 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm */ }
   else if (S.trang === '08' && await nutP14(t, d)) { /* 0.11.0 P14 T5-06: menu ⋯ dòng hội thoại, hộp xóa, lưu trữ / đã xóa */ }
@@ -6546,7 +6618,7 @@ document.addEventListener('click', async ev => {
   else if ('quayve' in d) { moQuayVe(); }
   else if ('cnVan' in d) { await chonDrive(true); return; }
   else if ('cnHuy' in d) { await chonDrive(false); return; }
-  else if ('cnKetnoi' in d) { dongHop(); S.trang = '11'; ve(); return; }
+  else if ('cnKetnoi' in d) { dongHop(); S.trang = '11'; ve(); napNguon(); return; }   // T121a-05: màn 11 có thẻ Drive
   else if ('mdGt' in d) { moMdGt(); return; }
   else if ('mdChep' in d) { if (await chep(CHU_Z15.lenh)) bao(CHU_Z15.daChep, 'xong'); else bao(CHU_Z15.chepLoi, 'thongtin'); return; }   // N34
   else if ('cncho' in d) { await capNhat('cho'); }

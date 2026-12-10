@@ -272,7 +272,7 @@ chep = async s => { da.push(s); return ket; };   // khai báo hàm trong tệp n
         """Thay 04 chỗ gọi thẳng clipboard bằng chep(); nút khối nối vào bộ bấm chung; tin AI + chữ chảy vẽ qua veMd."""
         js = kn_node.doc("app.js")
         self.assertEqual(js.count("navigator.clipboard"), 0)                       # chep() đọc qua tham số môi trường
-        self.assertEqual(len(re.findall(r"\bchep\(", js[:js.index("// <MD> ")] + js[js.index("// </MD>"):])), 4)
+        self.assertEqual(len(re.findall(r"\bchep\(", js[:js.index("// <MD> ")] + js[js.index("// </MD>"):])), 5)   # +01 0.12.1a T121a-05: nutNguon chép địa chỉ chuyển về (QĐ809; CPO DEM-T121a05 đồng ý 10/12)
         self.assertIn("if ('chepKhoi' in d) { mdChepKhoi(t); return; }", js)
         self.assertIn("typeof veMd === 'function'", js[js.index("function tinHtml(x) {"):js.index("function veTin(ds, giu)")])
         self.assertIn("typeof mdVeChay === 'function'", js[js.index("function veChay()"):js.index("// </LUOT>")])

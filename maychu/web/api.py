@@ -640,13 +640,27 @@ def _duong_ve(request: Request) -> str:
     return str(request.base_url).rstrip("/") + "/api/ketnoi/drive/vetrang"
 
 
+def _chi_chu_drive(p: dict) -> None:
+    """0.12.1a T121a-05 – QĐ811 (anh "Chọn A" ảnh 499): chỉ Chủ dùng 04 đường Drive (ungdung, batdau, daythu, ngung)."""
+    if p.get("vaitro") != "chu":
+        raise HTTPException(403, {"ma": "chi_chu"})
+
+
 @router.get("/nguon")
 def xem_nguon(request: Request, p: dict = Depends(can_dang_nhap)):
-    return {"drive": drive.tinh_hinh(xungho=_hs(p)), "duong_ve": _duong_ve(request)}
+    """Màn 11. 0.12.1a T121a-05 (QĐ809, QĐ811, QĐ288): thêm `drive_bat` (công tắc sao lưu Drive), `la_chu`; Chủ thấy địa chỉ
+    chuyển về và 04 ký tự cuối mã ứng dụng Google; mã bí mật không bao giờ trả ra (CDA K7-0121a)."""
+    chu = p.get("vaitro") == "chu"
+    kq = {"drive": drive.tinh_hinh(xungho=_hs(p)), "drive_bat": thongso.drive_bat(), "la_chu": chu}
+    if chu:
+        kq["duong_ve"] = _duong_ve(request)
+        kq["drive"]["ma_ud_cuoi"] = drive.ma_ung_dung_cuoi()
+    return kq
 
 
 @router.post("/ketnoi/drive/ungdung")
 def luu_ung_dung(body: UngDungGoogle, p: dict = Depends(can_dang_nhap)):
+    _chi_chu_drive(p)
     try:
         drive.luu_ungdung(body.client_id, body.client_secret)
     except ValueError as e:
@@ -657,6 +671,7 @@ def luu_ung_dung(body: UngDungGoogle, p: dict = Depends(can_dang_nhap)):
 
 @router.post("/ketnoi/drive/batdau")
 def bat_dau_drive(request: Request, p: dict = Depends(can_dang_nhap)):
+    _chi_chu_drive(p)
     try:
         return {"url": drive.bat_dau(_duong_ve(request), p["nguoidung_id"])}
     except LookupError as e:
@@ -684,11 +699,13 @@ def ve_trang_drive(code: str = "", state: str = "", error: str = ""):
 
 @router.post("/ketnoi/drive/daythu")
 def day_ngay(p: dict = Depends(can_dang_nhap)):
+    _chi_chu_drive(p)
     return drive.day_hang_cho()
 
 
 @router.post("/ketnoi/drive/ngung")
 def ngung_drive(p: dict = Depends(can_dang_nhap)):
+    _chi_chu_drive(p)
     drive.ngung()
     ghi_f04("ketnoi", "drive_ngung", "ngừng Google Drive", nguoi_id=p["nguoidung_id"])
     return {"ok": True}

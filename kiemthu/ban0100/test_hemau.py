@@ -70,7 +70,7 @@ class KiemCamMaVietThang(unittest.TestCase):
 
     def test_icon_js_chi_logo_hang(self):
         s = _doc("icon.js")
-        self.assertEqual(HEX.findall(s), ["#D97757"])   # logo Claude (QĐ92)
+        self.assertEqual(HEX.findall(s), ["#D97757", "#4285F4"])   # logo Claude, logo Google Drive (QĐ92; 0.12.1a T121a-05 bản vẽ QĐ809 – CPO DEM-T121a05 đồng ý 10/12)
         for the in re.findall(r"<svg\b(?:[^>\\]|\\.)*>", s):
             if "stroke=" in the:   # nét icon theo currentColor; màu ở style (icon gốc đã currentColor thì theo chữ chứa nó)
                 self.assertIn('stroke=\\"currentColor\\"', the)
