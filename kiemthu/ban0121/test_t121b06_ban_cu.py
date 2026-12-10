@@ -187,3 +187,26 @@ class KiemSauKhoiPhuc(NenKho):                                         # QA G3 �
         self.assertEqual(self.cu()["tailieu"], [])
         self.go(loi)
         self.assertEqual([x["id"] for x in self.cu()["tailieu"]], [a])                  # bản lỗi đã gỡ không vào danh sách
+
+
+class KiemTocDoBanCu(KiemBanCu):                                       # CDA M20: luật ẩn bản trùng tệp gốc không được chạy theo bình phương
+    def test_5000_ban_cu_3000_dang_dung(self):
+        import time
+        g = [(maso.tao(), self.h15, f"G{i:04}.pdf", "xong", f"2026-12-01T09:00:00+07:00", f"F{i:05}", "2026-12-02T09:00:00+07:00")
+             for i in range(5000)]
+        d = [(maso.tao(), self.h15, f"D{i:04}.pdf", "xong", "2026-12-01T08:00:00+07:00", f"F{5000 + i:05}", None) for i in range(3000)]
+        from maychu.dulieu import ketnoi
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            cn.executemany("INSERT INTO tailieu_gan (id, nhom_id, loai, mota, boc_trangthai, them_luc, filegoc_id, go_luc)"
+                           " VALUES (?, ?, 'kho', ?, ?, ?, ?, ?)", g + d)
+            cn.commit()
+        finally:
+            cn.close()
+        self.cu()                                                                          # làm nóng 01 lần
+        t = time.perf_counter(); j = self.cu().json(); t_cu = time.perf_counter() - t
+        t = time.perf_counter(); n = self.so(); t_ds = time.perf_counter() - t
+        self.assertEqual((j["so_ban_cu"], len(j["tailieu"]), n), (5000, 200, 5000))
+        print(f"\nM20 5.000 G + 3.000 D: /kho/cu {t_cu:.3f} s · /kho {t_ds:.3f} s")
+        self.assertLess(t_cu, 1.0)                                                         # ngưỡng 1 s (CPO M20, như M19)
+        self.assertLess(t_ds, 1.0)

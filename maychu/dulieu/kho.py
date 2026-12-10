@@ -735,7 +735,7 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
             dau = ",".join("?" for _ in cu)
             ten_cu = {r[0]: r[1] or "" for r in cn.execute(
                 f"SELECT id, mota FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NULL", tuple(cu))}
-        (so_cu,) = cn.execute(_SQL_BAN_CU.format(cot="COUNT(*)", sau=""), (nhom_id, LOAI)).fetchone()   # M12: dòng "Bản cũ · NN"
+        (so_cu,) = cn.execute(_SQL_BAN_CU.format(cot="COUNT(*)", sau=""), {"n": nhom_id, "l": LOAI}).fetchone()   # M12: dòng "Bản cũ · NN"
     finally:
         cn.close()
     bam = {}                                                           # M19: mã băm tệp gốc (B02 ở Hotho) làm khóa nhớ số trang
@@ -773,9 +773,10 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
 BAN_CU_TOIDA = 200
 # CDA KB6-G3 (a) (QA G3): bỏ bản cũ có cùng tệp gốc (B02 01 dòng / mã băm) với 01 dòng chưa gỡ cùng project, mọi trạng thái –
 # đã khôi phục / đang khôi phục / bản mới lỗi chưa gỡ; filegoc_id NULL giữ. 01 câu cho cả /kho/cu và so_ban_cu → luôn cùng số.
-_SQL_BAN_CU = ("SELECT {cot} FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NOT NULL AND boc_trangthai IN "
-               + chimuc.SQL_DA_VAO_KHO + " AND NOT EXISTS (SELECT 1 FROM tailieu_gan h WHERE h.nhom_id = tailieu_gan.nhom_id"
-               " AND h.loai = tailieu_gan.loai AND h.go_luc IS NULL AND h.filegoc_id = tailieu_gan.filegoc_id){sau}")
+# CDA M20: NOT IN tập con không tương quan (SQLite dựng tập 01 lần) thay NOT EXISTS (chạy theo bình phương số dòng).
+_SQL_BAN_CU = ("SELECT {cot} FROM tailieu_gan WHERE nhom_id = :n AND loai = :l AND go_luc IS NOT NULL AND boc_trangthai IN "
+               + chimuc.SQL_DA_VAO_KHO + " AND (filegoc_id IS NULL OR filegoc_id NOT IN (SELECT filegoc_id FROM tailieu_gan"
+               " WHERE nhom_id = :n AND loai = :l AND go_luc IS NULL AND filegoc_id IS NOT NULL)){sau}")
 
 
 def ban_cu(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
@@ -785,7 +786,7 @@ def ban_cu(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
     _, ten_pj = _project_cua(nhom_id, p, thumuc)
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        hang = cn.execute(_SQL_BAN_CU.format(cot="id, mota, go_luc", sau=" ORDER BY go_luc DESC, id DESC"), (nhom_id, LOAI)).fetchall()
+        hang = cn.execute(_SQL_BAN_CU.format(cot="id, mota, go_luc", sau=" ORDER BY go_luc DESC, id DESC"), {"n": nhom_id, "l": LOAI}).fetchall()
         tat = cn.execute("SELECT id, mota, go_luc, thay_cho_id FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND thay_cho_id IS NOT NULL"
                          " AND boc_trangthai IN " + chimuc.SQL_DA_VAO_KHO + " ORDER BY rowid", (nhom_id, LOAI)).fetchall()
     finally:
