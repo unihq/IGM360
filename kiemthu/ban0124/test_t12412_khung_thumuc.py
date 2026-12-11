@@ -52,11 +52,20 @@ class KiemT12412(NenP7):
     def test_link(self):
         co_mk = "https://ten" + ":" + "matkhau" + "@example.com/a"   # link mẫu GIẢ có tên + mật khẩu (ghép lúc chạy: không phải khóa thật)
         for sai in ("javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "ftp://a.b", "https://", "http://a b",
-                    "https://example.com/" + "x" * 2000, "", co_mk, "https://ten@example.com",
-                    "http://localhost:8080/", "http://LOCALHOST", "http://a.localhost/", "http://[::1]/", "http://[fe80::1]/",
-                    "http://[fd00::5]/", "http://[::]/"):
+                    "https://example.com/" + "x" * 2000, "", co_mk, "https://ten@example.com"):
             r = self.c.post(self.url("/tailieu"), json={"loai": "link", "duongdan": sai}, headers=H)
             self.assertEqual((r.status_code, r.json()["detail"]), (400, {"ma": "link_sai"}), sai[:30])
+        # KD-0124 (QĐ846 chữ T9-18b): địa chỉ nội bộ – tên localhost / .local / .internal, IP không công khai kể cả dạng số
+        # viết lạ (rút gọn, số nguyên, thập lục, bát phân), IPv6 ánh xạ → mã riêng link_noibo
+        for nb in ("http://localhost:8080/", "http://LOCALHOST", "http://a.localhost/", "http://[::1]/", "http://[fe80::1]/",
+                   "http://[fd00::5]/", "http://[::]/", "http://may.local/", "http://db.internal:8080/", "http://LOCAL/",
+                   "http://127.1/", "http://2130706433/", "http://0x7f.0.0.1/", "http://0177.0.0.1/", "http://0xa9fea9fe/",
+                   "http://2852039166/", "http://10.1/", "http://0300.0250.0.1/", "http://100.64.1/", "http://0/",
+                   "http://[::ffff:a9fe:a9fe]/", "http://[::ffff:7f00:1]/", "http://[ff02::1]/", "http://999.1/"):
+            r = self.c.post(self.url("/tailieu"), json={"loai": "link", "duongdan": nb}, headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, {"ma": "link_noibo"}), nb)
+        for dung in ("local.example.com", "internal-docs.example.net", "example.local.example.org"):
+            self.assertFalse(khungthumuc._host_noibo(dung), dung)   # chỉ đuôi đúng .local / .internal mới chặn
         r = self.c.post(self.url("/tailieu"), json={"loai": "link", "duongdan": "https://example.org/a?b=1", "mota": "Bảng giá\n<b>"},
                         headers=H)
         self.assertEqual(r.status_code, 200, r.text)

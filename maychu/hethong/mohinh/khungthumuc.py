@@ -150,15 +150,39 @@ def ghi_huongdan(nhom_id: str, p: dict, chu, thumuc: Path | None = None) -> dict
 
 # ---------- Tài liệu gắn: tệp bộ não, link ----------
 
+TEN_NOIBO = ("localhost", "local", "internal")   # tên máy nội bộ (KD-0124): đúng tên hoặc đuôi .<tên>
+_SO_IPV4 = re.compile(r"(?:0x[0-9a-f]*|[0-9]+)(?:\.(?:0x[0-9a-f]*|[0-9]+)){0,3}")
+
+
+def _ipv4_so(h: str):
+    """Địa chỉ IPv4 viết theo cách trình duyệt / hệ điều hành chấp nhận (01–04 phần; thập phân, 0x thập lục, 0 bát phân;
+    phần cuối lấp các byte còn lại) → IPv4Address; không phải dạng số → None; dạng số sai → ValueError."""
+    if not _SO_IPV4.fullmatch(h):
+        return None
+    so = []
+    for x in h.split("."):
+        so.append(int(x[2:] or "0", 16) if x.startswith("0x") else int(x, 8) if len(x) > 1 and x[0] == "0" else int(x))
+    *dau, cuoi = so
+    if any(v > 255 for v in dau) or cuoi >= 256 ** (4 - len(dau)):
+        raise ValueError
+    n = 0
+    for v in dau:
+        n = n * 256 + v
+    return ipaddress.IPv4Address(n * 256 ** (4 - len(dau)) + cuoi)
+
+
 def _host_noibo(host: str) -> bool:
+    """Tên máy nội bộ hoặc địa chỉ IP không công khai (vòng lặp, riêng, link-local, đa hướng, dành riêng, dùng chung)."""
     h = host.strip("[]").rstrip(".").lower()
-    if h == "localhost" or h.endswith(".localhost"):
+    if h in TEN_NOIBO or h.endswith(tuple("." + x for x in TEN_NOIBO)):
         return True
     try:
-        ip = ipaddress.ip_address(h.split("%", 1)[0])
+        ip = _ipv4_so(h) or ipaddress.ip_address(h.split("%", 1)[0])
     except ValueError:
-        return False
-    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_reserved or ip.is_multicast
+        return bool(_SO_IPV4.fullmatch(h))   # dạng số mà sai → coi như nội bộ (không cho gắn)
+    if ip.version == 6 and (ip.ipv4_mapped or ip.sixtofour):
+        ip = ip.ipv4_mapped or ip.sixtofour
+    return not ip.is_global or ip.is_multicast
 
 
 def _chuan_link(url) -> str:
@@ -175,8 +199,8 @@ def _chuan_link(url) -> str:
         raise LoiKhung(400, "link_sai")
     if t.username or t.password or "@" in t.netloc:   # khóa bí mật không lộ cho AI (CDA SOAT-0124 (6) (4)): link có tên / mật khẩu
         raise LoiKhung(400, "link_sai")
-    if _host_noibo(t.hostname):                       # CDA (ngoài QĐ): máy nội bộ – so chữ, không phân giải tên
-        raise LoiKhung(400, "link_sai")
+    if _host_noibo(t.hostname):                       # KD-0124: máy nội bộ – so chữ, không phân giải tên; mã riêng (chữ T9-18b)
+        raise LoiKhung(400, "link_noibo")
     _kiem_chu(u)
     return u
 

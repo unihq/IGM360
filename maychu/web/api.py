@@ -1454,7 +1454,7 @@ def _kho_doc(lam):
 
 # ---- 0.12.4 T124-12 (QĐ841, QĐ196, QĐ469; CDA phiếu 24 mục 6.37.12, 6.37.13, 6.37.15): khung thư mục 03 thẻ. Chủ thư
 # mục; tệp bộ não và Đã học chỉ Chủ (QĐ483). Lỗi {ma}: khong_co 404 · chi_chu 403 · qua_dai 413 · rong / sai_loai / duong_sai
-# / link_sai / khoa_bimat / chen_lenh 400 · da_du 409. Chữ báo lỗi: CDO soạn (giao diện T124-12).
+# / link_sai / link_noibo / khoa_bimat / chen_lenh 400 · da_du 409. Chữ báo lỗi: CDO soạn (giao diện T124-12).
 class HuongDan(BaseModel):
     huongdan: str
 
@@ -1500,7 +1500,7 @@ def ds_tailieu_tm(ma: str, p: dict = Depends(can_dang_nhap)):
 
 @router.post("/nhomtc/{ma}/tailieu")
 def gan_tailieu_tm(ma: str, body: GanTaiLieu, p: dict = Depends(can_dang_nhap)):
-    """{tailieu, moi} · 400 duong_sai / link_sai · 403 chi_chu (tệp bộ não) · 409 da_du."""
+    """{tailieu, moi} · 400 duong_sai / link_sai / link_noibo · 403 chi_chu (tệp bộ não) · 409 da_du."""
     return _khung(lambda k: k.gan(ma, p, body.loai, body.duongdan, body.mota))
 
 
