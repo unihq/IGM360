@@ -38,7 +38,7 @@ KHOITAO = {
     # 0.12.3 T123-03 (Thiết kế mục 1.4 cột 3, 4): T01 `bn_suviec` ở Viecnen – chỉ kiểm ở lớp ghi (`suviec.ghi`), không ánh xạ trigger.
     "ds_loai_suviec": ["anh_sua", "anh_tuchoi", "anh_duyet", "viec_hong", "viec_dat", "sua_nhieu", "anh_tralo_truoc",
                        "giaoviec_phanhoi", "traodoi_khach", "lenh_hoc", "lenh_chungcat", "bien_dong",
-                       "anh_thich", "anh_khongthich", "anh_ghim", "nap_dong", "dung_dong", "danhgia_dong", "anh_sua_dong"],
+                       "anh_thich", "anh_khongthich", "anh_haihuoc", "anh_ghim", "nap_dong", "dung_dong", "danhgia_dong", "anh_sua_dong"],
     "ds_nguon_suviec": ["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm"],
     # Y22a (QĐ161, PTD-05): 09 hãng AI; mỗi mục kèm đường gọi mặc định (địa chỉ công khai của hãng) và cách gọi mặc định.
     # G06 `diachi_goc` trống thì lấy đường mặc định ở đây (01 nơi, QĐ85). `tukhai`: người dùng điền đường gọi.

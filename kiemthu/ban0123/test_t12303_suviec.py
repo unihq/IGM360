@@ -44,12 +44,12 @@ class NenT01(NenCX):
 
 
 class KiemT12303Ghi(NenT01):
-    # 03-5, 03-9: 02 danh sách 19 loại / 05 nguồn; khởi tạo lại không trùng
+    # 03-5, 03-9: 02 danh sách 20 loại (QĐ830 +anh_haihuoc) / 05 nguồn; khởi tạo lại không trùng
     def test_danh_sach(self):
         for _ in range(2):
             khoitao.tao_het(self.dl)
         d = dict(self.dc("SELECT ten, giatri FROM thongso WHERE ten IN ('ds_loai_suviec', 'ds_nguon_suviec')"))
-        self.assertEqual(len(json.loads(d["ds_loai_suviec"])), 19)
+        self.assertEqual(len(json.loads(d["ds_loai_suviec"])), 20)
         self.assertEqual(json.loads(d["ds_nguon_suviec"]), ["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm"])
         self.assertEqual(self.dc("SELECT count(*) FROM thongso WHERE ten LIKE 'ds\\_%suviec' ESCAPE '\\'"), [(2,)])
         self.assertEqual(len(dsmorong.KHOITAO), 23)
@@ -107,27 +107,28 @@ class KiemT12303Ghi(NenT01):
 
 
 class KiemT12303Nguon(NenT01):
-    # 03-7, 03-4: 👍 / 👎 (bảng ghép TẠM đọc từ hằng) – 01 dòng / loại / tin; 0 chữ tin trong mọi cột
+    # 03-7, 03-4: 06 cảm xúc → 03 loại (QĐ829, QĐ830; bảng ghép đọc từ hằng) – 01 dòng / loại / tin; 0 chữ tin trong mọi cột
     def test_cam_xuc(self):
         ht, _t, a = self.cuoc_ai()
         thich = [k for k, v in suviec.CAMXUC_LOAI.items() if v == "anh_thich"]
         ghet = [k for k, v in suviec.CAMXUC_LOAI.items() if v == "anh_khongthich"]
+        hai = [k for k, v in suviec.CAMXUC_LOAI.items() if v == "anh_haihuoc"]
         khac = [k for k in trochuyen.CAM_XUC if k not in suviec.CAMXUC_LOAI]
+        self.assertEqual((sorted(thich), sorted(ghet), hai, khac), (["like", "love", "wow"], ["angry", "sad"], ["haha"], []))
+        self.assertTrue(set(suviec.CAMXUC_LOAI.values()) <= set(suviec.DS_LOAI))   # QĐ829, QĐ830
         trochuyen.cam_xuc(a, self.ng, thich[0], maso.tao(), self.dl)
         self.assertEqual(self.t01("loai", "nguon_loai", "bang_nguon", "dong_nguon_id"), [("anh_thich", "trochuyen", "tinnhan", a)])
         trochuyen.cam_xuc(a, self.ng, thich[-1], maso.tao(), self.dl)      # bấm lại / đổi trong nhóm → 0 dòng thêm
         trochuyen.cam_xuc(a, self.ng, None, maso.tao(), self.dl)           # bỏ → 0 dòng
         self.assertEqual(len(self.t01()), 1)
-        for k in khac:
-            trochuyen.cam_xuc(a, self.ng, k, maso.tao(), self.dl)
-        self.assertEqual(len(self.t01()), 1)
         trochuyen.cam_xuc(a, self.ng, ghet[0], maso.tao(), self.dl)
-        self.assertEqual(self.t01(), [("anh_thich",), ("anh_khongthich",)])
+        trochuyen.cam_xuc(a, self.ng, hai[0], maso.tao(), self.dl)
+        self.assertEqual(self.t01(), [("anh_thich",), ("anh_khongthich",), ("anh_haihuoc",)])
         chu_tin = {x[0] for x in self.bot("SELECT noidung FROM tinnhan WHERE hoithoai_id = ?", ht)}
         for dong in self.t01("*"):
             for gt in dong:
                 self.assertNotIn(gt, chu_tin)
-        self.assertEqual(self.t01("lydo_chu", "co_dlcn", "moc_json", "nguoi_id"), [(None, 0, None, None)] * 2)
+        self.assertEqual(self.t01("lydo_chu", "co_dlcn", "moc_json", "nguoi_id"), [(None, 0, None, None)] * 3)
 
     def test_ghim(self):
         _ht, _t, a = self.cuoc_ai()

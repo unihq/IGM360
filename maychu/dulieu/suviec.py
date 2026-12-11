@@ -27,8 +27,11 @@ TRANGTHAI_CUOI = ("dahoc", "boqua")
 # (T01 ở `Viecnen`, trigger không đọc được P01 ở `Dulieu_Chinh` – mục 0.6).
 DS_LOAI = dsmorong.KHOITAO["ds_loai_suviec"]
 DS_NGUON = dsmorong.KHOITAO["ds_nguon_suviec"]
-# TẠM (CTO HOI-0123-02 chờ CPO / CDA): 06 cảm xúc A25 → 02 loại QĐ492 (👍 có lợi, 👎 có hại); haha, wow → không ghi.
-CAMXUC_LOAI = {"like": "anh_thich", "love": "anh_thich", "sad": "anh_khongthich", "angry": "anh_khongthich"}
+# QĐ829 (anh: "Wow Cực kỳ bất ngờ vì câu trả lời đúng hoặc thông tin hữu ích"): 06 cảm xúc A25 → 02 loại QĐ492 –
+# like, love, wow có lợi; sad, angry có hại. QĐ830 (anh "A. Ghi riêng"; "Haha là hài hước, kiểu vừa bất ngờ, vừa bó tay,
+# vừa có lợi - vừa có hại"): haha → 01 loại riêng anh_haihuoc, mẻ học 0.12.4 phân theo lời anh.
+CAMXUC_LOAI = {"like": "anh_thich", "love": "anh_thich", "wow": "anh_thich", "sad": "anh_khongthich", "angry": "anh_khongthich",
+               "haha": "anh_haihuoc"}
 # Khóa khác tệp kiểm ở lớp ghi (Thiết kế 1.4 cột 10, 12, 13, 14): cột → (tệp, bảng)
 _KHOA_NGOAI = {"nguoi_id": ("Dulieu_Chinh", "nguoi"), "shop_id": ("Dulieu_Chinh", "shop"),
                "kenh_id": ("Dulieu_Chinh", "kenh"), "nhatky_ai_id": ("Nhatky", "nhatky_ai")}
