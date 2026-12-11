@@ -648,16 +648,44 @@ def _bu_dau_cuoc(hoithoai_id: str, tin: list, thumuc=None, ket_them=()) -> bool:
 BUOC_TOIDA, BUOC_TEN_DAI = 20, 40   # T7-05 PD56 (CDA phiếu 23 mục 38.4 điểm 3): `phu.buoc.ten` ≤ 20 tên ≤ 40 ký tự
 
 
-def _tom_buoc(lt) -> dict:
+def _tom_buoc(lt, chen: list | None = None) -> dict:
     """T7-05 PD56: {buoc: {so, ten}, nguon_web} của nguồn AI đã trả lời – bước sau lần `lam_lai` cuối của sổ sự kiện lượt; 0 tham
-    số (`buoc_ct` chỉ để hiện lúc chạy – CPO T705-CHU-KQ (2)). Không bước / không nguồn → không có khóa."""
+    số (`buoc_ct` chỉ để hiện lúc chạy – CPO T705-CHU-KQ (2)). Không bước / không nguồn → không có khóa.
+    0.12.1b M11 (QĐ820 B; CDA 6.23 C1, C5, C6): `nguon_kho` = đoạn gửi kèm (`chen`, giữ qua đổi tài khoản) + tài liệu nguồn đã
+    trả lời tự đọc (`Nghe.kho`), ≤ 20, bỏ trùng – chỉ {id, vitri}, tên lấy lúc đọc tin."""
     ev = list(lt.su_kien)
     cuoi = max((i for i, e in enumerate(ev) if e.get("loai") == "lam_lai"), default=-1)
     ten = [str(e.get("ten") or "")[:BUOC_TEN_DAI] for e in ev[cuoi + 1:] if e.get("loai") == "buoc"]
     p = {"buoc": {"so": len(ten), "ten": ten[:BUOC_TOIDA]}} if ten else {}
     if lt.nghe is not None and lt.nghe.nguon:
         p["nguon_web"] = list(lt.nghe.nguon)
+    nk = kho_chen.gop_nguon(chen, lt.nghe.kho if lt.nghe is not None else [])
+    if nk:
+        p["nguon_kho"] = nk
     return p
+
+
+def _ten_nguon_kho(cn, hoithoai_id: str, tin: list) -> None:
+    """M11 (C1; CDA 6.27 M11-2): thêm `ten` cho mục `phu.nguon_kho` của các tin – tên từ `tailieu_gan` (kho) thuộc project HIỆN
+    TẠI của cuộc, project của chủ cuộc; tài liệu đã gỡ vẫn ra tên. Mục không ra tên (project khác, mã lạ) bị bỏ – không hiện mã
+    thay tên. Không đổi dữ liệu đã lưu (thay `phu` của bản trả ra)."""
+    ds = [t for t in tin if isinstance(t.get("phu"), dict) and "nguon_kho" in t["phu"]]
+    if not ds:
+        return
+    from maychu.dulieu import kho
+    ma = sorted({x["id"] for t in ds for x in kho_chen.gop_nguon(t["phu"].get("nguon_kho") or [])})
+    ten: dict = {}
+    for i in range(0, len(ma), 500):
+        phan = ma[i:i + 500]
+        ten.update(cn.execute("SELECT t.id, t.mota FROM tailieu_gan t JOIN hoithoai h ON h.nhom_id = t.nhom_id JOIN nhom_trochuyen n"
+                              " ON n.id = t.nhom_id WHERE h.id = ? AND n.nguoidung_id = h.nguoidung_id AND t.loai = ? AND t.id IN"
+                              f" ({','.join('?' for _ in phan)})", (hoithoai_id, kho.LOAI, *phan)).fetchall())
+    for t in ds:
+        moi = [{**x, "ten": ten[x["id"]]} for x in kho_chen.gop_nguon(t["phu"].get("nguon_kho") or []) if ten.get(x["id"])]
+        p = {k: v for k, v in t["phu"].items() if k != "nguon_kho"}
+        if moi:
+            p["nguon_kho"] = moi
+        t["phu"] = p
 
 
 def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung_id: str | None = None,
@@ -691,6 +719,7 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
             phu["tocdo"] = kq["tocdo"]   # T8-06 (CDA 46.3): vắng khi tắt – không thêm dữ liệu thừa vào mọi tin
         tl = _ghi_tin(cn, hoithoai_id, "ai", chu, kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id,
                       **({"tep": tep_ai} if tep_ai else {}), **({"phu": phu} if phu else {}))
+        _ten_nguon_kho(cn, hoithoai_id, [tl])   # M11: tin trả về trang ngay sau lượt có tên tài liệu (không lưu tên)
         if boc[1] is not None or boc[2]:   # P21 PD104: 01 tin hệ thống / lượt; `_tra_loi` trả thêm `tin_them`
             tin_them = _ghi_tin_dxk(cn, hoithoai_id, tin_hoi_id, tl["id"], boc, kq, nguoidung_id, co_tep, thumuc,
                                     web_cu)
@@ -755,6 +784,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
     `tiep` (P19 PD81): lượt chạy tiếp sau khi bấm duyệt {luot_goc, nguon_id, ma_phien, nguon_cu}.
     `ls` (P13 T3-01): gói lịch sử thuần – `truoc_luot` → gọi `congai.goi` kèm `lichsu` → `sau_luot` (lượt chạy tiếp: không mang)."""
     tok = congai._NGHE.set(lt.nghe) if lt.nghe is not None else None
+    nk: list = []   # M11 (C1): {id, vitri} của đoạn kho gửi kèm lượt này
     try:
         try:
             tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc)) if ds_tep else None   # PD18–PD20
@@ -768,7 +798,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 them["muc_cuoc"] = _muc_cuoc(lt.hoithoai_id, thumuc)   # P13 T3-07 PD44: cuộc đã chọn mức thì giữ
             them["nhanh"] = _nhanh_cuoc(lt.hoithoai_id, thumuc)   # T8-06 (QĐ457 theo cuộc): đọc H07 lúc chạy lượt
             if not tiep:   # T121b-02 (QĐ479, QĐ543 K2): tối đa 06 đoạn kho của project cuộc, tìm theo câu hỏi mới
-                them["kho"] = kho_chen.khoi(lt.hoithoai_id, lt.nguoidung_id, hoi.get("noidung") or "", thumuc)
+                them["kho"] = kho_chen.khoi(lt.hoithoai_id, lt.nguoidung_id, hoi.get("noidung") or "", thumuc, nguon_ra=nk)
                 them["kho_pv"] = kho_congcu.pham_vi(lt.hoithoai_id, lt.nguoidung_id, thumuc)   # T121b-07: 02 công cụ Codex
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
                             ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
@@ -779,7 +809,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 tl = _ghi_tin(cn, lt.hoithoai_id, "ai",   # PD08: lượt dừng giữa chừng không ghi hồ sơ; P21 PD100 (f):
                               _tach_chon_nhanh(_tach_khoi_kynang(_tach_khoi_xungho(lt.nghe.chu_da_co() if lt.nghe else "")[0])[0])[0],   # khối dở
                               trangthai="dung", tra_loi_cho=hoi["id"],   # bị cắt, 0 đề xuất, 0 tin báo (CDA 16.1 (3))
-                              **({"phu": pb} if (pb := _tom_buoc(lt)) else {}))   # T7-05 PD56: số bước đã chạy tới lúc dừng
+                              **({"phu": pb} if (pb := _tom_buoc(lt, nk)) else {}))   # T7-05 PD56: số bước đã chạy tới lúc dừng
+                _ten_nguon_kho(cn, lt.hoithoai_id, [tl])   # M11
             finally:
                 cn.close()
             chan = isinstance(e, congai.ChanCongCu)   # PD35: máy chủ dừng vì công cụ lạ – F04 chặn đã ghi ở `congai`
@@ -804,7 +835,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             return
         tl = _tra_loi(kq, lt.hoithoai_id, hoi["id"], thumuc, lt.nguoidung_id, luot_goc,
                       co_tep=co_tep, web_cu=web_cu,   # P21 PD105 (b): lượt có tệp đính kèm / chuỗi đã tra web
-                      phu_buoc=_tom_buoc(lt))         # T7-05 PD56
+                      phu_buoc=_tom_buoc(lt, nk))     # T7-05 PD56; M11: + nguồn kho
         ly_g02 = (kq["loi"] if kq.get("chan_congcu") else "không nguồn AI nào trả lời") if "loi" in kq else None   # C1
         luot.dong_g02(lt.id, "hong" if "loi" in kq else "xong", ly_g02, thumuc)
         if "loi" not in kq and kq.get("lichsu"):   # P13 T3-02: tóm nền sau lượt (cờ BẬT, nguồn có công cụ, > N)
@@ -1020,6 +1051,7 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
                 elif r[1] == "nguoi" and r[7]:   # 0.11.0 P17 T8-05 (CDA PT-T805-TEPTIN (b)): thẻ tệp đã gửi (TC_teptin)
                     t["tep"] = _tep_tin_nguoi(r[7], r[4])   # cách C (CDA 54.1): giờ gửi + 03 ngày
                 tin.append(t)
+            _ten_nguon_kho(cn, hoithoai_id, tin)   # M11 (C1): tên tài liệu lấy lúc đọc
             ket = [p for p in (_doc_phu(r[0]) for r in cn.execute(   # tin kết quả Lưu / Từ chối của CẢ cuộc (không chỉ trang này)
                 "SELECT phu_json FROM tinnhan WHERE hoithoai_id = ? AND vai = 'hethong' AND phu_json LIKE ?",
                 (hoithoai_id, '%"loai": "' + PHU_KET_DXK + '"%'))) if isinstance(p, dict) and p.get("loai") == PHU_KET_DXK]

@@ -3921,8 +3921,15 @@ function huTin(x) {   // tin đã lưu: ✓ "Đã chạy nn bước" gập sẵn
     + (g != null ? ' · ' + huSo(CHU_TC['6'][3], g) : '') + '</span>', ten.map(t => '<li>' + esc(huTen(t)) + '</li>'));
 }
 function huNguon(x) {   // "Nguồn · nn" gập sẵn dưới câu trả lời; link hiện tên miền (Diem_Thietke nhóm 5.2), mở thẻ mới
-  const ds = (x && x.phu && Array.isArray(x.phu.nguon_web) ? x.phu.nguon_web : []).map(u => { if (typeof u !== 'string' || !/^https?:\/\/\S+$/i.test(u)) return '';
+  // 0.12.1b M11 (QĐ820; bản vẽ M11 QĐ818; K21 QĐ819): mục tài liệu kho TRƯỚC mục web, đếm chung – "{tên} · {vị trí}" (Word chỉ
+  // tên); vị trí giữ 01 cụm (dấu cách không ngắt, Quychuan 121); bấm → Xem bản chữ trong ngăn kho (khnNguon)
+  const kho = (x && x.phu && Array.isArray(x.phu.nguon_kho) ? x.phu.nguon_kho : []).map(k => {
+    if (!k || typeof k.ten !== 'string' || !k.ten || typeof k.id !== 'string' || !KHN_MA_RE.test(k.id)) return '';
+    return '<li><a href="#" data-kho-nguon="' + esc(k.id) + '">' + esc(k.ten)
+      + (typeof k.vitri === 'string' && k.vitri ? ' · ' + esc(k.vitri).replace(/ /g, '\u00a0') : '') + '</a></li>'; }).filter(Boolean);
+  const web = (x && x.phu && Array.isArray(x.phu.nguon_web) ? x.phu.nguon_web : []).map(u => { if (typeof u !== 'string' || !/^https?:\/\/\S+$/i.test(u)) return '';
     try { return '<li><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(new URL(u).hostname) + '</a></li>'; } catch (e) { return ''; } }).filter(Boolean);
+  const ds = kho.concat(web);
   return ds.length ? huKhoi(huChev() + '<span>' + CHU_TC['14'][0] + ' · ' + hai(ds.length) + '</span>', ds, 'hu-nguon') : '';   // nút viền như TC_xuong (BV đã duyệt)
 }
 function huMo(nut) { const k = nut.closest('.hu-khoi'), d = k && k.querySelector('.hu-ds'); if (!d) return;
@@ -6526,6 +6533,7 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
 // ---- Bấm
 document.addEventListener('click', async ev => {
   if (ev.target.classList && ev.target.classList.contains('lop')) { dongHop(); return; }
+  const kn = ev.target.closest('[data-kho-nguon]'); if (kn) { ev.preventDefault(); khnNguon(kn.dataset.khoNguon); return; }   // M11: mục nguồn kho
   const t = ev.target.closest('button'); if (!t) { if (!ev.target.closest('.tha')) dongTha(); return; }
   const d = t.dataset;
   if ('chepKhoi' in d) { mdChepKhoi(t); return; }   // 0.11.0 T7-04 PD55: nút chép khối mã / lệnh / bảng
@@ -6736,7 +6744,9 @@ const CHU_KHN = {   // QĐ819 cột A; K07 chia 03 dạng theo CPO 11/12 00:04
   dong: 'Đóng', lai: 'Quay lại',
   // TẠM – M12 Khôi phục (QĐ817 dòng T121b-06; bản vẽ CDO điểm T4), chưa có trong QĐ819, CPO gom hỏi anh
   cu: 'Bản cũ', cuGoiy: 'Khôi phục là tải lại tệp gốc từ Google Drive rồi đọc lại.', cuThay: 'Đã thay · {ngày}', cuGo: 'Đã gỡ · {ngày}',
-  kp: 'Khôi phục', kpHoi: 'Khôi phục {tên}?', kpThan: 'Tải lại tệp gốc từ Google Drive và đọc lại.', kpThan2: '{tên} thành bản cũ.'};
+  kp: 'Khôi phục', kpHoi: 'Khôi phục {tên}?', kpThan: 'Tải lại tệp gốc từ Google Drive và đọc lại.', kpThan2: '{tên} thành bản cũ.',
+  daGo: 'Tài liệu này đã gỡ khỏi kho.'};   // TẠM – M11 bấm mục nguồn của tài liệu đã gỡ (QĐ820; chưa có trong QĐ819)
+const KHN_MA_RE = /^[0-9A-Z]{26}$/;   // mã H16 (ULID) – kiểm trước khi ghép đường gọi máy chủ (CDA M11-13)
 // giữ cụm trên 01 dòng (Quychuan 121) bằng dấu cách không ngắt – như bản vẽ cuối (CUM), không đổi chữ
 const KHN_CUM = ['ký tự', 'kết nối', 'tối đa', 'tài liệu', 'Nạp lại', 'nạp lại', 'Tách nhỏ', 'Tách tệp', 'Google Drive', 'bản cũ', 'bản mới', 'tệp này', 'Thư mục', 'trả lời',
   'còn lại', 'giữa chừng', '300 MB', 'trong kho', 'đã có', 'quá lớn', 'giống hệt', 'đọc xong', 'tới khi', 'tài khoản', 'không đọc', 'vẫn còn', 'đọc lỗi', 'vẫn dùng'];
@@ -6910,6 +6920,14 @@ async function khnXem(id) {
   const ma = KHN.ma; dongTha();
   let j; try { j = await api(khnDuong(ma, '/' + encodeURIComponent(id) + '/chu')); } catch (e) { khnBaoLoi(e); if (e.status === 404) khnTai(); return; }
   if (KHN.ma !== ma || !$('#khn')) return; KHN.xem = j; khnVeDau(); khnVeThan(); const n = $('#khn-dau [data-khn-lai]'); if (n) n.focus();
+}
+async function khnNguon(id) {   // M11 (C6): bấm mục nguồn kho → Xem bản chữ (K11a) trong ngăn kho của thư mục cuộc; đã gỡ (404) → câu TẠM
+  const ma = KHN.chip; if (!ma || typeof id !== 'string' || !KHN_MA_RE.test(id)) return;
+  let j; try { j = await api(khnDuong(ma, '/' + encodeURIComponent(id) + '/chu')); }
+  catch (e) { if (e.status === 404) bao(khnNb(CHU_KHN.daGo), 'thongtin'); else khnBaoLoi(e); return; }
+  if (KHN.ma !== ma || !$('#khn')) await khnMo(ma);
+  if (KHN.ma !== ma || !$('#khn')) return;
+  KHN.xem = j; khnVeDau(); khnVeThan(); const n = $('#khn-dau [data-khn-lai]'); if (n) n.focus();
 }
 function khnLai() { KHN.xem = null; KHN.cuMo = false; KHN.cu = null; khnVeDau(); khnVeThan(); khnTai(); }
 function khnChonTep(cach, id) {   // Nạp (nhiều tệp) / Thay (01 tệp) – 01 ô chọn tệp ẩn dùng chung

@@ -670,6 +670,15 @@ class Nghe:
         self.chu: list[str] = []   # chữ đã phát của nguồn đang trả lời (bỏ khi sang nguồn kế; phần đã có khi Dừng)
         self.nguon: list[str] = []   # T7-05 PD56: địa chỉ nguồn web của nguồn đang trả lời (≤ NGUON_TOIDA, http(s), ≤ 500 ký tự)
         self.co_buoc = False   # T7-05: nguồn đang trả lời đã chạy ≥ 01 bước
+        # 0.12.1b M11 (QĐ820 B; CDA 6.23 C2, C3, C5): tài liệu kho nguồn đang trả lời đã tự đọc [{id, vitri}] (Codex công cụ kho,
+        # Claude `Read` qua móc) – bỏ khi sang nguồn / tài khoản kế (`lam_lai`)
+        self.kho: list[dict] = []
+        self._khoa_kho = threading.Lock()
+
+    def them_kho(self, ds) -> None:
+        from maychu.hethong.mohinh import kho_chen
+        with self._khoa_kho:
+            self.kho = kho_chen.gop_nguon(self.kho, ds)
 
     def them_chu(self, them: str) -> None:
         if them:
@@ -694,9 +703,11 @@ class Nghe:
     def lam_lai(self) -> None:
         """CDA (5): nguồn trước đã đẩy chữ rồi không trả lời xong → trang bỏ phần đã hiện.
         T7-05 (CDA N-T705-1): cả khi nguồn trước chỉ mới chạy bước / gom link (0 chữ) – bỏ cả 03 và phát `lam_lai`."""
-        if self.chu or self.nguon or self.co_buoc:
+        if self.chu or self.nguon or self.co_buoc or self.kho:   # M11 (CDA 6.27 (a)): lần hỏng chỉ mới đọc kho cũng bỏ
             self.chu.clear()
             self.nguon.clear()   # T7-05: nguồn web theo nguồn AI đã trả lời
+            with self._khoa_kho:
+                self.kho = []
             self.co_buoc = False
             self.phat("lam_lai")
 
@@ -987,6 +998,9 @@ class _CongCuKn:
                 if self.da_doc + len(r["chu"]) > self.tran_tong:
                     return _tra_cc(lichsu_tc.CHU["N43"].format(n=lichsu_tc.so_cham(self.tran_tong)), False)
                 self.da_doc += len(r["chu"])
+                n = _NGHE.get()
+                if n is not None and r.get("nguon"):   # M11 (C2): chỉ lần trả thành công tới AI mới ghi nguồn
+                    n.them_kho(r["nguon"])
             return _tra_cc(r["chu"], r["ok"])
         if ten == lichsu_tc.CHU["N19"] and self.goi_ls is not None:
             return self._doc_moi(lambda: lichsu_tc.doc_lichsu(self.goi_ls, p.get("arguments")), lichsu_tc.CHU["N22_loi"])
@@ -1668,11 +1682,75 @@ def kho_claude(pv: dict | None, thumuc_luot: Path | None) -> dict | None:
         chu = "\n\n".join([dau, mo, "\n".join(ds), *([CHU_KHO_CL["bo"].format(k=f"{bo:02d}")] if bo else []), dong])
         thu_dau = loidan.tao_thumuc(goc / loidan.TAM_LUOT / loidan.DUYET / Path(thumuc_luot).name)
         (thu_dau / "kho_dem").unlink(missing_ok=True)   # 01 lần dựng = 01 lần chạy CLI mới (đổi tài khoản): đếm lại từ 0
-        tep_pv = loidan.ghi_tep(thu_dau / "kho.json", json.dumps({"kho": str(thu), "h16": h16, "dem": str(thu_dau / "kho_dem")}))
-        return {"kho": thu, "bo": phan[0], "cam": cam, "pv": tep_pv, "chu": chu}
+        (thu_dau / "kho_ghi").unlink(missing_ok=True)   # M11 (C5): nguồn Claude tự đọc chỉ của lần chạy này
+        tep_pv = loidan.ghi_tep(thu_dau / "kho.json", json.dumps({"kho": str(thu), "h16": h16, "dem": str(thu_dau / "kho_dem"),
+                                                                 "ghi": str(thu_dau / "kho_ghi")}))
+        moc = {}
+        for x in h16:   # M11 (C4): mốc bản chữ lúc dựng – đổi giữa lượt thì vị trí null, không đoán
+            try:
+                st = (thu / f"{x}.md").stat()
+                moc[x] = (st.st_size, st.st_mtime_ns)
+            except OSError:
+                pass
+        return {"kho": thu, "bo": phan[0], "cam": cam, "pv": tep_pv, "chu": chu, "ghi": str(thu_dau / "kho_ghi"), "h16": h16,
+                "h15": pv["h15"], "thumuc": thumuc, "moc": moc}
     except Exception:  # noqa: BLE001 - Đ6: dựng lỗi → không mở kho, lượt vẫn chạy
         logging.getLogger(__name__).warning("Không mở kho cho lượt Claude (dựng luật lỗi)", exc_info=True)
         return None
+
+
+GHI_KHO_TRAN, GHI_KHO_DONG = 65536, 200   # M11 (CDA M11-8): đọc tệp ghi tối đa 64 KB, 200 dòng
+_RE_GHI_KHO = re.compile(r"([0-9A-Z]{26})\t(\d{1,9})")
+
+
+def _vitri_dong(kc: dict, h16: str, off: int, hop_le: set) -> str | None:
+    """M11 (C4): số dòng `Read` → tiêu đề `##` gần nhất phía trên trong bản chữ (máy chủ đặt). Tài liệu không còn hợp lệ / bản
+    chữ khác mốc lúc dựng → None."""
+    from maychu.hethong.mohinh import kho_chen
+    if h16 not in hop_le:
+        return None
+    p = Path(kc["kho"]) / f"{h16}.md"
+    try:
+        st = p.stat()
+        if (st.st_size, st.st_mtime_ns) != tuple((kc.get("moc") or {}).get(h16) or ()):
+            return None
+        td = None
+        with open(p, encoding="utf-8", errors="replace") as f:
+            for i, d in enumerate(f, 1):
+                if i > off:
+                    break
+                if d.startswith("## "):
+                    td = d[3:].strip()
+        return kho_chen.vitri_tu_tieude(td)
+    except OSError:
+        return None
+
+
+def doc_ghi_kho(kc: dict | None) -> list[dict]:
+    """M11 (QĐ820 B; CDA 6.23 C4, 6.27 M11-8): đọc tệp ghi của móc sau lần chạy Claude trả lời được → [{id, vitri}]. Chỉ nhận
+    mã có trong phạm vi lượt (`kc["h16"]`); dòng hỏng bỏ qua; có trần đọc. Lỗi → [] (lượt vẫn ghi tin)."""
+    if not kc or not kc.get("ghi"):
+        return []
+    import logging
+    try:
+        from maychu.dulieu import chimuc
+        from maychu.hethong.mohinh import kho_chen
+        p = Path(kc["ghi"])
+        if not p.is_file():
+            return []
+        with open(p, "rb") as f:
+            tho = f.read(GHI_KHO_TRAN)
+        dau = set(kc.get("h16") or [])
+        nay = set(chimuc._h16_hop_le(kc.get("thumuc"), [kc["h15"]]))
+        ra = []
+        for d in tho.decode("utf-8", "replace").splitlines()[:GHI_KHO_DONG]:
+            m = _RE_GHI_KHO.fullmatch(d)
+            if m and m.group(1) in dau:
+                ra.append({"id": m.group(1), "vitri": _vitri_dong(kc, m.group(1), int(m.group(2)), nay)})
+        return kho_chen.gop_nguon(ra)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("Chưa đọc được nguồn kho Claude đã đọc", exc_info=True)
+        return []
 
 
 def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None, ghi_tep: bool = False, nhanh: bool = False,
@@ -1915,6 +1993,9 @@ def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None)
         # T9-01 PD66 (CDA (c), (f)): lượt chạy tiếp sau duyệt (P19 `_TIEP`, câu rỗng) KHÔNG hỏi lại – Tasklist T9-01 không
         # nêu, giữ cách cũ (Hàng chờ CPO)
         kq = _goi_claude_chay(lenh, taikhoan, cau, mohinh, cli, ghi_tep, hoi_lai=not tiep)
+        n = _NGHE.get() if cli is None else None
+        if n is not None and _KHO_CL.get():   # M11 (C3–C5): lần chạy Claude trả lời được → nguồn tự đọc của chính lần này
+            n.them_kho(doc_ghi_kho(_KHO_CL.get()))
         if kn:
             kq["kynang_dung"] = _dung_a(kn)   # PD33 cách A; C1: 01 kỹ năng + 01 phụ lục, E1: kèm kieu / goc
         return kq

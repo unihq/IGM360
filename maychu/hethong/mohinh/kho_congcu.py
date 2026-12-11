@@ -149,9 +149,10 @@ def _vo(viec: str) -> int:
     return len(_khung(viec, ""))
 
 
-def xep(dau: str, muc: list[tuple[str, str]], tran: int, loai: str, cach: str) -> str:
+def xep(dau: str, muc: list[tuple[str, str]], tran: int, loai: str, cach: str, dem: list | None = None) -> str:
     """`render_budget`: `muc` = (nhãn ngắn, chữ), tốt nhất trước. Mục đầu luôn vào (cắt cứng nếu tự nó vượt trần); các mục
-    sau vào theo thứ tự khi còn chỗ cho cả dòng phần bị bỏ; phần không vào được đếm và nêu tên. Kết quả ≤ `tran`."""
+    sau vào theo thứ tự khi còn chỗ cho cả dòng phần bị bỏ; phần không vào được đếm và nêu tên. Kết quả ≤ `tran`.
+    M11: `dem` (nếu có) nhận số mục đã vào."""
     def dong_bo(bo) -> str:
         ten = "; ".join(n for n, _ in bo[:SO_TEN_BO]) + ("; …" if len(bo) > SO_TEN_BO else "")
         return CHU["bo"].format(k=_so(len(bo)), loai=loai, tran=_ngan(tran), ten=ten, cach=cach)
@@ -167,6 +168,8 @@ def xep(dau: str, muc: list[tuple[str, str]], tran: int, loai: str, cach: str) -
         ra.append(chu)
         co += len(chu) + 2
     bo = muc[len(ra) - 1:]
+    if dem is not None:
+        dem.append(len(ra) - 1)
     if bo:
         ra.append(dong_bo(bo))
     return "\n\n".join(ra)
@@ -202,6 +205,11 @@ def theo_dong(dau: str, dong: list[str], dong_dau: int, tran: int, h16: str, muc
                                 tiep=f"{tiep}, tu_kytu = {cat_o}" if cat_o is not None else tiep))
 
 
+def _nguon(doan: list[dict]) -> list[dict]:
+    from maychu.hethong.mohinh import kho_chen
+    return kho_chen.nguon_cua_doan(doan)
+
+
 def _chuan(s: str) -> str:
     s = unicodedata.normalize("NFD", str(s or "").casefold()).replace("đ", "d")
     return re.sub(r"\s+", " ", "".join(c for c in s if not unicodedata.combining(c))).strip()
@@ -235,7 +243,8 @@ class KhoCongCu:
 
     # ---- 02 công cụ
     def xu_ly(self, ten: str, thamso) -> dict:
-        """01 lần gọi: {ok, chu}. Lần thứ 04 trở đi → từ chối (đếm cả lần gọi sai tham số – chặn vòng lặp)."""
+        """01 lần gọi: {ok, chu} (+ `nguon` [{id, vitri}] khi ok – M11 C2: mã lấy từ kết quả máy chủ, không từ tham số AI).
+        Lần thứ 04 trở đi → từ chối (đếm cả lần gọi sai tham số – chặn vòng lặp)."""
         with self._khoa:
             self.lan += 1
             lan = self.lan
@@ -256,14 +265,14 @@ class KhoCongCu:
         if not kq["doan"]:
             return {"ok": True, "chu": CHU["khong_khop"]}
         ten = self._ten(list(dict.fromkeys(d["h16"] for d in kq["doan"])))
-        muc = []
+        muc, k = [], []
         for d in kq["doan"]:
             t = ten.get(d["h16"]) or d["h16"]
             muc.append((f"đoạn {d['id']} ({t})",
                         CHU["muc_doan"].format(id=d["id"], ten=t, h16=d["h16"], vitri=d["tieude"] or CHU["vitri_trong"],
                                                a=d["dong_dau"], b=d["dong_cuoi"], chu=d["noidung"])))
-        than = xep("", muc, TRAN_TIM - _vo("tim"), CHU["loai_doan"], CHU["cach_doan"]).lstrip("\n")
-        return {"ok": True, "chu": _khung("tim", than)}
+        than = xep("", muc, TRAN_TIM - _vo("tim"), CHU["loai_doan"], CHU["cach_doan"], k).lstrip("\n")
+        return {"ok": True, "chu": _khung("tim", than), "nguon": _nguon(kq["doan"][:k[0]])}
 
     def _doc(self, ts) -> dict:
         if not isinstance(ts, dict) or not set(ts) <= {"doan", "tailieu", "muc", "tu_dong", "tu_kytu"}:
@@ -290,12 +299,14 @@ class KhoCongCu:
             return {"ok": False, "chu": CHU["khong_co"]}
         ten = self._ten([ds[0]["h16"]])
         t = ten.get(ds[0]["h16"]) or ds[0]["h16"]
+        ds = sorted(ds, key=lambda d: (d["id"] != doan, d["dong_dau"]))
         muc = [(f"đoạn {d['id']}", CHU["muc_doan"].format(id=d["id"], ten=t, h16=d["h16"],
                                                           vitri=d["tieude"] or CHU["vitri_trong"], a=d["dong_dau"],
                                                           b=d["dong_cuoi"], chu=d["noidung"]))
-               for d in sorted(ds, key=lambda d: (d["id"] != doan, d["dong_dau"]))]
-        than = xep("", muc, TRAN_DOC - _vo("doc"), CHU["loai_doan"], CHU["cach_doan"]).lstrip("\n")
-        return {"ok": True, "chu": _khung("doc", than)}
+               for d in ds]
+        k: list[int] = []
+        than = xep("", muc, TRAN_DOC - _vo("doc"), CHU["loai_doan"], CHU["cach_doan"], k).lstrip("\n")
+        return {"ok": True, "chu": _khung("doc", than), "nguon": _nguon(ds[:k[0]])}
 
     def _doc_tailieu(self, h16: str, muc: str | None, tu: int | None, kt: int = 0) -> dict:
         if h16 not in self._hop_le():
@@ -318,14 +329,23 @@ class KhoCongCu:
             a, b, ten_muc = 0, len(dong), None
             dau = CHU["dau_tl"].format(ten=ten, h16=h16, n=len(dong))
             if tu is None and cm and len(chu) > tran:
-                return {"ok": True, "chu": _khung("doc", self._muc_luc(ten, h16, chu, dong, cm, tran))}
+                return {"ok": True, "chu": _khung("doc", self._muc_luc(ten, h16, chu, dong, cm, tran)),
+                        "nguon": [{"id": h16, "vitri": None}]}
         if tu is not None:
             if not a < tu <= b:
                 return {"ok": False, "chu": CHU["het_dong"].format(a=a + 1, b=b)}
             a = tu - 1
             if kt and kt >= len(dong[a]):
                 return {"ok": False, "chu": CHU["sai_thamso"]}   # M14: tu_kytu < độ dài dòng
-        return {"ok": True, "chu": _khung("doc", theo_dong(dau, dong[a:b], a + 1, tran, h16, ten_muc, kt))}
+        if ten_muc is not None:   # M11 (C4): đọc 01 mục → vị trí của mục; đọc tiếp từ dòng → mục gần nhất phía trên
+            vt = ten_muc
+        elif tu is not None:
+            vt = next((t for i, t in reversed(cm) if i <= a), None)
+        else:
+            vt = None   # cả tài liệu: không thuộc 01 trang
+        from maychu.hethong.mohinh import kho_chen
+        return {"ok": True, "chu": _khung("doc", theo_dong(dau, dong[a:b], a + 1, tran, h16, ten_muc, kt)),
+                "nguon": [{"id": h16, "vitri": kho_chen.vitri_tu_tieude(vt)}]}
 
     @staticmethod
     def _tim_muc(cm: list[tuple[int, str]], muc: str):

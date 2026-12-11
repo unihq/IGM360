@@ -40,6 +40,54 @@ THE_DONG = '</tai_lieu_kho ma="{ma}">'
 _THE_MO_RE = re.compile(r'<tai_lieu_kho ma="([0-9a-f]{16})">')
 
 
+# 0.12.1b M11 (QĐ820 cách B; CDA phiếu 24 mục 6.23 C1, C6): mục tài liệu kho trong khối "Nguồn" của tin AI – `phu_json`
+# khóa `nguon_kho` = [{id, vitri}] (0 tên, 0 chữ tài liệu; tên lấy lúc đọc tin – `trochuyen._ten_nguon_kho`)
+NGUON_TOIDA = 20    # C6: trần mục / tin
+VITRI_DAI = 80      # CDA M11-1: vị trí ≤ 80 ký tự
+MA_H16 = re.compile(r"^[0-9A-Z]{26}$")   # mã H16 (ULID – `maso.tao`)
+_VT_TRANG = re.compile(r"^trang (\d{1,6})$")
+_VT_TTINH = re.compile(r"^(trang tính .+), hàng \d+–\d+$")
+
+
+def vitri_tu_tieude(tieude) -> str | None:
+    """Tiêu đề đoạn (máy chủ đặt – `kho.dung_md`) → vị trí hiện ở mục nguồn (K21): PDF "trang N"; Excel "trang tính X" (bỏ
+    phần hàng); Word "văn bản" / rỗng / lạ → None (chỉ hiện tên)."""
+    t = " ".join(str(tieude or "").split())
+    m = _VT_TRANG.match(t)
+    if m:
+        return f"trang {int(m.group(1))}"
+    m = _VT_TTINH.match(t)
+    if m:
+        return m.group(1)[:VITRI_DAI].rstrip()
+    return None
+
+
+def gop_nguon(*ds) -> list[dict]:
+    """C6: gộp các danh sách {id, vitri} theo thứ tự đưa vào (gửi kèm trước, tự đọc sau), bỏ trùng {id, vitri}, bỏ mục hỏng,
+    tối đa `NGUON_TOIDA`."""
+    ra, da = [], set()
+    for d in ds:
+        for x in d or []:
+            if not isinstance(x, dict) or not isinstance(x.get("id"), str) or not MA_H16.match(x["id"]):
+                continue
+            vt = x.get("vitri")
+            if vt is not None and (not isinstance(vt, str) or not vt or len(vt) > VITRI_DAI):
+                continue
+            k = (x["id"], vt)
+            if k in da:
+                continue
+            da.add(k)
+            ra.append({"id": x["id"], "vitri": vt})
+            if len(ra) >= NGUON_TOIDA:
+                return ra
+    return ra
+
+
+def nguon_cua_doan(doan: list[dict]) -> list[dict]:
+    """{id, vitri} của các đoạn (đã đưa cho AI), theo thứ tự, bỏ trùng."""
+    return gop_nguon([{"id": d.get("h16"), "vitri": vitri_tu_tieude(d.get("tieude"))} for d in doan or []])
+
+
 def _so(n: int) -> str:
     return f"{n:02d}" if 0 <= n < 10 else str(n)
 
@@ -102,8 +150,10 @@ def mo_dong(cau: str) -> tuple[int | None, int | None]:
     return m.start(), (k if k >= 0 else None)
 
 
-def khoi(hoithoai_id: str | None, nguoidung_id: str, cau: str, thumuc: Path | None = None) -> str | None:
-    """Khối chèn của 01 lượt Trò chuyện, hoặc None (cuộc ngoài project, 0 đoạn khớp, lỗi – lượt vẫn chạy)."""
+def khoi(hoithoai_id: str | None, nguoidung_id: str, cau: str, thumuc: Path | None = None,
+         nguon_ra: list | None = None) -> str | None:
+    """Khối chèn của 01 lượt Trò chuyện, hoặc None (cuộc ngoài project, 0 đoạn khớp, lỗi – lượt vẫn chạy).
+    M11 (C1): `nguon_ra` (danh sách bên gọi đưa vào) nhận thêm {id, vitri} của các đoạn ĐÃ vào khối."""
     if not hoithoai_id or not (cau or "").strip():
         return None
     try:
@@ -124,4 +174,6 @@ def khoi(hoithoai_id: str | None, nguoidung_id: str, cau: str, thumuc: Path | No
                    nguoi_id=nguoidung_id, thumuc=thumuc)
     except Exception:  # noqa: BLE001
         log.warning("Chưa ghi F04 đoạn kho", exc_info=True)
+    if nguon_ra is not None:
+        nguon_ra.extend(nguon_cua_doan(vao))
     return chu

@@ -15,7 +15,9 @@ lớp thêm, chỉ xét đường NẰM TRONG thư mục kho (theo chữ hoặc 
       đoạn (A4);
   (4) đếm lần chạm kho trong khóa tệp (`flock` – các lần gọi cùng 01 tin chạy SONG SONG, E7): lần thứ 04 → `deny` (A3);
   (5) đạt → không trả quyết định (luật CLI quyết). Đường ngoài kho (tệp đính kèm của lượt) → không đếm.
-Đ7: không ghi tham số, không ghi chữ tài liệu ở đâu cả.
+Đ7: không ghi tham số, không ghi chữ tài liệu ở đâu cả. 0.12.1b M11 (QĐ820 B; CDA 6.23 C3, 6.27 (b)): `Read` đạt bước (4) →
+ghi thêm 01 dòng `<H16>\t<offset>` vào tệp `pv["ghi"]` (máy chủ đặt đường, cùng thư mục `_duyet/<lượt>`) TRONG cùng khóa
+đếm – H16 lấy từ tên tệp thật đã qua bước (2), offset số nguyên ≥ 1 (thiếu / hỏng → 1). Lần bị từ chối, Grep / Glob: không ghi.
 """
 import json
 import os
@@ -73,8 +75,9 @@ def _khoa(fd: int, bat: bool) -> None:
     fcntl.flock(fd, fcntl.LOCK_EX if bat else fcntl.LOCK_UN)
 
 
-def _dem(tep: str) -> int:
-    """Tăng số đếm trong khóa tệp; trả số sau khi tăng."""
+def _dem(tep: str, ghi: tuple[str, str] | None = None) -> int:
+    """Tăng số đếm trong khóa tệp; trả số sau khi tăng. M11: `ghi` = (tệp ghi, dòng) – lần còn trong trần thì ghi 01 dòng
+    (01 lần `write`, nối cuối) TRƯỚC khi mở khóa."""
     fd = os.open(tep, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         _khoa(fd, True)
@@ -87,6 +90,15 @@ def _dem(tep: str) -> int:
         os.lseek(fd, 0, 0)
         os.ftruncate(fd, 0)
         os.write(fd, str(n).encode())
+        if ghi is not None and n <= TOIDA_LAN:
+            try:
+                g = os.open(ghi[0], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+                try:
+                    os.write(g, (ghi[1] + "\n").encode("ascii"))
+                finally:
+                    os.close(g)
+            except (OSError, UnicodeError):
+                pass   # ghi nguồn lỗi không đổi quyết định đọc
         _khoa(fd, False)
         return n
     finally:
@@ -159,8 +171,13 @@ def xet(v, pv: dict | None) -> tuple[str | None, str]:
                         LY_DO["dong_dai"] if dmax > DONG_TOIDA else "")   # (3)
         except OSError:
             return "deny", LY_DO["khong_co"]
+    ghi = None
+    if ten == "Read" and isinstance(pv.get("ghi"), str) and pv["ghi"]:
+        off = ti.get("offset")
+        off = off if isinstance(off, int) and not isinstance(off, bool) and 0 < off < 10 ** 9 else 1
+        ghi = (pv["ghi"], os.path.basename(that)[:-3] + "\t" + str(off))
     try:
-        if _dem(pv["dem"]) > TOIDA_LAN:
+        if _dem(pv["dem"], ghi) > TOIDA_LAN:
             return "deny", LY_DO["het_lan"]                           # (4)
     except (OSError, KeyError, TypeError):
         return "deny", LY_DO["het_lan"]
