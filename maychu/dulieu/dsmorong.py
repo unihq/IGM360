@@ -39,7 +39,7 @@ KHOITAO = {
     "ds_loai_suviec": ["anh_sua", "anh_tuchoi", "anh_duyet", "viec_hong", "viec_dat", "sua_nhieu", "anh_tralo_truoc",
                        "giaoviec_phanhoi", "traodoi_khach", "lenh_hoc", "lenh_chungcat", "bien_dong",
                        "anh_thich", "anh_khongthich", "anh_haihuoc", "anh_ghim", "nap_dong", "dung_dong", "danhgia_dong", "anh_sua_dong"],
-    "ds_nguon_suviec": ["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm"],
+    "ds_nguon_suviec": ["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm", "sotrithuc"],   # 0.12.4 T124-05: sotrithuc (CDA 6.37.35)
     # Y22a (QĐ161, PTD-05): 09 hãng AI; mỗi mục kèm đường gọi mặc định (địa chỉ công khai của hãng) và cách gọi mặc định.
     # G06 `diachi_goc` trống thì lấy đường mặc định ở đây (01 nơi, QĐ85). `tukhai`: người dùng điền đường gọi.
     "ds_hang_ai": [
@@ -54,6 +54,10 @@ KHOITAO = {
         {"ma": "tukhai", "diachi": None, "cach_goi": None},
     ],
 }
+
+# Giá trị thêm vào danh sách SAU khi danh sách đã khởi tạo ở bản trước (khoi_tao chỉ ghi khi chưa có dòng): bo_sung() thêm
+# vào dòng đang dùng của máy chủ cũ. 0.12.4 T124-05 (CDA phiếu 24 mục 6.37.35): T01 `anh_sua_dong` ghi từ màn sổ tri thức.
+BO_SUNG = {"ds_nguon_suviec": ["sotrithuc"]}
 
 # Cột → thông số cho bảng trong Dulieu_Chinh (lớp 2). Cột chung số liệu (nhóm C có `thitruong`) thêm tự động.
 ANH_XA = {
@@ -108,6 +112,30 @@ def khoi_tao(cn: sqlite3.Connection) -> int:
         cn.execute("INSERT INTO thongso (id, ten, giatri, kieu, donvi, hieuluc_tu, nguoi_dat, ghichu, tao_luc)"
                    " VALUES (?, ?, ?, 'danhsach', '', ?, 'hethong', 'Giá trị khởi tạo theo thiết kế mục 0.6', ?)",
                    (maso.tao(), ten, json.dumps(gt, ensure_ascii=False), muigio.ngay_so_lieu(bay).isoformat(), muigio.gio_luu(bay)))
+        them += 1
+    return them
+
+
+def bo_sung(cn: sqlite3.Connection) -> int:
+    """BO_SUNG: dòng đang dùng thiếu giá trị → đóng hạn dòng đó, thêm 01 dòng mới = danh sách đang dùng (giữ giá trị người dùng
+    đã thêm) + giá trị thiếu (thiết kế P01: không sửa giá trị dòng cũ). Chạy lại: 0 dòng. Trả số dòng đã thêm."""
+    bay = muigio.bay()
+    ngay = muigio.ngay_so_lieu(bay).isoformat()
+    them = 0
+    for ten, ds in BO_SUNG.items():
+        d = cn.execute(f"SELECT t.giatri FROM thongso t WHERE t.ten = ? AND {_DANG_DUNG} ORDER BY t.hieuluc_tu DESC, t.tao_luc DESC LIMIT 1",
+                       (ten,)).fetchone()
+        if not d:
+            continue   # chưa có dòng: khoi_tao ghi đủ KHOITAO
+        hien = json.loads(d[0]) if d[0] else []
+        thieu = [x for x in ds if x not in hien]
+        if not thieu:
+            continue
+        cn.execute("UPDATE thongso SET hieuluc_den = ? WHERE ten = ? AND congty_id IS NULL AND hieuluc_den IS NULL", (ngay, ten))
+        cn.execute("INSERT INTO thongso (id, ten, giatri, kieu, donvi, hieuluc_tu, nguoi_dat, ghichu, tao_luc)"
+                   " VALUES (?, ?, ?, 'danhsach', '', ?, 'hethong', ?, ?)",
+                   (maso.tao(), ten, json.dumps(hien + thieu, ensure_ascii=False), ngay, "Bổ sung giá trị bản mới: " + ", ".join(thieu),
+                    muigio.gio_luu(bay)))
         them += 1
     return them
 

@@ -150,7 +150,7 @@ def _t01(ma: str, ma_dong: str, commit: str | None, lydo: str | None, thumuc) ->
     if not commit:
         return
     try:
-        suviec.ghi("anh_sua_dong", "trochuyen", "trithuc", ma_dong, khoa_chongtrung=f"anh_sua_dong:{ma}:{commit}",
+        suviec.ghi("anh_sua_dong", "sotrithuc", "trithuc", ma_dong, khoa_chongtrung=f"anh_sua_dong:{ma}:{commit}",
                    bonao=ma, trithuc_ma=ma_dong, lydo_chu=lydo, thumuc=thumuc)
     except Exception:  # noqa: BLE001
         log.warning("suviec: không ghi được sự việc người dùng sửa mục", exc_info=True)

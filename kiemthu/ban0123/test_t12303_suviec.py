@@ -50,7 +50,7 @@ class KiemT12303Ghi(NenT01):
             khoitao.tao_het(self.dl)
         d = dict(self.dc("SELECT ten, giatri FROM thongso WHERE ten IN ('ds_loai_suviec', 'ds_nguon_suviec')"))
         self.assertEqual(len(json.loads(d["ds_loai_suviec"])), 20)
-        self.assertEqual(json.loads(d["ds_nguon_suviec"]), ["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm"])
+        self.assertEqual(json.loads(d["ds_nguon_suviec"]), ["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm", "sotrithuc"])   # 0.12.4 T124-05 (CDA 6.37.35)
         self.assertEqual(self.dc("SELECT count(*) FROM thongso WHERE ten LIKE 'ds\\_%suviec' ESCAPE '\\'"), [(2,)])
         self.assertEqual(len(dsmorong.KHOITAO), 23)
 

@@ -711,8 +711,8 @@ async function vaoPhanMem() {
   $('#tk-chu').textContent = chu.slice(0, 1).toUpperCase(); $('#tk-ten').textContent = chu;
   D.hetLuc = toi.het_luc; S.g = '02'; S.dn = 'matkhau'; if (toi.muigio) MUI = toi.muigio;   // QĐ636
   D.vaiTro = toi.vaitro;   // 0.11.0 P21 PD113: thẻ đề xuất kỹ năng – 02 nút chỉ Chủ (K17 cho người khác; máy chủ vẫn chặn 403)
-  if (typeof bnLoiVao === 'function') bnLoiVao();   // 0.12.4 T124-05: lối vào Bộ não chỉ Chủ (QĐ483)
   if (typeof datXh === 'function') datXh(toi);   // PD09 (QĐ598): xưng hô theo hồ sơ người đăng nhập
+  if (typeof bnLoiVao === 'function') bnLoiVao();   // 0.12.4 T124-05: lối vào Bộ não chỉ Chủ (QĐ483); gọi sau datXh (dòng phụ có mẫu xưng hô)
   try { D.anToan = !!(await (await fetch('/suckhoe', {cache: 'no-store'})).json()).an_toan; } catch (e) { D.anToan = false; }
   if (D.anToan) { S.trang = '09'; S.tab = 'capnhat'; ve(); napTab(); return; }   // 0.7.9 lớp 2: chỉ mở Cài đặt › Cập nhật
   if (/^#nguon(-loi)?$/.test(location.hash)) {   // 0.12.1a T121a-05: Google chuyển về `/#nguon` → mở màn 11
@@ -7023,13 +7023,13 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 // T1-01…T1-13, T2-01…T2-03, T7-01, T7-09, T7-10 – duyệt 01 lần cuối bản): màn Bộ não › Tệp tin. Cây thư mục thật của bộ não
 // (đường cây tệp T124-09 máy chủ, chỉ đọc ở task này) + sổ tri thức 04 tệp (xem, sửa, gỡ, luôn gửi, hoàn tác – /bonao/{ma}/trithuc).
 // Chỉ Chủ (QĐ483, CDA S7): vai khác không có lối vào; máy chủ vẫn chặn 403. Chữ từ tệp luôn qua esc() (CDA: dòng có <script>).
-const CHU_BN = {bn: 'Bộ não', bnPhu: 'Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được', chung: 'Bộ não chung',   // T1-01 TẠM
+const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : String)('Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được'), chung: 'Bộ não chung',   // T1-01 TẠM
   tep: 'Tệp tin', tim: 'Tìm ghi chú…', timRong: 'Không có ghi chú nào tên khớp "{q}".', cam: 'Phần mềm tự quản lý tệp này, không sửa, không xóa được.',   // T7-01, T7-10, T7-09
   soMuc: '{n} mục đang hiệu lực', soCho: ' · {c} mục chờ rà', choRa: 'Chờ rà', luonGui: 'Luôn gửi', khoa: 'Khóa', hetHl: 'Hết hiệu lực',   // T1-02…T1-06 TẠM
   nguon: 'Nguồn: {tên}', tc: 'trò chuyện {ngày}', tu: 'từ {ngày}', rr: 'Rủi ro', ch: 'Cơ hội',   // T1-07 TẠM; S13 (QĐ570)
   sua: 'Sửa', thoiGui: 'Thôi luôn gửi', go: 'Gỡ', suaT: 'Sửa mục tri thức', goT: 'Gỡ mục này?',   // T1-08…T1-10 TẠM
-  goThan: 'AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.', daGo: 'Đã gỡ mục tri thức.', daSua: 'Đã lưu mục tri thức.',   // T1-11…T1-13 TẠM
-  lyDo: 'Lý do (không bắt buộc)', lyDoGy: 'Ghi ngắn vì sao {gọi} sửa hoặc gỡ mục này', luu: 'Lưu', huy: 'Hủy', noiDung: 'Nội dung',   // T2-01…T2-03
+  goThan: () => (typeof xh === 'function' ? xh : String)('AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.'), daGo: 'Đã gỡ mục tri thức.', daSua: 'Đã lưu mục tri thức.',   // T1-11…T1-13 TẠM
+  lyDo: 'Lý do (không bắt buộc)', lyDoGy: () => (typeof xh === 'function' ? xh : String)('Ghi ngắn vì sao {gọi} sửa hoặc gỡ mục này'), luu: 'Lưu', huy: 'Hủy', noiDung: 'Nội dung',   // T2-01…T2-03
   hoanTac: 'Hoàn tác', dong: 'Đóng', lai: 'Quay lại', them: 'Thêm thao tác',
   // TẠM-CDO (chưa có trong Danhsach_Chu_Tam_0124 – CTO đặt tạm, chờ CDO soạn A/B): câu báo lỗi theo mã máy chủ
   loi: {khoa_bimat: 'Lý do có chuỗi giống khóa bí mật, chưa lưu.', chen_lenh: 'Lý do có câu giống lệnh cho AI, chưa lưu.',
@@ -7040,7 +7040,6 @@ const BN_TRI = {'suthat.md': 'suthat', 'trithuc.md': 'trithuc', 'quyetdinh.md': 
 const BN_TRAN = {lydo: 300, noidung: 1000};   // máy chủ: sotrithuc.TRAN_LYDO, trithuc.TRAN_NOIDUNG
 const BN = {ma: 'chung', cay: {}, ghim: [], mo: new Set(), chon: '', xem: null, q: '', het: false, man: 'cay', lan: 0, sua: null, goMa: null};
 const bnI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'], m, c || 16);
-const bnX = t => cum(xh(t));
 const bnD = (s, o) => Object.keys(o).reduce((a, k) => a.split('{' + k + '}').join(o[k]), s);
 const bnApi = (duoi, than) => api('/bonao/' + encodeURIComponent(BN.ma) + duoi, than);
 const bnMot = () => { const p = $('#pbn'); return S.xem === 'mb' || !!(p && p.classList.contains('bn-hep')); };
@@ -7062,7 +7061,7 @@ function bnLoiVao() {
   if (o) { const b = o.cloneNode(false); b.dataset.trang = 'bn'; b.innerHTML = icoMau(ICON.brain, 'var(--phu)', 22) + '<span>' + esc(CHU_BN.bn) + '</span>'; o.after(b); }
   if (!$('#pbn')) { const p27 = $('#p27'), d = document.createElement('div'); d.className = 'trang'; d.id = 'pbn'; d.hidden = true;
     d.innerHTML = '<div class="dau-trang"><div class="ico-tron">' + bnI('brain', 'var(--xanh-chu)', 22) + '</div><div class="f1"><div class="t20 b7">' + esc(CHU_BN.bn)
-      + '</div><div class="phu t13">' + bnX(CHU_BN.bnPhu) + '</div></div><span class="bn-chip">' + bnI('brain', 'var(--xanh-chu)', 16) + '<span>' + esc(CHU_BN.chung) + '</span></span></div><div id="bn-khoi"></div>';
+      + '</div><div class="phu t13">' + cum(CHU_BN.bnPhu()) + '</div></div><span class="bn-chip">' + bnI('brain', 'var(--xanh-chu)', 16) + '<span>' + esc(CHU_BN.chung) + '</span></span></div><div id="bn-khoi"></div>';
     if (p27) p27.after(d); }
   ve();
 }
@@ -7178,7 +7177,7 @@ function bnHop(ic, tieu, than, nut) {
   mo('h-bn'); if (S.xem === 'mb') l.style.position = 'fixed';
   const o = l.querySelector('textarea'); if (o) o.focus();
 }
-const bnOLyDo = () => '<div><label for="bn-ld">' + esc(CHU_BN.lyDo) + '</label><textarea id="bn-ld" maxlength="' + BN_TRAN.lydo + '" placeholder="' + esc(xh(CHU_BN.lyDoGy)) + '"></textarea></div>';
+const bnOLyDo = () => '<div><label for="bn-ld">' + esc(CHU_BN.lyDo) + '</label><textarea id="bn-ld" maxlength="' + BN_TRAN.lydo + '" placeholder="' + esc(CHU_BN.lyDoGy()) + '"></textarea></div>';
 function bnHopSua(ma) {
   const m = bnMucCua(ma); if (!m) return; BN.sua = ma;
   bnHop('pencil', CHU_BN.suaT, '<div><label for="bn-nd">' + esc(CHU_BN.noiDung) + '</label><textarea id="bn-nd" maxlength="' + BN_TRAN.noidung + '">' + esc(m.noidung) + '</textarea></div>' + bnOLyDo(),
@@ -7186,7 +7185,7 @@ function bnHopSua(ma) {
 }
 function bnHopGo(ma) {
   if (!bnMucCua(ma)) return; BN.goMa = ma;
-  bnHop('circle-x', CHU_BN.goT, '<p>' + bnX(CHU_BN.goThan) + '</p>' + bnOLyDo(),
+  bnHop('circle-x', CHU_BN.goT, '<p>' + cum(CHU_BN.goThan()) + '</p>' + bnOLyDo(),
     '<button type="button" class="btn btn-chinh" data-bn-go="' + esc(ma) + '">' + bnI('circle-x', 'currentColor', 16) + esc(CHU_BN.go) + '</button>');
 }
 function bnDongHop() { const l = $('#h-bn'); if (l) l.hidden = true; BN.sua = null; BN.goMa = null; }

@@ -371,6 +371,7 @@ def _dong_khoitao(cn: sqlite3.Connection, ten: str) -> None:
         if ten == "Dulieu_Chinh":
             # 20 thông số danh sách trước, rồi trigger kiểm danh sách mở rộng (thiết kế mục 0.6; QĐ109 L03).
             dsmorong.khoi_tao(cn)
+            dsmorong.bo_sung(cn)   # 0.12.4: giá trị thêm sau bản trước (máy chủ đã chạy giữ danh sách cũ)
             dsmorong.tao_trigger(cn)
         # Trigger chặn mã trống, chặn sửa `ma` ở mọi bảng có phiên bản (QĐ142, QĐ143). Bảng dựng lại khi nâng mất
         # trigger cũ, nên tạo lại ở đây sau cả 02 đường: file mới và file nâng.

@@ -36,7 +36,7 @@ class KiemT12405(NenP7):
     def t01(self):
         cn = ketnoi.mo("Viecnen", self.dl)
         try:
-            return cn.execute(f"SELECT loai, trithuc_ma, lydo_chu, bonao FROM {suviec.BANG} ORDER BY luc, id").fetchall()
+            return cn.execute(f"SELECT loai, trithuc_ma, lydo_chu, bonao FROM {suviec.BANG} WHERE nguon_loai = 'sotrithuc' ORDER BY luc, id").fetchall()
         finally:
             cn.close()
 
@@ -120,6 +120,28 @@ class KiemT12405(NenP7):
         self.assertEqual(self.post("go", {"ma": self.m2}).json()["detail"], {"ma": "da_khoa"})
         self.assertEqual(self.post("sua", {"ma": self.m2, "noidung": "y"}).json()["detail"], {"ma": "da_khoa"})
         self.assertEqual(self.post("luongui", {"ma": self.m2, "bat": True}).status_code, 200)
+
+    # CDA 6.37.35: máy chủ đã chạy 0.12.3 giữ danh sách nguồn 05 giá trị → bước nâng cấp thêm `sotrithuc` (giữ giá trị người
+    # dùng thêm tay); lý do vẫn vào T01; chạy lại 0 dòng
+    def test_nang_cap_danh_sach(self):
+        import json
+        from maychu.dulieu import dsmorong
+        cn = ketnoi.mo("Dulieu_Chinh", self.dl)
+        try:
+            cn.execute("UPDATE thongso SET giatri = ? WHERE ten = 'ds_nguon_suviec'",
+                       (json.dumps(["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm", "them_tay"]),))
+            cn.commit()
+            self.assertRaises(ValueError, dsmorong.kiem, cn, "ds_nguon_suviec", "sotrithuc")
+            self.assertEqual(self.post("go", {"ma": self.m2, "lydo": "Trước nâng cấp"}).status_code, 200)
+            self.assertEqual(self.t01(), [])   # danh sách cũ: dòng T01 không ghi được (lý do mất – lý do phải nâng cấp)
+            self.assertEqual(dsmorong.bo_sung(cn), 1)
+            cn.commit()
+            self.assertEqual(dsmorong.doc(cn, "ds_nguon_suviec"), ["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm", "them_tay", "sotrithuc"])
+            self.assertEqual(dsmorong.bo_sung(cn), 0)
+        finally:
+            cn.close()
+        self.assertEqual(self.post("go", {"ma": self.m1, "lydo": "Sau nâng cấp"}).status_code, 200)
+        self.assertEqual(self.t01(), [("anh_sua_dong", self.m1, "Sau nâng cấp", None)])
 
     # S7 / QĐ483: vai khác Chủ 403 ở mọi đường, kể cả xem
     def test_chi_chu(self):
