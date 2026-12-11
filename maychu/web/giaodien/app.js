@@ -7027,11 +7027,11 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 // lời trích (T1-07b); QĐ848 Khóa / Mở khóa ở menu ⋯ mục (T1-14…T1-17; icon lock-open QĐ849).
 const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : String)('Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được'),   // T1-01 TẠM
   tep: 'Tệp tin', tim: 'Tìm ghi chú…', timRong: 'Không có ghi chú nào tên khớp "{q}".', timRongNd: 'Không có ghi chú nào chứa "{q}".', locTen: 'Tên', locNd: 'Nội dung', cam: 'Phần mềm tự quản lý tệp này, không sửa, không xóa được.',   // T7-01, T7-10, T7-09
-  soMuc: '{n} mục đang hiệu lực', soCho: ' · {c} mục chờ rà', choRa: 'Chờ rà', luonGui: 'Luôn gửi', khoa: 'Khóa', hetHl: 'Hết hiệu lực',   // T1-02…T1-06 TẠM
+  soMuc: '{n} mục đang hiệu lực', soCho: ' · {c} mục chờ rà', choRa: 'Chờ rà', luonGui: 'Ưu tiên', khoa: 'Khóa', hetHl: 'Hết hiệu lực',   // T1-02…T1-06 TẠM; QĐ850 nhãn / menu dấu @luongui = "Ưu tiên"
   nguon: 'Nguồn: {tên}', tc: 'trò chuyện {ngày}', tu: 'từ {ngày}', rr: 'Rủi ro', ch: 'Cơ hội',   // T1-07 TẠM; S13 (QĐ570)
   trich: 'Trích lời trò chuyện ngày {ngày}: “{trích}”',   // T1-07b TẠM
   moKhoa: 'Mở khóa', daKhoa: 'Đã khóa mục tri thức.', daMoKhoa: 'Đã mở khóa mục tri thức.',   // T1-14…T1-17 TẠM (QĐ848)
-  sua: 'Sửa', thoiGui: 'Thôi luôn gửi', go: 'Gỡ', suaT: 'Sửa mục tri thức', goT: 'Gỡ mục này?',   // T1-08…T1-10 TẠM
+  sua: 'Sửa', thoiGui: 'Bỏ ưu tiên',   /* QĐ850 */ go: 'Gỡ', suaT: 'Sửa mục tri thức', goT: 'Gỡ mục này?',   // T1-08…T1-10 TẠM
   goThan: () => (typeof xh === 'function' ? xh : String)('AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.'), daGo: 'Đã gỡ mục tri thức.', daSua: 'Đã lưu mục tri thức.',   // T1-11…T1-13 TẠM
   lyDo: 'Lý do (không bắt buộc)', lyDoGy: () => (typeof xh === 'function' ? xh : String)('Ghi ngắn vì sao {gọi} sửa hoặc gỡ mục này'), luu: 'Lưu', huy: 'Hủy', noiDung: 'Nội dung',   // T2-01…T2-03
   hoanTac: 'Hoàn tác', dong: 'Đóng', lai: 'Quay lại', them: 'Thêm thao tác',
@@ -7043,9 +7043,9 @@ const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : S
     rong: () => (typeof xh === 'function' ? xh : String)('Nội dung đang trống. {Gọi} nhập nội dung rồi lưu.'),
     da_khoa: () => (typeof xh === 'function' ? xh : String)('Mục này đang khóa nên không sửa, không gỡ được. {Gọi} mở khóa trước.'),
     khong_con: () => (typeof xh === 'function' ? xh : String)('Mục này vừa thay đổi. Phần mềm đã mở lại bản mới để {gọi} xem.'),
-    da_du: () => (typeof xh === 'function' ? xh : String)('Đã đủ 03 mục luôn gửi. {Gọi} thôi luôn gửi 01 mục khác trước.'),
+    da_du: () => (typeof xh === 'function' ? xh : String)('Đã đủ 03 mục ưu tiên. {Gọi} bỏ ưu tiên 01 mục khác trước.'),   // QĐ850
     da_doi: () => 'Không hoàn tác được vì sổ đã có thay đổi mới hơn.'},
-  daBat: 'Đã bật luôn gửi.', daTat: 'Đã thôi luôn gửi.', daHt: 'Đã hoàn tác.'};   // T1-26…T1-28 TẠM
+  daBat: 'Đã ưu tiên.', daTat: 'Đã bỏ ưu tiên.', daHt: 'Đã hoàn tác.'};   // QĐ850 (T1-26, T1-27); T1-28 TẠM
 const BN_TRI = {'suthat.md': 'suthat', 'trithuc.md': 'trithuc', 'quyetdinh.md': 'quyetdinh', 'cauhoi.md': 'cauhoi'};   // 04 tệp sổ ở gốc bộ não
 const BN_TRAN = {lydo: 300, noidung: 1000};   // máy chủ: sotrithuc.TRAN_LYDO, trithuc.TRAN_NOIDUNG
 const BN = {ma: 'chung', ten: '', cay: {}, ghim: [], mo: new Set(), chon: '', xem: null, q: '', kieu: 'ten', kq: null, lanTim: 0, tH: 0, het: false, man: 'cay', lan: 0, sua: null, goMa: null};
@@ -7146,7 +7146,7 @@ function bnVeCay() {
     + '" value="' + esc(BN.q) + '"></div><div class="bn-locs" role="group" aria-label="' + esc(CHU_BN.tim) + '">' + loc('ten', CHU_BN.locTen) + loc('noidung', CHU_BN.locNd) + '</div></div><div class="bn-ds" role="tree" aria-label="' + esc(CHU_BN.tep) + '">' + ds + '</div></div>';
 }
 function bnThe(m) {
-  const t = [];   // thứ tự bản vẽ M1 (CDO S5): Khóa · Luôn gửi (không icon) · Chờ rà · Rủi ro / Cơ hội · Nguồn · từ ngày
+  const t = [];   // thứ tự bản vẽ M1 (CDO S5): Khóa · Ưu tiên (không icon) · Chờ rà · Rủi ro / Cơ hội · Nguồn · từ ngày
   if (m.khoa) t.push('<span class="bn-the">' + bnI('lock', 'var(--phu)', 12) + esc(CHU_BN.khoa) + '</span>');
   if (m.luongui) t.push('<span class="bn-the">' + esc(CHU_BN.luonGui) + '</span>');
   if (m.cho_ra) t.push('<span class="bn-the">' + bnI('hourglass', 'var(--xem)', 12) + esc(CHU_BN.choRa) + '</span>');
@@ -7172,7 +7172,7 @@ function bnVeXem(mot) {
   return '<div class="the bn-xem"><div class="bn-dau">' + lai + bnI('file-text', 'var(--chu)', 16) + '<b>' + esc(ten) + ' <span class="phu">' + esc(phu) + '</span></b></div>'
     + '<div class="bn-than">' + d.muc.map(m => bnMuc(m, false)).join('') + het + '</div></div>';
 }
-// ---- menu ⋯ mục (T1-08): Sửa · Luôn gửi / Thôi luôn gửi · Khóa / Mở khóa · Gỡ; mục khóa không Sửa, không Gỡ (máy chủ 409); đã đủ 03 luôn gửi: không tắt nút, máy chủ trả da_du → báo T1-24 (CDO S3)
+// ---- menu ⋯ mục (T1-08, QĐ850): Sửa · Ưu tiên / Bỏ ưu tiên · Khóa / Mở khóa · Gỡ; mục khóa không Sửa, không Gỡ (máy chủ 409); đã đủ 03 luôn gửi: không tắt nút, máy chủ trả da_du → báo T1-24 (CDO S3)
 function bnMucCua(ma) { return BN.xem && BN.xem.d && BN.xem.d.muc.find(m => m.ma === ma); }
 function bnMucXem(ma) { return bnMucCua(ma) || (BN.xem && BN.xem.d && BN.xem.d.het.find(m => m.ma === ma)); }
 function bnMenu(nut) {

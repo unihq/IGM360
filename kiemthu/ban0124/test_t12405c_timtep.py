@@ -59,5 +59,22 @@ class KiemT12405c(NenP7):
         self.assertEqual((len(d["muc"]), d["con"]), (caytep.TIM_TOIDA, True))
 
 
+    # Trần tổng (CPO 12/12, CDA 6.37.37): quá số tệp / số byte / thời gian → dừng, trả kết quả đã có + con = True
+    def test_tran_tong(self):
+        from unittest import mock
+        for i in range(6):
+            (self.goc / f"Phi_san_{i}.md").write_text("phí sàn " * 50, encoding="utf-8")
+        with mock.patch.object(caytep, "TIM_SO_TEP", 3):
+            d = self.tim("phí sàn", "noidung").json()
+            self.assertEqual((len(d["muc"]) <= 3, d["con"]), (True, True))
+        with mock.patch.object(caytep, "TIM_BYTE", 10):
+            d = self.tim("phí sàn", "noidung").json()
+            self.assertEqual((len(d["muc"]), d["con"]), (1, True))
+        with mock.patch.object(caytep, "TIM_GIAY", -1.0):
+            d = self.tim("phi", "ten").json()
+            self.assertEqual((d["muc"], d["con"]), ([], True))
+        self.assertEqual(self.tim("phí sàn", "noidung").json()["con"], False)
+
+
 if __name__ == "__main__":
     unittest.main()

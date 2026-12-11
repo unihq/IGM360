@@ -71,10 +71,17 @@ class KiemT12405b(unittest.TestCase):
         self.assertNotIn("title=\"' + esc(CHU_BN.cam)", self.khoi)
         self.assertLess(self.khoi.index("if (m.khoa) t.push"), self.khoi.index("if (m.luongui) t.push"))
         self.assertIn("if (m.luongui) t.push('<span class=\"bn-the\">' + esc(CHU_BN.luonGui) + '</span>');", self.khoi)
-        for c in ("Đã đủ 03 mục luôn gửi. {Gọi} thôi luôn gửi 01 mục khác trước.", "Mục này đang khóa nên không sửa, không gỡ được. {Gọi} mở khóa trước.",
+        for c in ("Đã đủ 03 mục ưu tiên. {Gọi} bỏ ưu tiên 01 mục khác trước.", "Mục này đang khóa nên không sửa, không gỡ được. {Gọi} mở khóa trước.",
                   "Không hoàn tác được vì sổ đã có thay đổi mới hơn."):
             self.assertIn(c, self.khoi)
         self.assertIn(".bn-pop{position:fixed", self.html)
+
+    # QĐ850 (anh 00:04): chữ dấu @luongui trên giao diện = "Ưu tiên" / "Bỏ ưu tiên"; không còn "luôn gửi" ở chữ hiện
+    def test_qd850(self):
+        for c in ("luonGui: 'Ưu tiên'", "thoiGui: 'Bỏ ưu tiên'", "daBat: 'Đã ưu tiên.', daTat: 'Đã bỏ ưu tiên.'"):
+            self.assertIn(c, self.khoi)
+        chu = re.findall(r"'([^'\n]*)'", "\n".join(d for d in self.khoi.splitlines() if not d.lstrip().startswith("//")))
+        self.assertFalse([c for c in chu if "luôn gửi" in c.lower()])
 
     # Kiểu: 01 khối, chữ ASCII (index.html giữ ASCII), không vạch mép trái (QĐ575)
     def test_kieu(self):

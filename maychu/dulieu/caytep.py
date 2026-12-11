@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -46,6 +47,11 @@ GHIM_TOIDA = 50
 TIM_TOIDA = 50                      # kết quả tìm tối đa (mã tham khảo mặc định 50)
 TIM_TEP_TOIDA = 1_000_000           # byte – tìm Nội dung bỏ qua tệp lớn hơn (như mã tham khảo)
 TIM_DUOI = (".md", ".txt", ".json", ".csv")
+# Trần tổng 01 lượt tìm (CPO tự quyết QĐ723 theo CDA 6.37.37; mã tham khảo chỉ có trần kết quả + trần 01 tệp, KHÔNG có trần tổng –
+# 03 số dưới đây CTO đặt, ước lượng chưa đo): quá trần → dừng, trả kết quả đã có + `con` = True.
+TIM_SO_TEP = 2_000                  # tệp đã xét (tên hoặc nội dung)
+TIM_BYTE = 20_000_000               # byte đã đọc (Nội dung)
+TIM_GIAY = 3.0                      # giây
 
 
 class LoiCay(Exception):
@@ -207,6 +213,7 @@ def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
     ql, qf = q.casefold(), bo_dau(q)
     tu = qf.split()
     muc, con = [], False
+    so_tep, so_byte, het_luc = 0, 0, time.monotonic() + TIM_GIAY
     for dd, ds_tm, ds_tep in os.walk(goc):
         d = Path(dd)
         ds_tm[:] = sorted(x for x in ds_tm if not x.startswith((".", "_")) and not (d / x).is_symlink())
@@ -214,6 +221,10 @@ def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
             p = d / ten
             if ten.startswith((".", "_")) or p.is_symlink():
                 continue
+            so_tep += 1
+            if so_tep > TIM_SO_TEP or so_byte > TIM_BYTE or time.monotonic() > het_luc:
+                con = True
+                break
             dong, trich = 0, ""
             if kieu == "ten":
                 bd = bo_dau(ten)
@@ -228,11 +239,12 @@ def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
                     chu = p.read_text(encoding="utf-8", errors="ignore")
                 except OSError:
                     continue
+                so_byte += len(chu)
                 i = chu.casefold().find(ql)
                 if i < 0:
                     continue
                 dong = chu.count("\n", 0, i) + 1
-                trich = " ".join(chu[max(0, i - 40):i + 80].split())
+                trich = " ".join(chu[max(0, i - 20):i + 100].split())   # QA 12/12: 20 ký tự trước (mã tham khảo 40) – từ khớp không bị cắt ở ô hẹp
             if len(muc) >= TIM_TOIDA:
                 con = True
                 break
