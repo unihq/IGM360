@@ -93,6 +93,10 @@ class LoiTriThuc(ValueError):
     """Thao tác sai luật (mã không có, dòng khóa, loại sai…) – không ghi gì."""
 
 
+class DaDuLuonGui(LoiTriThuc):
+    """0.12.4 T124-05: bật "luôn gửi" khi bộ não đã đủ số mục luôn gửi còn hiệu lực."""
+
+
 @dataclass
 class Muc:
     loai: str
@@ -344,7 +348,9 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
     Thao tác: {"them": {loai, noidung, nhan, nguon, dotin, lienket}} · {"sua": mã, "moi": {…}} (đóng hạn dòng cũ ngày
     `ngay`, `@thay[mã mới]`, dòng mới liên kết dòng cũ) · {"go": mã} (đóng hạn) · {"gop": mã bỏ, "vao": mã giữ} (đóng hạn
     dòng bỏ, `@thay[mã giữ]`) · {"noi": mã, "lienket": "tệp#^mã"} · {"doi_nguon": mã, "nguon": chữ} (0.12.4 T124-03, QĐ507
-    "giữ (nguồn đổi sang bản mới)", CDA P3 A: chỉ đổi chữ nguồn tại chỗ, giữ mã dòng, nội dung và hiệu lực).
+    "giữ (nguồn đổi sang bản mới)", CDA P3 A: chỉ đổi chữ nguồn tại chỗ, giữ mã dòng, nội dung và hiệu lực) ·
+    {"luongui": mã, "bat": bool, "toida": n} (0.12.4 T124-05, QĐ476: người dùng bật / tắt dấu luôn gửi tại chỗ, giữ mã dòng;
+    dòng `@khoa` vẫn đổi được dấu này – không đụng nội dung; bật khi đã có ≥ `toida` dòng còn hiệu lực mang dấu → DaDuLuonGui).
     Dòng `@khoa`, dòng đã hết hạn, mã không có → LoiTriThuc (không ghi gì). Mục mới bị chặn (khóa, chèn lệnh, độ tin 0)
     → bỏ, ghi vào "bo". Trả {commit, ma_moi: [mã], bo: [(chỉ số thao tác, lý do)]}."""
     if not isinstance(ngay, str) or not NGAY.fullmatch(ngay):
@@ -431,6 +437,23 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
                     moi = replace(m, nguon=ng)
                     phan[loai] = [(k, moi if k == "muc" and x.ma == m.ma else x) for k, x in phan[loai]]
                     theo_ma[m.ma] = (loai, moi)
+                    doi.add(loai)
+            elif "luongui" in tt:
+                ma = tt["luongui"]
+                if not isinstance(ma, str) or ma not in theo_ma:
+                    raise LoiTriThuc("không có mã dòng")
+                m, bat = theo_ma[ma][1], tt.get("bat")
+                if m.den or not isinstance(bat, bool):
+                    raise LoiTriThuc("dòng đã hết hiệu lực" if m.den else "thao tác không hợp lệ")
+                toida = tt.get("toida")
+                if bat and not m.luongui and isinstance(toida, int) and \
+                        sum(1 for _, x in theo_ma.values() if x.luongui and x.con_hieu_luc(ngay)) >= toida:
+                    raise DaDuLuonGui("đã đủ số mục luôn gửi")
+                if bat != m.luongui:
+                    loai = theo_ma[ma][0]
+                    moi = replace(m, luongui=bat)
+                    phan[loai] = [(k, moi if k == "muc" and x.ma == ma else x) for k, x in phan[loai]]
+                    theo_ma[ma] = (loai, moi)
                     doi.add(loai)
             elif "noi" in tt:
                 m = lay(tt["noi"])

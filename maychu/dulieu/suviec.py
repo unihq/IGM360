@@ -36,7 +36,7 @@ CAMXUC_LOAI = {"like": "anh_thich", "love": "anh_thich", "wow": "anh_thich", "sa
 _KHOA_NGOAI = {"nguoi_id": ("Dulieu_Chinh", "nguoi"), "shop_id": ("Dulieu_Chinh", "shop"),
                "kenh_id": ("Dulieu_Chinh", "kenh"), "nhatky_ai_id": ("Nhatky", "nhatky_ai")}
 _COT_GHI = ("loai", "nguon_loai", "bang_nguon", "dong_nguon_id", "bonao", "doituong", "nguoi_id", "co_dlcn", "shop_id",
-            "kenh_id", "nhatky_ai_id", "lydo_ma", "trithuc_ma", "danhgia", "moc_json")
+            "kenh_id", "nhatky_ai_id", "lydo_ma", "lydo_chu", "trithuc_ma", "danhgia", "moc_json")
 
 
 def tao_trigger(cn: sqlite3.Connection) -> None:
@@ -62,10 +62,11 @@ def ghi(loai: str, nguon_loai: str, bang_nguon: str, dong_nguon_id: str, *, khoa
         bonao: str | None = None, doituong: str | None = None, nguoi_id: str | None = None, co_dlcn: int = 0,
         shop_id: str | None = None, kenh_id: str | None = None, nhatky_ai_id: str | None = None,
         lydo_ma: str | None = None, trithuc_ma: str | None = None, danhgia: str | None = None,
-        moc_json: dict | None = None, thumuc: Path | None = None) -> str | None:
+        moc_json: dict | None = None, lydo_chu: str | None = None, thumuc: Path | None = None) -> str | None:
     """Hàm ghi DUY NHẤT của T01 (DC05; QĐ632; L14): `INSERT … ON CONFLICT(khoa_chongtrung) DO NOTHING` – ghi lại cùng
     khóa thì 0 dòng thêm, không thay dòng cũ. Trả mã dòng mới hoặc None khi đã có. Chỉ mã bảng + mã dòng, 0 chữ tin (QĐ98):
-    hàm không nhận `lydo_chu` (cột anh tự ghi – chưa có đường ở 0.12.3). `bonao` = mã bộ não; `chung` / trống → NULL
+    `lydo_chu` chỉ nhận chữ NGƯỜI DÙNG tự gõ ở ô lý do (0.12.4 T124-05, QĐ839; CDA 6.37.1 P4) – bên gọi đã quét khóa bí
+    mật + câu chèn lệnh, cắt trần; chữ rỗng → NULL. `bonao` = mã bộ não; `chung` / trống → NULL
     (Thiết kế 1.4 cột 8). Loại / nguồn ngoài danh sách, khóa khác tệp không có → ValueError."""
     for ten, gt in (("loai", loai), ("nguon_loai", nguon_loai), ("bang_nguon", bang_nguon), ("dong_nguon_id", dong_nguon_id)):
         if not isinstance(gt, str) or not gt or len(gt) > 80:
@@ -75,6 +76,9 @@ def ghi(loai: str, nguon_loai: str, bang_nguon: str, dong_nguon_id: str, *, khoa
     bonao = None if bonao in (None, "", _bonao.CHUNG) else bonao
     if co_dlcn not in (0, 1):
         raise ValueError("co_dlcn không hợp lệ")
+    if lydo_chu is not None and not isinstance(lydo_chu, str):
+        raise ValueError("lydo_chu không hợp lệ")
+    lydo_chu = lydo_chu or None
     cn = ketnoi.mo("Dulieu_Chinh", thumuc)
     try:
         dsmorong.kiem(cn, "ds_loai_suviec", loai)
@@ -93,7 +97,8 @@ def ghi(loai: str, nguon_loai: str, bang_nguon: str, dong_nguon_id: str, *, khoa
         finally:
             cn.close()
     gt = {"loai": loai, "nguon_loai": nguon_loai, "bang_nguon": bang_nguon, "dong_nguon_id": dong_nguon_id,
-          "bonao": bonao, "doituong": doituong, "co_dlcn": co_dlcn, "lydo_ma": lydo_ma, "trithuc_ma": trithuc_ma,
+          "bonao": bonao, "doituong": doituong, "co_dlcn": co_dlcn, "lydo_ma": lydo_ma, "lydo_chu": lydo_chu,
+          "trithuc_ma": trithuc_ma,
           "danhgia": danhgia, "moc_json": json.dumps(moc_json, ensure_ascii=False) if moc_json is not None else None,
           **gt_khoa}
     ma = maso.tao()

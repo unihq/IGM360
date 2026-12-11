@@ -1444,6 +1444,62 @@ def cay_nen(ma: str, duong: str = "", do: int = 0, p: dict = Depends(can_dang_nh
                         background=BackgroundTask(lambda: Path(kq["tep"]).unlink(missing_ok=True)))
 
 
+# ---- 0.12.4 T124-05 (QĐ469, QĐ473, QĐ476, QĐ483, QĐ839): màn sổ tri thức – chỉ Chủ. Lỗi {ma}: chi_chu 403 · khong_co 404 ·
+# rong / khoa_bimat / chen_lenh / sai 400 · qua_dai 413 · da_khoa / khong_con / da_du / da_doi 409 · loi_ghi 500
+class SuaMuc(BaseModel):
+    ma: str
+    noidung: str
+    lydo: str | None = None
+
+
+class GoMuc(BaseModel):
+    ma: str
+    lydo: str | None = None
+
+
+class LuonGuiMuc(BaseModel):
+    ma: str
+    bat: StrictBool
+
+
+def _so(lam):
+    from maychu.hethong.mohinh import sotrithuc
+    try:
+        return lam(sotrithuc)
+    except sotrithuc.LoiSo as e:
+        raise HTTPException(e.http, {"ma": e.ma}) from None
+
+
+@router.get("/bonao/{ma}/trithuc")
+def so_doc(ma: str, loai: str = "trithuc", p: dict = Depends(can_dang_nhap)):
+    """{loai, tep, muc, het, so_hieuluc, so_chora, so_luongui, luongui_toida} – 01 tệp sổ (suthat | trithuc | quyetdinh | cauhoi)."""
+    return _so(lambda s: s.doc(ma, loai, p))
+
+
+@router.post("/bonao/{ma}/trithuc/sua")
+def so_sua(ma: str, body: SuaMuc, p: dict = Depends(can_dang_nhap)):
+    """{ma_moi, commit} – ô lý do để trống được (QĐ839)."""
+    return _so(lambda s: s.sua(ma, body.ma, body.noidung, body.lydo, p))
+
+
+@router.post("/bonao/{ma}/trithuc/go")
+def so_go(ma: str, body: GoMuc, p: dict = Depends(can_dang_nhap)):
+    """{commit} – hoàn tác qua /trithuc/hoantac."""
+    return _so(lambda s: s.go(ma, body.ma, body.lydo, p))
+
+
+@router.post("/bonao/{ma}/trithuc/luongui")
+def so_luongui(ma: str, body: LuonGuiMuc, p: dict = Depends(can_dang_nhap)):
+    """{commit} · 409 da_du (đủ 03 mục luôn gửi)."""
+    return _so(lambda s: s.luon_gui(ma, body.ma, body.bat, p))
+
+
+@router.post("/bonao/{ma}/trithuc/hoantac")
+def so_hoantac(ma: str, body: CayCommit, p: dict = Depends(can_dang_nhap)):
+    """{commit} – chỉ commit sửa / gỡ / luôn gửi của màn này, khi sau nó sổ chưa đổi (409 da_doi)."""
+    return _so(lambda s: s.hoan_tac(ma, body.commit, p))
+
+
 class HocLai(BaseModel):
     tep: list[str] | None = None
 
