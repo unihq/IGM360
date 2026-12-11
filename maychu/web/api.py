@@ -1443,6 +1443,40 @@ def cay_nen(ma: str, duong: str = "", do: int = 0, p: dict = Depends(can_dang_nh
                         background=BackgroundTask(lambda: Path(kq["tep"]).unlink(missing_ok=True)))
 
 
+class HocLai(BaseModel):
+    tep: list[str] | None = None
+
+
+def _hoc(p: dict, lam):
+    """T124-13: nhóm bị bỏ qua sau 03 lần học hỏng – chỉ Chủ (QĐ483, CDA 6.37.29). Lỗi `{ma}`: chi_chu 403 · khong_co 404 ·
+    khong_con 409 (nhóm đã học lại / không có) · dang_hoc 409 (mẻ đang chạy, bấm lại sau)."""
+    from maychu.dulieu import bonao
+    from maychu.hethong.mohinh import hoc
+    if p.get("vaitro") != "chu":
+        raise HTTPException(403, {"ma": "chi_chu"})
+    try:
+        return lam(hoc, bonao)
+    except hoc.LoiHoc as e:
+        raise HTTPException(e.http, {"ma": e.ma}) from None
+
+
+@router.get("/bonao/{ma}/hoc/boqua")
+def hoc_boqua(ma: str, p: dict = Depends(can_dang_nhap)):
+    """{nhom: [{tep, me (hoc | ra), ngay, ly_do (loi | json_hong | loi_ghi), so, lan}], so_nhom, so} – cũ trước."""
+    def lam(hoc, bonao):
+        if ma != bonao.CHUNG and not bonao.ma_hop_le(ma):
+            raise hoc.LoiHoc(404, "khong_co")
+        ds = [{k: v for k, v in g.items() if k != "ma"} for g in hoc.ds_boqua(ma)]
+        return {"nhom": ds, "so_nhom": len(ds), "so": sum(g["so"] for g in ds)}
+    return _hoc(p, lam)
+
+
+@router.post("/bonao/{ma}/hoc/hoclai")
+def hoc_hoclai(ma: str, body: HocLai, p: dict = Depends(can_dang_nhap)):
+    """{n (số sự việc / dòng vào mẻ sau), nhom} – thân {tep: [tên tệp mẻ]} hoặc trống = mọi nhóm."""
+    return _hoc(p, lambda hoc, _bn: hoc.hoc_lai(ma, body.tep, p.get("vaitro")))
+
+
 def _kho_doc(lam):
     """T121b-06: 03 đường chỉ đọc của ngăn kho – project / tài liệu không phải của mình → 404 (K7)."""
     from maychu.dulieu import kho as khotl

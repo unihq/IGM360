@@ -71,7 +71,14 @@ LOAI = {
     # Lucide `lock` (anh giữ, QĐ808), mở màn 13 Mô hình AI. Khóa `tk_khoa:<mã nguồn>`, 01 dòng mở / tài
     # khoản; đóng khi Chủ bật lại hoặc gỡ tài khoản (T120-03)
     "tk_khoa": ("do", "lock", "13", None, "Mô hình AI"),
+    # 0.12.4 T124-13 (QĐ845; CDO T8-27, QĐ846 bản vẽ 155): nhóm sự việc bị bỏ qua sau 03 lần học hỏng – loại Cần xem, icon
+    # Lucide `brain`, mở trang Bộ não › thẻ Tự học, cuộn tới khối báo đầu trang (màn đích TẠM tới khi có trang Bộ não, T124-05).
+    # Khóa `hoc_boqua:<bộ não>` – 01 tin / bộ não (CDA 6.37.29 (2)); nguong = số nhóm, giatri = số mục
+    "hoc_boqua": ("xem", "brain", "bonao", "bn-boqua", "Bộ não"),
 }
+# TẠM T8-27 (CDO Danhsach_Chu_Tam_0124, QĐ846): 02 dòng tin chuông bỏ qua; "03 lần", "học hỏng" không ngắt dòng
+CHU_HOC_BOQUA = {"tin1": "{n} nhóm sự việc bị bỏ qua sau 03 lần học hỏng", "tin2": "{ten} · AI chưa học được {m} sự việc",
+                 "chung": "Bộ não chung"}
 # TẠM T10-14 (bản vẽ VD3_03 cột A, CPO gom duyệt chữ cuối bản – QĐ723): dòng 1, dòng 2 tin chuông so token trước / sau.
 # Không chữ "tiết kiệm", không màu xanh lá / đỏ (QĐ564); "giảm / tăng" dính số bằng dấu cách không ngắt (CDO 125 mục 5)
 CHU_TS = {"tin1": "Đã đủ 07 ngày so token sau bản {ban}",
@@ -371,6 +378,29 @@ def dong_tk_khoa(ma_nguon: str, lydo: str, thumuc: Path | None = None) -> int:
         return _dong(w, f"tk_khoa:{ma_nguon}", lydo)
 
 
+def bao_hoc_boqua(ma_bonao: str, nhom: int, so: int, thumuc: Path | None = None) -> None:
+    """T124-13: 01 tin `hoc_boqua:<bộ não>`; còn nhóm → mở / cập nhật số (giữ giờ tạo); hết nhóm → đóng tin."""
+    with _Ghi(thumuc) as w:
+        if nhom > 0:
+            _mo(w, f"hoc_boqua:{ma_bonao}", None, None, nguong=nhom, giatri=so)
+        else:
+            _dong(w, f"hoc_boqua:{ma_bonao}", "hoc_lai")
+
+
+def _ten_bonao(ma: str, thumuc) -> str:
+    """Tên hiện của bộ não: chung → "Bộ não chung" (TẠM); bộ não project → tên thư mục (H15) còn dùng; không thấy → mã."""
+    from maychu.dulieu import bonao
+    if ma == bonao.CHUNG:
+        return CHU_HOC_BOQUA["chung"]
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        r = cn.execute("SELECT ten FROM nhom_trochuyen WHERE bonao = ? AND trangthai != 'daxoa' ORDER BY tao_luc LIMIT 1",
+                       (ma,)).fetchone()
+    finally:
+        cn.close()
+    return r[0] if r and r[0] else ma
+
+
 def ds_tk_khoa(thumuc: Path | None = None) -> dict:
     """T120-03: {mã nguồn: giờ ngắt} của mọi tin `tk_khoa` còn mở – dấu hiệu "Hãng khóa" trên thẻ tài khoản (0 cột mới)."""
     cn = ketnoi.mo("Dulieu_Chinh", thumuc)
@@ -627,6 +657,12 @@ def _so_cham(v) -> str:
     return f"{_so(v):,}".replace(",", ".")
 
 
+def _dem(v) -> str:
+    """Số đếm trước danh từ: 1–9 ghi 02 chữ số (quy chuẩn số đếm), từ 1.000 có dấu chấm."""
+    n = _so(v)
+    return f"{n:02d}" if 0 <= n < 10 else _so_cham(n)
+
+
 def _gio_saoluu(ids: list[str], thumuc) -> dict:
     if not ids:
         return {}
@@ -649,6 +685,8 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
         return CHU_QUYTAC[loai]
     if loai == "quytac_chung_vuot":    # PD30 – QĐ641 (08); số lưu lúc quét = len(cat_phan_gui(lõi)) (G09)
         return CHU_QUYTAC[loai].format(n=_so_cham(gt), muc=_so_cham(ng))
+    if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 1 (TẠM)
+        return CHU_HOC_BOQUA["tin1"].format(n=_dem(ng)).replace("03 lần", _nb("03 lần")).replace("học hỏng", _nb("học hỏng"))
     if loai == "tk_khoa":   # T120-02 – CDO Chu_0120 dòng 2 cột A (QĐ807)
         ten = _ten_goi(sau) if sau.startswith("goi_") else (_ten_nguon_ai(d.get("dong_nguon_id")) or "Khóa API")
         return f"{ten} {_nb('bị hãng khóa')}: đã ngắt, {_nb('bật lại')} ở {_nb('Mô hình AI')}"
@@ -758,9 +796,11 @@ def _ts_doi(a, b) -> str:
     return " (" + _nb(CHU_TS["giam" if b < a else "tang"].format(p=p)) + ")"
 
 
-def _dong2(loai: str, khoa: str) -> dict:
+def _dong2(loai: str, khoa: str, d: dict | None = None, thumuc: Path | None = None) -> dict:
     """QĐ662 dòng 2 của tin sự kiện. Tên miền: chữ đủ ở máy chủ. Múi giờ: trả `mg` = [cũ, mới] + mã nước để giao diện ghi
     tên múi theo QĐ652 ("Việt Nam – Hồ Chí Minh (UTC+7)" – tên nước tiếng Việt do trình duyệt dịch, như ngăn Chung)."""
+    if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 2 (TẠM): tên bộ não · số mục
+        return {"phu": CHU_HOC_BOQUA["tin2"].format(ten=_ten_bonao(khoa.split(":", 1)[1], thumuc), m=_dem((d or {}).get("giatri")))}
     if loai == "token_truocsau":   # T10-14 dòng 2 (TẠM CHU_TS): Trò chuyện AI a → b token mỗi lượt (giảm x%) · Việc nền c → d (tăng y%)
         from maychu.hethong.mohinh import truocsau
         k = truocsau.doc_khoa(khoa)
@@ -814,7 +854,7 @@ def danh_sach(nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
         loai = khoa.split(":", 1)[0]
         muc, icon, di, cuon, noi = LOAI.get(loai, ("do", "circle-alert", "03", None, "Bảng điều hành"))
         try:   # QA lượt 04 (a): 01 dòng sai định dạng khóa không làm hỏng cả chuông – bỏ qua dòng đó, ghi nhật ký máy
-            chu, d2 = _chu(loai, khoa, d, ten_khoa, gio_sl, ten_ng), _dong2(loai, khoa)
+            chu, d2 = _chu(loai, khoa, d, ten_khoa, gio_sl, ten_ng), _dong2(loai, khoa, d, thumuc)
         except Exception:
             if khoa not in _DA_GHI_HONG:
                 _DA_GHI_HONG.add(khoa)

@@ -82,11 +82,11 @@ CHU = {
     "commit": "hoc: mẻ học {n} sự việc",
     "f04": "bộ não {bn}: mẻ học {sv} sự việc · {moi} mục mới · {sua} thay · {gop} trùng · {mt} mâu thuẫn · {bo} bỏ",
     "f04_loi": "bộ não {bn}: mẻ học {sv} sự việc – {ly_do}",
+    "f04_hoclai": "bộ não {bn}: học lại {n} nhóm bị bỏ qua – {sv} sự việc vào mẻ sau",   # T124-13: chỉ số, 0 chữ tin
 }
 
 _KHOA_CHUNG = threading.Lock()
 _KHOA_BN: dict[str, threading.Lock] = {}
-_LOI: dict[str, tuple[frozenset, int]] = {}   # P7: bộ não → (tập sự việc, số mẻ hỏng liên tiếp)
 
 
 def khoa_bonao(ma: str) -> threading.Lock:
@@ -132,9 +132,19 @@ def _sv_moi(ma: str, thumuc) -> list[dict]:
         dk, ts = _dk_bonao(ma)
         hang = cn.execute(f"SELECT {', '.join(cot)} FROM {suviec.BANG} WHERE {dk} AND trangthai_xuly = 'moi'"
                           " ORDER BY luc, id LIMIT ?", (*ts, SO_SUVIEC_TOIDA)).fetchall()
+        sv = [dict(zip(cot, h)) for h in hang]
+        cu_ids = [x["dong_nguon_id"] for x in sv if x["bang_nguon"] == suviec.BANG]
+        cu = {r[0]: dict(zip(cot, r)) for r in cn.execute(
+            f"SELECT {', '.join(cot)} FROM {suviec.BANG} WHERE {dk} AND trangthai_xuly = 'boqua' AND bang_nguon != ?"
+            f" AND id IN ({', '.join('?' * len(cu_ids))})", (*ts, suviec.BANG, *cu_ids))} if cu_ids else {}
     finally:
         cn.close()
-    return [dict(zip(cot, h)) for h in hang]
+    for x in sv:   # T124-13 (CDA 6.37.29 (1)): dòng `hoc_lai` đi 01 bậc về dòng cũ cùng bộ não, đang `boqua`
+        if x["bang_nguon"] == suviec.BANG:
+            c = cu.get(x["dong_nguon_id"])
+            x.update({"bang_nguon": c["bang_nguon"], "dong_nguon_id": c["dong_nguon_id"], "trithuc_ma": c["trithuc_ma"],
+                      "lydo_chu": c["lydo_chu"], "luc": c["luc"]} if c else {"trithuc_ma": None, "lydo_chu": None})
+    return sv
 
 
 def _hoi_cua_luot(luot_ids: list[str], thumuc) -> dict:
@@ -425,7 +435,7 @@ def chon_thao_tac(d: dict, g: dict, hien: dict, da_go: set, ngay: str) -> tuple[
     return tt, dem
 
 
-def _ghi_nhatky(ma: str, noi: dict, thumuc) -> None:
+def _ghi_nhatky(ma: str, noi: dict, thumuc) -> str | None:
     """Nhật ký học 01 tệp / mẻ (6.30.6) trong `bonao/<mã>/_nhatky-hoc/` – chỉ số + mã commit + tóm tắt; không commit,
     nằm ngoài git status (`.git/info/exclude`)."""
     try:
@@ -441,8 +451,10 @@ def _ghi_nhatky(ma: str, noi: dict, thumuc) -> None:
             cu = ex.read_text(encoding="utf-8") if ex.exists() else ""
             if f"/{THUMUC_NHATKY}/" not in cu.splitlines():
                 ex.write_text(cu + ("" if not cu or cu.endswith("\n") else "\n") + f"/{THUMUC_NHATKY}/\n", encoding="utf-8")
+        return p.name
     except (OSError, ValueError):
         log.warning("hoc: không ghi được nhật ký học")
+        return None
 
 
 def _f04(chu: str, ketqua: str, thumuc) -> None:
@@ -453,19 +465,168 @@ def _f04(chu: str, ketqua: str, thumuc) -> None:
         log.warning("hoc: không ghi được F04")
 
 
-def _ghi_loi(ma: str, dung: list, thumuc) -> bool:
-    """P7 (TẠM): đếm mẻ hỏng liên tiếp cùng tập sự việc; tới LOI_TOIDA → `boqua` cả tập. Trả True khi đã bỏ."""
-    tap = frozenset(dung)
-    with _KHOA_CHUNG:
-        cu = _LOI.get(ma)
-        lan = cu[1] + 1 if cu and cu[0] == tap else 1
-        _LOI[ma] = (tap, lan)
-        if lan < LOI_TOIDA:
-            return False
-        _LOI.pop(ma, None)
-    for i in dung:
-        suviec.xong(i, "boqua", thumuc)
-    return True
+# ---------- 0.12.4 T124-13: nhóm bị bỏ qua sau 03 lần học hỏng (QĐ844, QĐ845, QĐ846; CDA 6.37.22, 6.37.29) ----------
+# Đếm từ nhật ký học (khởi động lại không mất), tệp mẻ hỏng ghi mã: mẻ học `ma_suviec` (mã T01), mẻ rà `ma_dong` (mã dòng
+# tri thức) – chỉ mã, 0 chữ tin. Nhóm = 01 tệp mẻ có `boqua_sau_3_lan: true` chưa có tệp `hoc_lai` trỏ tới (`xu_ly`).
+LY_DO_HONG = ("loi", "json_hong", "loi_ghi")
+TEP_NK_RE = re.compile(r"\d{4}-\d{2}-\d{2}_\d{6}_[0-9a-f]{4}\.md")
+
+
+class LoiHoc(Exception):
+    def __init__(self, http: int, ma: str):
+        super().__init__(ma)
+        self.http, self.ma = http, ma
+
+
+def _doc_tep_nk(chu: str) -> dict:
+    dong = chu.replace("\r\n", "\n").split("\n")
+    d = {}
+    if dong and dong[0] == "---":
+        for x in dong[1:]:
+            if x == "---":
+                break
+            k, sep, v = x.partition(": ")
+            if sep:
+                try:
+                    d[k] = json.loads(v)
+                except ValueError:
+                    pass
+    return d
+
+
+def doc_nhatky(ma: str, thumuc=None) -> list[tuple[str, dict]]:
+    """[(tên tệp, nội dung)] nhật ký học của bộ não, cũ → mới (tên theo giờ; cùng giây thì theo lúc ghi tệp)."""
+    try:
+        tm = bonao.thumuc(ma, thumuc) / THUMUC_NHATKY
+    except ValueError:
+        return []
+    if not tm.is_dir() or tm.is_symlink():
+        return []
+    ra = []
+    for f in tm.iterdir():
+        if not TEP_NK_RE.fullmatch(f.name) or f.is_symlink() or not f.is_file():
+            continue
+        try:
+            ra.append((f.name[:17], f.stat().st_mtime_ns, f.name, _doc_tep_nk(f.read_text(encoding="utf-8"))))
+        except (OSError, ValueError):
+            continue
+    ra.sort(key=lambda x: x[:3])
+    return [(x[2], x[3]) for x in ra]
+
+
+def _lan_hong(nk: list, me_loai: str, tap: frozenset) -> int:
+    """Số mẻ hỏng liên tiếp gần nhất cùng loại mẻ, cùng tập mã (mẻ hoãn vì hạn mức không tính, không cắt chuỗi)."""
+    khoa = "ma_dong" if me_loai == "ra" else "ma_suviec"
+    lan = 0
+    for _ten, d in reversed(nk):
+        if (d.get("me") or "hoc") != me_loai or d.get("kq") == "hoan":
+            continue
+        if d.get("kq") in LY_DO_HONG and not d.get("boqua_sau_3_lan") and frozenset(d.get(khoa) or ()) == tap:
+            lan += 1
+            continue
+        break
+    return lan
+
+
+def _hong(ma: str, me_loai: str, noi: dict, ids: list, thumuc) -> bool:
+    """Ghi 01 tệp mẻ (thêm mã + cờ bỏ qua). Hỏng lần thứ LOI_TOIDA liên tiếp cùng tập → bỏ qua: mẻ học đổi T01 sang
+    `boqua` (QĐ632 01 chiều), mẻ rà không hỏi lại các dòng đó tới khi Học lại; cập nhật tin chuông. Trả True khi bỏ."""
+    khoa = "ma_dong" if me_loai == "ra" else "ma_suviec"
+    bo = bool(ids) and noi.get("kq") in LY_DO_HONG and \
+        _lan_hong(doc_nhatky(ma, thumuc), me_loai, frozenset(ids)) + 1 >= LOI_TOIDA
+    _ghi_nhatky(ma, {**noi, "boqua_sau_3_lan": bo, khoa: list(ids)}, thumuc)
+    if bo:
+        if me_loai == "hoc":
+            for i in ids:
+                suviec.xong(i, "boqua", thumuc)
+        _bao_chuong(ma, thumuc)
+    return bo
+
+
+def ds_boqua(ma: str, thumuc=None, nk: list | None = None) -> list[dict]:
+    """Nhóm còn bị bỏ qua, cũ → mới: [{tep, me (hoc | ra), ngay, ly_do, so, lan, ma: [mã]}]."""
+    nk = doc_nhatky(ma, thumuc) if nk is None else nk
+    da = {t for _, d in nk if d.get("kq") == "hoc_lai" and isinstance(d.get("xu_ly"), list) for t in d["xu_ly"]}
+    ra = []
+    for ten, d in nk:
+        if d.get("boqua_sau_3_lan") is not True or ten in da or d.get("kq") not in LY_DO_HONG:
+            continue
+        me_loai = "ra" if d.get("me") == "ra" else "hoc"
+        ids = [x for x in (d.get("ma_dong" if me_loai == "ra" else "ma_suviec") or []) if isinstance(x, str)]
+        ra.append({"tep": ten, "me": me_loai, "ngay": d.get("ngay") or "", "ly_do": d["kq"], "so": len(ids),
+                   "lan": LOI_TOIDA, "ma": ids})
+    return ra
+
+
+def _dong_bo_ra(ma: str, thumuc) -> set:
+    return {i for g in ds_boqua(ma, thumuc) if g["me"] == "ra" for i in g["ma"]}
+
+
+def _bao_chuong(ma: str, thumuc) -> None:
+    """01 tin chuông / bộ não (khóa `hoc_boqua:<bộ não>`, CDA 6.37.29 (2)): số nhóm, số mục; hết nhóm → đóng tin."""
+    try:
+        from maychu.hethong.giamsat import thongbao
+        ds = ds_boqua(ma, thumuc)
+        thongbao.bao_hoc_boqua(ma, len(ds), sum(g["so"] for g in ds), thumuc)
+    except Exception:   # noqa: BLE001 – chuông không chặn mẻ học
+        log.warning("hoc: chưa cập nhật được tin chuông bỏ qua", exc_info=True)
+
+
+def hoc_lai(ma: str, tep: list | None, vaitro: str | None, thumuc=None) -> dict:
+    """Nút Học lại (QĐ844; CDA 6.37.29 (1)). Chỉ Chủ (QĐ483). `tep` None → mọi nhóm. Mẻ học: mỗi T01 cũ thêm 01 dòng mới
+    chép loai / nguon_loai / bonao / nguoi_id / trithuc_ma, `bang_nguon` = bn_suviec, `dong_nguon_id` = mã cũ (dòng cũ là
+    dòng học lại thì trỏ về dòng gốc – 01 bậc), khóa `hoc_lai:<mã cũ>:<lần>`; dòng cũ giữ `boqua` (QĐ632). Mẻ rà: gỡ mã
+    dòng khỏi danh sách bỏ qua. Ghi 01 tệp nhật ký `hoc_lai` trỏ các tệp mẻ. Trả {n, nhom}."""
+    if vaitro != "chu":
+        raise LoiHoc(403, "chi_chu")
+    if not bonao.ma_hop_le(ma) and ma != bonao.CHUNG:
+        raise LoiHoc(404, "khong_co")
+    k = khoa_bonao(ma)
+    if not k.acquire(blocking=False):                                  # mẻ đang chạy (S4) → bấm lại sau, không chờ
+        raise LoiHoc(409, "dang_hoc")
+    try:
+        nk = doc_nhatky(ma, thumuc)
+        ds = {g["tep"]: g for g in ds_boqua(ma, thumuc, nk)}
+        if tep is None:
+            chon = list(ds.values())
+        else:
+            if not isinstance(tep, list) or not tep or any(not isinstance(t, str) or t not in ds for t in tep):
+                raise LoiHoc(409, "khong_con")
+            chon = [ds[t] for t in dict.fromkeys(tep)]
+        if not chon:
+            raise LoiHoc(409, "khong_con")
+        n = 0
+        dk, ts = _dk_bonao(ma)
+        cot = ("id", "loai", "nguon_loai", "bang_nguon", "dong_nguon_id", "nguoi_id", "trithuc_ma")
+        for g in chon:
+            if g["me"] == "ra":
+                n += len(g["ma"])
+                continue
+            cn = ketnoi.mo("Viecnen", thumuc)
+            try:
+                hang = [dict(zip(cot, r)) for r in cn.execute(
+                    f"SELECT {', '.join(cot)} FROM {suviec.BANG} WHERE {dk} AND trangthai_xuly = 'boqua'"
+                    f" AND id IN ({', '.join('?' * len(g['ma']))})", (*ts, *g["ma"]))] if g["ma"] else []
+                goc = {x["id"]: x["dong_nguon_id"] for x in hang if x["bang_nguon"] == suviec.BANG}
+                lan = {}
+                for m in set(goc.values()) | {x["id"] for x in hang if x["bang_nguon"] != suviec.BANG}:
+                    lan[m] = cn.execute(f"SELECT COUNT(*) FROM {suviec.BANG} WHERE bang_nguon = ? AND dong_nguon_id = ?",
+                                        (suviec.BANG, m)).fetchone()[0]
+            finally:
+                cn.close()
+            for x in hang:
+                m = goc.get(x["id"], x["id"])
+                lan[m] += 1
+                if suviec.ghi(x["loai"], x["nguon_loai"], suviec.BANG, m, khoa_chongtrung=f"hoc_lai:{m}:{lan[m]}",
+                              bonao=ma, nguoi_id=x["nguoi_id"], trithuc_ma=x["trithuc_ma"], thumuc=thumuc):
+                    n += 1
+        _ghi_nhatky(ma, {"ngay": muigio.hom_nay(thumuc), "kq": "hoc_lai", "xu_ly": [g["tep"] for g in chon], "so": n},
+                    thumuc)
+    finally:
+        k.release()
+    _bao_chuong(ma, thumuc)
+    _f04(CHU["f04_hoclai"].format(bn=ma, n=_so(len(chon)), sv=_so(n)), "dat", thumuc)
+    return {"n": n, "nhom": len(chon)}
 
 
 def me(ma: str, thumuc=None) -> dict:
@@ -486,15 +647,13 @@ def me(ma: str, thumuc=None) -> dict:
         ngay = muigio.hom_nay(thumuc)
         trangthai, tho = _hoi_ai(cau(ma, g, thumuc), thumuc)
         if trangthai != "xong":                                        # S5: hết hạn mức / lỗi → 0 ghi, T01 giữ `moi`
-            bo = _ghi_loi(ma, g["dung"], thumuc) if trangthai == "loi" else False
             _f04(CHU["f04_loi"].format(bn=ma, sv=_so(sv), ly_do=trangthai), "loi", thumuc)
-            _ghi_nhatky(ma, {"ngay": ngay, "kq": trangthai, "su_viec": sv, "boqua_sau_3_lan": bo}, thumuc)
+            bo = _hong(ma, "hoc", {"ngay": ngay, "kq": trangthai, "su_viec": sv}, g["dung"], thumuc)
             return {"kq": trangthai, "su_viec": sv, "boqua": bo}
         d = boc_json(tho)
         if d is None:
-            bo = _ghi_loi(ma, g["dung"], thumuc)
             _f04(CHU["f04_loi"].format(bn=ma, sv=_so(sv), ly_do="json_hong"), "loi", thumuc)
-            _ghi_nhatky(ma, {"ngay": ngay, "kq": "json_hong", "su_viec": sv, "boqua_sau_3_lan": bo}, thumuc)
+            bo = _hong(ma, "hoc", {"ngay": ngay, "kq": "json_hong", "su_viec": sv}, g["dung"], thumuc)
             return {"kq": "json_hong", "su_viec": sv, "boqua": bo}
         with bonao.KHOA_GIT:                                           # đọc sổ → chọn → ghi: 01 khóa (như T124-07)
             hien = {x.ma: x for x in trithuc.doc_het(ma, thumuc)}
@@ -504,14 +663,11 @@ def me(ma: str, thumuc=None) -> dict:
                     {"commit": None, "ma_moi": [], "bo": []}
             except (trithuc.LoiTriThuc, RuntimeError, OSError):   # ghi sổ lỗi → 0 ghi, T01 giữ `moi` (S5)
                 log.warning("hoc: mẻ học không ghi được sổ tri thức", exc_info=True)
-                bo = _ghi_loi(ma, g["dung"], thumuc)
                 _f04(CHU["f04_loi"].format(bn=ma, sv=_so(sv), ly_do="loi_ghi"), "loi", thumuc)
-                _ghi_nhatky(ma, {"ngay": ngay, "kq": "loi_ghi", "su_viec": sv, "boqua_sau_3_lan": bo}, thumuc)
+                bo = _hong(ma, "hoc", {"ngay": ngay, "kq": "loi_ghi", "su_viec": sv}, g["dung"], thumuc)
                 return {"kq": "loi_ghi", "su_viec": sv, "boqua": bo}
         for i in g["dung"]:                                            # SAU commit
             suviec.xong(i, "dahoc", thumuc)
-        with _KHOA_CHUNG:
-            _LOI.pop(ma, None)
         bo = len(kq["bo"]) + dem["bo_trich"] + dem["bo_dago"] + dem["bo_khuon"]
         tom = d.get("tom_tat") if isinstance(d.get("tom_tat"), str) else ""
         tom = "" if trithuc.lo_khoa(tom) or trithuc.lo_chen_lenh(tom) else _cat(_gon(tom), TRAN_TOMTAT)
@@ -625,6 +781,7 @@ def gom_ra(ma: str, thumuc=None) -> dict:
     cho = {d for d, v in chimuc.nguon_dong(ma, thumuc).items() if v == "cho_ra"}
     ngay = muigio.hom_nay(thumuc)
     mo = [m for m in trithuc.doc_het(ma, thumuc) if m.ma in cho and not m.den and not m.khoa and m.tu <= ngay]
+    bo_ra = _dong_bo_ra(ma, thumuc)                                    # T124-13: 03 mẻ rà hỏng → không hỏi lại tới khi Học lại
     khong_ai, hoi, con, dung = [], [], 0, 0
     for m in mo:
         h16s = {x.group(2) for x in _NGUON_RE.finditer(m.nguon)}
@@ -635,6 +792,8 @@ def gom_ra(ma: str, thumuc=None) -> dict:
         ng = _nguon_moi(m.nguon, moi)
         if not ban:
             khong_ai.append({"doi_nguon": m.ma, "nguon": ng} if _NGUON_RE.search(ng) else {"go": m.ma})
+            continue
+        if m.ma in bo_ra:
             continue
         doan = _doan_ban_moi(ma, m.noidung, list(dict.fromkeys(ban)), thumuc)
         if doan is None:
@@ -732,7 +891,9 @@ def me_ra(ma: str, thumuc=None) -> dict:
                 except (trithuc.LoiTriThuc, RuntimeError, OSError):
                     log.warning("hoc: mẻ rà không ghi được sổ tri thức", exc_info=True)
                     _f04(CHU_RA["f04_loi"].format(bn=ma, n=_so(n), ly_do="loi_ghi"), "loi", thumuc)
-                    return {"kq": "loi", "muc": n}
+                    bo = _hong(ma, "ra", {"ngay": ngay, "kq": "loi_ghi", "me": "ra", "muc": n},
+                               [x["ma"] for x in g["hoi"]], thumuc)
+                    return {"kq": "loi", "muc": n, "boqua": bo}
                 bo_tt += [tt[i] for i, _ in kq.get("bo") or []]
             for x in bo_tt:
                 ten = "sua" if "sua" in x else "het" if "go" in x else "giu"
@@ -742,7 +903,10 @@ def me_ra(ma: str, thumuc=None) -> dict:
         bo = n - len(tt) + len([x for x in bo_tt if x in tt])
         noi = {"ngay": ngay, "kq": trangthai, "me": "ra", "muc": n, **dem, "cho_ra_tiep": bo, "con": g["con"],
                "commit": kq["commit"]}
-        _ghi_nhatky(ma, noi, thumuc)
+        if trangthai == "xong":
+            _ghi_nhatky(ma, noi, thumuc)
+        else:                                                          # T124-13: đếm 03 lần hỏng như mẻ học (CPO GIAO-0124 (b))
+            _hong(ma, "ra", noi, [x["ma"] for x in g["hoi"]], thumuc)
         if trangthai == "xong":
             _f04(CHU_RA["f04"].format(bn=ma, n=_so(n), giu=_so(dem["giu"]), sua=_so(dem["sua"]), het=_so(dem["het"]),
                                       bo=_so(bo)), "dat", thumuc)

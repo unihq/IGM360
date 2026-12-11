@@ -38,7 +38,6 @@ class NenHoc(NenP7):
         p = mock.patch.object(congai, "goi", side_effect=gia)
         p.start()
         self.addCleanup(p.stop)
-        hoc._LOI.clear()
 
     def cuoc(self, trangthai="dung", loai="troly"):
         ma = maso.tao()
