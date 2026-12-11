@@ -2357,19 +2357,22 @@ def _ten_nhom(ten, icon) -> tuple[str, str | None]:
 
 
 def _mot_nhom(cn, nhom_id: str) -> dict:
-    r = cn.execute("SELECT id, ten, icon, thutu FROM nhom_trochuyen WHERE id = ?", (nhom_id,)).fetchone()
-    return dict(zip(("id", "ten", "icon", "thutu"), r))
+    r = cn.execute("SELECT id, ten, icon, thutu, ghim_luc FROM nhom_trochuyen WHERE id = ?", (nhom_id,)).fetchone()
+    return dict(zip(("id", "ten", "icon", "thutu", "ghim_luc"), r))
 
 
 def ds_nhom(nguoidung_id: str, thumuc=None) -> dict:
     """A09: thư mục của người dùng (thứ tự đã sắp, rồi tạo trước) + số cuộc HIỆN khi lọc thư mục đó – cùng điều kiện danh sách
-    chính `trang_danh_sach` (cuộc trợ lý của người dùng, trạng thái 'dung'; bỏ Lưu trữ / Đã xóa – CDA phiếu 23 mục 20 K4)."""
+    chính `trang_danh_sach` (cuộc trợ lý của người dùng, trạng thái 'dung'; bỏ Lưu trữ / Đã xóa – CDA phiếu 23 mục 20 K4).
+    0.12.4 T124-09 (QĐ834): thêm `ghim_luc`; thư mục chưa sắp tay → thư mục ghim đứng trước (ghim trước đứng trên), rồi tạo
+    trước – cùng khuôn thứ tự project của mã tham khảo (thứ tự tay, rồi ghim, rồi còn lại)."""
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        return {"nhom": [dict(zip(("id", "ten", "icon", "thutu", "so"), r)) for r in cn.execute(
-            "SELECT n.id, n.ten, n.icon, n.thutu, (SELECT COUNT(*) FROM hoithoai h WHERE h.nhom_id = n.id AND h.nguoidung_id = n.nguoidung_id"
-            f" AND h.loai = 'troly' AND {_dk_trangthai('dung')}) FROM nhom_trochuyen n WHERE n.nguoidung_id = ?"
-            " AND (n.trangthai IS NULL OR n.trangthai != 'daxoa') ORDER BY (n.thutu IS NULL), n.thutu, n.rowid", (nguoidung_id,))]}
+        return {"nhom": [dict(zip(("id", "ten", "icon", "thutu", "ghim_luc", "so"), r)) for r in cn.execute(
+            "SELECT n.id, n.ten, n.icon, n.thutu, n.ghim_luc, (SELECT COUNT(*) FROM hoithoai h WHERE h.nhom_id = n.id"
+            f" AND h.nguoidung_id = n.nguoidung_id AND h.loai = 'troly' AND {_dk_trangthai('dung')}) FROM nhom_trochuyen n"
+            " WHERE n.nguoidung_id = ? AND (n.trangthai IS NULL OR n.trangthai != 'daxoa')"
+            " ORDER BY (n.thutu IS NULL), n.thutu, (n.ghim_luc IS NULL), n.ghim_luc, n.rowid", (nguoidung_id,))]}
     finally:
         cn.close()
 
@@ -2393,6 +2396,19 @@ def doi_ten_nhom(nhom_id: str, nguoidung_id: str, ten, icon=None, thumuc=None) -
         _nhom_cua(cn, nhom_id, nguoidung_id)
         cn.execute("UPDATE nhom_trochuyen SET ten = ?, icon = COALESCE(?, icon), cap_nhat_luc = ? WHERE id = ?",
                    (t, icon, muigio.gio_luu(), nhom_id))
+        return {"nhom": _mot_nhom(cn, nhom_id)}
+    finally:
+        cn.close()
+
+
+def ghim_nhom(nhom_id: str, nguoidung_id: str, bat: bool, thumuc=None) -> dict:
+    """0.12.4 T124-09 (QĐ834 "ghim"): ghim → `ghim_luc` (cột có sẵn, 0 cột mới); bỏ ghim → NULL. Không phải thư mục của mình
+    / đã xóa → 404 (`_nhom_cua`)."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        _nhom_cua(cn, nhom_id, nguoidung_id)
+        luc = muigio.gio_luu() if bat else None
+        cn.execute("UPDATE nhom_trochuyen SET ghim_luc = ?, cap_nhat_luc = ? WHERE id = ?", (luc, muigio.gio_luu(), nhom_id))
         return {"nhom": _mot_nhom(cn, nhom_id)}
     finally:
         cn.close()

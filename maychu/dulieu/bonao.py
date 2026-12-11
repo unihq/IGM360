@@ -355,6 +355,50 @@ def xoa_va_commit(ma: str, phan: tuple, thongdiep: str, thumuc_dl: Path | None =
         return {"duong": p, "commit": (h.stdout or "").strip() or None}
 
 
+def xoa_nhieu_va_commit(ma: str, cac_phan: list, thongdiep: str, thumuc_dl: Path | None = None) -> dict:
+    """0.12.4 T124-09 (QĐ835 (c), QĐ834 "xóa = 01 commit hoàn tác được"; CDA phiếu 24 mục 6.37.3, 6.37.6): xóa N tệp trong bộ
+    não + 01 commit chỉ chứa đúng các tệp đó, giữ `KHOA_GIT` suốt các bước (cùng khuôn `xoa_va_commit`, `ghi_nhieu_va_commit`).
+    Tệp không có trong HEAD → chỉ xóa trên đĩa. Không tệp nào có trong HEAD → {commit: None}. Lỗi git → mọi tệp về bản
+    HEAD rồi LoiGhi – `git status` sạch. Trả {duong: [đường], commit (mã ngắn | None)}."""
+    if not isinstance(thongdiep, str) or not thongdiep.startswith(TIEN_TO_COMMIT):
+        raise ValueError("tiền tố commit không hợp lệ")
+    if not cac_phan:
+        raise ValueError("không có tệp để xóa")
+    git = _git()
+    if not git:
+        raise LoiGhi("thiếu git")
+    with KHOA_GIT:
+        ps = [duong_trong(ma, *phan, thumuc_dl=thumuc_dl) for phan in cac_phan]
+        if len(set(ps)) != len(ps):
+            raise ValueError("trùng tệp trong 01 lần xóa")
+        goc = thumuc(ma, thumuc_dl)
+        if not la_kho_git(goc):
+            raise LoiGhi("bộ não chưa có kho git")
+        rels = [p.relative_to(goc).as_posix() for p in ps]
+        co = [chay_git(goc, "cat-file", "-e", "HEAD:" + rel, git=git).returncode == 0 for rel in rels]
+        for p, c in zip(ps, co):
+            if not c:
+                p.unlink(missing_ok=True)
+        rels_head = [rel for rel, c in zip(rels, co) if c]
+        if not rels_head:
+            return {"duong": ps, "commit": None}
+
+        def hoan_tac():
+            for rel, p, c in zip(rels, ps, co):
+                if c:
+                    _hoan_tac(goc, rel, p, False, git)
+
+        if chay_git(goc, "rm", "-q", "--ignore-unmatch", "--", *rels_head, git=git).returncode != 0:
+            hoan_tac()
+            raise LoiGhi("git rm lỗi")
+        r = chay_git(goc, "commit", "-q", "--no-verify", "-m", thongdiep, "--only", "--", *rels_head, git=git)
+        if r.returncode != 0:
+            hoan_tac()
+            raise LoiGhi("git commit lỗi")
+        h = chay_git(goc, "rev-parse", "--short", "HEAD", git=git)
+        return {"duong": ps, "commit": (h.stdout or "").strip() or None}
+
+
 def thay_va_commit(ma: str, phan_moi: tuple, chu: str, phan_cu: tuple | None, thongdiep: str,
                    thumuc_dl: Path | None = None) -> dict:
     """0.12.1b T121b-04 (QĐ506, QĐ810; CDA 6.12 P5): ghi bản chữ mới + xóa bản chữ cũ trong CÙNG 01 commit `kho:`, giữ

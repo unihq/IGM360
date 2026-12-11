@@ -405,6 +405,10 @@ def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, c
         md = bonao.duong_trong(ma_bonao, *phan, thumuc_dl=thumuc)
         cot = dict(boc_trangthai=trangthai, boc_ghichu=(_gon_ghichu("; ".join(kq["bao"])) if kq.get("bao") else None),
                    boc_luc=muigio.gio_luu(), duongdan=md.relative_to(bonao.thumuc(ma_bonao, thumuc)).as_posix())
+        if _thumuc_daxoa(nhom, thumuc):                                # T124-09 (a): thư mục đã xóa giữa chừng → dừng, 0 commit
+            _sua_h16(thumuc, h16, boc_trangthai="loi", boc_ghichu=CHU["loi_giua_chung"], boc_luc=muigio.gio_luu())
+            _f04("nap", f"H16 {h16}: thư mục đã xóa, dừng nạp", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
+            return "loi"
         with (_khoa_h16(thay_cho) if thay_cho else contextlib.nullcontext()):
             if thay_cho:
                 cu = _phan_cu(nhom, thay_cho, thumuc)
@@ -453,6 +457,14 @@ _KHOA_H16: dict[str, threading.Lock] = {}     # P5 (b): 01 khóa / H16 – gỡ,
 def _khoa_h16(h16: str) -> threading.Lock:
     with _KHOA_DEM:
         return _KHOA_H16.setdefault(h16, threading.Lock())
+
+
+def _thumuc_daxoa(nhom_id: str, thumuc) -> bool:
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        return cn.execute("SELECT 1 FROM nhom_trochuyen WHERE id = ? AND trangthai = 'daxoa'", (nhom_id,)).fetchone() is not None
+    finally:
+        cn.close()
 
 
 def _doc_h16(nhom_id: str, h16: str, p: dict, thumuc) -> dict:
@@ -652,16 +664,151 @@ def _tri_thuc_sau_go(t: dict, p: dict, thumuc: Path | None) -> None:
     """0.12.3 T123-06a (QĐ507; CDA 6.30.7 P4): sau commit `kho:` của việc gỡ, mục tri thức của bộ não chỉ còn nguồn đã gỡ →
     hết hiệu lực, commit `hoc:` RIÊNG (hoàn tác từng bước). Lỗi không làm hỏng việc gỡ: gỡ vẫn xong, F04 01 dòng lỗi,
     chỉ mục vẫn lọc mục đó lúc nạp (`chimuc.nguon_dong`), lần gỡ sau ghi bù."""
+    _dong_tri_thuc(t["bonao"], f"H16 {t['id']}", p["nguoidung_id"], thumuc)
+
+
+def _dong_tri_thuc(ma_bonao: str, ly_do: str, nguoi: str | None, thumuc: Path | None) -> None:
+    """Đóng hạn tri thức chỉ còn nguồn đã gỡ (QĐ507) – dùng chung cho gỡ 01 tài liệu và gỡ cả thư mục (T124-09)."""
     try:
         from maychu.dulieu import trithuc
-        kq = trithuc.dong_theo_nguon_go(t["bonao"], muigio.hom_nay(), f"H16 {t['id']}", thumuc)
+        kq = trithuc.dong_theo_nguon_go(ma_bonao, muigio.hom_nay(), ly_do, thumuc)
     except Exception as e:  # noqa: BLE001
-        _f04("go", f"H16 {t['id']}: chưa ghi được tri thức hết hiệu lực ({type(e).__name__})", ketqua="loi",
-             nguoi_id=p["nguoidung_id"], thumuc=thumuc)
+        _f04("go", f"{ly_do}: chưa ghi được tri thức hết hiệu lực ({type(e).__name__})", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
         return
     if kq["ma"]:
-        _f04("go", f"H16 {t['id']}: {len(kq['ma']):02d} mục tri thức hết hiệu lực ({', '.join(kq['ma'])}; commit {kq['commit']})",
-             nguoi_id=p["nguoidung_id"], thumuc=thumuc)
+        _f04("go", f"{ly_do}: {len(kq['ma']):02d} mục tri thức hết hiệu lực ({', '.join(kq['ma'])}; commit {kq['commit']})",
+             nguoi_id=nguoi, thumuc=thumuc)
+
+
+# ---- 0.12.4 T124-09 (QĐ835 "A. Gỡ kho"; QĐ504, QĐ507; CDA phiếu 24 mục 6.37.3 điều kiện (a)–(f)): xóa thư mục trò chuyện
+# = các cuộc ra ngoài (giữ nguyên) → gỡ mọi tài liệu kho của thư mục (bản chữ + chỉ mục; tệp gốc giữ trên Drive) → tri
+# thức chỉ dựa vào các tài liệu đó hết hiệu lực → H15 `daxoa`. 0 bảng, 0 cột.
+_SQL_THUMUC = "SELECT nguoidung_id, bonao FROM nhom_trochuyen WHERE id = ? AND (trangthai IS NULL OR trangthai != 'daxoa')"
+
+
+def xoa_thumuc(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
+    """Trả {so_cuoc, so_tailieu (tài liệu đem gỡ), chua_go (tài liệu chưa gỡ được – gỡ bù lúc khởi động)}.
+    (f) không phải thư mục của người gọi / đã xóa → LoiKho 404. (b) còn tài liệu đang đọc / đang thay → LoiKho 409
+    `dang_boc`, chưa đổi gì. (a) đặt `daxoa` TRƯỚC rồi mới gỡ, trong khóa H16 của mọi tài liệu (lượt gỡ / thay cùng tài liệu
+    chờ; lượt nạp mới bị `kiem_truoc` chặn). (c) cả thư mục 01 commit `kho:` + 01 commit `hoc:`. (d) lỗi giữa chừng →
+    `daxoa` giữ, F04 ghi tài liệu chưa gỡ, `go_bu` lúc khởi động gỡ lại. (e) không qua `_doc_h16` (đòi thư mục chưa xóa)."""
+    nguoi = p["nguoidung_id"]
+    if not isinstance(nhom_id, str):
+        raise LoiKho(404, "khong_co")
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        r = cn.execute(_SQL_THUMUC, (nhom_id,)).fetchone()
+        ds = [x[0] for x in cn.execute("SELECT id FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL",
+                                       (nhom_id, LOAI))] if r and r[0] == nguoi else []
+    finally:
+        cn.close()
+    if not r or r[0] != nguoi:
+        raise LoiKho(404, "khong_co")
+    with contextlib.ExitStack() as khoa:
+        for h in sorted(ds):                                           # 01 thứ tự lấy khóa: không khóa chéo
+            khoa.enter_context(_khoa_h16(h))
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            cn.execute("BEGIN IMMEDIATE")
+            try:
+                r = cn.execute(_SQL_THUMUC, (nhom_id,)).fetchone()     # đọc lại trong giao dịch
+                if not r or r[0] != nguoi:
+                    raise LoiKho(404, "khong_co")
+                dang = cn.execute("SELECT mota FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL"
+                                  " AND boc_trangthai IN ('cho', 'dang') LIMIT 1", (nhom_id, LOAI)).fetchone()
+                if dang:                                               # (b): bản mới thay bản cũ cũng là dòng `cho` / `dang`
+                    raise LoiKho(409, "dang_boc", CHU["dang_boc"].format(ten=dang[0] or ""))
+                so = cn.execute("UPDATE hoithoai SET nhom_id = NULL WHERE nhom_id = ?", (nhom_id,)).rowcount
+                cn.execute("UPDATE nhom_trochuyen SET trangthai = 'daxoa', cap_nhat_luc = ? WHERE id = ?", (muigio.gio_luu(), nhom_id))
+                ds = [x[0] for x in cn.execute("SELECT id FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL",
+                                               (nhom_id, LOAI))]
+                cn.execute("COMMIT")
+            except BaseException:
+                cn.execute("ROLLBACK")
+                raise
+        finally:
+            cn.close()
+        chua = _go_thumuc(nhom_id, bonao.ma_cua_project(r[1]), ds, nguoi, thumuc)
+    _f04("xoa", f"xóa thư mục {nhom_id}: {so:02d} cuộc ra ngoài, gỡ {len(ds) - chua:02d}/{len(ds):02d} tài liệu kho",
+         nguoi_id=nguoi, thumuc=thumuc)
+    return {"so_cuoc": so, "so_tailieu": len(ds), "chua_go": chua}
+
+
+def _go_thumuc(nhom_id: str, ma_bonao: str, ds: list, nguoi: str | None, thumuc: Path | None) -> int:
+    """Gọi trong khóa H16 của `ds`. Gỡ các H16 chưa gỡ: xóa mọi bản chữ trong 01 commit `kho:`, đặt `go_luc` 01 giao dịch,
+    đóng hạn tri thức (01 commit `hoc:`), dựng lại chỉ mục. Trả số tài liệu chưa gỡ được (0 khi xong hết)."""
+    if not ds:
+        return 0
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        dau = ",".join("?" for _ in ds)
+        dong = cn.execute(f"SELECT id, duongdan FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NULL", list(ds)).fetchall()
+    finally:
+        cn.close()
+    if not dong:
+        return 0
+    phan, duoc, sai = [], [], []
+    for h, dd in dong:
+        ph = tuple(str(dd).split("/")) if dd else None
+        if ph is not None and ph != (bonao.THUMUC_NGUON, nhom_id, f"{h}.md"):   # đường sai (K1): không xóa, giữ chờ xem
+            sai.append(h)
+            continue
+        duoc.append(h)
+        if ph is not None:
+            phan.append(ph)
+    try:
+        kq = bonao.xoa_nhieu_va_commit(ma_bonao, phan, f"kho: gỡ thư mục {nhom_id}", thumuc_dl=thumuc) if phan else {"commit": None}
+        if duoc:
+            luc = muigio.gio_luu()
+            cn = ketnoi.mo("Bot", thumuc)
+            try:
+                cn.execute("BEGIN IMMEDIATE")
+                try:
+                    cn.executemany("UPDATE tailieu_gan SET go_luc = ? WHERE id = ?", [(luc, h) for h in duoc])
+                    cn.execute("COMMIT")
+                except BaseException:
+                    cn.execute("ROLLBACK")
+                    raise
+            finally:
+                cn.close()
+    except Exception as e:  # noqa: BLE001 - (d): thư mục vẫn `daxoa`, gỡ bù lúc khởi động
+        log.exception("gỡ kho của thư mục đã xóa lỗi")
+        ids = [h for h, _ in dong]
+        _f04("go", f"thư mục {nhom_id}: chưa gỡ được {len(ids):02d} tài liệu ({', '.join(ids)}; {type(e).__name__})", ketqua="loi",
+             nguoi_id=nguoi, thumuc=thumuc)
+        return len(ids)
+    if sai:
+        _f04("go", f"thư mục {nhom_id}: đường bản chữ sai, chưa gỡ {', '.join(sai)}", ketqua="loi", nguoi_id=nguoi, thumuc=thumuc)
+    _f04("go", f"gỡ thư mục {nhom_id} khỏi kho: {len(duoc):02d} tài liệu (commit {kq.get('commit') or 'không có'})",
+         nguoi_id=nguoi, thumuc=thumuc)
+    _dong_tri_thuc(ma_bonao, f"thư mục {nhom_id}", nguoi, thumuc)
+    try:
+        chimuc.dung_lai(ma_bonao, thumuc)
+    except Exception:  # noqa: BLE001 - `tim` đã loại H16 có `go_luc`; chỉ mục dựng lại ở lần sau
+        log.exception("dựng chỉ mục sau gỡ thư mục lỗi")
+    return len(sai)
+
+
+def go_bu(thumuc: Path | None = None) -> int:
+    """Lúc khởi động (sau `don_khoi_dong`): tài liệu kho chưa gỡ của thư mục `daxoa` (lỗi giữa chừng, lượt nạp lọt sau
+    lúc xóa) → gỡ theo từng thư mục như `xoa_thumuc`. Trả số tài liệu đã gỡ bù."""
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        dong = cn.execute("SELECT t.id, t.nhom_id, n.bonao FROM tailieu_gan t JOIN nhom_trochuyen n ON n.id = t.nhom_id"
+                          " WHERE t.loai = ? AND t.go_luc IS NULL AND n.trangthai = 'daxoa'"
+                          " AND (t.boc_trangthai IS NULL OR t.boc_trangthai NOT IN ('cho', 'dang'))", (LOAI,)).fetchall()
+    finally:
+        cn.close()
+    theo: dict[str, tuple] = {}
+    for h, nhom, bn in dong:
+        theo.setdefault(nhom, (bn, []))[1].append(h)
+    so = 0
+    for nhom, (bn, ds) in theo.items():
+        with contextlib.ExitStack() as khoa:
+            for h in sorted(ds):
+                khoa.enter_context(_khoa_h16(h))
+            so += len(ds) - _go_thumuc(nhom, bonao.ma_cua_project(bn), ds, None, thumuc)
+    return so
 
 
 # ---- 0.12.1b T121b-06 (QĐ818, QĐ819; CDA phiếu 24 K7): 03 đường đọc cho ngăn kho – danh sách, tìm, xem bản chữ.

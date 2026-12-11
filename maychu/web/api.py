@@ -1205,10 +1205,23 @@ def ten_nhomtc(ma: str, body: NhomMoi, p: dict = Depends(can_dang_nhap)):
     return _menu(lambda: trochuyen.doi_ten_nhom(ma, p["nguoidung_id"], body.ten, body.icon))
 
 
+@router.post("/nhomtc/{ma}/ghim")
+def ghim_nhomtc(ma: str, body: GhimCuoc, p: dict = Depends(can_dang_nhap)):
+    """0.12.4 T124-09 (QĐ834): {nhom: {id, ten, icon, thutu, ghim_luc}} · 404."""
+    return _menu(lambda: trochuyen.ghim_nhom(ma, p["nguoidung_id"], body.ghim))
+
+
 @router.post("/nhomtc/{ma}/xoa")
 def xoa_nhomtc(ma: str, p: dict = Depends(can_dang_nhap)):
-    """A09: {so_cuoc} (cuộc trong thư mục ra ngoài, giữ nguyên) · 404."""
-    return _menu(lambda: trochuyen.xoa_nhom(ma, p["nguoidung_id"]))
+    """A09: {so_cuoc} (cuộc trong thư mục ra ngoài, giữ nguyên) · 404. 0.12.4 T124-09 (QĐ835): gỡ cả kho của thư mục
+    rồi xóa – thêm {so_tailieu, chua_go} · 409 `dang_boc` (còn tài liệu đang đọc / đang thay)."""
+    from maychu.dulieu import kho as khotl
+    try:
+        return khotl.xoa_thumuc(ma, p)
+    except khotl.LoiKho as e:
+        if e.ma == "khong_co":
+            raise HTTPException(404, CHU_KHONG_CO_TC) from None
+        raise HTTPException(e.ma_http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})}) from None
 
 
 @router.post("/nhomtc/{ma}/kho")
