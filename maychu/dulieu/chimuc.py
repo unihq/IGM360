@@ -332,6 +332,7 @@ def nguon_dong(ma: str, thumuc: Path | None = None) -> dict[str, str]:
     cn = mo(ma, thumuc)
     try:
         cap = cn.execute("SELECT ma_dong, tailieu_id, nhom_id FROM chimuc_nguon").fetchall()
+        khoa = {r[0] for r in cn.execute("SELECT ma FROM chimuc_trithuc WHERE khoa = 1")}
     finally:
         cn.close()
     if not cap:
@@ -363,7 +364,8 @@ def nguon_dong(ma: str, thumuc: Path | None = None) -> dict[str, str]:
     kq = {}
     for d, hs in theo.items():
         if any(h in thay for h, _ in hs):
-            kq[d] = "cho_ra"
+            if d not in khoa:   # QĐ475 ①: dòng khóa cấm đụng – không chờ rà, giữ nguyên, vẫn nạp
+                kq[d] = "cho_ra"
         elif not any(dung_duoc(h, n) for h, n in hs):
             kq[d] = "go"
     return kq

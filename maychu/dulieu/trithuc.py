@@ -406,6 +406,11 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
                 cu = lay(tt["sua"])
                 moi = them(tt.get("moi") or {}, i, f"{theo_ma[cu.ma][0]}#^{cu.ma}")
                 if moi:
+                    if cu.luongui:   # CDA SOAT-0124 (7) (b), QĐ476: dấu luôn gửi người dùng đã đánh đi theo dòng thay
+                        loai_m, m_moi = theo_ma[moi]
+                        m_moi = replace(m_moi, luongui=True)
+                        phan[loai_m] = [(k, m_moi if k == "muc" and x.ma == moi else x) for k, x in phan[loai_m]]
+                        theo_ma[moi] = (loai_m, m_moi)
                     dong_han(cu, moi)
             elif "go" in tt:
                 dong_han(lay(tt["go"]))

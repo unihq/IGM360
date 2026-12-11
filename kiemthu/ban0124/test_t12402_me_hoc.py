@@ -209,6 +209,23 @@ class KiemMeHoc(NenHoc):
             self.assertEqual(hoc.me("chung", self.dl)["kq"], "hoan")
         self.assertEqual(self.trangthai(s), "moi")
 
+    # CDO CHU-0124-MC mục 4 (T8-18, T8-19): ghi sổ lỗi → kq loi_ghi + 01 dòng nhật ký học; 03 lần → bỏ qua, cờ trong nhật ký
+    def test_loi_ghi(self):
+        ht = self.cuoc()
+        _, b = self.luot(ht)
+        s = self.sv("anh_thich", "tinnhan", b)
+        self.tra = ket(quyet_dinh=[muc("Không bán dưới giá vốn từ tháng 01/2027")])
+        with mock.patch.object(trithuc, "ap_dung", side_effect=trithuc.LoiTriThuc("x")):
+            kq = [hoc.me("chung", self.dl) for _ in range(hoc.LOI_TOIDA)]
+        self.assertEqual([x["kq"] for x in kq], ["loi_ghi"] * hoc.LOI_TOIDA)
+        self.assertEqual([x["boqua"] for x in kq], [False] * (hoc.LOI_TOIDA - 1) + [True])
+        nk = sorted((self.dl / "bonao" / "chung" / hoc.THUMUC_NHATKY).glob("*.md"))
+        self.assertEqual(len(nk), hoc.LOI_TOIDA)
+        noi = [p.read_text(encoding="utf-8") for p in nk]
+        self.assertTrue(all('kq: "loi_ghi"' in x for x in noi))
+        self.assertEqual(sum("boqua_sau_3_lan: true" in x for x in noi), 1)
+        self.assertEqual(self.trangthai(s), "boqua")
+
     # S4: bộ não đang có mẻ khác → 0 việc; S6: bộ não CEO không ghi thẳng
     def test_mot_me_ceo(self):
         ht = self.cuoc()

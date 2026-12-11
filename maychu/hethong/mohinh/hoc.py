@@ -439,7 +439,7 @@ def _ghi_loi(ma: str, dung: list, thumuc) -> bool:
 
 
 def me(ma: str, thumuc=None) -> dict:
-    """Chạy 01 mẻ học cho bộ não `ma`. Trả {kq: 'xong' | 'trong' | 'dang_hoc' | 'ceo' | 'hoan' | 'loi' | 'json_hong',
+    """Chạy 01 mẻ học cho bộ não `ma`. Trả {kq: 'xong' | 'trong' | 'dang_hoc' | 'ceo' | 'hoan' | 'loi' | 'json_hong' | 'loi_ghi',
     commit, ...số}. 'dang_hoc' = bộ não đang có mẻ khác (S4), 0 việc."""
     if ma == BONAO_CEO:
         return {"kq": "ceo"}                                           # S6: T01 giữ `moi` tới cửa duyệt CEO
@@ -456,11 +456,10 @@ def me(ma: str, thumuc=None) -> dict:
         ngay = muigio.hom_nay(thumuc)
         trangthai, tho = _hoi_ai(cau(ma, g, thumuc), thumuc)
         if trangthai != "xong":                                        # S5: hết hạn mức / lỗi → 0 ghi, T01 giữ `moi`
-            if trangthai == "loi":
-                _ghi_loi(ma, g["dung"], thumuc)
+            bo = _ghi_loi(ma, g["dung"], thumuc) if trangthai == "loi" else False
             _f04(CHU["f04_loi"].format(bn=ma, sv=_so(sv), ly_do=trangthai), "loi", thumuc)
-            _ghi_nhatky(ma, {"ngay": ngay, "kq": trangthai, "su_viec": sv}, thumuc)
-            return {"kq": trangthai, "su_viec": sv}
+            _ghi_nhatky(ma, {"ngay": ngay, "kq": trangthai, "su_viec": sv, "boqua_sau_3_lan": bo}, thumuc)
+            return {"kq": trangthai, "su_viec": sv, "boqua": bo}
         d = boc_json(tho)
         if d is None:
             bo = _ghi_loi(ma, g["dung"], thumuc)
@@ -475,9 +474,10 @@ def me(ma: str, thumuc=None) -> dict:
                     {"commit": None, "ma_moi": [], "bo": []}
             except (trithuc.LoiTriThuc, RuntimeError, OSError):   # ghi sổ lỗi → 0 ghi, T01 giữ `moi` (S5)
                 log.warning("hoc: mẻ học không ghi được sổ tri thức", exc_info=True)
-                _ghi_loi(ma, g["dung"], thumuc)
+                bo = _ghi_loi(ma, g["dung"], thumuc)
                 _f04(CHU["f04_loi"].format(bn=ma, sv=_so(sv), ly_do="loi_ghi"), "loi", thumuc)
-                return {"kq": "loi", "su_viec": sv}
+                _ghi_nhatky(ma, {"ngay": ngay, "kq": "loi_ghi", "su_viec": sv, "boqua_sau_3_lan": bo}, thumuc)
+                return {"kq": "loi_ghi", "su_viec": sv, "boqua": bo}
         for i in g["dung"]:                                            # SAU commit
             suviec.xong(i, "dahoc", thumuc)
         with _KHOA_CHUNG:
@@ -615,7 +615,8 @@ def gom_ra(ma: str, thumuc=None) -> dict:
             con += 1
             continue
         dung += co
-        hoi.append({"ma": m.ma, "loai": m.loai, "noidung": m.noidung, "nguon_moi": ng, "doan": doan})
+        hoi.append({"ma": m.ma, "loai": m.loai, "noidung": m.noidung, "nguon_moi": ng, "doan": doan, "nhan": list(m.nhan),
+                    "lienket": list(m.lienket), "dotin": m.dotin})
     return {"khong_ai": khong_ai, "hoi": hoi, "con": con}
 
 
@@ -653,7 +654,8 @@ def chon_ra(d: dict, g: dict) -> tuple[list, dict]:
             nd = k.get("noidung_moi")
             if not isinstance(nd, str) or not nd.strip():
                 continue
-            tt.append({"sua": x["ma"], "moi": {"loai": x["loai"], "noidung": nd, "nguon": x["nguon_moi"], "dotin": 2}})
+            tt.append({"sua": x["ma"], "moi": {"loai": x["loai"], "noidung": nd, "nguon": x["nguon_moi"], "dotin": x["dotin"],
+                                               "nhan": x["nhan"], "lienket": x["lienket"]}})   # CDA SOAT-0124 (7) (a)
         else:
             tt.append({"go": x["ma"]})
         da.add(x["ma"])
@@ -691,15 +693,23 @@ def me_ra(ma: str, thumuc=None) -> dict:
         if tt:
             with bonao.KHOA_GIT:                                       # đọc lại sổ trong khóa: bỏ dòng đã đóng / khóa
                 hien = {x.ma: x for x in trithuc.doc_het(ma, thumuc)}
+                tt0 = tt
                 tt = [x for x in tt if (m := hien.get(x.get("go") or x.get("sua") or x.get("doi_nguon"))) and not m.den
                       and not m.khoa]
+                bo_tt = [x for x in tt0 if x not in tt]
                 try:
                     kq = trithuc.ap_dung(ma, tt, ngay, CHU_RA["commit"].format(n=_so(len(tt))), thumuc) if tt else kq
                 except (trithuc.LoiTriThuc, RuntimeError, OSError):
                     log.warning("hoc: mẻ rà không ghi được sổ tri thức", exc_info=True)
                     _f04(CHU_RA["f04_loi"].format(bn=ma, n=_so(n), ly_do="loi_ghi"), "loi", thumuc)
                     return {"kq": "loi", "muc": n}
-        bo = n - len(tt)
+                bo_tt += [tt[i] for i, _ in kq.get("bo") or []]
+            for x in bo_tt:
+                ten = "sua" if "sua" in x else "het" if "go" in x else "giu"
+                dem[ten] = max(0, dem[ten] - 1)
+        else:
+            bo_tt = []
+        bo = n - len(tt) + len([x for x in bo_tt if x in tt])
         noi = {"ngay": ngay, "kq": trangthai, "me": "ra", "muc": n, **dem, "cho_ra_tiep": bo, "con": g["con"],
                "commit": kq["commit"]}
         _ghi_nhatky(ma, noi, thumuc)

@@ -4,10 +4,12 @@ hiệu lực"; CDA phiếu 24 mục 6.37.1, 6.37.2 S1–S5, P2 A, P3 A). Đườ
 """
 import json
 import unittest
+from dataclasses import replace
 from unittest import mock
 
+from kiemthu.ban0123.test_t12306a_go_trithuc import NGAY
 from kiemthu.ban0124.test_t12407b_thay_roi_go import KiemT12407b
-from maychu.dulieu import chimuc, trithuc
+from maychu.dulieu import bonao, chimuc, trithuc
 from maychu.hethong.mohinh import congai, hoc
 
 
@@ -89,6 +91,56 @@ class KiemT12403(KiemT12407b):
         self.assertEqual((moi.noidung, moi.nguon, moi.den), ("Doanh thu giảm còn một nửa", self.lk(a2), None))
         self.assertIsNotNone(self.muc(h).den)
         self.assertNotIn(c2, self.muc(h).nguon)
+
+    # CDA SOAT-0124 (7), QĐ476: sửa giữ nhãn thư mục, độ tin, liên kết và dấu luôn gửi của dòng cũ
+    def test_sua_giu_nhan_luongui(self):
+        a = self.nap_xong("A.pdf")
+        goc = self.them("Mục gốc để nối", a)
+        nhan = "thumuc/" + "0" * 26
+        m = trithuc.them("chung", {"loai": "trithuc", "noidung": "Doanh thu tháng một", "nguon": self.lk(a), "dotin": 3,
+                                   "nhan": [nhan], "lienket": [f"trithuc#^{goc}"]}, NGAY, self.dl)["ma_moi"][0]
+        cu = self.muc(m)
+        tep = trithuc.TEP["trithuc"]
+        chu = (self.dl / "bonao" / "chung" / tep).read_text(encoding="utf-8")
+        bonao.ghi_va_commit("chung", (tep,), chu.replace(trithuc.viet_muc(cu), trithuc.viet_muc(replace(cu, luongui=True))),
+                            "hoc: thử luôn gửi", self.dl)
+        self.assertTrue(self.muc(m).luongui)
+        a2 = self.thay(a, "Doanh thu thang hai giam con nua")
+        self.tra = ket({"ma": m, "viec": "sua", "noidung_moi": "Doanh thu giảm còn một nửa",
+                        "trich": "doanh thu thang hai giam con nua"})
+        self.assertEqual(hoc.me_ra("chung", self.dl)["sua"], 1)
+        moi = self.muc(self.muc(m).thay)
+        self.assertEqual((moi.noidung, moi.dotin, moi.luongui, moi.nguon), ("Doanh thu giảm còn một nửa", 3, True, self.lk(a2)))
+        self.assertIn(nhan, moi.nhan)
+        self.assertIn(f"trithuc#^{goc}", moi.lienket)
+
+    # QA KD10: sửa bị chặn (khóa bí mật) → sổ không ghi, không đếm "sửa", mục còn chờ rà
+    def test_sua_bi_chan_khong_dem(self):
+        a = self.nap_xong("A.pdf")
+        m = self.them("Doanh thu tháng một", a)
+        self.thay(a, "Doanh thu thang hai giam con nua")
+        self.tra = ket({"ma": m, "viec": "sua", "noidung_moi": "Khóa sk-ant-api03-" + "a" * 40,
+                        "trich": "doanh thu thang hai giam con nua"})
+        kq = hoc.me_ra("chung", self.dl)
+        self.assertEqual((kq["sua"], kq["cho_ra_tiep"]), (0, 1))
+        self.assertIsNone(self.muc(m).den)
+        self.assertEqual(self.cho_ra(), {m})
+
+    # CPO GIAO-0124 (a), QĐ475 ①: dòng khóa có nguồn bị thay → không chờ rà, giữ nguyên dòng, 0 lượt AI
+    def test_khoa_khong_cho_ra(self):
+        a = self.nap_xong("A.pdf")
+        m = self.them("Doanh thu tháng một", a)
+        cu = self.muc(m)
+        tep = trithuc.TEP[cu.loai]
+        chu = (self.dl / "bonao" / "chung" / tep).read_text(encoding="utf-8")
+        bonao.ghi_va_commit("chung", (tep,), chu.replace(trithuc.viet_muc(cu), trithuc.viet_muc(replace(cu, khoa=True))),
+                            "hoc: thử khóa", self.dl)
+        truoc = self.muc(m)
+        self.thay(a, "Doanh thu thang hai giam con nua")
+        self.assertNotIn(m, chimuc.nguon_dong("chung", self.dl))
+        self.tra = mock.Mock(side_effect=AssertionError("không được gọi AI"))
+        self.assertEqual(hoc.me_ra("chung", self.dl)["kq"], "trong")
+        self.assertEqual(self.muc(m), truoc)
 
     # chuỗi 03 bản: A → A2 → A3, giữ → nguồn A3
     def test_chuoi_ba_ban(self):
