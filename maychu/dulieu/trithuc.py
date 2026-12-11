@@ -342,7 +342,8 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
 
     Thao tác: {"them": {loai, noidung, nhan, nguon, dotin, lienket}} · {"sua": mã, "moi": {…}} (đóng hạn dòng cũ ngày
     `ngay`, `@thay[mã mới]`, dòng mới liên kết dòng cũ) · {"go": mã} (đóng hạn) · {"gop": mã bỏ, "vao": mã giữ} (đóng hạn
-    dòng bỏ, `@thay[mã giữ]`) · {"noi": mã, "lienket": "tệp#^mã"}.
+    dòng bỏ, `@thay[mã giữ]`) · {"noi": mã, "lienket": "tệp#^mã"} · {"doi_nguon": mã, "nguon": chữ} (0.12.4 T124-03, QĐ507
+    "giữ (nguồn đổi sang bản mới)", CDA P3 A: chỉ đổi chữ nguồn tại chỗ, giữ mã dòng, nội dung và hiệu lực).
     Dòng `@khoa`, dòng đã hết hạn, mã không có → LoiTriThuc (không ghi gì). Mục mới bị chặn (khóa, chèn lệnh, độ tin 0)
     → bỏ, ghi vào "bo". Trả {commit, ma_moi: [mã], bo: [(chỉ số thao tác, lý do)]}."""
     if not isinstance(ngay, str) or not NGAY.fullmatch(ngay):
@@ -413,6 +414,18 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
                 if bo_m.ma == giu.ma:
                     raise LoiTriThuc("gộp vào chính dòng đó")
                 dong_han(bo_m, giu.ma)
+            elif "doi_nguon" in tt:
+                m = lay(tt["doi_nguon"])
+                ng = tt.get("nguon")
+                if not isinstance(ng, str) or len(_NGUON_TL.findall(ng)) > NGUON_TL_TOIDA:
+                    raise LoiTriThuc("nguồn không hợp lệ")
+                ng = _sach_nguon(ng)
+                if ng != m.nguon:
+                    loai = theo_ma[m.ma][0]
+                    moi = replace(m, nguon=ng)
+                    phan[loai] = [(k, moi if k == "muc" and x.ma == m.ma else x) for k, x in phan[loai]]
+                    theo_ma[m.ma] = (loai, moi)
+                    doi.add(loai)
             elif "noi" in tt:
                 m = lay(tt["noi"])
                 lk = tt.get("lienket")
@@ -445,6 +458,10 @@ def sua(ma_bonao: str, ma: str, muc_moi: dict, ngay: str, thumuc_dl: Path | None
 
 def go(ma_bonao: str, ma: str, ngay: str, thumuc_dl: Path | None = None) -> dict:
     return ap_dung(ma_bonao, [{"go": ma}], ngay, "hoc: hết hiệu lực", thumuc_dl)
+
+
+def doi_nguon(ma_bonao: str, ma: str, nguon: str, ngay: str, thumuc_dl: Path | None = None) -> dict:
+    return ap_dung(ma_bonao, [{"doi_nguon": ma, "nguon": nguon}], ngay, "hoc: đổi nguồn", thumuc_dl)
 
 
 _H16_NGUON = re.compile(r"\[\[sources/[0-9A-HJKMNP-TV-Z]{26}/([0-9A-HJKMNP-TV-Z]{26})\.md\]\]")
