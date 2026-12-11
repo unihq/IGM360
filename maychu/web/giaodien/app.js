@@ -6746,7 +6746,7 @@ const CHU_KHN = {   // QĐ819 cột A; K07 chia 03 dạng theo CPO 11/12 00:04
   // M12 Khôi phục (QĐ817 dòng T121b-06; bản vẽ CDO điểm T4) – chữ QĐ822 #2–#9
   cu: 'Bản cũ', cuGoiy: 'Khôi phục là tải lại tệp gốc từ Google Drive rồi đọc lại.', cuThay: 'Đã thay · {ngày}', cuGo: 'Đã gỡ · {ngày}',
   kp: 'Khôi phục', kpHoi: 'Khôi phục {tên}?', kpThan: 'Tải lại tệp gốc từ Google Drive và đọc lại.', kpThan2: '{tên} chuyển vào mục Bản cũ.',
-  daGo: 'Tài liệu này đã gỡ khỏi kho.'};   // TẠM – M11 bấm mục nguồn của tài liệu đã gỡ (QĐ820; chưa có trong QĐ819)
+  daGo: 'Tài liệu này đã gỡ khỏi kho.'};   // QĐ825 – M11 bấm mục nguồn của tài liệu đã gỡ (QĐ820)
 const KHN_MA_RE = /^[0-9A-Z]{26}$/;   // mã H16 (ULID) – kiểm trước khi ghép đường gọi máy chủ (CDA M11-13)
 // giữ cụm trên 01 dòng (Quychuan 121) bằng dấu cách không ngắt – như bản vẽ cuối (CUM), không đổi chữ
 const KHN_CUM = ['ký tự', 'kết nối', 'tối đa', 'tài liệu', 'Nạp lại', 'nạp lại', 'Tách nhỏ', 'Tách tệp', 'Google Drive', 'bản cũ', 'bản mới', 'tệp này', 'Thư mục', 'trả lời',

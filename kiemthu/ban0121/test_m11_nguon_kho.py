@@ -327,7 +327,7 @@ class KiemGiaoDien(unittest.TestCase):                                          
         self.assertRegex(html, r"\.hu-nguon \.hu-ds a\{[^}]*gap:6px")
 
     def test_bam_mo_ban_chu_tam(self):
-        self.assertIn("daGo: 'Tài liệu này đã gỡ khỏi kho.'", self.js)                  # TẠM QĐ820 (chưa có trong QĐ819)
+        self.assertIn("daGo: 'Tài liệu này đã gỡ khỏi kho.'};   // QĐ825", self.js)      # QĐ825: anh duyệt chữ, bỏ dấu TẠM
         h = self.ham("khnNguon")
         self.assertIn("/chu'", h)
         self.assertIn("404", h)
