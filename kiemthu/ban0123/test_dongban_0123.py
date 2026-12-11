@@ -1,4 +1,4 @@
-"""Bài kiểm 0.12.3 – đóng phần bộ não chung (QĐ828): VERSION 0.12.3 + mục THAYDOI (Tóm tắt + 02 dòng có gì mới – bản nháp
+"""Bài kiểm 0.12.3 – đóng phần bộ não chung (QĐ828): VERSION 0.12.3 + mục THAYDOI (Tóm tắt + 03 dòng có gì mới, chữ CPO KIEMCHEO-0123 – bản nháp
 chờ anh duyệt "Có gì mới" ở bước duyệt gộp, đổi chữ thì sửa DONG cùng lần). Không nâng lược đồ (0 bảng / 0 cột mới; chỉ mục tri
 thức nằm ở tệp chỉ mục dựng lại được): "Nâng dữ liệu: không", giữ bản 5; Tóm tắt dưới 50 ký tự; cụm từ giữ liền (U+00A0); mục
 0.12.2 đọc được ngay sau; dòng nguồn mã bên thứ ba có ở giấy phép. 0 CLI thật, 0 mạng.
@@ -10,8 +10,8 @@ from maychu.dulieu import khoitao
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
-TOMTAT = 'AI dùng tri thức bộ não khi trả lời'
-DONG = ['Khi trò chuyện, AI tự lấy tối đa 06 mục tri thức phù hợp nhất của bộ não (mục luôn gửi đứng trước, có 02 chỗ riêng cho rủi ro và cơ hội) rồi mới đọc tài liệu kho.', 'Gỡ 01 tài liệu khỏi kho thì mục tri thức chỉ dựa vào tài liệu đó tự hết hiệu lực; AI không dùng mục đó nữa.']
+TOMTAT = 'Nền bộ não: sổ tri thức, sổ sự việc'
+DONG = ['Khi trò chuyện, AI nhận kèm tối đa 06 mục tri thức khớp câu hỏi, khung riêng với 06 đoạn tài liệu kho, có 02 chỗ cho rủi ro và cơ hội. Sổ tri thức còn trống – AI bắt đầu tự học từ bản 0.12.4.', 'Cảm xúc anh thả và câu trả lời anh ghim được ghi lại làm nguyên liệu cho bộ não tự học.', 'Gỡ 01 tài liệu khỏi kho thì mục tri thức chỉ dựa vào tài liệu đó tự hết hiệu lực.']
 
 
 class DongBan0123(unittest.TestCase):

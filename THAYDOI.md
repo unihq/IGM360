@@ -4,10 +4,11 @@ Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp n
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
 ## 0.12.3
-Tóm tắt: AI dùng tri thức bộ não khi trả lời
+Tóm tắt: Nền bộ não: sổ tri thức, sổ sự việc
 Nâng dữ liệu: không
-- Khi trò chuyện, AI tự lấy tối đa 06 mục tri thức phù hợp nhất của bộ não (mục luôn gửi đứng trước, có 02 chỗ riêng cho rủi ro và cơ hội) rồi mới đọc tài liệu kho.
-- Gỡ 01 tài liệu khỏi kho thì mục tri thức chỉ dựa vào tài liệu đó tự hết hiệu lực; AI không dùng mục đó nữa.
+- Khi trò chuyện, AI nhận kèm tối đa 06 mục tri thức khớp câu hỏi, khung riêng với 06 đoạn tài liệu kho, có 02 chỗ cho rủi ro và cơ hội. Sổ tri thức còn trống – AI bắt đầu tự học từ bản 0.12.4.
+- Cảm xúc anh thả và câu trả lời anh ghim được ghi lại làm nguyên liệu cho bộ não tự học.
+- Gỡ 01 tài liệu khỏi kho thì mục tri thức chỉ dựa vào tài liệu đó tự hết hiệu lực.
 
 ## 0.12.2
 Tóm tắt: Ngăn Tài liệu, AI đọc kho khi trả lời
