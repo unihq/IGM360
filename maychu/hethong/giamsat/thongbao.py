@@ -394,7 +394,8 @@ def _ten_bonao(ma: str, thumuc) -> str:
         return CHU_HOC_BOQUA["chung"]
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        r = cn.execute("SELECT ten FROM nhom_trochuyen WHERE bonao = ? AND trangthai != 'daxoa' ORDER BY tao_luc LIMIT 1",
+        r = cn.execute("SELECT ten FROM nhom_trochuyen WHERE bonao = ? AND (trangthai IS NULL OR trangthai != 'daxoa')"
+                       " ORDER BY tao_luc LIMIT 1",
                        (ma,)).fetchone()
     finally:
         cn.close()

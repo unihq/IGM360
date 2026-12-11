@@ -279,8 +279,11 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
 
 
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
-             nghe: bool = True, tep: list | None = None, muc: str | None = None, nhanh: bool = False) -> dict:
+             nghe: bool = True, tep: list | None = None, muc: str | None = None, nhanh: bool = False,
+             hoc_boqua: dict | None = None, vaitro: str | None = None) -> dict:
     """Mở 01 lượt: ghi G02 `dangchay` → tin hỏi (thứ tự CDA (4)) rồi chạy nền, trả ngay {hoithoai_id, hoi, luot_id}.
+    0.12.4 T124-13: `hoc_boqua` {bonao, tep} (nút Nhờ AI xử lý) → khối ẩn 01 lượt ghép vào khung bộ não, không lưu vào tin;
+    kiểm trước mọi ghi (`hoc.kiem_nho_ai` – lỗi `hoc.LoiHoc`).
     `nghe`: lượt có người nghe (trang mở luồng sự kiện) thì đọc dần đầu ra CLI. Cuộc đang có lượt chạy thì trả lượt đó.
     0.11.0 PD16, PD17: `tep` = mã tệp đã tải lên (A04) → tạo thư mục lượt, chuyển tệp vào, ghi `tep_json` của tin hỏi."""
     from maychu.hethong import capnhat
@@ -307,6 +310,12 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         if dang:
             return {"hoithoai_id": hoithoai_id, "hoi": None, "luot_id": dang, "trung": True}
         _bo_cho_duyet(hoithoai_id, thumuc)   # P19 PD81 (PTD-22 4.4 (3)): gửi tin mới khi đang chờ duyệt → 'bo_qua'
+    kem = None
+    if hoc_boqua is not None:   # T124-13 (CDA 6.37.29 (3)): kiểm xong mới ghi; khối dựng lúc gửi, chỉ sống trong lượt
+        from maychu.hethong.giamsat import thongbao
+        from maychu.hethong.mohinh import hoc
+        nh = hoc.kiem_nho_ai(hoc_boqua, vaitro, hoithoai_id, thumuc)
+        kem = hoc.khoi_nho_ai(hoc_boqua["bonao"], nh, nguoidung_id, thongbao._ten_bonao(hoc_boqua["bonao"], thumuc), thumuc)
     moi = hoithoai_id is None
     if moi:
         mohinh_id = _ghim_moi(mohinh_id, thumuc)   # 0.11.0 T8-02 M1 A: tin đầu ghi H07 `mohinh_ghim` lúc INSERT
@@ -358,7 +367,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         lt.nghe = congai.Nghe(lt.phat)
     lt.phat("bat_dau", luot_id=lt.id, hoithoai_id=hoithoai_id)
     lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc, ds_tep),
-                                kwargs={"ls": goi_ls}, daemon=True, name="igm360-luot-" + lt.id)
+                                kwargs={"ls": goi_ls, "kem_bonao": kem}, daemon=True, name="igm360-luot-" + lt.id)
     lt.luong.start()
     try:   # 0.12.4 T124-04 (QĐ804): xét 03 điểm kích hoạt mẻ học – lỗi không làm hỏng lượt
         from maychu.hethong.mohinh import hoc
@@ -787,7 +796,7 @@ def _truoc_luot(lt, hoi: dict, cau: str, ls: dict, mohinh_id, thumuc) -> tuple[s
 
 
 def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None = None, tiep: dict | None = None,
-               ls: dict | None = None) -> None:
+               ls: dict | None = None, kem_bonao: str | None = None) -> None:
     """Luồng nền của 01 lượt. Ghi tin đúng 01 lần (CDA (3)), rồi mới đóng G02 (CDA (4)), rồi rời sổ (S1).
     `tiep` (P19 PD81): lượt chạy tiếp sau khi bấm duyệt {luot_goc, nguon_id, ma_phien, nguon_cu}.
     `ls` (P13 T3-01): gói lịch sử thuần – `truoc_luot` → gọi `congai.goi` kèm `lichsu` → `sau_luot` (lượt chạy tiếp: không mang)."""
@@ -811,6 +820,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 them["bonao_pv"] = bonao_tep.pham_vi(lt.hoithoai_id, lt.nguoidung_id, thumuc)   # T124-10: tệp bộ não
                 # T123-04 (QĐ827): khung bộ não riêng, ≤ 06 mục của bộ não cuộc, chọn theo câu hỏi mới
                 them["bonao"] = bonao_chen.khoi(lt.hoithoai_id, lt.nguoidung_id, hoi.get("noidung") or "", lt.id, thumuc)
+                if kem_bonao:   # T124-13: khối ẩn Nhờ AI – cùng khung bộ não, cộng độ dài như khung bộ não
+                    them["bonao"] = "\n\n".join(x for x in (kem_bonao, them["bonao"]) if x)
                 # T124-12 (QĐ841, QĐ196): hướng dẫn + danh sách tài liệu / link của thư mục cuộc – mọi lượt
                 them["khung_thumuc"] = khungthumuc.khoi(lt.hoithoai_id, lt.nguoidung_id, thumuc)
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),

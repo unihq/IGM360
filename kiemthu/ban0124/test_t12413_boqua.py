@@ -2,6 +2,7 @@
 6.37.29): đếm từ nhật ký học (không giữ trong bộ nhớ), tệp mẻ hỏng ghi mã, 01 tin chuông / bộ não, Học lại = dòng T01 mới trỏ
 mã cũ (dòng cũ giữ `boqua` – QĐ632), mẻ rà cùng luật 03 lần, chỉ Chủ. Lượt AI giả, 0 mạng, 0 CLI, dữ liệu tạm.
 """
+import threading
 import unittest
 from unittest import mock
 
@@ -9,7 +10,7 @@ from kiemthu.ban0124.test_t12402_me_hoc import NenHoc
 from kiemthu.ban0124 import test_t12403_me_ra as t03   # nạp mô-đun, không nạp lớp: tránh chạy lặp bài T124-03
 from maychu.dulieu import ketnoi
 from maychu.hethong.giamsat import thongbao
-from maychu.hethong.mohinh import hoc
+from maychu.hethong.mohinh import hoc, trochuyen
 
 H = {"X-IGM360": "1"}
 HONG = "em không trả JSON được"
@@ -155,6 +156,68 @@ class KiemBoquaHoc(NenHoc):
         r = c.post("/api/bonao/chung/hoc/hoclai", json={}, headers=H)
         self.assertEqual((r.status_code, r.json()), (200, {"n": 1, "nhom": 1}))
         self.assertEqual(c.get("/api/bonao/chung/hoc/boqua").json()["so_nhom"], 0)
+        # gửi tin kèm hoc_boqua: chỉ đường nền; nhân viên 403; nhóm đã học lại 409 – trước mọi ghi
+        than = {"noidung": "Nhờ AI xem", "hoc_boqua": {"bonao": "chung", "tep": ["2026-01-01_000000_abcd.md"]}}
+        self.assertEqual(c.post("/api/trochuyen", json=than, headers=H).status_code, 400)
+        r = c.post("/api/trochuyen", json={**than, "nen": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, {"ma": "khong_con"}))
+        k = self.khach("nhanvien")                                     # phiên đăng nhập mới nhất là phiên dùng
+        r = k.post("/api/trochuyen", json={**than, "nen": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, {"ma": "chi_chu"}))
+
+    # Nhờ AI (CDA 6.37.29 (3)): khối ẩn có lý do, ngày, số; chữ lượt chỉ từ cuộc của chính người gửi; khung thẻ + câu dặn
+    def test_khoi_nho_ai(self):
+        self.bo_qua_mot()
+        nh = hoc.ds_boqua("chung", self.dl)
+        k = hoc.khoi_nho_ai("chung", nh, self.ng, "Bộ não chung", self.dl, ma_khung="0123456789abcdef")
+        self.assertIn(f"Nhóm 01: 01 sự việc · ngày {nh[0]['ngay']} · lý do: AI trả lời không đúng mẫu", k)
+        self.assertIn("không bán dưới giá vốn", k)
+        self.assertLess(k.index(hoc.CHU_NHO["dan"]), k.index('<nhom_bo_qua ma="0123456789abcdef">'))
+        self.assertTrue(k.endswith('</nhom_bo_qua ma="0123456789abcdef">'))
+        k2 = hoc.khoi_nho_ai("chung", nh, "nguoi-khac", None, self.dl)
+        self.assertNotIn("không bán dưới giá vốn", k2)
+        self.assertIn(hoc.CHU_NHO["khac"].format(n="01"), k2)
+
+    # Kiểm trường: chỉ Chủ; sai mẫu / bộ não khác bộ não cuộc → 400; nhóm đã học lại → 409
+    def test_kiem_nho_ai(self):
+        self.bo_qua_mot()
+        tep = hoc.ds_boqua("chung", self.dl)[0]["tep"]
+        dung = {"bonao": "chung", "tep": [tep]}
+        self.assertEqual(len(hoc.kiem_nho_ai(dung, "chu", None, self.dl)), 1)
+        ca = [(dung, "nhanvien", None, "chi_chu"), ({"bonao": "chung"}, "chu", None, "hoc_boqua_sai"),
+              ({"bonao": "chung", "tep": ["../a.md"]}, "chu", None, "hoc_boqua_sai"),
+              ({"bonao": "pj-khac", "tep": [tep]}, "chu", None, "hoc_boqua_sai"),
+              (dung, "chu", self.cuoc(loai="chatbot"), "hoc_boqua_sai"),
+              ({"bonao": "chung", "tep": ["2026-01-01_000000_abcd.md"]}, "chu", None, "khong_con")]
+        for gt, vt, ht, ma in ca:
+            with self.assertRaises(hoc.LoiHoc) as e:
+                hoc.kiem_nho_ai(gt, vt, ht, self.dl)
+            self.assertEqual(e.exception.ma, ma, (gt, vt))
+
+    # Đường gửi tin thật: khối vào khung bộ não của lượt (congai.goi nhận), tin hỏi lưu đúng chữ người dùng gõ
+    def test_bat_luot_kem(self):
+        self.bo_qua_mot()
+        tep = hoc.ds_boqua("chung", self.dl)[0]["tep"]
+        xong, goc = threading.Event(), trochuyen._chay_luot
+
+        def boc(*a, **k):
+            try:
+                goc(*a, **k)
+            finally:
+                xong.set()
+        self.goi.clear()
+        self.tra = "Dạ, em xem rồi."
+        with mock.patch.object(trochuyen, "_chay_luot", side_effect=boc):
+            kq = trochuyen.bat_luot(None, self.ng, "Nhờ AI xem nguyên nhân", self.dl, nghe=False,
+                                    hoc_boqua={"bonao": "chung", "tep": [tep]}, vaitro="chu")
+            self.assertTrue(xong.wait(60))
+        self.assertEqual(kq["hoi"]["noidung"], "Nhờ AI xem nguyên nhân")
+        kw = self.goi[-1][1]
+        self.assertIn("<nhom_bo_qua ma=", kw.get("bonao") or "")
+        self.assertNotIn("nhom_bo_qua", self.goi[-1][0])
+        with self.assertRaises(hoc.LoiHoc):
+            trochuyen.bat_luot(None, self.ng, "x", self.dl, nghe=False, hoc_boqua={"bonao": "chung", "tep": [tep]},
+                               vaitro="nhanvien")
 
 
 class KiemBoquaRa(t03.KiemT12403):

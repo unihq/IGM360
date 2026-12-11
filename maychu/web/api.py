@@ -970,6 +970,7 @@ class TinMoi(BaseModel):
     tep: list[str] = []   # 0.11.0 PD17 (A31): mã tệp đã tải lên qua A04, chuyển vào thư mục lượt
     muc: str | None = None   # 0.11.0 T8-03: mức suy nghĩ chọn trước tin đầu – chỉ cuộc mới (cuộc đã có đổi qua A27)
     nhanh: StrictBool = False   # 0.11.0 T8-06: Trả lời nhanh chọn trước tin đầu – chỉ cuộc mới; chỉ nhận true / false
+    hoc_boqua: dict | None = None   # 0.12.4 T124-13: {bonao, tep: [tên tệp mẻ]} – nút Nhờ AI xử lý, chỉ Chủ, chỉ `nen`
 
 
 @router.post("/trochuyen/tep")
@@ -2140,10 +2141,14 @@ def goiy_dat_congtac(body: CongTacGoiY, p: dict = Depends(can_dang_nhap)):
 def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
     """N0: `nen` = true → mở 01 lượt chạy nền, trả ngay {hoithoai_id, hoi, luot_id}, trang theo dõi qua luồng sự kiện.
     Không có `nen` → đường đồng bộ cũ, trả {hoithoai_id, hoi, tra_loi} như trước N0 (giữ người gọi cũ)."""
+    from maychu.hethong.mohinh import hoc
     try:
+        if body.hoc_boqua is not None and not body.nen:
+            raise HTTPException(400, {"ma": "hoc_boqua_sai"})
         if body.nen:
             kq = trochuyen.bat_luot(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id,
-                                    tep=body.tep, muc=body.muc, nhanh=body.nhanh)
+                                    tep=body.tep, muc=body.muc, nhanh=body.nhanh, hoc_boqua=body.hoc_boqua,
+                                    vaitro=p.get("vaitro"))
         else:
             kq = trochuyen.gui(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id, tep=body.tep,
                                muc=body.muc, nhanh=body.nhanh)
@@ -2154,6 +2159,8 @@ def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
         return JSONResponse({"detail": str(e), "ma": "cho_capnhat"}, status_code=409)
     except trochuyen.DangTraLoi as e:   # N2: gửi trùng lượt là 409, không phải 404
         raise HTTPException(409, str(e))
+    except hoc.LoiHoc as e:   # T124-13: 403 chi_chu · 400 hoc_boqua_sai · 409 khong_con
+        raise HTTPException(e.http, {"ma": e.ma}) from None
     except trochuyen.TuyChonSai as e:   # T8-03: mức cuộc mới sai → 400 có mã (trước ValueError – lớp con)
         return JSONResponse({"detail": str(e), "ma": e.ma}, status_code=400)
     except ValueError as e:
