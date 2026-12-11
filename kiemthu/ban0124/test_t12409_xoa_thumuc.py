@@ -118,6 +118,42 @@ class KiemT12409(NenKho):
         self.assertIsNotNone(self.muc(chi).den)
         self.assertIn(f"kho: gỡ thư mục {self.h15}", self.log())
 
+    # CDA SOAT-0124 (2) điểm 1: tài liệu mới vào giữa lần đọc đầu và lúc lấy khóa → lấy khóa theo danh sách mới, gỡ đủ
+    def test_danh_sach_doi(self):
+        a, b = self.nap_xong("A.pdf"), self.nap_xong("B.pdf")
+        self.sql_ghi("UPDATE tailieu_gan SET go_luc = 'x' WHERE id = ?", b)      # lần đọc đầu không thấy B
+        khoa, that = [], kho._khoa_h16
+
+        def boc(h):
+            if not khoa:
+                self.sql_ghi("UPDATE tailieu_gan SET go_luc = NULL WHERE id = ?", b)
+            khoa.append(h)
+            return that(h)
+        with mock.patch.object(kho, "_khoa_h16", side_effect=boc):
+            r = self.xoa()
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["so_tailieu"], r.json()["chua_go"]), (2, 0))
+        self.assertIn(b, khoa)
+        self.assertTrue(all(self.go_luc(a, b)))
+        self.assertEqual(self.md(), [])
+
+    # CDA SOAT-0124 (2) điểm 2: gỡ bù lỗi ở 01 thư mục không ném ra ngoài (khởi động chạy tiếp), lần sau gỡ lại
+    def test_go_bu_loi(self):
+        a = self.nap_xong("A.pdf")
+        self.sql_ghi("UPDATE nhom_trochuyen SET trangthai = 'daxoa' WHERE id = ?", self.h15)
+        with mock.patch.object(bonao, "ma_cua_project", side_effect=ValueError("mã bộ não lỗi")), \
+                self.assertLogs("maychu.dulieu.kho", "ERROR"):
+            self.assertEqual(kho.go_bu(self.dl), 0)
+        self.assertEqual(self.go_luc(a), [None])
+        self.assertEqual(kho.go_bu(self.dl), 1)
+
+    def sql_ghi(self, sql, *ts):
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            cn.execute(sql, ts)
+        finally:
+            cn.close()
+
     # (a) (d): bản nạp lọt vào thư mục đã xóa (xong sau lúc daxoa) → khởi động gỡ bù, lần 02 không còn gì
     def test_nap_dang_do(self):
         a = self.nap_xong("A.pdf")

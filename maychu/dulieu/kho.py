@@ -704,34 +704,47 @@ def xoa_thumuc(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
         cn.close()
     if not r or r[0] != nguoi:
         raise LoiKho(404, "khong_co")
-    with contextlib.ExitStack() as khoa:
-        for h in sorted(ds):                                           # 01 thứ tự lấy khóa: không khóa chéo
-            khoa.enter_context(_khoa_h16(h))
-        cn = ketnoi.mo("Bot", thumuc)
-        try:
-            cn.execute("BEGIN IMMEDIATE")
+    for _ in range(_LAN_KHOA):
+        with contextlib.ExitStack() as khoa:
+            for h in sorted(ds):                                       # 01 thứ tự lấy khóa: không khóa chéo
+                khoa.enter_context(_khoa_h16(h))
+            cn = ketnoi.mo("Bot", thumuc)
             try:
-                r = cn.execute(_SQL_THUMUC, (nhom_id,)).fetchone()     # đọc lại trong giao dịch
-                if not r or r[0] != nguoi:
-                    raise LoiKho(404, "khong_co")
-                dang = cn.execute("SELECT mota FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL"
-                                  " AND boc_trangthai IN ('cho', 'dang') LIMIT 1", (nhom_id, LOAI)).fetchone()
-                if dang:                                               # (b): bản mới thay bản cũ cũng là dòng `cho` / `dang`
-                    raise LoiKho(409, "dang_boc", CHU["dang_boc"].format(ten=dang[0] or ""))
-                so = cn.execute("UPDATE hoithoai SET nhom_id = NULL WHERE nhom_id = ?", (nhom_id,)).rowcount
-                cn.execute("UPDATE nhom_trochuyen SET trangthai = 'daxoa', cap_nhat_luc = ? WHERE id = ?", (muigio.gio_luu(), nhom_id))
-                ds = [x[0] for x in cn.execute("SELECT id FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL",
-                                               (nhom_id, LOAI))]
-                cn.execute("COMMIT")
-            except BaseException:
-                cn.execute("ROLLBACK")
-                raise
-        finally:
-            cn.close()
-        chua = _go_thumuc(nhom_id, bonao.ma_cua_project(r[1]), ds, nguoi, thumuc)
+                cn.execute("BEGIN IMMEDIATE")
+                try:
+                    r = cn.execute(_SQL_THUMUC, (nhom_id,)).fetchone()     # đọc lại trong giao dịch
+                    if not r or r[0] != nguoi:
+                        raise LoiKho(404, "khong_co")
+                    dang = cn.execute("SELECT mota FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL"
+                                      " AND boc_trangthai IN ('cho', 'dang') LIMIT 1", (nhom_id, LOAI)).fetchone()
+                    if dang:                                           # (b): bản mới thay bản cũ cũng là dòng `cho` / `dang`
+                        raise LoiKho(409, "dang_boc", CHU["dang_boc"].format(ten=dang[0] or ""))
+                    moi = [x[0] for x in cn.execute("SELECT id FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL",
+                                                    (nhom_id, LOAI))]
+                    if set(moi) != set(ds):                            # CDA SOAT-0124 (2) điểm 1: danh sách đổi giữa 02 lần
+                        cn.execute("ROLLBACK")                         # đọc → bỏ khóa, lấy khóa theo danh sách mới, làm lại
+                        ds = moi
+                        continue
+                    so = cn.execute("UPDATE hoithoai SET nhom_id = NULL WHERE nhom_id = ?", (nhom_id,)).rowcount
+                    cn.execute("UPDATE nhom_trochuyen SET trangthai = 'daxoa', cap_nhat_luc = ? WHERE id = ?",
+                               (muigio.gio_luu(), nhom_id))
+                    cn.execute("COMMIT")
+                except BaseException:
+                    if cn.in_transaction:
+                        cn.execute("ROLLBACK")
+                    raise
+            finally:
+                cn.close()
+            chua = _go_thumuc(nhom_id, bonao.ma_cua_project(r[1]), ds, nguoi, thumuc)
+            break
+    else:
+        raise LoiKho(409, "dang_boc", CHU["dang_boc"].format(ten=""))
     _f04("xoa", f"xóa thư mục {nhom_id}: {so:02d} cuộc ra ngoài, gỡ {len(ds) - chua:02d}/{len(ds):02d} tài liệu kho",
          nguoi_id=nguoi, thumuc=thumuc)
     return {"so_cuoc": so, "so_tailieu": len(ds), "chua_go": chua}
+
+
+_LAN_KHOA = 5     # số lần lấy lại khóa H16 khi danh sách tài liệu đổi giữa 02 lần đọc
 
 
 def _go_thumuc(nhom_id: str, ma_bonao: str, ds: list, nguoi: str | None, thumuc: Path | None) -> int:
@@ -804,10 +817,13 @@ def go_bu(thumuc: Path | None = None) -> int:
         theo.setdefault(nhom, (bn, []))[1].append(h)
     so = 0
     for nhom, (bn, ds) in theo.items():
-        with contextlib.ExitStack() as khoa:
-            for h in sorted(ds):
-                khoa.enter_context(_khoa_h16(h))
-            so += len(ds) - _go_thumuc(nhom, bonao.ma_cua_project(bn), ds, None, thumuc)
+        try:                                                           # CDA SOAT-0124 (2) điểm 2: 01 thư mục lỗi không chặn
+            with contextlib.ExitStack() as khoa:                       # thư mục khác và các bước khởi động sau
+                for h in sorted(ds):
+                    khoa.enter_context(_khoa_h16(h))
+                so += len(ds) - _go_thumuc(nhom, bonao.ma_cua_project(bn), ds, None, thumuc)
+        except Exception:  # noqa: BLE001
+            log.exception("gỡ bù thư mục đã xóa lỗi – lần khởi động sau gỡ lại")
     return so
 
 
