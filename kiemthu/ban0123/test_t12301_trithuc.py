@@ -260,5 +260,28 @@ class KiemT12301(NenP7):
             bonao.ghi_nhieu_va_commit("chung", [(("a.md",), "1")], "lạ: x", thumuc_dl=self.dl)
 
 
+class KiemNhieuNguon(NenP7):
+    """QA LOI-KC2-01 (QĐ507): mục ≥ 05 nguồn giữ đủ mọi liên kết, không cắt giữa mã; quá 20 → bỏ cả mục, F04."""
+
+    def setUp(self):
+        super().setUp()
+        self.can_git()
+
+    def test_du_nguon(self):
+        from maychu.dulieu import maso
+        h15 = maso.tao()
+        for so in (5, 20):
+            ds = [maso.tao() for _ in range(so)]
+            nguon = "D02: " + " ".join(f"[[sources/{h15}/{h}.md]]" for h in ds) + " " + "ghi chú " * 60
+            ma = trithuc.them("chung", {"loai": "suthat", "noidung": f"Mục {so} nguồn", "nguon": nguon, "dotin": 2},
+                              "2026-12-11", self.dl)["ma_moi"][0]
+            m = next(x for x in trithuc.doc_het("chung", self.dl) if x.ma == ma)
+            self.assertEqual(re.findall(r"\[\[sources/[0-9A-Z]{26}/([0-9A-Z]{26})\.md\]\]", m.nguon), ds)
+        qua = " ".join(f"[[sources/{h15}/{maso.tao()}.md]]" for _ in range(21))
+        kq = trithuc.them("chung", {"loai": "suthat", "noidung": "Mục 21 nguồn", "nguon": qua, "dotin": 2}, "2026-12-11",
+                          self.dl)
+        self.assertEqual(kq["ma_moi"], [])
+        self.assertIn(("trithuc", "chan", "bộ não chung: chặn 1 mục", None), self.f04("trithuc"))
+
 if __name__ == "__main__":
     unittest.main()

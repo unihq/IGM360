@@ -80,7 +80,10 @@ _CHEN_LENH = re.compile(
     re.I,
 )
 TRAN_NOIDUNG = 1000
-TRAN_NGUON = 300
+TRAN_NGUON = 300        # chữ nguồn NGOÀI liên kết tài liệu (QA LOI-KC2-01: không cắt giữa 01 liên kết)
+NGUON_TL_TOIDA = 20     # quá số liên kết tài liệu này → bỏ cả mục, F04 (CPO LOI-KC2-01: không ghi dòng thiếu nguồn; CTO đặt
+                        # số, QĐ723 – như trần mục nguồn kho `kho_chen.NGUON_TOIDA`)
+_NGUON_TL = re.compile(r"(\[\[sources/[0-9A-HJKMNP-TV-Z]{26}/[0-9A-HJKMNP-TV-Z]{26}\.md\]\])")
 
 
 class LoiTriThuc(ValueError):
@@ -125,7 +128,15 @@ def _sach_nguon(s: str) -> str:
     s = unicodedata.normalize("NFC", s if isinstance(s, str) else "")
     s = re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+", " ", s)
     s = s.replace("@", "＠").replace("#", "＃").replace("^", "＾").replace("(", "［").replace(")", "］")
-    return re.sub(r"\s+", " ", s).strip()[:TRAN_NGUON]
+    ra, con = [], TRAN_NGUON
+    for i, phan in enumerate(_NGUON_TL.split(s)):
+        if i % 2:   # liên kết tài liệu: giữ nguyên, đủ mọi liên kết (QĐ507); quá NGUON_TL_TOIDA đã bị bỏ ở `_chuan_muc_moi`
+            ra.append(phan)
+            continue
+        phan = re.sub(r"\s+", " ", phan)[:con]
+        con -= len(phan)
+        ra.append(phan)
+    return re.sub(r"\s+", " ", " ".join(ra)).strip()
 
 
 def viet_muc(m: Muc) -> str:
@@ -286,6 +297,8 @@ def _chuan_muc_moi(d: dict, nhan_ok: frozenset) -> tuple[Muc | None, str]:
         return None, "khoa_bimat"
     if lo_chen_lenh(goc_nd) or lo_chen_lenh(goc_ng):
         return None, "chen_lenh"
+    if len(_NGUON_TL.findall(goc_ng)) > NGUON_TL_TOIDA:   # LOI-KC2-01: không ghi dòng thiếu nguồn
+        return None, "nhieu_nguon"
     if dotin == 0:   # QĐ601 Phần 4: chỉ lời AI, anh không phản hồi → không ghi
         return None, "dotin_0"
     noidung = _sach_chu(goc_nd, TRAN_NOIDUNG)
@@ -311,7 +324,7 @@ def _chuan_muc_moi(d: dict, nhan_ok: frozenset) -> tuple[Muc | None, str]:
 def _f04_chan(ma_bonao: str, bo: list, thumuc_dl: Path | None) -> None:
     """CDA 6.31 điểm 01-7: mục bị chặn (khóa bí mật / câu chèn lệnh) ghi F04 01 dòng – chỉ số mục + lý do, 0 chữ nội dung.
     Lỗi ghi F04 không làm hỏng thao tác."""
-    chan = [lydo for _, lydo in bo if lydo in ("khoa_bimat", "chen_lenh")]
+    chan = [lydo for _, lydo in bo if lydo in ("khoa_bimat", "chen_lenh", "nhieu_nguon")]
     if not chan:
         return
     try:
