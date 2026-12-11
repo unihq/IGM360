@@ -2,7 +2,7 @@
 mục 6.30.7, 6.31 điểm 04-1 … 04-13).
 
 - Khung riêng, không tranh chỗ với khung kho (QĐ827): kho ≤ 06 đoạn (`kho_chen`), tri thức ≤ L1 mục, chấm riêng.
-- Chọn mục (máy chủ, 0 lượt AI): bỏ dòng hết hiệu lực, dòng mọi nguồn đã gỡ / chờ rà (QĐ507, `chimuc.nguon_dong`) →
+- Chọn mục (máy chủ, 0 lượt AI): bỏ dòng hết hiệu lực, dòng hết nguồn dùng được / có nguồn bị thay → chờ rà (QĐ507, `chimuc.nguon_dong`) →
   mục "luôn gửi" (≤ L3) → tối đa R chỗ cho mục rủi ro / cơ hội cùng mảng câu hỏi, khớp ≥ L2, xen 01 rủi ro – 01 cơ hội
   (QĐ485, QĐ503) → tri thức thường theo điểm, khi độ tin ≥ L2; tổng ≤ L1. Mục rủi ro / cơ hội chỉ vào qua R chỗ.
 - Mảng câu hỏi (phiếu 16 mục 9.16 bước 3, 4): từ trong dòng `#mang/<mã>` của `_nhan.md` khớp từ hỏi; không có thì

@@ -455,7 +455,7 @@ def dong_theo_nguon_go(ma_bonao: str, ngay: str, ly_do: str, thumuc_dl: Path | N
     sót khi commit trước lỗi. 0 mục → 0 commit. Trả {commit, ma: [mã đã đóng]}.
     0.12.4 T124-07: đọc sổ → chọn mục → ghi nằm trọn dưới `bonao.KHOA_GIT` (khóa lặp lại được, `ap_dung` lấy lại cùng
     khóa): 02 lần gỡ cùng lúc thì lần sau đọc sổ SAU khi lần trước đã đóng mục → 0 mục, 0 lỗi, 0 dòng F04 lỗi thừa."""
-    from maychu.dulieu import ketnoi
+    from maychu.dulieu import chimuc, ketnoi
     with bonao.KHOA_GIT:
         mo = [m for m in doc_het(ma_bonao, thumuc_dl) if not m.den and not m.khoa and m.tu <= ngay]
         theo = {m.ma: _H16_NGUON.findall(m.nguon) for m in mo}
@@ -466,6 +466,10 @@ def dong_theo_nguon_go(ma_bonao: str, ngay: str, ly_do: str, thumuc_dl: Path | N
         try:
             dau = ",".join("?" for _ in ds)
             go_roi = {r[0] for r in cn.execute(f"SELECT id FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NOT NULL", ds)}
+            # T124-08 KD2-N1 (QĐ507: THAY → chờ rà, CHỈ GỠ → hết hiệu lực): bản bị thay cũng có `go_luc` – loại ra, cùng
+            # điều kiện "bị thay" với `chimuc.nguon_dong`; mục có nguồn bị thay chờ mẻ rà, không đóng ở đây.
+            go_roi -= {r[0] for r in cn.execute(f"SELECT thay_cho_id FROM tailieu_gan WHERE thay_cho_id IN ({dau})"
+                                                f" AND boc_trangthai IN {chimuc.SQL_DA_VAO_KHO}", ds)}
         finally:
             cn.close()
         dong = [ma for ma, hs in theo.items() if hs and all(h in go_roi for h in hs)]
