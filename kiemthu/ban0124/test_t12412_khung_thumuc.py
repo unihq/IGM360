@@ -50,7 +50,7 @@ class KiemT12412(NenP7):
 
     # (2) Gắn link: chỉ http / https ≤ 2.000; trùng → không thêm lần hai; gỡ; ghim; nhân viên chủ thư mục gắn link được
     def test_link(self):
-        co_mk = "https://ten" + ":" + "matkhau" + "@example.com/a"   # link mẫu GIẢ có tên + mật khẩu (ghép lúc chạy: không phải khóa thật)
+        co_mk = "https://ten:matkhau@example.com/a"   # link mẫu GIẢ (example.com, RFC 2606) – máy quét: 01 dòng ngoại lệ có lý do
         for sai in ("javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "ftp://a.b", "https://", "http://a b",
                     "https://example.com/" + "x" * 2000, "", co_mk, "https://ten@example.com"):
             r = self.c.post(self.url("/tailieu"), json={"loai": "link", "duongdan": sai}, headers=H)
