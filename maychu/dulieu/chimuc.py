@@ -323,11 +323,12 @@ def cap_nhat_trithuc(ma: str, thumuc: Path | None = None) -> None:
 
 
 def nguon_dong(ma: str, thumuc: Path | None = None) -> dict[str, str]:
-    """QĐ507 (CDA 6.30.2 (4), 6.33), đọc H16 lúc dùng: {mã dòng: "go" | "cho_ra"} cho dòng có nguồn tài liệu mà không còn
-    nguồn nào DÙNG ĐƯỢC. Nguồn dùng được: H16 có trong Bot, loại `kho`, đã vào kho, chưa gỡ, chưa bị thay, đúng project ghi
-    trong dòng, project chưa xóa và thuộc bộ não `ma` (QĐ584). `cho_ra` khi có nguồn là bản đã bị thay (bản mới vào kho
-    mang `thay_cho_id` trỏ tới); còn lại `go` (đã gỡ, không có, khác project / bộ não, bóc lỗi). Dòng không có nguồn tài
-    liệu → không có trong kết quả."""
+    """QĐ507 (CDA 6.30.2 (4), 6.33; 0.12.4 T124-08 – CDA 6.37.5 L1), đọc H16 lúc dùng: {mã dòng: "go" | "cho_ra"}.
+    `cho_ra`: dòng có ÍT NHẤT 01 nguồn là bản đã bị thay (bản mới đã vào kho mang `thay_cho_id` trỏ tới) – kể cả còn nguồn
+    khác dùng được (QĐ507 "mục có nguồn là bản cũ chuyển chờ rà"). `go`: không có nguồn bị thay và không còn nguồn nào
+    DÙNG ĐƯỢC. Nguồn dùng được: H16 có trong Bot, loại `kho`, đã vào kho, chưa gỡ, chưa bị thay, đúng project ghi trong
+    dòng, project chưa xóa và thuộc bộ não `ma` (QĐ584). Dòng không có nguồn tài liệu, hoặc còn nguồn dùng được và không có
+    nguồn bị thay → không có trong kết quả."""
     cn = mo(ma, thumuc)
     try:
         cap = cn.execute("SELECT ma_dong, tailieu_id, nhom_id FROM chimuc_nguon").fetchall()
@@ -361,9 +362,10 @@ def nguon_dong(ma: str, thumuc: Path | None = None) -> dict[str, str]:
         theo.setdefault(d, []).append((h, n))
     kq = {}
     for d, hs in theo.items():
-        if any(dung_duoc(h, n) for h, n in hs):
-            continue
-        kq[d] = "cho_ra" if any(h in thay for h, _ in hs) else "go"
+        if any(h in thay for h, _ in hs):
+            kq[d] = "cho_ra"
+        elif not any(dung_duoc(h, n) for h, n in hs):
+            kq[d] = "go"
     return kq
 
 
