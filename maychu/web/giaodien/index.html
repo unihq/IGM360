@@ -648,7 +648,7 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .hu-ds ul{margin:0;padding-left:18px}
 .hu-ds li+li{margin-top:2px}
 .hu-ds a{color:var(--xanh-chu);text-decoration:none}
-.hu-nguon .hu-ds a{display:inline-flex;align-items:center;min-height:24px}   /* CDO SOAT-T705-GD (1): vùng bấm link nguồn ≥ 24 / 44 */
+.hu-nguon .hu-ds a{display:inline-flex;align-items:center;min-height:24px;max-width:100%;overflow-wrap:anywhere}   /* CDO SOAT-T705-GD (1): vùng bấm link nguồn ≥ 24 / 44; M11 (QA LOI-KB15-01): tên tài liệu dài không tràn ngang */
 .mb .hu-mo,.mb .hu-nguon .hu-ds a{min-height:44px}
 @media (prefers-reduced-motion:reduce){.hu-cham i,.hu-vet{animation:none}.hu-vet{-webkit-text-fill-color:var(--hu-chu);background:none}.hu-cham i{opacity:1}}
 @media (prefers-reduced-motion:reduce){.hu-chev{transition:none}}

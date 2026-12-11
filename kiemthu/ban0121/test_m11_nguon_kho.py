@@ -312,6 +312,12 @@ class KiemGiaoDien(unittest.TestCase):                                          
         self.assertRegex(h, r"kho\.concat\(web\)|\[\.\.\.kho, \.\.\.web\]")
         self.assertIn("data-kho-nguon", h)
 
+    def test_ten_dai_khong_tran(self):   # QA LOI-KB15-01: tên 94 ký tự không dấu cách tràn ngang 390 (bản vẽ M11 dòng 27, 56; Quychuan 121)
+        h = self.ham("huNguon")
+        self.assertIn("'\\u00a0· ' + esc(k.vitri)", h)                                   # không xuống dòng trước "·"
+        html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
+        self.assertRegex(html, r"\.hu-nguon \.hu-ds a\{[^}]*overflow-wrap:anywhere")
+
     def test_bam_mo_ban_chu_tam(self):
         self.assertIn("daGo: 'Tài liệu này đã gỡ khỏi kho.'", self.js)                  # TẠM QĐ820 (chưa có trong QĐ819)
         h = self.ham("khnNguon")

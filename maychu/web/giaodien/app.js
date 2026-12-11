@@ -3926,7 +3926,7 @@ function huNguon(x) {   // "Nguồn · nn" gập sẵn dưới câu trả lời;
   const kho = (x && x.phu && Array.isArray(x.phu.nguon_kho) ? x.phu.nguon_kho : []).map(k => {
     if (!k || typeof k.ten !== 'string' || !k.ten || typeof k.id !== 'string' || !KHN_MA_RE.test(k.id)) return '';
     return '<li><a href="#" data-kho-nguon="' + esc(k.id) + '">' + esc(k.ten)
-      + (typeof k.vitri === 'string' && k.vitri ? ' · ' + esc(k.vitri).replace(/ /g, '\u00a0') : '') + '</a></li>'; }).filter(Boolean);
+      + (typeof k.vitri === 'string' && k.vitri ? '\u00a0· ' + esc(k.vitri).replace(/ /g, '\u00a0') : '') + '</a></li>'; }).filter(Boolean);   // chỉ xuống dòng sau "·" (bản vẽ M11 dòng 27)
   const web = (x && x.phu && Array.isArray(x.phu.nguon_web) ? x.phu.nguon_web : []).map(u => { if (typeof u !== 'string' || !/^https?:\/\/\S+$/i.test(u)) return '';
     try { return '<li><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(new URL(u).hostname) + '</a></li>'; } catch (e) { return ''; } }).filter(Boolean);
   const ds = kho.concat(web);
