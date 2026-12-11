@@ -21,6 +21,7 @@ Phần lấy từ mã nguồn bên thứ ba (commit 838ea70c; MIT – tailieu/Gi
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -29,6 +30,8 @@ import zipfile
 from pathlib import Path
 
 from maychu.dulieu import bonao, ketnoi
+
+log = logging.getLogger(__name__)
 
 THUMUC_TAM = "tam_caytep"           # tệp nén tạm: ngoài bonao/, xóa sau khi gửi
 DOC_TOIDA = 2_000_000               # byte – đọc lớn hơn thì tải về (như mã tham khảo)
@@ -97,6 +100,11 @@ def chi_doc(phan: tuple) -> bool:
             or any(x.startswith("_") for x in phan))
 
 
+# 0.12.4 (CPO tự áp QĐ723; căn cứ QĐ834 tải thư mục nén, QĐ578 tệp .zip giải nén được trên máy Windows): tên dành riêng của
+# Windows – phần trước dấu "." đầu tiên, mọi kiểu hoa thường. Chỉ chặn tên MỚI (tạo / đổi tên), không chặn đọc tệp đã có.
+TEN_WINDOWS = frozenset({"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))})
+
+
 def _ten_moi(ten, loai: str) -> str:
     if not isinstance(ten, str):
         raise LoiCay(400, "ten_sai")
@@ -107,6 +115,8 @@ def _ten_moi(ten, loai: str) -> str:
         raise LoiCay(400, "ten_sai")
     if loai == "tep" and not ten.lower().endswith(DUOI_TAO):
         raise LoiCay(400, "ten_sai")
+    if ten.split(".", 1)[0].casefold() in TEN_WINDOWS:
+        raise LoiCay(400, "ten_danh_rieng")
     return ten
 
 
@@ -428,6 +438,25 @@ def _doc_tep_cay(goc: Path) -> dict:
 
 def _ghi_tep_cay(goc: Path, gt: dict) -> None:
     bonao._ghi_nguyen_tu(goc / TEP_CAYTEP, json.dumps(gt, ensure_ascii=False))
+    _loai_git(goc)
+
+
+def _loai_git(goc: Path) -> None:
+    """Ghi `/_caytep.json` vào `.git/info/exclude` của bộ não (cục bộ, 0 commit – CDA ghi chú 11/12) để `git status` không hiện
+    tệp; đã có thì thôi. Lỗi bỏ qua: tệp vẫn không vào commit vì mọi commit chỉ thêm đúng tệp được sửa."""
+    dong = "/" + TEP_CAYTEP
+    try:
+        tep = goc / ".git" / "info" / "exclude"
+        if not (goc / ".git").is_dir() or (goc / ".git").is_symlink() or tep.is_symlink():
+            return
+        cu = tep.read_text(encoding="utf-8") if tep.is_file() else ""
+        if dong in cu.split():
+            return
+        tep.parent.mkdir(exist_ok=True)
+        with open(tep, "a", encoding="utf-8", newline="\n") as f:
+            f.write(("" if not cu or cu.endswith("\n") else "\n") + dong + "\n")
+    except (OSError, UnicodeError):
+        log.warning("không ghi được tệp loại trừ git của bộ não", exc_info=True)
 
 
 def _con(goc: Path, d: str) -> bool:

@@ -180,14 +180,37 @@ class KiemT12409b(NenP7):
     # Đổi tên / xóa thư mục qua cây tệp: mục ghim / mở đi theo (cả thư mục con), xóa thì bỏ
     def test_ghim_theo(self):
         self.post("/tao", {"duong": "", "ten": "Cu", "loai": "thumuc"})
-        self.post("/tao", {"duong": "Cu", "ten": "Con", "loai": "thumuc"})
-        self.post("/tao", {"duong": "Cu/Con", "ten": "A", "loai": "tep"})
+        self.post("/tao", {"duong": "Cu", "ten": "Nho", "loai": "thumuc"})
+        self.post("/tao", {"duong": "Cu/Nho", "ten": "A", "loai": "tep"})
         self.post("/tao", {"duong": "", "ten": "Khac", "loai": "thumuc"})
-        self.c.post("/api/bonao/chung/tep/ghim", json={"ghim": ["Cu", "Cu/Con"], "mo": ["Cu/Con", "Khac"]}, headers=H)
+        self.c.post("/api/bonao/chung/tep/ghim", json={"ghim": ["Cu", "Cu/Nho"], "mo": ["Cu/Nho", "Khac"]}, headers=H)
         self.assertEqual(self.post("/doiten", {"duong": "Cu", "ten": "Moi"}).status_code, 200)
-        self.assertEqual(self.c.get("/api/bonao/chung/tep/ghim").json(), {"ghim": ["Moi", "Moi/Con"], "mo": ["Moi/Con", "Khac"]})
+        self.assertEqual(self.c.get("/api/bonao/chung/tep/ghim").json(), {"ghim": ["Moi", "Moi/Nho"], "mo": ["Moi/Nho", "Khac"]})
         self.assertEqual(self.post("/xoa", {"duong": "Moi"}).status_code, 200)
         self.assertEqual(self.c.get("/api/bonao/chung/tep/ghim").json(), {"ghim": [], "mo": ["Khac"]})
+
+    # Tên dành riêng của Windows (tải nén về máy Windows phải giải nén được): chặn khi tạo / đổi tên, mọi kiểu hoa thường,
+    # cả khi có đuôi; tên chỉ chứa các chữ đó như một phần (Console, CONx) vẫn tạo được
+    def test_ten_danh_rieng_windows(self):
+        self.post("/tao", {"duong": "", "ten": "Goc", "loai": "thumuc"})
+        for ten, loai in (("CON", "thumuc"), ("con", "tep"), ("Con.md", "tep"), ("nul.txt", "tep"), ("Aux", "thumuc"),
+                          ("PRN.ghi.md", "tep"), ("com1", "thumuc"), ("COM9.md", "tep"), ("lpt1", "tep"), ("LPT9", "thumuc")):
+            r = self.post("/tao", {"duong": "", "ten": ten, "loai": loai})
+            self.assertEqual((r.status_code, r.json().get("detail")), (400, {"ma": "ten_danh_rieng"}), ten)
+            r = self.post("/doiten", {"duong": "Goc", "ten": ten})
+            self.assertEqual(r.status_code, 400, ten)
+        for ten in ("Console", "CONx", "com10", "lpt0", "Auxin.md", "nul_x"):
+            self.assertEqual(self.post("/tao", {"duong": "", "ten": ten, "loai": "thumuc"}).status_code, 200, ten)
+
+    # _caytep.json ghi vào .git/info/exclude của bộ não (cục bộ, 0 commit): git status không hiện tệp này
+    def test_caytep_khong_hien_git(self):
+        self.c.post("/api/bonao/chung/tep/ghim", json={"ghim": [], "mo": []}, headers=H)
+        self.assertIn("/" + caytep.TEP_CAYTEP, (self.goc / ".git" / "info" / "exclude").read_text(encoding="utf-8").split())
+        r = bonao.chay_git(self.goc, "status", "--porcelain")
+        self.assertNotIn(caytep.TEP_CAYTEP, r.stdout)
+        self.c.post("/api/bonao/chung/tep/ghim", json={"ghim": [], "mo": []}, headers=H)
+        self.assertEqual((self.goc / ".git" / "info" / "exclude").read_text(encoding="utf-8").split().count(
+            "/" + caytep.TEP_CAYTEP), 1)
 
     # Tệp hỏng → danh sách rỗng, không lỗi; chỉ Chủ
     def test_ghim_hong_va_quyen(self):
