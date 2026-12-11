@@ -48,6 +48,7 @@ NHAN_NGUOI = re.compile(r"nguoi/\d{7}")   # QĐ483, QĐ490: mục về 01 ngư�
 # TẠM (CPO HOI-0123-01): ký hiệu sau `@hieuluc[…)` – 01 chỗ
 KY_HIEU = {"hieuluc": "@hieuluc", "thay": "@thay", "khoa": "@khoa", "luongui": "@luongui"}
 MA_DONG = re.compile(r"[a-z]{2}-\d{5,}")
+LIEN_KET = re.compile(r"(?:suthat|trithuc|quyetdinh|cauhoi)#\^[a-z]{2}-\d{5,}")
 NGAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 _DONG1 = re.compile(r"^- \[(suthat|trithuc|quyetdinh|cauhoi)\] (.*)$")
@@ -299,7 +300,9 @@ def _chuan_muc_moi(d: dict, nhan_ok: frozenset) -> tuple[Muc | None, str]:
         if loai == "quyetdinh" and "dexuat" not in nhan:
             nhan.append("dexuat")
         loai = "cauhoi"
-    lienket = [x for x in (d.get("lienket") or []) if isinstance(x, str) and re.fullmatch(r"[^\[\]\n|]{1,200}", x)]
+    # CDA SOAT-T123-01 L1: liên kết chỉ nhận dạng `<loại>#^<mã>` (như thao tác `noi`); mã phải có trong bộ não – kiểm ở
+    # `ap_dung`. Không nhận chữ tự do → không lọt khóa, câu chèn lệnh, ký tự điều khiển.
+    lienket = [x for x in (d.get("lienket") or []) if isinstance(x, str) and LIEN_KET.fullmatch(x)]
     return Muc(loai=loai, noidung=noidung, nhan=nhan, nguon=_sach_nguon(goc_ng), lienket=lienket, dotin=dotin), ""
 
 
@@ -354,6 +357,8 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
             return m
 
         def dong_han(m: Muc, thay: str | None = None) -> None:
+            if ngay < m.tu:   # CDA 6.32 ghi chú: không tạo khoảng hiệu lực ngược
+                raise LoiTriThuc("ngày trước ngày hiệu lực")
             loai = theo_ma[m.ma][0]
             moi = replace(m, den=ngay, thay=thay or m.thay)
             phan[loai] = [(k, moi if k == "muc" and x.ma == m.ma else x) for k, x in phan[loai]]
@@ -365,6 +370,7 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
             if m is None:
                 bo.append((i, lydo))
                 return None
+            m.lienket = [x for x in m.lienket if x.split("#^")[1] in theo_ma]   # liên kết tới mã không có → bỏ
             m.ma, m.tu = cap_ma(m.loai), ngay
             if lienket_cu and lienket_cu not in m.lienket:
                 m.lienket.append(lienket_cu)
@@ -395,7 +401,7 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
             elif "noi" in tt:
                 m = lay(tt["noi"])
                 lk = tt.get("lienket")
-                if not isinstance(lk, str) or not re.fullmatch(r"[a-z]+#\^[a-z]{2}-\d{5,}", lk) \
+                if not isinstance(lk, str) or not LIEN_KET.fullmatch(lk) \
                         or lk.split("#^")[1] not in theo_ma:
                     raise LoiTriThuc("liên kết không hợp lệ")
                 if lk not in m.lienket:
