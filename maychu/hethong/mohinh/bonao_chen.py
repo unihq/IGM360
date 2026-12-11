@@ -39,6 +39,13 @@ CHU = {
            " mã mục.",
     "muc": "[{ma}] {loai}: {chu}",
     "f04": "chèn {n} mục bộ não vào lượt trò chuyện ({ma})",
+    # T124-14 (QĐ847) – TẠM
+    "dan_nhac": ("Mục mang dấu [chỉ nhắc] là mục người dùng đã khóa nhưng tài liệu nguồn đã bị gỡ: KHÔNG dùng nội dung, con"
+                 " số của mục đó để tính, suy luận hay trả lời. Nếu mục đó liên quan câu hỏi: nhắc người dùng 01 câu (bối"
+                 " cảnh, con số, tên tài liệu đã gỡ) và hỏi người dùng có dùng tiếp không."),
+    "muc_nhac": "[{ma}] {loai} [chỉ nhắc – nguồn đã gỡ{ngay}{ten}]: {chu}",
+    "nhac_ngay": " ngày {ngay}",
+    "nhac_ten": " – tài liệu “{ten}”",
 }
 TEN_LOAI = {"suthat": "Sự thật", "trithuc": "Tri thức", "quyetdinh": "Quyết định", "cauhoi": "Câu hỏi",
             "ruiro": "Rủi ro", "cohoi": "Cơ hội"}
@@ -86,6 +93,60 @@ def _mang_tu_nhan(tu: list[str], thumuc: Path | None) -> set:
     return kq
 
 
+_NGUON_TL = re.compile(r"\[\[sources/[0-9A-HJKMNP-TV-Z]{26}/([0-9A-HJKMNP-TV-Z]{26})\.md\]\]")
+
+
+def _cuoi_chuoi(cb, h16: str) -> tuple:
+    """(tên, lúc gỡ, còn dùng) của bản cuối chuỗi thay bắt đầu từ `h16` (chỉ bản đã vào kho)."""
+    cur = h16
+    for _ in range(1000):
+        r = cb.execute("SELECT id FROM tailieu_gan WHERE thay_cho_id = ? AND boc_trangthai IN " + chimuc.SQL_DA_VAO_KHO
+                       + " ORDER BY rowid DESC LIMIT 1", (cur,)).fetchone()
+        if not r:
+            break
+        cur = r[0]
+    r = cb.execute("SELECT mota, go_luc FROM tailieu_gan WHERE id = ?", (cur,)).fetchone()
+    return (r[0] or "", r[1], r[1] is None) if r else ("", None, False)
+
+
+def chi_nhac(ma: str, thumuc: Path | None = None, ngay: str | None = None, dong: dict | None = None) -> dict:
+    """T124-14 (QĐ847; CDA 6.37.27): {mã dòng: {ten, ngay}} – dòng @khoa còn hiệu lực có nguồn tài liệu mà không còn
+    nguồn nào dùng được: `chimuc.nguon_dong` = go, hoặc mọi nguồn (kể cả chuỗi thay) kết thúc ở bản đã gỡ. Tắt nhắc: có
+    dòng khác còn hiệu lực liên kết `^mã`. Suy ra lúc đọc, không ghi vào dòng (QĐ475 ① cấm đụng dòng khóa)."""
+    from maychu.dulieu import ketnoi
+    ngay = ngay or muigio.hom_nay(thumuc)
+    cn = chimuc.mo(ma, thumuc)
+    try:
+        co = {r[0] for r in cn.execute("SELECT ma FROM chimuc_trithuc WHERE khoa = 1 AND hieuluc_tu <= ? AND"
+                                        " (hieuluc_den IS NULL OR hieuluc_den > ?)", (ngay, ngay))}
+    finally:
+        cn.close()
+    if not co:
+        return {}
+    dong = chimuc.nguon_dong(ma, thumuc) if dong is None else dong
+    het = trithuc.doc_het(ma, thumuc)
+    song = [m for m in het if m.tu <= ngay and (m.den is None or m.den > ngay)]
+    tat = {x.split("#^")[1] for m in song for x in m.lienket if "#^" in x}
+    kq = {}
+    cb = ketnoi.mo("Bot", thumuc)
+    try:
+        for m in song:
+            if m.ma not in co or m.ma in tat:
+                continue
+            h16s = list(dict.fromkeys(_NGUON_TL.findall(m.nguon)))
+            if not h16s:
+                continue
+            cuoi = [_cuoi_chuoi(cb, h) for h in h16s]
+            if dong.get(m.ma) != "go" and any(c[2] for c in cuoi):
+                continue
+            go = sorted((c for c in cuoi if c[1]), key=lambda c: c[1])
+            ten, luc = (go[-1][0], go[-1][1]) if go else (cuoi[0][0], None)
+            kq[m.ma] = {"ten": ten, "ngay": muigio.ngay_cua(luc, thumuc) if luc else ""}
+    finally:
+        cb.close()
+    return kq
+
+
 def _thumuc_cua_muc(nhan: str) -> set:
     return {x[len("thumuc/"):] for x in (nhan or "").split() if x.startswith("thumuc/")}
 
@@ -106,8 +167,10 @@ def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None,
         if not hang:
             return []
         dong = chimuc.nguon_dong(ma, thumuc)
+        nhac = chi_nhac(ma, thumuc, ngay, dong)   # T124-14: dòng khóa nguồn đã gỡ → vào xếp hạng chung, mang dấu chỉ nhắc
         nh = (nhom or "").lower()
-        hop = {h[0]: h for h in hang if h[1] not in dong and (not (tm := _thumuc_cua_muc(h[4])) or nh in tm)}
+        hop = {h[0]: h for h in hang if (h[1] not in dong or h[1] in nhac)
+               and (not (tm := _thumuc_cua_muc(h[4])) or nh in tm)}
         tu = chimuc.tu_hoi(cau)
         fts = []
         if tu and hop:
@@ -120,7 +183,10 @@ def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None,
         return []
 
     def ra(h, diem):
-        return {"ma": h[1], "loai": h[2], "ruiro_cohoi": h[5], "noidung": h[3], "nhan": h[4], "diem": round(diem, 6)}
+        d = {"ma": h[1], "loai": h[2], "ruiro_cohoi": h[5], "noidung": h[3], "nhan": h[4], "diem": round(diem, 6)}
+        if h[1] in nhac:
+            d["nhac"] = nhac[h[1]]
+        return d
 
     luon = sorted((h for h in hop.values() if h[6]), key=lambda h: (-h[7], h[1]))[:l3]
     da = {h[0] for h in luon}
@@ -177,12 +243,23 @@ def dung(muc: list[dict], ma: str | None = None) -> str:
     for m in muc:
         chu = " ".join(str(m["noidung"]).split())
         chu = chu if len(chu) <= DAI_MUC else chu[:DAI_MUC - 1].rstrip() + "…"
-        dong.append(CHU["muc"].format(ma=m["ma"], loai=TEN_LOAI.get(m["ruiro_cohoi"] or m["loai"], m["loai"]), chu=chu))
+        loai = TEN_LOAI.get(m["ruiro_cohoi"] or m["loai"], m["loai"])
+        n = m.get("nhac")
+        if n:   # T124-14: dấu chỉ nhắc + ngày gỡ + tên tài liệu (01 dòng, ≤ 120 ký tự)
+            ten = " ".join(str(n.get("ten") or "").split())[:120]
+            dong.append(CHU["muc_nhac"].format(ma=m["ma"], loai=loai, chu=chu,
+                                               ngay=CHU["nhac_ngay"].format(ngay=n["ngay"]) if n.get("ngay") else "",
+                                               ten=CHU["nhac_ten"].format(ten=ten) if ten else ""))
+        else:
+            dong.append(CHU["muc"].format(ma=m["ma"], loai=loai, chu=chu))
     than = "\n".join(dong)
     ma = ma or secrets.token_hex(8)
     while THE_DONG.format(ma=ma) in than:
         ma = secrets.token_hex(8)
-    return "\n\n".join([CHU["dau"].format(n=_so(len(muc))), THE_MO.format(ma=ma), than, THE_DONG.format(ma=ma)])
+    dau = CHU["dau"].format(n=_so(len(muc)))
+    if any(m.get("nhac") for m in muc):
+        dau += " " + CHU["dan_nhac"]
+    return "\n\n".join([dau, THE_MO.format(ma=ma), than, THE_DONG.format(ma=ma)])
 
 
 def mo_dong(cau: str) -> tuple[int | None, int | None]:
