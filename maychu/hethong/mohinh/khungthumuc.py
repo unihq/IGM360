@@ -22,6 +22,7 @@ vùng cấm bộ não, khung thẻ mã ngẫu nhiên cho nhãn / địa chỉ, g
 """
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
 import secrets
@@ -40,7 +41,8 @@ MOTA_TOIDA = 160
 LIET_KE_TOIDA = 15         # số tài liệu / link nêu trong khối của 01 lượt (mã gốc PROJECT_FILES_LIET_KE)
 GAN_TOIDA = 200            # số tài liệu gắn (bộ não + link) còn hiệu lực / thư mục
 LOAI_BONAO, LOAI_LINK = "bonao", "link"
-LOAI_GHICHU = {"suthat": "suthat", "quyetdinh": "quyetdinh", "thuatngu": "trithuc"}
+# 04 loại sổ tri thức (QĐ469, QĐ601; chữ T9-07 "Sự thật · Tri thức · Quyết định · Câu hỏi"; CDA 6.37.13 – QA KD-0124)
+LOAI_GHICHU = {"suthat": "suthat", "trithuc": "trithuc", "quyetdinh": "quyetdinh", "cauhoi": "cauhoi"}
 NGUON_ANH = "người dùng ghi"   # TẠM (QĐ221: chữ gửi AI không xưng "anh") (dấu nguồn mục chủ ghi tay, Kehoach T124-12 (2)) – 01 chỗ
 TIEN_TO_NHAN = "thumuc/"
 MA = re.compile(r"[0-9A-Z]{26}")   # mã H15 / H16 (`maso.tao`)
@@ -148,6 +150,17 @@ def ghi_huongdan(nhom_id: str, p: dict, chu, thumuc: Path | None = None) -> dict
 
 # ---------- Tài liệu gắn: tệp bộ não, link ----------
 
+def _host_noibo(host: str) -> bool:
+    h = host.strip("[]").rstrip(".").lower()
+    if h == "localhost" or h.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(h.split("%", 1)[0])
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_reserved or ip.is_multicast
+
+
 def _chuan_link(url) -> str:
     if not isinstance(url, str):
         raise LoiKhung(400, "link_sai")
@@ -159,6 +172,10 @@ def _chuan_link(url) -> str:
     except ValueError:
         raise LoiKhung(400, "link_sai") from None
     if t.scheme.lower() not in ("http", "https") or not t.hostname:
+        raise LoiKhung(400, "link_sai")
+    if t.username or t.password or "@" in t.netloc:   # khóa bí mật không lộ cho AI (CDA SOAT-0124 (6) (4)): link có tên / mật khẩu
+        raise LoiKhung(400, "link_sai")
+    if _host_noibo(t.hostname):                       # CDA (ngoài QĐ): máy nội bộ – so chữ, không phân giải tên
         raise LoiKhung(400, "link_sai")
     _kiem_chu(u)
     return u
@@ -304,6 +321,7 @@ def them_ghichu(nhom_id: str, p: dict, loai: str, noidung, thumuc: Path | None =
         raise LoiKhung(400, "sai_loai")
     if not isinstance(noidung, str) or not noidung.strip():
         raise LoiKhung(400, "rong")
+    noidung = unicodedata.normalize("NFC", noidung)   # CDA (ngoài QĐ): đếm 300 sau chuẩn NFC, như Hướng dẫn
     if len(noidung.strip()) > GHICHU_TOIDA:
         raise LoiKhung(413, "qua_dai")
     cn = _mo(thumuc)
@@ -326,7 +344,9 @@ def them_ghichu(nhom_id: str, p: dict, loai: str, noidung, thumuc: Path | None =
 
 def ds_dahoc(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
     """Thẻ Đã học: mục còn hiệu lực của sổ tri thức mang nhãn thư mục, mới trước. {muc: [{ma, loai, noidung, nguon,
-    anh_ghi, tu}]}."""
+    anh_ghi, tu}]}. QĐ483: sổ tri thức chỉ Chủ – vai khác 403 `chi_chu` (CDA SOAT-0124 (6) (3))."""
+    if p.get("vaitro") != "chu":
+        raise LoiKhung(403, "chi_chu")
     cn = _mo(thumuc)
     try:
         _id, ma_pj, _ten, _hd = _thumuc_cua(cn, nhom_id, p)

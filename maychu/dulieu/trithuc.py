@@ -46,6 +46,7 @@ TEP_NHAN = "_nhan.md"          # QĐ484 "danh mục nhãn đọc từ `_nhan.md`
 NHAN_NGUOI = re.compile(r"nguoi/\d{7}")   # QĐ483, QĐ490: mục về 01 người, mã A18 07 chữ số (QĐ108)
 # 0.12.4 T124-12 (QĐ469, QĐ841; CDA 6.37.13 (2)): nhãn thư mục trò chuyện `thumuc/<mã H15 chữ thường>` – máy chủ đặt, như nguoi/
 NHAN_THUMUC = re.compile(r"thumuc/[0-9a-z]{26}")
+TIEN_TO_THUMUC = "thumuc/"   # họ nhãn thư mục: chỉ máy chủ đặt (khungthumuc), mẻ học bỏ nếu AI trả về
 
 # TẠM (CPO HOI-0123-01): ký hiệu sau `@hieuluc[…)` – 01 chỗ
 KY_HIEU = {"hieuluc": "@hieuluc", "thay": "@thay", "khoa": "@khoa", "luongui": "@luongui"}

@@ -1466,7 +1466,7 @@ class GanTaiLieu(BaseModel):
 
 
 class GhiChuThuMuc(BaseModel):
-    loai: Literal["suthat", "quyetdinh", "thuatngu"]
+    loai: Literal["suthat", "trithuc", "quyetdinh", "cauhoi"]
     noidung: str
 
 

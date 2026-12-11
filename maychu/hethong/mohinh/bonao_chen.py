@@ -165,7 +165,7 @@ def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None,
         for _, h in top:
             gom.update(chimuc._bo_dau(h[3] + " " + h[4].replace("/", " ")))
         do_tin = min(1.0, top[0][0] * 0.65 + (len(bo & gom) / len(bo)) * 0.35)
-        if do_tin >= l2 or (nh and any(nh in _thumuc_cua_muc(h[4]) for _, h in top)):
+        if do_tin >= l2:   # QĐ479 L2: ngưỡng giữ cho cả mục cùng thư mục (CDA SOAT-0124 (6) (2)); thư mục chỉ xếp trước
             vao = top
     ket = [ra(h, DIEM_LUONGUI) for h in luon] + [ra(h, d) for d, h in sorted(chon_rc + vao, key=lambda x: -x[0])]
     return ket[:l1]

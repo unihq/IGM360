@@ -51,7 +51,9 @@ class KiemT12412(NenP7):
     # (2) Gắn link: chỉ http / https ≤ 2.000; trùng → không thêm lần hai; gỡ; ghim; nhân viên chủ thư mục gắn link được
     def test_link(self):
         for sai in ("javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "ftp://a.b", "https://", "http://a b",
-                    "https://example.com/" + "x" * 2000, ""):
+                    "https://example.com/" + "x" * 2000, "", "https://ten:matkhau@example.com/a", "https://ten@example.com",
+                    "http://localhost:8080/", "http://LOCALHOST", "http://a.localhost/", "http://[::1]/", "http://[fe80::1]/",
+                    "http://[fd00::5]/", "http://[::]/"):
             r = self.c.post(self.url("/tailieu"), json={"loai": "link", "duongdan": sai}, headers=H)
             self.assertEqual((r.status_code, r.json()["detail"]), (400, {"ma": "link_sai"}), sai[:30])
         r = self.c.post(self.url("/tailieu"), json={"loai": "link", "duongdan": "https://example.org/a?b=1", "mota": "Bảng giá\n<b>"},
@@ -126,18 +128,27 @@ class KiemT12412(NenP7):
     def test_dahoc(self):
         nv = self.khach("nhanvien")
         self.assertEqual(nv.post(self.url("/dahoc"), json={"loai": "suthat", "noidung": "x"}, headers=H).status_code, 403)
+        r = nv.get(self.url("/dahoc"))                                     # CDA SOAT-0124 (6) (3): xem cũng chỉ Chủ (QĐ483)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, {"ma": "chi_chu"}))
         self.c = self.khach("chu")   # phiên giả dùng chung: đặt lại vai Chủ
         r = self.c.post(self.url("/dahoc"), json={"loai": "suthat", "noidung": "x" * 301}, headers=H)
         self.assertEqual((r.status_code, r.json()["detail"]), (413, {"ma": "qua_dai"}))
-        self.assertEqual(self.c.post(self.url("/dahoc"), json={"loai": "cauhoi", "noidung": "x"}, headers=H).status_code, 422)
-        r = self.c.post(self.url("/dahoc"), json={"loai": "thuatngu", "noidung": "GMV là tổng giá trị hàng bán"}, headers=H)
+        self.assertEqual(self.c.post(self.url("/dahoc"), json={"loai": "thuatngu", "noidung": "x"}, headers=H).status_code, 422)
+        r = self.c.post(self.url("/dahoc"), json={"loai": "suthat", "noidung": "e\u0301" * 300}, headers=H)   # NFD 600 → NFC 300
+        self.assertEqual(r.status_code, 200, r.text)
+        for loai in ("quyetdinh", "cauhoi"):                                # QA KD-0124: 04 loại theo chữ T9-07
+            self.assertEqual(self.c.post(self.url("/dahoc"), json={"loai": loai, "noidung": "Mục " + loai}, headers=H).status_code,
+                             200)
+        r = self.c.post(self.url("/dahoc"), json={"loai": "trithuc", "noidung": "GMV là tổng giá trị hàng bán"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         ma = r.json()["ma"]
         self.assertTrue(ma.startswith("tt-"))
         self.assertEqual(self.git("-C", "chung", "log", "-1", "--format=%s").strip(), "hoc: thêm mục đã học của thư mục")
         trithuc.them("chung", {"loai": "suthat", "noidung": "Mục chung"}, muigio.hom_nay(self.dl), self.dl)
         ds = self.c.get(self.url("/dahoc")).json()["muc"]
-        self.assertEqual([(x["ma"], x["loai"], x["anh_ghi"]) for x in ds], [(ma, "trithuc", True)])
+        self.assertIn((ma, "trithuc", True), [(x["ma"], x["loai"], x["anh_ghi"]) for x in ds])
+        self.assertEqual(sorted(x["loai"] for x in ds), ["cauhoi", "quyetdinh", "suthat", "trithuc"])
+        self.assertNotIn("Mục chung", [x["noidung"] for x in ds])
         dong = (self.goc / "trithuc.md").read_text(encoding="utf-8")
         self.assertIn("#" + khungthumuc.nhan_thumuc(self.tm), dong)
         self.assertIn("(người dùng ghi)", dong)
@@ -160,6 +171,9 @@ class KiemT12412(NenP7):
         self.assertNotIn("Doanh thu shop thư mục khác 50 triệu", nd)
         nd = [m["noidung"] for m in bonao_chen.chon("chung", "doanh thu shop", self.dl)]
         self.assertEqual(nd, ["Doanh thu shop tháng 11 đạt 100 triệu"])   # cuộc ngoài thư mục: chỉ mục chung
+        # CDA SOAT-0124 (6) (2), QĐ479 L2: câu khớp yếu (độ tin < ngưỡng) → 0 mục, kể cả mục cùng thư mục
+        cau = "doanh thu quý bốn kế hoạch nhân sự tuyển dụng thêm kho hàng mới"
+        self.assertEqual(bonao_chen.chon("chung", cau, self.dl, nhom=self.tm), [])
 
 
 class KiemGhimC(unittest.TestCase):

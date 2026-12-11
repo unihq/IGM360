@@ -116,6 +116,18 @@ class KiemMeHoc(NenHoc):
         self.assertEqual(hoc.me("chung", self.dl)["kq"], "trong")                       # không còn sự việc mới → 0 lượt AI
         self.assertEqual(len(self.goi), 1)
 
+    # CDA SOAT-0124 (6) (1), QĐ476, QĐ841 (b): nhãn họ thumuc/ do AI trả về bị bỏ (chỉ máy chủ đặt); nhãn mảng giữ
+    def test_bo_nhan_thumuc(self):
+        ht = self.cuoc()
+        _, b = self.luot(ht)
+        self.sv("anh_thich", "tinnhan", b)
+        tm = "thumuc/" + "0" * 26
+        self.tra = ket(quyet_dinh=[muc("Không bán dưới giá vốn từ tháng 01/2027", nhan=["mang/kd", tm, " THUMUC/" + "1" * 26])])
+        self.assertEqual(hoc.me("chung", self.dl)["kq"], "xong")
+        dong = self.tep("quyetdinh")
+        self.assertIn("#mang/kd", dong)
+        self.assertNotIn("thumuc/", dong.lower())
+
     # Lượt qua G02 (viec_dat, mã lượt) cũng đọc được chữ lượt
     def test_luot_viecnen(self):
         ht = self.cuoc()

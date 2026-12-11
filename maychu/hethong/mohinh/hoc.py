@@ -366,7 +366,8 @@ def chon_thao_tac(d: dict, g: dict, hien: dict, da_go: set, ngay: str) -> tuple[
             dotin = dotin if isinstance(dotin, int) and not isinstance(dotin, bool) and 1 <= dotin <= 3 else 2
             if dotin == 3 and not any(trich in a for a in g["co_bam"]):
                 dotin = 2                                              # Phần 4: độ tin 3 cần anh bấm / ra lệnh
-            nhan = [x for x in (it.get("nhan") or []) if isinstance(x, str)][:4]
+            nhan = [x for x in (it.get("nhan") or []) if isinstance(x, str)                # CDA SOAT-0124 (6) (1), QĐ476,
+                    and not x.strip().lower().startswith(trithuc.TIEN_TO_THUMUC)][:4]  # QĐ841 (b): họ thumuc/ do máy chủ đặt
             if nhan_rc and nhan_rc not in nhan:
                 nhan.append(nhan_rc)
             muc = {"loai": loai, "noidung": it["noidung"], "nhan": nhan, "dotin": dotin,
