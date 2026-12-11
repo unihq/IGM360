@@ -61,6 +61,21 @@ class KiemT12405b(unittest.TestCase):
         self.assertIn("esc(bnD(CHU_BN.trich, {'ngày': ngay(n.ngay), 'trích': n.trich}))", self.khoi)
         self.assertIn("muc(m.khoa ? 'lock-open' : 'lock', m.khoa ? CHU_BN.moKhoa : CHU_BN.khoa, 'khoa')", self.khoi)   # QĐ849 icon lock-open
 
+    # CDO soát ae4e150 (S1–S5): nguồn người dùng ghi (T9-09) · khổ hẹp đo trước khi mở sổ · Luôn gửi không tắt (da_du → T1-24) ·
+    # bong bóng T7-09 khi bấm / rê ổ khóa · nhãn Khóa trước, Luôn gửi không icon; câu báo lỗi T1-18…T1-25 (CDO cột A, TẠM)
+    def test_soat_cdo(self):
+        self.assertIn("n.loai === 'nguoidung' ? CHU_BN.nguoiGhi() : ''", self.khoi)
+        self.assertIn("bnHep();   // CDO S2", self.khoi)
+        self.assertNotIn("duGui", self.khoi)
+        self.assertIn("data-bn-cam", self.khoi)
+        self.assertNotIn("title=\"' + esc(CHU_BN.cam)", self.khoi)
+        self.assertLess(self.khoi.index("if (m.khoa) t.push"), self.khoi.index("if (m.luongui) t.push"))
+        self.assertIn("if (m.luongui) t.push('<span class=\"bn-the\">' + esc(CHU_BN.luonGui) + '</span>');", self.khoi)
+        for c in ("Đã đủ 03 mục luôn gửi. {Gọi} thôi luôn gửi 01 mục khác trước.", "Mục này đang khóa nên không sửa, không gỡ được. {Gọi} mở khóa trước.",
+                  "Không hoàn tác được vì sổ đã có thay đổi mới hơn."):
+            self.assertIn(c, self.khoi)
+        self.assertIn(".bn-pop{position:fixed", self.html)
+
     # Kiểu: 01 khối, chữ ASCII (index.html giữ ASCII), không vạch mép trái (QĐ575)
     def test_kieu(self):
         i = self.html.index("/* <BONAO>")

@@ -7035,11 +7035,17 @@ const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : S
   goThan: () => (typeof xh === 'function' ? xh : String)('AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.'), daGo: 'Đã gỡ mục tri thức.', daSua: 'Đã lưu mục tri thức.',   // T1-11…T1-13 TẠM
   lyDo: 'Lý do (không bắt buộc)', lyDoGy: () => (typeof xh === 'function' ? xh : String)('Ghi ngắn vì sao {gọi} sửa hoặc gỡ mục này'), luu: 'Lưu', huy: 'Hủy', noiDung: 'Nội dung',   // T2-01…T2-03
   hoanTac: 'Hoàn tác', dong: 'Đóng', lai: 'Quay lại', them: 'Thêm thao tác',
-  // TẠM-CDO (chưa có trong Danhsach_Chu_Tam_0124 – CTO đặt tạm, chờ CDO soạn A/B): câu báo lỗi theo mã máy chủ
-  loi: {khoa_bimat: 'Lý do có chuỗi giống khóa bí mật, chưa lưu.', chen_lenh: 'Lý do có câu giống lệnh cho AI, chưa lưu.',
-    qua_dai: 'Chữ quá dài, chưa lưu.', rong: 'Nội dung đang trống, chưa lưu.', da_khoa: 'Mục đã khóa, không sửa, không gỡ được.',
-    khong_con: 'Mục đã đổi, mở lại tệp để xem bản mới.', da_du: 'Đã đủ 03 mục luôn gửi.', da_doi: 'Sổ đã đổi sau thao tác này, không hoàn tác được.'},
-  daBat: 'Đã bật luôn gửi.', daTat: 'Đã thôi luôn gửi.', daHt: 'Đã hoàn tác.'};   // TẠM-CDO
+  nguoiGhi: () => (typeof xh === 'function' ? xh : String)('{gọi} ghi'),   // T9-09 TẠM: nguồn mục người dùng ghi tay; sau "Nguồn: " viết thường như "trò chuyện"
+  // T1-18…T1-25 TẠM (CDO cột A): câu báo theo mã máy chủ; hàm để mẫu xưng hô thay lúc hiện
+  loi: {khoa_bimat: () => (typeof xh === 'function' ? xh : String)('Lý do có chuỗi giống mật khẩu hoặc khóa bí mật nên chưa lưu. {Gọi} xóa chuỗi đó rồi lưu lại.'),
+    chen_lenh: () => (typeof xh === 'function' ? xh : String)('Lý do có câu giống lệnh cho AI nên chưa lưu. {Gọi} viết lại lý do.'),
+    qua_dai: () => 'Chữ dài quá mức nên chưa lưu: nội dung tối đa 1.000, lý do tối đa 300 ký tự.',
+    rong: () => (typeof xh === 'function' ? xh : String)('Nội dung đang trống. {Gọi} nhập nội dung rồi lưu.'),
+    da_khoa: () => (typeof xh === 'function' ? xh : String)('Mục này đang khóa nên không sửa, không gỡ được. {Gọi} mở khóa trước.'),
+    khong_con: () => (typeof xh === 'function' ? xh : String)('Mục này vừa thay đổi. Phần mềm đã mở lại bản mới để {gọi} xem.'),
+    da_du: () => (typeof xh === 'function' ? xh : String)('Đã đủ 03 mục luôn gửi. {Gọi} thôi luôn gửi 01 mục khác trước.'),
+    da_doi: () => 'Không hoàn tác được vì sổ đã có thay đổi mới hơn.'},
+  daBat: 'Đã bật luôn gửi.', daTat: 'Đã thôi luôn gửi.', daHt: 'Đã hoàn tác.'};   // T1-26…T1-28 TẠM
 const BN_TRI = {'suthat.md': 'suthat', 'trithuc.md': 'trithuc', 'quyetdinh.md': 'quyetdinh', 'cauhoi.md': 'cauhoi'};   // 04 tệp sổ ở gốc bộ não
 const BN_TRAN = {lydo: 300, noidung: 1000};   // máy chủ: sotrithuc.TRAN_LYDO, trithuc.TRAN_NOIDUNG
 const BN = {ma: 'chung', ten: '', cay: {}, ghim: [], mo: new Set(), chon: '', xem: null, q: '', kieu: 'ten', kq: null, lanTim: 0, tH: 0, het: false, man: 'cay', lan: 0, sua: null, goMa: null};
@@ -7079,6 +7085,7 @@ async function napBn() {
   } catch (e) { bnLoi(e); return; }
   if (lan !== BN.lan) return;
   const md = (BN.cay[''] || []).find(x => x.ten === 'trithuc.md');
+  bnHep();   // CDO S2: đo khổ trước khi chọn mở sổ – khổ hẹp vào cây trước
   if (md && !bnMot()) { BN.chon = 'trithuc.md'; BN.xem = {loai: 'trithuc', d: t}; BN.man = 'xem'; }
   bnVe();
 }
@@ -7093,12 +7100,13 @@ async function bnMoTep(duong, lang) {
 function bnLoi(e) {
   if (e && e.status === 403) { D.vaiTro = null; bnLoiVao(); return; }   // không phải Chủ (QĐ483): ẩn lối vào, về Bảng điều hành
   if (!e || !e.status) return;   // mất kết nối: api() đã hiện dải báo
-  const ma = e.ct && e.ct.ma; bao(cau(CHU_BN.loi[ma] || String(e.message)), 'loi');
+  const ma = e.ct && e.ct.ma, f = CHU_BN.loi[ma]; bao(cau(f ? f() : String(e.message)), 'loi');
 }
 // ---- vẽ
+function bnHep() { const pg = $('#pbn'); if (pg && pg.clientWidth > 0) pg.classList.toggle('bn-hep', S.xem !== 'mb' && pg.clientWidth < 700); }   // VE-0124-KHO: vùng màn < 700 px – cây và khung xem là 02 màn
 function bnVe() {
   const k = $('#bn-khoi'), pg = $('#pbn'); if (!k || !pg) return;
-  pg.classList.toggle('bn-hep', S.xem !== 'mb' && pg.clientWidth > 0 && pg.clientWidth < 700);   // VE-0124-KHO: vùng màn < 700 px – cây và khung xem là 02 màn
+  bnHep();
   const mot = bnMot();
   const tn = $('#bn-ten'); if (tn) tn.textContent = BN.ten || BN.ma;
   k.innerHTML = '<div class="bn-tt">' + (mot ? (BN.man === 'xem' && BN.xem ? bnVeXem(true) : bnVeCay()) : bnVeCay() + bnVeXem(false)) + '</div>';
@@ -7110,7 +7118,7 @@ function bnN(x, duong, cap) {   // 01 dòng cây: thư mục / tệp; vùng cấ
     + '<span class="bn-mui">' + (tm ? bnI(mo ? 'chevron-down' : 'chevron-right', 'var(--phu)', 14) : '') + '</span>'
     + bnI(tm ? (mo ? 'folder-open' : 'folder') : 'file-text', cam ? 'var(--phu)' : 'var(--chu)', 16) + '<span class="bn-ten">' + esc(x.ten) + '</span>'
     + (BN.ghim.includes(duong) ? bnI('pin', 'var(--phu)', 14) : '')
-    + (cam ? '<span class="bn-cam" title="' + esc(CHU_BN.cam) + '" aria-label="' + esc(CHU_BN.cam) + '">' + bnI('lock', 'var(--phu)', 14) + '</span>' : '') + '</button>';
+    + (cam ? '<span class="bn-cam" data-bn-cam aria-label="' + esc(CHU_BN.cam) + '">' + bnI('lock', 'var(--phu)', 14) + '</span>' : '') + '</button>';
 }
 function bnCay(duong, cap) {
   return (BN.cay[duong] || []).map(x => { const d = duong ? duong + '/' + x.ten : x.ten;
@@ -7138,13 +7146,13 @@ function bnVeCay() {
     + '" value="' + esc(BN.q) + '"></div><div class="bn-locs" role="group" aria-label="' + esc(CHU_BN.tim) + '">' + loc('ten', CHU_BN.locTen) + loc('noidung', CHU_BN.locNd) + '</div></div><div class="bn-ds" role="tree" aria-label="' + esc(CHU_BN.tep) + '">' + ds + '</div></div>';
 }
 function bnThe(m) {
-  const t = [];
-  if (m.luongui) t.push('<span class="bn-the">' + bnI('pin', 'var(--phu)', 12) + esc(CHU_BN.luonGui) + '</span>');
-  if (m.cho_ra) t.push('<span class="bn-the">' + bnI('hourglass', 'var(--xem)', 12) + esc(CHU_BN.choRa) + '</span>');
+  const t = [];   // thứ tự bản vẽ M1 (CDO S5): Khóa · Luôn gửi (không icon) · Chờ rà · Rủi ro / Cơ hội · Nguồn · từ ngày
   if (m.khoa) t.push('<span class="bn-the">' + bnI('lock', 'var(--phu)', 12) + esc(CHU_BN.khoa) + '</span>');
+  if (m.luongui) t.push('<span class="bn-the">' + esc(CHU_BN.luonGui) + '</span>');
+  if (m.cho_ra) t.push('<span class="bn-the">' + bnI('hourglass', 'var(--xem)', 12) + esc(CHU_BN.choRa) + '</span>');
   if (m.nhan.includes('loai/ruiro')) t.push('<span class="bn-the">' + bnI('triangle-alert', 'var(--canh)', 12) + esc(CHU_BN.rr) + '</span>');
   if (m.nhan.includes('loai/cohoi')) t.push('<span class="bn-the">' + bnI('circle-arrow-up', 'var(--dat)', 12) + esc(CHU_BN.ch) + '</span>');
-  const n = m.nguon || {}, ten = n.loai === 'tailieu' ? (n.ten || []).join(', ') : n.loai === 'trochuyen' ? bnD(CHU_BN.tc, {'ngày': ngay(n.ngay)}) : '';
+  const n = m.nguon || {}, ten = n.loai === 'tailieu' ? (n.ten || []).join(', ') : n.loai === 'trochuyen' ? bnD(CHU_BN.tc, {'ngày': ngay(n.ngay)}) : n.loai === 'nguoidung' ? CHU_BN.nguoiGhi() : '';
   if (ten) t.push('<span>' + esc(bnD(CHU_BN.nguon, {'tên': ten})) + '</span>');
   t.push('<span>' + esc(bnD(CHU_BN.tu, {'ngày': ngay(m.tu)})) + '</span>');
   return t.join('');
@@ -7164,7 +7172,7 @@ function bnVeXem(mot) {
   return '<div class="the bn-xem"><div class="bn-dau">' + lai + bnI('file-text', 'var(--chu)', 16) + '<b>' + esc(ten) + ' <span class="phu">' + esc(phu) + '</span></b></div>'
     + '<div class="bn-than">' + d.muc.map(m => bnMuc(m, false)).join('') + het + '</div></div>';
 }
-// ---- menu ⋯ mục (T1-08): Sửa · Luôn gửi / Thôi luôn gửi · Khóa / Mở khóa · Gỡ; mục khóa không Sửa, không Gỡ (máy chủ 409); đã đủ 03 luôn gửi thì mục Luôn gửi tắt
+// ---- menu ⋯ mục (T1-08): Sửa · Luôn gửi / Thôi luôn gửi · Khóa / Mở khóa · Gỡ; mục khóa không Sửa, không Gỡ (máy chủ 409); đã đủ 03 luôn gửi: không tắt nút, máy chủ trả da_du → báo T1-24 (CDO S3)
 function bnMucCua(ma) { return BN.xem && BN.xem.d && BN.xem.d.muc.find(m => m.ma === ma); }
 function bnMucXem(ma) { return bnMucCua(ma) || (BN.xem && BN.xem.d && BN.xem.d.het.find(m => m.ma === ma)); }
 function bnMenu(nut) {
@@ -7172,11 +7180,10 @@ function bnMenu(nut) {
   const goc = S.xem === 'mb' ? $('#app') : $('#khung'); let e = $('#tha-bn');
   if (!e || e.parentElement !== goc) { if (e) e.remove(); goc.insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-bn" hidden></div>'); e = $('#tha-bn'); }
   const dang = !e.hidden && e.dataset.nut === m.ma; dongTha(); if (dang) return;
-  const d = BN.xem.d, duGui = !m.luongui && d.so_luongui >= d.luongui_toida;
   const muc = (ic, chu, viec, xoa, tat) => '<button type="button" class="tha-muc' + (xoa ? ' ht-xoa' : '') + '" role="menuitem" tabindex="-1" data-bn-viec="' + viec + '" data-bn-ma="' + esc(m.ma) + '"'
     + (tat ? ' disabled aria-disabled="true"' : '') + '>' + bnI(ic, xoa ? 'var(--canh)' : 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
   e.innerHTML = '<div class="ht-menu-ds" role="menu" aria-label="' + esc(CHU_BN.them) + '">' + (m.khoa ? '' : muc('pencil', CHU_BN.sua, 'sua'))
-    + muc(m.luongui ? 'pin-off' : 'pin', m.luongui ? CHU_BN.thoiGui : CHU_BN.luonGui, 'gui', false, duGui)
+    + muc(m.luongui ? 'pin-off' : 'pin', m.luongui ? CHU_BN.thoiGui : CHU_BN.luonGui, 'gui')
     + muc(m.khoa ? 'lock-open' : 'lock', m.khoa ? CHU_BN.moKhoa : CHU_BN.khoa, 'khoa')
     + (m.khoa ? '' : '<div class="ht-vach" role="separator"></div>' + muc('circle-x', CHU_BN.go, 'go', true)) + '</div>';
   e.hidden = false; e.dataset.nut = m.ma;
@@ -7237,9 +7244,18 @@ async function bnTim() {
   let r; try { r = await bnApi('/tep/tim?q=' + encodeURIComponent(q) + '&kieu=' + BN.kieu); } catch (e) { if (lan === BN.lanTim) bnLoi(e); return; }
   if (lan !== BN.lanTim || q !== BN.q.trim()) return; BN.kq = r.muc || []; bnVeGiu();
 }
+// ---- bong bóng vùng cấm (CDO S4, bản vẽ VB_cam): bấm / rê ổ khóa → T7-09; điện thoại không rê được nên bấm
+function bnPop(o) { bnPopDong(); const goc = S.xem === 'mb' ? $('#app') : $('#khung'), rb = o.getBoundingClientRect();
+  goc.insertAdjacentHTML('beforeend', '<div class="bn-pop" role="tooltip">' + esc(CHU_BN.cam) + '</div>');
+  const p = $('.bn-pop'), w = p.getBoundingClientRect().width;
+  Object.assign(p.style, {left: Math.max(8, Math.min(innerWidth - 8 - w, Math.round(rb.left - 12))) + 'px', top: Math.round(rb.bottom + 6) + 'px'}); }
+function bnPopDong() { $$('.bn-pop').forEach(x => x.remove()); }
 // ---- bấm (pha bắt, như khối <KHO>)
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', async ev => {
+    const cam = ev.target.closest && ev.target.closest('[data-bn-cam]');
+    if (cam) { ev.stopImmediatePropagation(); ev.preventDefault(); if ($('.bn-pop')) bnPopDong(); else bnPop(cam); return; }
+    bnPopDong();
     const t = ev.target.closest && ev.target.closest('[data-bn-n],[data-bn-xem],[data-bn-kieu],[data-bn-ba],[data-bn-viec],[data-bn-dong],[data-bn-luu],[data-bn-go],[data-bn-ht],[data-bn-het],[data-bn-lai]');
     if (!t) return; ev.stopImmediatePropagation(); const d = t.dataset; if (!d.bnBa) dongTha();
     if (d.bnN !== undefined) { const duong = d.bnN, x = (BN.cay[duong.includes('/') ? duong.slice(0, duong.lastIndexOf('/')) : ''] || []).find(y => y.ten === duong.split('/').pop());
@@ -7264,8 +7280,10 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (!BN.q.trim()) { BN.kq = null; ++BN.lanTim; bnVeGiu(); return; }
     BN.tH = setTimeout(bnTim, 250);   // gõ liền: 01 lượt gọi sau khi ngừng gõ
   });
+  document.addEventListener('mouseover', ev => { const cam = ev.target.closest && ev.target.closest('[data-bn-cam]'); if (cam && S.xem !== 'mb') bnPop(cam); });
+  document.addEventListener('mouseout', ev => { if (ev.target.closest && ev.target.closest('[data-bn-cam]') && S.xem !== 'mb') bnPopDong(); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#h-bn') && !$('#h-bn').hidden) bnDongHop(); });
-  addEventListener('resize', () => { if (S.trang === 'bn') bnVe(); });
+  addEventListener('resize', () => { if (S.trang === 'bn') { bnPopDong(); bnVe(); } });
 }
 // </BONAO>
 
