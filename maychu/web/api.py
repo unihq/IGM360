@@ -1333,6 +1333,99 @@ def go_kho(ma: str, h16: str, p: dict = Depends(can_dang_nhap)):
         raise HTTPException(e.ma_http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})}) from None
 
 
+# ---- 0.12.4 T124-09 phần 2 (QĐ834 "B. Cả cây tệp"; CDA phiếu 24 mục 6.37.6): cây tệp bộ não. Chỉ Chủ (QĐ483) – vai khác
+# 403 {ma: chi_chu}, kiểm trước khi đọc thân. Lỗi: {ma} – ten_sai 400 · vung_cam 403 · khong_co 404 · da_co / khong_phai_tep 409
+# · qua_lon 413 · khong_doc_duoc 415 · loi_ghi 500. Chữ báo lỗi: CDO soạn (giao diện T124-09).
+class CayTao(BaseModel):
+    duong: str = ""
+    ten: str
+    loai: Literal["tep", "thumuc"]
+
+
+class CayGhi(BaseModel):
+    duong: str
+    chu: str
+
+
+class CayDoiTen(BaseModel):
+    duong: str
+    ten: str
+
+
+class CayDuong(BaseModel):
+    duong: str
+
+
+class CayCommit(BaseModel):
+    commit: str
+
+
+def _cay(p: dict, lam):
+    from maychu.dulieu import caytep
+    if p.get("vaitro") != "chu":
+        raise HTTPException(403, {"ma": "chi_chu"})
+    try:
+        return lam(caytep)
+    except caytep.LoiCay as e:
+        raise HTTPException(e.ma_http, {"ma": e.ma}) from None
+
+
+@router.get("/bonao/{ma}/tep")
+def cay_ds(ma: str, duong: str = "", p: dict = Depends(can_dang_nhap)):
+    """{duong, chi_doc, muc: [{ten, loai: thumuc|tep, co, luc, chi_doc}]} – thư mục trước, ẩn tên bắt đầu "."."""
+    return _cay(p, lambda c: c.danh_sach(ma, duong))
+
+
+@router.get("/bonao/{ma}/tep/doc")
+def cay_doc(ma: str, duong: str, p: dict = Depends(can_dang_nhap)):
+    """{duong, ten, chu, chi_doc, sua_duoc} · 413 > 2 MB · 415 không phải chữ UTF-8."""
+    return _cay(p, lambda c: c.doc(ma, duong))
+
+
+@router.post("/bonao/{ma}/tep/tao")
+def cay_tao(ma: str, body: CayTao, p: dict = Depends(can_dang_nhap)):
+    """{duong, commit} – tệp mới (.md / .txt) = 01 commit `tep:`; thư mục rỗng 0 commit."""
+    return _cay(p, lambda c: c.tao(ma, body.duong, body.ten, body.loai, p["nguoidung_id"]))
+
+
+@router.post("/bonao/{ma}/tep/ghi")
+def cay_ghi(ma: str, body: CayGhi, p: dict = Depends(can_dang_nhap)):
+    """{duong, commit} – 01 commit `tep:`; chữ không đổi → commit null."""
+    return _cay(p, lambda c: c.ghi(ma, body.duong, body.chu, p["nguoidung_id"]))
+
+
+@router.post("/bonao/{ma}/tep/doiten")
+def cay_doi_ten(ma: str, body: CayDoiTen, p: dict = Depends(can_dang_nhap)):
+    """{duong (mới), commit} – 01 commit `tep:`."""
+    return _cay(p, lambda c: c.doi_ten(ma, body.duong, body.ten, p["nguoidung_id"]))
+
+
+@router.post("/bonao/{ma}/tep/xoa")
+def cay_xoa(ma: str, body: CayDuong, p: dict = Depends(can_dang_nhap)):
+    """{duong, commit} – 01 commit `tep:` hoàn tác được qua /tep/hoantac."""
+    return _cay(p, lambda c: c.xoa(ma, body.duong, p["nguoidung_id"]))
+
+
+@router.post("/bonao/{ma}/tep/hoantac")
+def cay_hoan_tac(ma: str, body: CayCommit, p: dict = Depends(can_dang_nhap)):
+    """{commit} – chỉ đảo commit `tep:`; commit khác 409 khong_phai_tep."""
+    return _cay(p, lambda c: c.hoan_tac(ma, body.commit, p["nguoidung_id"]))
+
+
+@router.get("/bonao/{ma}/tep/nen")
+def cay_nen(ma: str, duong: str = "", do: int = 0, p: dict = Depends(can_dang_nhap)):
+    """do=1: {so_tep, co, ten} đo trước; không: tệp .zip (bỏ tên bắt đầu "."), tệp tạm xóa sau khi gửi · 413 quá trần."""
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+    from starlette.background import BackgroundTask
+    kq = _cay(p, lambda c: c.nen(ma, duong, do=bool(do)))
+    if do:
+        return kq
+    return FileResponse(kq["tep"], media_type="application/zip", filename=kq["ten"],
+                        background=BackgroundTask(lambda: Path(kq["tep"]).unlink(missing_ok=True)))
+
+
 def _kho_doc(lam):
     """T121b-06: 03 đường chỉ đọc của ngăn kho – project / tài liệu không phải của mình → 404 (K7)."""
     from maychu.dulieu import kho as khotl

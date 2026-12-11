@@ -219,7 +219,7 @@ def khoi_tao_cha(thumuc: Path | None = None) -> str:
 # phần tên `.git` / `HEAD` không phân biệt hoa thường. Viết lại: đường do máy chủ dựng từ từng phần tên, kiểm
 # `resolve()` nằm trong bộ não, từ chối liên kết tượng trưng ở mọi cấp; giữ `KHOA_GIT` suốt ghi + commit; commit `--only`.
 # 0.12.3 T123-01 (QĐ474, QĐ601; phiếu 16 mục 9.11): thêm `hoc:` – mỗi thao tác / mẻ trên sổ tri thức 01 commit
-TIEN_TO_COMMIT = ("khoitao:", "kho:", "hoc:")
+TIEN_TO_COMMIT = ("khoitao:", "kho:", "hoc:", "tep:")   # tep: 0.12.4 T124-09 cây tệp bộ não (QĐ834)
 _PHAN_CAM = frozenset({".git", "head"})
 _PHAN_TEN = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]{0,99}")
 

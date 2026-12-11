@@ -1,0 +1,161 @@
+"""Bài kiểm 0.12.4 T124-09 phần 2 – cây tệp bộ não (QĐ834 "B. Cả cây tệp"; CDA phiếu 24 mục 6.37.6): danh sách, đọc, tạo tệp /
+thư mục, ghi, đổi tên, xóa = 01 commit hoàn tác được, tải nén; vùng cấm (`sources/`, 04 tệp tri thức, tên bắt đầu `_` / `.`)
+chỉ đọc / ẩn; chỉ Chủ (QĐ483). Đường gọi thật `/api/bonao/{ma}/tep…` (0 mạng, 0 CLI, dữ liệu tạm).
+"""
+import io
+import os
+import unittest
+import zipfile
+
+from kiemthu.ban0110.khung_p7 import NenP7
+from maychu.dulieu import bonao, caytep, trithuc
+
+H = {"X-IGM360": "1"}
+
+
+class KiemT12409b(NenP7):
+    def setUp(self):
+        super().setUp()
+        self.can_git()
+        self.c = self.khach("chu")
+        self.goc = self.dl / "bonao" / "chung"
+
+    def get(self, duoi, **ts):
+        return self.c.get(f"/api/bonao/chung/tep{duoi}", params=ts)
+
+    def post(self, duoi, body, c=None):
+        return (c or self.c).post(f"/api/bonao/chung/tep{duoi}", json=body, headers=H)
+
+    def log(self):
+        return self.git("-C", "chung", "log", "--format=%s").splitlines()
+
+    def ten(self, r):
+        return [(x["ten"], x["loai"], x["chi_doc"]) for x in r.json()["muc"]]
+
+    # Danh sách: thư mục trước, ẩn tên bắt đầu ".", vùng cấm đánh dấu chỉ đọc
+    def test_danh_sach(self):
+        (self.goc / "sources").mkdir(exist_ok=True)
+        (self.goc / "_nhatky-hoc").mkdir(exist_ok=True)
+        (self.goc / trithuc.TEP["trithuc"]).write_text("x", encoding="utf-8")
+        (self.goc / "GhiChu.md").write_text("a", encoding="utf-8")
+        r = self.get("")
+        self.assertEqual(r.status_code, 200, r.text)
+        ds = self.ten(r)
+        self.assertNotIn(".git", [x[0] for x in ds])
+        self.assertIn(("sources", "thumuc", True), ds)
+        self.assertIn(("_nhatky-hoc", "thumuc", True), ds)
+        self.assertIn((trithuc.TEP["trithuc"], "tep", True), ds)
+        self.assertIn(("GhiChu.md", "tep", False), ds)
+        self.assertLess([x[0] for x in ds].index("sources"), [x[0] for x in ds].index("GhiChu.md"))
+
+    # Tạo tệp = 01 commit tep:; ghi lại = 01 commit; đọc trả chữ; tạo thư mục rỗng = 0 commit
+    def test_tao_ghi_doc(self):
+        truoc = self.log()
+        r = self.post("/tao", {"duong": "", "ten": "KeHoach", "loai": "tep"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["duong"], "KeHoach.md")
+        self.assertEqual(self.log()[0], "tep: tạo KeHoach.md")
+        r = self.post("/ghi", {"duong": "KeHoach.md", "chu": "# Kế hoạch\nBán hàng"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.get("/doc", duong="KeHoach.md").json()["chu"], "# Kế hoạch\nBán hàng")
+        self.assertEqual(len(self.log()) - len(truoc), 2)
+        r = self.post("/tao", {"duong": "", "ten": "DuAn", "loai": "thumuc"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue((self.goc / "DuAn").is_dir())
+        self.assertEqual(len(self.log()) - len(truoc), 2)
+        self.assertEqual(self.post("/tao", {"duong": "DuAn", "ten": "Ghi.txt", "loai": "tep"}).json()["duong"], "DuAn/Ghi.txt")
+        self.assertEqual(self.post("/tao", {"duong": "", "ten": "KeHoach.md", "loai": "tep"}).status_code, 409)   # đã có
+
+    # Tên sai, đuôi ngoài .md / .txt, đường ra ngoài → 400; 0 commit
+    def test_ten_sai(self):
+        truoc = self.log()
+        for ten in ("../x", "_an", ".an", "a/b", "Báo cáo", "", "x" * 101):
+            self.assertEqual(self.post("/tao", {"duong": "", "ten": ten, "loai": "tep"}).status_code, 400, ten)
+        self.assertEqual(self.post("/tao", {"duong": "", "ten": "x.py", "loai": "tep"}).status_code, 400)
+        for d in ("../", "/etc", "a/../..", "a//b"):
+            self.assertEqual(self.get("/doc", duong=d).status_code, 400, d)
+        self.assertEqual(self.log(), truoc)
+
+    # Vùng cấm: không tạo / ghi / đổi tên / xóa; đọc được; .git không đọc
+    def test_vung_cam(self):
+        (self.goc / "sources" / "h15").mkdir(parents=True, exist_ok=True)
+        (self.goc / "sources" / "h15" / "a.md").write_text("tài liệu", encoding="utf-8")
+        (self.goc / trithuc.TEP["suthat"]).write_text("st", encoding="utf-8")
+        truoc = self.log()
+        self.assertEqual(self.post("/tao", {"duong": "sources", "ten": "x", "loai": "tep"}).status_code, 403)
+        self.assertEqual(self.post("/ghi", {"duong": trithuc.TEP["suthat"], "chu": "y"}).status_code, 403)
+        self.assertEqual(self.post("/xoa", {"duong": "sources"}).status_code, 403)
+        self.assertEqual(self.post("/xoa", {"duong": trithuc.TEP["suthat"]}).status_code, 403)
+        self.assertEqual(self.post("/doiten", {"duong": "sources", "ten": "khac"}).status_code, 403)
+        self.post("/tao", {"duong": "", "ten": "A", "loai": "thumuc"})
+        self.assertEqual(self.post("/doiten", {"duong": "A", "ten": "sources"}).status_code, 403)   # đổi thành vùng cấm
+        self.assertEqual(self.post("/xoa", {"duong": ""}).status_code, 403)                          # gốc bộ não
+        self.assertEqual(self.get("/doc", duong="sources/h15/a.md").json()["chi_doc"], True)
+        self.assertEqual(self.get("/doc", duong=".git/config").status_code, 400)
+        self.assertEqual(self.log(), truoc)
+
+    # Xóa thư mục = 01 commit tep:; hoàn tác lấy lại đủ; chỉ hoàn tác commit tep:
+    def test_xoa_hoan_tac(self):
+        self.post("/tao", {"duong": "", "ten": "DuAn", "loai": "thumuc"})
+        self.post("/tao", {"duong": "DuAn", "ten": "A", "loai": "tep"})
+        self.post("/ghi", {"duong": "DuAn/A.md", "chu": "nội dung A"})
+        (self.goc / "DuAn" / "B.md").write_text("chưa commit", encoding="utf-8")   # tệp chưa vào git vẫn lấy lại được
+        r = self.post("/xoa", {"duong": "DuAn"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertFalse((self.goc / "DuAn").exists())
+        self.assertEqual(self.log()[0], "tep: xóa DuAn")
+        r = self.post("/hoantac", {"commit": r.json()["commit"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((self.goc / "DuAn" / "A.md").read_text(encoding="utf-8"), "nội dung A")
+        self.assertEqual((self.goc / "DuAn" / "B.md").read_text(encoding="utf-8"), "chưa commit")
+        kho = self.git("-C", "chung", "log", "--format=%h", "--grep", "^khoitao:").split()[0]
+        self.assertEqual(self.post("/hoantac", {"commit": kho}).status_code, 409)              # không phải commit tep:
+        self.assertEqual(self.post("/hoantac", {"commit": "zz"}).status_code, 400)
+
+    # Đổi tên thư mục = 01 commit; hoàn tác về tên cũ
+    def test_doi_ten(self):
+        self.post("/tao", {"duong": "", "ten": "Cu", "loai": "thumuc"})
+        self.post("/tao", {"duong": "Cu", "ten": "A", "loai": "tep"})
+        r = self.post("/doiten", {"duong": "Cu", "ten": "Moi"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["duong"], "Moi")
+        self.assertTrue((self.goc / "Moi" / "A.md").is_file())
+        self.assertEqual(self.log()[0], "tep: đổi tên Cu → Moi")
+        self.post("/hoantac", {"commit": r.json()["commit"]})
+        self.assertTrue((self.goc / "Cu" / "A.md").is_file())
+        self.assertFalse((self.goc / "Moi" / "A.md").exists())
+
+    # Tải nén: bỏ .git và tên bắt đầu "."; đo trước
+    def test_nen(self):
+        self.post("/tao", {"duong": "", "ten": "DuAn", "loai": "thumuc"})
+        self.post("/tao", {"duong": "DuAn", "ten": "A", "loai": "tep"})
+        (self.goc / "DuAn" / ".an.md").write_text("ẩn", encoding="utf-8")
+        do = self.get("/nen", duong="DuAn", do=1)
+        self.assertEqual((do.status_code, do.json()["so_tep"]), (200, 1))
+        r = self.get("/nen", duong="")
+        self.assertEqual(r.status_code, 200)
+        ten = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+        self.assertIn("DuAn/A.md", ten)
+        self.assertFalse([x for x in ten if x.startswith(".git") or "/.an" in x])
+        self.assertFalse(list((self.dl / caytep.THUMUC_TAM).glob("*")) if (self.dl / caytep.THUMUC_TAM).exists() else [])
+
+    # Chỉ Chủ (QĐ483): vai khác 403 ở mọi đường; bộ não không có → 404
+    def test_chi_chu(self):
+        k = self.khach("nhanvien")
+        self.assertEqual(k.get("/api/bonao/chung/tep").status_code, 403)
+        self.assertEqual(self.post("/tao", {"duong": "", "ten": "X", "loai": "tep"}, c=k).status_code, 403)
+        self.c = self.khach("chu")
+        self.assertEqual(self.c.get("/api/bonao/khong-co/tep").status_code, 404)
+        self.assertEqual(self.c.get("/api/bonao/..%2F..%2Fetc/tep").status_code, 404)
+
+    # Liên kết tượng trưng ra ngoài bộ não: không đọc, không theo
+    @unittest.skipIf(os.name == "nt", "tạo liên kết tượng trưng cần quyền trên Windows")
+    def test_lien_ket(self):
+        (self.dl / "ngoai.md").write_text("bí mật", encoding="utf-8")
+        os.symlink(self.dl / "ngoai.md", self.goc / "LienKet.md")
+        self.assertEqual(self.get("/doc", duong="LienKet.md").status_code, 400)
+        self.assertNotIn("LienKet.md", [x[0] for x in self.ten(self.get(""))])
+
+
+if __name__ == "__main__":
+    unittest.main()
