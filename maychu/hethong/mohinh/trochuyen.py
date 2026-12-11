@@ -339,6 +339,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
                         json.dumps({**({KHOA_MUC: muc} if muc else {}), **({KHOA_NHANH: True} if nhanh else {})})
                         if muc or nhanh else None))   # PD50; T8-02 M1 A; T8-03: mức cuộc mới cùng lúc INSERT; T8-06: Trả lời nhanh
         goi_ls = lichsu.doc_goi(cn, hoithoai_id, thumuc=thumuc)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
+        luc_truoc = None if moi else cn.execute("SELECT MAX(luc) FROM tinnhan WHERE hoithoai_id = ?", (hoithoai_id,)).fetchone()[0]
         hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
                        tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
         cn.execute("COMMIT")
@@ -359,6 +360,11 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc, ds_tep),
                                 kwargs={"ls": goi_ls}, daemon=True, name="igm360-luot-" + lt.id)
     lt.luong.start()
+    try:   # 0.12.4 T124-04 (QĐ804): xét 03 điểm kích hoạt mẻ học – lỗi không làm hỏng lượt
+        from maychu.hethong.mohinh import hoc
+        hoc.xet(hoithoai_id, tin_hoi_id, noidung, luc_truoc, thumuc)
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa xét được kích hoạt mẻ học", exc_info=True)
     return {"hoithoai_id": hoithoai_id, "hoi": _hoi_ra(hoi), "luot_id": lt.id}
 
 

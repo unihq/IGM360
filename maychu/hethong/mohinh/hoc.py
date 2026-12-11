@@ -734,3 +734,118 @@ def me_ra(ma: str, thumuc=None) -> dict:
         return {"kq": trangthai, "commit": kq["commit"], "muc": n, **dem, "cho_ra_tiep": bo, "con": g["con"]}
     finally:
         k.release()
+
+
+# ---------- 0.12.4 T124-04: 03 điểm kích hoạt (QĐ804; CDA phiếu 24 mục 6.37.1 dòng Kích hoạt) ----------
+# Mã gốc (commit 838ea70c): câu nhận lệnh nhớ `_REMEMBER_RE` (learn.py 614), lượt "low" `_classify_turn` (616–625),
+# `_should_fire` (778–796), thông số 461–468 – viết lại: xét lúc người dùng GỬI tin (chưa có câu trả lời nên chỉ xét chữ
+# tin), mốc "lần học cuối" lấy từ `max(xuly_luc)` T01 (0 cột mới), không đồng hồ chạy nền.
+
+# 03 số P01 (QĐ804 "Giữ: thông số P01"; QĐ510): tên → (mặc định, nhỏ nhất, lớn nhất)
+P01_HOC = {"bonao_hoc_nghi_phut": (15, 1, 1440), "bonao_hoc_lien_phut": (120, 1, 10080),
+           "bonao_hoc_cach_giay": (90, 0, 86400)}
+GHI_NHO_RE = re.compile(r"(ghi nhớ|nhớ giúp|lưu lại|nhớ là|remember this|ghi lại vào bộ nhớ)", re.I)
+_CHAO_RE = re.compile(r"(hi|hello|chào|ok|okay|cảm ơn|thanks|ừ|vâng|yes|no)\b.*", re.I)
+NGAN_TOI_THIEU = 40      # lượt "low" của mã gốc: dưới 40 ký tự
+_LAN_CUOI: dict[str, float] = {}   # bộ não → lúc mở mẻ gần nhất (đồng hồ đơn điệu, trong bộ nhớ – 0 cột)
+
+
+def muc_p01_hoc(thumuc=None) -> dict:
+    """03 số đang áp dụng; thiếu / hỏng / ngoài khoảng → mặc định."""
+    from maychu.hethong.caidat import thongso
+    kq = {}
+    for ten, (md, nho, lon) in P01_HOC.items():
+        try:
+            v = float(thongso.doc_mot(ten, None, thumuc))
+            if v != v or v < nho or v > lon or v != int(v):
+                raise ValueError
+            kq[ten] = int(v)
+        except (TypeError, ValueError):
+            kq[ten] = md
+    return kq
+
+
+def la_ghi_nho(chu: str) -> bool:
+    """Điểm (3): câu nhận lệnh nhớ, trừ lượt "low" (ngắn dưới 40 ký tự, hoặc câu chào / cảm ơn)."""
+    u = unicodedata.normalize("NFC", str(chu or "")).strip()
+    if len(u) < NGAN_TOI_THIEU or _CHAO_RE.fullmatch(u.lower()):
+        return False
+    return bool(GHI_NHO_RE.search(u))
+
+
+def _bay():
+    return muigio.bay()
+
+
+def _giay_tu(luc: str | None, bay) -> float | None:
+    from datetime import datetime
+    try:
+        t = datetime.fromisoformat(luc) if luc else None
+    except ValueError:
+        return None
+    if t is None:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=bay.tzinfo)
+    return (bay - t).total_seconds()
+
+
+def _moc_lien(ma: str, thumuc) -> str | None:
+    """Điểm (2): có T01 `moi` của bộ não → mốc = lần xử lý gần nhất (`max(xuly_luc)`) hoặc T01 `moi` cũ nhất; không có → None."""
+    dk, ts = _dk_bonao(ma)
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        moi = cn.execute(f"SELECT MIN(luc) FROM {suviec.BANG} WHERE {dk} AND trangthai_xuly = 'moi'", ts).fetchone()[0]
+        if moi is None:
+            return None
+        xl = cn.execute(f"SELECT MAX(xuly_luc) FROM {suviec.BANG} WHERE {dk} AND xuly_luc IS NOT NULL", ts).fetchone()[0]
+    finally:
+        cn.close()
+    return xl or moi
+
+
+def chay(ma: str, thumuc=None) -> dict:
+    """01 lần kích hoạt: mẻ rà (QĐ507 "vòng học kế tiếp") rồi mẻ học; cùng khóa bộ não (S4)."""
+    kq = {}
+    for ten, ham in (("ra", me_ra), ("hoc", me)):
+        try:
+            kq[ten] = ham(ma, thumuc)
+        except Exception:   # noqa: BLE001 – mẻ nền không làm hỏng gì khác
+            log.warning("hoc: mẻ %s lỗi", ten, exc_info=True)
+            kq[ten] = {"kq": "loi"}
+    return kq
+
+
+def _bat(ma: str, thumuc) -> None:
+    threading.Thread(target=chay, args=(ma, thumuc), daemon=True, name="igm360-hoc-" + ma).start()
+
+
+def xet(hoithoai_id: str, tin_id: str, noidung: str, luc_truoc: str | None, thumuc=None) -> dict | None:
+    """Gọi lúc người dùng vừa gửi 01 tin cuộc Trợ lý (sau khi tin đã ghi). Cuộc không phải Trợ lý / khách → None (0 ghi).
+    (3) câu nhận lệnh nhớ → 01 dòng T01 `lenh_hoc` + học ngay; (1) cách tin trước của cuộc ≥ P01 phút nghỉ → học;
+    (2) có T01 `moi` và mốc ≥ P01 phút liền → học. Mở mẻ khi cách lần mở trước của bộ não ≥ P01 giây; 01 mẻ / bộ não (khóa).
+    Không ai nhắn → không có lần gọi nào (QĐ804). Trả {kq: ghi_nho | nghi | lien | khong | cho}."""
+    bn = suviec.bonao_cua_cuoc(hoithoai_id, thumuc)
+    if bn is None:
+        return None
+    ma = bn[0]
+    p = muc_p01_hoc(thumuc)
+    bay = _bay()
+    ly = None
+    if la_ghi_nho(noidung):
+        suviec.ghi_nen("lenh_hoc", "trochuyen", "tinnhan", tin_id, hoithoai_id, thumuc)
+        ly = "ghi_nho"
+    elif (g := _giay_tu(luc_truoc, bay)) is not None and g >= p["bonao_hoc_nghi_phut"] * 60:
+        ly = "nghi"
+    elif (g := _giay_tu(_moc_lien(ma, thumuc), bay)) is not None and g >= p["bonao_hoc_lien_phut"] * 60:
+        ly = "lien"
+    if ly is None:
+        return {"kq": "khong"}
+    import time
+    with _KHOA_CHUNG:
+        cu = _LAN_CUOI.get(ma)
+        if cu is not None and time.monotonic() - cu < p["bonao_hoc_cach_giay"]:
+            return {"kq": "cho", "ly": ly}
+        _LAN_CUOI[ma] = time.monotonic()
+    _bat(ma, thumuc)
+    return {"kq": ly}
