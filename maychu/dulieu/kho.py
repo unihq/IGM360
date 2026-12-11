@@ -918,7 +918,7 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
     ma, ten_pj = _project_cua(nhom_id, p, thumuc)
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        hang = cn.execute("SELECT id, mota, boc_trangthai, boc_ghichu, boc_luc, them_luc, thay_cho_id, duongdan, filegoc_id FROM tailieu_gan"
+        hang = cn.execute("SELECT id, mota, boc_trangthai, boc_ghichu, boc_luc, them_luc, thay_cho_id, duongdan, filegoc_id, ghim_luc FROM tailieu_gan"
                           " WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL ORDER BY them_luc DESC, id DESC",
                           (nhom_id, LOAI)).fetchall()
         ten_cu = {}
@@ -939,7 +939,7 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
         finally:
             cn.close()
     ds = []
-    for h16, ten, tt, gc, boc_luc, them_luc, thay, duongdan, fg_id in hang:
+    for h16, ten, tt, gc, boc_luc, them_luc, thay, duongdan, fg_id, ghim_luc in hang:
         duoi = Path(ten or "").suffix.lower()
         n = None
         if tt in chimuc.DA_VAO_KHO and duongdan:
@@ -951,6 +951,7 @@ def danh_sach(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
         ds.append({"id": h16, "ten": ten or "", "duoi": duoi.lstrip("."), "tt": tt, "ghichu": gc if tt in ("loi", "cat") else None,
                    "ngay": _ngay(boc_luc or them_luc), "so_trang": n, "trang_quet": quet,
                    "so_trang_tong": n + len(quet) if n is not None and tt == "xong" else None,
+                   "ghim": bool(ghim_luc),   # 0.12.4 T124-12 ghim cách C (QĐ841)
                    "ban_cu": {"id": thay, "ten": ten_cu[thay]} if thay in ten_cu else None})
     ds.sort(key=lambda x: 0 if x["ban_cu"] and x["tt"] in ("cho", "dang", "loi") else 1)   # ổn định: giữ thứ tự lúc nạp
     from maychu.hethong.caidat import thongso

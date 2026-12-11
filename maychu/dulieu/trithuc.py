@@ -44,6 +44,8 @@ MANG = ("ld", "tc", "hc", "ns", "kd", "mk", "mh", "kv", "cl", "pc", "it", "ks")
 NHAN_MAC_DINH = frozenset({"mang/" + m for m in MANG} | {"san/tiktok", "san/shopee", "loai/ruiro", "loai/cohoi", "dexuat"})
 TEP_NHAN = "_nhan.md"          # QĐ484 "danh mục nhãn đọc từ `_nhan.md`, chỉ anh sửa" – thư mục cha `bonao/`, chỉ đọc
 NHAN_NGUOI = re.compile(r"nguoi/\d{7}")   # QĐ483, QĐ490: mục về 01 người, mã A18 07 chữ số (QĐ108)
+# 0.12.4 T124-12 (QĐ469, QĐ841; CDA 6.37.13 (2)): nhãn thư mục trò chuyện `thumuc/<mã H15 chữ thường>` – máy chủ đặt, như nguoi/
+NHAN_THUMUC = re.compile(r"thumuc/[0-9a-z]{26}")
 
 # TẠM (CPO HOI-0123-01): ký hiệu sau `@hieuluc[…)` – 01 chỗ
 KY_HIEU = {"hieuluc": "@hieuluc", "thay": "@thay", "khoa": "@khoa", "luongui": "@luongui"}
@@ -307,7 +309,7 @@ def _chuan_muc_moi(d: dict, nhan_ok: frozenset) -> tuple[Muc | None, str]:
     nhan = []
     for x in d.get("nhan") or []:
         x = x.lstrip("#") if isinstance(x, str) else ""
-        if (x in nhan_ok or NHAN_NGUOI.fullmatch(x)) and x not in nhan:
+        if (x in nhan_ok or NHAN_NGUOI.fullmatch(x) or NHAN_THUMUC.fullmatch(x)) and x not in nhan:
             nhan.append(x)          # nhãn ngoài danh mục → bỏ nhãn (QĐ484; CDA 6.31 điểm 01-9)
     if dotin == 1 and loai != "cauhoi":   # QĐ601 Phần 4 độ tin 1 → câu hỏi mở; quyết định chưa chốt → #dexuat (9.36 L4)
         if loai == "quyetdinh" and "dexuat" not in nhan:

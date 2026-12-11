@@ -160,7 +160,8 @@ def khoi(hoithoai_id: str | None, nguoidung_id: str, cau: str, thumuc: Path | No
         pj = _project(hoithoai_id, nguoidung_id, thumuc)
         if not pj:
             return None
-        kq = chimuc.tim(pj[1], cau, [pj[0]], thumuc=thumuc)
+        from maychu.hethong.mohinh import khungthumuc
+        kq = chimuc.tim(pj[1], cau, [pj[0]], thumuc=thumuc, uu_tien=khungthumuc.kho_ghim(pj[0], thumuc))   # T124-12 ghim C
         if not kq["doan"]:
             return None
         chu, vao = dung(kq["doan"], _ten(list(dict.fromkeys(d["h16"] for d in kq["doan"])), thumuc))

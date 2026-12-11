@@ -86,8 +86,14 @@ def _mang_tu_nhan(tu: list[str], thumuc: Path | None) -> set:
     return kq
 
 
-def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None) -> list[dict]:
-    """Các mục chèn cho 01 câu hỏi, theo thứ tự đưa vào khung: [{ma, loai, ruiro_cohoi, noidung, diem}]."""
+def _thumuc_cua_muc(nhan: str) -> set:
+    return {x[len("thumuc/"):] for x in (nhan or "").split() if x.startswith("thumuc/")}
+
+
+def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None, nhom: str | None = None) -> list[dict]:
+    """Các mục chèn cho 01 câu hỏi, theo thứ tự đưa vào khung: [{ma, loai, ruiro_cohoi, noidung, diem}].
+    0.12.4 T124-12 (QĐ469, QĐ476 "đúng phạm vi … project đang hỏi", QĐ827; CDA 6.37.13 (3)): `nhom` = mã H15 của cuộc –
+    mục mang nhãn thư mục khác không vào; mục cùng thư mục đứng trước mục chung trong phần tri thức thường (trần L1 giữ)."""
     p = muc_p01(thumuc)
     l1, l2, l3, r = (p["bonao_somuc_toida"], p["bonao_dotin_toithieu"], p["bonao_luongui_toida"],
                      p["bonao_cho_ruiro_cohoi"])
@@ -100,7 +106,8 @@ def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None)
         if not hang:
             return []
         dong = chimuc.nguon_dong(ma, thumuc)
-        hop = {h[0]: h for h in hang if h[1] not in dong}
+        nh = (nhom or "").lower()
+        hop = {h[0]: h for h in hang if h[1] not in dong and (not (tm := _thumuc_cua_muc(h[4])) or nh in tm)}
         tu = chimuc.tu_hoi(cau)
         fts = []
         if tu and hop:
@@ -133,6 +140,8 @@ def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None)
         cham.append((diem, -thu, h))
     cham.sort(key=lambda x: (-x[0], -x[1]))
     thuong = [(d, h) for d, _, h in cham if not h[5]]
+    if nh:   # T124-12: mục cùng thư mục trước, giữ thứ tự điểm trong từng nhóm
+        thuong = [x for x in thuong if nh in _thumuc_cua_muc(x[1][4])] + [x for x in thuong if nh not in _thumuc_cua_muc(x[1][4])]
     # mảng câu hỏi: _nhan.md, không có thì đa số trong các mục khớp nhất
     mang = _mang_tu_nhan(tu, thumuc)
     if not mang:
@@ -156,7 +165,7 @@ def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None)
         for _, h in top:
             gom.update(chimuc._bo_dau(h[3] + " " + h[4].replace("/", " ")))
         do_tin = min(1.0, top[0][0] * 0.65 + (len(bo & gom) / len(bo)) * 0.35)
-        if do_tin >= l2:
+        if do_tin >= l2 or (nh and any(nh in _thumuc_cua_muc(h[4]) for _, h in top)):
             vao = top
     ket = [ra(h, DIEM_LUONGUI) for h in luon] + [ra(h, d) for d, h in sorted(chon_rc + vao, key=lambda x: -x[0])]
     return ket[:l1]
@@ -199,7 +208,8 @@ def khoi(hoithoai_id: str | None, nguoidung_id: str, cau: str, luot_id: str | No
         bn = suviec.bonao_cua_cuoc(hoithoai_id, thumuc)
         if not bn or bn[1] != nguoidung_id:
             return None
-        muc = chon(bn[0], cau, thumuc)
+        from maychu.hethong.mohinh import khungthumuc
+        muc = chon(bn[0], cau, thumuc, nhom=khungthumuc.nhom_cua_cuoc(hoithoai_id, nguoidung_id, thumuc))   # T124-12
         if not muc:
             return None
         chu = dung(muc)

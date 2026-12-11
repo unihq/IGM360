@@ -501,9 +501,30 @@ def _ung_vien(ma: str, thumuc: Path | None, tu: list[str], nhom_ids: list[str], 
         cn.close()
 
 
-def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thumuc: Path | None = None) -> dict:
+def _doan_dau(ma: str, thumuc: Path | None, nhom_ids: list[str], h16: list[str]) -> list[tuple]:
+    """T124-12 ghim cách C: đoạn ĐẦU (dòng nhỏ nhất) của từng tài liệu `h16` trong project `nhom_ids` – cùng khuôn `_ung_vien`."""
+    n1, n2 = ",".join("?" for _ in nhom_ids), ",".join("?" for _ in h16)
+    cn = mo(ma, thumuc)
+    try:
+        hang = cn.execute(
+            "SELECT d.id, t.tailieu_id, d.nhom_id, d.tieude, d.dong_dau, d.dong_cuoi, d.noidung, 0 FROM chimuc_doan d"
+            f" JOIN chimuc_tep t ON t.duong = d.duong WHERE d.nhom_id IN ({n1}) AND t.tailieu_id IN ({n2})"
+            " ORDER BY t.tailieu_id, d.dong_dau, d.id", (*nhom_ids, *h16)).fetchall()
+    finally:
+        cn.close()
+    dau = {}
+    for r in hang:
+        dau.setdefault(r[1], r)
+    return [dau[x] for x in h16 if x in dau]
+
+
+def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thumuc: Path | None = None,
+        uu_tien: set | None = None) -> dict:
     """Tìm đoạn kho khớp câu hỏi trong các project `nhom_ids` (của chính người hỏi – người gọi kiểm). Trả
-    {doan: [{id, h16, nhom_id, tieude, dong_dau, dong_cuoi, noidung, diem}], do_tin, do_phu}; không ghi F04 (đoạn là chữ tài liệu)."""
+    {doan: [{id, h16, nhom_id, tieude, dong_dau, dong_cuoi, noidung, diem}], do_tin, do_phu}; không ghi F04 (đoạn là chữ tài liệu).
+    0.12.4 T124-12 (QĐ841; ghim cách C – CDA 6.37.12): `uu_tien` = mã H16 tài liệu ghim – đoạn khớp của tài liệu ghim đứng
+    trước, tài liệu ghim không có đoạn khớp thì lấy đoạn đầu; vẫn ≤ `toi_da` đoạn (trần khung kho không đổi). Có đoạn ghim
+    thì độ tin thấp chỉ bỏ đoạn không ghim."""
     rong = {"doan": [], "do_tin": 0.0, "do_phu": 0.0}
     tu = tu_hoi(cau)
     nhom_ids = [x for x in dict.fromkeys(nhom_ids or []) if x]
@@ -512,6 +533,7 @@ def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thum
     h16 = _h16_hop_le(thumuc, nhom_ids)
     if not h16:
         return rong
+    ghim = [x for x in h16 if x in (uu_tien or ())]
     try:
         hang = _ung_vien(ma, thumuc, tu, nhom_ids, h16)
         hong = not hang and _bang_tim_rong(ma, thumuc)
@@ -538,16 +560,28 @@ def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thum
             diem = max(0.18, 0.20 + ty * 0.72 - thu * 0.01)
         chon.append((diem, -thu, r))
     chon.sort(key=lambda x: (-x[0], -x[1]))
-    chon = chon[:max(1, min(int(toi_da or SO_DOAN_CHEN), SO_DOAN_CHEN))]
+    n_toida = max(1, min(int(toi_da or SO_DOAN_CHEN), SO_DOAN_CHEN))
+    them_ghim = []
+    if ghim:   # T124-12 ghim cách C
+        co = {r[1] for _, _, r in chon if r[1] in ghim}
+        thieu = [x for x in ghim if x not in co]
+        try:
+            them_ghim = [(0.0, 0, r) for r in _doan_dau(ma, thumuc, nhom_ids, thieu)] if thieu else []
+        except sqlite3.DatabaseError:
+            them_ghim = []
+        chon = [x for x in chon if x[2][1] in ghim] + them_ghim + [x for x in chon if x[2][1] not in ghim]
+    chon = chon[:n_toida]
     if not chon:
         return rong
     gom = set()
     for _, _, r in chon:
         gom.update(_bo_dau(r[3] + " " + r[6]))
     do_phu = len(bo & gom) / len(bo)
-    do_tin = min(1.0, chon[0][0] * 0.65 + do_phu * 0.35)
+    do_tin = min(1.0, max(x[0] for x in chon) * 0.65 + do_phu * 0.35)
     if do_tin < NGUONG_TIN:
-        return {"doan": [], "do_tin": round(do_tin, 6), "do_phu": round(do_phu, 6)}
+        chon = [x for x in chon if x[2][1] in ghim]   # T124-12: tài liệu ghim luôn có mặt
+        if not chon:
+            return {"doan": [], "do_tin": round(do_tin, 6), "do_phu": round(do_phu, 6)}
     return {"doan": [{"id": r[0], "h16": r[1], "nhom_id": r[2], "tieude": r[3], "dong_dau": r[4], "dong_cuoi": r[5],
                       "noidung": r[6], "diem": round(d, 6)} for d, _, r in chon],
             "do_tin": round(do_tin, 6), "do_phu": round(do_phu, 6)}

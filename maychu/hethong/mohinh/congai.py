@@ -2820,6 +2820,8 @@ _KHO: contextvars.ContextVar = contextvars.ContextVar("igm360_kho_chen", default
 # 0.12.3 T123-04 (QĐ827; CDA 6.30.7): khung "Bộ não" (`bonao_chen.khoi`) – khung riêng, đứng trước khung kho, ghép và cộng
 # độ dài như khung kho. Việc nền, Gọi thử, lượt chạy tiếp sau duyệt: None.
 _BONAO: contextvars.ContextVar = contextvars.ContextVar("igm360_bonao_chen", default=None)
+# 0.12.4 T124-12 (QĐ841, QĐ196): khối thư mục của cuộc (`khungthumuc.khoi`) – như `_BONAO`
+_THUMUC_TC: contextvars.ContextVar = contextvars.ContextVar("igm360_khung_thumuc", default=None)
 # 0.12.1b T121b-07 (QĐ543 K2; CDA 6.5 A5): phạm vi 02 công cụ kho {h15, ma, thumuc} (`kho_congcu.pham_vi`) – chỉ lượt Trò
 # chuyện không phải chạy tiếp; đường app-server có người nghe mới khai (`_congcu_luot`). Việc nền, Gọi thử: None.
 _KHO_PV: contextvars.ContextVar = contextvars.ContextVar("igm360_kho_congcu", default=None)
@@ -2828,7 +2830,7 @@ _BN_PV: contextvars.ContextVar = contextvars.ContextVar("igm360_bonao_tep", defa
 
 
 def _them_kho(cau: str) -> str:
-    return "\n\n".join([k for k in (_BONAO.get(), _KHO.get()) if k] + [cau])   # T123-04: khung bộ não + khung kho
+    return "\n\n".join([k for k in (_THUMUC_TC.get(), _BONAO.get(), _KHO.get()) if k] + [cau])   # T123-04; T124-12
 
 
 def _tru_cho(loai: str | None, co_congcu: bool) -> int:
@@ -2841,6 +2843,7 @@ def _tru_cho(loai: str | None, co_congcu: bool) -> int:
     if loai == "goi_claude":
         return (len(ld.get("codinh") or "") + len(ld.get("dong") or "") + (len(_KHO.get()) + 2 if _KHO.get() else 0)
                 + (len(_BONAO.get()) + 2 if _BONAO.get() else 0)   # T123-04
+                + (len(_THUMUC_TC.get()) + 2 if _THUMUC_TC.get() else 0)   # T124-12
                 + (KHO_DS_TRAN + 2 if _KHO_PV.get() else 0)   # T121b-08: giữ chỗ khối danh sách kho (`kho_claude`)
                 + (_bn_tran() + 2 if _BN_PV.get() else 0))   # T124-10: giữ chỗ khối danh sách tệp bộ não
     if loai == "goi_chatgpt" and co_congcu:   # dự kiến công cụ `_congcu_luot` sẽ khai (cùng điều kiện)
@@ -2861,7 +2864,7 @@ def _do_dai_chen(ld: dict | None, chen: str, kn_chen: str) -> int:
     """N-C3b1-3: độ dài THẬT phần ghép thêm ngoài (lịch sử + câu hỏi) – cố định, ngày giờ (`loidan.cau_codex`), chữ tệp,
     thân kỹ năng, mỗi phần + 02 ký tự nối "\\n\\n" như lúc ghép."""
     ld = ld or {}
-    return sum(len(x) + 2 for x in (ld.get("codinh"), ld.get("dong"), chen, kn_chen, _KHO.get(), _BONAO.get())
+    return sum(len(x) + 2 for x in (ld.get("codinh"), ld.get("dong"), chen, kn_chen, _KHO.get(), _BONAO.get(), _THUMUC_TC.get())
                if x)   # + khối kho (T121b-02), khung bộ não (T123-04)
 
 
@@ -2988,7 +2991,8 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
         client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None,
         luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False,
         lichsu: dict | None = None, muc_cuoc: str | None = None, nhanh: bool = False, muc_thap: bool = False,
-        kho: str | None = None, kho_pv: dict | None = None, bonao: str | None = None, bonao_pv: dict | None = None) -> dict:
+        kho: str | None = None, kho_pv: dict | None = None, bonao: str | None = None, bonao_pv: dict | None = None,
+        khung_thumuc: str | None = None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -3030,6 +3034,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     dlg = _DL_GOI.set(thumuc)   # P13 T3-05
     khv = _KHO.set(kho if la_tc and not ma_phien and kho else None)   # T121b-02 (A5): chỉ Trò chuyện, không lượt chạy tiếp
     bnv = _BONAO.set(bonao if la_tc and not ma_phien and bonao else None)   # T123-04 (CDA 04-7): như trên
+    ktv = _THUMUC_TC.set(khung_thumuc if la_tc and not ma_phien and khung_thumuc else None)   # T124-12: như trên
     kpv = _KHO_PV.set(kho_pv if la_tc and not ma_phien and kho_pv else None)   # T121b-07 (A5): như trên
     bpv = _BN_PV.set(bonao_pv if la_tc and not ma_phien and bonao_pv else None)   # T124-10 (J7): như trên
     try:
@@ -3050,6 +3055,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     finally:
         _BN_PV.reset(bpv)
         _KHO_PV.reset(kpv)
+        _THUMUC_TC.reset(ktv)
         _BONAO.reset(bnv)
         _KHO.reset(khv)
         _DL_GOI.reset(dlg)

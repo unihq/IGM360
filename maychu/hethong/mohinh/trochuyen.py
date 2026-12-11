@@ -28,7 +28,7 @@ from urllib.parse import unquote
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, suviec, timchu
-from maychu.hethong.mohinh import bonao_chen, bonao_tep, congai, docchu, hangcho, kho_chen, kho_congcu, kynang, lichsu, loidan, luot
+from maychu.hethong.mohinh import bonao_chen, bonao_tep, congai, khungthumuc, docchu, hangcho, kho_chen, kho_congcu, kynang, lichsu, loidan, luot
 
 log = logging.getLogger("igm360.trochuyen")
 
@@ -805,6 +805,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 them["bonao_pv"] = bonao_tep.pham_vi(lt.hoithoai_id, lt.nguoidung_id, thumuc)   # T124-10: tệp bộ não
                 # T123-04 (QĐ827): khung bộ não riêng, ≤ 06 mục của bộ não cuộc, chọn theo câu hỏi mới
                 them["bonao"] = bonao_chen.khoi(lt.hoithoai_id, lt.nguoidung_id, hoi.get("noidung") or "", lt.id, thumuc)
+                # T124-12 (QĐ841, QĐ196): hướng dẫn + danh sách tài liệu / link của thư mục cuộc – mọi lượt
+                them["khung_thumuc"] = khungthumuc.khoi(lt.hoithoai_id, lt.nguoidung_id, thumuc)
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
                             ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
                             hoithoai_id=lt.hoithoai_id, mohinh_id=mohinh_id)   # PD35: nguồn chuông   # CDA (1): không viecnen_id; PD10, PD11

@@ -1452,6 +1452,82 @@ def _kho_doc(lam):
         raise HTTPException(404 if e.ma == "khong_co" else e.ma_http, CHU_KHONG_CO_TC if e.ma == "khong_co" else {"ma": e.ma}) from None
 
 
+# ---- 0.12.4 T124-12 (QĐ841, QĐ196, QĐ469; CDA phiếu 24 mục 6.37.12, 6.37.13, 6.37.15): khung thư mục 03 thẻ. Chủ thư
+# mục; tệp bộ não và Đã học chỉ Chủ (QĐ483). Lỗi {ma}: khong_co 404 · chi_chu 403 · qua_dai 413 · rong / sai_loai / duong_sai
+# / link_sai / khoa_bimat / chen_lenh 400 · da_du 409. Chữ báo lỗi: CDO soạn (giao diện T124-12).
+class HuongDan(BaseModel):
+    huongdan: str
+
+
+class GanTaiLieu(BaseModel):
+    loai: Literal["bonao", "link"]
+    duongdan: str
+    mota: str | None = None
+
+
+class GhiChuThuMuc(BaseModel):
+    loai: Literal["suthat", "quyetdinh", "thuatngu"]
+    noidung: str
+
+
+def _khung(lam):
+    from maychu.hethong.mohinh import khungthumuc
+    try:
+        return lam(khungthumuc)
+    except khungthumuc.LoiKhung as e:
+        if e.ma == "khong_co":
+            raise HTTPException(404, CHU_KHONG_CO_TC) from None
+        raise HTTPException(e.ma_http, {"ma": e.ma}) from None
+
+
+@router.get("/nhomtc/{ma}/huongdan")
+def doc_huongdan_tm(ma: str, p: dict = Depends(can_dang_nhap)):
+    """{thumuc, huongdan, toida}."""
+    return _khung(lambda k: k.doc_huongdan(ma, p))
+
+
+@router.post("/nhomtc/{ma}/huongdan")
+def ghi_huongdan_tm(ma: str, body: HuongDan, p: dict = Depends(can_dang_nhap)):
+    """Ghi đè (rỗng = xóa) · 413 qua_dai (> 4.000) · 400 khoa_bimat."""
+    return _khung(lambda k: k.ghi_huongdan(ma, p, body.huongdan))
+
+
+@router.get("/nhomtc/{ma}/tailieu")
+def ds_tailieu_tm(ma: str, p: dict = Depends(can_dang_nhap)):
+    """{tailieu: [{id, loai, duongdan, mota, ghim, con}]} – tệp bộ não + link đang gắn."""
+    return _khung(lambda k: k.danh_sach_gan(ma, p))
+
+
+@router.post("/nhomtc/{ma}/tailieu")
+def gan_tailieu_tm(ma: str, body: GanTaiLieu, p: dict = Depends(can_dang_nhap)):
+    """{tailieu, moi} · 400 duong_sai / link_sai · 403 chi_chu (tệp bộ não) · 409 da_du."""
+    return _khung(lambda k: k.gan(ma, p, body.loai, body.duongdan, body.mota))
+
+
+@router.delete("/nhomtc/{ma}/tailieu/{h16}")
+def go_tailieu_tm(ma: str, h16: str, p: dict = Depends(can_dang_nhap)):
+    """{tailieu_id, ketqua: da_go} – tệp trong bộ não giữ nguyên."""
+    return _khung(lambda k: k.go_gan(ma, p, h16))
+
+
+@router.post("/nhomtc/{ma}/tailieu/{h16}/ghim")
+def ghim_tailieu_tm(ma: str, h16: str, body: GhimCuoc, p: dict = Depends(can_dang_nhap)):
+    """{tailieu_id, ghim} – tài liệu kho, tệp bộ não, link."""
+    return _khung(lambda k: k.ghim(ma, p, h16, body.ghim))
+
+
+@router.get("/nhomtc/{ma}/dahoc")
+def ds_dahoc_tm(ma: str, p: dict = Depends(can_dang_nhap)):
+    """{muc: [{ma, loai, noidung, nguon, anh_ghi, tu}]} – mục sổ tri thức mang nhãn thư mục, còn hiệu lực."""
+    return _khung(lambda k: k.ds_dahoc(ma, p))
+
+
+@router.post("/nhomtc/{ma}/dahoc")
+def them_dahoc_tm(ma: str, body: GhiChuThuMuc, p: dict = Depends(can_dang_nhap)):
+    """{ma, commit} · 403 chi_chu · 413 qua_dai (> 300) · 400 khoa_bimat / chen_lenh / rong."""
+    return _khung(lambda k: k.them_ghichu(ma, p, body.loai, body.noidung))
+
+
 @router.get("/nhomtc/{ma}/kho")
 def ds_kho(ma: str, p: dict = Depends(can_dang_nhap)):
     """0.12.1b T121b-06 (QĐ818, QĐ819): danh sách tài liệu kho của project `ma` + trạng thái Drive. 404."""
