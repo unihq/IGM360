@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from maychu.dulieu import muigio
-from maychu.dulieu import hoso, ketnoi, maso, timchu
+from maychu.dulieu import hoso, ketnoi, maso, suviec, timchu
 from maychu.hethong.mohinh import congai, docchu, hangcho, kho_chen, kho_congcu, kynang, lichsu, loidan, luot
 
 log = logging.getLogger("igm360.trochuyen")
@@ -2214,7 +2214,7 @@ def cam_xuc(tin_id: str, nguoidung_id: str, bieutuong, ma_gui, thumuc=None) -> d
     try:
         cn.execute("BEGIN IMMEDIATE")
         try:
-            r = cn.execute("SELECT t.vai, h.nguoidung_id, h.trangthai FROM tinnhan t JOIN hoithoai h ON h.id = t.hoithoai_id"
+            r = cn.execute("SELECT t.vai, h.nguoidung_id, h.trangthai, h.id FROM tinnhan t JOIN hoithoai h ON h.id = t.hoithoai_id"
                            " WHERE t.id = ? AND h.loai = 'troly'", (tin_id,)).fetchone()
             if not r or r[0] != "ai" or r[1] != nguoidung_id or r[2] == "daxoa":
                 raise LookupError("khong_co")
@@ -2235,13 +2235,17 @@ def cam_xuc(tin_id: str, nguoidung_id: str, bieutuong, ma_gui, thumuc=None) -> d
                            " caitien_id, tao_luc, ? FROM tinnhan_camxuc WHERE id = ?", (ma_gui, bieutuong, luc, dong[0]))
                 cn.execute("DELETE FROM tinnhan_camxuc WHERE id = ?", (dong[0],))
             cn.execute("COMMIT")
-            return {"bieutuong": bieutuong}
+            da_ghi = dong is None or dong[0] != ma_gui
         except BaseException:
             if cn.in_transaction:
                 cn.execute("ROLLBACK")
             raise
     finally:
         cn.close()
+    loai = suviec.CAMXUC_LOAI.get(bieutuong) if da_ghi else None
+    if loai:   # 0.12.3 T123-03 (QĐ492; Thiết kế 1.4): 👍 / 👎 → T01, 01 dòng / loại / tin; chỉ mã tin, 0 chữ (QĐ98)
+        suviec.ghi_nen(loai, "trochuyen", "tinnhan", tin_id, r[3], thumuc)
+    return {"bieutuong": bieutuong}
 
 
 # ---------------- 0.11.0 P18 T9-02 – PD67 J04 ghim tin (QĐ557 J04; CDA phiếu 23 mục 62.2 M3 = B, 62.3 M7 = A, 62.4, 70) ----------------
@@ -2291,13 +2295,15 @@ def ghim_tin(tin_id: str, nguoidung_id: str, ghim, len_dau: bool = False, thumuc
                                " VALUES (?, ?, 'ghim', ?, NULL, ?)", (maso.tao(), tin_id, luc, nguoidung_id))
                 co = moi
             cn.execute("COMMIT")
-            return {"ghim": co}
         except BaseException:
             if cn.in_transaction:
                 cn.execute("ROLLBACK")
             raise
     finally:
         cn.close()
+    if co:   # 0.12.3 T123-03 (QĐ492; Thiết kế 1.4): ghim → T01 `anh_ghim`, 01 dòng / tin (khóa chống trùng); 0 chữ (QĐ98)
+        suviec.ghi_nen("anh_ghim", "trochuyen", "tinnhan", tin_id, r[2], thumuc)
+    return {"ghim": co}
 
 
 def ds_ghim(hoithoai_id: str, nguoidung_id: str, thumuc=None) -> dict:

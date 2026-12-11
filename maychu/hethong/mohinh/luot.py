@@ -174,14 +174,23 @@ def dong_g02(luot_id: str, trangthai: str, loi: str | None = None, thumuc=None) 
         cn.execute("BEGIN IMMEDIATE")
         so = cn.execute("UPDATE viecnen SET trangthai = ?, xong_luc = ?, loi = ? WHERE id = ? AND trangthai = 'dangchay'",
                         (trangthai, bay_gio(), loi, luot_id)).rowcount
+        kq = cn.execute("SELECT ketqua_json FROM viecnen WHERE id = ?", (luot_id,)).fetchone() if so == 1 else None
         cn.execute("COMMIT")
-        return so == 1
     except BaseException:
         if cn.in_transaction:
             cn.execute("ROLLBACK")
         raise
     finally:
         cn.close()
+    loai = {"hong": "viec_hong", "xong": "viec_dat"}.get(trangthai) if so == 1 else None
+    if loai:   # 0.12.3 T123-03 (Thiết kế 1.4): G02 hỏng / đạt → T01, mã dòng G02, 0 chữ lỗi (QĐ98); lỗi T01 không chặn
+        try:
+            hoithoai_id = (json.loads(kq[0] or "{}") if kq else {}).get("hoithoai_id")
+        except (TypeError, ValueError, AttributeError):
+            hoithoai_id = None
+        from maychu.dulieu import suviec
+        suviec.ghi_nen(loai, "viecnen", "viecnen", luot_id, hoithoai_id, thumuc)
+    return so == 1
 
 
 def _dong_dang_chay(thumuc=None) -> list[tuple]:

@@ -1,6 +1,6 @@
 """Danh sách giá trị mở rộng được (thiết kế mục 0.6; QĐ68 khởi tạo; QĐ109 L03 trigger).
 
-- 21 thông số `ds_<tên>` ở P01, kiểu `danhsach`, `giatri` là mảng JSON (`ds_hang_ai`: mảng mục có `ma`, Y22a). Thêm giá trị = thêm phiên bản thông số,
+- 23 thông số `ds_<tên>` (0.12.3 T123-03 thêm `ds_loai_suviec`, `ds_nguon_suviec`) ở P01, kiểu `danhsach`, `giatri` là mảng JSON (`ds_hang_ai`: mảng mục có `ma`, Y22a). Thêm giá trị = thêm phiên bản thông số,
   không đổi cấu trúc bảng. Không hiện ở ngăn Thông số màn 09 (bản vẽ đợt 1 chỉ có 13 thông số).
 - Kiểm 02 lớp: lớp 1 ở lớp ghi trong mã (`kiem`); lớp 2 là trigger trước khi thêm, sửa cho bảng nằm cùng file
   `Dulieu_Chinh` với P01 (SQLite không cho CHECK đọc bảng khác; trigger không đọc được file gắn thêm, nên bảng ở
@@ -35,6 +35,11 @@ KHOITAO = {
     "ds_donvi_vanchuyen": [],
     "ds_kenh_nhan": ["telegram", "zalo", "mail", "whatsapp"],
     "ds_loai_nguoi": ["anh", "nhanvien", "khach"],
+    # 0.12.3 T123-03 (Thiết kế mục 1.4 cột 3, 4): T01 `bn_suviec` ở Viecnen – chỉ kiểm ở lớp ghi (`suviec.ghi`), không ánh xạ trigger.
+    "ds_loai_suviec": ["anh_sua", "anh_tuchoi", "anh_duyet", "viec_hong", "viec_dat", "sua_nhieu", "anh_tralo_truoc",
+                       "giaoviec_phanhoi", "traodoi_khach", "lenh_hoc", "lenh_chungcat", "bien_dong",
+                       "anh_thich", "anh_khongthich", "anh_ghim", "nap_dong", "dung_dong", "danhgia_dong", "anh_sua_dong"],
+    "ds_nguon_suviec": ["cuacho", "trochuyen", "viecnen", "nhiemvu", "crm"],
     # Y22a (QĐ161, PTD-05): 09 hãng AI; mỗi mục kèm đường gọi mặc định (địa chỉ công khai của hãng) và cách gọi mặc định.
     # G06 `diachi_goc` trống thì lấy đường mặc định ở đây (01 nơi, QĐ85). `tukhai`: người dùng điền đường gọi.
     "ds_hang_ai": [
@@ -94,7 +99,7 @@ def anh_xa_day_du(cn: sqlite3.Connection) -> dict[str, list[tuple[str, str]]]:
 
 
 def khoi_tao(cn: sqlite3.Connection) -> int:
-    """Ghi 21 thông số danh sách chưa có dòng nào (chạy lại không sao). Người gọi giữ giao dịch hoặc không."""
+    """Ghi 23 thông số danh sách chưa có dòng nào (chạy lại không sao). Người gọi giữ giao dịch hoặc không."""
     bay = muigio.bay()
     them = 0
     for ten, gt in KHOITAO.items():
