@@ -5,6 +5,7 @@ dòng khóa cấm đụng). Đường gọi thật gỡ / thay tài liệu (Driv
 """
 import unittest
 from dataclasses import replace
+from datetime import date, timedelta
 
 from kiemthu.ban0123.test_t12306a_go_trithuc import NGAY
 from kiemthu.ban0124.test_t12407b_thay_roi_go import KiemT12407b
@@ -78,6 +79,32 @@ class KiemT12414(KiemT12407b):
         self.assertEqual(bonao_chen.chi_nhac("chung", self.dl), {})
         self.assertNotIn(k, self.chon())
         self.assertEqual(self.muc(k), truoc)
+
+    # CDA SOAT-0124 (8) (1): chuỗi thay kết thúc ở bản gỡ, người dùng quyết (dòng liên kết tới) → dòng khóa KHÔNG quay lại
+    # khung như mục thường
+    def test_chuoi_thay_quyet_roi(self):
+        a = self.nap_xong("A.pdf")
+        k = self.khoa(self.them("Doanh thu tháng một của shop là 500 triệu", a)).ma
+        self.go(self.thay(a, "Doanh thu thang hai"))
+        self.assertIn("nhac", self.chon()[k])
+        trithuc.them("chung", {"loai": "quyetdinh", "noidung": "Người dùng bỏ số doanh thu tháng một 500 triệu",
+                               "nguon": "lời người dùng ngày " + NGAY, "dotin": 3, "lienket": [f"trithuc#^{k}"]},
+                     NGAY, self.dl)
+        self.assertEqual(bonao_chen.nhac_va_tat("chung", self.dl), ({}, {k}))
+        self.assertNotIn(k, self.chon())
+
+    # CDA SOAT-0124 (8) (2): dòng liên kết có TRƯỚC ngày gỡ (câu hỏi mâu thuẫn cũ) không tắt nhắc
+    def test_lien_ket_truoc_go(self):
+        a = self.nap_xong("A.pdf")
+        k = self.khoa(self.them("Doanh thu tháng một của shop là 500 triệu", a)).ma
+        truoc = (date.fromisoformat(NGAY) - timedelta(days=1)).isoformat()
+        trithuc.them("chung", {"loai": "cauhoi", "noidung": "Doanh thu tháng một 500 triệu hay 520 triệu?",
+                               "nguon": "lời người dùng ngày " + truoc, "dotin": 2, "lienket": [f"trithuc#^{k}"]},
+                     truoc, self.dl)
+        self.go(a)
+        nhac = bonao_chen.chi_nhac("chung", self.dl)
+        self.assertEqual(list(nhac), [k])
+        self.assertIn("nhac", self.chon()[k])
 
     # Mẻ học: dòng lân cận mang dấu chỉ nhắc; MỤC lien_ket trỏ dòng có thật → liên kết; mã lạ → bỏ liên kết
     def test_me_hoc(self):

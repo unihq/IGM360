@@ -111,8 +111,15 @@ def _cuoi_chuoi(cb, h16: str) -> tuple:
 
 def chi_nhac(ma: str, thumuc: Path | None = None, ngay: str | None = None, dong: dict | None = None) -> dict:
     """T124-14 (QĐ847; CDA 6.37.27): {mã dòng: {ten, ngay}} – dòng @khoa còn hiệu lực có nguồn tài liệu mà không còn
-    nguồn nào dùng được: `chimuc.nguon_dong` = go, hoặc mọi nguồn (kể cả chuỗi thay) kết thúc ở bản đã gỡ. Tắt nhắc: có
-    dòng khác còn hiệu lực liên kết `^mã`. Suy ra lúc đọc, không ghi vào dòng (QĐ475 ① cấm đụng dòng khóa)."""
+    nguồn nào dùng được: `chimuc.nguon_dong` = go, hoặc mọi nguồn (kể cả chuỗi thay) kết thúc ở bản đã gỡ. Suy ra lúc
+    đọc, không ghi vào dòng (QĐ475 ① cấm đụng dòng khóa). Dòng đã tắt nhắc: xem `nhac_va_tat`."""
+    return nhac_va_tat(ma, thumuc, ngay, dong)[0]
+
+
+def nhac_va_tat(ma: str, thumuc: Path | None = None, ngay: str | None = None, dong: dict | None = None) -> tuple:
+    """(chỉ nhắc {mã: {ten, ngay}}, tắt nhắc {mã}). Tắt nhắc = người dùng đã quyết sau khi gỡ: có dòng khác còn hiệu
+    lực liên kết `^mã` với ngày hiệu lực từ NGÀY GỠ trở đi (dòng liên kết có trước lúc gỡ không tính – CDA SOAT-0124 (8)
+    (2)). Dòng tắt nhắc không vào khung nữa, kể cả như mục thường (CDA SOAT-0124 (8) (1))."""
     from maychu.dulieu import ketnoi
     ngay = ngay or muigio.hom_nay(thumuc)
     cn = chimuc.mo(ma, thumuc)
@@ -122,16 +129,20 @@ def chi_nhac(ma: str, thumuc: Path | None = None, ngay: str | None = None, dong:
     finally:
         cn.close()
     if not co:
-        return {}
+        return {}, set()
     dong = chimuc.nguon_dong(ma, thumuc) if dong is None else dong
     het = trithuc.doc_het(ma, thumuc)
     song = [m for m in het if m.tu <= ngay and (m.den is None or m.den > ngay)]
-    tat = {x.split("#^")[1] for m in song for x in m.lienket if "#^" in x}
-    kq = {}
+    tu_lk: dict[str, list] = {}   # mã được liên kết tới → ngày hiệu lực của các dòng liên kết
+    for m in song:
+        for x in m.lienket:
+            if "#^" in x:
+                tu_lk.setdefault(x.split("#^")[1], []).append(m.tu)
+    kq, tat = {}, set()
     cb = ketnoi.mo("Bot", thumuc)
     try:
         for m in song:
-            if m.ma not in co or m.ma in tat:
+            if m.ma not in co:
                 continue
             h16s = list(dict.fromkeys(_NGUON_TL.findall(m.nguon)))
             if not h16s:
@@ -141,10 +152,14 @@ def chi_nhac(ma: str, thumuc: Path | None = None, ngay: str | None = None, dong:
                 continue
             go = sorted((c for c in cuoi if c[1]), key=lambda c: c[1])
             ten, luc = (go[-1][0], go[-1][1]) if go else (cuoi[0][0], None)
-            kq[m.ma] = {"ten": ten, "ngay": muigio.ngay_cua(luc, thumuc) if luc else ""}
+            ngay_go = muigio.ngay_cua(luc, thumuc) if luc else ""
+            if any(t >= ngay_go for t in tu_lk.get(m.ma, ())):
+                tat.add(m.ma)
+                continue
+            kq[m.ma] = {"ten": ten, "ngay": ngay_go}
     finally:
         cb.close()
-    return kq
+    return kq, tat
 
 
 def _thumuc_cua_muc(nhan: str) -> set:
@@ -167,9 +182,9 @@ def chon(ma: str, cau: str, thumuc: Path | None = None, ngay: str | None = None,
         if not hang:
             return []
         dong = chimuc.nguon_dong(ma, thumuc)
-        nhac = chi_nhac(ma, thumuc, ngay, dong)   # T124-14: dòng khóa nguồn đã gỡ → vào xếp hạng chung, mang dấu chỉ nhắc
+        nhac, tat = nhac_va_tat(ma, thumuc, ngay, dong)   # T124-14: dòng khóa nguồn đã gỡ → xếp hạng chung, dấu chỉ nhắc
         nh = (nhom or "").lower()
-        hop = {h[0]: h for h in hang if (h[1] not in dong or h[1] in nhac)
+        hop = {h[0]: h for h in hang if (h[1] not in dong or h[1] in nhac) and h[1] not in tat
                and (not (tm := _thumuc_cua_muc(h[4])) or nh in tm)}
         tu = chimuc.tu_hoi(cau)
         fts = []
