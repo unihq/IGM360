@@ -16,11 +16,15 @@ DAI = "Em ghi nhớ giúp: từ tháng 01/2027 shop không bán dưới giá v�
 class KiemKichHoat(NenHoc):
     def setUp(self):
         super().setUp()
-        hoc._LAN_CUOI.clear()
-        self.bat = []
-        p = mock.patch.object(hoc, "_bat", side_effect=lambda ma, thumuc: self.bat.append(ma))
+        for x in (hoc._LAN_CUOI, hoc._DANG, hoc._CHO):
+            x.clear()
+        self.bat, self.hen = [], []
+        p = mock.patch.object(hoc, "_bat", side_effect=lambda ma, thumuc: self.bat.append(ma) or hoc._DANG.discard(ma))
         p.start()
         self.addCleanup(p.stop)
+        p2 = mock.patch.object(hoc, "_hen_gio", side_effect=lambda giay, ma: self.hen.append((round(giay), ma)))
+        p2.start()
+        self.addCleanup(p2.stop)
 
     def lenh_hoc(self):
         cn = ketnoi.mo("Viecnen", self.dl)
@@ -32,17 +36,44 @@ class KiemKichHoat(NenHoc):
     def truoc(self, phut):
         return muigio.gio_luu(muigio.bay() - timedelta(minutes=phut))
 
-    # (3) câu ghi nhớ → 01 dòng T01 lenh_hoc + học ngay; câu ngắn / câu chào → không
+    # (3) câu có lệnh nhớ → 01 dòng T01 lenh_hoc + học ngay, kể cả câu ngắn, câu mở bằng lời chào (CDA SOAT-0124 (8) (3));
+    # câu chào / câu thường không có lệnh nhớ → không
     def test_ghi_nho(self):
         ht = self.cuoc()
         a, _ = self.luot(ht, hoi=DAI)
         self.assertEqual(hoc.xet(ht, a, DAI, self.truoc(1), self.dl), {"kq": "ghi_nho"})
         self.assertEqual((self.lenh_hoc(), self.bat), ([a], ["chung"]))
+        for chu in ("Nhớ giúp anh: shop nghỉ Tết từ 25/1", "Ok, ghi nhớ giúp em giá vốn mới nhé"):
+            hoc._LAN_CUOI.clear()
+            self.assertEqual(hoc.xet(ht, a, chu, self.truoc(1), self.dl), {"kq": "ghi_nho"}, chu)
         hoc._LAN_CUOI.clear()
-        for chu in ("ghi nhớ nhé", "ok ghi nhớ giúp em cái này với nhé, cảm ơn em nhiều lắm luôn",
-                    "Bảng giá tháng này có gì thay đổi so với tháng trước không em?"):
+        for chu in ("Ok em, cảm ơn nhé", "Bảng giá tháng này có gì thay đổi so với tháng trước không em?"):
             self.assertEqual(hoc.xet(ht, a, chu, self.truoc(1), self.dl), {"kq": "khong"}, chu)
-        self.assertEqual(len(self.lenh_hoc()), 1)
+        self.assertEqual(len(self.lenh_hoc()), 1)   # cùng tin a → khóa chống trùng, 01 dòng
+
+    # CDA SOAT-0124 (8) (4): lệnh nhớ trong 90 giây sau mẻ trước / lúc mẻ đang chạy → giữ cờ, chạy khi hết hạn / mẻ xong
+    def test_giu_co_cho(self):
+        ht = self.cuoc()
+        self.assertEqual(hoc.xet(ht, "x", "Doanh thu?", self.truoc(20), self.dl)["kq"], "nghi")
+        self.assertEqual(hoc.xet(ht, "x", DAI, self.truoc(1), self.dl), {"kq": "cho", "ly": "ghi_nho"})
+        self.assertEqual((self.bat, list(hoc._CHO), [m for _, m in self.hen]), (["chung"], ["chung"], ["chung"]))
+        self.assertEqual(hoc.xet(ht, "x", DAI, self.truoc(1), self.dl)["kq"], "cho")
+        self.assertEqual(len(self.hen), 1)                       # 01 lần hẹn giờ cho 01 bộ não
+        hoc._LAN_CUOI["chung"] -= 91                             # hết 90 giây → lần hoãn chạy
+        hoc._xet_cho("chung")
+        self.assertEqual((self.bat, hoc._CHO), (["chung", "chung"], {}))
+        # mẻ đang chạy (mở từ kích hoạt): tin mới → giữ cờ; mẻ xong → chạy lần hoãn ngay khi đã quá 90 giây
+        hoc._DANG.add("chung")
+        hoc._LAN_CUOI["chung"] -= 91
+        self.assertEqual(hoc.xet(ht, "x", DAI, self.truoc(1), self.dl)["kq"], "cho")
+        with mock.patch.object(hoc, "chay", return_value={"ra": {"kq": "trong"}, "hoc": {"kq": "xong"}}):
+            hoc._chay_nen("chung", self.dl)
+        self.assertEqual((self.bat, hoc._CHO, hoc._DANG), (["chung"] * 3, {}, set()))
+        # mẻ do đường khác đang giữ khóa ("dang_hoc") → giữ cờ, hẹn lại
+        hoc._DANG.add("chung")
+        with mock.patch.object(hoc, "chay", return_value={"ra": {"kq": "dang_hoc"}, "hoc": {"kq": "dang_hoc"}}):
+            hoc._chay_nen("chung", self.dl)
+        self.assertIn("chung", hoc._CHO)
 
     # (1) nhắn lại sau ≥ 15 phút nghỉ → học; 14 phút → không; tin đầu cuộc (không có tin trước) → không theo điểm (1)
     def test_nghi(self):
@@ -70,7 +101,8 @@ class KiemKichHoat(NenHoc):
         self.assertEqual(hoc.xet(ht, "x", "Doanh thu?", self.truoc(20), self.dl)["kq"], "nghi")
         self.assertEqual(hoc.xet(ht, "x", "Doanh thu?", self.truoc(20), self.dl), {"kq": "cho", "ly": "nghi"})
         self.assertEqual(self.bat, ["chung"])
-        hoc._LAN_CUOI.clear()
+        for x in (hoc._LAN_CUOI, hoc._CHO):
+            x.clear()
         so = {"bonao_hoc_nghi_phut": "5", "bonao_hoc_cach_giay": "0"}
         with mock.patch.object(thongso, "doc_mot", side_effect=lambda ten, md=None, thumuc=None: so.get(ten)):
             self.assertEqual(hoc.muc_p01_hoc(self.dl), {"bonao_hoc_nghi_phut": 5, "bonao_hoc_lien_phut": 120,

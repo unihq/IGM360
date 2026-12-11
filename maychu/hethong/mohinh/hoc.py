@@ -762,9 +762,9 @@ def me_ra(ma: str, thumuc=None) -> dict:
 P01_HOC = {"bonao_hoc_nghi_phut": (15, 1, 1440), "bonao_hoc_lien_phut": (120, 1, 10080),
            "bonao_hoc_cach_giay": (90, 0, 86400)}
 GHI_NHO_RE = re.compile(r"(ghi nhớ|nhớ giúp|lưu lại|nhớ là|remember this|ghi lại vào bộ nhớ)", re.I)
-_CHAO_RE = re.compile(r"(hi|hello|chào|ok|okay|cảm ơn|thanks|ừ|vâng|yes|no)\b.*", re.I)
-NGAN_TOI_THIEU = 40      # lượt "low" của mã gốc: dưới 40 ký tự
 _LAN_CUOI: dict[str, float] = {}   # bộ não → lúc mở mẻ gần nhất (đồng hồ đơn điệu, trong bộ nhớ – 0 cột)
+_DANG: set[str] = set()            # bộ não đang có mẻ do kích hoạt mở
+_CHO: dict[str, object] = {}       # bộ não có lần kích hoạt hoãn (trong P01 giây / mẻ đang chạy) → thư mục dữ liệu
 
 
 def muc_p01_hoc(thumuc=None) -> dict:
@@ -783,11 +783,9 @@ def muc_p01_hoc(thumuc=None) -> dict:
 
 
 def la_ghi_nho(chu: str) -> bool:
-    """Điểm (3): câu nhận lệnh nhớ, trừ lượt "low" (ngắn dưới 40 ký tự, hoặc câu chào / cảm ơn)."""
-    u = unicodedata.normalize("NFC", str(chu or "")).strip()
-    if len(u) < NGAN_TOI_THIEU or _CHAO_RE.fullmatch(u.lower()):
-        return False
-    return bool(GHI_NHO_RE.search(u))
+    """Điểm (3): câu có lệnh nhớ → học ngay, không xét độ dài, kể cả câu mở bằng lời chào (CDA SOAT-0124 (8) (3): mã gốc
+    learn.py 618 đếm cả câu trả lời nên câu lệnh ngắn không bị loại; câu chào / cảm ơn thuần không có lệnh nhớ)."""
+    return bool(GHI_NHO_RE.search(unicodedata.normalize("NFC", str(chu or ""))))
 
 
 def _bay():
@@ -834,7 +832,44 @@ def chay(ma: str, thumuc=None) -> dict:
 
 
 def _bat(ma: str, thumuc) -> None:
-    threading.Thread(target=chay, args=(ma, thumuc), daemon=True, name="igm360-hoc-" + ma).start()
+    threading.Thread(target=_chay_nen, args=(ma, thumuc), daemon=True, name="igm360-hoc-" + ma).start()
+
+
+def _chay_nen(ma: str, thumuc) -> None:
+    """Chạy 01 lần kích hoạt; xong thì xét lần hoãn (CDA SOAT-0124 (8) (4); mã gốc learn.py 692, 702 giữ cờ `asked`)."""
+    kq = {}
+    try:
+        kq = chay(ma, thumuc)
+    finally:
+        with _KHOA_CHUNG:
+            _DANG.discard(ma)
+            if any(isinstance(v, dict) and v.get("kq") == "dang_hoc" for v in kq.values()):
+                _CHO.setdefault(ma, thumuc)          # bộ não đang có mẻ khác (mở từ đường khác) → chạy lại sau
+        _xet_cho(ma)
+
+
+def _hen_gio(giay: float, ma: str) -> None:
+    t = threading.Timer(giay, _xet_cho, args=(ma,))
+    t.daemon = True
+    t.start()
+
+
+def _xet_cho(ma: str) -> None:
+    """Lần hoãn: hết P01 giây kể từ lần mở trước và không có mẻ đang chạy → mở; chưa hết → hẹn giờ (01 lần, trong bộ nhớ)."""
+    import time
+    with _KHOA_CHUNG:
+        if ma not in _CHO or ma in _DANG:
+            return
+        thumuc = _CHO[ma]
+        cach = muc_p01_hoc(thumuc)["bonao_hoc_cach_giay"]
+        con = cach - (time.monotonic() - _LAN_CUOI.get(ma, float("-inf")))
+        if con > 0:
+            _hen_gio(con, ma)
+            return
+        del _CHO[ma]
+        _LAN_CUOI[ma] = time.monotonic()
+        _DANG.add(ma)
+    _bat(ma, thumuc)
 
 
 def xet(hoithoai_id: str, tin_id: str, noidung: str, luc_truoc: str | None, thumuc=None) -> dict | None:
@@ -861,8 +896,16 @@ def xet(hoithoai_id: str, tin_id: str, noidung: str, luc_truoc: str | None, thum
     import time
     with _KHOA_CHUNG:
         cu = _LAN_CUOI.get(ma)
-        if cu is not None and time.monotonic() - cu < p["bonao_hoc_cach_giay"]:
-            return {"kq": "cho", "ly": ly}
-        _LAN_CUOI[ma] = time.monotonic()
+        if ma in _DANG or (cu is not None and time.monotonic() - cu < p["bonao_hoc_cach_giay"]):
+            hen = ma not in _CHO and ma not in _DANG
+            _CHO[ma] = thumuc                          # giữ cờ: chạy khi hết P01 giây / mẻ đang chạy xong
+        else:
+            hen = None
+            _LAN_CUOI[ma] = time.monotonic()
+            _DANG.add(ma)
+    if hen is not None:
+        if hen:
+            _xet_cho(ma)
+        return {"kq": "cho", "ly": ly}
     _bat(ma, thumuc)
     return {"kq": ly}
