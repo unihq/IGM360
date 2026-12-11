@@ -7,6 +7,13 @@
 - Dựng lại theo dấu vân tay (đường + cỡ + giờ sửa), chỉ đọc lại tệp đổi; có dấu `.bonao_chimuc_cu` (khôi phục bản nén,
   `saoluu.py` 546–547) hoặc đổi `PHIENBAN_CHIMUC` → dựng lại hết rồi xóa dấu (K10).
 - Mã H15 là cột của đoạn để lọc ngay trong câu SQL (K10); hàm tìm `tim` ở cuối tệp (0.12.1b T121b-01).
+- 0.12.3 T123-02 (QĐ507, QĐ601; CDA phiếu 24 mục 6.30.1, 6.12 P4): thêm bản ghi tri thức (`chimuc_trithuc` + FTS5
+  `chimuc_tt_tim`) và bảng nguồn mã dòng × H16 (`chimuc_nguon`), dựng lại từ 04 tệp sổ tri thức của bộ não (dấu vân tay
+  riêng `dauvantay_tt`); bảng tri thức tách hẳn bảng đoạn tài liệu – `tim` (kho) không đọc, kết quả kho như 0.12.2.
+  `PHIENBAN_CHIMUC` "2" → khởi động dựng lại hết. Trạng thái theo nguồn (gỡ / bị thay) đọc H16 lúc dùng (`nguon_dong`).
+  Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa server/memory_index.py: bảng nguồn + dấu băm 188–200, đọc hiệu lực /
+  độ tin 341–344, dựng lại khi tệp đổi 397–438; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md). Viết lại: 01 dòng
+  / mục đọc từ khuôn QĐ601 (`trithuc.doc_chu`), bảng nguồn mã dòng × H16 dựng từ phần nguồn trong dòng, dựng lại cả bảng.
 - Chuẩn hóa chữ: `timchu.chuanhoa` (đ → d) + FTS5 `unicode61 remove_diacritics 2`, cùng 01 hàm ở 02 phía (AGENTS dulieu).
 
 Phần lấy từ mã nguồn bên thứ ba (commit 91b5c0aa server/memory_index.py: lược đồ `index_meta` / `memory_sources` /
@@ -29,7 +36,7 @@ from pathlib import Path
 from maychu.dulieu import bonao, ketnoi, timchu
 
 THUMUC = "chimuc"
-PHIENBAN_CHIMUC = "1"
+PHIENBAN_CHIMUC = "2"   # 0.12.3 T123-02: thêm bảng tri thức + bảng nguồn
 TOI_DA_DOAN = 1400
 log = logging.getLogger(__name__)
 _KHOA = threading.RLock()
@@ -50,7 +57,20 @@ CREATE TABLE IF NOT EXISTS chimuc_doan (
 CREATE INDEX IF NOT EXISTS chimuc_doan_duong ON chimuc_doan (duong);
 CREATE INDEX IF NOT EXISTS chimuc_doan_nhom ON chimuc_doan (nhom_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS chimuc_tim USING fts5 (tieude, noidung, tokenize='unicode61 remove_diacritics 2');
+CREATE TABLE IF NOT EXISTS chimuc_trithuc (
+  id INTEGER PRIMARY KEY, ma TEXT NOT NULL UNIQUE, tep TEXT NOT NULL, loai TEXT NOT NULL, noidung TEXT NOT NULL,
+  nhan TEXT NOT NULL, mang TEXT, ruiro_cohoi TEXT, dotin INTEGER NOT NULL, hieuluc_tu TEXT NOT NULL, hieuluc_den TEXT,
+  luon_nap INTEGER NOT NULL, khoa INTEGER NOT NULL, trangthai TEXT NOT NULL, coich INTEGER NOT NULL, cohai INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chimuc_nguon (
+  ma_dong TEXT NOT NULL, tailieu_id TEXT NOT NULL, nhom_id TEXT NOT NULL, PRIMARY KEY (ma_dong, tailieu_id)
+);
+CREATE INDEX IF NOT EXISTS chimuc_nguon_tailieu ON chimuc_nguon (tailieu_id);
+CREATE VIRTUAL TABLE IF NOT EXISTS chimuc_tt_tim USING fts5 (noidung, nhan, tokenize='unicode61 remove_diacritics 2');
 """
+# QĐ507 / 02-3: nguồn tài liệu trong dòng tri thức – đúng dạng `[[sources/<H15>/<H16>.md]]`, 02 mã ULID 26 ký tự (không
+# thoát thư mục); sai dạng → bỏ cặp, dòng vẫn vào chỉ mục.
+_NGUON_TL = re.compile(r"\[\[sources/([0-9A-HJKMNP-TV-Z]{26})/([0-9A-HJKMNP-TV-Z]{26})\.md\]\]")
 
 
 def thumuc_chimuc(thumuc: Path | None = None) -> Path:
@@ -174,6 +194,7 @@ def dung_lai(ma: str = bonao.CHUNG, thumuc: Path | None = None, ep: bool = False
         cn = mo(ma, thumuc)
         try:
             het = bool(ep or _meta(cn, "phienban") != PHIENBAN_CHIMUC)
+            _dung_trithuc(cn, ma, thumuc, het)
             if not het and _meta(cn, "dauvantay") == dauvt:
                 return {"dung": False, "het": False, "so_tep": int(_meta(cn, "so_tep", "0")),
                         "so_doan": int(_meta(cn, "so_doan", "0")), "doi": 0, "bo": 0, "mo_coi": mo_coi}
@@ -196,7 +217,7 @@ def dung_lai(ma: str = bonao.CHUNG, thumuc: Path | None = None, ep: bool = False
             cn.execute("BEGIN IMMEDIATE")
             try:
                 if het:
-                    for bang in ("chimuc_tim", "chimuc_doan", "chimuc_tep"):
+                    for bang in ("chimuc_tim", "chimuc_doan", "chimuc_tep"):   # bảng tri thức: `_dung_trithuc`
                         cn.execute(f"DELETE FROM {bang}")
                 for rel in bo + [x[0] for x in doi]:
                     cn.execute("DELETE FROM chimuc_tim WHERE rowid IN (SELECT id FROM chimuc_doan WHERE duong = ?)", (rel,))
@@ -227,6 +248,96 @@ def dung_lai(ma: str = bonao.CHUNG, thumuc: Path | None = None, ep: bool = False
         _ghi_mo_coi(ma, mo_coi)
     return {"dung": True, "het": het, "so_tep": so_tep, "so_doan": so_doan, "doi": len(doi), "bo": len(bo),
             "mo_coi": mo_coi}
+
+
+def _dau_trithuc(ma: str, thumuc: Path | None) -> tuple[str, dict]:
+    """Dấu vân tay 04 tệp sổ tri thức (cỡ + giờ sửa) và chữ từng tệp; tệp không có / liên kết tượng trưng → rỗng."""
+    from maychu.dulieu import trithuc
+    goc = bonao.thumuc(ma, thumuc)
+    dau, chu = [], {}
+    for loai in trithuc.LOAI:
+        p = goc / trithuc.TEP[loai]
+        if p.is_symlink() or not p.is_file():
+            dau.append((loai, ""))
+            continue
+        st = p.stat()
+        dau.append((loai, f"{st.st_mtime_ns}:{st.st_size}"))
+        try:
+            chu[loai] = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            chu[loai] = ""
+    return _sha(json.dumps(dau)), chu
+
+
+def _dung_trithuc(cn: sqlite3.Connection, ma: str, thumuc: Path | None, het: bool) -> None:
+    """Dựng lại hết bảng tri thức + bảng nguồn khi 04 tệp đổi (hoặc dựng hết). Sổ tri thức nhỏ (≤ vài nghìn dòng) nên dựng
+    lại cả bảng, 01 giao dịch. Dòng hết hiệu lực vẫn vào chỉ mục (`trangthai` `dong`), bộ chèn lọc theo ngày (9.36 L5)."""
+    from maychu.dulieu import trithuc
+    dau, chu = _dau_trithuc(ma, thumuc)
+    if not het and _meta(cn, "dauvantay_tt") == dau:
+        return
+    cn.execute("BEGIN IMMEDIATE")
+    try:
+        for bang in ("chimuc_tt_tim", "chimuc_trithuc", "chimuc_nguon"):
+            cn.execute(f"DELETE FROM {bang}")
+        so = 0
+        for loai, c in chu.items():
+            for m in trithuc.doc_chu(c)[1]:
+                mang = next((x.split("/", 1)[1] for x in m.nhan if x.startswith("mang/")), None)
+                rc = "ruiro" if "loai/ruiro" in m.nhan else "cohoi" if "loai/cohoi" in m.nhan else None
+                r = cn.execute(
+                    "INSERT INTO chimuc_trithuc (ma, tep, loai, noidung, nhan, mang, ruiro_cohoi, dotin, hieuluc_tu,"
+                    " hieuluc_den, luon_nap, khoa, trangthai, coich, cohai) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    " ON CONFLICT(ma) DO NOTHING",
+                    (m.ma, loai, m.loai, m.noidung, " ".join(m.nhan), mang, rc, m.dotin, m.tu, m.den, int(m.luongui),
+                     int(m.khoa), "dong" if m.den else "mo", m.coich, m.cohai))
+                if not r.rowcount:   # mã trùng giữa 02 tệp (anh sửa tay): giữ dòng đọc trước
+                    continue
+                cn.execute("INSERT INTO chimuc_tt_tim (rowid, noidung, nhan) VALUES (?, ?, ?)",
+                           (r.lastrowid, timchu.chuanhoa(m.noidung), " ".join(m.nhan).replace("/", " ")))
+                for h15, h16 in _NGUON_TL.findall(m.nguon):
+                    cn.execute("INSERT INTO chimuc_nguon (ma_dong, tailieu_id, nhom_id) VALUES (?, ?, ?)"
+                               " ON CONFLICT DO NOTHING", (m.ma, h16, h15))
+                so += 1
+        for k, v in (("dauvantay_tt", dau), ("so_trithuc", str(so))):
+            cn.execute("INSERT INTO chimuc_meta (khoa, giatri) VALUES (?, ?) ON CONFLICT(khoa) DO UPDATE SET "
+                       "giatri = excluded.giatri", (k, v))
+        cn.execute("COMMIT")
+    except BaseException:
+        cn.execute("ROLLBACK")
+        raise
+
+
+def nguon_dong(ma: str, thumuc: Path | None = None) -> dict[str, str]:
+    """QĐ507 (CDA 6.30.2 (4)), đọc H16 lúc dùng: {mã dòng: "go" | "cho_ra"} cho dòng có nguồn tài liệu – `go` khi MỌI
+    nguồn đã gỡ (`go_luc`), `cho_ra` khi có nguồn là bản đã bị thay (có bản vào kho mang `thay_cho_id` trỏ tới) và không
+    còn nguồn nào dùng được. Dòng còn ≥ 01 nguồn dùng được, dòng không có nguồn tài liệu → không có trong kết quả."""
+    cn = mo(ma, thumuc)
+    try:
+        cap = cn.execute("SELECT ma_dong, tailieu_id FROM chimuc_nguon").fetchall()
+    finally:
+        cn.close()
+    if not cap:
+        return {}
+    ds = sorted({x[1] for x in cap})
+    dau = ",".join("?" for _ in ds)
+    cb = ketnoi.mo("Bot", thumuc)
+    try:
+        go = {r[0] for r in cb.execute(f"SELECT id FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NOT NULL", ds)}
+        thay = {r[0] for r in cb.execute(f"SELECT thay_cho_id FROM tailieu_gan WHERE thay_cho_id IN ({dau})"
+                                          f" AND boc_trangthai IN {SQL_DA_VAO_KHO}", ds)}
+    finally:
+        cb.close()
+    theo: dict[str, list[str]] = {}
+    for d, h in cap:
+        theo.setdefault(d, []).append(h)
+    kq = {}
+    for d, hs in theo.items():
+        con = [h for h in hs if h not in go and h not in thay]
+        if con:
+            continue
+        kq[d] = "cho_ra" if any(h in thay for h in hs) else "go"
+    return kq
 
 
 def _ghi_mo_coi(ma: str, ds: list[str]) -> None:
@@ -266,6 +377,7 @@ def kiem(ma: str = bonao.CHUNG, thumuc: Path | None = None) -> bool:
             if cn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                 return False
             cn.execute("INSERT INTO chimuc_tim (chimuc_tim) VALUES ('integrity-check')")
+            cn.execute("INSERT INTO chimuc_tt_tim (chimuc_tt_tim) VALUES ('integrity-check')")
             so = cn.execute("SELECT COUNT(*) FROM chimuc_doan").fetchone()[0]
             return so == int(_meta(cn, "so_doan", "-1")) and \
                 so == cn.execute("SELECT COUNT(*) FROM chimuc_tim").fetchone()[0]
