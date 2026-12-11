@@ -33,7 +33,7 @@ class KiemAnhQuet(unittest.TestCase):
             "const KHN = {moDong: null};",
             doan(js, "const khnNb = ", ";\n"), doan(js, "const khnD = ", ";\n"), doan(js, "const khnC = ", ";\n"),
             "const khnIc = (n, m) => '<i data-ic=\"' + n + '\" data-mau=\"' + m + '\"></i>';",
-            doan(js, "function khnTt(x) {", "\n}"), doan(js, "const khnXls = ", ";\n"), doan(js, "const khnDai = ", "join(', '); };"), doan(js, "const khnQuet = ", ";\n"),
+            doan(js, "function khnTt(x) {", "\n}"), doan(js, "const khnXls = ", ";\n"), doan(js, "const khnDai = ", "join(', '); };"), doan(js, "const khnTenNgat = ", ";"), doan(js, "const khnQuet = ", ";\n"),
             doan(js, "function khnHtmlDong(x) {", "\n}"),
         ])
 
@@ -51,7 +51,7 @@ class KiemAnhQuet(unittest.TestCase):
         k = self.chay(self.pdf(4, [3]))
         self.assertEqual(k["tt"], ["circle-alert", "var(--xem)", "Đã đọc · 04/05 trang · 10/12/2026"])
         self.assertIn('<div class="khn-ghi">Hoso_Thue_Q4.pdf: trang 3 là ảnh quét, chưa đọc được chữ.</div>',
-                      k["html"].replace(" ", " "))
+                      k["html"].replace(" ", " ").replace("<wbr>", ""))
 
     def test_nhieu_trang_quet(self):
         k = self.chay(self.pdf(3, [2, 5]))
@@ -61,12 +61,16 @@ class KiemAnhQuet(unittest.TestCase):
     def test_toan_anh_quet(self):
         k = self.chay(self.pdf(0, [1], "Phieu_Nhap_Kho.pdf"))
         self.assertEqual(k["tt"], ["circle-alert", "var(--xem)", "Đã đọc · 00/01 trang · 10/12/2026"])
-        self.assertIn("Phieu_Nhap_Kho.pdf: trang 1 là ảnh quét, chưa đọc được chữ.", k["html"].replace(" ", " "))
+        self.assertIn("Phieu_Nhap_Kho.pdf: trang 1 là ảnh quét, chưa đọc được chữ.", k["html"].replace(" ", " ").replace("<wbr>", ""))
 
     def test_doc_du_giu_k07(self):
         k = self.chay(self.pdf(42, []))
         self.assertEqual(k["tt"], ["circle-check", "var(--dat)", "Đã đọc · 42 trang · 10/12/2026"])
         self.assertNotIn("khn-ghi", k["html"])
+
+    def test_ten_ngat_o_gach(self):   # CPO TIẾP-0122 (CDO góp ý 684f4ae): {tên} trong câu QĐ699 ngắt ở "_" như hộp Gỡ / Khôi phục
+        k = self.chay(self.pdf(4, [3], "Bao_cao_tong_hop.pdf"))
+        self.assertIn('<div class="khn-ghi">Bao_<wbr>cao_<wbr>tong_<wbr>hop.pdf: trang 3 là ảnh quét', k["html"].replace("\u00a0", " "))
 
     def test_ten_qua_esc(self):
         k = self.chay(self.pdf(1, [2], "<b>x</b>.pdf"))

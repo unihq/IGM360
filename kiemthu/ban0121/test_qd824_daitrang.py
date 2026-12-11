@@ -96,7 +96,7 @@ class KiemNganKho(unittest.TestCase):   # app.js câu QĐ821 dùng khnDai
             self.assertEqual(self.chay(ds), docchu.gop_dai(ds))
 
     def test_cau_dung_khndai(self):
-        self.assertIn("trang: khnDai(x.trang_quet)", self.js)
+        self.assertIn("trang: esc(khnDai(x.trang_quet))", self.js)
 
 
 if __name__ == "__main__":

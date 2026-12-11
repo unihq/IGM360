@@ -6850,9 +6850,11 @@ const khnDai = ds => { const r = []; [...new Set(ds.map(Number).filter(Number.is
 const khnQuet = x => x.duoi === 'pdf' && Array.isArray(x.trang_quet) && x.trang_quet.length > 0 && Number.isInteger(x.so_trang_tong) && x.so_trang_tong > 0;
 function khnHtmlDong(x) {
   const [ic, m, c] = khnTt(x), thay = !!x.ban_cu && (x.tt === 'cho' || x.tt === 'dang' || x.tt === 'loi'), mo = !thay && !!x.ghichu && KHN.moDong === x.id;
-  const ghi = thay ? (x.tt === 'loi' ? CHU_KHN.K17 : CHU_KHN.K16) : mo ? x.ghichu   // M10: dòng bản mới đứng đầu; M2: mở dòng lỗi / cắt → câu giải thích
-    : khnQuet(x) ? khnD(CHU_KHN.quet, {'tên': x.ten, trang: khnDai(x.trang_quet)}) : '';   // QĐ821: câu QĐ699 luôn hiện ngay dưới
-  const ct = '<div class="khn-tn">' + esc(x.ten) + '</div><div class="khn-tt">' + khnIc(ic, m, 14) + '<span>' + khnC(c) + '</span></div>' + (ghi ? '<div class="khn-ghi">' + khnC(ghi) + '</div>' : '');
+  const ghi = thay ? (x.tt === 'loi' ? CHU_KHN.K17 : CHU_KHN.K16) : mo ? x.ghichu : '';   // M10: dòng bản mới đứng đầu; M2: mở dòng lỗi / cắt → câu giải thích
+  // QĐ821: câu QĐ699 luôn hiện ngay dưới; {tên} ngắt ở "_" như hộp Gỡ / Khôi phục (khnTenNgat – CPO TIẾP-0122), dải trang QĐ824
+  const quet = !ghi && khnQuet(x) ? khnD(khnC(CHU_KHN.quet), {'tên': khnTenNgat(x.ten), trang: esc(khnDai(x.trang_quet))}) : '';
+  const ct = '<div class="khn-tn">' + esc(x.ten) + '</div><div class="khn-tt">' + khnIc(ic, m, 14) + '<span>' + khnC(c) + '</span></div>'
+    + (ghi ? '<div class="khn-ghi">' + khnC(ghi) + '</div>' : quet ? '<div class="khn-ghi">' + quet + '</div>' : '');
   const ba = x.tt === 'cho' || x.tt === 'dang' ? '' : '<button type="button" class="nut-ico khn-ba" data-khn-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="'
     + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">' + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button>';
   return '<div class="khn-dong" data-khn-id="' + esc(x.id) + '"><div class="khn-ic">' + khnIc(khnXls(x) ? 'file-spreadsheet' : 'file-text', 'var(--chu)', 18) + '</div>'
