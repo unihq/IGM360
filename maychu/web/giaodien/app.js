@@ -6736,6 +6736,7 @@ setInterval(() => {   // phiên 30 ngày (QĐ90): báo trước 05 phút; khóa 
 const CHU_KHN = {   // QĐ819 cột A; K07 chia 03 dạng theo CPO 11/12 00:04
   K01: 'Tài liệu', K02: 'Nạp tài liệu', K03: 'Tìm tài liệu', K04: 'PDF, Word, Excel · mỗi tệp tối đa 300 MB', K05: 'Đang đẩy lên Drive', K06: 'Đang đọc',
   K07pdf: 'Đã đọc · {n} trang · {ngày}', K07xls: 'Đã đọc · {n} trang tính · {ngày}', K07doc: 'Đã đọc · {ngày}', K08: 'Đọc lỗi', K09: 'Chỉ đọc một phần',
+  K07quet: 'Đã đọc · {n}/{tổng} trang · {ngày}', quet: '{tên}: trang {trang} là ảnh quét, chưa đọc được chữ.',   // QĐ821 (ảnh 509 cột A) · câu QĐ699
   K10: 'Bản mới của {tên cũ}', K11a: 'Xem bản chữ', K11b: 'Gỡ khỏi kho', K12: 'Gỡ {tên} khỏi kho?', K13: 'AI không đọc tài liệu này nữa. Tệp gốc vẫn còn trên Google Drive.',
   K14a: 'Gỡ', K14b: 'Hủy', K15: 'Đã gỡ {tên} khỏi kho.', K16: 'Đang đọc bản mới. AI vẫn dùng bản cũ tới khi đọc xong.',
   K17: 'Bản mới đọc lỗi nên AI vẫn dùng bản cũ. Nạp lại tệp này.', K18: 'Thư mục này chưa có tài liệu. Nạp PDF, Word, Excel để AI đọc khi trả lời.',
@@ -6838,14 +6839,17 @@ function khnTt(x) {   // [icon, màu, chữ] dòng trạng thái (M2)
   if (x.tt === 'dang') return ['loader', 'var(--xanh-chu)', CHU_KHN.K06];
   if (x.tt === 'cat') return ['circle-alert', 'var(--xem)', CHU_KHN.K09];
   if (x.tt === 'loi') return ['circle-alert', 'var(--canh)', CHU_KHN.K08];
+  // QĐ821: PDF có trang ảnh quét → biểu tượng vàng như "Chỉ đọc một phần" + "{n}/{tổng} trang" (toàn ảnh quét "00/01")
+  if (khnQuet(x)) return ['circle-alert', 'var(--xem)', khnD(CHU_KHN.K07quet, {n: hai(x.so_trang || 0), 'tổng': hai(x.so_trang_tong), 'ngày': x.ngay || ''})];
   const k = x.so_trang == null ? CHU_KHN.K07doc : x.duoi === 'pdf' ? CHU_KHN.K07pdf : CHU_KHN.K07xls;
-  // TẠM (ANH-QUET, CPO 11/12): PDF có trang ảnh quét – máy chủ trả trang_quet + so_trang_tong; cách hiện chờ anh chốt (CDO dựng ảnh), giữ K07 như bản vẽ
   return ['circle-check', 'var(--dat)', khnD(k, {n: hai(x.so_trang || 0), 'ngày': x.ngay || ''})];
 }
 const khnXls = x => /^xls/.test(x.duoi || '');
+const khnQuet = x => x.duoi === 'pdf' && Array.isArray(x.trang_quet) && x.trang_quet.length > 0 && Number.isInteger(x.so_trang_tong) && x.so_trang_tong > 0;
 function khnHtmlDong(x) {
   const [ic, m, c] = khnTt(x), thay = !!x.ban_cu && (x.tt === 'cho' || x.tt === 'dang' || x.tt === 'loi'), mo = !thay && !!x.ghichu && KHN.moDong === x.id;
-  const ghi = thay ? (x.tt === 'loi' ? CHU_KHN.K17 : CHU_KHN.K16) : mo ? x.ghichu : '';   // M10: dòng bản mới đứng đầu; M2: mở dòng lỗi / cắt → câu giải thích
+  const ghi = thay ? (x.tt === 'loi' ? CHU_KHN.K17 : CHU_KHN.K16) : mo ? x.ghichu   // M10: dòng bản mới đứng đầu; M2: mở dòng lỗi / cắt → câu giải thích
+    : khnQuet(x) ? khnD(CHU_KHN.quet, {'tên': x.ten, trang: x.trang_quet.map(Number).filter(Number.isInteger).join(', ')}) : '';   // QĐ821: câu QĐ699 luôn hiện ngay dưới
   const ct = '<div class="khn-tn">' + esc(x.ten) + '</div><div class="khn-tt">' + khnIc(ic, m, 14) + '<span>' + khnC(c) + '</span></div>' + (ghi ? '<div class="khn-ghi">' + khnC(ghi) + '</div>' : '');
   const ba = x.tt === 'cho' || x.tt === 'dang' ? '' : '<button type="button" class="nut-ico khn-ba" data-khn-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="'
     + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">' + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button>';
