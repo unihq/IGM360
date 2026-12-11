@@ -1019,7 +1019,10 @@ def me_ra(ma: str, thumuc=None) -> dict:
 # 03 số P01 (QĐ804 "Giữ: thông số P01"; QĐ510): tên → (mặc định, nhỏ nhất, lớn nhất)
 P01_HOC = {"bonao_hoc_nghi_phut": (15, 1, 1440), "bonao_hoc_lien_phut": (120, 1, 10080),
            "bonao_hoc_cach_giay": (90, 0, 86400)}
-GHI_NHO_RE = re.compile(r"(ghi nhớ|nhớ giúp|lưu lại|nhớ là|remember this|ghi lại vào bộ nhớ)", re.I)
+# Câu lệnh nhớ (QĐ804 "ghi nhớ giúp"; mã gốc learn.py viết lại theo QĐ471, QĐ841): bỏ "lưu lại", "nhớ là" đứng riêng (bắt
+# nhầm câu thường), thêm cụm tiếng Việt có "giúp / giùm"; câu sót vẫn học ở mẻ thường. "ghi lại giúp", "ghi vào bộ nhớ" đo
+# có nhầm → không thêm (bài test_t12404_cau_ghi_nho)
+GHI_NHO_RE = re.compile(r"(ghi nhớ|nhớ giúp|nhớ giùm|lưu lại giúp|lưu giúp|remember this|ghi lại vào bộ nhớ)", re.I)
 _LAN_CUOI: dict[str, float] = {}   # bộ não → lúc mở mẻ gần nhất (đồng hồ đơn điệu, trong bộ nhớ – 0 cột)
 _DANG: set[str] = set()            # bộ não đang có mẻ do kích hoạt mở
 _CHO: dict[str, object] = {}       # bộ não có lần kích hoạt hoãn (trong P01 giây / mẻ đang chạy) → thư mục dữ liệu
