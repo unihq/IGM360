@@ -59,7 +59,7 @@ class KiemT12405b(unittest.TestCase):
         self.assertIn("return esc(s.slice(0, i)) + '<b>' + esc(s.slice(i, i + q.length)) + '</b>' + esc(s.slice(i + q.length));", self.khoi)
         self.assertIn("'&kieu=' + BN.kieu", self.khoi)
         self.assertIn("esc(bnD(CHU_BN.trich, {'ngày': ngay(n.ngay), 'trích': n.trich}))", self.khoi)
-        self.assertIn("muc('lock', m.khoa ? CHU_BN.moKhoa : CHU_BN.khoa, 'khoa')", self.khoi)   # icon lock-open chờ duyệt (QĐ848)
+        self.assertIn("muc(m.khoa ? 'lock-open' : 'lock', m.khoa ? CHU_BN.moKhoa : CHU_BN.khoa, 'khoa')", self.khoi)   # QĐ849 icon lock-open
 
     # Kiểu: 01 khối, chữ ASCII (index.html giữ ASCII), không vạch mép trái (QĐ575)
     def test_kieu(self):

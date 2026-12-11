@@ -7024,7 +7024,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 // (đường cây tệp T124-09 máy chủ, chỉ đọc ở task này) + sổ tri thức 04 tệp (xem, sửa, gỡ, luôn gửi, hoàn tác – /bonao/{ma}/trithuc).
 // Chỉ Chủ (QĐ483, CDA S7): vai khác không có lối vào; máy chủ vẫn chặn 403. Chữ từ tệp luôn qua esc() (CDA: dòng có <script>).
 // Bổ sung (CPO 11/12): tìm Tên · Nội dung qua máy chủ (/tep/tim, T7-02, T7-10); tên bộ não lấy từ máy chủ; bấm mục mở hộp xem có
-// lời trích (T1-07b); QĐ848 Khóa / Mở khóa ở menu ⋯ mục (T1-14…T1-17; icon lock-open chờ duyệt – tạm dùng lock).
+// lời trích (T1-07b); QĐ848 Khóa / Mở khóa ở menu ⋯ mục (T1-14…T1-17; icon lock-open QĐ849).
 const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : String)('Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được'),   // T1-01 TẠM
   tep: 'Tệp tin', tim: 'Tìm ghi chú…', timRong: 'Không có ghi chú nào tên khớp "{q}".', timRongNd: 'Không có ghi chú nào chứa "{q}".', locTen: 'Tên', locNd: 'Nội dung', cam: 'Phần mềm tự quản lý tệp này, không sửa, không xóa được.',   // T7-01, T7-10, T7-09
   soMuc: '{n} mục đang hiệu lực', soCho: ' · {c} mục chờ rà', choRa: 'Chờ rà', luonGui: 'Luôn gửi', khoa: 'Khóa', hetHl: 'Hết hiệu lực',   // T1-02…T1-06 TẠM
@@ -7051,8 +7051,9 @@ const bnMot = () => { const p = $('#pbn'); return S.xem === 'mb' || !!(p && p.cl
   'M18 18a4 4 0 0 0 2-7.464', 'M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517', 'M6 18a4 4 0 0 1-2-7.464', 'M6.003 5.125a4 4 0 0 0-2.526 5.77']],
  ['folder', ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z']],
  ['folder-open', ['m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2']],
+ ['lock-open', ['<rect width="18" height="11" x="3" y="11" rx="2" ry="2" />', 'M7 11V7a5 5 0 0 1 9.9-1']],   // QĐ849 anh duyệt 23:42
  ['pin-off', ['M12 17v5', 'M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89', 'm2 2 20 20', 'M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11']]]
-  .forEach(([k, n]) => { ICON[k] = ICON[k] || svgLucide(k, n); });   // Lucide (ISC) – bộ 06 icon mới QĐ842 + icon có sẵn của Lucide
+  .forEach(([k, n]) => { ICON[k] = ICON[k] || svgLucide(k, n); });   // Lucide (ISC) – bộ 06 icon mới QĐ842, lock-open QĐ849 + icon có sẵn của Lucide
 // Lối vào (M3): mục "Bộ não" ở nhóm TRÒ CHUYỆN ngay sau "Trò chuyện AI", ô lưới điện thoại sau ô "Trò chuyện AI"; chỉ Chủ
 function bnLoiVao() {
   const chu = D.vaiTro === 'chu';
@@ -7176,7 +7177,7 @@ function bnMenu(nut) {
     + (tat ? ' disabled aria-disabled="true"' : '') + '>' + bnI(ic, xoa ? 'var(--canh)' : 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
   e.innerHTML = '<div class="ht-menu-ds" role="menu" aria-label="' + esc(CHU_BN.them) + '">' + (m.khoa ? '' : muc('pencil', CHU_BN.sua, 'sua'))
     + muc(m.luongui ? 'pin-off' : 'pin', m.luongui ? CHU_BN.thoiGui : CHU_BN.luonGui, 'gui', false, duGui)
-    + muc('lock', m.khoa ? CHU_BN.moKhoa : CHU_BN.khoa, 'khoa')
+    + muc(m.khoa ? 'lock-open' : 'lock', m.khoa ? CHU_BN.moKhoa : CHU_BN.khoa, 'khoa')
     + (m.khoa ? '' : '<div class="ht-vach" role="separator"></div>' + muc('circle-x', CHU_BN.go, 'go', true)) + '</div>';
   e.hidden = false; e.dataset.nut = m.ma;
   const v = p14ViTri(nut.getBoundingClientRect(), innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
