@@ -452,21 +452,24 @@ def dong_theo_nguon_go(ma_bonao: str, ngay: str, ly_do: str, thumuc_dl: Path | N
     """0.12.3 T123-06a (QĐ507; CDA 6.30.7 P4): mục còn hiệu lực mà MỌI nguồn tài liệu đã gỡ (H16 có `go_luc`) → hết hiệu
     lực ngày `ngay`, 01 commit `hoc: hết hiệu lực – nguồn đã gỡ …` (máy chủ chọn, 0 lượt AI). Mục còn ≥ 01 nguồn chưa gỡ,
     mục không có nguồn tài liệu, dòng `@khoa`, dòng hiệu lực từ sau `ngay` → giữ. Quét cả sổ nên lần gỡ sau ghi bù mục còn
-    sót khi commit trước lỗi. 0 mục → 0 commit. Trả {commit, ma: [mã đã đóng]}."""
+    sót khi commit trước lỗi. 0 mục → 0 commit. Trả {commit, ma: [mã đã đóng]}.
+    0.12.4 T124-07: đọc sổ → chọn mục → ghi nằm trọn dưới `bonao.KHOA_GIT` (khóa lặp lại được, `ap_dung` lấy lại cùng
+    khóa): 02 lần gỡ cùng lúc thì lần sau đọc sổ SAU khi lần trước đã đóng mục → 0 mục, 0 lỗi, 0 dòng F04 lỗi thừa."""
     from maychu.dulieu import ketnoi
-    mo = [m for m in doc_het(ma_bonao, thumuc_dl) if not m.den and not m.khoa and m.tu <= ngay]
-    theo = {m.ma: _H16_NGUON.findall(m.nguon) for m in mo}
-    ds = sorted({h for hs in theo.values() for h in hs})
-    if not ds:
-        return {"commit": None, "ma": []}
-    cn = ketnoi.mo("Bot", thumuc_dl)
-    try:
-        dau = ",".join("?" for _ in ds)
-        go_roi = {r[0] for r in cn.execute(f"SELECT id FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NOT NULL", ds)}
-    finally:
-        cn.close()
-    dong = [ma for ma, hs in theo.items() if hs and all(h in go_roi for h in hs)]
-    if not dong:
-        return {"commit": None, "ma": []}
-    kq = ap_dung(ma_bonao, [{"go": ma} for ma in dong], ngay, f"hoc: hết hiệu lực – nguồn đã gỡ ({ly_do})", thumuc_dl)
-    return {"commit": kq["commit"], "ma": dong}
+    with bonao.KHOA_GIT:
+        mo = [m for m in doc_het(ma_bonao, thumuc_dl) if not m.den and not m.khoa and m.tu <= ngay]
+        theo = {m.ma: _H16_NGUON.findall(m.nguon) for m in mo}
+        ds = sorted({h for hs in theo.values() for h in hs})
+        if not ds:
+            return {"commit": None, "ma": []}
+        cn = ketnoi.mo("Bot", thumuc_dl)
+        try:
+            dau = ",".join("?" for _ in ds)
+            go_roi = {r[0] for r in cn.execute(f"SELECT id FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NOT NULL", ds)}
+        finally:
+            cn.close()
+        dong = [ma for ma, hs in theo.items() if hs and all(h in go_roi for h in hs)]
+        if not dong:
+            return {"commit": None, "ma": []}
+        kq = ap_dung(ma_bonao, [{"go": ma} for ma in dong], ngay, f"hoc: hết hiệu lực – nguồn đã gỡ ({ly_do})", thumuc_dl)
+        return {"commit": kq["commit"], "ma": dong}
