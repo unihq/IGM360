@@ -711,6 +711,7 @@ async function vaoPhanMem() {
   $('#tk-chu').textContent = chu.slice(0, 1).toUpperCase(); $('#tk-ten').textContent = chu;
   D.hetLuc = toi.het_luc; S.g = '02'; S.dn = 'matkhau'; if (toi.muigio) MUI = toi.muigio;   // QĐ636
   D.vaiTro = toi.vaitro;   // 0.11.0 P21 PD113: thẻ đề xuất kỹ năng – 02 nút chỉ Chủ (K17 cho người khác; máy chủ vẫn chặn 403)
+  if (typeof bnLoiVao === 'function') bnLoiVao();   // 0.12.4 T124-05: lối vào Bộ não chỉ Chủ (QĐ483)
   if (typeof datXh === 'function') datXh(toi);   // PD09 (QĐ598): xưng hô theo hồ sơ người đăng nhập
   try { D.anToan = !!(await (await fetch('/suckhoe', {cache: 'no-store'})).json()).an_toan; } catch (e) { D.anToan = false; }
   if (D.anToan) { S.trang = '09'; S.tab = 'capnhat'; ve(); napTab(); return; }   // 0.7.9 lớp 2: chỉ mở Cài đặt › Cập nhật
@@ -6563,7 +6564,7 @@ document.addEventListener('click', async ev => {
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();
   if (d.set) { const [k, v] = d.set.split(':'); S[k] = v; }
   else if (D.anToan && ((d.trang && d.trang !== '09') || (d.tab && d.tab !== 'capnhat'))) { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
-  else if (d.trang) { if (S.g !== '01') { S.trang = d.trang; dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); if (d.trang === '09') napTab(); if (d.trang === '13') napMoHinh(); if (d.trang === '08') napTroChuyen(); if (d.trang === '27') napKynang(); if (d.trang === '11') napNguon(); } }   // KH-090 2.2 (a): khổ máy tính cuộn ở .cuon-trong
+  else if (d.trang) { if (S.g !== '01') { S.trang = d.trang; dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); if (d.trang === '09') napTab(); if (d.trang === '13') napMoHinh(); if (d.trang === '08') napTroChuyen(); if (d.trang === '27') napKynang(); if (d.trang === '11') napNguon(); if (d.trang === 'bn') napBn(); } }   // KH-090 2.2 (a): khổ máy tính cuộn ở .cuon-trong
   else if (S.trang === '27' && await nutKynang(t, d)) { /* 0.11.0 PD24: màn 27 Kỹ năng, quy tắc */ }
   else if (S.trang === '11' && await nutNguon(t, d)) { /* 0.12.1a T121a-05: thẻ Drive màn 11 */ }
   else if (S.trang === '13' && await nutTtd(t, d)) { /* 0.11.0 PD94, PD95: Thứ tự dùng màn 13 */ }
@@ -6612,7 +6613,7 @@ document.addEventListener('click', async ev => {
   else if ('dochet' in d) { try { await api('/thongbao/dochet', {}); } catch (e) { bao(cau(e.message), 'loi'); } await demSo(); return; }
   else if (d.di && D.anToan && d.di !== 'capnhat') { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
   else if (d.di === '08' && ('cuoc' in d || 'cuocxoa' in d)) { tbDoc(d.tbid); dongTha(); await moCuocTb(d.cuoc); }   // QĐ718: tin chuông mở đúng 01 cuộc
-  else if (d.di) { tbDoc(d.tbid); dongTha(); if (d.di === 'mucdung' || d.di === 'taikhoan' || d.di === 'ketkhoa' || d.di === 'capnhat' || d.di === 'chung') { S.trang = '09'; S.tab = d.di; S.cdMan = 2; napTab(); } else { S.trang = d.di; if (d.di === '09') napTab(); if (d.di === '13') napMoHinh(); if (d.di === '27') napKynang(); }   // T01-0110: tin chuông hoso_vuot mở màn 27
+  else if (d.di) { tbDoc(d.tbid); dongTha(); if (d.di === 'mucdung' || d.di === 'taikhoan' || d.di === 'ketkhoa' || d.di === 'capnhat' || d.di === 'chung') { S.trang = '09'; S.tab = d.di; S.cdMan = 2; napTab(); } else { S.trang = d.di; if (d.di === '09') napTab(); if (d.di === '13') napMoHinh(); if (d.di === '27') napKynang(); if (d.di === 'bn') napBn(); }   // T01-0110: tin chuông hoso_vuot mở màn 27
     if (d.di === 'mucdung') D.mdTsCuon = true; if (d.cuon) setTimeout(() => { const e = document.getElementById(d.cuon); if (e) e.scrollIntoView({block: 'start'}); }, 0); }
   else if ('noilai' in d) { try { await api('/demso'); S.k = 'binhthuong'; bao('Đã nối lại máy chủ.', 'xong'); } catch (e) { /* vẫn mất */ } }
   else if (d.mo) { if (d.mo === 'h-2lop') datLaiDoiMay(); mo(d.mo); }
@@ -7018,6 +7019,226 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#khn') && !document.querySelector('.lop:not([hidden])') && !document.querySelector('#tha-khn:not([hidden])')) khnDong(); }, true);
 }
 // </KHO>
+// <BONAO> 0.12.4 T124-05 (QĐ469, QĐ470, QĐ473, QĐ476, QĐ483, QĐ507, QĐ839; bản vẽ CDO 155 M1–M3 đã duyệt QĐ842; chữ TẠM
+// T1-01…T1-13, T2-01…T2-03, T7-01, T7-09, T7-10 – duyệt 01 lần cuối bản): màn Bộ não › Tệp tin. Cây thư mục thật của bộ não
+// (đường cây tệp T124-09 máy chủ, chỉ đọc ở task này) + sổ tri thức 04 tệp (xem, sửa, gỡ, luôn gửi, hoàn tác – /bonao/{ma}/trithuc).
+// Chỉ Chủ (QĐ483, CDA S7): vai khác không có lối vào; máy chủ vẫn chặn 403. Chữ từ tệp luôn qua esc() (CDA: dòng có <script>).
+const CHU_BN = {bn: 'Bộ não', bnPhu: 'Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được', chung: 'Bộ não chung',   // T1-01 TẠM
+  tep: 'Tệp tin', tim: 'Tìm ghi chú…', timRong: 'Không có ghi chú nào tên khớp "{q}".', cam: 'Phần mềm tự quản lý tệp này, không sửa, không xóa được.',   // T7-01, T7-10, T7-09
+  soMuc: '{n} mục đang hiệu lực', soCho: ' · {c} mục chờ rà', choRa: 'Chờ rà', luonGui: 'Luôn gửi', khoa: 'Khóa', hetHl: 'Hết hiệu lực',   // T1-02…T1-06 TẠM
+  nguon: 'Nguồn: {tên}', tc: 'trò chuyện {ngày}', tu: 'từ {ngày}', rr: 'Rủi ro', ch: 'Cơ hội',   // T1-07 TẠM; S13 (QĐ570)
+  sua: 'Sửa', thoiGui: 'Thôi luôn gửi', go: 'Gỡ', suaT: 'Sửa mục tri thức', goT: 'Gỡ mục này?',   // T1-08…T1-10 TẠM
+  goThan: 'AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.', daGo: 'Đã gỡ mục tri thức.', daSua: 'Đã lưu mục tri thức.',   // T1-11…T1-13 TẠM
+  lyDo: 'Lý do (không bắt buộc)', lyDoGy: 'Ghi ngắn vì sao {gọi} sửa hoặc gỡ mục này', luu: 'Lưu', huy: 'Hủy', noiDung: 'Nội dung',   // T2-01…T2-03
+  hoanTac: 'Hoàn tác', dong: 'Đóng', lai: 'Quay lại', them: 'Thêm thao tác',
+  // TẠM-CDO (chưa có trong Danhsach_Chu_Tam_0124 – CTO đặt tạm, chờ CDO soạn A/B): câu báo lỗi theo mã máy chủ
+  loi: {khoa_bimat: 'Lý do có chuỗi giống khóa bí mật, chưa lưu.', chen_lenh: 'Lý do có câu giống lệnh cho AI, chưa lưu.',
+    qua_dai: 'Chữ quá dài, chưa lưu.', rong: 'Nội dung đang trống, chưa lưu.', da_khoa: 'Mục đã khóa, không sửa, không gỡ được.',
+    khong_con: 'Mục đã đổi, mở lại tệp để xem bản mới.', da_du: 'Đã đủ 03 mục luôn gửi.', da_doi: 'Sổ đã đổi sau thao tác này, không hoàn tác được.'},
+  daBat: 'Đã bật luôn gửi.', daTat: 'Đã thôi luôn gửi.', daHt: 'Đã hoàn tác.'};   // TẠM-CDO
+const BN_TRI = {'suthat.md': 'suthat', 'trithuc.md': 'trithuc', 'quyetdinh.md': 'quyetdinh', 'cauhoi.md': 'cauhoi'};   // 04 tệp sổ ở gốc bộ não
+const BN_TRAN = {lydo: 300, noidung: 1000};   // máy chủ: sotrithuc.TRAN_LYDO, trithuc.TRAN_NOIDUNG
+const BN = {ma: 'chung', cay: {}, ghim: [], mo: new Set(), chon: '', xem: null, q: '', het: false, man: 'cay', lan: 0, sua: null, goMa: null};
+const bnI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'], m, c || 16);
+const bnX = t => cum(xh(t));
+const bnD = (s, o) => Object.keys(o).reduce((a, k) => a.split('{' + k + '}').join(o[k]), s);
+const bnApi = (duoi, than) => api('/bonao/' + encodeURIComponent(BN.ma) + duoi, than);
+const bnMot = () => { const p = $('#pbn'); return S.xem === 'mb' || !!(p && p.classList.contains('bn-hep')); };
+[['brain', ['M12 18V5', 'M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4', 'M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5', 'M17.997 5.125a4 4 0 0 1 2.526 5.77',
+  'M18 18a4 4 0 0 0 2-7.464', 'M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517', 'M6 18a4 4 0 0 1-2-7.464', 'M6.003 5.125a4 4 0 0 0-2.526 5.77']],
+ ['folder', ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z']],
+ ['folder-open', ['m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2']],
+ ['pin-off', ['M12 17v5', 'M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89', 'm2 2 20 20', 'M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11']]]
+  .forEach(([k, n]) => { ICON[k] = ICON[k] || svgLucide(k, n); });   // Lucide (ISC) – bộ 06 icon mới QĐ842 + icon có sẵn của Lucide
+// Lối vào (M3): mục "Bộ não" ở nhóm TRÒ CHUYỆN ngay sau "Trò chuyện AI", ô lưới điện thoại sau ô "Trò chuyện AI"; chỉ Chủ
+function bnLoiVao() {
+  const chu = D.vaiTro === 'chu';
+  $$('[data-trang="bn"]').forEach(x => x.remove());
+  if (!chu) { const p = $('#pbn'); if (p) p.remove(); if (S.trang === 'bn') { S.trang = '03'; ve(); } return; }
+  TEN.bn = CHU_BN.bn; ICO.bn = icoMau(ICON.brain, 'var(--phu)', 18);
+  const tc = $('nav.menu .muc[data-trang="08"]');
+  if (tc) { const b = tc.cloneNode(false); b.dataset.trang = 'bn'; b.title = CHU_BN.bn; b.innerHTML = icoMau(ICON.brain, 'var(--phu)', 18) + '<span>' + esc(CHU_BN.bn) + '</span>'; tc.after(b); }
+  const o = $('.o-mb[data-trang="08"]');
+  if (o) { const b = o.cloneNode(false); b.dataset.trang = 'bn'; b.innerHTML = icoMau(ICON.brain, 'var(--phu)', 22) + '<span>' + esc(CHU_BN.bn) + '</span>'; o.after(b); }
+  if (!$('#pbn')) { const p27 = $('#p27'), d = document.createElement('div'); d.className = 'trang'; d.id = 'pbn'; d.hidden = true;
+    d.innerHTML = '<div class="dau-trang"><div class="ico-tron">' + bnI('brain', 'var(--xanh-chu)', 22) + '</div><div class="f1"><div class="t20 b7">' + esc(CHU_BN.bn)
+      + '</div><div class="phu t13">' + bnX(CHU_BN.bnPhu) + '</div></div><span class="bn-chip">' + bnI('brain', 'var(--xanh-chu)', 16) + '<span>' + esc(CHU_BN.chung) + '</span></span></div><div id="bn-khoi"></div>';
+    if (p27) p27.after(d); }
+  ve();
+}
+// ---- nạp
+async function napBn() {
+  const lan = ++BN.lan; BN.cay = {}; BN.xem = null; BN.q = ''; BN.het = false; BN.man = 'cay'; BN.daTai = false;
+  try { const [g, r] = await Promise.all([bnApi('/tep/ghim'), bnApi('/tep?duong=')]);
+    if (lan !== BN.lan) return; BN.ghim = g.ghim || []; BN.mo = new Set(g.mo || []); BN.cay[''] = r.muc || [];
+    await Promise.all([...BN.mo].map(d => bnTaiTm(d).catch(() => { BN.mo.delete(d); })));
+  } catch (e) { bnLoi(e); return; }
+  if (lan !== BN.lan) return;
+  const md = (BN.cay[''] || []).find(x => x.ten === 'trithuc.md');
+  if (md && !bnMot()) await bnMoTep('trithuc.md', true); else bnVe();
+}
+async function bnTaiTm(duong) { const r = await bnApi('/tep?duong=' + encodeURIComponent(duong)); BN.cay[duong] = r.muc || []; }
+async function bnMoTep(duong, lang) {
+  const ten = duong.split('/').pop(), loai = !duong.includes('/') && BN_TRI[ten], lan = BN.lan;
+  try { const d = loai ? await bnApi('/trithuc?loai=' + loai) : await bnApi('/tep/doc?duong=' + encodeURIComponent(duong));
+    if (lan !== BN.lan) return; BN.chon = duong; BN.xem = loai ? {loai, d} : {chu: d.chu || ''}; BN.het = false; BN.man = 'xem'; }
+  catch (e) { if (!lang) bnLoi(e); }
+  bnVe();
+}
+function bnLoi(e) {
+  if (e && e.status === 403) { D.vaiTro = null; bnLoiVao(); return; }   // không phải Chủ (QĐ483): ẩn lối vào, về Bảng điều hành
+  if (!e || !e.status) return;   // mất kết nối: api() đã hiện dải báo
+  const ma = e.ct && e.ct.ma; bao(cau(CHU_BN.loi[ma] || String(e.message)), 'loi');
+}
+// ---- vẽ
+function bnVe() {
+  const k = $('#bn-khoi'), pg = $('#pbn'); if (!k || !pg) return;
+  pg.classList.toggle('bn-hep', S.xem !== 'mb' && pg.clientWidth > 0 && pg.clientWidth < 700);   // VE-0124-KHO: vùng màn < 700 px – cây và khung xem là 02 màn
+  const mot = bnMot();
+  k.innerHTML = '<div class="bn-tt">' + (mot ? (BN.man === 'xem' && BN.xem ? bnVeXem(true) : bnVeCay()) : bnVeCay() + bnVeXem(false)) + '</div>';
+}
+function bnN(x, duong, cap) {   // 01 dòng cây: thư mục / tệp; vùng cấm mờ + khóa (T7-09)
+  const tm = x.loai === 'thumuc', mo = tm && BN.mo.has(duong), cam = x.chi_doc;
+  return '<button type="button" class="bn-n' + (BN.chon === duong ? ' on' : '') + (cam ? ' cam' : '') + '" role="treeitem" data-bn-n="' + esc(duong) + '"'
+    + (tm ? ' aria-expanded="' + mo + '"' : '') + ' style="padding-left:' + (6 + cap * 18) + 'px">'
+    + '<span class="bn-mui">' + (tm ? bnI(mo ? 'chevron-down' : 'chevron-right', 'var(--phu)', 14) : '') + '</span>'
+    + bnI(tm ? (mo ? 'folder-open' : 'folder') : 'file-text', cam ? 'var(--phu)' : 'var(--chu)', 16) + '<span class="bn-ten">' + esc(x.ten) + '</span>'
+    + (BN.ghim.includes(duong) ? bnI('pin', 'var(--phu)', 14) : '')
+    + (cam ? '<span class="bn-cam" title="' + esc(CHU_BN.cam) + '" aria-label="' + esc(CHU_BN.cam) + '">' + bnI('lock', 'var(--phu)', 14) + '</span>' : '') + '</button>';
+}
+function bnCay(duong, cap) {
+  return (BN.cay[duong] || []).map(x => { const d = duong ? duong + '/' + x.ten : x.ten;
+    return bnN(x, d, cap) + (x.loai === 'thumuc' && BN.mo.has(d) ? bnCay(d, cap + 1) : ''); }).join('');
+}
+function bnVeCay() {
+  const q = BN.q.trim().toLowerCase();
+  let ds;
+  if (q) { const kq = []; const di = (duong) => (BN.cay[duong] || []).forEach(x => { const d = duong ? duong + '/' + x.ten : x.ten;
+      if (x.ten.toLowerCase().includes(q)) kq.push([x, d]); if (x.loai === 'thumuc') di(d); });
+    di(''); ds = kq.length ? kq.map(([x, d]) => bnN(x, d, 0)).join('') : '<div class="bn-rong phu t13">' + esc(bnD(CHU_BN.timRong, {q: BN.q.trim()})) + '</div>'; }
+  else { const gh = BN.ghim.map(d => { const ten = d.split('/').pop(), cha = d.includes('/') ? d.slice(0, d.lastIndexOf('/')) : '';
+      const x = (BN.cay[cha] || []).find(y => y.ten === ten) || {ten, loai: 'thumuc', chi_doc: false}; return bnN(x, d, 0); }).join('');
+    ds = (gh ? gh + '<div class="bn-vach" role="separator"></div>' : '') + bnCay('', 0); }
+  return '<div class="the bn-cay"><div class="bn-dau"><b>' + esc(CHU_BN.chung) + '</b></div>'
+    + '<div class="bn-loc"><div class="bn-tim">' + bnI('search', 'var(--phu)', 16) + '<input type="search" id="bn-tim" placeholder="' + esc(CHU_BN.tim) + '" aria-label="' + esc(CHU_BN.tim)
+    + '" value="' + esc(BN.q) + '"></div></div><div class="bn-ds" role="tree" aria-label="' + esc(CHU_BN.tep) + '">' + ds + '</div></div>';
+}
+function bnThe(m) {
+  const t = [];
+  if (m.luongui) t.push('<span class="bn-the">' + bnI('pin', 'var(--phu)', 12) + esc(CHU_BN.luonGui) + '</span>');
+  if (m.cho_ra) t.push('<span class="bn-the">' + bnI('hourglass', 'var(--xem)', 12) + esc(CHU_BN.choRa) + '</span>');
+  if (m.khoa) t.push('<span class="bn-the">' + bnI('lock', 'var(--phu)', 12) + esc(CHU_BN.khoa) + '</span>');
+  if (m.nhan.includes('loai/ruiro')) t.push('<span class="bn-the">' + bnI('triangle-alert', 'var(--canh)', 12) + esc(CHU_BN.rr) + '</span>');
+  if (m.nhan.includes('loai/cohoi')) t.push('<span class="bn-the">' + bnI('circle-arrow-up', 'var(--dat)', 12) + esc(CHU_BN.ch) + '</span>');
+  const n = m.nguon || {}, ten = n.loai === 'tailieu' ? (n.ten || []).join(', ') : n.loai === 'trochuyen' ? bnD(CHU_BN.tc, {'ngày': ngay(n.ngay)}) : '';
+  if (ten) t.push('<span>' + esc(bnD(CHU_BN.nguon, {'tên': ten})) + '</span>');
+  t.push('<span>' + esc(bnD(CHU_BN.tu, {'ngày': ngay(m.tu)})) + '</span>');
+  return t.join('');
+}
+function bnMuc(m, cu) {
+  return '<div class="bn-muc' + (cu ? ' bn-cu' : '') + (BN.sua === m.ma ? ' chon' : '') + '"><div class="bn-ct"><div class="bn-nd">' + esc(m.noidung) + '</div><div class="bn-meta">' + bnThe(m) + '</div></div>'
+    + (cu ? '' : '<button type="button" class="nut-ico" data-bn-ba="' + esc(m.ma) + '" aria-haspopup="menu" aria-label="' + esc(CHU_BN.them) + '" title="' + esc(CHU_BN.them) + '">' + bnI('ellipsis', 'var(--phu)', 16) + '</button>') + '</div>';
+}
+function bnVeXem(mot) {
+  const x = BN.xem, lai = mot ? '<button type="button" class="nut-ico" data-bn-lai aria-label="' + esc(CHU_BN.lai) + '" title="' + esc(CHU_BN.lai) + '">' + bnI('chevron-left', 'var(--chu)', 18) + '</button>' : '';
+  if (!x) return '<div class="the bn-xem"></div>';
+  const ten = BN.chon.split('/').pop();
+  if (!x.loai) return '<div class="the bn-xem"><div class="bn-dau">' + lai + bnI('file-text', 'var(--chu)', 16) + '<b>' + esc(ten) + '</b></div><div class="bn-than"><div class="bn-chu">' + esc(x.chu) + '</div></div></div>';
+  const d = x.d, phu = bnD(CHU_BN.soMuc, {n: hai(d.so_hieuluc)}) + (d.so_chora ? bnD(CHU_BN.soCho, {c: hai(d.so_chora)}) : '');
+  const het = d.het.length ? '<button type="button" class="kn-cu" data-bn-het aria-expanded="' + BN.het + '">' + bnI('archive', 'var(--phu)', 16) + '<span>' + esc(CHU_BN.hetHl) + '</span><span class="kn-cu-so">' + hai(d.het.length) + '</span>'
+    + bnI(BN.het ? 'chevron-down' : 'chevron-right', 'var(--phu)', 16) + '</button>' + (BN.het ? d.het.map(m => bnMuc(m, true)).join('') : '') : '';
+  return '<div class="the bn-xem"><div class="bn-dau">' + lai + bnI('file-text', 'var(--chu)', 16) + '<b>' + esc(ten) + ' <span class="phu">' + esc(phu) + '</span></b></div>'
+    + '<div class="bn-than">' + d.muc.map(m => bnMuc(m, false)).join('') + het + '</div></div>';
+}
+// ---- menu ⋯ mục (T1-08): Sửa · Luôn gửi / Thôi luôn gửi · Gỡ; mục khóa chỉ đổi luôn gửi; đã đủ 03 luôn gửi thì mục Luôn gửi tắt
+function bnMucCua(ma) { return BN.xem && BN.xem.d && BN.xem.d.muc.find(m => m.ma === ma); }
+function bnMenu(nut) {
+  const m = bnMucCua(nut.dataset.bnBa); if (!m) return;
+  const goc = S.xem === 'mb' ? $('#app') : $('#khung'); let e = $('#tha-bn');
+  if (!e || e.parentElement !== goc) { if (e) e.remove(); goc.insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-bn" hidden></div>'); e = $('#tha-bn'); }
+  const dang = !e.hidden && e.dataset.nut === m.ma; dongTha(); if (dang) return;
+  const d = BN.xem.d, duGui = !m.luongui && d.so_luongui >= d.luongui_toida;
+  const muc = (ic, chu, viec, xoa, tat) => '<button type="button" class="tha-muc' + (xoa ? ' ht-xoa' : '') + '" role="menuitem" tabindex="-1" data-bn-viec="' + viec + '" data-bn-ma="' + esc(m.ma) + '"'
+    + (tat ? ' disabled aria-disabled="true"' : '') + '>' + bnI(ic, xoa ? 'var(--canh)' : 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
+  e.innerHTML = '<div class="ht-menu-ds" role="menu" aria-label="' + esc(CHU_BN.them) + '">' + (m.khoa ? '' : muc('pencil', CHU_BN.sua, 'sua'))
+    + muc(m.luongui ? 'pin-off' : 'pin', m.luongui ? CHU_BN.thoiGui : CHU_BN.luonGui, 'gui', false, duGui)
+    + (m.khoa ? '' : '<div class="ht-vach" role="separator"></div>' + muc('circle-x', CHU_BN.go, 'go', true)) + '</div>';
+  e.hidden = false; e.dataset.nut = m.ma;
+  const v = p14ViTri(nut.getBoundingClientRect(), innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
+  Object.assign(e.style, {position: 'fixed', right: 'auto', left: v['left'] + 'px', top: v['top'] + 'px', zIndex: 90});
+  const dau = e.querySelector('[role="menuitem"]:not([disabled])'); if (dau) dau.focus();
+}
+// ---- hộp sửa / gỡ (M2): ô lý do không bắt buộc (QĐ839), trần như máy chủ
+function bnHop(ic, tieu, than, nut) {
+  const goc = S.xem === 'mb' ? $('#app') : $('#khung'); let l = $('#h-bn');
+  if (!l || l.parentElement !== goc) { if (l) l.remove(); goc.insertAdjacentHTML('beforeend', '<div class="lop" id="h-bn" hidden></div>'); l = $('#h-bn'); }
+  l.innerHTML = '<div class="hop bn-hop" role="dialog" aria-modal="true" aria-labelledby="h-bn-t"><div class="hop-dau">' + bnI(ic, 'var(--chu)', 18) + '<b id="h-bn-t" class="f1">' + esc(tieu) + '</b>'
+    + '<button type="button" class="nut-ico" data-bn-dong aria-label="' + esc(CHU_BN.dong) + '">' + bnI('x', 'var(--phu)', 16) + '</button></div><div class="hop-than">' + than + '</div>'
+    + '<div class="hop-chan"><button type="button" class="btn btn-phu" data-bn-dong>' + esc(CHU_BN.huy) + '</button>' + nut + '</div></div>';
+  mo('h-bn'); if (S.xem === 'mb') l.style.position = 'fixed';
+  const o = l.querySelector('textarea'); if (o) o.focus();
+}
+const bnOLyDo = () => '<div><label for="bn-ld">' + esc(CHU_BN.lyDo) + '</label><textarea id="bn-ld" maxlength="' + BN_TRAN.lydo + '" placeholder="' + esc(xh(CHU_BN.lyDoGy)) + '"></textarea></div>';
+function bnHopSua(ma) {
+  const m = bnMucCua(ma); if (!m) return; BN.sua = ma;
+  bnHop('pencil', CHU_BN.suaT, '<div><label for="bn-nd">' + esc(CHU_BN.noiDung) + '</label><textarea id="bn-nd" maxlength="' + BN_TRAN.noidung + '">' + esc(m.noidung) + '</textarea></div>' + bnOLyDo(),
+    '<button type="button" class="btn btn-chinh" data-bn-luu="' + esc(ma) + '">' + esc(CHU_BN.luu) + '</button>');
+}
+function bnHopGo(ma) {
+  if (!bnMucCua(ma)) return; BN.goMa = ma;
+  bnHop('circle-x', CHU_BN.goT, '<p>' + bnX(CHU_BN.goThan) + '</p>' + bnOLyDo(),
+    '<button type="button" class="btn btn-chinh" data-bn-go="' + esc(ma) + '">' + bnI('circle-x', 'currentColor', 16) + esc(CHU_BN.go) + '</button>');
+}
+function bnDongHop() { const l = $('#h-bn'); if (l) l.hidden = true; BN.sua = null; BN.goMa = null; }
+// ---- ghi: 01 thao tác = 01 commit; báo + nút Hoàn tác (T1-12)
+function bnBaoHt(chu, commit) {
+  bao(chu, 'xong'); clearTimeout(bao.h); const e = $('#tb-msg');
+  if (commit) e.insertAdjacentHTML('beforeend', '<button type="button" class="bn-ht" data-bn-ht="' + esc(commit) + '">' + esc(CHU_BN.hoanTac) + '</button>');
+  bao.h = setTimeout(() => { e.hidden = true; }, 10000);
+}
+async function bnGhi(duoi, than, chu, nut) {
+  if (nut) nut.disabled = true;
+  let r; try { r = await bnApi('/trithuc/' + duoi, than); }
+  catch (e) { if (nut) nut.disabled = false; bnLoi(e); if (e.ct && e.ct.ma === 'khong_con') { bnDongHop(); await bnMoTep(BN.chon); } return; }
+  bnDongHop(); await bnMoTep(BN.chon); bnBaoHt(chu, r.commit);
+}
+async function bnHoanTac(commit, nut) {
+  if (nut) nut.disabled = true; $('#tb-msg').hidden = true;
+  try { await bnApi('/trithuc/hoantac', {commit}); } catch (e) { bnLoi(e); return; }
+  await bnMoTep(BN.chon); bao(CHU_BN.daHt, 'xong');
+}
+const bnLyDo = () => { const o = $('#bn-ld'); return o && o.value.trim() ? o.value.trim() : null; };
+// ---- bấm (pha bắt, như khối <KHO>)
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', async ev => {
+    const t = ev.target.closest && ev.target.closest('[data-bn-n],[data-bn-ba],[data-bn-viec],[data-bn-dong],[data-bn-luu],[data-bn-go],[data-bn-ht],[data-bn-het],[data-bn-lai]');
+    if (!t) return; ev.stopImmediatePropagation(); const d = t.dataset; if (!d.bnBa) dongTha();
+    if (d.bnN !== undefined) { const duong = d.bnN, x = (BN.cay[duong.includes('/') ? duong.slice(0, duong.lastIndexOf('/')) : ''] || []).find(y => y.ten === duong.split('/').pop());
+      if (x && x.loai === 'thumuc') { if (BN.mo.has(duong)) BN.mo.delete(duong); else { try { await bnTaiTm(duong); } catch (e) { bnLoi(e); return; } BN.mo.add(duong); } bnVe(); }
+      else await bnMoTep(duong); }
+    else if (d.bnBa) bnMenu(t);
+    else if (d.bnViec) { dongTha(); const m = bnMucCua(d.bnMa); if (!m) return;
+      if (d.bnViec === 'sua') bnHopSua(m.ma); else if (d.bnViec === 'go') bnHopGo(m.ma);
+      else await bnGhi('luongui', {ma: m.ma, bat: !m.luongui}, m.luongui ? CHU_BN.daTat : CHU_BN.daBat); }
+    else if ('bnDong' in d) bnDongHop();
+    else if (d.bnLuu) await bnGhi('sua', {ma: d.bnLuu, noidung: ($('#bn-nd') || {}).value || '', lydo: bnLyDo()}, CHU_BN.daSua, t);
+    else if (d.bnGo) await bnGhi('go', {ma: d.bnGo, lydo: bnLyDo()}, CHU_BN.daGo, t);
+    else if (d.bnHt) await bnHoanTac(d.bnHt, t);
+    else if ('bnHet' in d) { BN.het = !BN.het; bnVe(); }
+    else if ('bnLai' in d) { BN.man = 'cay'; bnVe(); }
+  }, true);
+  document.addEventListener('input', async ev => {
+    if (!ev.target || ev.target.id !== 'bn-tim') return; BN.q = ev.target.value;
+    if (BN.q.trim() && !BN.daTai) { BN.daTai = true;   // tìm theo tên: nạp đủ cây thư mục người dùng (bỏ vùng cấm – sources/ có thể rất lớn)
+      const di = async duong => { for (const x of BN.cay[duong] || []) { const p = duong ? duong + '/' + x.ten : x.ten;
+        if (x.loai === 'thumuc' && !x.chi_doc) { if (!BN.cay[p]) await bnTaiTm(p).catch(() => {}); await di(p); } } };
+      await di(''); }
+    const o = $('#bn-tim'), vt = o ? o.selectionStart : null; bnVe(); const n = $('#bn-tim'); if (n) { n.focus(); if (vt !== null) n.setSelectionRange(vt, vt); }
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#h-bn') && !$('#h-bn').hidden) bnDongHop(); });
+  addEventListener('resize', () => { if (S.trang === 'bn') bnVe(); });
+}
+// </BONAO>
 
 onGan();
 ve();

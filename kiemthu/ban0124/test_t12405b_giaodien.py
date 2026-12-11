@@ -1,0 +1,62 @@
+"""Bài kiểm 0.12.4 T124-05 (b) – giao diện màn Bộ não › Tệp tin (bản vẽ CDO 155 M1–M3, QĐ842; QĐ483 chỉ Chủ; QĐ839 ô lý do
+không bắt buộc): khối <BONAO> trong app.js + kiểu trong index.html. Đọc tệp, 0 mạng, 0 npm.
+"""
+import re
+import unittest
+from pathlib import Path
+
+from maychu.hethong.mohinh import sotrithuc
+from maychu.dulieu import trithuc
+
+GD = Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien"
+
+
+class KiemT12405b(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        app = (GD / "app.js").read_text(encoding="utf-8")
+        cls.khoi = app[app.index("// <BONAO>"):app.index("// </BONAO>")]
+        cls.app = app
+        cls.html = (GD / "index.html").read_text(encoding="utf-8")
+
+    # Lối vào chỉ Chủ (QĐ483, CDA S7): vai khác gỡ mục, gỡ trang; 403 → ẩn lối vào
+    def test_chi_chu(self):
+        self.assertIn("const chu = D.vaiTro === 'chu';", self.khoi)
+        self.assertIn("if (!chu) { const p = $('#pbn'); if (p) p.remove();", self.khoi)
+        self.assertIn("if (e && e.status === 403) { D.vaiTro = null; bnLoiVao(); return; }", self.khoi)
+        self.assertIn("if (typeof bnLoiVao === 'function') bnLoiVao();", self.app)
+        self.assertIn("if (d.trang === 'bn') napBn();", self.app)
+
+    # Chữ từ tệp / máy chủ luôn qua esc() (CDA: dòng tệp có <script>)
+    def test_thoat_html(self):
+        for x in ("esc(m.noidung)", "esc(x.chu)", "esc(x.ten)", "esc(m.noidung) + '</textarea>"):
+            self.assertIn(x, self.khoi)
+        self.assertNotRegex(self.khoi, r"\+ m\.noidung|\+ x\.chu\b|'>' \+ x\.ten\b|\+ x\.ten \+ '<")
+
+    # Trần ô nhập trùng máy chủ; ô lý do để trống thì gửi null (QĐ839)
+    def test_tran(self):
+        self.assertIn(f"lydo: {sotrithuc.TRAN_LYDO}, noidung: {trithuc.TRAN_NOIDUNG}", self.khoi)
+        self.assertIn("o && o.value.trim() ? o.value.trim() : null", self.khoi)
+
+    # Đường gọi đúng 05 đường máy chủ sổ tri thức + cây tệp chỉ đọc (T124-05 không ghi cây – ghi là T124-09)
+    def test_duong_goi(self):
+        goi = set(re.findall(r"bnApi\('(/[a-z/]+)", self.khoi)) | set(re.findall(r"bnGhi\('([a-z]+)'", self.khoi))
+        self.assertEqual(goi, {"/tep/ghim", "/tep", "/tep/doc", "/trithuc", "/trithuc/", "/trithuc/hoantac", "luongui", "sua", "go"})
+        self.assertNotRegex(self.khoi, r"bnApi\('/tep/(tao|ghi|doiten|xoa|hoantac)'")
+
+    # Chữ TẠM đúng Danh sách chữ 0.12.4 (T1-01, T1-11, T2-01, T7-09)
+    def test_chu_tam(self):
+        for c in ("Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được", "AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.",
+                  "Lý do (không bắt buộc)", "Phần mềm tự quản lý tệp này, không sửa, không xóa được."):
+            self.assertIn(c, self.khoi)
+
+    # Kiểu: 01 khối, chữ ASCII (index.html giữ ASCII), không vạch mép trái (QĐ575)
+    def test_kieu(self):
+        i = self.html.index("/* <BONAO>")
+        css = self.html[i:self.html.index("</style>", i)]
+        self.assertTrue(css.isascii())
+        self.assertNotRegex(css, r"border-left\s*:\s*[2-9]")
+
+
+if __name__ == "__main__":
+    unittest.main()

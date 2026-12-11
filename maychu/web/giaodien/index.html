@@ -2326,6 +2326,53 @@ button.khn-ct{cursor:pointer}
 .khn-culoi{display:flex;align-items:center;gap:10px;width:100%;height:40px;margin-top:4px;padding:0 4px;background:none;border:0;border-radius:8px;font:inherit;font-size:14px;color:var(--chu);text-align:left;cursor:pointer}
 .khn-culoi:hover{background:var(--xam)}.mb .khn-culoi{height:44px}.khn-culoi .khn-so{color:var(--phu)}   /* M12: khuôn dòng "Đã lưu trữ" cuối cột cuộc */
 /* </KHO> */
+</style><style>/* <BONAO> 0.12.4 T124-05 Bo nao > Tep tin (ban ve CDO 155 M1-M3, QD842): cay thu muc + so tri thuc; 0 vach mep trai (QD575) */
+.bn-tt{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:stretch;min-height:0}
+.bn-cay,.bn-xem{display:flex;flex-direction:column;min-width:0;min-height:560px}
+.bn-dau{display:flex;align-items:center;gap:8px;height:52px;padding:0 8px 0 16px;border-bottom:1px solid var(--ke);flex:none}
+.bn-dau b{font-size:14px;color:var(--chu);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bn-dau .phu{font-weight:400}
+.bn-xem .bn-dau b{white-space:normal;line-height:18px}.bn-xem .bn-dau .phu{display:block;font-size:12px;line-height:16px}
+.bn-loc{padding:12px 12px 8px;display:flex;flex-direction:column;gap:8px;flex:none}
+.bn-tim{position:relative}.bn-tim svg{position:absolute;left:12px;top:50%;transform:translateY(-50%)}
+.bn-tim input{width:100%;height:40px;border:1px solid var(--vien);border-radius:8px;padding:0 12px 0 36px;font:inherit;font-size:14px;color:var(--chu);background:var(--khoi)}
+.bn-tim input::placeholder{color:var(--goi-y)}
+.bn-ds{padding:4px 8px 12px;overflow:auto;flex:1}
+.bn-n{display:flex;align-items:center;gap:6px;width:100%;height:34px;padding:0 4px 0 6px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;color:var(--chu);text-align:left;cursor:pointer}
+.bn-n:hover,.bn-n.on{background:var(--xam)}.bn-n.on{font-weight:600}
+.bn-n .bn-ten{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bn-n.cam .bn-ten{color:var(--phu)}
+.bn-cam{width:28px;display:flex;justify-content:center;flex:none}
+.bn-mui{width:16px;display:flex;justify-content:center;flex:none}
+.bn-vach{height:1px;background:var(--ke);margin:6px}
+.bn-rong{padding:12px 6px}
+.bn-than{flex:1;overflow:auto;padding:4px 20px 16px}
+.bn-chu{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6;color:var(--chu);padding-top:12px}
+.bn-muc{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--ke)}
+.bn-muc.chon{background:var(--xam);margin:0 -12px;padding:12px;border-radius:8px;border-bottom-color:transparent}
+.bn-muc.bn-cu .bn-nd{color:var(--phu)}
+.bn-ct{flex:1;min-width:0}
+.bn-nd{font-size:14px;line-height:1.55;color:var(--chu);text-wrap:pretty;overflow-wrap:anywhere}
+.bn-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:12px;color:var(--phu);line-height:18px}
+.bn-the{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1px solid var(--ke);border-radius:11px;font-size:12px;font-weight:600;color:var(--chu);white-space:nowrap}
+.bn-the svg{flex:none}
+.bn-muc .nut-ico{width:32px;height:32px;margin:-4px -6px 0 0;flex:none}
+#pbn .kn-cu{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 4px;margin-top:4px;background:none;border:0;border-radius:8px;font:inherit;font-size:14px;color:var(--chu);text-align:left;cursor:pointer}
+#pbn .kn-cu:hover{background:var(--xam)}#pbn .kn-cu span:first-of-type{flex:1}#pbn .kn-cu-so{color:var(--phu)}
+.bn-chip{height:36px;padding:0 12px;border:1px solid var(--vien);border-radius:18px;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--chu);background:var(--khoi);white-space:nowrap}
+.bn-hop textarea{width:100%;min-height:96px;border:1px solid var(--vien);border-radius:8px;padding:10px 12px;font:inherit;font-size:14px;line-height:1.5;color:var(--chu);background:var(--khoi);resize:vertical}
+.bn-hop textarea#bn-ld{min-height:72px}
+.bn-hop textarea::placeholder{color:var(--goi-y)}
+.bn-hop label{font-size:13px;font-weight:600;color:var(--chu);display:block;margin-bottom:6px}
+.bn-hop .hop-than{display:flex;flex-direction:column;gap:14px}
+.bn-hop .hop-than p{margin:0;font-size:14px;line-height:1.55;color:var(--chu);text-wrap:pretty}
+#tb-msg .bn-ht{height:32px;padding:0 10px;margin:0 2px 0 4px;border-radius:8px;font-weight:600;font-size:14px;color:var(--xanh-chu);background:none;border:0;flex:none;cursor:pointer}
+.bn-hep .bn-tt,.mb .bn-tt{display:block}.bn-hep .bn-cay,.bn-hep .bn-xem,.mb .bn-cay,.mb .bn-xem{min-height:0}
+.mb .bn-xem .bn-dau{height:auto;min-height:56px;padding:6px 12px 6px 4px}
+.mb .bn-dau .nut-ico{width:44px;height:44px}.mb .bn-chip{height:44px;border-radius:22px}.mb #tb-msg .bn-ht{height:44px}
+.mb .bn-n{height:44px}.mb .bn-cam{width:44px}.mb .bn-muc .nut-ico{width:44px;height:44px;margin:-10px -10px 0 0}
+.mb .bn-than{padding:4px 14px 12px}.mb .bn-tim input{height:44px}.mb #pbn .kn-cu{min-height:44px}
+.mb #pbn .dau-trang{flex-wrap:wrap}.mb #pbn .dau-trang .bn-chip{order:3;margin-left:52px}
 </style><link rel="icon" href="/tainguyen/logo/favicon.ico"><link rel="apple-touch-icon" href="/tainguyen/logo/igm360_180.png"><link rel="stylesheet" href="/tainguyen/dangnhap3d.css"></head><body>
 <!-- 0.9.0 (QĐ375): lớp phông nền Mẫu 1, chép nguyên của DM; aria-hidden, không nhận bấm, không chữ -->
 <div class="pn pn1" aria-hidden="true"><i class="pn-dom a"></i><i class="pn-dom b"></i><i class="pn-dom c"></i>
