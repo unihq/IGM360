@@ -88,8 +88,8 @@ CHU = {
     "het_lan": "Đã dùng hết 03 lần tìm / đọc kho của lượt này. Trả lời bằng phần đã có.",
     "loi": "Chưa đọc được kho lúc này. Trả lời tiếp không theo kho và nói rõ với người dùng là chưa đọc được kho.",
 }
-# Chữ bước công cụ hiện trên màn (cạnh tên bước kỹ năng K31, đọc tệp N32) – TẠM T121b-07 (QĐ648; bảng chữ tạm của bản)
-CHU_BUOC = {"tim": "tìm trong kho", "doc": ("đọc kho: {ten}", "đọc kho")}
+# Chữ bước công cụ hiện trên màn (cạnh tên bước kỹ năng K31, đọc tệp N32) – QĐ822 #10
+CHU_BUOC = {"tim": "tìm tài liệu", "doc": ("đọc tài liệu {ten}", "đọc tài liệu")}
 _MUC_RE = re.compile(r"^## (.+?)\s*$")
 
 

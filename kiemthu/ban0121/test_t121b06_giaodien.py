@@ -55,12 +55,13 @@ class KiemNganKho(unittest.TestCase):
         self.assertIn("const khnTenNgat = t => esc(t).replace(/_/g, '_<wbr>')", self.js)   # hộp gỡ / khôi phục: tên dài ngắt ở dấu gạch (CDO góp ý)
         self.assertIn("{'tên': khnTenNgat(x.ten)}", self.js)
 
-    def test_khoi_phuc_m12(self):                                                         # QĐ817 dòng T121b-06; bản vẽ M12 CDO – chữ TẠM
+    def test_khoi_phuc_m12(self):                                                         # QĐ817 dòng T121b-06; bản vẽ M12 CDO – chữ QĐ822
         for chu in ("cu: 'Bản cũ'", "cuThay: 'Đã thay · {ngày}'", "cuGo: 'Đã gỡ · {ngày}'", "kp: 'Khôi phục'", "kpHoi: 'Khôi phục {tên}?'",
-                    "kpThan: 'Tải lại tệp gốc từ Google Drive và đọc lại.'", "kpThan2: '{tên} thành bản cũ.'",
+                    "kpThan: 'Tải lại tệp gốc từ Google Drive và đọc lại.'", "kpThan2: '{tên} chuyển vào mục Bản cũ.'",
                     "cuGoiy: 'Khôi phục là tải lại tệp gốc từ Google Drive rồi đọc lại.'"):
             self.assertIn(chu, self.js)
-        self.assertIn("// TẠM – M12 Khôi phục", self.js)
+        self.assertIn("// M12 Khôi phục (QĐ817 dòng T121b-06; bản vẽ CDO điểm T4) – chữ QĐ822 #2–#9", self.js)
+        self.assertNotIn("// TẠM – M12 Khôi phục", self.js)                                   # QĐ822: bỏ dấu TẠM
         self.assertIn("(KHN.soCu && (KHN.drive || {noi: true}).noi ? '<button type=\"button\" class=\"khn-culoi\" data-khn-culoi>'", self.js)   # ẩn khi 00 / Drive chưa nối (QĐ812)
         self.assertIn("khnDuong(ma, '/cu')", self.js)
         self.assertIn("'/khoiphuc'", self.js)

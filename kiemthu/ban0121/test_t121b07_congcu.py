@@ -302,11 +302,11 @@ class KiemDoc(NenKho):
     def test_chu_buoc(self):
         h16 = self.nap("Sổ tay nhân sự.pdf", md_trang(1, "doanh thu"))
         k = self.cc()
-        self.assertEqual(k.chu_buoc(TIM, {"cau": "x"}), "tìm trong kho")
-        self.assertEqual(k.chu_buoc(DOC, {"tailieu": h16}), "đọc kho: Sổ tay nhân sự.pdf")
+        self.assertEqual(k.chu_buoc(TIM, {"cau": "x"}), "tìm tài liệu")
+        self.assertEqual(k.chu_buoc(DOC, {"tailieu": h16}), "đọc tài liệu Sổ tay nhân sự.pdf")
         ma = self.ma_doan(k, "doanh thu")
-        self.assertEqual(k.chu_buoc(DOC, {"doan": ma}), "đọc kho: Sổ tay nhân sự.pdf")
-        self.assertEqual(k.chu_buoc(DOC, {"tailieu": "Bí mật <script>"}), "đọc kho")   # 0 chữ thô AI gửi
+        self.assertEqual(k.chu_buoc(DOC, {"doan": ma}), "đọc tài liệu Sổ tay nhân sự.pdf")
+        self.assertEqual(k.chu_buoc(DOC, {"tailieu": "Bí mật <script>"}), "đọc tài liệu")   # 0 chữ thô AI gửi
 
     def test_trochuyen_truyen_pham_vi(self):
         self.nguon_codex(1)
@@ -382,8 +382,8 @@ class KiemHopDongAs(NenAs):
         self.assertTrue(tra_chu(g, 63)[1])
         self.assertEqual(tra_chu(g, 64), (KC.CHU["het_lan"], False))
         buoc = [du["ten"] for l, du in n.su_kien if l == "buoc"]
-        self.assertIn("đọc kho: Quy chế lương.pdf", buoc)
-        self.assertIn("tìm trong kho", buoc)
+        self.assertIn("đọc tài liệu Quy chế lương.pdf", buoc)
+        self.assertIn("tìm tài liệu", buoc)
         self.assertNotIn("phụ cấp ăn trưa", json.dumps(n.su_kien, ensure_ascii=False))   # A8: bước không mang chữ tài liệu
 
     def test_viec_nen_khong_khai(self):

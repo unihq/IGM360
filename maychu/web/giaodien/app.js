@@ -6741,11 +6741,11 @@ const CHU_KHN = {   // QĐ819 cột A; K07 chia 03 dạng theo CPO 11/12 00:04
   K14a: 'Gỡ', K14b: 'Hủy', K15: 'Đã gỡ {tên} khỏi kho.', K16: 'Đang đọc bản mới. AI vẫn dùng bản cũ tới khi đọc xong.',
   K17: 'Bản mới đọc lỗi nên AI vẫn dùng bản cũ. Nạp lại tệp này.', K18: 'Thư mục này chưa có tài liệu. Nạp PDF, Word, Excel để AI đọc khi trả lời.',
   K19: 'Đang nạp {n}/{tổng}', K20: 'Không có tài liệu khớp "{từ}".',
-  thay: 'Thay bằng bản mới',   // TẠM – chữ mục menu ⋯ dòng tài liệu theo bản vẽ cuối CDO (M8), chưa có trong QĐ819
+  thay: 'Thay bằng bản mới',   // QĐ822 #1 – mục menu ⋯ dòng tài liệu (bản vẽ cuối CDO M8)
   dong: 'Đóng', lai: 'Quay lại',
-  // TẠM – M12 Khôi phục (QĐ817 dòng T121b-06; bản vẽ CDO điểm T4), chưa có trong QĐ819, CPO gom hỏi anh
+  // M12 Khôi phục (QĐ817 dòng T121b-06; bản vẽ CDO điểm T4) – chữ QĐ822 #2–#9
   cu: 'Bản cũ', cuGoiy: 'Khôi phục là tải lại tệp gốc từ Google Drive rồi đọc lại.', cuThay: 'Đã thay · {ngày}', cuGo: 'Đã gỡ · {ngày}',
-  kp: 'Khôi phục', kpHoi: 'Khôi phục {tên}?', kpThan: 'Tải lại tệp gốc từ Google Drive và đọc lại.', kpThan2: '{tên} thành bản cũ.',
+  kp: 'Khôi phục', kpHoi: 'Khôi phục {tên}?', kpThan: 'Tải lại tệp gốc từ Google Drive và đọc lại.', kpThan2: '{tên} chuyển vào mục Bản cũ.',
   daGo: 'Tài liệu này đã gỡ khỏi kho.'};   // TẠM – M11 bấm mục nguồn của tài liệu đã gỡ (QĐ820; chưa có trong QĐ819)
 const KHN_MA_RE = /^[0-9A-Z]{26}$/;   // mã H16 (ULID) – kiểm trước khi ghép đường gọi máy chủ (CDA M11-13)
 // giữ cụm trên 01 dòng (Quychuan 121) bằng dấu cách không ngắt – như bản vẽ cuối (CUM), không đổi chữ

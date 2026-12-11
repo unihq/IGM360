@@ -54,16 +54,16 @@ CHU = {
     "may_dung": "Máy chủ khởi động lại khi đang đọc tệp. Nạp lại tệp này.",                                # QĐ816
     "cat_tran": "{ten}: chỉ đọc 2.000.000\u00a0ký\u00a0tự đầu. Tách tệp để nạp phần còn lại.",   # CDO 151 mục 7 (QĐ815), duyệt QĐ816
     "da_go": "Đã gỡ {ten} khỏi kho.",                                                       # QĐ819 K15
-    "dang_boc": "{ten} đang đọc. Chờ đọc xong rồi thao tác lại.",                           # TẠM (T121b-03, QĐ648) – chưa có chữ duyệt
-    "duong_sai": "Không tìm được bản chữ của {ten} trong kho.",                              # TẠM (T121b-03, QĐ648)
-    "loi_go": "Chưa gỡ được {ten}. Thử lại sau.",                                            # TẠM (T121b-03, QĐ648)
-    "da_go_thay": "{ten} đã gỡ khỏi kho nên không thay được. Nạp tệp mới.",                  # TẠM (T121b-04, QĐ648)
-    "dang_thay": "{ten} đang được thay bằng bản khác. Chờ xong rồi thao tác lại.",           # TẠM (T121b-04, QĐ648)
-    "da_thay": "{ten} đã được thay bằng bản mới. Thao tác trên bản mới.",                    # TẠM (T121b-04, QĐ648)
-    "dang_dung": "{ten} đang là bản AI dùng, không cần khôi phục.",                          # TẠM (T121b-05, QĐ648)
-    "mat_tep_drive": "Tệp gốc của {ten} không còn trên Google Drive nên không khôi phục được.",  # TẠM (T121b-05, QĐ648)
-    "loi_drive": "Chưa tải được {ten} từ Google Drive. Thử lại sau.",                        # TẠM (T121b-05, QĐ648)
-    "lech_bam": "Tệp gốc của {ten} trên Google Drive đã khác bản đã nạp nên không khôi phục được.",   # TẠM (T121b-05 M9, QĐ648)
+    "dang_boc": "AI đang đọc {ten}. Chờ đọc xong rồi thử lại.",                             # QĐ822 #11
+    "duong_sai": "Không tìm thấy bản chữ của {ten} trong kho. Báo người quản trị phần mềm để kiểm tra.",   # QĐ822 #12
+    "loi_go": "Chưa gỡ được {ten}. Thử lại sau.",                                            # QĐ822 #13
+    "da_go_thay": "{ten} đã gỡ khỏi kho nên không thay được. Bấm Nạp tài liệu để nạp tệp mới.",   # QĐ822 #14
+    "dang_thay": "{ten} đang được thay bằng bản mới. Chờ đọc xong bản mới rồi thử lại.",     # QĐ822 #15
+    "da_thay": "{ten} đã được thay bằng bản mới. Chọn bản mới trong danh sách.",             # QĐ822 #16
+    "dang_dung": "{ten} đang là bản AI dùng, không cần khôi phục.",                          # QĐ822 #17
+    "mat_tep_drive": "Tệp gốc của {ten} không còn trên Google Drive nên không khôi phục được.",  # QĐ822 #18
+    "loi_drive": "Chưa tải được {ten} từ Google Drive. Thử lại sau.",                        # QĐ822 #19
+    "lech_bam": "Tệp gốc của {ten} trên Google Drive đã bị sửa sau lần nạp nên không khôi phục được.",   # QĐ822 #20
 }
 
 
