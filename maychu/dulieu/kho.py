@@ -665,10 +665,22 @@ def _project_cua(nhom_id: str, p: dict, thumuc) -> tuple[str, str]:
     return bonao.ma_cua_project(r[1]), r[2] or ""
 
 
+_DAI = r"\d{1,6}(?:\u2060?[–-]\u2060?\d{1,6})?"
+_RE_QUET = re.compile(r": trang (" + _DAI + r"(?:, " + _DAI + r")*) là ảnh quét, chưa đọc được chữ\.")
+TRANG_QUET_TRAN = 300   # PDF chỉ đọc ≤ 300 trang đầu (QĐ460) – dải ngoài trần là ghi chú hỏng, bỏ (CDA QĐ824)
+
+
 def _trang_quet(ghichu: str | None) -> list[int]:
-    """ANH-QUET: trang ảnh quét lấy từ ghi chú bóc có sẵn (câu docchu "… trang 3, 5 là ảnh quét …") – 0 cột mới (QĐ817)."""
-    m = re.findall(r": trang (\d+(?:, \d+)*) là ảnh quét, chưa đọc được chữ\.", ghichu or "")   # câu cuối: tên tệp không giả được
-    return [int(x) for x in m[-1].split(", ")] if m else []
+    """ANH-QUET: trang ảnh quét lấy từ ghi chú bóc có sẵn (câu docchu "… trang 3, 5 là ảnh quét …") – 0 cột mới (QĐ817).
+    QĐ824: đọc cả dạng dải "1–40, 42" (tệp bóc mới) lẫn danh sách cũ; bung dải khi 1 ≤ a ≤ b ≤ 300, sai thì bỏ phần đó."""
+    m = _RE_QUET.findall(ghichu or "")   # câu cuối: tên tệp không giả được
+    ra: set[int] = set()
+    for phan in (m[-1].split(", ") if m else []):
+        so = [int(x) for x in re.split(r"\u2060?[–-]\u2060?", phan)]
+        a, b = so[0], so[-1]
+        if 1 <= a <= b <= TRANG_QUET_TRAN:
+            ra.update(range(a, b + 1))
+    return sorted(ra)
 
 
 _TRANG_NHO: dict = {}      # M19 (CDA; CPO 11/12): số trang K07 nhớ tạm trong bộ nhớ – 0 cột / bảng mới (QĐ817)

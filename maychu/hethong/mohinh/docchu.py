@@ -86,6 +86,21 @@ def _so(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
+NOI_DAI = "\u2060–\u2060"   # QĐ824: gạch nối dải trang, U+2060 hai bên giữ dải 01 cụm (Quychuan 121)
+
+
+def gop_dai(trang) -> str:
+    """QĐ824 (anh "C. Gộp dải"): trang liền nhau gộp thành dải – [1..40, 42, 45..78] → "1–40, 42, 45–78"; đủ mọi trang.
+    Cùng cách với khnDai ở giao diện (ngăn kho)."""
+    ds, ra = sorted(set(trang)), []
+    for x in ds:
+        if ra and x == ra[-1][1] + 1:
+            ra[-1][1] = x
+        else:
+            ra.append([x, x])
+    return ", ".join(str(a) if a == b else f"{a}{NOI_DAI}{b}" for a, b in ra)
+
+
 def _bao(khoa: str, ten: str, **du) -> str:
     return CHU_DINHKEM[khoa].format(ten=ten, **du)
 
@@ -272,7 +287,7 @@ def _boc_pdf(duong: Path, ten: str, tran_kytu: int | None = None) -> dict:
         ra.append(f"[Trang {i + 1}]\n{s}")
         tong += len(ra[-1]) + 2
     if quet:
-        bao.append(_bao("anh_quet", ten, trang=", ".join(str(x) for x in quet)))
+        bao.append(_bao("anh_quet", ten, trang=gop_dai(quet)))   # QĐ824: gộp dải
     if so_trang > PDF_TRANG_TOIDA:
         bao.append(_bao("cat_trang", ten))
     kq = {"chu": "\n\n".join(ra), "bao": bao}

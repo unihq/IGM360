@@ -235,8 +235,9 @@ class KiemNap(NenKho):
         self.assertEqual((kq_vua["chu"], kq_vua.get("cat_tran")), (kq_du["chu"], None))
 
     def test_tran_ky_tu_cau_bao_dung_dau(self):                       # QA LOI-0121a-QA-1: nhiều trang ảnh quét không đẩy câu QĐ815 ra ngoài 500 ký tự
-        with mock.patch.object(kho, "TRAN_KYTU", 150):
-            self.nap("Quet.pdf", pdf_mau([None] * 110 + ["Doanh thu thang mot " * 5] * 4))
+        # QĐ824: trang liền nhau gộp dải ("1–110" ngắn) → dùng trang quét xen kẽ (1, 3, … 279) để ghi chú vẫn dài quá 500 ký tự
+        with mock.patch.object(kho, "TRAN_KYTU", 4300):
+            self.nap("Quet.pdf", pdf_mau([None, "Trang chu ngan du"] * 140 + ["Doanh thu thang mot " * 5] * 20))
         (_m, _n, tt, _f, _d, ghichu, _t), = self.h16()
         self.assertEqual(tt, "cat")
         self.assertGreater(len("; ".join(["x" * 400, ghichu])), 500)          # ca có ghi chú dài (danh sách trang ảnh quét)

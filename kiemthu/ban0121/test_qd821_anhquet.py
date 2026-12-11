@@ -33,7 +33,7 @@ class KiemAnhQuet(unittest.TestCase):
             "const KHN = {moDong: null};",
             doan(js, "const khnNb = ", ";\n"), doan(js, "const khnD = ", ";\n"), doan(js, "const khnC = ", ";\n"),
             "const khnIc = (n, m) => '<i data-ic=\"' + n + '\" data-mau=\"' + m + '\"></i>';",
-            doan(js, "function khnTt(x) {", "\n}"), doan(js, "const khnXls = ", ";\n"), doan(js, "const khnQuet = ", ";\n"),
+            doan(js, "function khnTt(x) {", "\n}"), doan(js, "const khnXls = ", ";\n"), doan(js, "const khnDai = ", "join(', '); };"), doan(js, "const khnQuet = ", ";\n"),
             doan(js, "function khnHtmlDong(x) {", "\n}"),
         ])
 

@@ -6845,11 +6845,13 @@ function khnTt(x) {   // [icon, màu, chữ] dòng trạng thái (M2)
   return ['circle-check', 'var(--dat)', khnD(k, {n: hai(x.so_trang || 0), 'ngày': x.ngay || ''})];
 }
 const khnXls = x => /^xls/.test(x.duoi || '');
+const khnDai = ds => { const r = []; [...new Set(ds.map(Number).filter(Number.isInteger))].sort((a, b) => a - b).forEach(x => { const c = r[r.length - 1]; if (c && x === c[1] + 1) c[1] = x; else r.push([x, x]); });
+  return r.map(([a, b]) => a === b ? String(a) : a + '\u2060–\u2060' + b).join(', '); };   // QĐ824 gộp dải (cùng cách docchu.gop_dai), U+2060 giữ 01 cụm
 const khnQuet = x => x.duoi === 'pdf' && Array.isArray(x.trang_quet) && x.trang_quet.length > 0 && Number.isInteger(x.so_trang_tong) && x.so_trang_tong > 0;
 function khnHtmlDong(x) {
   const [ic, m, c] = khnTt(x), thay = !!x.ban_cu && (x.tt === 'cho' || x.tt === 'dang' || x.tt === 'loi'), mo = !thay && !!x.ghichu && KHN.moDong === x.id;
   const ghi = thay ? (x.tt === 'loi' ? CHU_KHN.K17 : CHU_KHN.K16) : mo ? x.ghichu   // M10: dòng bản mới đứng đầu; M2: mở dòng lỗi / cắt → câu giải thích
-    : khnQuet(x) ? khnD(CHU_KHN.quet, {'tên': x.ten, trang: x.trang_quet.map(Number).filter(Number.isInteger).join(', ')}) : '';   // QĐ821: câu QĐ699 luôn hiện ngay dưới
+    : khnQuet(x) ? khnD(CHU_KHN.quet, {'tên': x.ten, trang: khnDai(x.trang_quet)}) : '';   // QĐ821: câu QĐ699 luôn hiện ngay dưới
   const ct = '<div class="khn-tn">' + esc(x.ten) + '</div><div class="khn-tt">' + khnIc(ic, m, 14) + '<span>' + khnC(c) + '</span></div>' + (ghi ? '<div class="khn-ghi">' + khnC(ghi) + '</div>' : '');
   const ba = x.tt === 'cho' || x.tt === 'dang' ? '' : '<button type="button" class="nut-ico khn-ba" data-khn-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="'
     + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">' + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button>';
