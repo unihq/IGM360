@@ -72,6 +72,10 @@ class KiemAnhQuet(unittest.TestCase):
         k = self.chay(self.pdf(1, [2], "<b>x</b>.pdf"))
         self.assertNotIn("<b>x</b>", k["html"])
 
+    def test_ten_dai_khong_tran(self):   # QA LOI-KB16-01: tên tệp 94 ký tự không dấu cách tràn ngang ngăn 420 / tấm 390 (Quychuan 121)
+        html = (GD / "index.html").read_text(encoding="utf-8")
+        self.assertRegex(html, r"\.khn-ghi\{[^}]*overflow-wrap:anywhere")
+
     def test_chu_da_duyet(self):
         js = (GD / "app.js").read_text(encoding="utf-8")
         self.assertIn("K07quet: 'Đã đọc · {n}/{tổng} trang · {ngày}'", js)            # QĐ821
