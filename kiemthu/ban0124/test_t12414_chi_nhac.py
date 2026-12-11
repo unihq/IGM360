@@ -9,13 +9,18 @@ from datetime import date, timedelta
 
 from kiemthu.ban0123.test_t12306a_go_trithuc import NGAY
 from kiemthu.ban0124.test_t12407b_thay_roi_go import KiemT12407b
-from maychu.dulieu import bonao, chimuc, trithuc
+from maychu.dulieu import bonao, chimuc, muigio, trithuc
 from maychu.hethong.mohinh import bonao_chen, hoc
 
 CAU = "Doanh thu tháng một của shop là bao nhiêu?"
 
 
 class KiemT12414(KiemT12407b):
+    def setUp(self):
+        global NGAY
+        NGAY = muigio.hom_nay()   # QA 12/12: lấy ngày lúc chạy từng ca, không lúc nạp bài (chạy vắt qua nửa đêm)
+        super().setUp()
+
     test_thay_roi_go_khac = test_thay_roi_go_ban_moi = None   # không chạy lặp bài T124-07b
 
     def khoa(self, m):

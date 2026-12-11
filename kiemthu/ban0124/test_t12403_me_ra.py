@@ -9,7 +9,7 @@ from unittest import mock
 
 from kiemthu.ban0123.test_t12306a_go_trithuc import NGAY
 from kiemthu.ban0124.test_t12407b_thay_roi_go import KiemT12407b
-from maychu.dulieu import bonao, chimuc, trithuc
+from maychu.dulieu import bonao, chimuc, muigio, trithuc
 from maychu.hethong.mohinh import congai, hoc
 
 
@@ -21,6 +21,8 @@ class KiemT12403(KiemT12407b):
     test_thay_roi_go_khac = test_thay_roi_go_ban_moi = None   # không chạy lặp bài T124-07b
 
     def setUp(self):
+        global NGAY
+        NGAY = muigio.hom_nay()   # QA 12/12: lấy ngày lúc chạy từng ca, không lúc nạp bài (chạy vắt qua nửa đêm)
         super().setUp()
         self.cau = []
         self.tra = ket()
@@ -44,15 +46,15 @@ class KiemT12403(KiemT12407b):
         a, b = self.nap_xong("A.pdf"), self.nap_xong("B.pdf")
         m = self.them("Doanh thu tháng một", a)
         cu = self.muc(m)
-        kq = trithuc.doi_nguon("chung", m, self.lk(b), "2026-12-11", self.dl)
+        kq = trithuc.doi_nguon("chung", m, self.lk(b), NGAY, self.dl)
         moi = self.muc(m)
         self.assertEqual((moi.ma, moi.noidung, moi.tu, moi.den, moi.dotin), (cu.ma, cu.noidung, cu.tu, None, cu.dotin))
         self.assertEqual(moi.nguon, self.lk(b))
         self.assertEqual(self.log()[0], "hoc: đổi nguồn")
         self.assertIsNotNone(kq["commit"])
-        trithuc.go("chung", m, "2026-12-11", self.dl)
+        trithuc.go("chung", m, NGAY, self.dl)
         with self.assertRaises(trithuc.LoiTriThuc):
-            trithuc.doi_nguon("chung", m, self.lk(a), "2026-12-11", self.dl)
+            trithuc.doi_nguon("chung", m, self.lk(a), NGAY, self.dl)
 
     # giữ → nguồn đổi sang bản mới, mã dòng giữ, hết chờ rà; 01 commit hoc:; lượt AI không công cụ, chữ trong khung
     def test_giu(self):
