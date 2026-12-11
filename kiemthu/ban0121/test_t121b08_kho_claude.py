@@ -258,6 +258,9 @@ class KiemMoc(NenT08):
 
     def test_grep_glob(self):
         self.assertIsNone(chay_moc(self.tep_pv, self.v("Grep", pattern="Doanh", path=str(self.kho))))
+        r = chay_moc(self.tep_pv, self.v("Grep", pattern="Doanh", path=str(self.kho), output_mode="content"))
+        self.assertEqual((r["permissionDecision"], r["permissionDecisionReason"]), ("deny", moc_kho.LY_DO["grep_noidung"]))
+        self.assertIsNone(chay_moc(self.tep_pv, self.v("Grep", pattern="Doanh", path=str(self.kho), output_mode="count")))
         self.assertIsNone(chay_moc(self.tep_pv, self.v("Glob", pattern="*.md", path=str(self.kho))))
         (self.kho / "mocoi.md").write_text("x", encoding="utf-8")                           # mục lạ → không lọc được từng tệp
         for ten, ts in (("Grep", {"pattern": "x", "path": str(self.kho)}), ("Glob", {"pattern": "*", "path": str(self.kho)})):

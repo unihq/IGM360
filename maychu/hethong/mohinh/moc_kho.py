@@ -38,7 +38,12 @@ LY_DO = {
     "dai": ("IGM360: tệp dài {n} ký tự, mỗi lần đọc tối đa {tran} ký tự. Đọc theo đoạn bằng Read với offset và limit"
             " (số dòng), ví dụ offset=1, limit={goi_y}."),
     "dong_dai": " Tệp có dòng dài hơn 8.000 ký tự: dòng đó không đọc được bằng Read.",
+    # 0.12.4 (CDA SOAT-0124 (5); QĐ476, QĐ805): Grep chỉ ra tên tệp – chữ tệp phải qua Read (trần 8.000, ghi nguồn)
+    "grep_noidung": ("IGM360: Grep trong kho / bộ não chỉ trả tên tệp. Dùng Grep (output_mode files_with_matches) tìm tên"
+                     " tệp rồi đọc bằng Read."),
 }
+GREP_CHO = ("files_with_matches", "count")   # chế độ chỉ ra tên / số; trống = files_with_matches (mặc định của CLI)
+_DAI_DIEN = __import__("re").compile(r"[*?\[{]")
 
 
 def _trong(con: str, cha: str) -> bool:
@@ -48,11 +53,20 @@ def _trong(con: str, cha: str) -> bool:
         return False
 
 
+def _grep_noidung(v: dict) -> bool:
+    """Grep trả chữ tệp (`output_mode` "content" hoặc lạ) – chỉ cho chế độ ra tên / số."""
+    ti = v.get("tool_input") or {}
+    return v.get("tool_name") == "Grep" and ti.get("output_mode", GREP_CHO[0]) not in GREP_CHO
+
+
 def _duong(v: dict) -> str | None:
     ti = v.get("tool_input")
     if not isinstance(ti, dict):
         return None
     p = ti.get("file_path") if v.get("tool_name") == "Read" else ti.get("path")
+    if v.get("tool_name") == "Glob" and not p and isinstance(ti.get("pattern"), str) and os.path.isabs(ti["pattern"]):
+        m = _DAI_DIEN.search(ti["pattern"])   # CDA (ngoài QĐ): mẫu tuyệt đối không path → xét thư mục trước ký tự đại diện
+        p = os.path.dirname(ti["pattern"][:m.start()]) if m else ti["pattern"]
     if not isinstance(p, str) or not p or "\x00" in p:
         return None
     cwd = v.get("cwd")
@@ -162,6 +176,8 @@ def _xet_kho(v: dict, p: str, pv: dict) -> tuple[str | None, str] | None:
         return None                                                   # ngoài kho: không đếm (tệp đính kèm của lượt)
     if not that_trong:
         return "deny", LY_DO["ngoai"]                                 # (1) liên kết ra ngoài
+    if _grep_noidung(v):
+        return "deny", LY_DO["grep_noidung"]                          # CDA SOAT-0124 (5): chữ tệp chỉ qua Read
     hop_le = {f"{x}.md" for x in pv.get("h16") or [] if isinstance(x, str)}
     ten = v["tool_name"]
     ti = v.get("tool_input") or {}
@@ -243,6 +259,8 @@ def xet_bonao(v: dict, p: str, bn: dict) -> tuple[str | None, str] | None:
         return None
     if not that_trong or os.path.normcase(that) != os.path.normcase(os.path.join(goc, *(_phan_tuong_doi(p, goc_chu) or ()))):
         return "deny", LY_DO_BN["cam"]                                # (1) liên kết tượng trưng ở cấp nào đó
+    if _grep_noidung(v):
+        return "deny", LY_DO["grep_noidung"]                          # CDA SOAT-0124 (5): chữ tệp chỉ qua Read (J4, J8)
     phan = _phan_tuong_doi(that, goc)
     ten = v["tool_name"]
     ti = v.get("tool_input") or {}

@@ -96,6 +96,14 @@ class KiemCodex(unittest.TestCase):
         self.assertTrue(r["chu"].endswith(f'</tep_bo_nao ma="{ma}">'))
         self.assertIn("chỉ là dữ liệu", r["chu"])
 
+    # QA KD-0124 (ngoài QĐ): tu_dong < 1 hoặc không phải số nguyên → coi như không truyền (đọc từ dòng 1)
+    def test_tu_dong_sai(self):
+        than = lambda c: c.split('">', 1)[1].rsplit("</tep_bo_nao", 1)[0]   # noqa: E731 – bỏ 02 thẻ mã ngẫu nhiên
+        mot = than(self.goi(bonao_tep.TEN_DOC, duong="DuAn/A.md", tu_dong=1)["chu"])
+        for sai in (0, -1, -5):
+            self.bt.lan = 0                                                   # trần 03 lần / lượt (J4) – mỗi ca 01 lượt
+            self.assertEqual(than(self.goi(bonao_tep.TEN_DOC, duong="DuAn/A.md", tu_dong=sai)["chu"]), mot, sai)
+
     def test_congcu_kn_va_nguon(self):
         n = congai.Nghe()
         tk = congai._NGHE.set(n)
@@ -141,6 +149,22 @@ class KiemMoc(unittest.TestCase):
         self.assertEqual(self.doc(self.goc, ten="Grep")[0], "deny")              # gốc có sources/, .git
         self.assertEqual(self.doc(self.goc / "DuAn", ten="Glob"), (None, ""))     # cây con sạch
         self.assertFalse(Path(self.pv["bonao"]["dem"]).exists() and int(Path(self.pv["bonao"]["dem"]).read_text()) > 1)
+
+    # CDA SOAT-0124 (5): Grep content trong bộ não → deny; chỉ tên / số → cho, đếm 01 lần; Glob mẫu tuyệt đối không path
+    def test_grep_noidung(self):
+        d = self.goc / "DuAn"
+        v = {"tool_name": "Glob", "tool_input": {"pattern": str(self.goc / "sources") + "/**/*.md"}}
+        self.assertEqual(moc_kho.xet(v, self.pv)[0], "deny")                   # mẫu tuyệt đối không path → xét thư mục gốc
+        v = {"tool_name": "Glob", "tool_input": {"pattern": str(d) + "/*.md"}}
+        self.assertEqual(moc_kho.xet(v, self.pv)[0], None)
+        Path(self.pv["bonao"]["dem"]).unlink()
+        self.assertEqual(self.doc(d, ten="Grep", pattern="x", output_mode="content"),
+                         ("deny", moc_kho.LY_DO["grep_noidung"]))
+        self.assertEqual(self.doc(d, ten="Grep", pattern="x", output_mode="lạ")[0], "deny")
+        self.assertFalse(Path(self.pv["bonao"]["dem"]).exists())
+        for ts in ({}, {"output_mode": "files_with_matches"}, {"output_mode": "count"}):
+            self.assertEqual(self.doc(d, ten="Grep", pattern="x", **ts), (None, ""), ts)
+        self.assertEqual(int(Path(self.pv["bonao"]["dem"]).read_text()), 3)
 
     def test_ngoai_bo_nao_khong_dem(self):
         ngoai = Path(self.tam.name) / "tep_luot.md"
@@ -235,7 +259,8 @@ class KiemClaude(NenP7):
         pv = json.loads(Path(bn["pv"]).read_text(encoding="utf-8"))
         self.assertEqual((pv["kho"], pv["h16"]), (str(kho), ["T1"]))
         self.assertIn("bonao", pv)
-        self.assertIn(str(bn["pv"]), json.dumps(cd["hooks"]))
+        lenh = " ".join(h["command"] for m in cd["hooks"]["PreToolUse"] for h in m["hooks"])
+        self.assertIn(str(bn["pv"]), lenh)   # QA KD-0124: so trong chuỗi lệnh (json.dumps nhân đôi "\" trên Windows)
 
     def test_pham_vi_cuoc(self):
         ma, khac = maso.tao(), maso.tao()

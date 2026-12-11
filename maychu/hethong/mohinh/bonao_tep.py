@@ -283,7 +283,7 @@ class BonaoTep:
         dong = chu.splitlines()
         tran = TRAN_DOC - len(_khung("doc", ""))
         tu = ts.get("tu_dong")
-        tu = tu if isinstance(tu, int) and not isinstance(tu, bool) else None
+        tu = tu if isinstance(tu, int) and not isinstance(tu, bool) and tu >= 1 else None   # QA KD-0124: < 1 không nhận
         tk = ts.get("tu_kytu")
         tk = tk if isinstance(tk, int) and not isinstance(tk, bool) and tk >= 0 else 0
         if tu is None and len(chu) > tran:                            # tệp dài: mục lục tiêu đề `#`
