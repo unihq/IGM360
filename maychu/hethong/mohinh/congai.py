@@ -674,11 +674,17 @@ class Nghe:
         # Claude `Read` qua móc) – bỏ khi sang nguồn / tài khoản kế (`lam_lai`)
         self.kho: list[dict] = []
         self._khoa_kho = threading.Lock()
+        self.tep: list[str] = []   # 0.12.4 T124-10 (QĐ476; CDA J8): tệp bộ não nguồn đang trả lời đã đọc (đường đã kiểm)
 
     def them_kho(self, ds) -> None:
         from maychu.hethong.mohinh import kho_chen
         with self._khoa_kho:
             self.kho = kho_chen.gop_nguon(self.kho, ds)
+
+    def them_tep(self, ds) -> None:
+        from maychu.hethong.mohinh import bonao_tep
+        with self._khoa_kho:
+            self.tep = bonao_tep.gop_nguon(self.tep, ds)
 
     def them_chu(self, them: str) -> None:
         if them:
@@ -703,11 +709,12 @@ class Nghe:
     def lam_lai(self) -> None:
         """CDA (5): nguồn trước đã đẩy chữ rồi không trả lời xong → trang bỏ phần đã hiện.
         T7-05 (CDA N-T705-1): cả khi nguồn trước chỉ mới chạy bước / gom link (0 chữ) – bỏ cả 03 và phát `lam_lai`."""
-        if self.chu or self.nguon or self.co_buoc or self.kho:   # M11 (CDA 6.27 (a)): lần hỏng chỉ mới đọc kho cũng bỏ
+        if self.chu or self.nguon or self.co_buoc or self.kho or self.tep:   # M11 (CDA 6.27 (a)); T124-10: cả tệp bộ não
             self.chu.clear()
             self.nguon.clear()   # T7-05: nguồn web theo nguồn AI đã trả lời
             with self._khoa_kho:
                 self.kho = []
+                self.tep = []
             self.co_buoc = False
             self.phat("lam_lai")
 
@@ -942,8 +949,8 @@ class _CongCuKn:
     tóm (`lichsu` = gói lượt của chính cuộc), `igm360_doc_tep` khi lượt có tệp > 20.000 ký tự (`tep` = bảng tệp của lượt)."""
 
     def __init__(self, thumuc=None, kn: bool = True, lichsu: dict | None = None, tep: list | None = None,
-                 thu_muc_luot=None, cua_so: int | None = None, kho: dict | None = None):
-        from maychu.hethong.mohinh import docchu, kho_congcu, kynang
+                 thu_muc_luot=None, cua_so: int | None = None, kho: dict | None = None, bonao: dict | None = None):
+        from maychu.hethong.mohinh import bonao_tep, docchu, kho_congcu, kynang
         # N-C3b1-2 (CDA SOAT-C3b1): trần TỔNG ký tự trả qua 02 công cụ P13 / lượt = cửa sổ × 79 // 100 − độ dài câu đã gửi
         self.cua_so = int(cua_so or lichsu_tc.CUA_SO_THIEU)
         self.do_dai_cau = 0
@@ -956,7 +963,10 @@ class _CongCuKn:
         self.khai = (kynang.khai_congcu() if self.co_kn else []) + \
             ([lichsu_tc.khai_doc_lichsu()] if lichsu is not None else []) + \
             ([docchu.khai_doc_tep()] if self.bang_tep else []) + \
-            (kho_congcu.khai() if kho else [])
+            (kho_congcu.khai() if kho else []) + \
+            (bonao_tep.khai() if bonao else [])
+        # 0.12.4 T124-10 (QĐ469, QĐ470; CDA 6.37.8 J3, J4): 02 công cụ liệt kê / đọc tệp bộ não của cuộc, đếm riêng với kho
+        self.btc, self.bn = bonao_tep, (bonao_tep.BonaoTep(bonao) if bonao else None)
         # 0.12.1b T121b-07 (QĐ543 K2, QĐ805; CDA 6.5 A1, A3–A6, A8): 02 công cụ tìm / đọc kho của project cuộc
         self.kcc, self.kho = kho_congcu, (kho_congcu.KhoCongCu(kho) if kho else None)
         self.lan = 0
@@ -1002,6 +1012,16 @@ class _CongCuKn:
                 if n is not None and r.get("nguon"):   # M11 (C2): chỉ lần trả thành công tới AI mới ghi nguồn
                     n.them_kho(r["nguon"])
             return _tra_cc(r["chu"], r["ok"])
+        if self.bn is not None and ten in (self.btc.TEN_DS, self.btc.TEN_DOC):
+            r = self.bn.xu_ly(ten, p.get("arguments"))   # J4: bộ đếm 03 lần riêng của tệp bộ não
+            if r["ok"]:
+                if self.da_doc + len(r["chu"]) > self.tran_tong:
+                    return _tra_cc(lichsu_tc.CHU["N43"].format(n=lichsu_tc.so_cham(self.tran_tong)), False)
+                self.da_doc += len(r["chu"])
+                n = _NGHE.get()
+                if n is not None and r.get("tep"):   # J8 / QĐ476: chỉ lần trả thành công mới ghi nguồn
+                    n.them_tep([r["tep"]])
+            return _tra_cc(r["chu"], r["ok"])
         if ten == lichsu_tc.CHU["N19"] and self.goi_ls is not None:
             return self._doc_moi(lambda: lichsu_tc.doc_lichsu(self.goi_ls, p.get("arguments")), lichsu_tc.CHU["N22_loi"])
         if ten == self.dc.CHU_DOCTEP["N23"] and self.bang_tep:
@@ -1033,6 +1053,8 @@ class _CongCuKn:
         N32 (tên gốc lấy từ bảng tệp của lượt) – không lấy chữ thô AI gửi."""
         if self.kho is not None and it.get("tool") in (self.kcc.TEN_TIM, self.kcc.TEN_DOC):
             return self.kho.chu_buoc(it.get("tool"), it.get("arguments"))   # A8: tên từ bảng H16 đã kiểm
+        if self.bn is not None and it.get("tool") in (self.btc.TEN_DS, self.btc.TEN_DOC):
+            return self.bn.chu_buoc(it.get("tool"), it.get("arguments"))   # J8: đường đã kiểm, 0 chữ thô AI gửi
         if it.get("tool") == lichsu_tc.CHU["N19"]:
             k = lichsu_tc.khoang_luot(it.get("arguments"))
             return lichsu_tc.CHU["N31"][0].format(tu=k[0], den=k[1]) if k else lichsu_tc.CHU["N31"][1]
@@ -1484,13 +1506,15 @@ def _congcu_luot(taikhoan: int):
     tm = _THUMUC_LUOT.get()
     bang = ((_TEP.get() or {}).get("cc") or []) if tm is not None else []
     pv = _KHO_PV.get()   # 0.12.1b T121b-07: lượt Trò chuyện thuộc project có kho
-    if not kc and goi_ls is None and not bang and not pv:
+    bnp = _BN_PV.get()   # 0.12.4 T124-10: lượt Trò chuyện có bộ não
+    if not kc and goi_ls is None and not bang and not pv and not bnp:
         return None
     thumuc = kc.get("thumuc") if kc else _DL_GOI.get()
     try:
         if not _congcu_dat(taikhoan, thumuc):
             return None
-        return _CongCuKn(thumuc, kn=bool(kc), lichsu=goi_ls, tep=bang, thu_muc_luot=tm, cua_so=ls.get("cua_so"), kho=pv)
+        return _CongCuKn(thumuc, kn=bool(kc), lichsu=goi_ls, tep=bang, thu_muc_luot=tm, cua_so=ls.get("cua_so"), kho=pv,
+                         bonao=bnp)
     except Exception:  # noqa: BLE001
         return None
 
@@ -1753,8 +1777,63 @@ def doc_ghi_kho(kc: dict | None) -> list[dict]:
         return []
 
 
+# T124-10 (J2): bộ não của lượt Trò chuyện Claude (`bonao_claude`) – `_goi_claude_ld` đặt 01 lần / lượt, sau `_KHO_CL`.
+_BN_CL: contextvars.ContextVar = contextvars.ContextVar("igm360_bonao_claude", default=None)
+
+
+def _bn_tran() -> int:
+    from maychu.hethong.mohinh import bonao_tep
+    return bonao_tep.TRAN_DS
+
+
+def bonao_claude(pv: dict | None, thumuc_luot: Path | None, kc: dict | None = None) -> dict | None:
+    """0.12.4 T124-10 (QĐ469, QĐ470; CDA 6.37.8 J1–J8): lượt Trò chuyện Claude có bộ não → {goc, bo, cam, pv, chu, ghi}:
+      `goc` `bonao/<mã của cuộc>/` (`--add-dir`, chỉ đọc); `bo` tên mục cấp gốc dữ liệu (`bonao`) thay bằng luật anh em;
+      `cam` luật `Read` cho bộ não khác / mục lạ ở `bonao/`, cộng vùng cấm trong bộ não (`bonao_tep.luat_cam`: `.git`, tên
+      `_` / `.`, `sources/` trừ nhánh kho của lượt) – thay `kc["cam"]` (luật đó chặn mọi tệp bộ não ngoài `sources/`);
+      `pv` tệp phạm vi GỘP (khóa của kho nếu có + `bonao` {goc, dem, ghi}) cho móc `moc_kho`; `chu` khối danh sách tệp.
+    Tên lạ ở `bonao/` → không mở (01 dòng nhật ký máy chủ). Lỗi bất kỳ → None, lượt chạy với luật cũ."""
+    if not pv or thumuc_luot is None:
+        return None
+    import logging
+    try:
+        from maychu.dulieu import bonao
+        from maychu.hethong.mohinh import bonao_tep
+        goc_dl = Path(thumuc_luot).parent.parent
+        g = bonao.thumuc(pv["ma"], pv.get("thumuc"))
+        if not g.is_dir() or g.is_symlink():
+            return None
+        phan = g.relative_to(goc_dl).parts
+        cam = []
+        cap = goc_dl / phan[0]
+        for buoc in phan[1:]:
+            con = sorted(cap.iterdir(), key=lambda x: x.name)
+            if any(not _TEN_KHO_AN_TOAN.fullmatch(x.name) for x in con):
+                logging.getLogger(__name__).warning("Không mở bộ não cho lượt Claude: có tên lạ ở cấp %d", len(cap.relative_to(goc_dl).parts))
+                return None
+            cam += [_luat_doc(x) for x in con if x.name != buoc]
+            cap = cap / buoc
+        cam += [_luat_doc(x) for x in bonao_tep.luat_cam(g, Path(kc["kho"]) if kc else None)]
+        thu_dau = loidan.tao_thumuc(goc_dl / loidan.TAM_LUOT / loidan.DUYET / Path(thumuc_luot).name)
+        (thu_dau / "bonao_dem").unlink(missing_ok=True)
+        (thu_dau / "bonao_ghi").unlink(missing_ok=True)
+        gop = {}
+        if kc:
+            try:
+                gop = json.loads(Path(kc["pv"]).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return None
+        gop["bonao"] = {"goc": str(g), "dem": str(thu_dau / "bonao_dem"), "ghi": str(thu_dau / "bonao_ghi")}
+        tep_pv = loidan.ghi_tep(thu_dau / "bonao.json", json.dumps(gop))
+        return {"goc": g, "bo": phan[0], "cam": cam, "pv": tep_pv, "chu": bonao_tep.khoi_claude(g, os.urandom(8).hex()),
+                "ghi": str(thu_dau / "bonao_ghi")}
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("Không mở bộ não cho lượt Claude (dựng luật lỗi)", exc_info=True)
+        return None
+
+
 def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None, ghi_tep: bool = False, nhanh: bool = False,
-                   nen: bool = False, kc: dict | None = None) -> str:
+                   nen: bool = False, kc: dict | None = None, bn: dict | None = None) -> str:
     """01 JSON cho `--settings` của lượt trò chuyện Claude (F10). `them`: khóa khác gộp vào cùng JSON (PD64 `fastMode`).
     PD75 (CDA phiếu 18 mục 11 – lớp chặn thứ 02 cho `tam_luot/`): `deny` thêm `_loidan/`, `_cho/` và mọi thư mục lượt
     khác đang có lúc mở lượt (trừ thư mục của chính lượt). JSON LUÔN ghi ra tệp `tam_luot/_loidan/<mã lượt>.settings.json`
@@ -1784,13 +1863,13 @@ def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None, gh
     except OSError:
         khac = []
     cam = []
-    if kc:
-        muc = [x for x in muc if x.name != kc["bo"]]
+    if kc or bn:   # T124-10: lượt có bộ não – luật anh em của bộ não thay luật của kho (`bonao_claude` đã gồm nhánh kho)
+        muc = [x for x in muc if x.name != (bn or kc)["bo"]]
     for p in [*muc, *(tam / x for x in TAM_CO_TEN), *khac, *_thumuc_dangnhap()]:
         luat = _luat_doc(p)
         if luat not in cam:
             cam.append(luat)
-    for luat in (kc or {}).get("cam") or []:
+    for luat in (bn or kc or {}).get("cam") or []:
         if luat not in cam:
             cam.append(luat)
     cd = {"permissions": {"blockReadsOutsideWorkingDirectories": True, "deny": cam}}
@@ -1805,13 +1884,13 @@ def _caidat_claude(thumuc_luot: Path | None = None, them: dict | None = None, gh
         dau = loidan.tao_thumuc(tam / loidan.DUYET / chinh)
         cd["hooks"] = {"PreToolUse": [{"matcher": "Write|Edit",
                                        "hooks": [{"type": "command", "command": _lenh_moc(dau, Path(thumuc_luot))}]}]}
-    if kc:
-        luat_kho = _luat_doc(kc["kho"])
-        cd["permissions"]["allow"] = [luat_kho]
-        cd["permissions"]["deny"] = cd["permissions"]["deny"] + ["Edit(" + luat_kho[len("Read("):]]
+    if kc or bn:
+        cho = [_luat_doc(x) for x in ((kc or {}).get("kho"), (bn or {}).get("goc")) if x]
+        cd["permissions"]["allow"] = cho
+        cd["permissions"]["deny"] = cd["permissions"]["deny"] + ["Edit(" + x[len("Read("):] for x in cho]
         cd["permissions"]["blockWritesOutsideWorkingDirectories"] = True
-        cd.setdefault("hooks", {}).setdefault("PreToolUse", []).append(
-            {"matcher": "Read|Grep|Glob", "hooks": [{"type": "command", "command": _lenh_moc_kho(kc["pv"])}]})
+        cd.setdefault("hooks", {}).setdefault("PreToolUse", []).append(   # T124-10: 01 móc, tệp phạm vi gộp kho + bộ não
+            {"matcher": "Read|Grep|Glob", "hooks": [{"type": "command", "command": _lenh_moc_kho((bn or kc)["pv"])}]})
     cd["fastMode"] = bool(nhanh)
     for k, v in (them or {}).items():
         cd[k] = v
@@ -1974,6 +2053,8 @@ def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None)
     tiep = _TIEP.get() if cli is None and _THUMUC_LUOT.get() is not None else None
     # T121b-08: 01 lần / lượt (Đ1: Trò chuyện thuộc project, không chạy tiếp, không kiểm bản CLI)
     kkc = _KHO_CL.set(kho_claude(_KHO_PV.get(), luot_tc) if luot_tc is not None and not tiep else None)
+    # T124-10 (J2): thư mục bộ não của cuộc chỉ đọc (sau kho – luật bộ não thay luật anh em của kho)
+    kbn = _BN_CL.set(bonao_claude(_BN_PV.get(), luot_tc, _KHO_CL.get()) if luot_tc is not None and not tiep else None)
     kn = None
     if tiep:   # P19 PD81 (D2): chạy tiếp phiên cũ sau khi bấm duyệt – `--resume <mã phiên H14>`, KHÔNG gửi câu (stdin rỗng)
         lenh += ["--resume", tiep["ma_phien"]]
@@ -1985,6 +2066,8 @@ def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None)
         kc = _KHO_CL.get()
         if kc:
             cau = cau + "\n\n" + kc["chu"]   # T121b-08: đường thư mục kho + mã – tên (trong khung)
+        if _BN_CL.get():
+            cau = cau + "\n\n" + _BN_CL.get()["chu"]   # T124-10: đường bộ não + danh sách tệp (trong khung)
         kn = _KN_A.get() if cli is None and _THUMUC_LUOT.get() is None else None   # PD34 (A): lượt không phải trò chuyện
         if kn:
             cau = cau + "\n\n" + kn["chen"]
@@ -1996,10 +2079,14 @@ def _goi_claude_ld(taikhoan: int, cau: str, mohinh: str | None, cli: str | None)
         n = _NGHE.get() if cli is None else None
         if n is not None and _KHO_CL.get():   # M11 (C3–C5): lần chạy Claude trả lời được → nguồn tự đọc của chính lần này
             n.them_kho(doc_ghi_kho(_KHO_CL.get()))
+        if n is not None and _BN_CL.get():   # T124-10 (J8): tệp bộ não lần chạy này đã đọc (móc ghi, máy chủ kiểm lại)
+            from maychu.hethong.mohinh import bonao_tep
+            n.them_tep(bonao_tep.doc_ghi(_BN_CL.get()["ghi"], _BN_CL.get()["goc"]))
         if kn:
             kq["kynang_dung"] = _dung_a(kn)   # PD33 cách A; C1: 01 kỹ năng + 01 phụ lục, E1: kèm kieu / goc
         return kq
     finally:
+        _BN_CL.reset(kbn)
         _KHO_CL.reset(kkc)
         loidan.xoa_tep(tep)   # tệp sót (bị giữ trên Windows) để `loidan.don_tam_luot` dọn
 
@@ -2128,20 +2215,22 @@ def _goi_codex_nen(taikhoan: int, cau: str, mohinh: str | None, env: dict) -> di
             "hanmuc": hm, "mohinh_bao": a["mohinh_bao"] or _mohinh_codex(tm), "kynang_dung": [], "tocdo": None}
 
 
-def co_claude_tc(luot_tc: Path | None, tra_web: bool, ghi_tep: bool, nhanh: bool = False, kc: dict | None = None) -> list:
+def co_claude_tc(luot_tc: Path | None, tra_web: bool, ghi_tep: bool, nhanh: bool = False, kc: dict | None = None,
+                 bn: dict | None = None) -> list:
     """Cờ công cụ của lượt trò chuyện Claude (QĐ195; PD18; P19 PD76 – 03 nhóm). 01 chỗ dựng cho lượt thật và bộ thử E1–E8
     (`thu_defer`, S1). `ghi_tep` chỉ khi có thư mục lượt (C6 bắt buộc). T121b-08 `kc` (`kho_claude`): + `--add-dir` đúng
     thư mục kho (Đ1); không có thư mục lượt thì bỏ."""
     web = "," + CONGCU_TRA_WEB if tra_web else ""
     kc = kc if luot_tc is not None else None
-    them = ["--add-dir", str(kc["kho"])] if kc else []
+    bn = bn if luot_tc is not None else None
+    them = (["--add-dir", str(kc["kho"])] if kc else []) + (["--add-dir", str(bn["goc"])] if bn else [])   # T124-10 J2
     if ghi_tep and luot_tc is not None:
         return ["--tools", CONGCU_LUOT + "," + CONGCU_HOI + web, "--allowedTools", CONGCU_LUOT + web, *CO_KHONG_HOI,
                 "--disallowedTools", CONGCU_CAM_GHI, "--strict-mcp-config",
-                "--settings", _caidat_claude(luot_tc, ghi_tep=True, nhanh=nhanh, kc=kc), *them]
+                "--settings", _caidat_claude(luot_tc, ghi_tep=True, nhanh=nhanh, kc=kc, bn=bn), *them]
     cc = CONGCU_LUOT + web
     return ["--tools", cc, "--allowedTools", cc, "--disallowedTools", CONGCU_CAM, "--strict-mcp-config",
-            "--settings", _caidat_claude(luot_tc, nhanh=nhanh, kc=kc), *them]
+            "--settings", _caidat_claude(luot_tc, nhanh=nhanh, kc=kc, bn=bn), *them]
 
 
 def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cli: str | None,
@@ -2154,7 +2243,8 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
     nh = _NHANH.get() is True and cli is None   # T8-06: cuộc bật Trả lời nhanh
     ho = nh and danhmuc_mohinh.nhanh_claude(mohinh, _DL_GOI.get())   # R6-1: mô hình không hỗ trợ → gửi false (Opus 4.8 API từ chối)
     if _TRA_WEB.get() or luot_tc is not None:   # lượt trò chuyện (QĐ195; PD18 – QĐ440, QĐ616)
-        lenh += co_claude_tc(luot_tc, bool(_TRA_WEB.get()), ghi_tep, ho, kc=_KHO_CL.get() if cli is None else None)
+        lenh += co_claude_tc(luot_tc, bool(_TRA_WEB.get()), ghi_tep, ho, kc=_KHO_CL.get() if cli is None else None,
+                             bn=_BN_CL.get() if cli is None else None)
     else:
         lenh += ["--max-turns", "1", *CLAUDE_KHONG_CONGCU, "--settings", _caidat_claude(nen=True)]   # QĐ374 (c); T8-06 R6-2
     if mohinh:
@@ -2733,6 +2823,8 @@ _BONAO: contextvars.ContextVar = contextvars.ContextVar("igm360_bonao_chen", def
 # 0.12.1b T121b-07 (QĐ543 K2; CDA 6.5 A5): phạm vi 02 công cụ kho {h15, ma, thumuc} (`kho_congcu.pham_vi`) – chỉ lượt Trò
 # chuyện không phải chạy tiếp; đường app-server có người nghe mới khai (`_congcu_luot`). Việc nền, Gọi thử: None.
 _KHO_PV: contextvars.ContextVar = contextvars.ContextVar("igm360_kho_congcu", default=None)
+# 0.12.4 T124-10 (QĐ469, QĐ470; CDA 6.37.8 J7): phạm vi tệp bộ não {ma, thumuc} (`bonao_tep.pham_vi`) – như `_KHO_PV`
+_BN_PV: contextvars.ContextVar = contextvars.ContextVar("igm360_bonao_tep", default=None)
 
 
 def _them_kho(cau: str) -> str:
@@ -2749,7 +2841,8 @@ def _tru_cho(loai: str | None, co_congcu: bool) -> int:
     if loai == "goi_claude":
         return (len(ld.get("codinh") or "") + len(ld.get("dong") or "") + (len(_KHO.get()) + 2 if _KHO.get() else 0)
                 + (len(_BONAO.get()) + 2 if _BONAO.get() else 0)   # T123-04
-                + (KHO_DS_TRAN + 2 if _KHO_PV.get() else 0))   # T121b-08: giữ chỗ khối danh sách kho (`kho_claude`)
+                + (KHO_DS_TRAN + 2 if _KHO_PV.get() else 0)   # T121b-08: giữ chỗ khối danh sách kho (`kho_claude`)
+                + (_bn_tran() + 2 if _BN_PV.get() else 0))   # T124-10: giữ chỗ khối danh sách tệp bộ não
     if loai == "goi_chatgpt" and co_congcu:   # dự kiến công cụ `_congcu_luot` sẽ khai (cùng điều kiện)
         return _do_dai_chen(ld, *_chen_codex(bool((_TEP.get() or {}).get("cc")) and _THUMUC_LUOT.get() is not None,
                                              _KN_CC.get() is not None))
@@ -2895,7 +2988,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
         client=None, nguoi_id=None, ma_luot=None, tep=None, cau_kn: str | None = None, hoithoai_id=None,
         luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False,
         lichsu: dict | None = None, muc_cuoc: str | None = None, nhanh: bool = False, muc_thap: bool = False,
-        kho: str | None = None, kho_pv: dict | None = None, bonao: str | None = None) -> dict:
+        kho: str | None = None, kho_pv: dict | None = None, bonao: str | None = None, bonao_pv: dict | None = None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -2938,6 +3031,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     khv = _KHO.set(kho if la_tc and not ma_phien and kho else None)   # T121b-02 (A5): chỉ Trò chuyện, không lượt chạy tiếp
     bnv = _BONAO.set(bonao if la_tc and not ma_phien and bonao else None)   # T123-04 (CDA 04-7): như trên
     kpv = _KHO_PV.set(kho_pv if la_tc and not ma_phien and kho_pv else None)   # T121b-07 (A5): như trên
+    bpv = _BN_PV.set(bonao_pv if la_tc and not ma_phien and bonao_pv else None)   # T124-10 (J7): như trên
     try:
         try:
             kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client,
@@ -2954,6 +3048,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
             kynang.ghi_dung(kq["kynang_dung"], thumuc)   # PD33: nguồn duy nhất F04
         return kq
     finally:
+        _BN_PV.reset(bpv)
         _KHO_PV.reset(kpv)
         _BONAO.reset(bnv)
         _KHO.reset(khv)

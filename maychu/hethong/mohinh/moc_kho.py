@@ -131,19 +131,35 @@ def _khoang(p: str, offset, limit) -> int:
 
 
 def xet(v, pv: dict | None) -> tuple[str | None, str]:
-    """(quyết định, lý do); None = không trả quyết định."""
+    """(quyết định, lý do); None = không trả quyết định. 0.12.4 T124-10: tệp phạm vi có thể chỉ có kho, chỉ có `bonao`, hoặc
+    cả 02 (kho nằm trong bộ não – xét kho trước)."""
     if not isinstance(v, dict) or v.get("tool_name") not in CONGCU:
         return None, ""
-    if not pv or not isinstance(pv.get("kho"), str):
+    co_kho = isinstance(pv, dict) and isinstance(pv.get("kho"), str)
+    bn = pv.get("bonao") if isinstance(pv, dict) and isinstance(pv.get("bonao"), dict) else None
+    if not co_kho and not bn:
         return "deny", LY_DO["ngoai"]
-    kho = os.path.realpath(pv["kho"])
     p = _duong(v)
     if p is None:
         return None, ""                                               # không đường: CLI xét theo thư mục làm việc
+    if co_kho:
+        kq = _xet_kho(v, p, pv)
+        if kq is not None:
+            return kq
+    if bn:
+        kq = xet_bonao(v, p, bn)
+        if kq is not None:
+            return kq
+    return None, ""                                                   # ngoài kho, ngoài bộ não (tệp đính kèm của lượt)
+
+
+def _xet_kho(v: dict, p: str, pv: dict) -> tuple[str | None, str] | None:
+    """Luật kho (T121b-08, M11, M14); None = đường không thuộc kho."""
+    kho = os.path.realpath(pv["kho"])
     that = os.path.realpath(p)
     chu_trong, that_trong = _trong(p, os.path.abspath(pv["kho"])) or _trong(p, kho), _trong(that, kho)
     if not chu_trong and not that_trong:
-        return None, ""                                               # ngoài kho: không đếm (tệp đính kèm của lượt)
+        return None                                                   # ngoài kho: không đếm (tệp đính kèm của lượt)
     if not that_trong:
         return "deny", LY_DO["ngoai"]                                 # (1) liên kết ra ngoài
     hop_le = {f"{x}.md" for x in pv.get("h16") or [] if isinstance(x, str)}
@@ -182,6 +198,97 @@ def xet(v, pv: dict | None) -> tuple[str | None, str]:
     except (OSError, KeyError, TypeError):
         return "deny", LY_DO["het_lan"]
     return None, ""
+
+
+# ---- 0.12.4 T124-10 (QĐ469, QĐ470; CDA phiếu 24 mục 6.37.8 J2, J4, J6, J8): bộ não của cuộc (`--add-dir`, chỉ đọc)
+# Luật tên = `bonao_tep.ten_duoc` (móc chỉ dùng thư viện chuẩn nên viết lại ở đây; bài kiểm so 02 bản).
+_PHAN_BN = __import__("re").compile(r"[0-9A-Za-z][0-9A-Za-z._-]{0,99}")
+DUOI_BN = (".md", ".txt")
+QUET_BN = 2000
+LY_DO_BN = {
+    "cam": "IGM360: tệp / thư mục này không đọc được (vùng chỉ máy chủ dùng, tên lạ hoặc liên kết). Chỉ đọc tệp .md / .txt có"
+           " trong danh sách bộ não của câu hỏi.",
+    "het_lan": "IGM360: đã đọc tệp bộ não 03 lần trong lượt này. Trả lời bằng phần đã đọc.",
+    "quet": ("IGM360: không tìm / liệt kê được thư mục bộ não này (có mục không đọc được bên trong). Đọc từng tệp bằng Read"
+             " theo danh sách bộ não của câu hỏi."),
+}
+
+
+def _ten_bn(phan) -> bool:
+    return bool(phan) and phan[0].casefold() != "sources" and all(
+        _PHAN_BN.fullmatch(x) and x.casefold() not in (".git", "head") for x in phan)
+
+
+def _phan_tuong_doi(p: str, goc: str) -> tuple | None:
+    try:
+        r = os.path.relpath(p, goc)
+    except ValueError:
+        return None
+    if r == ".":
+        return ()
+    phan = tuple(r.replace("\\", "/").split("/"))
+    return None if ".." in phan else phan
+
+
+def xet_bonao(v: dict, p: str, bn: dict) -> tuple[str | None, str] | None:
+    """None = đường không thuộc bộ não. (1) `realpath` ra ngoài / có liên kết tượng trưng → deny; (2) tên từng cấp ngoài luật
+    (vùng `_`, `.`, `.git`, `sources/`) → deny; (3) Read chỉ tệp .md / .txt, ≤ 8.000 ký tự / lần như kho; Grep / Glob chỉ khi cả
+    cây con đọc được hết; (4) đếm riêng ≤ 03 lần / lượt (J4); Read đạt → ghi 01 dòng đường tương đối (J8)."""
+    if not isinstance(bn.get("goc"), str):
+        return None
+    goc_chu, goc = os.path.abspath(bn["goc"]), os.path.realpath(bn["goc"])
+    that = os.path.realpath(p)
+    chu_trong, that_trong = _trong(p, goc_chu) or _trong(p, goc), _trong(that, goc)
+    if not chu_trong and not that_trong:
+        return None
+    if not that_trong or os.path.normcase(that) != os.path.normcase(os.path.join(goc, *(_phan_tuong_doi(p, goc_chu) or ()))):
+        return "deny", LY_DO_BN["cam"]                                # (1) liên kết tượng trưng ở cấp nào đó
+    phan = _phan_tuong_doi(that, goc)
+    ten = v["tool_name"]
+    ti = v.get("tool_input") or {}
+    if ten == "Read":
+        if not phan or not _ten_bn(phan) or not phan[-1].lower().endswith(DUOI_BN) or not os.path.isfile(that):
+            return "deny", LY_DO_BN["cam"]                            # (2)
+        try:
+            co, dmax = _co_ky_tu(that)
+            lim = ti.get("limit")
+            if co > TRAN_DOC and (not isinstance(lim, int) or isinstance(lim, bool) or lim <= 0
+                                  or _khoang(that, ti.get("offset"), lim) > TRAN_DOC):
+                goi_y = max(1, TRAN_DOC // (min(dmax, DONG_TOIDA) + 1))
+                return "deny", LY_DO["dai"].format(n=f"{co:,}".replace(",", "."), tran="8.000", goi_y=goi_y) + (
+                    LY_DO["dong_dai"] if dmax > DONG_TOIDA else "")   # (3)
+        except OSError:
+            return "deny", LY_DO_BN["cam"]
+    else:
+        if phan is None or (phan and not _ten_bn(phan)) or not _cay_sach(that, goc):
+            return "deny", LY_DO_BN["quet"]                           # (3) Grep / Glob
+    ghi = None
+    if ten == "Read" and isinstance(bn.get("ghi"), str) and bn["ghi"]:
+        ghi = (bn["ghi"], "/".join(phan))
+    try:
+        if _dem(bn["dem"], ghi) > TOIDA_LAN:
+            return "deny", LY_DO_BN["het_lan"]                        # (4)
+    except (OSError, KeyError, TypeError, UnicodeError):
+        return "deny", LY_DO_BN["het_lan"]
+    return None, ""
+
+
+def _cay_sach(d: str, goc: str) -> bool:
+    """Cả cây con `d` (thư mục hoặc 01 tệp) chỉ gồm mục đọc được: tên đúng luật, không liên kết, tệp .md / .txt; ≤ QUET_BN mục."""
+    if os.path.isfile(d):
+        ph = _phan_tuong_doi(d, goc)
+        return bool(ph) and _ten_bn(ph) and d.lower().endswith(DUOI_BN) and not os.path.islink(d)
+    dem = 0
+    for g, ds_tm, ds_tep in os.walk(d, followlinks=False):
+        for ten in ds_tm + ds_tep:
+            dem += 1
+            x = os.path.join(g, ten)
+            ph = _phan_tuong_doi(x, goc)
+            if dem > QUET_BN or os.path.islink(x) or not ph or not _ten_bn(ph):
+                return False
+            if ten in ds_tep and not ten.lower().endswith(DUOI_BN):
+                return False
+    return True
 
 
 def chay(argv: list, vao: str) -> str:
