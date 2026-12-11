@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 TIEN_TO = "hoc: người dùng"            # tiền tố commit các thao tác ở màn này (trang Tự học tách "người dùng sửa / gỡ")
 TRAN_LYDO = 300                         # TẠM (CDA 6.37.1 P4 "có trần ký tự"; cùng trần ghi chú thư mục 300 – T9-08)
 LUONGUI_TOIDA = 3                       # Kehoach T124-05: "luôn gửi" ≤ 03 mục còn hiệu lực / bộ não
-NGUON_TC = re.compile(r"^lời người dùng ngày (\d{4}-\d{2}-\d{2})")   # khuôn nguồn mẻ học (`hoc.CHU["nguon"]`)
+NGUON_TC = re.compile(r"^lời người dùng ngày (\d{4}-\d{2}-\d{2})(?:: “(.*)”)?", re.S)   # khuôn nguồn mẻ học (`hoc.CHU["nguon"]`)
 NGUON_ANH = "người dùng ghi"           # khuôn nguồn mục chủ ghi tay (`khungthumuc.NGUON_ANH`)
 _COMMIT = re.compile(r"[0-9a-f]{4,40}")
 
@@ -74,7 +74,7 @@ def _nguon(m, ten: dict) -> dict:
         return {"loai": "tailieu", "ten": [ten[h] for h in dict.fromkeys(h16) if ten.get(h)]}
     t = NGUON_TC.match(m.nguon)
     if t:
-        return {"loai": "trochuyen", "ngay": t.group(1)}
+        return {"loai": "trochuyen", "ngay": t.group(1), "trich": (t.group(2) or "")[:200]}   # T1-07b: lời trích (mẻ học cắt 200)
     if m.nguon == NGUON_ANH:
         return {"loai": "nguoidung"}
     return {"loai": "khac", "chu": m.nguon[:200]}
@@ -104,7 +104,8 @@ def doc(ma: str, loai: str, p: dict, thumuc: Path | None = None) -> dict:
 
     con = sorted((m for m in ds if not m.den or ngay < m.den), key=lambda m: (m.tu, m.ma), reverse=True)
     het = sorted((m for m in ds if m.den and m.den <= ngay), key=lambda m: (m.den, m.ma), reverse=True)
-    return {"loai": loai, "tep": trithuc.TEP[loai], "muc": [ra(m) for m in con], "het": [ra(m) for m in het],
+    from maychu.hethong.giamsat import thongbao
+    return {"loai": loai, "tep": trithuc.TEP[loai], "ten_bonao": thongbao._ten_bonao(ma, thumuc), "muc": [ra(m) for m in con], "het": [ra(m) for m in het],
             "so_hieuluc": len(con), "so_chora": sum(1 for m in con if tt.get(m.ma) == "cho_ra"),
             "so_luongui": sum(1 for m in het_bn if m.luongui and m.con_hieu_luc(ngay)), "luongui_toida": LUONGUI_TOIDA}
 
@@ -206,6 +207,17 @@ def luon_gui(ma: str, ma_dong, bat, p: dict, thumuc: Path | None = None) -> dict
     kq = _ap(ma, [{"luongui": m.ma, "bat": bat, "toida": LUONGUI_TOIDA}],
              f"{TIEN_TO} {'bật' if bat else 'tắt'} luôn gửi", thumuc)
     _f04("luongui", f"{'bật' if bat else 'tắt'} luôn gửi {m.ma} (commit {kq['commit']})", p, thumuc)
+    return {"commit": kq["commit"]}
+
+
+def khoa(ma: str, ma_dong, bat, p: dict, thumuc: Path | None = None) -> dict:
+    """QĐ848 (anh 23:37 "B"): Khóa / Mở khóa 01 mục = ghi / bỏ dấu `@khoa` đúng dòng, giữ mã và nội dung. {commit}."""
+    _kiem(ma, p, thumuc)
+    if not isinstance(bat, bool):
+        raise LoiSo(400, "sai")
+    m = _muc(ma, ma_dong, thumuc)
+    kq = _ap(ma, [{"khoa": m.ma, "bat": bat}], f"{TIEN_TO} {'khóa' if bat else 'mở khóa'} mục", thumuc)
+    _f04("khoa", f"{'khóa' if bat else 'mở khóa'} {m.ma} (commit {kq['commit']})", p, thumuc)
     return {"commit": kq["commit"]}
 
 

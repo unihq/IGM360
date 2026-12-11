@@ -41,14 +41,25 @@ class KiemT12405b(unittest.TestCase):
     # Đường gọi đúng 05 đường máy chủ sổ tri thức + cây tệp chỉ đọc (T124-05 không ghi cây – ghi là T124-09)
     def test_duong_goi(self):
         goi = set(re.findall(r"bnApi\('(/[a-z/]+)", self.khoi)) | set(re.findall(r"bnGhi\('([a-z]+)'", self.khoi))
-        self.assertEqual(goi, {"/tep/ghim", "/tep", "/tep/doc", "/trithuc", "/trithuc/", "/trithuc/hoantac", "luongui", "sua", "go"})
+        self.assertEqual(goi, {"/tep/ghim", "/tep", "/tep/doc", "/tep/tim", "/trithuc", "/trithuc/", "/trithuc/hoantac", "luongui", "sua", "go", "khoa"})
         self.assertNotRegex(self.khoi, r"bnApi\('/tep/(tao|ghi|doiten|xoa|hoantac)'")
 
     # Chữ TẠM đúng Danh sách chữ 0.12.4 (T1-01, T1-11, T2-01, T7-09)
     def test_chu_tam(self):
         for c in ("Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được", "AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.",
-                  "Lý do (không bắt buộc)", "Phần mềm tự quản lý tệp này, không sửa, không xóa được."):
+                  "Lý do (không bắt buộc)", "Phần mềm tự quản lý tệp này, không sửa, không xóa được.",
+                  "Trích lời trò chuyện ngày {ngày}: “{trích}”", "locTen: 'Tên', locNd: 'Nội dung'", "Không có ghi chú nào chứa \"{q}\".",
+                  "moKhoa: 'Mở khóa', daKhoa: 'Đã khóa mục tri thức.', daMoKhoa: 'Đã mở khóa mục tri thức.'"):
             self.assertIn(c, self.khoi)
+
+    # Tên bộ não lấy từ máy chủ (CPO 11/12 điểm 3 – không chữ cố định); tìm qua máy chủ, đoạn khớp qua esc() rồi mới in đậm
+    def test_ten_va_tim(self):
+        self.assertIn("BN.ten = so.ten_bonao || BN.ma", self.khoi)
+        self.assertNotIn("'Bộ não chung'", self.khoi)
+        self.assertIn("return esc(s.slice(0, i)) + '<b>' + esc(s.slice(i, i + q.length)) + '</b>' + esc(s.slice(i + q.length));", self.khoi)
+        self.assertIn("'&kieu=' + BN.kieu", self.khoi)
+        self.assertIn("esc(bnD(CHU_BN.trich, {'ngày': ngay(n.ngay), 'trích': n.trich}))", self.khoi)
+        self.assertIn("muc('lock', m.khoa ? CHU_BN.moKhoa : CHU_BN.khoa, 'khoa')", self.khoi)   # icon lock-open chờ duyệt (QĐ848)
 
     # Kiểu: 01 khối, chữ ASCII (index.html giữ ASCII), không vạch mép trái (QĐ575)
     def test_kieu(self):

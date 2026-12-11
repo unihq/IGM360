@@ -1382,6 +1382,12 @@ def cay_ds(ma: str, duong: str = "", p: dict = Depends(can_dang_nhap)):
     return _cay(p, lambda c: c.danh_sach(ma, duong))
 
 
+@router.get("/bonao/{ma}/tep/tim")
+def cay_tim(ma: str, q: str = "", kieu: str = "ten", p: dict = Depends(can_dang_nhap)):
+    """{muc: [{duong, ten, khop: ten|noidung, dong, trich}], con} – tìm theo Tên / Nội dung, ≤ 50 kết quả."""
+    return _cay(p, lambda c: c.tim(ma, q, kieu))
+
+
 @router.get("/bonao/{ma}/tep/doc")
 def cay_doc(ma: str, duong: str, p: dict = Depends(can_dang_nhap)):
     """{duong, ten, chu, chi_doc, sua_duoc} · 413 > 2 MB · 415 không phải chữ UTF-8."""
@@ -1492,6 +1498,12 @@ def so_go(ma: str, body: GoMuc, p: dict = Depends(can_dang_nhap)):
 def so_luongui(ma: str, body: LuonGuiMuc, p: dict = Depends(can_dang_nhap)):
     """{commit} · 409 da_du (đủ 03 mục luôn gửi)."""
     return _so(lambda s: s.luon_gui(ma, body.ma, body.bat, p))
+
+
+@router.post("/bonao/{ma}/trithuc/khoa")
+def so_khoa(ma: str, body: LuonGuiMuc, p: dict = Depends(can_dang_nhap)):
+    """{commit} – QĐ848 Khóa / Mở khóa (ghi / bỏ dấu @khoa đúng dòng)."""
+    return _so(lambda s: s.khoa(ma, body.ma, body.bat, p))
 
 
 @router.post("/bonao/{ma}/trithuc/hoantac")

@@ -15,7 +15,8 @@ cấm, xóa = 01 commit hoàn tác được; CDA phiếu 24 mục 6.37.6). 0 b�
 
 Phần lấy từ mã nguồn bên thứ ba (commit 838ea70c; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/main.py
 (`files_list` 12599–12648, `files_read` 12928–12945, `files_write` / `files_mkdir` / `files_delete` / `files_rename` 12948–13004,
-`_zip_scan` / `_zip_dir_sync` / trần nén 13094–13151, `_tree_prefs_follow` 13007–13016), server/vault_tree_prefs.py (`clean_paths`,
+`_zip_scan` / `_zip_dir_sync` / trần nén 13094–13151, `_tree_prefs_follow` 13007–13016, `files_search` 12705–12790 – tìm theo
+Tên / Nội dung), server/vault_tree_prefs.py (`clean_paths`,
 `read`, `moved` 28–117) – viết lại: vùng cấm, 01 commit / thao tác thay xóa hẳn, tên ASCII, ghim / mở lưu trong bộ não.
 """
 from __future__ import annotations
@@ -42,6 +43,9 @@ TIEN_TO = "tep:"
 TEP_CAYTEP = "_caytep.json"         # ghim / mở sẵn của cây tệp (P12)
 TRUONG_CAY = ("ghim", "mo")
 GHIM_TOIDA = 50
+TIM_TOIDA = 50                      # kết quả tìm tối đa (mã tham khảo mặc định 50)
+TIM_TEP_TOIDA = 1_000_000           # byte – tìm Nội dung bỏ qua tệp lớn hơn (như mã tham khảo)
+TIM_DUOI = (".md", ".txt", ".json", ".csv")
 
 
 class LoiCay(Exception):
@@ -186,6 +190,56 @@ def doc(ma: str, duong: str, thumuc_dl=None) -> dict:
     cd = chi_doc(phan)
     return {"duong": _rel(phan), "ten": p.name, "chu": chu, "chi_doc": cd,
             "sua_duoc": not cd and p.suffix.lower() in DUOI_TAO}
+
+
+def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
+    """Tìm tệp trong bộ não (bản vẽ QĐ842 chip Tên · Nội dung): `ten` khớp tên tệp không phân biệt dấu, nhiều từ khớp khi tên có
+    đủ các từ; `noidung` khớp chữ thường trong tệp chữ ≤ 1 MB, trả dòng + đoạn trích. Không vào tên bắt đầu "." / "_" (`.git`,
+    `_nhatky-hoc`, `_caytep.json` – AI, máy chủ dùng), không theo liên kết tượng trưng. {muc: [{duong, ten, khop, dong, trich}],
+    con: còn kết quả ngoài trần}."""
+    from maychu.hethong.mohinh.loc_cau import bo_dau
+    if kieu not in ("ten", "noidung") or not isinstance(q, str) or len(q) > 200 or re.search(r"[\x00-\x1f]", q):
+        raise LoiCay(400, "sai")
+    goc = _goc(ma, thumuc_dl)
+    q = q.strip()
+    if not q:
+        return {"muc": [], "con": False}
+    ql, qf = q.casefold(), bo_dau(q)
+    tu = qf.split()
+    muc, con = [], False
+    for dd, ds_tm, ds_tep in os.walk(goc):
+        d = Path(dd)
+        ds_tm[:] = sorted(x for x in ds_tm if not x.startswith((".", "_")) and not (d / x).is_symlink())
+        for ten in sorted(ds_tep):
+            p = d / ten
+            if ten.startswith((".", "_")) or p.is_symlink():
+                continue
+            dong, trich = 0, ""
+            if kieu == "ten":
+                bd = bo_dau(ten)
+                if not (ql in ten.casefold() or qf in bd or (len(tu) > 1 and all(t in bd for t in tu))):
+                    continue
+            else:
+                if p.suffix.lower() not in TIM_DUOI:
+                    continue
+                try:
+                    if p.stat().st_size > TIM_TEP_TOIDA:
+                        continue
+                    chu = p.read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    continue
+                i = chu.casefold().find(ql)
+                if i < 0:
+                    continue
+                dong = chu.count("\n", 0, i) + 1
+                trich = " ".join(chu[max(0, i - 40):i + 80].split())
+            if len(muc) >= TIM_TOIDA:
+                con = True
+                break
+            muc.append({"duong": _rel(tuple(p.relative_to(goc).parts)), "ten": ten, "khop": kieu, "dong": dong, "trich": trich})
+        if con:
+            break
+    return {"muc": muc, "con": con}
 
 
 # ---- ghi (01 commit / thao tác, giữ KHOA_GIT)

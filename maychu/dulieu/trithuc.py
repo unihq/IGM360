@@ -350,7 +350,9 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
     dòng bỏ, `@thay[mã giữ]`) · {"noi": mã, "lienket": "tệp#^mã"} · {"doi_nguon": mã, "nguon": chữ} (0.12.4 T124-03, QĐ507
     "giữ (nguồn đổi sang bản mới)", CDA P3 A: chỉ đổi chữ nguồn tại chỗ, giữ mã dòng, nội dung và hiệu lực) ·
     {"luongui": mã, "bat": bool, "toida": n} (0.12.4 T124-05, QĐ476: người dùng bật / tắt dấu luôn gửi tại chỗ, giữ mã dòng;
-    dòng `@khoa` vẫn đổi được dấu này – không đụng nội dung; bật khi đã có ≥ `toida` dòng còn hiệu lực mang dấu → DaDuLuonGui).
+    dòng `@khoa` vẫn đổi được dấu này – không đụng nội dung; bật khi đã có ≥ `toida` dòng còn hiệu lực mang dấu → DaDuLuonGui) ·
+    {"khoa": mã, "bat": bool} (0.12.4 QĐ848: người dùng ghi / bỏ dấu `@khoa` tại chỗ, giữ mã dòng và nội dung; dòng hết hiệu lực
+    không đổi).
     Dòng `@khoa`, dòng đã hết hạn, mã không có → LoiTriThuc (không ghi gì). Mục mới bị chặn (khóa, chèn lệnh, độ tin 0)
     → bỏ, ghi vào "bo". Trả {commit, ma_moi: [mã], bo: [(chỉ số thao tác, lý do)]}."""
     if not isinstance(ngay, str) or not NGAY.fullmatch(ngay):
@@ -452,6 +454,19 @@ def ap_dung(ma_bonao: str, thao_tac: list, ngay: str, thongdiep: str, thumuc_dl:
                 if bat != m.luongui:
                     loai = theo_ma[ma][0]
                     moi = replace(m, luongui=bat)
+                    phan[loai] = [(k, moi if k == "muc" and x.ma == ma else x) for k, x in phan[loai]]
+                    theo_ma[ma] = (loai, moi)
+                    doi.add(loai)
+            elif "khoa" in tt:
+                ma = tt["khoa"]
+                if not isinstance(ma, str) or ma not in theo_ma:
+                    raise LoiTriThuc("không có mã dòng")
+                m, bat = theo_ma[ma][1], tt.get("bat")
+                if m.den or not isinstance(bat, bool):
+                    raise LoiTriThuc("dòng đã hết hiệu lực" if m.den else "thao tác không hợp lệ")
+                if bat != m.khoa:
+                    loai = theo_ma[ma][0]
+                    moi = replace(m, khoa=bat)
                     phan[loai] = [(k, moi if k == "muc" and x.ma == ma else x) for k, x in phan[loai]]
                     theo_ma[ma] = (loai, moi)
                     doi.add(loai)

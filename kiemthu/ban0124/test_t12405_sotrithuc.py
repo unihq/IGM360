@@ -47,12 +47,36 @@ class KiemT12405(NenP7):
         d = r.json()
         self.assertEqual((d["tep"], d["so_hieuluc"], d["so_chora"], d["so_luongui"], d["luongui_toida"]), ("trithuc.md", 2, 0, 0, 3))
         nguon = {m["ma"]: m["nguon"] for m in d["muc"]}
-        self.assertEqual(nguon[self.m1], {"loai": "trochuyen", "ngay": self.ngay})
         self.assertEqual(nguon[self.m2], {"loai": "nguoidung"})
         self.assertEqual(d["het"], [])
         self.assertEqual(self.get(loai="suthat").json()["muc"][0]["ma"], self.m3)
         self.assertEqual(self.get(loai="../x").status_code, 400)
         self.assertEqual(self.c.get("/api/bonao/khong-co/trithuc").status_code, 404)
+
+    # T1-07b: nguồn trò chuyện trả kèm lời trích (≤ 200 ký tự như mẻ học cắt); chip hiện tên bộ não lấy từ máy chủ (CPO 11/12)
+    def test_trich_ten(self):
+        d = self.get(loai="trithuc").json()
+        nguon = {m["ma"]: m["nguon"] for m in d["muc"]}
+        self.assertEqual(nguon[self.m1], {"loai": "trochuyen", "ngay": self.ngay, "trich": "nhớ giúp"})
+        self.assertEqual(d["ten_bonao"], "Bộ não chung")
+
+    # QĐ848 (anh 23:37 "B"): Khóa / Mở khóa = ghi / bỏ dấu @khoa đúng dòng, giữ mã, 01 commit, hoàn tác được; khóa thì 409 sửa / gỡ
+    def test_khoa_mo(self):
+        truoc = self.log()
+        r = self.post("khoa", {"ma": self.m2, "bat": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((len(self.log()) - len(truoc), self.log()[0]), (1, "hoc: người dùng khóa mục"))
+        m = {x.ma: x for x in trithuc.doc_het("chung", self.dl)}[self.m2]
+        self.assertEqual((m.khoa, m.den, m.noidung), (True, None, "Phí sàn tăng từ tháng sau"))
+        self.assertEqual(self.post("go", {"ma": self.m2}).json()["detail"], {"ma": "da_khoa"})
+        self.assertEqual(self.post("hoantac", {"commit": r.json()["commit"]}).status_code, 200)
+        self.assertFalse({x.ma: x for x in trithuc.doc_het("chung", self.dl)}[self.m2].khoa)
+        self.post("khoa", {"ma": self.m2, "bat": True})
+        self.assertEqual(self.post("khoa", {"ma": self.m2, "bat": False}).status_code, 200)
+        self.assertEqual(self.log()[0], "hoc: người dùng mở khóa mục")
+        self.assertEqual(self.post("khoa", {"ma": self.m2, "bat": "co"}).status_code, 422)
+        self.post("go", {"ma": self.m1})
+        self.assertEqual(self.post("khoa", {"ma": self.m1, "bat": True}).json()["detail"], {"ma": "khong_con"})   # dòng đã hết hiệu lực
 
     # Sửa: dòng cũ đóng hạn + dòng mới giữ nhãn, nguồn; 01 commit; T01 01 dòng có lý do
     def test_sua(self):
@@ -148,7 +172,7 @@ class KiemT12405(NenP7):
         k = self.khach("nhanvien")
         self.assertEqual(self.get(c=k).status_code, 403)
         for duoi, body in (("sua", {"ma": self.m1, "noidung": "x"}), ("go", {"ma": self.m1}),
-                           ("luongui", {"ma": self.m1, "bat": True}), ("hoantac", {"commit": "abcd"})):
+                           ("luongui", {"ma": self.m1, "bat": True}), ("khoa", {"ma": self.m1, "bat": True}), ("hoantac", {"commit": "abcd"})):
             self.assertEqual(self.post(duoi, body, c=k).json()["detail"], {"ma": "chi_chu"}, duoi)
 
 
