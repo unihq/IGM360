@@ -3,6 +3,17 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.2
+Tóm tắt: Ngăn Tài liệu, AI đọc kho khi trả lời
+Nâng dữ liệu: không
+- Cuộc trò chuyện trong thư mục có nút "Tài liệu · số" ở đầu cuộc hoặc mục "Tài liệu" trong menu ⋯ của thư mục: mở ngăn để xem, tìm và nạp tài liệu của thư mục.
+- Nạp PDF, Word, Excel (mỗi tệp tối đa 300 MB); mỗi dòng hiện đang đẩy lên Drive, đang đọc, đã đọc bao nhiêu trang hoặc đọc lỗi.
+- Khi trả lời, AI tự tìm trong kho của thư mục và dùng đoạn phù hợp; cả ChatGPT và Claude đều đọc được kho.
+- Menu ⋯ của mỗi tài liệu: Xem bản chữ AI đọc, Thay bằng bản mới (AI dùng bản cũ tới khi đọc xong bản mới), Gỡ khỏi kho.
+- Bản cũ: khôi phục bản đã gỡ hoặc đã bị thay – phần mềm tải lại tệp gốc từ Google Drive rồi đọc lại (cần Google Drive đang nối).
+- Khối Nguồn dưới câu trả lời liệt kê tài liệu AI đã đọc trong kho (tên · trang) trước các trang web; bấm vào để xem bản chữ AI đọc.
+- PDF có trang là ảnh quét hiện biểu tượng vàng, số trang đọc được trên tổng số trang và câu báo trang nào là ảnh quét, chưa đọc được chữ.
+
 ## 0.12.1
 Tóm tắt: Kết nối Google Drive, nền kho tài liệu
 Nâng dữ liệu: có
