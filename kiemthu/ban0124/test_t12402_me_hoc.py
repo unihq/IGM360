@@ -8,7 +8,7 @@ from unittest import mock
 
 from kiemthu.ban0110.khung_p7 import NenP7
 from maychu.dulieu import bonao, ketnoi, maso, suviec, trithuc
-from maychu.hethong.mohinh import congai, hoc
+from maychu.hethong.mohinh import congai, hoc, trochuyen
 
 CAU_ANH = "Từ tháng 01/2027 shop không bán dưới giá vốn nữa nhé."
 
@@ -127,6 +127,37 @@ class KiemMeHoc(NenHoc):
         dong = self.tep("quyetdinh")
         self.assertIn("#mang/kd", dong)
         self.assertNotIn("thumuc/", dong.lower())
+
+    # T124-02b (QĐ841, QĐ837; CDA 6.37.13 (1)): mục rút từ lượt của cuộc trong thư mục → nhãn thumuc/<H15> do máy chủ gắn;
+    # thư mục đã xóa / của người khác / cuộc ngoài thư mục → không nhãn
+    def test_nhan_thumuc_cuoc(self):
+        tm = trochuyen.tao_nhom(self.ng, "Kinh doanh", thumuc=self.dl)["nhom"]["id"]
+        xoa = trochuyen.tao_nhom(self.ng, "Cũ", thumuc=self.dl)["nhom"]["id"]
+        khac = trochuyen.tao_nhom("nguoi_khac_01", "Khác", thumuc=self.dl)["nhom"]["id"]
+        hts = [self.cuoc() for _ in range(4)]
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            for ht, n in zip(hts, (tm, xoa, khac, None)):
+                cn.execute("UPDATE hoithoai SET nhom_id = ? WHERE id = ?", (n, ht))
+            cn.execute("UPDATE nhom_trochuyen SET trangthai = 'daxoa' WHERE id = ?", (xoa,))
+        finally:
+            cn.close()
+        cau = ["Shop không bán dưới giá vốn từ tháng 01/2027 nhé", "Kho mới ở Bình Dương mở từ tháng 02/2027 nhé",
+               "Đơn hoàn quá 07 ngày thì không nhận lại nhé", "Mỗi tuần chốt sổ vào thứ Sáu nhé"]
+        for ht, c in zip(hts, cau):
+            _, b = self.luot(ht, hoi=c)
+            self.sv("anh_thich", "tinnhan", b)
+        self.tra = ket(quyet_dinh=[muc("Không bán dưới giá vốn từ tháng 01/2027", trich="không bán dưới giá vốn"),
+                                   muc("Kho mới ở Bình Dương", trich="kho mới ở bình dương"),
+                                   muc("Đơn hoàn quá 07 ngày không nhận", trich="đơn hoàn quá 07 ngày"),
+                                   muc("Chốt sổ thứ Sáu hằng tuần", trich="chốt sổ vào thứ sáu")])
+        self.assertEqual(hoc.me("chung", self.dl)["kq"], "xong")
+        dong = {d.split("#")[0]: d for d in self.tep("quyetdinh").splitlines() if d.startswith("- [")}
+        nhan = "#thumuc/" + tm.lower()
+        co = [d for d in dong.values() if nhan in d]
+        self.assertEqual(len(co), 1, dong)
+        self.assertIn("Không bán dưới giá vốn", co[0])
+        self.assertEqual(sum(d.count("thumuc/") for d in dong.values()), 1)
 
     # Lượt qua G02 (viec_dat, mã lượt) cũng đọc được chữ lượt
     def test_luot_viecnen(self):

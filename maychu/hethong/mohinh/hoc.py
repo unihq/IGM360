@@ -168,11 +168,17 @@ def _luot_tin(tin_ids: set, thumuc) -> dict:
         if not hoi_ids:
             return {}
         dau = ", ".join("?" * len(hoi_ids))
-        tin = cn.execute(f"SELECT t.id, t.vai, t.noidung, t.luc, t.tra_loi_cho FROM tinnhan t{song} AND (t.id IN ({dau})"
-                         f" OR (t.vai = 'ai' AND t.tra_loi_cho IN ({dau}))) ORDER BY t.luc, t.id", hoi_ids + hoi_ids).fetchall()
+        tin = cn.execute(f"SELECT t.id, t.vai, t.noidung, t.luc, t.tra_loi_cho, t.hoithoai_id FROM tinnhan t{song} AND"
+                         f" (t.id IN ({dau}) OR (t.vai = 'ai' AND t.tra_loi_cho IN ({dau}))) ORDER BY t.luc, t.id",
+                         hoi_ids + hoi_ids).fetchall()
+        ht_ids = sorted({t[5] for t in tin})
+        # T124-02b: thư mục của cuộc – chưa xóa, cùng chủ với cuộc (như `khungthumuc.nhom_cua_cuoc`)
+        nhom = dict(cn.execute(f"SELECT h.id, n.id FROM hoithoai h JOIN nhom_trochuyen n ON n.id = h.nhom_id WHERE h.id IN"
+                               f" ({', '.join('?' * len(ht_ids))}) AND n.nguoidung_id = h.nguoidung_id AND (n.trangthai IS"
+                               f" NULL OR n.trangthai != 'daxoa')", ht_ids).fetchall()) if ht_ids else {}
     finally:
         cn.close()
-    luot = {t[0]: {"hoi": t[2], "tra": None, "luc": t[3]} for t in tin if t[1] == "nguoi"}
+    luot = {t[0]: {"hoi": t[2], "tra": None, "luc": t[3], "nhom": nhom.get(t[5])} for t in tin if t[1] == "nguoi"}
     for t in tin:
         if t[1] == "ai" and t[4] in luot:
             luot[t[4]]["tra"] = t[2]                                 # theo thứ tự giờ: giữ tin trả lời mới nhất
@@ -199,7 +205,7 @@ def gom(ma: str, thumuc=None) -> dict:
             rieng.append(x)          # sự việc về 01 dòng tri thức (anh sửa / gỡ, đánh giá) – không cần chữ lượt
         else:
             boqua.append(x["id"])    # tin đã xóa / tua lại / cuộc đã xóa / cuộc không phải Trợ lý
-    phan, anh, dung, co_bam, dem = [], [], [], set(), 0
+    phan, anh, anh_nhom, dung, co_bam, dem = [], [], [], [], set(), 0
     day = False
     for so, g in enumerate(sorted(nhom.values(), key=lambda g: (g["luot"]["luc"] or "", g["sv"][0]["id"])), 1):
         l = g["luot"]
@@ -216,6 +222,7 @@ def gom(ma: str, thumuc=None) -> dict:
             khoi.append(CHU["ai"].format(chu=tra))
         phan.append("\n".join(khoi))
         anh.append(hoi)
+        anh_nhom.append(l.get("nhom"))
         dem += len(hoi) + len(tra)
         dung += [x["id"] for x in g["sv"]]
         if any(x["loai"] in ("anh_thich", "anh_khongthich", "anh_haihuoc", "anh_ghim", "lenh_hoc") for x in g["sv"]):
@@ -230,10 +237,12 @@ def gom(ma: str, thumuc=None) -> dict:
             if ld:
                 dong.append(CHU["lydo"].format(chu=ld))
                 anh.append(ld)
+                anh_nhom.append(None)
             phan.append("\n".join(dong))
             dem += len(ld)
             dung.append(x["id"])
-    return {"phan": phan, "anh": anh, "dung": dung, "boqua": boqua, "co_bam": co_bam, "so_kytu": dem}
+    return {"phan": phan, "anh": anh, "anh_nhom": anh_nhom, "dung": dung, "boqua": boqua, "co_bam": co_bam,
+            "so_kytu": dem}
 
 
 # ---------- câu gửi AI ----------
@@ -341,6 +350,7 @@ def _da_go(ma: str, hien: dict, thumuc) -> set:
 def chon_thao_tac(d: dict, g: dict, hien: dict, da_go: set, ngay: str) -> tuple[list, dict]:
     """Khối JSON → thao tác `trithuc.ap_dung` + số đếm. Mã dòng cũ phải còn hiệu lực, không khóa; sai → bỏ khóa đó."""
     anh = [_so_cau(x) for x in g["anh"]]
+    anh_nhom = g.get("anh_nhom") or [None] * len(anh)
     dem = {"moi": 0, "sua": 0, "gop": 0, "mt": 0, "bo_trich": 0, "bo_dago": 0, "bo_khuon": 0,
            "dau_hieu": len(d.get("dau_hieu") or []) if isinstance(d.get("dau_hieu"), list) else 0}
     tt = []
@@ -370,6 +380,9 @@ def chon_thao_tac(d: dict, g: dict, hien: dict, da_go: set, ngay: str) -> tuple[
                     and not x.strip().lower().startswith(trithuc.TIEN_TO_THUMUC)][:4]  # QĐ841 (b): họ thumuc/ do máy chủ đặt
             if nhan_rc and nhan_rc not in nhan:
                 nhan.append(nhan_rc)
+            # T124-02b: câu trích nằm trong lượt của cuộc thuộc thư mục → máy chủ gắn nhãn thumuc/<H15> (thẻ Đã học)
+            for h in sorted({n for a, n in zip(anh, anh_nhom) if n and trich in a}):
+                nhan.append(trithuc.TIEN_TO_THUMUC + h.lower())
             muc = {"loai": loai, "noidung": it["noidung"], "nhan": nhan, "dotin": dotin,
                    "nguon": CHU["nguon"].format(ngay=ngay, trich=_cat(it["trich"], 200))}
             if con(it.get("trung_voi")):
@@ -386,7 +399,7 @@ def chon_thao_tac(d: dict, g: dict, hien: dict, da_go: set, ngay: str) -> tuple[
                     muc["lienket"] = [lk]
                 tt.append({"them": muc})
                 tt.append({"them": {"loai": "cauhoi", "noidung": CHU["mau_thuan"].format(cu=cu, moi=_cat(it["noidung"], 300)),
-                                    "nhan": [x for x in nhan if x.startswith("mang/")], "dotin": 2,
+                                    "nhan": [x for x in nhan if x.startswith(("mang/", trithuc.TIEN_TO_THUMUC))], "dotin": 2,
                                     "nguon": muc["nguon"], "lienket": [lk] if lk else []}})
                 dem["mt"] += 1
                 continue
