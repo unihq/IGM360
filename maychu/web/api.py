@@ -1360,6 +1360,11 @@ class CayCommit(BaseModel):
     commit: str
 
 
+class CayGhim(BaseModel):
+    ghim: list[str] = []
+    mo: list[str] = []
+
+
 def _cay(p: dict, lam):
     from maychu.dulieu import caytep
     if p.get("vaitro") != "chu":
@@ -1410,6 +1415,18 @@ def cay_xoa(ma: str, body: CayDuong, p: dict = Depends(can_dang_nhap)):
 def cay_hoan_tac(ma: str, body: CayCommit, p: dict = Depends(can_dang_nhap)):
     """{commit} – chỉ đảo commit `tep:`; commit khác 409 khong_phai_tep."""
     return _cay(p, lambda c: c.hoan_tac(ma, body.commit, p["nguoidung_id"]))
+
+
+@router.get("/bonao/{ma}/tep/ghim")
+def cay_ghim(ma: str, p: dict = Depends(can_dang_nhap)):
+    """{ghim, mo}: thư mục ghim lên đầu / mở sẵn (P12, `_caytep.json`); thư mục không còn → không trả."""
+    return _cay(p, lambda c: c.doc_ghim(ma))
+
+
+@router.post("/bonao/{ma}/tep/ghim")
+def cay_luu_ghim(ma: str, body: CayGhim, p: dict = Depends(can_dang_nhap)):
+    """Lưu đè cả 02 danh sách (≤ 50 mục mỗi danh sách); trả bản đã lọc. 0 commit."""
+    return _cay(p, lambda c: c.luu_ghim(ma, {"ghim": body.ghim, "mo": body.mo}))
 
 
 @router.get("/bonao/{ma}/tep/nen")

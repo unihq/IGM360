@@ -9,13 +9,18 @@ cấm, xóa = 01 commit hoàn tác được; CDA phiếu 24 mục 6.37.6). 0 b�
   theo, không hiện.
 - Tên mới: luật tên của `bonao.duong_trong` (ASCII, bắt đầu bằng chữ / số); tệp mới chỉ `.md` / `.txt` (không đuôi → `.md`).
 - Nhật ký F04: chỉ thao tác + mã commit, 0 tên tệp, 0 chữ tệp (CDA C4).
+- Ghim / mở sẵn (P12 – CPO tự quyết QĐ723 theo QĐ469, QĐ841): `_caytep.json` ở gốc bộ não {ghim: [...], mo: [...]}, mỗi danh
+  sách ≤ 50 đường thư mục; ngoài git (0 commit mỗi lần mở / gập), ẩn khỏi cây và tệp nén, vùng "_" nên AI không đọc. Thư mục
+  không còn → không trả, vẫn giữ tới lần lưu sau; đổi tên / xóa qua cây tệp → mục đi theo / bỏ.
 
 Phần lấy từ mã nguồn bên thứ ba (commit 838ea70c; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): server/main.py
 (`files_list` 12599–12648, `files_read` 12928–12945, `files_write` / `files_mkdir` / `files_delete` / `files_rename` 12948–13004,
-`_zip_scan` / `_zip_dir_sync` / trần nén 13094–13151) – viết lại: vùng cấm, 01 commit / thao tác thay xóa hẳn, tên ASCII.
+`_zip_scan` / `_zip_dir_sync` / trần nén 13094–13151, `_tree_prefs_follow` 13007–13016), server/vault_tree_prefs.py (`clean_paths`,
+`read`, `moved` 28–117) – viết lại: vùng cấm, 01 commit / thao tác thay xóa hẳn, tên ASCII, ghim / mở lưu trong bộ não.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -31,6 +36,9 @@ NEN_TOIDA_TEP = 20_000              # trần nén (như mã tham khảo)
 NEN_TOIDA_BYTE = 2 * 1024 ** 3
 DUOI_TAO = (".md", ".txt")
 TIEN_TO = "tep:"
+TEP_CAYTEP = "_caytep.json"         # ghim / mở sẵn của cây tệp (P12)
+TRUONG_CAY = ("ghim", "mo")
+GHIM_TOIDA = 50
 
 
 class LoiCay(Exception):
@@ -84,7 +92,8 @@ def chi_doc(phan: tuple) -> bool:
     from maychu.dulieu import trithuc
     if not phan:
         return False
-    return (phan[0] == bonao.THUMUC_NGUON or (len(phan) == 1 and phan[0] in trithuc.TEP.values())
+    tt = {x.casefold() for x in trithuc.TEP.values()}   # casefold: ổ không phân biệt hoa thường (QA KD5, CDA ghi chú)
+    return (phan[0].casefold() == bonao.THUMUC_NGUON or (len(phan) == 1 and phan[0].casefold() in tt)
             or any(x.startswith("_") for x in phan))
 
 
@@ -139,7 +148,7 @@ def danh_sach(ma: str, duong: str = "", thumuc_dl=None) -> dict:
         raise LoiCay(404, "khong_co")
     muc = []
     for p in d.iterdir():
-        if p.name.startswith(".") or p.is_symlink():
+        if p.name.startswith(".") or p.is_symlink() or (not phan and p.name == TEP_CAYTEP):
             continue
         try:
             st = p.stat()
@@ -258,6 +267,7 @@ def doi_ten(ma: str, duong: str, ten, nguoi: str | None = None, thumuc_dl=None) 
             _git(goc, "reset", "-q", "--", rc, rm)
             os.rename(moi, cu)
             raise
+        _theo(goc, rc, rm)
     _f04("doiten", f"đổi tên (commit {ma_commit or 'không có'})", nguoi, thumuc_dl)
     return {"duong": rm, "commit": ma_commit}
 
@@ -306,6 +316,7 @@ def xoa(ma: str, duong: str, nguoi: str | None = None, thumuc_dl=None) -> dict:
             shutil.rmtree(p, ignore_errors=True)
         elif p.exists():
             p.unlink()
+        _theo(goc, rel, None)
     _f04("xoa", f"xóa (commit {ma_commit or 'không có'})", nguoi, thumuc_dl)
     return {"duong": rel, "commit": ma_commit}
 
@@ -337,13 +348,13 @@ class _QuaLon(Exception):
     pass
 
 
-def _duyet(src: Path, zf=None, goc_nen: Path | None = None) -> tuple:
+def _duyet(src: Path, zf=None, goc_nen: Path | None = None, bo: Path | None = None) -> tuple:
     tep, tong = 0, 0
     for g, thumucs, teps in os.walk(src, followlinks=False):
         thumucs[:] = sorted(x for x in thumucs if not x.startswith(".") and not (Path(g) / x).is_symlink())
         for ten in sorted(teps):
             p = Path(g) / ten
-            if ten.startswith(".") or p.is_symlink():
+            if ten.startswith(".") or p.is_symlink() or p == bo:
                 continue
             try:
                 co = p.stat().st_size
@@ -367,7 +378,7 @@ def nen(ma: str, duong: str, do: bool = False, thumuc_dl=None) -> dict:
     ten = (phan[-1] if phan else ma) + ".zip"
     if do:
         try:
-            so, co = _duyet(d)
+            so, co = _duyet(d, bo=goc / TEP_CAYTEP)
         except _QuaLon:
             raise LoiCay(413, "qua_lon") from None
         return {"so_tep": so, "co": co, "ten": ten}
@@ -377,7 +388,7 @@ def nen(ma: str, duong: str, do: bool = False, thumuc_dl=None) -> dict:
     os.close(fd)
     try:
         with zipfile.ZipFile(duong_nen, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-            _duyet(d, zf, d)
+            _duyet(d, zf, d, bo=goc / TEP_CAYTEP)
     except _QuaLon:
         Path(duong_nen).unlink(missing_ok=True)
         raise LoiCay(413, "qua_lon") from None
@@ -385,3 +396,85 @@ def nen(ma: str, duong: str, do: bool = False, thumuc_dl=None) -> dict:
         Path(duong_nen).unlink(missing_ok=True)
         raise
     return {"tep": duong_nen, "ten": ten}
+
+
+# ---- ghim / mở sẵn (P12): `_caytep.json` ở gốc bộ não, ngoài git
+
+def _sach(raw) -> list:
+    """Danh sách đường thư mục khác nhau, đúng luật `_phan`, ≤ GHIM_TOIDA."""
+    kq = []
+    for x in raw if isinstance(raw, (list, tuple)) else ():
+        try:
+            phan = _phan(x)
+        except LoiCay:
+            continue
+        d = _rel(phan)
+        if d and d not in kq:
+            kq.append(d)
+        if len(kq) >= GHIM_TOIDA:
+            break
+    return kq
+
+
+def _doc_tep_cay(goc: Path) -> dict:
+    p = goc / TEP_CAYTEP
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8")) if p.is_file() and not p.is_symlink() else {}
+    except (OSError, ValueError):
+        raw = {}
+    raw = raw if isinstance(raw, dict) else {}
+    return {t: _sach(raw.get(t)) for t in TRUONG_CAY}
+
+
+def _ghi_tep_cay(goc: Path, gt: dict) -> None:
+    bonao._ghi_nguyen_tu(goc / TEP_CAYTEP, json.dumps(gt, ensure_ascii=False))
+
+
+def _con(goc: Path, d: str) -> bool:
+    try:
+        return _duong(goc, _phan(d)).is_dir()
+    except LoiCay:
+        return False
+
+
+def doc_ghim(ma: str, thumuc_dl=None) -> dict:
+    """{ghim, mo} – bỏ thư mục không còn (vẫn giữ trong tệp tới lần lưu sau)."""
+    goc = _goc(ma, thumuc_dl)
+    gt = _doc_tep_cay(goc)
+    return {t: [d for d in gt[t] if _con(goc, d)] for t in TRUONG_CAY}
+
+
+def luu_ghim(ma: str, raw, thumuc_dl=None) -> dict:
+    """Lưu đè cả 02 danh sách (giao diện gửi đúng cái đang hiện); trả bản đã lọc."""
+    goc = _goc(ma, thumuc_dl)
+    raw = raw if isinstance(raw, dict) else {}
+    gt = {t: _sach(raw.get(t)) for t in TRUONG_CAY}
+    with bonao.KHOA_GIT:
+        try:
+            _ghi_tep_cay(goc, gt)
+        except OSError:
+            raise LoiCay(500, "loi_ghi") from None
+    return gt
+
+
+def _theo(goc: Path, cu: str, moi: str | None) -> None:
+    """Gọi trong KHOA_GIT sau đổi tên / xóa: mục `cu` và thư mục con đổi theo `moi`, hoặc bỏ khi `moi` None. Không làm hỏng
+    thao tác vừa xong."""
+    try:
+        if not (goc / TEP_CAYTEP).is_file():
+            return
+        gt, doi = _doc_tep_cay(goc), False
+        for t in TRUONG_CAY:
+            ds = []
+            for d in gt[t]:
+                if d == cu or d.startswith(cu + "/"):
+                    doi = True
+                    if moi:
+                        ds.append(moi + d[len(cu):])
+                else:
+                    ds.append(d)
+            gt[t] = list(dict.fromkeys(ds))
+        if doi:
+            _ghi_tep_cay(goc, gt)
+    except Exception:  # noqa: BLE001
+        pass

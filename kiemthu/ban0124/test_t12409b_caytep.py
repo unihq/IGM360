@@ -90,6 +90,8 @@ class KiemT12409b(NenP7):
         self.post("/tao", {"duong": "", "ten": "A", "loai": "thumuc"})
         self.assertEqual(self.post("/doiten", {"duong": "A", "ten": "sources"}).status_code, 403)   # đổi thành vùng cấm
         self.assertEqual(self.post("/xoa", {"duong": ""}).status_code, 403)                          # gốc bộ não
+        self.assertEqual(self.post("/tao", {"duong": "", "ten": "Sources", "loai": "thumuc"}).status_code, 403)   # hoa thường
+        self.assertEqual(self.post("/doiten", {"duong": "A", "ten": trithuc.TEP["trithuc"].upper()}).status_code, 403)
         self.assertEqual(self.get("/doc", duong="sources/h15/a.md").json()["chi_doc"], True)
         self.assertEqual(self.get("/doc", duong=".git/config").status_code, 400)
         self.assertEqual(self.log(), truoc)
@@ -155,6 +157,45 @@ class KiemT12409b(NenP7):
         os.symlink(self.dl / "ngoai.md", self.goc / "LienKet.md")
         self.assertEqual(self.get("/doc", duong="LienKet.md").status_code, 400)
         self.assertNotIn("LienKet.md", [x[0] for x in self.ten(self.get(""))])
+
+    # P12 (CPO tự quyết QĐ723: QĐ469, QĐ841): ghim / mở sẵn lưu `_caytep.json` trong bộ não, 0 commit, ẩn khỏi cây và tệp nén
+    def test_ghim_mo(self):
+        for d in ("A", "B", "B/C"):
+            (self.goc / d).mkdir()
+        truoc = self.log()
+        r = self.c.post("/api/bonao/chung/tep/ghim", json={"ghim": ["A", "/A/", "../x", ".git", "a\\b", "Khong"],
+                                                            "mo": ["B/C"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"ghim": ["A", "Khong"], "mo": ["B/C"]})
+        self.assertEqual(self.c.get("/api/bonao/chung/tep/ghim").json(), {"ghim": ["A"], "mo": ["B/C"]})   # chưa có → không trả
+        self.assertTrue((self.goc / caytep.TEP_CAYTEP).is_file())
+        self.assertEqual(self.log(), truoc)
+        self.assertNotIn(caytep.TEP_CAYTEP, [x[0] for x in self.ten(self.get(""))])
+        ten = zipfile.ZipFile(io.BytesIO(self.get("/nen", duong="").content)).namelist()
+        self.assertNotIn(caytep.TEP_CAYTEP, ten)
+        r = self.c.post("/api/bonao/chung/tep/ghim", json={"ghim": [f"D{i}" for i in range(80)], "mo": []}, headers=H)
+        self.assertEqual(len(r.json()["ghim"]), caytep.GHIM_TOIDA)
+        self.assertEqual(self.post("/ghi", {"duong": caytep.TEP_CAYTEP, "chu": "{}"}).status_code, 403)   # vùng "_"
+
+    # Đổi tên / xóa thư mục qua cây tệp: mục ghim / mở đi theo (cả thư mục con), xóa thì bỏ
+    def test_ghim_theo(self):
+        self.post("/tao", {"duong": "", "ten": "Cu", "loai": "thumuc"})
+        self.post("/tao", {"duong": "Cu", "ten": "Con", "loai": "thumuc"})
+        self.post("/tao", {"duong": "Cu/Con", "ten": "A", "loai": "tep"})
+        self.post("/tao", {"duong": "", "ten": "Khac", "loai": "thumuc"})
+        self.c.post("/api/bonao/chung/tep/ghim", json={"ghim": ["Cu", "Cu/Con"], "mo": ["Cu/Con", "Khac"]}, headers=H)
+        self.assertEqual(self.post("/doiten", {"duong": "Cu", "ten": "Moi"}).status_code, 200)
+        self.assertEqual(self.c.get("/api/bonao/chung/tep/ghim").json(), {"ghim": ["Moi", "Moi/Con"], "mo": ["Moi/Con", "Khac"]})
+        self.assertEqual(self.post("/xoa", {"duong": "Moi"}).status_code, 200)
+        self.assertEqual(self.c.get("/api/bonao/chung/tep/ghim").json(), {"ghim": [], "mo": ["Khac"]})
+
+    # Tệp hỏng → danh sách rỗng, không lỗi; chỉ Chủ
+    def test_ghim_hong_va_quyen(self):
+        (self.goc / caytep.TEP_CAYTEP).write_text("{hỏng", encoding="utf-8")
+        self.assertEqual(self.c.get("/api/bonao/chung/tep/ghim").json(), {"ghim": [], "mo": []})
+        k = self.khach("nhanvien")
+        self.assertEqual(k.get("/api/bonao/chung/tep/ghim").status_code, 403)
+        self.assertEqual(k.post("/api/bonao/chung/tep/ghim", json={"ghim": [], "mo": []}, headers=H).status_code, 403)
 
 
 if __name__ == "__main__":
