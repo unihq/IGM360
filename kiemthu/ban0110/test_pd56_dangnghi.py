@@ -163,7 +163,7 @@ console.log(JSON.stringify([tai_lai, vua_xong, huTin({id: 't3', phu: {}}) + huNg
         """CDO SOAT-T705-GD (1): link trong "Nguồn" cao ≥ 24 (máy tính) / 44 (điện thoại); (2) 03 chấm --xanh-chu (Tối 6,53:1)."""
         html = kn_node.doc("index.html")
         css = html[html.index("/* 0.11.0 P16 T7-05"):html.index("/* het T7-05 */")]
-        self.assertIn(".hu-nguon .hu-ds a{display:inline-flex;align-items:center;min-height:24px}", css)
+        self.assertRegex(css, r"\.hu-nguon \.hu-ds a\{display:inline-flex;align-items:center;[^}]*min-height:24px")   # M11 thêm gap / chống tràn (QA KB15, CDO icon)
         self.assertIn(".mb .hu-mo,.mb .hu-nguon .hu-ds a{min-height:44px}", css)
         self.assertIn(".hu-cham i{width:5px;height:5px;border-radius:50%;background:var(--xanh-chu);", css)
         self.assertNotIn("var(--xanh)", css)

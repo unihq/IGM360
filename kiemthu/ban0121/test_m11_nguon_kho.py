@@ -317,6 +317,13 @@ class KiemGiaoDien(unittest.TestCase):                                          
         self.assertIn("'\\u00a0· ' + esc(k.vitri)", h)                                   # không xuống dòng trước "·"
         html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
         self.assertRegex(html, r"\.hu-nguon \.hu-ds a\{[^}]*overflow-wrap:anywhere")
+        self.assertRegex(html, r"\.thongbao \.f1\{overflow-wrap:anywhere\}")            # QA LOI-KB17-01: hộp báo nhanh
+
+    def test_icon_tep(self):   # CDO SOAT-M11-GD (3): icon tệp 14 --xanh-chu trước tên (bản vẽ M11 VK_nguon)
+        h = self.ham("huNguon")
+        self.assertIn("khnIc(/\\.xlsx?$/i.test(k.ten) ? 'file-spreadsheet' : 'file-text', 'var(--xanh-chu)', 14)", h)
+        html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
+        self.assertRegex(html, r"\.hu-nguon \.hu-ds a\{[^}]*gap:6px")
 
     def test_bam_mo_ban_chu_tam(self):
         self.assertIn("daGo: 'Tài liệu này đã gỡ khỏi kho.'", self.js)                  # TẠM QĐ820 (chưa có trong QĐ819)
