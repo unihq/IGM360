@@ -21,7 +21,7 @@ Nâng dữ liệu: có
 - Kho tài liệu chỉ nhận tệp khi đã kết nối Google Drive; chưa nối thì máy chủ không giữ gì.
 - Tệp gốc lưu trên Google Drive của bạn; máy chủ chỉ giữ bản chữ để AI tìm.
 - Mỗi tệp tối đa 300 MB; tài liệu dài hơn 2.000.000 ký tự thì kho chỉ đọc phần đầu và báo.
-- Màn nạp tài liệu có ở bản sau (0.12.1b).
+- Màn nạp tài liệu có ở bản sau (0.12.2).
 
 ## 0.12.0
 Tóm tắt: Tự ngắt tài khoản AI bị hãng khóa
