@@ -321,7 +321,8 @@ class KiemGiaoDien(unittest.TestCase):                                          
 
     def test_icon_tep(self):   # CDO SOAT-M11-GD (3): icon tệp 14 --xanh-chu trước tên (bản vẽ M11 VK_nguon)
         h = self.ham("huNguon")
-        self.assertIn("khnIc(/\\.xlsx?$/i.test(k.ten) ? 'file-spreadsheet' : 'file-text', 'var(--xanh-chu)', 14)", h)
+        self.assertIn("khnIc(/\\.xls[xm]?$/i.test(k.ten) ? 'file-spreadsheet' : 'file-text', 'var(--xanh-chu)', 14)", h)   # .xlsm (CDO lần 02)
+        self.assertIn("'<span>' + khnTenNgat(k.ten)", h)                                # CPO M11-NGAT: ngắt tên ở "_"
         html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
         self.assertRegex(html, r"\.hu-nguon \.hu-ds a\{[^}]*gap:6px")
 
