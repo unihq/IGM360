@@ -639,12 +639,29 @@ def go(nhom_id: str, h16: str, p: dict, thumuc: Path | None = None) -> dict:
             kq = {"commit": None}
         _sua_h16(thumuc, t["id"], go_luc=muigio.gio_luu())
     _f04("go", f"gỡ H16 {t['id']} khỏi kho (commit {kq.get('commit') or 'không có'})", nguoi_id=p["nguoidung_id"], thumuc=thumuc)
+    _tri_thuc_sau_go(t, p, thumuc)
     try:
         from maychu.dulieu import chimuc
         chimuc.dung_lai(t["bonao"], thumuc)
     except Exception:  # noqa: BLE001 - `tim` đã loại H16 có `go_luc`; chỉ mục dựng lại ở lần sau
         log.exception("dựng chỉ mục sau gỡ kho lỗi")
     return xong
+
+
+def _tri_thuc_sau_go(t: dict, p: dict, thumuc: Path | None) -> None:
+    """0.12.3 T123-06a (QĐ507; CDA 6.30.7 P4): sau commit `kho:` của việc gỡ, mục tri thức của bộ não chỉ còn nguồn đã gỡ →
+    hết hiệu lực, commit `hoc:` RIÊNG (hoàn tác từng bước). Lỗi không làm hỏng việc gỡ: gỡ vẫn xong, F04 01 dòng lỗi,
+    chỉ mục vẫn lọc mục đó lúc nạp (`chimuc.nguon_dong`), lần gỡ sau ghi bù."""
+    try:
+        from maychu.dulieu import trithuc
+        kq = trithuc.dong_theo_nguon_go(t["bonao"], muigio.hom_nay(), f"H16 {t['id']}", thumuc)
+    except Exception as e:  # noqa: BLE001
+        _f04("go", f"H16 {t['id']}: chưa ghi được tri thức hết hiệu lực ({type(e).__name__})", ketqua="loi",
+             nguoi_id=p["nguoidung_id"], thumuc=thumuc)
+        return
+    if kq["ma"]:
+        _f04("go", f"H16 {t['id']}: {len(kq['ma']):02d} mục tri thức hết hiệu lực ({', '.join(kq['ma'])}; commit {kq['commit']})",
+             nguoi_id=p["nguoidung_id"], thumuc=thumuc)
 
 
 # ---- 0.12.1b T121b-06 (QĐ818, QĐ819; CDA phiếu 24 K7): 03 đường đọc cho ngăn kho – danh sách, tìm, xem bản chữ.
