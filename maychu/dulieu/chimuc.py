@@ -308,13 +308,29 @@ def _dung_trithuc(cn: sqlite3.Connection, ma: str, thumuc: Path | None, het: boo
         raise
 
 
+def cap_nhat_trithuc(ma: str, thumuc: Path | None = None) -> None:
+    """0.12.3 T123-04: đưa bảng tri thức về khớp 04 tệp sổ trước khi chọn mục chèn (sổ ghi qua `trithuc.ap_dung` không gọi
+    dựng chỉ mục). Chỉ so dấu vân tay 04 tệp; chỉ mục chưa đúng phiên bản → `dung_lai` cả bộ não."""
+    with _KHOA:
+        cn = mo(ma, thumuc)
+        try:
+            if _meta(cn, "phienban") == PHIENBAN_CHIMUC:
+                _dung_trithuc(cn, ma, thumuc, False)
+                return
+        finally:
+            cn.close()
+        dung_lai(ma, thumuc)
+
+
 def nguon_dong(ma: str, thumuc: Path | None = None) -> dict[str, str]:
-    """QĐ507 (CDA 6.30.2 (4)), đọc H16 lúc dùng: {mã dòng: "go" | "cho_ra"} cho dòng có nguồn tài liệu – `go` khi MỌI
-    nguồn đã gỡ (`go_luc`), `cho_ra` khi có nguồn là bản đã bị thay (có bản vào kho mang `thay_cho_id` trỏ tới) và không
-    còn nguồn nào dùng được. Dòng còn ≥ 01 nguồn dùng được, dòng không có nguồn tài liệu → không có trong kết quả."""
+    """QĐ507 (CDA 6.30.2 (4), 6.33), đọc H16 lúc dùng: {mã dòng: "go" | "cho_ra"} cho dòng có nguồn tài liệu mà không còn
+    nguồn nào DÙNG ĐƯỢC. Nguồn dùng được: H16 có trong Bot, loại `kho`, đã vào kho, chưa gỡ, chưa bị thay, đúng project ghi
+    trong dòng, project chưa xóa và thuộc bộ não `ma` (QĐ584). `cho_ra` khi có nguồn là bản đã bị thay (bản mới vào kho
+    mang `thay_cho_id` trỏ tới); còn lại `go` (đã gỡ, không có, khác project / bộ não, bóc lỗi). Dòng không có nguồn tài
+    liệu → không có trong kết quả."""
     cn = mo(ma, thumuc)
     try:
-        cap = cn.execute("SELECT ma_dong, tailieu_id FROM chimuc_nguon").fetchall()
+        cap = cn.execute("SELECT ma_dong, tailieu_id, nhom_id FROM chimuc_nguon").fetchall()
     finally:
         cn.close()
     if not cap:
@@ -323,20 +339,31 @@ def nguon_dong(ma: str, thumuc: Path | None = None) -> dict[str, str]:
     dau = ",".join("?" for _ in ds)
     cb = ketnoi.mo("Bot", thumuc)
     try:
-        go = {r[0] for r in cb.execute(f"SELECT id FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NOT NULL", ds)}
+        tl = {r[0]: r[1:] for r in cb.execute(
+            f"SELECT t.id, t.nhom_id, n.bonao FROM tailieu_gan t JOIN nhom_trochuyen n ON n.id = t.nhom_id"
+            f" WHERE t.id IN ({dau}) AND t.loai = 'kho' AND t.go_luc IS NULL AND t.boc_trangthai IN {SQL_DA_VAO_KHO}"
+            f" AND (n.trangthai IS NULL OR n.trangthai != 'daxoa')", ds)}
         thay = {r[0] for r in cb.execute(f"SELECT thay_cho_id FROM tailieu_gan WHERE thay_cho_id IN ({dau})"
                                           f" AND boc_trangthai IN {SQL_DA_VAO_KHO}", ds)}
     finally:
         cb.close()
-    theo: dict[str, list[str]] = {}
-    for d, h in cap:
-        theo.setdefault(d, []).append(h)
+
+    def dung_duoc(h16: str, h15: str) -> bool:
+        r = tl.get(h16)
+        if r is None or r[0] != h15 or h16 in thay:
+            return False
+        try:
+            return bonao.ma_cua_project(r[1]) == ma
+        except ValueError:
+            return False
+    theo: dict[str, list[tuple[str, str]]] = {}
+    for d, h, n in cap:
+        theo.setdefault(d, []).append((h, n))
     kq = {}
     for d, hs in theo.items():
-        con = [h for h in hs if h not in go and h not in thay]
-        if con:
+        if any(dung_duoc(h, n) for h, n in hs):
             continue
-        kq[d] = "cho_ra" if any(h in thay for h in hs) else "go"
+        kq[d] = "cho_ra" if any(h in thay for h, _ in hs) else "go"
     return kq
 
 

@@ -115,5 +115,27 @@ class KiemT12302(NenP7):
         self.assertEqual([x[0] for x in self.cm("SELECT noidung FROM chimuc_trithuc", ma="kh01")], ["Riêng bộ não khách"])
 
 
+    # CDA 6.33 (QĐ584): nguồn không có trong Bot / project khác bộ não / bóc lỗi / ghi sai project → không dùng được
+    def test_nguon_khong_hop_le(self):
+        khac, h_khac, h_loi, h_sai = maso.tao(), maso.tao(), maso.tao(), maso.tao()
+        cn = ketnoi.mo("Bot", self.dl)
+        try:
+            cn.execute("INSERT INTO nhom_trochuyen (id, ten, nguoidung_id, trangthai, bonao) VALUES (?, 'K', ?, 'dung', 'kh01')",
+                       (khac, self.ng))
+            cn.execute("INSERT INTO tailieu_gan (id, nhom_id, loai, boc_trangthai, them_luc) VALUES (?, ?, 'kho', 'xong',"
+                       " '2026-12-10')", (h_khac, khac))
+        finally:
+            cn.close()
+        self.tl(h_loi, trangthai="loi")
+        self.tl(h_sai)
+        a = self.them("Nguồn không có", nguon=self.nguon(maso.tao()))
+        b = self.them("Nguồn bộ não khác", nguon=f"[[sources/{khac}/{h_khac}.md]]")
+        c = self.them("Nguồn bóc lỗi", nguon=self.nguon(h_loi))
+        d = self.them("Nguồn ghi sai project", nguon=f"[[sources/{khac}/{h_sai}.md]]")
+        e = self.them("Nguồn dùng được", nguon=self.nguon(h_sai))
+        chimuc.dung_lai("chung", self.dl)
+        self.assertEqual(chimuc.nguon_dong("chung", self.dl), {a: "go", b: "go", c: "go", d: "go"})
+        self.assertNotIn(e, chimuc.nguon_dong("chung", self.dl))
+
 if __name__ == "__main__":
     unittest.main()
