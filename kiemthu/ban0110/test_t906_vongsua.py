@@ -4,7 +4,7 @@
   như cũ (QĐ419, QĐ667). Vị trí hộp báo trong cùng cuộc không đổi (HC-P18-6 chờ anh).
 - T906-2 (HC-P18-2, QĐ677): màn danh sách hội thoại điện thoại (#p08.ds-mb) khóa khung như T9-04 – .kh = cửa sổ − thanh tab,
   #ds-ht cuộn trong khối, cuộn trang 0.
-- T906-3 (HC-P17-12, WCAG 2.4.7): ô "Tìm hội thoại cũ" có tiêu điểm – viền --xanh-chu + vòng 3 px như .mh-tim:focus-within (T9-05),
+- T906-3 (HC-P17-12, WCAG 2.4.7): ô "Tìm cuộc trò chuyện cũ" có tiêu điểm – viền --xanh-chu + vòng 3 px như .mh-tim:focus-within (T9-05),
   khung không đổi cỡ (CPO SANSANG-T906, tiền lệ HOI-T905-BONG).
 Số đo phần tử thật: kichban_cto/do_t906 (Edge 1440 / 1024 / 390 / 360 / 414 × Sáng / Tối) – bài này giữ hợp đồng.
 """

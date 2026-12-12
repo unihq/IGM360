@@ -383,7 +383,7 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .ht-ba{width:44px;height:44px}
 .mb #tha-ht{left:auto;right:auto;width:240px}
 .mb .ht-menu .tha-muc{min-height:44px}
-/* 0.11.0 P14 T5-06 2b (QĐ448 TC_thumuc): ô lọc "Tất cả hội thoại ▾" + nút thư mục; nhóm THƯ MỤC có số đếm canh phải */
+/* 0.11.0 P14 T5-06 2b (QĐ448 TC_thumuc): ô lọc "Tất cả cuộc trò chuyện ▾" + nút thư mục; nhóm THƯ MỤC có số đếm canh phải */
 .tc-loc{display:flex;gap:8px;margin:9px 12px 0}
 #app:not(.mb) #p08 .tc-loc{margin:9px 12px 0}
 #app:not(.mb) #p08 .tc-loc-nut,#app:not(.mb) #p08 .tc-loc-tm{height:40px}   /* QĐ678: thẳng hàng mục "Trò chuyện AI" thanh trái (M06) */
@@ -1997,7 +1997,7 @@ body.dien-thoai #app.mb .kh:has(#p08:not([hidden]):not(.ds-mb)) #p08 .tc-than{fl
 /* het T9-05 */
 /* 0.11.0 P18 T9-06 vòng sửa (CDO 121.Sansang_T906): T906-2 (HC-P18-2, QĐ677, Quychuan 139) màn danh sách hội thoại điện thoại (#p08.ds-mb)
    khóa khung như T9-04: .kh = cửa sổ − thanh tab, chuỗi min-height 0 tới #ds-ht cuộn trong khối (trang = cửa sổ, cuộn trang 0);
-   T906-3 (HC-P17-12, WCAG 2.4.7) ô "Tìm hội thoại cũ" có tiêu điểm: viền chọn như .mh-tim:focus-within (T9-05), khung không đổi cỡ. */
+   T906-3 (HC-P17-12, WCAG 2.4.7) ô "Tìm cuộc trò chuyện cũ" có tiêu điểm: viền chọn như .mh-tim:focus-within (T9-05), khung không đổi cỡ. */
 body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])){height:calc(100vh - var(--cao-tab,60px));height:calc(100dvh - var(--cao-tab,60px));min-height:0}
 body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) .vung{min-height:0}
 body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) .cuon-trong{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -3069,7 +3069,7 @@ button.khn-ct{cursor:pointer}
 >
   <path d="m21 21-4.34-4.34" />
   <circle cx="11" cy="11" r="8" />
-</svg><input placeholder="Tìm hội thoại cũ"></div><div id="ds-ht"></div><div class="tc-dai"><div class="tc-dai-dau"><button class="tc-nut" data-tc-mo><i data-ic="panel-left-open"></i></button></div><button class="tc-nut" data-tc-moi aria-label="Trò chuyện mới" title="Trò chuyện mới"><i data-ic="message-square-plus"></i></button><button class="tc-nut" data-tc-timdai><i data-ic="search"></i></button></div></div><div class="tc-vach" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="240" aria-valuemax="420" aria-valuenow="260"></div>
+</svg><input placeholder="Tìm cuộc trò chuyện cũ"></div><div id="ds-ht"></div><div class="tc-dai"><div class="tc-dai-dau"><button class="tc-nut" data-tc-mo><i data-ic="panel-left-open"></i></button></div><button class="tc-nut" data-tc-moi aria-label="Trò chuyện mới" title="Trò chuyện mới"><i data-ic="message-square-plus"></i></button><button class="tc-nut" data-tc-timdai><i data-ic="search"></i></button></div></div><div class="tc-vach" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="240" aria-valuemax="420" aria-valuenow="260"></div>
       <div class="tc-giua">
         <div class="tc-dau"><b class="f1 nw" id="tc-tieude">Trò chuyện mới</b></div>
         <div class="tc-ghim" id="tc-ghim" hidden></div>

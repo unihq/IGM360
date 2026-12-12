@@ -56,11 +56,11 @@ class KiemChuoi(unittest.TestCase):
 
     def test_pd11_chu_da_duyet_het_tam(self):   # QĐ686, QĐ687, QĐ455: 04 chữ đã duyệt, P3 hết chữ TẠM
         k = khoi_cot(self.js)
-        for x in ("thu: 'Thu gọn cột'", "mo: 'Mở lại cột'", "keo: 'Kéo đổi độ rộng danh sách'", "tim: 'Tìm hội thoại cũ'"):
+        for x in ("thu: 'Thu gọn cột'", "mo: 'Mở lại cột'", "keo: 'Kéo đổi độ rộng danh sách'", "tim: 'Tìm cuộc trò chuyện cũ'"):
             self.assertIn(x, k)
         self.assertNotIn("Hiện lịch sử", k)   # QĐ686 thay "Hiện lịch sử" (QĐ571) cho nút mở lại cột
         self.assertNotIn("TẠM", k)
-        for x in ("Thu gọn cột", "Mở lại cột", "Tìm hội thoại cũ", "Kéo đổi độ rộng danh sách"):   # chữ trọn trong dấu nháy, 01 chỗ (CHU_COT)
+        for x in ("Thu gọn cột", "Mở lại cột", "Tìm cuộc trò chuyện cũ", "Kéo đổi độ rộng danh sách"):   # chữ trọn trong dấu nháy, 01 chỗ (CHU_COT)
             self.assertEqual(self.js.count("'" + x + "'"), 1, x)
         for x in ("Thu gọn cột", "Mở lại cột", "Kéo đổi độ rộng danh sách"):   # nhãn gắn bằng ganChuCot(), không viết sẵn ở HTML
             self.assertNotIn('"' + x + '"', self.html)

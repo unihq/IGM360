@@ -46,10 +46,10 @@ def chay_node(ma):
 
 MONG_TC = {
     "1": "ĐÃ GHIM · HÔM NAY · HÔM QUA · 07 NGÀY QUA · CŨ HƠN",
-    "2": "Tất cả hội thoại · Tìm hội thoại cũ · Tạo thư mục",
+    "2": "Tất cả cuộc trò chuyện · Tìm cuộc trò chuyện cũ · Tạo thư mục",
     "3": "Ghim lên đầu · Chuyển vào thư mục ▸ · Đổi tên · Chia sẻ link · Xuất ra tệp .md · Đánh dấu chưa đọc · Lưu trữ · Xóa",
-    "3b": "Link chia sẻ hội thoại · Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra. · Chép link · Mở xem · Cập nhật tới tin mới nhất · Thu hồi link · Quản lý ở danh sách link chia sẻ →",
-    "3c": "Thu hồi link? · Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa. · Link đang chia sẻ · {nn} link đang sống · Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người. · Tạo {giờ} · {nn} lượt xem · 7 ngày: {nn} · Chưa ai xem · Thu hồi · Hội thoại được chia sẻ · chỉ đọc · Các tin tới lúc chia sẻ: {giờ · ngày}",
+    "3b": "Link chia sẻ cuộc trò chuyện · Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra. · Chép link · Mở xem · Cập nhật tới tin mới nhất · Thu hồi link · Quản lý ở danh sách link chia sẻ →",
+    "3c": "Thu hồi link? · Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa. · Link đang chia sẻ · {nn} link đang sống · Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người. · Tạo {giờ} · {nn} lượt xem · 7 ngày: {nn} · Chưa ai xem · Thu hồi · Cuộc trò chuyện được chia sẻ · chỉ đọc · Các tin tới lúc chia sẻ: {giờ · ngày}",
     "4": "Xóa cuộc trò chuyện? · \"{tên}\" chuyển vào mục Đã xóa, lấy lại được trong 30 ngày. Muốn giữ mà cho gọn thì chọn Lưu trữ.",
     "4b": "Đã lưu trữ · Đã xóa · 30 ngày",
     "4c": "Tua lại từ câu này? · Xóa câu này và mọi thứ bên dưới? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại. · Hủy · Tua lại",
@@ -93,7 +93,7 @@ MONG_G1 = {
 }
 
 MONG_G3 = {
-    "1": "Bật mic / Tắt mic · Gọi bằng giọng · Trò chuyện mới · Tìm hội thoại · Trả lời nhanh · Chế độ màu · Tắt linh vật",
+    "1": "Bật mic / Tắt mic · Gọi bằng giọng · Trò chuyện mới · Tìm cuộc trò chuyện · Trả lời nhanh · Chế độ màu · Tắt linh vật",
     "2": "Màn này chưa có · Chế độ an toàn: chỉ mở được Cài đặt · Trình duyệt chưa cho dùng micro · Mô hình đang chọn không có Trả lời nhanh · Mở 01 cuộc trò chuyện trước",
     "3": "Tạo câu hỏi mẫu · Tạo lối tắt",
     "4": "Điền vào ô nhập (mặc định) · Gửi ngay",
@@ -165,7 +165,7 @@ class KiemPD14(unittest.TestCase):
         for chu in ("Đọc thành tiếng", "Tìm trong mọi hội thoại", "Chưa xếp nhóm"):
             self.assertNotIn(chu, self.js, chu)
             self.assertNotIn(chu, self.html, chu)
-        self.assertIn('<input placeholder="Tìm hội thoại cũ">', self.html)          # QĐ687
+        self.assertIn('<input placeholder="Tìm cuộc trò chuyện cũ">', self.html)          # QĐ687
         self.assertEqual(self.bang()["CHU_TC"]["11"][6], "Nghe đọc")                 # QĐ566 (11)
         self.assertEqual(icon_js()["speech"], MONG_ICON["speech"])                   # icon speech cho nút loa
         dong = [d for d in self.js.split("\n") if "Chưa xếp thư mục" in d]

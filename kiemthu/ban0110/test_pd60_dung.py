@@ -22,7 +22,7 @@ from kiemthu.ban087.test_n0_luot import TL, Nen
 from maychu.dulieu import maso
 from maychu.hethong.mohinh import congai, luot, trochuyen
 
-CHU_404 = "Câu trả lời này đã xong hoặc không còn chạy. Bạn mở lại hội thoại để xem"   # QĐ358 (câu 404 A13 có sẵn)
+CHU_404 = "Câu trả lời này đã xong hoặc không còn chạy. Bạn mở lại cuộc trò chuyện để xem"   # QĐ358 (câu 404 A13 có sẵn)
 HDR = {"X-IGM360": "1"}
 
 

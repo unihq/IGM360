@@ -222,7 +222,7 @@ class KiemT602(NenP15):
             self.assertNotIn(kin, b)
         for co in ("Hỏi <strong>đậm</strong> &lt;b&gt;x&lt;/b&gt; &amp; &lt;script&gt;", "<li>mục 1</li>", "<li>mục 2</li>",
                    'href="https://vi.example/wiki/A"', "<td>TikTok</td>", "mã &lt;x&gt;", "Câu cuối trước mốc",
-                   "Tỷ giá MYR tuần này", "Hội thoại được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: "):
+                   "Tỷ giá MYR tuần này", "Cuộc trò chuyện được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: "):
             self.assertIn(co, b)
         # máy tìm kiếm / máy AI → 403; lạ / thu hồi → 404 (chữ TẠM P15-14), CSP sandbox cả trang lỗi
         for ua in ("Mozilla/5.0 (compatible; Googlebot/2.1)", "Mozilla/5.0 AppleWebKit (compatible; GPTBot/1.2)", "ClaudeBot/1.0",

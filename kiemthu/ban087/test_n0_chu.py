@@ -12,7 +12,7 @@ from maychu.hethong.mohinh import trochuyen
 
 GOC = Path(__file__).resolve().parents[2]
 C1 = "AI đang trả lời câu hỏi trước. Bạn gửi câu mới khi câu trả lời xong"
-C2 = "Câu trả lời này đã xong hoặc không còn chạy. Bạn mở lại hội thoại để xem"
+C2 = "Câu trả lời này đã xong hoặc không còn chạy. Bạn mở lại cuộc trò chuyện để xem"
 
 
 class KiemChu087(unittest.TestCase):

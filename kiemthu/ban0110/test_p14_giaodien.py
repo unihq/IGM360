@@ -132,7 +132,7 @@ class KiemT505(unittest.TestCase):
 GIA_506 = r"""
 const CHU_TC = {'3': ["Ghim lên đầu", "Chuyển vào thư mục ▸", "Đổi tên", "Chia sẻ link", "Xuất ra tệp .md", "Đánh dấu chưa đọc", "Lưu trữ", "Xóa"],
   '4': ["Xóa cuộc trò chuyện?", "\"{tên}\" chuyển vào mục Đã xóa, lấy lại được trong 30 ngày. Muốn giữ mà cho gọn thì chọn Lưu trữ."]};
-const CHU_P13 = {N07: 'Tự tóm hội thoại dài', N08: ['Đang bật: tóm khi cuộc dài', 'Đang tắt: AI đọc toàn bộ']};
+const CHU_P13 = {N07: 'Tự tóm cuộc trò chuyện dài', N08: ['Đang bật: tóm khi cuộc dài', 'Đang tắt: AI đọc toàn bộ']};
 ['pin', 'pencil', 'file-down', 'archive', 'trash-2', 'arrow-up', 'list-collapse'].forEach(k => ICON[k] = '<svg class="lucide-' + k + '"></svg>');
 const boKhoiAn = s => String(s).replace(/<!--IGM360_[A-Z]+[\s\S]*?(?:-->|$)/g, '');
 const gio = iso => iso.slice(11, 16), ngay = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
@@ -158,8 +158,8 @@ class KiemT506(unittest.TestCase):
         self.assertIn('data-p14="chiaSe"', kq["h"])
         self.assertIn('role="menu"', kq["h"])
         self.assertIn('role="menuitemcheckbox" aria-checked="false"', kq["h"])         # N07 sau Lưu trữ, trước Xóa (CDO 5.4xx)
-        self.assertLess(kq["h"].index("Lưu trữ"), kq["h"].index("Tự tóm hội thoại dài"))
-        self.assertLess(kq["h"].index("Tự tóm hội thoại dài"), kq["h"].index(">Xóa<"))
+        self.assertLess(kq["h"].index("Lưu trữ"), kq["h"].index("Tự tóm cuộc trò chuyện dài"))
+        self.assertLess(kq["h"].index("Tự tóm cuộc trò chuyện dài"), kq["h"].index(">Xóa<"))
 
     def test_pd50_menu_noi_390(self):   # QĐ448 TC_menu_390: 01 hộp nổi role=menu neo theo nút ⋯, trọn trong cửa sổ, 0 tấm trượt
         kq = chay_506("""
@@ -201,7 +201,7 @@ class KiemT506(unittest.TestCase):
 class KiemT506ThuMuc(unittest.TestCase):   # QA BDK-C5 (c): lọc thư mục ở MÁY CHỦ; bản vẽ TC_thumuc (QĐ448)
     def test_pd50_thu_muc(self):
         kq = chay_506("""
-          CHU_TC['2'] = ["Tất cả hội thoại", "Tìm hội thoại cũ", "Tạo thư mục"]; CHU_TC.chua_xep = "Chưa xếp thư mục";
+          CHU_TC['2'] = ["Tất cả cuộc trò chuyện", "Tìm cuộc trò chuyện cũ", "Tạo thư mục"]; CHU_TC.chua_xep = "Chưa xếp thư mục";
           D.nhom = [{id: 'n1', ten: 'Đối soát tháng 11', so: 3}, {id: 'n2', ten: 'Thuế, hóa đơn', so: 12}];
           P14.nhom = 'n2'; TRA = [{hoithoai: [], con_nua: false}]; await napDsHt();
           const loc = p14HtmlLoc(), nhom = p14HtmlNhom(), con = p14HtmlCon({id: 'h1', nhom_id: 'n1'});
@@ -209,7 +209,7 @@ class KiemT506ThuMuc(unittest.TestCase):   # QA BDK-C5 (c): lọc thư mục ở
           console.log(JSON.stringify({goi: GOI, loc, loc0, nhom, con}));""")
         self.assertEqual(kq["goi"], ["/trochuyen?gioihan=21&nhom=n2"])
         self.assertIn(">Thuế, hóa đơn<", kq["loc"])                                    # ô lọc hiện thư mục đang chọn
-        self.assertIn(">Tất cả hội thoại<", kq["loc0"])
+        self.assertIn(">Tất cả cuộc trò chuyện<", kq["loc0"])
         self.assertIn('aria-haspopup="menu"', kq["loc0"])
         self.assertIn('aria-label="Tạo thư mục"', kq["loc0"])
         self.assertIn(">THƯ MỤC<", kq["nhom"])
@@ -248,8 +248,8 @@ class KiemT506Xem(unittest.TestCase):   # QA BDK-C5 (d), (e); bản vẽ TC_xoa 
         self.assertIn(">Đã xóa · 30 ngày<", kq["xoa"])
         self.assertIn("Quá 30 ngày phần mềm tự xóa hẳn", kq["xoa"])                       # QĐ208 #25
         self.assertIn(">Còn 28 ngày<", kq["xoa"])                                         # QĐ208 #24
-        self.assertIn("Chưa có hội thoại đã xóa", kq["rong"])                             # QĐ208 #28
-        self.assertIn("Chưa có hội thoại lưu trữ", kq["rong2"])                           # QĐ208 #32
+        self.assertIn("Chưa có cuộc trò chuyện đã xóa", kq["rong"])                             # QĐ208 #28
+        self.assertIn("Chưa có cuộc trò chuyện lưu trữ", kq["rong2"])                           # QĐ208 #32
         self.assertIn("<b>Cuộc trò chuyện đã xóa</b> · còn 28 ngày. Lấy lại để hỏi tiếp.", kq["khoi"])   # HC02-1 (TẠM)
         self.assertIn('data-p14="layLai" data-p14-ma="b"', kq["khoi"])
         self.assertIn(">Lấy lại<", kq["khoi"])
@@ -454,7 +454,7 @@ class KiemLuotAC5b(unittest.TestCase):   # QA LUOTA-C5B (ee4ab60) KT-0110-C5B-01
 class KiemT507Gd(unittest.TestCase):   # QĐ727 T5-07 giao diện – chữ / bản vẽ TẠM CDO T507-CHU-TL (Danhsach mục 1k T507-1…6, 74.Banve_Luutru_Daxoa/2.Anh_T507)
     T507 = {"T507-1": "Xóa vĩnh viễn", "T507-2": "Xóa vĩnh viễn?",
             "T507-3": "\\\"{tên}\\\" bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",
-            "T507-5": "Đã xóa vĩnh viễn hội thoại."}
+            "T507-5": "Đã xóa vĩnh viễn cuộc trò chuyện."}
 
     def test_t507_menu_va_khoi_chi_doc(self):
         kq = chay_506("""

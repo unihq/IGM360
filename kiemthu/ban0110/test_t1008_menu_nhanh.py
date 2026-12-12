@@ -246,7 +246,7 @@ class KiemChayThat(unittest.TestCase):
     def test_hanh_dong_bam_ho(self):   # QĐ569 (1); bản vẽ MUC; CPO HOI-T1008: bấm hộ nút thật
         k, c = self.k, self.k["chay"]
         self.assertEqual([x[0] for x in k["hd"]], ["Thông báo", "Chế độ màu", "Cài đặt linh vật", "Cập nhật", "Trò chuyện mới", "Bật mic",
-                                                   "Tìm hội thoại", "Trả lời nhanh", "Gọi bằng giọng", "Tắt linh vật"])
+                                                   "Tìm cuộc trò chuyện", "Trả lời nhanh", "Gọi bằng giọng", "Tắt linh vật"])
         self.assertEqual(c["thong_bao"][0], "chuong")
         self.assertEqual(c["che_do_mau"][0], "chedo")
         self.assertEqual(c["caidat_linhvat"][1:3], ["dongHop,napTab:linhvat", "09/linhvat"])
@@ -267,7 +267,7 @@ class KiemChayThat(unittest.TestCase):
         L = {x[0]: x[1] for x in self.k["ly"]}
         self.assertEqual(L["Bật mic"], "Trình duyệt chưa cho dùng micro")
         self.assertEqual(L["Trả lời nhanh"], "Mô hình đang chọn không có Trả lời nhanh")   # CDO SOAT-T1008 điểm 2: không ngắt giữa cụm
-        self.assertEqual(L["Tìm hội thoại"], "Mở 01 cuộc trò chuyện trước")
+        self.assertEqual(L["Tìm cuộc trò chuyện"], "Mở 01 cuộc trò chuyện trước")
         self.assertEqual(L["Gọi bằng giọng"], "Trình duyệt chưa cho dùng micro")   # QĐ782 (0.11.1 T10-12b): thay "Màn này chưa có"
         self.assertEqual([L[x] for x in ("Thông báo", "Chế độ màu", "Cài đặt linh vật", "Cập nhật", "Trò chuyện mới", "Tắt linh vật", "Trò chuyện AI", "a")],
                          [""] * 8)

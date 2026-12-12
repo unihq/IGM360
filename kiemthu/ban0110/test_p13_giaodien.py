@@ -28,7 +28,7 @@ MONG = {
     "N04": "Tóm lúc {giờ} · AI dùng bản này thay cho lượt 1–{n}. Cần chi tiết thì AI mở lại nguyên văn, không đoán.",
     "N05": ["Chủ đề, mục tiêu", "Quyết định đã chốt", "Số liệu", "Tệp, mã, tên riêng", "Việc dở, câu hỏi mở", "Yêu cầu của {gọi}"],
     "N06": ["Chưa có", "· lượt {số}", "Đóng"],
-    "N07": "Tự tóm hội thoại dài",
+    "N07": "Tự tóm cuộc trò chuyện dài",
     "N08": ["Đang bật: tóm khi cuộc dài", "Đang tắt: AI đọc toàn bộ"],
     "N09": ["Đã tắt tự tóm cho cuộc này.", "Đã bật lại tự tóm cho cuộc này."],
     "N10": ["AI không đọc lượt 1–{n}", ": cuộc đã vượt mức đọc tối đa khi tắt tự tóm. Nguyên văn vẫn lưu đủ trong cuộc.",
@@ -199,7 +199,7 @@ class KiemHopVaMenu(unittest.TestCase):
                 h = chay(f"console.log(JSON.stringify(p13HtmlMenu({js(bat)})));")
                 self.assertIn('role="menuitemcheckbox"', h)
                 self.assertIn(f'aria-checked="{js(bat)}"', h)
-                self.assertEqual([x for x in re.findall(r">([^<>]+)<", h) if x.strip()], ["Tự tóm hội thoại dài", phu])   # 02 dòng chữ
+                self.assertEqual([x for x in re.findall(r">([^<>]+)<", h) if x.strip()], ["Tự tóm cuộc trò chuyện dài", phu])   # 02 dòng chữ
                 self.assertEqual(" checked" in h, bat)
                 self.assertIn("lucide-list-collapse", h)
 

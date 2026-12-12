@@ -20,11 +20,11 @@ from pathlib import Path
 from kiemthu.ban0110.kn_node import CO_NODE, NODE, doc
 from kiemthu.ban0110.test_p14_giaodien import GIA, GIA_506, khoi_p14
 
-C3B = ["Link chia sẻ hội thoại", "Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra.",
+C3B = ["Link chia sẻ cuộc trò chuyện", "Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra.",
        "Chép link", "Mở xem", "Cập nhật tới tin mới nhất", "Thu hồi link", "Quản lý ở danh sách link chia sẻ →"]
 C3C = ["Thu hồi link?", "Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa.", "Link đang chia sẻ", "{nn} link đang sống",
        "Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người.", "Tạo {giờ}",
-       "{nn} lượt xem", "7 ngày: {nn}", "Chưa ai xem", "Thu hồi", "Hội thoại được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: {giờ · ngày}"]
+       "{nn} lượt xem", "7 ngày: {nn}", "Chưa ai xem", "Thu hồi", "Cuộc trò chuyện được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: {giờ · ngày}"]
 TAM = {"P15-04": "Sửa tên, địa chỉ", "P15-05a": "Tên link", "P15-05b": "Địa chỉ link", "P15-05c": "Từ 03 đến 64 ký tự.",
        "P15-08": "Đã chép link.", "P15-09": "Đã cập nhật link tới tin mới nhất.", "P15-10": "Đã thu hồi link.",
        "P15-11": "Đã lưu tên, địa chỉ link.", "P15-12": "Đang tạo link…", "P15-13": "Chưa có link nào đang chia sẻ."}
@@ -157,7 +157,7 @@ class KiemQrGd(unittest.TestCase):
         self.html = (goc / "index.html").read_text(encoding="utf-8")
 
     def test_pd52_qr_chu_icon(self):
-        for v in ('qr: "Mã QR",   // TAM P15-01', 'qrTieu: "Mã QR của link", qrGiai: "Quét bằng camera điện thoại để mở hội thoại.",   // TAM P15-02',
+        for v in ('qr: "Mã QR",   // TAM P15-01', 'qrTieu: "Mã QR của link", qrGiai: "Quét bằng camera điện thoại để mở cuộc trò chuyện.",   // TAM P15-02',
                   'taiQr: "Tải ảnh QR",   // TAM P15-03'):
             self.assertIn(v, self.p15)
         i = self.p15.index("ICON['qr-code'] = ICON['qr-code'] || svgLucide('qr-code', [")

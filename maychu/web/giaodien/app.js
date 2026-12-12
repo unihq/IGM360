@@ -2276,14 +2276,14 @@ document.addEventListener('input', ev => { if (!ev.target.matches || !ev.target.
 // đã duyệt – không sửa tay; đổi chữ thì sửa bảng chữ theo QĐ rồi chạy lại công cụ. Khóa = số dòng bảng chữ; mỗi mục = 01
 // chữ, tách theo " · " của ô (ngoài cặp {}). Chữ của tính năng phần sau / đợt 3 có sẵn ở đây, chưa dùng.
 // CHU_TC: TK-CHAT cột A (QĐ455) 26 dòng; theo QĐ mới hơn: dòng 1 thêm "CŨ HƠN" (QĐ546 (14), viết hoa như dòng 1);
-// dòng 2 "Tìm hội thoại cũ" (QĐ687); dòng 11 "Ghim tin" (QĐ568 (8)), "Nghe đọc" (QĐ566 (11), icon speech);
+// dòng 2 "Tìm cuộc trò chuyện cũ" (QĐ687); dòng 11 "Ghim tin" (QĐ568 (8)), "Nghe đọc" (QĐ566 (11), icon speech);
 // dòng 18 không có mức tối đa (QĐ458).
 const CHU_TC = {
   '1': ["ĐÃ GHIM", "HÔM NAY", "HÔM QUA", "07 NGÀY QUA", "CŨ HƠN"],
-  '2': ["Tất cả hội thoại", "Tìm hội thoại cũ", "Tạo thư mục"],
+  '2': ["Tất cả cuộc trò chuyện", "Tìm cuộc trò chuyện cũ", "Tạo thư mục"],
   '3': ["Ghim lên đầu", "Chuyển vào thư mục ▸", "Đổi tên", "Chia sẻ link", "Xuất ra tệp .md", "Đánh dấu chưa đọc", "Lưu trữ", "Xóa"],
-  '3b': ["Link chia sẻ hội thoại", "Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra.", "Chép link", "Mở xem", "Cập nhật tới tin mới nhất", "Thu hồi link", "Quản lý ở danh sách link chia sẻ →"],
-  '3c': ["Thu hồi link?", "Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa.", "Link đang chia sẻ", "{nn} link đang sống", "Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người.", "Tạo {giờ}", "{nn} lượt xem", "7 ngày: {nn}", "Chưa ai xem", "Thu hồi", "Hội thoại được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: {giờ · ngày}"],
+  '3b': ["Link chia sẻ cuộc trò chuyện", "Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra.", "Chép link", "Mở xem", "Cập nhật tới tin mới nhất", "Thu hồi link", "Quản lý ở danh sách link chia sẻ →"],
+  '3c': ["Thu hồi link?", "Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa.", "Link đang chia sẻ", "{nn} link đang sống", "Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người.", "Tạo {giờ}", "{nn} lượt xem", "7 ngày: {nn}", "Chưa ai xem", "Thu hồi", "Cuộc trò chuyện được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: {giờ · ngày}"],
   '4': ["Xóa cuộc trò chuyện?", "\"{tên}\" chuyển vào mục Đã xóa, lấy lại được trong 30 ngày. Muốn giữ mà cho gọn thì chọn Lưu trữ."],
   '4b': ["Đã lưu trữ", "Đã xóa", "30 ngày"],
   '4c': ["Tua lại từ câu này?", "Xóa câu này và mọi thứ bên dưới? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại.", "Hủy", "Tua lại"],
@@ -2326,7 +2326,7 @@ const CHU_G1 = {
   '13': ["tra web"],
   '14': ["Có: \"Đã tra web\""]};
 const CHU_G3 = {
-  '1': ["Bật mic / Tắt mic", "Gọi bằng giọng", "Trò chuyện mới", "Tìm hội thoại", "Trả lời nhanh", "Chế độ màu", "Tắt linh vật"],
+  '1': ["Bật mic / Tắt mic", "Gọi bằng giọng", "Trò chuyện mới", "Tìm cuộc trò chuyện", "Trả lời nhanh", "Chế độ màu", "Tắt linh vật"],
   '2': ["Màn này chưa có", "Chế độ an toàn: chỉ mở được Cài đặt", "Trình duyệt chưa cho dùng micro", "Mô hình đang chọn không có Trả lời nhanh", "Mở 01 cuộc trò chuyện trước"],
   '3': ["Tạo câu hỏi mẫu", "Tạo lối tắt"],
   '4': ["Điền vào ô nhập (mặc định)", "Gửi ngay"],
@@ -2461,7 +2461,7 @@ const CHU_P13 = {   // chữ TẠM VE-P13 – bảng chữ tạm mục 1i cột 
   N04: 'Tóm lúc {giờ} · AI dùng bản này thay cho lượt 1–{n}. Cần chi tiết thì AI mở lại nguyên văn, không đoán.',   // N04 – TAM P13-CHU – chờ anh chốt (QĐ648)
   get N05() { return ['Chủ đề, mục tiêu', 'Quyết định đã chốt', 'Số liệu', 'Tệp, mã, tên riêng', 'Việc dở, câu hỏi mở', (typeof xh === 'function' ? xh : String)('Yêu cầu của {gọi}')]; },   // N05 (mỗi lần đọc thay {gọi} theo hồ sơ – PD09) – TAM P13-CHU – chờ anh chốt (QĐ648)
   N06: ['Chưa có', '· lượt {số}', 'Đóng'],   // N06 – TAM P13-CHU – chờ anh chốt (QĐ648)
-  N07: 'Tự tóm hội thoại dài',   // N07 – TAM P13-CHU – chờ anh chốt (QĐ648)
+  N07: 'Tự tóm cuộc trò chuyện dài',   // N07 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N08: ['Đang bật: tóm khi cuộc dài', 'Đang tắt: AI đọc toàn bộ'],   // N08 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N09: ['Đã tắt tự tóm cho cuộc này.', 'Đã bật lại tự tóm cho cuộc này.'],   // N09 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N10: ['AI không đọc lượt 1–{n}', ': cuộc đã vượt mức đọc tối đa khi tắt tự tóm. Nguyên văn vẫn lưu đủ trong cuộc.', 'Bật lại tự tóm'],   // N10 – TAM P13-CHU – chờ anh chốt (QĐ648)
@@ -2735,10 +2735,10 @@ const CHU_P14B = {
   them: "Thêm thao tác",   // QĐ208 #37 – nhãn nút ⋯
   tenDai: "Tên quá dài",   // QĐ208 #18
   huy: "Hủy",   // QĐ208 #19 (dấu kiểu mới QĐ297)
-  daXoa: "Đã chuyển vào mục Đã xóa.", layLaiXong: "Đã lấy lại hội thoại.",   // QĐ208 #27 (dấu kiểu mới QĐ297)
+  daXoa: "Đã chuyển vào mục Đã xóa.", layLaiXong: "Đã lấy lại cuộc trò chuyện.",   // QĐ208 #27 (dấu kiểu mới QĐ297)
   duaLai: "Đưa trở lại", layLai: "Lấy lại",   // QĐ208 #31, #26
-  daLuu: "Đã lưu trữ hội thoại.",   // TAM P14-01 – chờ anh chốt (QĐ648)
-  duaLaiXong: "Đã đưa hội thoại trở lại danh sách.",   // TAM P14-02 – chờ anh chốt (QĐ648)
+  daLuu: "Đã lưu trữ cuộc trò chuyện.",   // TAM P14-01 – chờ anh chốt (QĐ648)
+  duaLaiXong: "Đã đưa cuộc trò chuyện trở lại danh sách.",   // TAM P14-02 – chờ anh chốt (QĐ648)
   loi: "Chưa làm được: {việc}. Thử lại sau ít phút.",   // TAM P14-03 – chờ anh chốt (QĐ648)
 };
 const P14_VAI = {nguoi: 'Người dùng', ai: 'Trợ lý'};   // QĐ702 (S35): nhãn vai khi xuất .md
@@ -2894,7 +2894,7 @@ document.addEventListener('pointerdown', ev => {   // nhấn giữ 550 ms (cảm
 document.addEventListener('click', ev => {   // KT-05 (PD50): giữ 550 ms đã mở menu → cú bấm sinh ra khi thả tay không mở cuộc
   if (!P14.giuXong) return; P14.giuXong = false; ev.preventDefault(); ev.stopImmediatePropagation(); }, true);
 // ---- T5-06 phần 2b thư mục (QĐ448 bản vẽ TC_thumuc; QA BDK-C5 (c) lọc ở MÁY CHỦ `nhom=`; A09; chữ QĐ455 CHU_TC '2', QĐ698 chua_xep,
-// "THƯ MỤC" theo bản vẽ đã duyệt QĐ448). Bấm thư mục / chọn ở ô lọc → chỉ cuộc của thư mục đó; "Tất cả hội thoại" bỏ lọc.
+// "THƯ MỤC" theo bản vẽ đã duyệt QĐ448). Bấm thư mục / chọn ở ô lọc → chỉ cuộc của thư mục đó; "Tất cả cuộc trò chuyện" bỏ lọc.
 const CHU_P14C = {nhomTieu: "THƯ MỤC"};   // bản vẽ TC_thumuc_1440 / 390 (QĐ448)
 async function p14NapNhom() { try { D.nhom = (await api('/nhomtc')).nhom || []; } catch (e) { D.nhom = D.nhom || []; } }
 const p14TenNhom = id => ((D.nhom || []).find(n => n.id === id) || {}).ten;
@@ -2906,7 +2906,7 @@ const M6_ICON = [['store', 'Shop'], ['package', 'Hàng hóa'], ['boxes', 'Combo'
   ['network', 'Kênh bán'], ['building-2', 'Công ty'], ['users', 'Nhân viên'], ['map-pin', 'Khu vực'], ['graduation-cap', 'Kỹ năng'], ['workflow', 'Quy trình'],
   ['goal', 'Kế hoạch'], ['target', 'Mục tiêu'], ['circle-dollar-sign', 'Dòng tiền'], ['banknote', 'Sổ quỹ'], ['wallet', 'Lương'], ['landmark', 'Ngân hàng'],
   ['receipt', 'Hóa đơn'], ['calendar', 'Kỳ'], ['file-spreadsheet', 'Bảng tính'], ['file-text', 'Văn bản'], ['database', 'Dữ liệu'], ['server', 'Máy chủ'],
-  ['brain-circuit', 'AI'], ['globe', 'Trang web'], ['messages-square', 'Kênh nhắn'], ['wrench', 'Công cụ']];   // TAM T6-11 (tên = nghĩa ở từ điển icon 5.17; graduation-cap = Kỹ năng theo QĐ643 – CPO 12/12)
+  ['brain-circuit', 'AI'], ['globe', 'Trang web'], ['messages-square', 'Kênh nhắn'], ['wrench', 'Công cụ']];   // T6-11 (QĐ854) (tên = nghĩa ở từ điển icon 5.17; graduation-cap = Kỹ năng theo QĐ643 – CPO 12/12)
 const m6IcNhom = ic => ICON[M6_ICON.some(x => x[0] === ic) ? ic : 'folder'];   // icon hàng thư mục: chỉ 28 icon của bảng, còn lại folder
 const p14HtmlNhom = () => !(D.nhom || []).length || P14.xem ? '' : '<div class="nhom-ht">' + esc(CHU_P14C.nhomTieu) + '</div>' + D.nhom.map(n =>
   '<div class="ht-hang xem khn-tm"><button type="button" class="ht ht-nhom' + (P14.nhom === n.id ? ' on' : '') + '" data-p14-nhom="' + esc(n.id) + '">' + icoMau(m6IcNhom(n.icon), 'var(--phu)', 16)   // QĐ851: icon đã chọn
@@ -2926,7 +2926,7 @@ function p14MenuCon() { const e = $('#tha-ht'), x = p14Dong(P14.menu); if (!e ||
   e.innerHTML = p14HtmlCon(x); e.dataset.con = '1';
   const n = p14Nut(), v = p14ViTri(n ? n.getBoundingClientRect() : {left: 8, right: 8, top: 8, bottom: 8}, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
   e.style['left'] = v['left'] + 'px'; e.style['top'] = v['top'] + 'px'; const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
-function p14MoLoc(nut) {   // ô "Tất cả hội thoại ▾": Tất cả hội thoại · từng thư mục (đang chọn được đánh dấu)
+function p14MoLoc(nut) {   // ô "Tất cả cuộc trò chuyện ▾": Tất cả cuộc trò chuyện · từng thư mục (đang chọn được đánh dấu)
   const e = $('#tha-ht') || (() => { $('#khung').insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-ht" hidden></div>'); return $('#tha-ht'); })();
   const dang = !e.hidden && P14.menu === '#loc'; dongTha(); if (dang) return;
   const muc = (id, ic, chu) => '<button type="button" class="tha-muc" role="menuitemradio" aria-checked="' + ((P14.nhom || '') === id) + '" tabindex="-1" data-p14="loc" data-p14-nhom-moi="'
@@ -2953,14 +2953,14 @@ const CHU_P14D = {
   quayLai: "Quay lại danh sách",   // TAM HC01-1 – chờ anh chốt (QĐ648)
   tuXoa: "Quá 30 ngày phần mềm tự xóa hẳn",   // QĐ208 #25 (dấu kiểu mới QĐ297)
   conNgay: "Còn {nn} ngày",   // QĐ208 #24
-  rongXoa: "Chưa có hội thoại đã xóa", rongLuu: "Chưa có hội thoại lưu trữ",   // QĐ208 #28, #32
+  rongXoa: "Chưa có cuộc trò chuyện đã xóa", rongLuu: "Chưa có cuộc trò chuyện lưu trữ",   // QĐ208 #28, #32
   khoaXoa: "**Cuộc trò chuyện đã xóa** · còn {nn} ngày. Lấy lại để hỏi tiếp.",   // TAM HC02-1 – chờ anh chốt (QĐ648)
 };
 const CHU_P14F = {   // QĐ727 T5-07 "Xóa vĩnh viễn" (CDO T507-CHU-TL; bản vẽ 74.Banve_Luutru_Daxoa/2.Anh_T507); bố cục 02 chỗ ĐÃ DUYỆT QĐ735, chữ còn TẠM
   xvv: "Xóa vĩnh viễn",   // TAM T507-1 – chờ anh chốt (QĐ648)
   hoiTieu: "Xóa vĩnh viễn?",   // TAM T507-2 – chờ anh chốt (QĐ648)
   hoiCau: "\"{tên}\" bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",   // TAM T507-3 – chờ anh chốt (QĐ648)
-  xong: "Đã xóa vĩnh viễn hội thoại.",   // TAM T507-5 – chờ anh chốt (QĐ648); 02 nút hộp: Hủy · Xóa vĩnh viễn (TAM T507-4)
+  xong: "Đã xóa vĩnh viễn cuộc trò chuyện.",   // TAM T507-5 – chờ anh chốt (QĐ648); 02 nút hộp: Hủy · Xóa vĩnh viễn (TAM T507-4)
 };
 function p14HopXvv(x) {   // hộp hỏi kiểu TC_xoa (0 confirm()): icon trash-2 · Xóa vĩnh viễn? · câu T507-3 · Hủy · Xóa vĩnh viễn (nút chính)
   const F = CHU_P14F, h = '<div class="hop" role="dialog" aria-modal="true" aria-labelledby="p14v-t"><div class="hop-dau">' + icoMau(ICON['trash-2'], 'var(--chu)', 18)
@@ -3044,7 +3044,7 @@ const CHU_P15 = {
   rong: "Chưa có link nào đang chia sẻ.",   // TAM P15-13 – chờ anh chốt (QĐ648)
   luu: "Lưu",   // chữ có sẵn (nút Lưu ở Thông số, Múi giờ)
   qr: "Mã QR",   // TAM P15-01 – chờ anh chốt (QĐ648, HC-10)
-  qrTieu: "Mã QR của link", qrGiai: "Quét bằng camera điện thoại để mở hội thoại.",   // TAM P15-02 – chờ anh chốt (QĐ648, HC-10)
+  qrTieu: "Mã QR của link", qrGiai: "Quét bằng camera điện thoại để mở cuộc trò chuyện.",   // TAM P15-02 – chờ anh chốt (QĐ648, HC-10)
   taiQr: "Tải ảnh QR",   // TAM P15-03 – chờ anh chốt (QĐ648, HC-10)
   nhanXoa: "Đã xóa · link tạm ẩn",   // TAM P15-16 – chờ anh chốt (QĐ648); QĐ732, bản vẽ 79.Banve_Nhan_Link
   nhanLuu: "Đã lưu trữ",   // TAM P15-17 – chờ anh chốt (QĐ648); QĐ732
@@ -5705,7 +5705,7 @@ function veCheDoTha() {
 // khóa trình duyệt kiểu igm360_<tên>, giá trị hỏng / rỗng về mặc định). Trạng thái đặt trên #p08, không trên #app (ve() ghi đè lớp #app – G09).
 const CHU_COT = {thu: 'Thu gọn cột', mo: 'Mở lại cột',   // QĐ686 (anh "C nhé"): nút panel-left-close / panel-left-open ở dải 56 px
   keo: 'Kéo đổi độ rộng danh sách',   // đã duyệt QĐ455 (bảng chữ TK-CHAT dòng 19)
-  tim: 'Tìm hội thoại cũ'};   // QĐ687 (anh "A. 03 nút"): nút tìm ở dải – mở lại cột + con trỏ vào ô tìm
+  tim: 'Tìm cuộc trò chuyện cũ'};   // QĐ687 (anh "A. 03 nút"): nút tìm ở dải – mở lại cột + con trỏ vào ô tìm
 const KHOA_COT = 'igm360_tc_cot', KHOA_THU = 'igm360_tc_thu', COT_MD = 260, COT_MIN = 240, COT_MAX = 420, KHE_COT = 8, KHUNG_MIN = 480, DAI_LV = 36;
 // T10-02 (QĐ456, QĐ765): khung chat chừa thêm dải 36 px cho linh vật nép (DAI_LV) – 1024 (.tc 768): trần 768 − 08 − 480 − 36 = 244
 const tranCot = khung => Math.max(COT_MIN, Math.min(COT_MAX, khung - KHE_COT - KHUNG_MIN - DAI_LV));
@@ -6829,21 +6829,21 @@ function khnMenu(nut, html) {
 const khnMuc = (ic, chu, them) => '<button type="button" class="tha-muc" role="menuitem" tabindex="-1"' + them + '>' + khnIc(ic, 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
 // ---- T124-09 M6 (QĐ834, QĐ835, QĐ842 bản vẽ VB_m6_menu / VB_m6_xoa / VB_m6_xoa_rong): menu ⋯ hàng thư mục trò chuyện + hộp xóa
 const CHU_M6 = {
-  tieu: "Xóa thư mục \"{tên}\"?",   // TAM T6-03
-  cuoc: "{n} cuộc trò chuyện chuyển ra ngoài thư mục, giữ nguyên nội dung.",   // TAM T6-04 (n = 0 thì bỏ dòng)
-  tailieu: "{m} tài liệu bị gỡ khỏi kho, AI không đọc nữa. Tệp gốc vẫn còn trên Google Drive.",   // TAM T6-05 (m = 0 thì bỏ dòng)
-  trithuc: "{k} mục tri thức dựa vào các tài liệu này hết hiệu lực.",   // TAM T6-06 (k = 0 thì bỏ dòng)
-  rong: "Thư mục trống, xóa không ảnh hưởng gì khác.",   // TAM T6-07 (n = m = 0)
-  nut: "Xóa thư mục",   // TAM T6-08 (nút chính; nút phụ "Hủy" dùng lại)
-  khongHt: "Không hoàn tác được. Muốn dùng lại tài liệu thì nạp lại từ Google Drive.",   // TAM T6-09 (m > 0 hoặc k > 0)
+  tieu: "Xóa thư mục \"{tên}\"?",   // T6-03 (QĐ854)
+  cuoc: "{n} cuộc trò chuyện chuyển ra ngoài thư mục, giữ nguyên nội dung.",   // T6-04 (n = 0 thì bỏ dòng) (QĐ854, QĐ855)
+  tailieu: "{m} tài liệu bị gỡ khỏi kho, AI không đọc nữa. Tệp gốc vẫn còn trên Google Drive.",   // T6-05 (QĐ854) (m = 0 thì bỏ dòng)
+  trithuc: "{k} mục tri thức dựa vào các tài liệu này hết hiệu lực.",   // T6-06 (QĐ854) (k = 0 thì bỏ dòng)
+  rong: "Thư mục trống, xóa không ảnh hưởng gì khác.",   // T6-07 (QĐ854) (n = m = 0)
+  nut: "Xóa thư mục",   // T6-08 (QĐ854) (nút chính; nút phụ "Hủy" dùng lại)
+  khongHt: "Không hoàn tác được. Muốn dùng lại tài liệu thì nạp lại từ Google Drive.",   // T6-09 (QĐ854) (m > 0 hoặc k > 0)
 };
 // QĐ851 (bản vẽ VB_m6_icon / VB_m6_icon_rong): bảng chọn icon thư mục – 28 icon trong từ điển 5.17, lưới 07 cột, ô lọc, "Bỏ icon" về icon thư mục.
 // Phần lấy từ mã nguồn bên thứ ba (commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): bảng chọn icon `pickIcon` –
 // viết lại: đóng menu ⋯, bảng mới cùng neo nút ⋯; ô lọc theo tên, lọc không ra thì 01 dòng báo; bấm ô → lưu rồi đóng. Đã đổi: tên lọc là tên
 // tiếng Việt (T6-11), không phải tên icon; lưu qua POST /nhomtc/{ma}/ten có sẵn (trường icon, 0 cột mới); "Bỏ icon" lưu 'folder'.
 const CHU_M6IC = {
-  doiIcon: "Đổi icon",   // TAM T6-02
-  loc: "Lọc theo tên icon", bo: "Bỏ icon", rong: "Không có icon nào tên chứa \"{q}\".",   // TAM T6-10
+  doiIcon: "Đổi icon",   // T6-02 (QĐ854)
+  loc: "Lọc theo tên icon", bo: "Bỏ icon", rong: "Không có icon nào tên chứa \"{q}\".",   // T6-10 (QĐ854)
 };
 ICON['palette'] = ICON['palette'] || svgLucide('palette', ['M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z',
   '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />', '<circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />',
@@ -6932,23 +6932,23 @@ function khnMenuDong(nut) {
 // Chủ không có thẻ Đã học và ô Tìm trong Bộ não (QĐ483), kết quả tìm chỉ tệp .md / .txt (máy chủ chỉ gắn tệp).
 const CHU_M9 = {
   hd: 'Hướng dẫn', dh: 'Đã học',   // T9-01 (thẻ thứ 03 dùng K01)
-  hdGy: 'Hướng dẫn riêng cho thư mục này. Ví dụ: báo số theo VNĐ, làm tròn đến nghìn.',   // TAM T9-02 (bỏ ví dụ thứ 02 "gọi khách là anh, chị": giao diện không xưng "anh" – bài y38; CPO duyệt)
-  hdGhep: 'Ghép vào đầu mỗi lượt trò chuyện trong thư mục này', daLuu: 'Đã lưu', kyTu: '{n}/4.000 ký tự', dangLuu: 'Đang lưu…',   // TAM T9-03 ("Đang lưu…" có sẵn)
+  hdGy: 'Hướng dẫn riêng cho thư mục này. Ví dụ: báo số theo VNĐ, làm tròn đến nghìn.',   // T9-02 (QĐ854) (bỏ ví dụ thứ 02 "gọi khách là anh, chị": giao diện không xưng "anh" – bài y38; CPO duyệt)
+  hdGhep: 'Ghép vào đầu mỗi lượt trò chuyện trong thư mục này', daLuu: 'Đã lưu', kyTu: '{n}/4.000 ký tự', dangLuu: 'Đang lưu…',   // T9-03 (QĐ854) ("Đang lưu…" có sẵn)
   get hdLoi() { return (typeof xh === 'function' ? xh : String)('Chưa lưu được hướng dẫn. {Gọi} thử lại.'); }, get gcLoi() { return (typeof xh === 'function' ? xh : String)('Chưa lưu được ghi chú. {Gọi} thử lại.'); },   // TAM (CTO HOI-T12412 (4)) – khuôn T7-05
-  get dhGy() { return (typeof xh === 'function' ? xh : String)('AI tự ghi trong lúc làm việc ở thư mục này. {Gọi} sửa, gỡ, thêm được.'); },   // TAM T9-04
-  them: 'Thêm ghi chú', themGy: 'Thêm một điều AI cần nhớ về thư mục này',   // TAM T9-05, T9-06
+  get dhGy() { return (typeof xh === 'function' ? xh : String)('AI tự ghi trong lúc làm việc ở thư mục này. {Gọi} sửa, gỡ, thêm được.'); },   // T9-04 (QĐ854)
+  them: 'Thêm ghi chú', themGy: 'Thêm một điều AI cần nhớ về thư mục này',   // T9-05, T9-06 (QĐ854)
   loai: [['suthat', 'Sự thật'], ['trithuc', 'Tri thức'], ['quyetdinh', 'Quyết định'], ['cauhoi', 'Câu hỏi']],   // T9-07 (QĐ601; 04 tệp sổ QĐ469)
-  dem: '{n}/300', aiGhi: 'AI tự ghi', get banGhi() { return (typeof xh === 'function' ? xh : String)('{Gọi} ghi'); }, themNut: 'Thêm', daThem: 'Đã thêm',   // TAM T9-08, T9-09, T9-17
-  dhRong: 'Chưa có gì. Cứ trò chuyện và nạp tài liệu vào thư mục, AI sẽ tự ghi dần.',   // TAM T9-10
-  moi: 'Thư mục vừa tạo xong. Thêm hướng dẫn và tài liệu ở đây, AI dùng chúng cho mọi cuộc trò chuyện trong thư mục này.', hieu: 'Đã hiểu',   // TAM T9-11
-  themTl: 'Thêm tài liệu', tai: 'Tải từ máy lên', timBn: 'Tìm trong Bộ não', link: 'Dán link',   // TAM T9-13, T9-14
-  keo: 'Bấm để chọn tệp từ máy (chọn được nhiều), hoặc kéo thả vào đây', timGy: 'Gõ tên tệp hoặc thư mục trong Bộ não',   // TAM T9-15, T9-16
-  url: 'Dán địa chỉ trang (http:// hoặc https://)', tenGn: 'Tên gợi nhớ (không bắt buộc)',   // TAM T9-18
-  get link_sai() { return (typeof xh === 'function' ? xh : String)('Địa chỉ chưa đúng. {Gọi} dán địa chỉ bắt đầu bằng http:// hoặc https://.'); },   // TAM T9-18a (QĐ846)
-  get link_noibo() { return (typeof xh === 'function' ? xh : String)('Địa chỉ này chỉ mở được trong mạng nội bộ, AI không gắn được. {Gọi} dán địa chỉ trang công khai.'); },   // TAM T9-18b (CPO KD-0124)
-  tmSo: 'Thư mục · {n} tệp',   // TAM T9-17 (dòng thư mục ở kết quả tìm + danh sách, cách C CDA 6.37.50)
-  linkTt: 'Link · {miền}', nhomGhim: 'Đã ghim · AI đọc trước', nhomCon: 'Còn lại · AI mở khi cần', ghim: 'Ghim', boGhim: 'Bỏ ghim',   // TAM T9-19…T9-21
-  ghiChu: 'Tệp ghim được AI đọc trước ở mỗi lượt trò chuyện trong thư mục này. Tệp còn lại AI chỉ thấy tên và tự mở khi cần.',   // TAM T9-22 (cách C)
+  dem: '{n}/300', aiGhi: 'AI tự ghi', get banGhi() { return (typeof xh === 'function' ? xh : String)('{Gọi} ghi'); }, themNut: 'Thêm', daThem: 'Đã thêm',   // T9-08, T9-09, T9-17 (QĐ854)
+  dhRong: 'Chưa có gì. Cứ trò chuyện và nạp tài liệu vào thư mục, AI sẽ tự ghi dần.',   // T9-10 (QĐ854)
+  moi: 'Thư mục vừa tạo xong. Thêm hướng dẫn và tài liệu ở đây, AI dùng chúng cho mọi cuộc trò chuyện trong thư mục này.', hieu: 'Đã hiểu',   // T9-11 (QĐ854, QĐ855)
+  themTl: 'Thêm tài liệu', tai: 'Tải từ máy lên', timBn: 'Tìm trong Bộ não', link: 'Dán link',   // T9-13, T9-14 (QĐ854)
+  keo: 'Bấm để chọn tệp từ máy (chọn được nhiều), hoặc kéo thả vào đây', timGy: 'Gõ tên tệp hoặc thư mục trong Bộ não',   // T9-15, T9-16 (QĐ854)
+  url: 'Dán địa chỉ trang (http:// hoặc https://)', tenGn: 'Tên gợi nhớ (không bắt buộc)',   // T9-18 (QĐ854)
+  get link_sai() { return (typeof xh === 'function' ? xh : String)('Địa chỉ chưa đúng. {Gọi} dán địa chỉ bắt đầu bằng http:// hoặc https://.'); },   // T9-18a (QĐ854) (QĐ846)
+  get link_noibo() { return (typeof xh === 'function' ? xh : String)('Địa chỉ này chỉ mở được trong mạng nội bộ, AI không gắn được. {Gọi} dán địa chỉ trang công khai.'); },   // T9-18b (QĐ854) (CPO KD-0124)
+  tmSo: 'Thư mục · {n} tệp',   // T9-17 (QĐ854) (dòng thư mục ở kết quả tìm + danh sách, cách C CDA 6.37.50)
+  linkTt: 'Link · {miền}', nhomGhim: 'Đã ghim · AI đọc trước', nhomCon: 'Còn lại · AI mở khi cần', ghim: 'Ghim', boGhim: 'Bỏ ghim',   // T9-19…T9-21 (QĐ854)
+  ghiChu: 'Tệp ghim được AI đọc trước ở mỗi lượt trò chuyện trong thư mục này. Tệp còn lại AI chỉ thấy tên và tự mở khi cần.',   // T9-22 (QĐ854) (cách C)
 };
 const M9_CUM = ['thư mục', 'trò chuyện', 'tự ghi', 'thêm được', 'cần nhớ', 'ký tự', 'tự mở', 'Bộ não', 'kéo thả', 'không bắt buộc', 'đọc trước', 'mở khi cần',
   'nội bộ', 'công khai', 'tự học', 'nghìn', 'tự ghi dần'];
@@ -7429,7 +7429,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 // Bổ sung (CPO 11/12): tìm Tên · Nội dung qua máy chủ (/tep/tim, T7-02, T7-10); tên bộ não lấy từ máy chủ; bấm mục mở hộp xem có
 // lời trích (T1-07b); QĐ848 Khóa / Mở khóa ở menu ⋯ mục (T1-14…T1-17; icon lock-open QĐ849).
 const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : String)('Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được'),   // T1-01 (QĐ854)
-  tep: 'Tệp tin', tim: 'Tìm ghi chú…', timRong: 'Không có ghi chú nào tên khớp "{q}".', timRongNd: 'Không có ghi chú nào chứa "{q}".', locTen: 'Tên', locNd: 'Nội dung', cam: 'Phần mềm tự quản lý tệp này, không sửa, không xóa được.',   // T7-01, T7-10, T7-09
+  tep: 'Tệp tin', tim: 'Tìm tệp…', timRong: 'Không có tệp nào tên khớp "{q}".', timRongNd: 'Không có tệp nào chứa "{q}".', locTen: 'Tên', locNd: 'Nội dung', cam: 'Phần mềm tự quản lý tệp này, không sửa, không xóa được.',   // T7-01, T7-10, T7-09
   soMuc: '{n} mục đang hiệu lực', soCho: ' · {c} mục chờ rà', choRa: 'Chờ rà', luonGui: 'Ưu tiên', khoa: 'Khóa', hetHl: 'Hết hiệu lực',   // T1-02…T1-06 (QĐ854); QĐ850 nhãn / menu dấu @luongui = "Ưu tiên"
   nguon: 'Nguồn: {tên}', tc: 'trò chuyện {ngày}', tu: 'từ {ngày}', rr: 'Rủi ro', ch: 'Cơ hội',   // T1-07 (QĐ854); S13 (QĐ570)
   trich: 'Trích lời trò chuyện ngày {ngày}: “{trích}”',   // T1-07b (QĐ854)
@@ -7449,11 +7449,11 @@ const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : S
     da_khoa: () => (typeof xh === 'function' ? xh : String)('Mục này đang khóa nên không sửa, không gỡ được. {Gọi} mở khóa trước.'),
     khong_con: () => (typeof xh === 'function' ? xh : String)('Mục này vừa thay đổi. Phần mềm đã mở lại bản mới để {gọi} xem.'),
     da_du: () => (typeof xh === 'function' ? xh : String)('Đã đủ 03 mục ưu tiên. {Gọi} bỏ ưu tiên 01 mục khác trước.'),   // QĐ850
-    da_doi: () => 'Không hoàn tác được vì sổ đã có thay đổi mới hơn.'},
+    da_doi: () => (typeof xh === 'function' ? xh : String)('Không hoàn tác được vì sổ đã có thay đổi mới hơn. {Gọi} sửa hoặc gỡ mục trực tiếp.')},   // T1-25 (câu lỗi kèm cách xử lý)
   daBat: 'Đã ưu tiên.', daTat: 'Đã bỏ ưu tiên.', daHt: 'Đã hoàn tác.',
   taoTep: 'Tạo tệp', taoTm: 'Tạo thư mục con', ghimDau: 'Ghim lên đầu', boGhim: 'Bỏ ghim', moSan: 'Luôn mở sẵn', thoiMoSan: 'Thôi mở sẵn',   // T7-03 (QĐ854)
   taiTm: 'Tải thư mục', doiTen: 'Đổi tên', xoa: 'Xóa', tenTep: 'Tên tệp mới', tenTm: 'Tên thư mục mới', tao: 'Tạo',   // T7-03, T7-04 (QĐ854)
-  tenRong: 'Tên chưa có chữ.', tenTrung: 'Đã có "{tên}" trong thư mục này.',   // T7-05 (QĐ854)
+  tenRong: 'Tên chưa có chữ.', tenTrung: () => (typeof xh === 'function' ? xh : String)('Đã có "{tên}" trong thư mục này. {Gọi} đặt tên khác.'),   // T7-05 (QĐ854; dòng lỗi nói rõ cách sửa)
   tenWin: () => (typeof xh === 'function' ? xh : String)('"{tên}" là tên Windows dành riêng. {Gọi} đặt tên khác.'),   // T7-05b (QĐ854)
   xoaTepT: 'Xóa "{tên}"?', xoaTmT: 'Xóa "{tên}" và {n} tệp bên trong?', xoaThan: () => (typeof xh === 'function' ? xh : String)('{Gọi} hoàn tác được ngay sau khi xóa.'),   // T7-06, T7-07 (QĐ854)
   daXoa: 'Đã xóa "{tên}".'};   // T7-08 (QĐ854)   // QĐ850 (T1-26, T1-27); T1-28 (QĐ854)
@@ -7696,7 +7696,7 @@ function bnKiemTen(hien, loiMay) {   // trả tên gửi máy chủ hoặc null;
   let loi = loiMay || '';
   if (!loi && !goc) loi = hien ? CHU_BN.tenRong : ' ';
   else if (!loi && BN_TEN_WIN.test(goc.split('.')[0])) loi = bnD(CHU_BN.tenWin(), {'tên': goc});
-  else if (!loi && ds.some(y => y.ten.toLowerCase() === ten.toLowerCase())) loi = bnD(CHU_BN.tenTrung, {'tên': ten});
+  else if (!loi && ds.some(y => y.ten.toLowerCase() === ten.toLowerCase())) loi = bnD(CHU_BN.tenTrung(), {'tên': ten});
   else if (!loi && k.cu === ten) loi = ' ';   // đổi tên mà chưa đổi: tắt nút, không báo
   l.textContent = loi.trim(); o.classList.toggle('sai', !!loi.trim()); o.setAttribute('aria-invalid', String(!!loi.trim())); nut.disabled = !!loi;
   return loi ? null : ten;
@@ -7705,7 +7705,7 @@ async function bnGuiTen(nut) {
   const k = BN.ten0, ten = bnKiemTen(true); if (!k || !ten) return; nut.disabled = true; let r;
   try { r = k.kieu === 'doi' ? await bnApi('/tep/doiten', {duong: k.d, ten}) : await bnApi('/tep/tao', {duong: k.d, ten, loai: k.kieu}); }
   catch (e) { const ma = e.ct && e.ct.ma;
-    if (ma === 'da_co') return bnKiemTen(true, bnD(CHU_BN.tenTrung, {'tên': ten}));
+    if (ma === 'da_co') return bnKiemTen(true, bnD(CHU_BN.tenTrung(), {'tên': ten}));
     if (ma === 'ten_danh_rieng') return bnKiemTen(true, bnD(CHU_BN.tenWin(), {'tên': ten}));
     nut.disabled = false; bnLoi(e); return; }
   bnDongHop(); BN.ten0 = null;
@@ -7798,7 +7798,7 @@ const CHU_HOC = {the: 'Tự học',   // QĐ469 (tên màn theo ảnh 111)
   nkBo: 'Bỏ qua {n} sự việc sau 03 lần học hỏng',   // T8-19
   rongGs: 'Chưa có lần học nào.', rongNk: 'Chưa có nhật ký học.', xemThem: 'Xem thêm',   // T8-14
   daUndo: 'Đã hoàn tác lần học lúc {giờ}.',   // T8-15
-  get daDoi() { return (typeof xh === 'function' ? xh : String)('Không hoàn tác được vì sổ tri thức đã thay đổi sau lần học này. {Gọi} sửa hoặc gỡ mục ở màn Tệp tin.'); },   // T8-29 (QĐ854)
+  get daDoi() { return (typeof xh === 'function' ? xh : String)('Không hoàn tác được vì sổ tri thức đã thay đổi sau lần học này. {Gọi} sửa hoặc gỡ mục ở mục Tệp tin.'); },   // T8-29 (QĐ854; tên màn trong câu thêm chữ mục, QĐ139)
   get dangChan() { return (typeof xh === 'function' ? xh : String)('Bộ não đang học nên chưa hoàn tác được. {Gọi} thử lại khi mẻ học xong.'); },   // T8-30 (QĐ854)
   bqT: '{n} nhóm sự việc bị bỏ qua sau 03 lần học hỏng',   // T8-20 (QĐ854)
   get bqG() { return (typeof xh === 'function' ? xh : String)('AI chưa học được các sự việc này. {Gọi} nhờ AI xem nguyên nhân hoặc cho học lại.'); },   // T8-21

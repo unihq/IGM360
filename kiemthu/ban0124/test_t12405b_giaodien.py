@@ -50,7 +50,7 @@ class KiemT12405b(unittest.TestCase):
     def test_chu_tam(self):
         for c in ("Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được", "AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.",
                   "Lý do (không bắt buộc)", "Phần mềm tự quản lý tệp này, không sửa, không xóa được.",
-                  "Trích lời trò chuyện ngày {ngày}: “{trích}”", "locTen: 'Tên', locNd: 'Nội dung'", "Không có ghi chú nào chứa \"{q}\".",
+                  "Trích lời trò chuyện ngày {ngày}: “{trích}”", "locTen: 'Tên', locNd: 'Nội dung'", "Không có tệp nào chứa \"{q}\".", "tim: 'Tìm tệp…'",
                   "moKhoa: 'Mở khóa', daKhoa: 'Đã khóa mục tri thức.', daMoKhoa: 'Đã mở khóa mục tri thức.'",
                   "xemT: 'Mục tri thức'", "chuaHetT: 'Chưa tìm hết'",   # T1-30, T1-31 TẠM (CDO cột A)
                   "Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu\\u00a0hẹp."):
@@ -76,7 +76,7 @@ class KiemT12405b(unittest.TestCase):
         self.assertLess(self.khoi.index("if (m.khoa) t.push"), self.khoi.index("if (m.luongui) t.push"))
         self.assertIn("if (m.luongui) t.push('<span class=\"bn-the\">' + esc(CHU_BN.luonGui) + '</span>');", self.khoi)
         for c in ("Đã đủ 03 mục ưu tiên. {Gọi} bỏ ưu tiên 01 mục khác trước.", "Mục này đang khóa nên không sửa, không gỡ được. {Gọi} mở khóa trước.",
-                  "Không hoàn tác được vì sổ đã có thay đổi mới hơn."):
+                  "Không hoàn tác được vì sổ đã có thay đổi mới hơn. {Gọi} sửa hoặc gỡ mục trực tiếp."):
             self.assertIn(c, self.khoi)
         self.assertIn(".bn-pop{position:fixed", self.html)
 
@@ -210,7 +210,7 @@ class KiemT12405b(unittest.TestCase):
     def test_m7_cay(self):
         for c in ("taoTep: 'Tạo tệp', taoTm: 'Tạo thư mục con', ghimDau: 'Ghim lên đầu', boGhim: 'Bỏ ghim', moSan: 'Luôn mở sẵn', thoiMoSan: 'Thôi mở sẵn'",
                   "taiTm: 'Tải thư mục', doiTen: 'Đổi tên', xoa: 'Xóa', tenTep: 'Tên tệp mới', tenTm: 'Tên thư mục mới', tao: 'Tạo'",
-                  "tenRong: 'Tên chưa có chữ.', tenTrung: 'Đã có \"{tên}\" trong thư mục này.'", "là tên Windows dành riêng. {Gọi} đặt tên khác.",
+                  "tenRong: 'Tên chưa có chữ.', tenTrung: () =>", "'Đã có \"{tên}\" trong thư mục này. {Gọi} đặt tên khác.'", "là tên Windows dành riêng. {Gọi} đặt tên khác.",
                   "xoaTepT: 'Xóa \"{tên}\"?', xoaTmT: 'Xóa \"{tên}\" và {n} tệp bên trong?'", "'{Gọi} hoàn tác được ngay sau khi xóa.'", "daXoa: 'Đã xóa \"{tên}\".'"):
             self.assertIn(c, self.khoi)
         menu = self.khoi[self.khoi.index("function bnMenuTm("):self.khoi.index("function bnHopTen(")]

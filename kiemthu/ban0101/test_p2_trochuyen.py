@@ -1,7 +1,7 @@
 """Bài kiểm 0.10.1 phần P2 – Trò chuyện AI khóa khung (QĐ671 (5), QĐ678 (2), QĐ677; phiếu dựng PD05–PD09).
 
 Máy tính: hàng đầu 56 px ở cả cột hội thoại ([Trò chuyện mới …]) và khung chat ([tên cuộc … cụm 03 nút]); danh sách hội thoại
-và vùng tin cuộn riêng, trang không cuộn; ô nhập + chọn mô hình ở khối đáy .tc-day đứng yên; ô "Tìm hội thoại cũ" cao 40 cùng
+và vùng tin cuộn riêng, trang không cuộn; ô nhập + chọn mô hình ở khối đáy .tc-day đứng yên; ô "Tìm cuộc trò chuyện cũ" cao 40 cùng
 hàng mục "Trò chuyện AI" ở thanh trái. Điện thoại: khối đáy bám trên thanh tab dưới. Mép nhạt 16 px, nút tròn xuống tin
 mới nhất để 0.11.0 (CPO chốt F2).
 """

@@ -4,6 +4,7 @@ việc (dsmorong.bo_sung – 0 bảng, 0 cột), lược đồ giữ bản 5. T�
 ngay sau; tệp lấy mã bên thứ ba có dòng nguồn + giấy phép + sổ nguồn gốc ghi phần 0.12.4; chú thích chữ 0.12.4 hết dấu TẠM.
 0 CLI thật, 0 mạng.
 """
+import re
 import unittest
 from pathlib import Path
 
@@ -57,7 +58,11 @@ class DongBan0124(unittest.TestCase):
         for cu in ("// T1-01 TẠM", "// T1-02…T1-06 TẠM", "// T1-18…T1-25 TẠM", "// T7-03 TẠM", "// T7-08 TẠM", "T1-28 TẠM",
                    "// T8-01…T8-04 TẠM", "// T8-20 TẠM", "// T8-30 TẠM", "TẠM CTO", "TẠM T8-28", "chữ TẠM T9-01", "// T9-09 TẠM"):
             self.assertNotIn(cu, app)
-        self.assertEqual(app.count("QĐ854"), 33)   # 32 dòng chú thích (dòng T7-08 có 02 chỗ)
+        self.assertEqual(app.count("QĐ854"), 58)   # 57 dòng chú thích (dòng T7-08 có 02 chỗ)
+        # dấu "TAM" không dấu ở khối T6 / T9: T6-04, T9-11 đã chốt (QĐ855); chỉ còn câu lỗi
+        # hướng dẫn ngoài danh sách (CTO HOI-T12412 (4))
+        con = sorted(set(re.findall(r"// TAM (T[69]-\d\d[ab]?|\(CTO HOI-T12412)", app)))
+        self.assertEqual(con, ["(CTO HOI-T12412"])
         tb = (GOC / "maychu" / "hethong" / "giamsat" / "thongbao.py").read_text(encoding="utf-8")
         self.assertNotIn("TẠM T8-27", tb)
         self.assertEqual(tb.count("QĐ854"), 3)

@@ -45,7 +45,7 @@ CHU = {
     "nhan": "Tên quá dài",   # QĐ208 #18 (cùng câu đổi tên cuộc)
     "khong_ton_tai": "Link không tồn tại",   # TAM P15-14 – chờ anh chốt (QĐ648)
     "khong_ton_tai_2": "Link đã bị thu hồi hoặc không đúng. Hỏi lại người gửi link.",   # TAM P15-14
-    "chiase": "Hội thoại được chia sẻ", "chidoc": "chỉ đọc", "moc": "Các tin tới lúc chia sẻ: {giờ · ngày}",   # QĐ455 dòng 3c
+    "chiase": "Cuộc trò chuyện được chia sẻ", "chidoc": "chỉ đọc", "moc": "Các tin tới lúc chia sẻ: {giờ · ngày}",   # QĐ455 dòng 3c
 }
 
 

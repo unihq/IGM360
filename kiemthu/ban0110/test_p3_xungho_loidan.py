@@ -167,7 +167,7 @@ A = [("hethong/antoan.py", "có nâng dữ liệu: {gọi} xác nhận"),
      ("hethong/taikhoan/nguoidung.py", "Đã quá thời gian, {gọi} bấm Đổi máy"),
      ("ketnoi/drive.py", "(có thể {gọi} đã gỡ quyền)"),
      ("web/api.py", '"{Gọi} chưa cấp quyền cho IGM360 trên Google."'),
-     ("web/api.py", "không còn chạy. {Gọi} mở lại hội thoại"),
+     ("web/api.py", "không còn chạy. {Gọi} mở lại cuộc trò chuyện"),
      ("web/giaodien/app.js", "{Gọi} thử lại khi đã nối"),
      ("web/giaodien/app.js", "(' thông số {gọi} chưa đặt')"),
      ("web/giaodien/app.js", "('{Gọi} đã đặt đủ thông số')"),
@@ -305,10 +305,10 @@ class KiemPD09(NenDl):
         c = self.api()
         r = c.get("/api/trochuyen/luot/khong-co/sukien")
         self.assertEqual((r.status_code, r.json()["detail"]),
-                         (404, "Câu trả lời này đã xong hoặc không còn chạy. Bạn mở lại hội thoại để xem"))
+                         (404, "Câu trả lời này đã xong hoặc không còn chạy. Bạn mở lại cuộc trò chuyện để xem"))
         hoso.ghi_xungho(self.a18, "anh", "em", self.dl)
         r = c.get("/api/trochuyen/luot/khong-co/sukien")
-        self.assertEqual(r.json()["detail"], "Câu trả lời này đã xong hoặc không còn chạy. Anh mở lại hội thoại để xem")
+        self.assertEqual(r.json()["detail"], "Câu trả lời này đã xong hoặc không còn chạy. Anh mở lại cuộc trò chuyện để xem")
         with mock.patch.object(capnhat, "dang_cho", return_value=True):
             r = c.post("/api/trochuyen", json={"noidung": "Câu"}, headers={"X-IGM360": "1"})
         self.assertEqual(r.status_code, 409)

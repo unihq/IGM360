@@ -1831,7 +1831,7 @@ def ban_tom_trochuyen(ma: str, p: dict = Depends(can_dang_nhap)):
 
 @router.post("/trochuyen/{ma}/nen")
 def nen_trochuyen(ma: str, body: CongTacNen, p: dict = Depends(can_dang_nhap)):
-    """0.11.0 P13 T3-06: công tắc "Tự tóm hội thoại dài" của cuộc {bat} → {hoithoai_id, nen}; H07 `tuychon_ghim_json` khóa
+    """0.11.0 P13 T3-06: công tắc "Tự tóm cuộc trò chuyện dài" của cuộc {bat} → {hoithoai_id, nen}; H07 `tuychon_ghim_json` khóa
     `nen` (0 cột). Cờ toàn hệ thống TẮT vẫn lưu (giao diện ẩn công tắc). F04 `trochuyen` / `tu_tom` 01 dòng / lần."""
     try:
         kq = trochuyen.dat_nen(ma, p["nguoidung_id"], body.bat)
@@ -2306,7 +2306,7 @@ def huy_cho_trochuyen(cho_id: str, p: dict = Depends(can_dang_nhap)):
         raise HTTPException(404, CHU_KHONG_CO_TC) from None
 
 
-CHU_LUOT_HET = "Câu trả lời này đã xong hoặc không còn chạy. {Gọi} mở lại hội thoại để xem"   # QĐ358 (N2 câu 2), không dấu chấm cuối
+CHU_LUOT_HET = "Câu trả lời này đã xong hoặc không còn chạy. {Gọi} mở lại cuộc trò chuyện để xem"   # QĐ358 (N2 câu 2), không dấu chấm cuối
 
 
 @router.post("/trochuyen/luot/{luot_id}/dung")
