@@ -7165,9 +7165,13 @@ function m9DaHieu() {
 }
 // ---- ngăn (M2–M10)
 function khnBo() { ['#khn', '.khn-lop', '.khn-nen'].forEach(q => document.querySelectorAll(q).forEach(e => e.remove())); }
-// QĐ716 + bản vẽ M9 (QĐ842, ngăn 420 / 398 px): ngăn thư mục mở ở khổ không phải điện thoại → cột danh sách tự thu (cờ trang S.thuTam,
-// KHÔNG ghi igm360_tc_thu), kể cả khi người dùng đã tự mở cột; đóng → bỏ cờ, đọc lại khóa (khung xem còn mở thì giữ thu) – như khung xem.
-function khnCot(mo) { if (khnMb()) return; S.thuTam = !!mo || !!XT; veCot(); }
+// QĐ716 + bản vẽ M9 (QĐ842, ngăn 420 / 398 px): ngăn thư mục mở ở khổ không phải điện thoại mà khối giữa (lúc cột danh sách mở)
+// hẹp hơn bề rộng ngăn → cột tự thu (cờ trang S.thuTam, KHÔNG ghi igm360_tc_thu), kể cả khi người dùng đã tự mở cột; khối giữa
+// đủ rộng (1440, 1024) → giữ cột như bản vẽ. Đóng → bỏ cờ, đọc lại khóa (khung xem còn mở thì giữ thu) – như khung xem.
+const KHN_RONG = 420;
+function khnCot(mo) { if (khnMb()) return; const p = $('#p08'), g = $('#p08 .tc-giua');
+  const hep = !!mo && !!g && (p && p.classList.contains('thu-cot') ? !!S.thuTam : g.clientWidth < KHN_RONG);
+  S.thuTam = hep || !!XT; veCot(); }
 function khnDong() { m9XaHd(); clearTimeout(KHN.hen); clearTimeout(KHN.timHen); clearTimeout(KHN.henTim); KHN.ma = null; KHN.xem = null; KHN.cuMo = false; KHN.lan++; khnBo(); dongTha(); khnCot(false);
   const c = $('#khn-chip'); if (c && !khnMb()) c.focus(); }
 async function khnMo(ma) {

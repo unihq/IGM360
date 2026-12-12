@@ -125,41 +125,52 @@ class KiemT12412bGiaoDien(unittest.TestCase):
 
 
 class KiemT12412bCotThu(unittest.TestCase):
-    """Soát CDO 756176a (quan sát QA T124-06): khổ 768 / 720, cột danh sách tự mở rồi mở ngăn M9 → ngăn bị ép 262 / 214 px.
-    Bản vẽ M9 (QĐ842: ngăn 420 / 398 px), QĐ716 (khung bên mở → cột tự thu, cờ trang, không ghi igm360_tc_thu), QĐ678."""
+    """Soát CDO 756176a + soát lại 3565152 (quan sát QA T124-06): bản vẽ M9 (QĐ842) – ngăn thư mục 420 px (720: 398);
+    khối giữa (lúc cột danh sách mở) hẹp hơn 420 → cột tự thu (QĐ716: cờ trang, không ghi igm360_tc_thu, kể cả khi người dùng
+    đã tự mở cột); khối giữa đủ rộng (1440, 1024) → giữ cột như bản vẽ. QĐ678. Nút "Hiện NN tin đã đọc" điện thoại 44 px."""
 
     @classmethod
     def setUpClass(cls):
         cls.app = (GD / "app.js").read_text(encoding="utf-8")
+        cls.html = (GD / "index.html").read_text(encoding="utf-8")
 
     def test_hop_dong(self):
         a = self.app
-        self.assertIn("function khnCot(mo) { if (khnMb()) return; S.thuTam = !!mo || !!XT; veCot(); }", a)
+        self.assertIn("const KHN_RONG = 420;", a)
+        self.assertIn("  const hep = !!mo && !!g && (p && p.classList.contains('thu-cot') ? !!S.thuTam : g.clientWidth < KHN_RONG);\n"
+                      "  S.thuTam = hep || !!XT; veCot(); }", a)
         self.assertIn("if (!g) return; khnCot(true); g.insertAdjacentHTML('beforeend', '<div class=\"khn-lop\"></div>' + k); }", a)
         self.assertIn("KHN.lan++; khnBo(); dongTha(); khnCot(false);", a)
         self.assertIn("if (!thay) { S.thuTam = typeof KHN === 'object' && !!KHN.ma; veCot(); } }", a)
+        self.assertIn(".khn{position:absolute;top:0;right:0;bottom:0;width:min(420px,100%);", self.html)
+        self.assertIn(".mb .tl-hien{min-height:44px}", self.html)
 
     @unittest.skipUnless(CO_NODE, "máy không có node")
     def test_cot_thu_that(self):
         a = self.app
-        ham = a[a.index("function khnCot(mo) {"):]
-        ham = ham[:ham.index("\n") + 1]
+        i = a.index("const KHN_RONG = 420;")
+        ham = a[i:a.index("function khnDong()", i)]
+        # Khung giả: khối giữa lúc cột mở = KHOI_THU − 204. Khối giữa đo trên máy 8363 / bản vẽ (CDO): 1440 ≈ 915, 1024 ≈ 515,
+        # 768 = 262, 720 = 214; biên 420 (giữ) / 419 (thu).
         kq = chay(
             "const khnMb = () => S.xem === 'mb'; const KHN = {ma: null};\n" + ham
-            + "const a = {}; const thu = () => p08.lop.has('thu-cot');\n"
-            # 768: .tc hẹp, người dùng tự mở cột → mở ngăn: cột thu, khóa giữ '0'; đóng ngăn: cột mở lại (lựa chọn tự mở còn)
-            "KHOI_THU = 600; veCot(); datThu(false, p08); veCot(); a.a = [thu()]; KHN.ma = 'tm1'; khnCot(true); a.a.push(thu(), KHO.igm360_tc_thu);"
-            " KHN.ma = null; khnCot(false); a.a.push(thu(), KHO.igm360_tc_thu);\n"
-            # Khổ rộng, cột mở: mở ngăn → thu; khung xem cũng mở → đóng ngăn vẫn thu; đóng khung xem khi ngăn còn mở → vẫn thu
-            "KHOI_THU = 1118; delete KHO.igm360_tc_thu; veCot(); a.b = [thu()]; KHN.ma = 'tm1'; khnCot(true); a.b.push(thu());"
-            " XT = {el: new El('div')}; KHN.ma = null; khnCot(false); a.b.push(thu()); KHN.ma = 'tm1'; khnCot(true); dongXem(); a.b.push(thu());"
-            " KHN.ma = null; khnCot(false); a.b.push(thu(), 'igm360_tc_thu' in KHO);\n"
-            # Điện thoại: không đụng cờ
-            "S.xem = 'mb'; S.thuTam = false; khnCot(true); a.c = S.thuTam;\n"
+            + "const thu = () => p08.lop.has('thu-cot'); const a = {};\n"
+            "const ca = (giua) => { delete KHO.igm360_tc_thu; S.thuTam = false; S.cotMoTay = undefined; XT = null; S.xem = 'dt';"
+            " KHOI_THU = giua + 204; veCot(); datThu(false, p08); veCot(); const r = [thu()]; KHN.ma = 'tm1'; khnCot(true);"
+            " r.push(thu(), KHO.igm360_tc_thu); KHN.ma = null; khnCot(false); r.push(thu(), KHO.igm360_tc_thu); return r; };\n"
+            "for (const [k, g] of [['1440', 915], ['1024', 515], ['768', 262], ['720', 214], ['bien420', 420], ['bien419', 419]]) a[k] = ca(g);\n"
+            # khung xem đang mở + ngăn: đóng ngăn vẫn thu; đóng khung xem khi ngăn còn mở vẫn thu
+            "delete KHO.igm360_tc_thu; S.thuTam = false; KHOI_THU = 466; veCot(); KHN.ma = 'tm1'; khnCot(true);"
+            " XT = {el: new El('div')}; KHN.ma = null; khnCot(false); a.xt = [thu()]; KHN.ma = 'tm1'; khnCot(true); dongXem(); a.xt.push(thu());"
+            " KHN.ma = null; khnCot(false); a.xt.push(thu());\n"
+            # điện thoại 390: không đụng cờ
+            "S.xem = 'mb'; S.thuTam = false; khnCot(true); a.mb = S.thuTam;\n"
             "console.log(JSON.stringify(a));")
-        self.assertEqual(kq["a"], [False, True, "0", False, "0"])
-        self.assertEqual(kq["b"], [False, True, True, True, False, False])
-        self.assertFalse(kq["c"])
+        giu, thu = [False, False, "0", False, "0"], [False, True, "0", False, "0"]
+        self.assertEqual((kq["1440"], kq["1024"], kq["bien420"]), (giu, giu, giu))
+        self.assertEqual((kq["768"], kq["720"], kq["bien419"]), (thu, thu, thu))
+        self.assertEqual(kq["xt"], [True, True, False])
+        self.assertFalse(kq["mb"])
 
 
 if __name__ == "__main__":
