@@ -1054,6 +1054,11 @@ class NhomMoi(BaseModel):
     icon: str | None = None
 
 
+class DoiNhom(BaseModel):   # 0.12.4 T124-09 (QĐ851, CPO 12/12): Đổi icon chỉ gửi icon – thiếu tên thì giữ tên hiện có
+    ten: str | None = None
+    icon: str | None = None
+
+
 def _menu(lam):
     """T5-04 (PD50; A05–A09, A34): cuộc / thư mục không có hoặc của người khác 404 (không lộ có tồn tại) · dữ liệu sai 400 ·
     khôi phục quá 30 ngày 410 (CDA 16.1 (e))."""
@@ -1201,8 +1206,8 @@ def thutu_nhomtc(body: DsMa, p: dict = Depends(can_dang_nhap)):
 
 
 @router.post("/nhomtc/{ma}/ten")
-def ten_nhomtc(ma: str, body: NhomMoi, p: dict = Depends(can_dang_nhap)):
-    """A09: {nhom} · 400 · 404."""
+def ten_nhomtc(ma: str, body: DoiNhom, p: dict = Depends(can_dang_nhap)):
+    """A09: {nhom} · 400 · 404. {icon} không kèm ten → chỉ đổi icon, giữ tên (không ghi đè tên vừa đổi ở thẻ khác)."""
     return _menu(lambda: trochuyen.doi_ten_nhom(ma, p["nguoidung_id"], body.ten, body.icon))
 
 

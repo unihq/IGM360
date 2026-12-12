@@ -6883,9 +6883,9 @@ function m6MoIcon(ma, q) {   // mở tại chỗ menu ⋯ (cùng neo nút ⋯ c�
   e.addEventListener('keydown', ev => { if (ev.key !== 'Escape') return; ev.preventDefault(); dongTha();   // Esc: con trỏ về nút ⋯; nút ẩn (hết rê) thì về hàng thư mục
     const v = nut.offsetParent ? nut : hang && hang.querySelector('[data-p14-nhom]'); if (v) v.focus(); });
   o.focus(); }
-async function m6LuuIcon(ma, ic) {   // lưu qua đường đổi tên có sẵn (giữ tên) → vẽ lại danh sách
+async function m6LuuIcon(ma, ic) {   // chỉ gửi icon – máy chủ giữ tên hiện có (không ghi đè tên vừa đổi ở thẻ khác)
   const n = (D.nhom || []).find(x => x.id === ma); dongTha(); if (!n || !ic || ic === (n.icon || 'folder')) return;
-  if (await p14Lam('doiIcon', () => api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {ten: n.ten, icon: ic}))) { await p14NapNhom(); veDsHt(); } }
+  if (await p14Lam('doiIcon', () => api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {icon: ic}))) { await p14NapNhom(); veDsHt(); } }
 const m6Cum = s => s.replace(/^(\d+) /, '$1\u00a0')   // không tách cụm từ khi xuống dòng (Quychuan dòng 121)
   .replace(/(giữ|nội|hiệu|nạp|Google|[Tt]hư|tài|tri|trò|hoàn) (nguyên|dung|lực|lại|Drive|mục|liệu|thức|chuyện|tác)/g, '$1\u00a0$2');
 async function m6HopXoa(ma) {   // hộp 03 dòng đếm (GET /nhomtc/{ma}/xoa, chỉ đọc) – 0 confirm()

@@ -93,6 +93,20 @@ class KiemT12409(NenKho):
         self.assertEqual(self.c.get(f"/api/nhomtc/{self.project(nguoi=maso.tao())}/xoa", headers=H).status_code, 404)
 
     # thư mục không có tài liệu kho → xóa như cũ, 0 commit
+    def test_doi_icon_giu_ten(self):   # QĐ851 + CPO 12/12 (CDA 6.37.48): Đổi icon chỉ gửi icon, không ghi đè tên vừa đổi ở thẻ khác
+        dg = lambda body, h15=None: self.c.post(f"/api/nhomtc/{h15 or self.h15}/ten", json=body, headers=H)
+        self.assertEqual(dg({"ten": "Tên đổi ở thẻ khác"}).status_code, 200)
+        r = dg({"icon": "store"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["nhom"]["ten"], r.json()["nhom"]["icon"]), ("Tên đổi ở thẻ khác", "store"))
+        self.assertEqual(self.sql("Bot", "SELECT ten, icon FROM nhom_trochuyen WHERE id = ?", self.h15)[0], ("Tên đổi ở thẻ khác", "store"))
+        self.assertEqual(dg({"icon": "folder"}).json()["nhom"]["icon"], "folder")                     # Bỏ icon
+        self.assertEqual(dg({}).status_code, 400)                                                      # không tên, không icon
+        self.assertEqual(dg({"icon": "Sai!"}).status_code, 400)
+        self.assertEqual(dg({"ten": "  "}).status_code, 400)
+        self.assertEqual(dg({"icon": "store"}, self.project(nguoi=maso.tao())).status_code, 404)        # thư mục người khác
+        self.assertEqual(self.sql("Bot", "SELECT ten FROM nhom_trochuyen WHERE id = ?", self.h15)[0][0], "Tên đổi ở thẻ khác")
+
     def test_thumuc_rong(self):
         truoc = self.log()
         r = self.xoa()

@@ -162,7 +162,7 @@ class KiemT12405b(unittest.TestCase):
         m = js[js.index("function khnMenuTm(nut)"):js.index("async function m6Lam")]
         self.assertLess(m.index("m('doiTen'"), m.index("m('doiIcon', 'palette'")); self.assertLess(m.index("m('doiIcon'"), m.index("khnMuc('files'"))
         # lưu qua đường đổi tên có sẵn, giữ tên; Bỏ icon = folder; hàng chỉ vẽ 28 icon, còn lại folder
-        self.assertIn("api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {ten: n.ten, icon: ic})", js)
+        self.assertIn("api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {icon: ic})", js)
         self.assertIn("viec === 'boIcon' ? 'folder' : t.dataset.ic", js)
         self.assertIn("const m6IcNhom = ic => ICON[M6_ICON.some(x => x[0] === ic) ? ic : 'folder'];", js)
         self.assertIn("icoMau(m6IcNhom(n.icon), 'var(--phu)', 16)   // QĐ851", js)

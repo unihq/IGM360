@@ -2412,12 +2412,17 @@ def tao_nhom(nguoidung_id: str, ten, icon=None, thumuc=None) -> dict:
 
 
 def doi_ten_nhom(nhom_id: str, nguoidung_id: str, ten, icon=None, thumuc=None) -> dict:
-    t, icon = _ten_nhom(ten, icon)
+    """Đổi tên (+ icon). 0.12.4 T124-09 (QĐ851, CPO 12/12): ten = None và có icon → chỉ đổi icon, tên giữ nguyên trong bảng."""
+    chi_icon = ten is None and icon is not None
+    t, icon = _ten_nhom("x" if chi_icon else ten, icon)
     cn = ketnoi.mo("Bot", thumuc)
     try:
         _nhom_cua(cn, nhom_id, nguoidung_id)
-        cn.execute("UPDATE nhom_trochuyen SET ten = ?, icon = COALESCE(?, icon), cap_nhat_luc = ? WHERE id = ?",
-                   (t, icon, muigio.gio_luu(), nhom_id))
+        if chi_icon:
+            cn.execute("UPDATE nhom_trochuyen SET icon = ?, cap_nhat_luc = ? WHERE id = ?", (icon, muigio.gio_luu(), nhom_id))
+        else:
+            cn.execute("UPDATE nhom_trochuyen SET ten = ?, icon = COALESCE(?, icon), cap_nhat_luc = ? WHERE id = ?",
+                       (t, icon, muigio.gio_luu(), nhom_id))
         return {"nhom": _mot_nhom(cn, nhom_id)}
     finally:
         cn.close()
