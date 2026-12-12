@@ -69,6 +69,7 @@ class KiemTongQuan(NenTuHoc):
     def test_rong(self):
         t = hoc.tong_quan("chung", "chu", self.dl)
         self.assertEqual((t["so"]["me_hom_nay"], t["so"]["lan_ghi"], t["lan_ghi"], t["nhat_ky"]), (0, 0, [], []))
+        self.assertEqual(t["so"]["luot_ai"], 0)   # CDO SOAT 233fbef: 04 ô đều hiện số ở trạng thái rỗng
         self.assertEqual(t["hoan_tac"], {"tep": None, "dang": False})
 
     # Lần ghi sổ phân loại: người dùng sửa / gỡ trên màn sổ; ≤ 12 dòng

@@ -7797,6 +7797,8 @@ const CHU_HOC = {the: 'Tự học',   // QĐ469 (tên màn theo ảnh 111)
   nhoCau: 'Mẻ học bộ não bỏ qua {n} sự việc ({m} nhóm) sau 03 lần học hỏng. Nhờ AI xem nguyên nhân và cách xử lý.',   // T8-25
   daHocLai: 'Đã đưa {n} sự việc vào mẻ học sau.'};   // T8-26
 const HOC_HIEN = 5;   // bản vẽ M8: 05 dòng + "Xem thêm" (≤ 12 lần)
+const HOC_CUM = ['mẻ học', 'Mẻ học', 'Tệp tin', 'học lại', 'học hỏng'];   // CDO SOAT 233fbef (Quychuan dòng 121): cụm không ngắt dòng
+const hocN = s => HOC_CUM.reduce((a, c) => a.split(c).join(c.replace(/ /g, NB)), String(s));
 ICON['history'] = ICON['history'] || svgLucide('history', ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5', 'M12 7v5l4 2']);   // Lucide (ISC) – bản vẽ 155 M8
 ICON['folder-tree'] = ICON['folder-tree'] || svgLucide('folder-tree', ['M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z',
   'M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z', 'M3 5a2 2 0 0 0 2 2h3', 'M3 3v13a2 2 0 0 0 2 2h3']);   // Lucide (ISC) – QĐ842
@@ -7813,7 +7815,7 @@ function hocDongGs(x) {   // 01 lần ghi sổ: loại + giờ + tệp sổ đã
     : x.loai === 'khoa' ? CHU_HOC.khoa : x.loai === 'mo_khoa' ? CHU_HOC.moKhoa : x.loai === 'hoantac_tt' ? CHU_HOC.htTt : x.loai === 'het_nguon' ? CHU_HOC.hetNguon
     : x.loai === 'ghichu' ? (x.thumuc_ten ? bnD(CHU_HOC.ghiChu, {'tên': x.thumuc_ten}) : CHU_HOC.ghiChuXoa)
     : x.loai === 'hoantac_me' && x.gio_me ? bnD(CHU_HOC.htMe, {'giờ': gio(x.gio_me)}) : CHU_HOC.khac;
-  return '<div class="bn-dg">' + bnI('list-checks', 'var(--phu)', 16) + '<div class="bn-ct"><div>' + cum(c) + '</div><div class="phu">' + esc([hocLuc(x.luc)].concat(x.tep || []).join(' · ')) + '</div></div></div>';
+  return '<div class="bn-dg">' + bnI('list-checks', 'var(--phu)', 16) + '<div class="bn-ct"><div>' + cum(hocN(c)) + '</div><div class="phu">' + esc([hocLuc(x.luc)].concat(x.tep || []).join(' · ')) + '</div></div></div>';
 }
 function hocChuNk(x) {   // 01 mẻ trong nhật ký học: [icon, màu, chữ]
   if (x.kq === 'xong' && x.me === 'ra') return ['circle-check', 'var(--dat)', bnD(CHU_HOC.me, {a: hai(0), b: hai(x.sua || 0), c: hai(x.het || 0)})];   // mẻ rà – TẠM theo T8-10 (HOI-T12411-2)
@@ -7832,8 +7834,8 @@ function hocKhoi(tieu, ds, het, kieu, rong) {   // 01 khối: tiêu đề + 05 d
 }
 function hocHtmlBq() {   // T124-13 khối báo nhóm bị bỏ qua (QĐ844; T8-20…T8-24): có ≥ 01 nhóm thì hiện, viền --vien-xem, 0 vạch mép trái (QĐ575)
   const ds = (BN.bq && BN.bq.nhom) || []; if (!ds.length) return '';
-  return '<div class="bn-bq" id="bn-boqua" role="status"><div class="bn-bq-dau">' + bnI('circle-alert', 'var(--xem)', 20) + '<div><b>' + cum(bnD(CHU_HOC.bqT, {n: hai(ds.length)})) + '</b>'
-    + '<div class="phu">' + cum(CHU_HOC.bqG) + '</div></div></div><div class="bn-bq-ds">'
+  return '<div class="bn-bq" id="bn-boqua" role="status"><div class="bn-bq-dau">' + bnI('circle-alert', 'var(--xem)', 20) + '<div><b>' + cum(hocN(bnD(CHU_HOC.bqT, {n: hai(ds.length)}))) + '</b>'
+    + '<div class="phu">' + cum(hocN(CHU_HOC.bqG)) + '</div></div></div><div class="bn-bq-ds">'
     + ds.map(g => '<div class="bn-bq-d"><span><b>' + cum(bnD(CHU_HOC.bqD, {n: hai(g.so)})) + '</b> · ' + esc(g.ngay ? ngay(g.ngay) : '') + '</span><span class="phu">'
       + esc(bnD(CHU_HOC.bqLy, {'lý do': CHU_HOC.lyDo[g.ly_do] || CHU_HOC.lyDo.loi})) + '</span></div>').join('')
     + '</div><div class="bn-bq-nut"><button type="button" class="btn btn-chinh" data-bn-nhoai>' + bnI('message-square', 'var(--chu-tren-nut)', 16) + esc(CHU_HOC.nhoAi) + '</button>'
@@ -7847,7 +7849,7 @@ function bnHtmlHoc() {   // M8: khối báo + 04 ô số + nút hoàn tác + 02 
     + '<div class="bn-nut"><button type="button" class="btn btn-phu" data-bn-hthoc' + (co && !dang ? '' : ' disabled') + '>' + bnI('rotate-ccw', 'var(--chu)', 16) + esc(CHU_HOC.undo) + '</button>'
     + (dang ? '<span class="bn-dang">' + bnI('loader', 'var(--xanh-chu)', 16) + esc(CHU_HOC.dangHoc) + '</span>' : '') + '</div>'
     + '<div class="bn-2k">' + hocKhoi(CHU_HOC.gs, h.lan_ghi || [], BN.gsHet, hocDongGs, CHU_HOC.rongGs)
-    + hocKhoi(CHU_HOC.nk, h.nhat_ky || [], BN.nkHet, x => { const [ic, m, c] = hocChuNk(x); return '<div class="bn-dg">' + bnI(ic, m, 16) + '<div class="bn-ct"><div>' + cum(c) + '</div><div class="phu">' + esc(hocLuc(x.luc)) + '</div></div></div>'; }, CHU_HOC.rongNk) + '</div>';
+    + hocKhoi(CHU_HOC.nk, h.nhat_ky || [], BN.nkHet, x => { const [ic, m, c] = hocChuNk(x); return '<div class="bn-dg">' + bnI(ic, m, 16) + '<div class="bn-ct"><div>' + cum(hocN(c)) + '</div><div class="phu">' + esc(hocLuc(x.luc)) + '</div></div></div>'; }, CHU_HOC.rongNk) + '</div>';
 }
 async function napHoc() {
   const lan = ++BN.lan;
@@ -7859,16 +7861,16 @@ async function napHoc() {
 async function hocHoanTac(nut) {   // H1: gửi tên tệp mẻ trang đang hiện – máy chủ kiểm lại mẻ mới nhất
   const tep = BN.hoc && BN.hoc.hoan_tac && BN.hoc.hoan_tac.tep; if (!tep) return;
   if (nut) nut.disabled = true;
-  try { const r = await bnApi('/hoc/hoantac', {tep}); bao(bnD(CHU_HOC.daUndo, {'giờ': gio(r.luc)}), 'xong'); }
+  try { const r = await bnApi('/hoc/hoantac', {tep}); bao(hocN(bnD(CHU_HOC.daUndo, {'giờ': gio(r.luc)})), 'xong'); }
   catch (e) { const ma = e && e.ct && e.ct.ma;
-    if (e && e.status === 409 && ma === 'da_doi') bao(cau(CHU_HOC.daDoi), 'loi');
-    else if (e && e.status === 409 && ma === 'dang_hoc') bao(cau(CHU_HOC.dangChan), 'thongtin');
+    if (e && e.status === 409 && ma === 'da_doi') bao(hocN(cau(CHU_HOC.daDoi)), 'loi');
+    else if (e && e.status === 409 && ma === 'dang_hoc') bao(hocN(cau(CHU_HOC.dangChan)), 'thongtin');
     else if (!(e && e.status === 409)) bnLoi(e); }
   await napHoc();
 }
 async function hocHocLai(nut) {
   if (nut) nut.disabled = true;
-  try { const r = await bnApi('/hoc/hoclai', {}); bao(bnD(CHU_HOC.daHocLai, {n: hai(r.n)}), 'xong'); }
+  try { const r = await bnApi('/hoc/hoclai', {}); bao(hocN(bnD(CHU_HOC.daHocLai, {n: hai(r.n)})), 'xong'); }
   catch (e) { if (!(e && e.status === 409)) bnLoi(e); }
   await napHoc();
 }

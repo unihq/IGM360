@@ -34,10 +34,10 @@ class KiemT12411bGiaoDien(unittest.TestCase):
     def test_hoan_tac(self):
         self.assertIn("data-bn-hthoc' + (co && !dang ? '' : ' disabled')", self.khoi)
         self.assertIn("bnApi('/hoc/hoantac', {tep})", self.khoi)
-        self.assertIn("ma === 'da_doi') bao(cau(CHU_HOC.daDoi), 'loi')", self.khoi)
-        self.assertIn("ma === 'dang_hoc') bao(cau(CHU_HOC.dangChan), 'thongtin')", self.khoi)
+        self.assertIn("ma === 'da_doi') bao(hocN(cau(CHU_HOC.daDoi)), 'loi')", self.khoi)
+        self.assertIn("ma === 'dang_hoc') bao(hocN(cau(CHU_HOC.dangChan)), 'thongtin')", self.khoi)
         self.assertNotIn("MAU_BAO.", self.khoi)
-        self.assertIn("bao(bnD(CHU_HOC.daUndo, {'giờ': gio(r.luc)}), 'xong')", self.khoi)
+        self.assertIn("bao(hocN(bnD(CHU_HOC.daUndo, {'giờ': gio(r.luc)})), 'xong')", self.khoi)
 
     # 02 khối: 05 dòng + Xem thêm; trống thì câu T8-14
     def test_hai_khoi(self):
@@ -59,7 +59,7 @@ class KiemT12411bGiaoDien(unittest.TestCase):
             self.assertIn(f"x.loai === '{k}' ? CHU_HOC.{c}", self.khoi)
         self.assertIn("x.loai === 'ghichu' ? (x.thumuc_ten ? bnD(CHU_HOC.ghiChu, {'tên': x.thumuc_ten}) : CHU_HOC.ghiChuXoa)", self.khoi)
         self.assertIn("x.loai === 'hoantac_me' && x.gio_me ? bnD(CHU_HOC.htMe, {'giờ': gio(x.gio_me)}) : CHU_HOC.khac;", self.khoi)
-        self.assertIn("'<div class=\"bn-dg\">' + bnI('list-checks', 'var(--phu)', 16) + '<div class=\"bn-ct\"><div>' + cum(c) + '</div>", self.khoi)
+        self.assertIn("'<div class=\"bn-dg\">' + bnI('list-checks', 'var(--phu)', 16) + '<div class=\"bn-ct\"><div>' + cum(hocN(c)) + '</div>", self.khoi)
 
     # Chữ gửi người dùng không có "anh" (QĐ T8 dùng {Gọi}); {Gọi} đi qua xh
     def test_khong_anh(self):
@@ -90,6 +90,15 @@ class KiemT12411bGiaoDien(unittest.TestCase):
         self.assertIn(".bn-2k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}", k)
         self.assertIn(".mb .bn-nut .btn{flex:1;min-height:44px}", k)
         self.assertIn(".mb #bn-the .tab{flex:1;justify-content:center;min-height:44px}", k)
+
+    # CDO SOAT 233fbef (Quychuan dòng 121): cụm không ngắt dòng trong chữ trang và hộp báo
+    def test_cum_khong_ngat(self):
+        self.assertIn("const HOC_CUM = ['mẻ học', 'Mẻ học', 'Tệp tin', 'học lại', 'học hỏng'];", self.khoi)
+        self.assertIn("const hocN = s => HOC_CUM.reduce((a, c) => a.split(c).join(c.replace(/ /g, NB)), String(s));", self.khoi)
+        for d in self.khoi.splitlines():
+            if "bao(" in d and "CHU_HOC." in d:
+                self.assertIn("bao(hocN(", d)
+        self.assertEqual(self.khoi.count("cum(hocN("), 4)
 
     # data-bn-* mới đều có trong bộ chọn bấm
     def test_bo_chon(self):

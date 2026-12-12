@@ -732,8 +732,8 @@ def tong_quan(ma: str, vaitro: str | None, thumuc=None) -> dict:
         ds.append(x)
     cuoi = _me_cuoi(nk)
     return {"so": {"muc": _so_muc(ma, thumuc), "me_hom_nay": len(me_hn), "lan_ghi": dem,
-                   "luot_ai": sum(d["luot_ai"] for d in me_hn if isinstance(d.get("luot_ai"), int))
-                   if any("luot_ai" in d for d in me_hn) else None},
+                   "luot_ai": None if any(not isinstance(d.get("luot_ai"), int) for d in me_hn)   # mẻ cũ thiếu số → "–"
+                   else sum(d["luot_ai"] for d in me_hn)},   # 0 mẻ hôm nay → 0 (CDO SOAT 233fbef, bản vẽ M8 trạng thái rỗng)
             "lan_ghi": ghi, "nhat_ky": ds,
             "hoan_tac": {"tep": cuoi[0] if cuoi else None, "dang": khoa_bonao(ma).locked()}}
 
