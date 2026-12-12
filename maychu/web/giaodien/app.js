@@ -2280,10 +2280,10 @@ document.addEventListener('input', ev => { if (!ev.target.matches || !ev.target.
 // chữ, tách theo " · " của ô (ngoài cặp {}). Chữ của tính năng phần sau / đợt 3 có sẵn ở đây, chưa dùng.
 // CHU_TC: TK-CHAT cột A (QĐ455) 26 dòng; theo QĐ mới hơn: dòng 1 thêm "CŨ HƠN" (QĐ546 (14), viết hoa như dòng 1);
 // dòng 2 "Tìm cuộc trò chuyện cũ" (QĐ687); dòng 11 "Ghim tin" (QĐ568 (8)), "Nghe đọc" (QĐ566 (11), icon speech);
-// dòng 18 không có mức tối đa (QĐ458).
+// dòng 18 không có mức tối đa (QĐ458); dòng 2 ô lọc "Tất cả" (QĐ857).
 const CHU_TC = {
   '1': ["ĐÃ GHIM", "HÔM NAY", "HÔM QUA", "07 NGÀY QUA", "CŨ HƠN"],
-  '2': ["Tất cả cuộc trò chuyện", "Tìm cuộc trò chuyện cũ", "Tạo thư mục"],
+  '2': ["Tất cả", "Tìm cuộc trò chuyện cũ", "Tạo thư mục"],
   '3': ["Ghim lên đầu", "Chuyển vào thư mục ▸", "Đổi tên", "Chia sẻ link", "Xuất ra tệp .md", "Đánh dấu chưa đọc", "Lưu trữ", "Xóa"],
   '3b': ["Link chia sẻ cuộc trò chuyện", "Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra.", "Chép link", "Mở xem", "Cập nhật tới tin mới nhất", "Thu hồi link", "Quản lý ở danh sách link chia sẻ →"],
   '3c': ["Thu hồi link?", "Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa.", "Link đang chia sẻ", "{nn} link đang sống", "Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người.", "Tạo {giờ}", "{nn} lượt xem", "7 ngày: {nn}", "Chưa ai xem", "Thu hồi", "Cuộc trò chuyện được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: {giờ · ngày}"],
@@ -2897,7 +2897,7 @@ document.addEventListener('pointerdown', ev => {   // nhấn giữ 550 ms (cảm
 document.addEventListener('click', ev => {   // KT-05 (PD50): giữ 550 ms đã mở menu → cú bấm sinh ra khi thả tay không mở cuộc
   if (!P14.giuXong) return; P14.giuXong = false; ev.preventDefault(); ev.stopImmediatePropagation(); }, true);
 // ---- T5-06 phần 2b thư mục (QĐ448 bản vẽ TC_thumuc; QA BDK-C5 (c) lọc ở MÁY CHỦ `nhom=`; A09; chữ QĐ455 CHU_TC '2', QĐ698 chua_xep,
-// "THƯ MỤC" theo bản vẽ đã duyệt QĐ448). Bấm thư mục / chọn ở ô lọc → chỉ cuộc của thư mục đó; "Tất cả cuộc trò chuyện" bỏ lọc.
+// "THƯ MỤC" theo bản vẽ đã duyệt QĐ448). Bấm thư mục / chọn ở ô lọc → chỉ cuộc của thư mục đó; "Tất cả" bỏ lọc (QĐ857).
 const CHU_P14C = {nhomTieu: "THƯ MỤC"};   // bản vẽ TC_thumuc_1440 / 390 (QĐ448)
 async function p14NapNhom() { try { D.nhom = (await api('/nhomtc')).nhom || []; } catch (e) { D.nhom = D.nhom || []; } }
 const p14TenNhom = id => ((D.nhom || []).find(n => n.id === id) || {}).ten;
@@ -2929,7 +2929,7 @@ function p14MenuCon() { const e = $('#tha-ht'), x = p14Dong(P14.menu); if (!e ||
   e.innerHTML = p14HtmlCon(x); e.dataset.con = '1';
   const n = p14Nut(), v = p14ViTri(n ? n.getBoundingClientRect() : {left: 8, right: 8, top: 8, bottom: 8}, innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
   e.style['left'] = v['left'] + 'px'; e.style['top'] = v['top'] + 'px'; const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
-function p14MoLoc(nut) {   // ô "Tất cả cuộc trò chuyện ▾": Tất cả cuộc trò chuyện · từng thư mục (đang chọn được đánh dấu)
+function p14MoLoc(nut) {   // ô "Tất cả ▾" (QĐ857): Tất cả · từng thư mục (đang chọn được đánh dấu)
   const e = $('#tha-ht') || (() => { $('#khung').insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-ht" hidden></div>'); return $('#tha-ht'); })();
   const dang = !e.hidden && P14.menu === '#loc'; dongTha(); if (dang) return;
   const muc = (id, ic, chu) => '<button type="button" class="tha-muc" role="menuitemradio" aria-checked="' + ((P14.nhom || '') === id) + '" tabindex="-1" data-p14="loc" data-p14-nhom-moi="'

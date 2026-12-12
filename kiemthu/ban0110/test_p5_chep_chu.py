@@ -46,7 +46,7 @@ def chay_node(ma):
 
 MONG_TC = {
     "1": "ĐÃ GHIM · HÔM NAY · HÔM QUA · 07 NGÀY QUA · CŨ HƠN",
-    "2": "Tất cả cuộc trò chuyện · Tìm cuộc trò chuyện cũ · Tạo thư mục",
+    "2": "Tất cả · Tìm cuộc trò chuyện cũ · Tạo thư mục",
     "3": "Ghim lên đầu · Chuyển vào thư mục ▸ · Đổi tên · Chia sẻ link · Xuất ra tệp .md · Đánh dấu chưa đọc · Lưu trữ · Xóa",
     "3b": "Link chia sẻ cuộc trò chuyện · Ai có link đều đọc được, không cần đăng nhập. Link chỉ chứa các tin tới lúc chia sẻ; tin gõ sau không tự hiện ra. · Chép link · Mở xem · Cập nhật tới tin mới nhất · Thu hồi link · Quản lý ở danh sách link chia sẻ →",
     "3c": "Thu hồi link? · Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa. · Link đang chia sẻ · {nn} link đang sống · Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người. · Tạo {giờ} · {nn} lượt xem · 7 ngày: {nn} · Chưa ai xem · Thu hồi · Cuộc trò chuyện được chia sẻ · chỉ đọc · Các tin tới lúc chia sẻ: {giờ · ngày}",

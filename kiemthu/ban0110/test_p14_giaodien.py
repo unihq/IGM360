@@ -201,7 +201,7 @@ class KiemT506(unittest.TestCase):
 class KiemT506ThuMuc(unittest.TestCase):   # QA BDK-C5 (c): lọc thư mục ở MÁY CHỦ; bản vẽ TC_thumuc (QĐ448)
     def test_pd50_thu_muc(self):
         kq = chay_506("""
-          CHU_TC['2'] = ["Tất cả cuộc trò chuyện", "Tìm cuộc trò chuyện cũ", "Tạo thư mục"]; CHU_TC.chua_xep = "Chưa xếp thư mục";
+          CHU_TC['2'] = ["Tất cả", "Tìm cuộc trò chuyện cũ", "Tạo thư mục"]; CHU_TC.chua_xep = "Chưa xếp thư mục";
           D.nhom = [{id: 'n1', ten: 'Đối soát tháng 11', so: 3}, {id: 'n2', ten: 'Thuế, hóa đơn', so: 12}];
           P14.nhom = 'n2'; TRA = [{hoithoai: [], con_nua: false}]; await napDsHt();
           const loc = p14HtmlLoc(), nhom = p14HtmlNhom(), con = p14HtmlCon({id: 'h1', nhom_id: 'n1'});
@@ -209,7 +209,7 @@ class KiemT506ThuMuc(unittest.TestCase):   # QA BDK-C5 (c): lọc thư mục ở
           console.log(JSON.stringify({goi: GOI, loc, loc0, nhom, con}));""")
         self.assertEqual(kq["goi"], ["/trochuyen?gioihan=21&nhom=n2"])
         self.assertIn(">Thuế, hóa đơn<", kq["loc"])                                    # ô lọc hiện thư mục đang chọn
-        self.assertIn(">Tất cả cuộc trò chuyện<", kq["loc0"])
+        self.assertIn(">Tất cả<", kq["loc0"])
         self.assertIn('aria-haspopup="menu"', kq["loc0"])
         self.assertIn('aria-label="Tạo thư mục"', kq["loc0"])
         self.assertIn(">THƯ MỤC<", kq["nhom"])

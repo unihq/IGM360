@@ -60,11 +60,20 @@ class KiemQd855(unittest.TestCase):
         self.assertIn("mở lại cuộc trò chuyện để xem", api.CHU_LUOT_HET)
 
     def test_chu_moi(self):
-        for c in ("Tất cả cuộc trò chuyện", "Tìm cuộc trò chuyện", "Link chia sẻ cuộc trò chuyện", "Tự tóm cuộc trò chuyện dài",
+        for c in ("Tìm cuộc trò chuyện", "Link chia sẻ cuộc trò chuyện", "Tự tóm cuộc trò chuyện dài",
                   "Đã lấy lại cuộc trò chuyện.", "Đã lưu trữ cuộc trò chuyện.", "Đã đưa cuộc trò chuyện trở lại danh sách.",
                   "Chưa có cuộc trò chuyện đã xóa", "Chưa có cuộc trò chuyện lưu trữ", "Đã xóa vĩnh viễn cuộc trò chuyện.",
                   "Quét bằng camera điện thoại để mở cuộc trò chuyện."):
             self.assertIn(c, self.app)
+
+    # QĐ857: ô lọc đầu danh sách và mục bỏ lọc trong danh sách mở ra ghi "Tất cả"
+    def test_o_loc_qd857(self):
+        a = self.app
+        self.assertIn("'2': [\"Tất cả\", \"Tìm cuộc trò chuyện cũ\", \"Tạo thư mục\"],", a)
+        self.assertNotIn("Tất cả cuộc trò chuyện", a)
+        self.assertNotIn("Tất cả cuộc trò chuyện", self.html)
+        self.assertIn("esc((P14.nhom && p14TenNhom(P14.nhom)) || CHU_TC['2'][0])", a)
+        self.assertIn("muc('', 'messages-square', CHU_TC['2'][0])", a)
 
     # CDO rà lại, CPO tự áp: T7-01, T7-10 (file gọi là tệp), T8-29 (QĐ139), T7-05, T1-25 (câu lỗi kèm cách sửa)
     def test_05_ma_chu(self):
