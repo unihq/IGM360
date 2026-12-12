@@ -129,7 +129,7 @@ const DO_M06 = `(() => { ${CONG_CU}
   const H = q => { const e = [...document.querySelectorAll(q)].find(vis); if (!e) return null; const r = e.getBoundingClientRect(); return {hop: R(e), tam: Math.round((r['top'] + r.height / 2) * 2) / 2}; };
   const mt = [...document.querySelectorAll('#dau-man .dau-trang .phu')].find(vis);
   return {dau_man: H('#dau-man'), dau_trang: H('#dau-man .dau-trang'), cum: H('.vi-tri'), nut_chinh: H('#dau-man .btn-chinh'),
-    logo: H('nav.menu .logo'), muc_tc: H('nav.menu [data-trang="08"]'), tc_hang: H('#p08 .tc-hang'), tc_dau: H('#p08 .tc-dau'), tc_tim: H('#p08 #tc-tim'), tc_loc: H('#p08 #tc-loc'),
+    logo: H('nav.menu .logo'), muc_tc: H('nav.menu [data-trang="08"]'), tc_nhom: H('nav.menu .nhom-nut.giu'), tc_hang: H('#p08 .tc-hang'), tc_dau: H('#p08 .tc-dau'), tc_tim: H('#p08 #tc-tim'), tc_loc: H('#p08 #tc-loc'),
     tc_day: H('#p08 .tc-day'), tc_nhap: H('#p08 .tc-nhap'), chan: H('nav.menu .chan-menu'), he_thong: H('nav.menu [data-nhom-nut="HỆ THỐNG"]'),
     o_go: (() => { const i = document.querySelector('#p08 .tc-nhap input'), k = document.querySelector('#p08 .tc-nhap'); return i && k ? {nen_o_go: getComputedStyle(i).backgroundColor, nen_khoi: getComputedStyle(k).backgroundColor, chu: getComputedStyle(i).color} : null; })(),
     mo_ta: mt ? {mot_dong: mt.getBoundingClientRect().height < 26, cat: mt.scrollWidth > mt.clientWidth, ellipsis: getComputedStyle(mt).textOverflow} : null}; })()`;

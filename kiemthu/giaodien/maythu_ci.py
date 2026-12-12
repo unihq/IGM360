@@ -120,9 +120,10 @@ def luot_cua_phan(phan: str) -> list:
     return ds
 
 
-# T124-05 S8 (QĐ842 bản vẽ VB_menu_tm, VB_teptin: tiêu đề TRÒ CHUYỆN trên Trò chuyện AI + Bộ não; CPO chọn B HOI-T12405-NHOM 12/12 14:50):
-# mục Trò chuyện AI khổ mở rộng đỉnh 99,5 (đo thật 1440 / 1024); khổ thu gọn giữ 74 (không có tiêu đề nhóm)
-GHIM_MO = 99.5
+# T124-05 S8 (QĐ842 bản vẽ VB_menu_tm, VB_teptin: tiêu đề TRÒ CHUYỆN trên Trò chuyện AI + Bộ não; CPO chốt 12/12 14:50 giữ tiêu đề):
+# cách C (CDO HOI-S8-M06-TL, CPO chọn; QĐ678, QĐ682, QĐ842): tiêu đề cách trên 13,5, khối mục đệm trên 10 → mục Trò chuyện AI
+# khổ mở rộng đỉnh 123 (tâm 143 = tâm ô tìm cột 2 màn 08); khổ thu gọn giữ 74 (không có tiêu đề nhóm)
+GHIM_MO = 123
 
 
 def gan(a, b, sai=0.5):
@@ -271,9 +272,16 @@ def cham(bai, d):
         for k in ("dau_man", "tc_hang", "logo"):
             if g.get(k) and not gan(g[k]["tam"], 37):
                 kq.append(f"{k} tâm {g[k]['tam']} (cần 37)")
-        for k in ("muc_tc", "tc_loc" if g.get("tc_loc") else "tc_tim"):   # 0.11.0 P14 (TC_thumuc): hàng lọc thư mục đứng đầu cột – thẳng hàng mục thanh trái (QĐ678)
+        for k in ("tc_loc" if g.get("tc_loc") else "tc_tim",):   # 0.11.0 P14 (TC_thumuc): hàng lọc thư mục đứng đầu cột 2 (QĐ678) – giữ nguyên
             if g.get(k) and not (gan(g[k]["hop"][1], 74) and gan(g[k]["hop"][3], 40)):
                 kq.append(f"{k} {g[k]['hop']} (cần 74–114)")
+        # S8 cách C (QĐ678, QĐ682, QĐ842; CPO chọn): mục Trò chuyện AI đỉnh GHIM_MO; tâm tiêu đề TRÒ CHUYỆN = tâm hàng lọc, tâm mục = tâm ô tìm (± 01)
+        if g.get("muc_tc") and not (gan(g["muc_tc"]["hop"][1], GHIM_MO) and gan(g["muc_tc"]["hop"][3], 40)):
+            kq.append(f"muc_tc {g['muc_tc']['hop']} (cần đỉnh {GHIM_MO}, cao 40)")
+        if g.get("tc_loc") and g.get("tc_nhom") and not gan(g["tc_nhom"]["tam"], g["tc_loc"]["tam"], 1):
+            kq.append(f"tiêu đề TRÒ CHUYỆN tâm {g['tc_nhom']['tam']} ≠ hàng lọc tâm {g['tc_loc']['tam']}")
+        if g.get("tc_loc") and g.get("tc_tim") and g.get("muc_tc") and not gan(g["muc_tc"]["tam"], g["tc_tim"]["tam"], 1):
+            kq.append(f"mục Trò chuyện AI tâm {g['muc_tc']['tam']} ≠ ô tìm tâm {g['tc_tim']['tam']}")
         if g.get("chan") and not gan(g["chan"]["hop"][3], 52):
             kq.append(f"chân cao {g['chan']['hop'][3]} (cần 52)")
         if g.get("chan") and g.get("tc_nhap") and not gan(g["chan"]["hop"][1] + g["chan"]["hop"][3], g["tc_nhap"]["hop"][1] + g["tc_nhap"]["hop"][3]):

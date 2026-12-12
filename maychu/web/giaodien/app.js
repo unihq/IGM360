@@ -169,7 +169,7 @@ function veNhom() {
   NHOM.mo, cur && cur.ten);
   NHOM.ds.forEach((g, i) => { const k = kq[i];
     g.b.hidden = k.rieng; g.ds.classList.toggle('rieng', k.rieng); g.ds.classList.toggle('gap', !k.mo);
-    g.ds.classList.toggle('giu', g.ten === NHOM_GIU);   // S8: khổ thu gọn giữ khoảng cách + vạch ngăn như nhóm ghim cũ
+    g.ds.classList.toggle('giu', g.ten === NHOM_GIU); g.b.classList.toggle('giu', g.ten === NHOM_GIU);   // S8: khổ thu gọn giữ khoảng cách + vạch ngăn như nhóm ghim cũ; khổ mở rộng cách C (CDO, CPO chọn)
     g.b.classList.toggle('co-trang', k.coTrang); g.b.setAttribute('aria-expanded', String(k.mo));
     g.b.querySelector('.nhom-mt').innerHTML = muiTen(k.mo);
     g.b.querySelector('.nhom-bao').innerHTML = k.bao.map(x => '<span class="bao' + (x.do ? ' do' : '') + '" title="'
