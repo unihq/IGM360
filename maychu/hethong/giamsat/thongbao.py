@@ -379,12 +379,19 @@ def dong_tk_khoa(ma_nguon: str, lydo: str, thumuc: Path | None = None) -> int:
 
 
 def bao_hoc_boqua(ma_bonao: str, nhom: int, so: int, thumuc: Path | None = None) -> None:
-    """T124-13: 01 tin `hoc_boqua:<bộ não>`; còn nhóm → mở / cập nhật số (giữ giờ tạo); hết nhóm → đóng tin."""
+    """T124-13: 01 tin `hoc_boqua:<bộ não>`. Số nhóm tăng → đóng tin cũ (`nhom_moi`) + mở tin mới (chưa đọc, kể cả khi người
+    dùng đã đọc tin cũ – QĐ845 báo chuông khi có nhóm bị bỏ qua); không tăng (học lại bớt nhóm) → chỉ cập nhật số;
+    hết nhóm → đóng tin."""
+    khoa = f"hoc_boqua:{ma_bonao}"
     with _Ghi(thumuc) as w:
-        if nhom > 0:
-            _mo(w, f"hoc_boqua:{ma_bonao}", None, None, nguong=nhom, giatri=so)
-        else:
-            _dong(w, f"hoc_boqua:{ma_bonao}", "hoc_lai")
+        if nhom <= 0:
+            _dong(w, khoa, "hoc_lai")
+            return
+        d = w.execute(f"SELECT nguong FROM canhbao WHERE khoa_chongtrung = ? AND trangthai IN {CON_MO} LIMIT 1",
+                      (khoa,)).fetchone()
+        if d and _so(d[0]) < nhom:
+            _dong(w, khoa, "nhom_moi")
+        _mo(w, khoa, None, None, nguong=nhom, giatri=so)
 
 
 def _ten_bonao(ma: str, thumuc) -> str:

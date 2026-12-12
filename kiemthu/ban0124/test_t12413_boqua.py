@@ -85,6 +85,38 @@ class KiemBoquaHoc(NenHoc):
         hoc.hoc_lai("chung", None, "chu", self.dl)
         self.assertEqual(self.tin(), [])
 
+    # CDA 6.37.55 (QA quan sát @ 9f49ade; QĐ844 "để người dùng biết", QĐ845 "báo CHUÔNG"): nhóm mới tới SAU khi đã đọc tin →
+    # tin mới chưa đọc (dòng cũ đóng "nhom_moi"); học lại bớt nhóm → chỉ cập nhật số, không báo lại; 0 nhóm → đóng
+    def test_chuong_nhom_moi(self):
+        from maychu.hethong.caidat import thongso
+
+        def dong_dong():
+            cn = ketnoi.mo("Dulieu_Chinh", self.dl)
+            try:
+                return [r[0] for r in cn.execute("SELECT lydo_dong FROM canhbao WHERE khoa_chongtrung = 'hoc_boqua:chung'"
+                                                 " AND trangthai = 'dadong' ORDER BY dong_luc")]
+            finally:
+                cn.close()
+        thongbao.bao_hoc_boqua("chung", 2, 2, self.dl)
+        a = self.tin()
+        self.assertEqual([x["moi"] for x in a], [True])
+        thongso.dat_moc_doc(thumuc=self.dl)
+        self.assertEqual([x["moi"] for x in self.tin()], [False])
+        thongbao.bao_hoc_boqua("chung", 3, 3, self.dl)                 # nhóm 03 tới sau khi đọc → tin mới
+        b = self.tin()
+        self.assertEqual([(x["moi"], x["chu"][:7]) for x in b], [(True, "03 nhóm")])
+        self.assertNotEqual(b[0]["id"], a[0]["id"])
+        self.assertEqual(dong_dong(), ["nhom_moi"])
+        thongbao.bao_hoc_boqua("chung", 3, 4, self.dl)                 # cùng số nhóm → giữ tin
+        self.assertEqual([x["id"] for x in self.tin()], [b[0]["id"]])
+        thongso.dat_moc_doc(thumuc=self.dl)
+        thongbao.bao_hoc_boqua("chung", 2, 2, self.dl)                 # học lại 01 nhóm → chỉ cập nhật số
+        c = self.tin()
+        self.assertEqual([(x["id"], x["moi"], x["chu"][:7]) for x in c], [(b[0]["id"], False, "02 nhóm")])
+        thongbao.bao_hoc_boqua("chung", 0, 0, self.dl)                 # hết nhóm → đóng
+        self.assertEqual(self.tin(), [])
+        self.assertEqual(dong_dong(), ["nhom_moi", "hoc_lai"])
+
     # Học lại: dòng mới chép loai, trỏ mã cũ, khóa hoc_lai:<mã cũ>:<lần>; dòng cũ giữ boqua; gom đọc chữ của dòng cũ;
     # hỏng tiếp 03 lần → bỏ qua lần nữa; học lại lần 2 vẫn trỏ dòng gốc (01 bậc), lần = 2
     def test_hoc_lai(self):
