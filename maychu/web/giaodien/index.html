@@ -2350,6 +2350,28 @@ button.khn-ct{cursor:pointer}
 #h-khngo .hop-dau b{min-width:0;overflow-wrap:anywhere}   /* M9: tên tệp dài (không dấu cách) xuống dòng, không đẩy hộp cuộn ngang, không đè nút Đóng */
 .khn-culoi{display:flex;align-items:center;gap:10px;width:100%;height:40px;margin-top:4px;padding:0 4px;background:none;border:0;border-radius:8px;font:inherit;font-size:14px;color:var(--chu);text-align:left;cursor:pointer}
 .khn-culoi:hover{background:var(--xam)}.mb .khn-culoi{height:44px}.khn-culoi .khn-so{color:var(--phu)}   /* M12: khuôn dòng "Đã lưu trữ" cuối cột cuộc */
+/* 0.12.4 T124-12 M9 (QĐ841; ban ve CDO 155 M9): khung thu muc 03 the tren ngan kho */
+.khn-kt{padding:0 12px;flex:none}.khn-kt .tab{flex:1;justify-content:center;padding:0 8px;background:none;border-top:0;border-left:0;border-right:0;font:inherit;font-weight:600;cursor:pointer}
+.khn-tenmoi{flex:1;min-width:0;height:36px;border:1px solid var(--xanh-chu);border-radius:8px;padding:0 10px;font:inherit;font-size:16px;font-weight:700;color:var(--chu);background:var(--khoi)}.mb .khn-tenmoi{height:44px}
+.khn-hd{width:100%;min-height:260px;border:1px solid var(--vien);border-radius:8px;padding:10px 12px;font:inherit;font-size:14px;line-height:1.6;color:var(--chu);background:var(--khoi);resize:vertical;flex:none}
+.khn-hd::placeholder{color:var(--goi-y)}.khn-hdc{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12px;color:var(--phu);line-height:18px}.khn-hdc span{display:inline-flex;align-items:center;gap:4px}
+.khn-dhd{align-items:flex-start}.khn-dhd .btn{flex:none}.khn .bn-ct{cursor:default}.khn .bn-muc:last-child{border-bottom:1px solid var(--ke)}
+.khn-nhom{font-size:12px;font-weight:600;color:var(--phu);padding:12px 0 2px}
+.khn-tng{display:flex;align-items:center;gap:4px}.khn-tng>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.khn-ghim{display:inline-flex;flex:none}
+.khn-ghichu{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.5;color:var(--phu);margin-top:12px}.khn-ghichu svg{flex:none;margin-top:1px}
+.khn-moi .f1{flex:1;min-width:0}.khn-moi .btn{flex:none;align-self:center}
+.khn-them{border:1px solid var(--vien);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--khoi);flex:none}
+.khn-che{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.khn-che.hai{grid-template-columns:repeat(2,minmax(0,1fr))}
+.khn-che .chip{flex-direction:column;justify-content:center;gap:4px;height:auto;min-height:64px;white-space:normal;text-align:center;line-height:1.3;padding:8px 6px;border-radius:10px;font-size:13px;cursor:pointer}
+.khn-kqbn{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ke)}.khn-kqbn:last-child{border-bottom:0}.khn-kqbn>svg,.khn-kqbn .btn{flex:none}
+.khn-da{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--phu);flex:none}
+.khn-tha{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:20px 12px;border:1px dashed var(--vien);border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--phu);text-align:center;line-height:1.5;cursor:pointer}
+.khn-tha.keo,.khn-tha:hover{border-color:var(--xanh-chu)}
+.khn-in{width:100%;height:40px;border:1px solid var(--vien);border-radius:8px;padding:0 12px;font:inherit;font-size:14px;color:var(--chu);background:var(--khoi)}.khn-in::placeholder{color:var(--goi-y)}.khn-in.loi{border-color:var(--canh)}
+.khn-loi{font-size:13px;color:var(--canh);margin-top:6px;line-height:1.5}.khn-ph{display:flex;justify-content:flex-end;gap:8px}
+.khn-loai{display:flex;gap:6px;flex-wrap:wrap}.khn-loai .chip{cursor:pointer}#h-m9gc textarea{min-height:96px}
+.mb .khn-che{grid-template-columns:1fr}.mb .khn-che .chip{flex-direction:row;min-height:44px;justify-content:flex-start;padding:0 14px;gap:8px;font-size:14px}
+.mb .khn-in,.mb .khn-kqbn .btn,.mb .khn-dhd .btn,.mb .khn-moi .btn,.mb #h-m9gc .chip{height:44px;min-height:44px}.mb #h-m9gc .chip{border-radius:22px}
 /* </KHO> */
 </style><style>/* <BONAO> 0.12.4 T124-05 Bo nao > Tep tin (ban ve CDO 155 M1-M3, QD842): cay thu muc + so tri thuc; 0 vach mep trai (QD575) */
 .bn-tt{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:stretch;min-height:0}

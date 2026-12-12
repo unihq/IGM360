@@ -6908,22 +6908,267 @@ async function m6Xoa(ma) {
   dongHop(); if (P14.nhom === ma) P14.nhom = null; if (KHN.ma === ma) khnDong();
   await p14NapNhom(); p14VeLoc(); await napDsHt(); }
 function khnMenuDong(nut) {
+  if (KHN.the === 'dh' && !KHN.xem && !KHN.cuMo) { m9MenuDh(nut); return; }   // M9 Đã học
   if (KHN.cuMo) { const c = (KHN.cu || []).find(y => y.id === nut.dataset.khnBa); if (c) khnMenu(nut, khnMuc('archive-restore', CHU_KHN.kp, ' data-khn-viec="kp" data-khn-id="' + esc(c.id) + '"')); return; }   // M12
-  const x = (KHN.ds || []).find(y => y.id === nut.dataset.khnBa); if (!x) return; const doc = x.tt === 'xong' || x.tt === 'cat', id = ' data-khn-id="' + esc(x.id) + '"';
-  khnMenu(nut, (doc ? khnMuc('eye', CHU_KHN.K11a, ' data-khn-viec="xem"' + id) + khnMuc('replace', CHU_KHN.thay, ' data-khn-viec="thay"' + id) : '')
+  const vach = '<div class="ht-vach" role="separator"></div>', x = (KHN.ds || []).find(y => y.id === nut.dataset.khnBa);
+  if (!x) { const g = (KHN.gan || []).find(y => y.id === nut.dataset.khnBa); if (g) khnMenu(nut, m9MucGhim(g) + vach + khnMuc('file-x', CHU_KHN.K11b, ' data-khn-gogan="' + esc(g.id) + '"')); return; }
+  const doc = x.tt === 'xong' || x.tt === 'cat', id = ' data-khn-id="' + esc(x.id) + '"';
+  khnMenu(nut, m9MucGhim(x) + vach + (doc ? khnMuc('eye', CHU_KHN.K11a, ' data-khn-viec="xem"' + id) + khnMuc('replace', CHU_KHN.thay, ' data-khn-viec="thay"' + id) : '')
     + khnMuc('file-x', CHU_KHN.K11b, ' data-khn-viec="go"' + id));
+}
+// ---- 0.12.4 T124-12 M9 (QĐ841; bản vẽ CDO 155 M9 – m9_hd, m9_hoc, m9_rong, m9_them, m9_tl, m9_tl_them, m9_tl_tai, m9_tl_link, m9_tl_menu, m9_moi;
+// chữ TẠM T9-01…T9-22, duyệt 01 lần cuối bản): khung thư mục 03 thẻ Hướng dẫn · Đã học · Tài liệu trên ngăn kho đã duyệt (QĐ818–QĐ825).
+// Máy chủ có sẵn: /nhomtc/{ma}/huongdan (+ mã bộ não) · /dahoc · /tailieu · /tailieu/{h16}/ghim; tìm tệp bộ não /bonao/{ma}/tep/tim.
+// Phần lấy từ mã nguồn bên thứ ba (commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): khung project 03 thẻ –
+// viết lại: ô hướng dẫn tự lưu sau 0,8 giây ngừng gõ và khi rời ô, đếm n/4.000; danh sách đã học (nội dung, nhãn loại, nguồn · ngày) +
+// hộp thêm ghi chú (loại, đếm n/300, nút Thêm tắt khi trống); tài liệu: 03 cách thêm, nhóm ghim / còn lại, ghi chú cuối. Đã đổi: chữ
+// tiếng Việt T9, đường máy chủ IGM360, tài liệu kho + tệp bộ não + link chung 01 danh sách, bỏ Repository GitHub (CDA 6.37.15), vai khác
+// Chủ không có thẻ Đã học và ô Tìm trong Bộ não (QĐ483), kết quả tìm chỉ tệp .md / .txt (máy chủ chỉ gắn tệp).
+const CHU_M9 = {
+  hd: 'Hướng dẫn', dh: 'Đã học',   // T9-01 (thẻ thứ 03 dùng K01)
+  hdGy: 'Hướng dẫn riêng cho thư mục này. Ví dụ: báo số theo VNĐ, làm tròn đến nghìn.',   // TAM T9-02 (bỏ ví dụ thứ 02 "gọi khách là anh, chị": giao diện không xưng "anh" – bài y38; CPO duyệt)
+  hdGhep: 'Ghép vào đầu mỗi lượt trò chuyện trong thư mục này', daLuu: 'Đã lưu', kyTu: '{n}/4.000 ký tự', dangLuu: 'Đang lưu…',   // TAM T9-03 ("Đang lưu…" có sẵn)
+  get hdLoi() { return (typeof xh === 'function' ? xh : String)('Chưa lưu được hướng dẫn. {Gọi} thử lại.'); }, get gcLoi() { return (typeof xh === 'function' ? xh : String)('Chưa lưu được ghi chú. {Gọi} thử lại.'); },   // TAM (CTO HOI-T12412 (4)) – khuôn T7-05
+  get dhGy() { return (typeof xh === 'function' ? xh : String)('AI tự ghi trong lúc làm việc ở thư mục này. {Gọi} sửa, gỡ, thêm được.'); },   // TAM T9-04
+  them: 'Thêm ghi chú', themGy: 'Thêm một điều AI cần nhớ về thư mục này',   // TAM T9-05, T9-06
+  loai: [['suthat', 'Sự thật'], ['trithuc', 'Tri thức'], ['quyetdinh', 'Quyết định'], ['cauhoi', 'Câu hỏi']],   // T9-07 (QĐ601; 04 tệp sổ QĐ469)
+  dem: '{n}/300', aiGhi: 'AI tự ghi', get banGhi() { return (typeof xh === 'function' ? xh : String)('{Gọi} ghi'); }, themNut: 'Thêm', daThem: 'Đã thêm',   // TAM T9-08, T9-09, T9-17
+  dhRong: 'Chưa có gì. Cứ trò chuyện và nạp tài liệu vào thư mục, AI sẽ tự ghi dần.',   // TAM T9-10
+  moi: 'Thư mục vừa tạo xong. Thêm hướng dẫn và tài liệu ở đây, AI dùng chúng cho mọi cuộc trò chuyện trong thư mục này.', hieu: 'Đã hiểu',   // TAM T9-11
+  themTl: 'Thêm tài liệu', tai: 'Tải từ máy lên', timBn: 'Tìm trong Bộ não', link: 'Dán link',   // TAM T9-13, T9-14
+  keo: 'Bấm để chọn tệp từ máy (chọn được nhiều), hoặc kéo thả vào đây', timGy: 'Gõ tên tệp hoặc thư mục trong Bộ não',   // TAM T9-15, T9-16
+  url: 'Dán địa chỉ trang (http:// hoặc https://)', tenGn: 'Tên gợi nhớ (không bắt buộc)',   // TAM T9-18
+  get link_sai() { return (typeof xh === 'function' ? xh : String)('Địa chỉ chưa đúng. {Gọi} dán địa chỉ bắt đầu bằng http:// hoặc https://.'); },   // TAM T9-18a (QĐ846)
+  get link_noibo() { return (typeof xh === 'function' ? xh : String)('Địa chỉ này chỉ mở được trong mạng nội bộ, AI không gắn được. {Gọi} dán địa chỉ trang công khai.'); },   // TAM T9-18b (CPO KD-0124)
+  tmSo: 'Thư mục · {n} tệp',   // TAM T9-17 (dòng thư mục ở kết quả tìm + danh sách, cách C CDA 6.37.50)
+  linkTt: 'Link · {miền}', nhomGhim: 'Đã ghim · AI đọc trước', nhomCon: 'Còn lại · AI mở khi cần', ghim: 'Ghim', boGhim: 'Bỏ ghim',   // TAM T9-19…T9-21
+  ghiChu: 'Tệp ghim được AI đọc trước ở mỗi lượt trò chuyện trong thư mục này. Tệp còn lại AI chỉ thấy tên và tự mở khi cần.',   // TAM T9-22 (cách C)
+};
+const M9_CUM = ['thư mục', 'trò chuyện', 'tự ghi', 'thêm được', 'cần nhớ', 'ký tự', 'tự mở', 'Bộ não', 'kéo thả', 'không bắt buộc', 'đọc trước', 'mở khi cần',
+  'nội bộ', 'công khai', 'tự học', 'nghìn', 'tự ghi dần'];
+const M9_HIEU = 'igm360_m9_hieu', M9_DUOI = /\.(md|txt)$/i, M9_CHO_LUU = 800;   // thư mục đã bấm "Đã hiểu" (chỉ trên máy này) · tệp gắn được · chờ ngừng gõ
+const m9N = s => M9_CUM.reduce((a, c) => a.split(c).join(c.replace(/ /g, ' ')), khnNb(xh(s)));
+const m9C = s => esc(m9N(s));
+const m9Chu = () => D.vaiTro === 'chu';
+const m9So = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const m9Ngay = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? ngay(s) : '';   // ngày hiệu lực của mục sổ (chuỗi ngày, không đổi múi)
+const m9Mien = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return String(u || ''); } };
+const m9Ten = g => g.mota || (g.loai === 'link' ? m9Mien(g.duongdan) : String(g.duongdan || '').replace(/\/$/, '').split('/').pop());   // thư mục: "/" cuối
+const m9SoTep = n => khnD(CHU_M9.tmSo, {n: n < 10 ? dxkSo(n) : m9So(n)});
+const m9Hieu = () => { try { const a = JSON.parse(localStorage.getItem(M9_HIEU) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const m9Moi = () => !!KHN.ma && Array.isArray(KHN.ds) && !KHN.ds.length && !(KHN.gan || []).length && KHN.hd === '' && !m9Hieu().includes(KHN.ma);
+const m9TenHang = (ten, ghim) => ghim ? '<div class="khn-tn khn-tng"><span>' + esc(ten) + '</span><span class="khn-ghim" role="img" aria-label="' + esc(CHU_TC['12'][0])
+  + '" title="' + esc(CHU_TC['12'][0]) + '">' + khnIc('pin', 'var(--xanh-chu)', 14) + '</span></div>' : '<div class="khn-tn">' + esc(ten) + '</div>';
+const m9MucGhim = x => khnMuc(x.ghim ? 'pin-off' : 'pin', x.ghim ? CHU_M9.boGhim : CHU_M9.ghim, ' data-khn-ghim="' + esc(x.id) + '"');   // T9-21: đầu menu ⋯
+async function m9Tai(ma) {   // tệp bộ não + link đang gắn; hướng dẫn + mã bộ não (01 lần / lần mở). Lỗi → giữ như cũ, ngăn kho vẫn dùng được
+  const duong = '/nhomtc/' + encodeURIComponent(ma);
+  const [g, h] = await Promise.all([api(duong + '/tailieu').catch(() => null), KHN.hd == null ? api(duong + '/huongdan').catch(() => null) : null]);
+  if (KHN.ma !== ma) return;
+  if (g) KHN.gan = g.tailieu || [];
+  if (h) Object.assign(KHN, {hd: h.huongdan || '', bn: h.bonao || ''});
+}
+function m9HtmlKt() {   // T9-01: 03 thẻ (vai khác Chủ: 02 thẻ – QĐ483)
+  const t = (k, ic, chu) => '<button type="button" class="tab' + (KHN.the === k ? ' on' : '') + '" role="tab" aria-selected="' + (KHN.the === k) + '" data-khn-the="' + k + '">'
+    + khnIc(ic, KHN.the === k ? 'var(--xanh-chu)' : 'var(--phu)', 16) + '<span>' + esc(chu) + '</span></button>';
+  return t('hd', 'scroll-text', CHU_M9.hd) + (m9Chu() ? t('dh', 'brain', CHU_M9.dh) : '') + t('tl', 'files', CHU_KHN.K01);
+}
+function m9The(k) {
+  if (k === 'dh' && !m9Chu()) return; m9XaHd(); dongTha(); KHN.the = k; khnVeDau(); khnVeThan();
+  if (k === 'dh' && KHN.dh == null) m9TaiDh();
+  const b = document.querySelector('#khn-kt [data-khn-the="' + k + '"]'); if (b) b.focus();
+}
+function m9DoiTen() {   // T9-12: đổi tên tại đầu ngăn – Enter lưu · Esc bỏ · rời ô lưu (≤ 80 như "Tạo thư mục")
+  const e = $('#khn-td'), ma = KHN.ma; if (!e || !ma) return;
+  e.outerHTML = '<input class="khn-tenmoi" id="khn-tenmoi" maxlength="80" aria-label="' + esc(CHU_TC['3'][2]) + '">';
+  const o = $('#khn-tenmoi'), cu = KHN.ten; o.value = cu; o.focus(); o.select(); let xong = false;
+  const luu = async huy => { if (xong) return; xong = true; const v = o.value.trim();
+    if (!huy && v && v !== cu && await p14Lam('doiTen', () => api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {ten: v}))) {
+      if (KHN.ma === ma) KHN.ten = v; await p14NapNhom(); p14VeLoc(); veDsHt(); }
+    if (KHN.ma === ma) { khnVeDau(); const n = $('#khn-dau [data-khn-doiten]'); if (n) n.focus(); } };
+  o.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); luu(false); } else if (ev.key === 'Escape') { ev.preventDefault(); luu(true); } });
+  o.addEventListener('blur', () => luu(false));
+}
+// ---- thẻ Hướng dẫn (T9-02, T9-03; QĐ196 ≤ 4.000)
+function m9VeHd(e) {
+  e.innerHTML = '<textarea class="khn-hd" id="khn-hd" maxlength="4000" aria-label="' + esc(CHU_M9.hd) + '" aria-describedby="khn-hdtt" placeholder="' + m9C(CHU_M9.hdGy) + '"'
+    + (KHN.hd == null ? ' disabled' : '') + '></textarea><div class="khn-hdc"><span>' + m9C(CHU_M9.hdGhep) + '</span><span id="khn-hdtt" role="status"></span></div>';
+  $('#khn-hd').value = KHN.hd || ''; m9VeLuu();
+}
+function m9VeLuu() {
+  const e = $('#khn-hdtt'), o = $('#khn-hd'); if (!e || !o) return; const dem = m9C(khnD(CHU_M9.kyTu, {n: m9So(o.value.length)}));
+  e.innerHTML = KHN.hdTt === 'dang' ? esc(CHU_M9.dangLuu) + ' · ' + dem : KHN.hdTt === 'loi' || KHN.hd == null ? dem
+    : khnIc('circle-check', 'var(--dat)', 14) + esc(CHU_M9.daLuu) + ' · ' + dem;
+}
+function m9GoHd() { const o = $('#khn-hd'), ma = KHN.ma; if (!o || !ma) return; KHN.hdTt = 'dang'; m9VeLuu(); clearTimeout(KHN.hdHen);
+  KHN.hdHen = setTimeout(() => m9LuuHd(ma, o.value), M9_CHO_LUU); }
+function m9XaHd() {   // đẩy ngay phần đang chờ: rời ô, đổi thẻ, đóng ngăn
+  if (!KHN.hdHen) return; clearTimeout(KHN.hdHen); KHN.hdHen = 0; const o = $('#khn-hd'); if (o && KHN.ma) m9LuuHd(KHN.ma, o.value); }
+async function m9LuuHd(ma, v) {
+  KHN.hdHen = 0; let r;
+  try { r = await api('/nhomtc/' + encodeURIComponent(ma) + '/huongdan', {huongdan: v}); }
+  catch (e) { if (!e.matKetNoi && e.status !== 401) bao(m9N(CHU_M9.hdLoi), 'loi'); if (KHN.ma === ma && !KHN.hdHen) { KHN.hdTt = 'loi'; m9VeLuu(); } return; }
+  if (KHN.ma !== ma) return; KHN.hd = r.huongdan || ''; if (!KHN.hdHen) { KHN.hdTt = ''; m9VeLuu(); }
+}
+// ---- thẻ Đã học (T9-04…T9-10; chỉ Chủ – QĐ483)
+async function m9TaiDh() {
+  const ma = KHN.ma; let r;
+  try { r = await api('/nhomtc/' + encodeURIComponent(ma) + '/dahoc'); }
+  catch (e) { if (KHN.ma === ma) { KHN.dh = []; if (KHN.the === 'dh' && !KHN.xem && !KHN.cuMo) khnVeThan(); } khnBaoLoi(e); return; }
+  if (KHN.ma !== ma) return; KHN.dh = r.muc || []; if (KHN.the === 'dh' && !KHN.xem && !KHN.cuMo) khnVeThan();
+}
+const m9TenLoai = l => (CHU_M9.loai.find(x => x[0] === l) || [l, l])[1];
+const m9HtmlMuc = m => '<div class="bn-muc"><div class="bn-ct"><div class="bn-nd">' + esc(m.noidung) + '</div><div class="bn-meta"><span class="bn-the">' + esc(m9TenLoai(m.loai))
+  + '</span><span>' + esc(xh(m.anh_ghi ? CHU_M9.banGhi : CHU_M9.aiGhi)) + (m9Ngay(m.tu) ? ' · ' + m9Ngay(m.tu) : '') + '</span></div></div>'
+  + (m.khoa ? '' : '<button type="button" class="nut-ico khn-ba" data-khn-ba="' + esc(m.ma) + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">'
+    + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button>') + '</div>';   // menu ⋯ Sửa · Gỡ = hộp M1 (CPO HOI-T12412 (1)); mục đã khóa không có menu
+function m9MenuDh(nut) {
+  const m = (KHN.dh || []).find(y => y.ma === nut.dataset.khnBa); if (!m || m.khoa) return; const id = ' data-khn-id="' + esc(m.ma) + '"';
+  khnMenu(nut, khnMuc('pencil', CHU_BN.sua, ' data-khn-dhviec="sua"' + id) + '<div class="ht-vach" role="separator"></div>'
+    + '<button type="button" class="tha-muc ht-xoa" role="menuitem" tabindex="-1" data-khn-dhviec="go"' + id + '>' + khnIc('circle-x', 'var(--canh)', 16) + '<span>' + esc(CHU_BN.go) + '</span></button>');
+}
+function m9HopDh(k, ma) {   // hộp Sửa / Gỡ của màn Bộ não (M1): ô lý do không bắt buộc (QĐ839), trần nội dung như máy chủ
+  dongTha(); const m = (KHN.dh || []).find(y => y.ma === ma); if (!m || !KHN.bn) return;
+  if (k === 'sua') bnHop('pencil', CHU_BN.suaT, '<div><label for="bn-nd">' + esc(CHU_BN.noiDung) + '</label><textarea id="bn-nd" maxlength="' + BN_TRAN.noidung + '">' + esc(m.noidung) + '</textarea></div>' + bnOLyDo(),
+    '<button type="button" class="btn btn-chinh" data-khn-dhluu="' + esc(ma) + '">' + esc(CHU_BN.luu) + '</button>');
+  else bnHop('circle-x', CHU_BN.goT, '<p>' + cum(CHU_BN.goThan()) + '</p>' + bnOLyDo(),
+    '<button type="button" class="btn btn-chinh" data-khn-dhgo="' + esc(ma) + '">' + khnIc('circle-x', 'currentColor', 16) + esc(CHU_BN.go) + '</button>');
+}
+async function m9DhGhi(k, ma, nut) {   // 01 thao tác = 01 commit sổ tri thức bộ não của thư mục (đường M1 có sẵn)
+  const bn = KHN.bn; if (!bn || nut.disabled) return; nut.disabled = true;
+  const than = k === 'sua' ? {ma, noidung: ($('#bn-nd') || {}).value || '', lydo: bnLyDo()} : {ma, lydo: bnLyDo()};
+  let r; try { r = await api('/bonao/' + encodeURIComponent(bn) + '/trithuc/' + k, than); }
+  catch (e) { nut.disabled = false; khnBaoLoi(e); if (e.ct && (e.ct.ma === 'khong_con' || e.ct.ma === 'da_khoa')) { bnDongHop(); await m9TaiDh(); } return; }
+  bnDongHop(); await m9TaiDh(); const b = $('#khn-than [data-khn-ghichu]'); if (b) b.focus();
+  bao(k === 'sua' ? CHU_BN.daSua : CHU_BN.daGo, 'xong'); clearTimeout(bao.h); const e = $('#tb-msg');   // nút Hoàn tác như M1 (T1-12)
+  if (r && r.commit) e.insertAdjacentHTML('beforeend', '<button type="button" class="bn-ht" data-khn-dhht="' + esc(r.commit) + '">' + esc(CHU_BN.hoanTac) + '</button>');
+  bao.h = setTimeout(() => { e.hidden = true; }, 10000);
+}
+async function m9DhHt(commit, nut) {
+  const bn = KHN.bn; if (!bn || nut.disabled) return; nut.disabled = true; $('#tb-msg').hidden = true;
+  try { await api('/bonao/' + encodeURIComponent(bn) + '/trithuc/hoantac', {commit}); } catch (e) { khnBaoLoi(e); return; }
+  if (KHN.ma) await m9TaiDh(); bao(CHU_BN.daHt, 'xong');
+}
+function m9VeDh(e) {
+  const ds = KHN.dh;
+  e.innerHTML = '<div class="khn-h1 khn-dhd"><div class="khn-goiy f1">' + m9C(CHU_M9.dhGy) + '</div><button type="button" class="btn btn-phu nho" data-khn-ghichu>'
+    + khnIc('plus', 'var(--chu)', 16) + '<span>' + esc(CHU_M9.them) + '</span></button></div>'
+    + (ds == null ? '' : !ds.length ? '<div class="khn-rong">' + khnIc('brain', 'var(--phu)', 32) + '<div>' + m9C(CHU_M9.dhRong) + '</div></div>'
+      : '<div class="khn-ds">' + ds.map(m9HtmlMuc).join('') + '</div>');
+}
+function m9HopGc() {   // T9-05…T9-08: ô chữ ≤ 300 + 04 chip loại (≤ 01) + đếm; nút Thêm tắt khi trống
+  dongTha(); const cu = $('#h-m9gc'); if (cu) cu.remove();
+  const h = '<div class="lop" id="h-m9gc" hidden><div class="hop bn-hop" role="dialog" aria-modal="true" aria-labelledby="m9gc-t"><div class="hop-dau">' + khnIc('plus', 'var(--chu)', 18)
+    + '<b id="m9gc-t" class="f1">' + esc(CHU_M9.them) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_KHN.dong) + '" title="' + esc(CHU_KHN.dong) + '">'
+    + khnIc('x', 'var(--phu)', 16) + '</button></div><div class="hop-than"><textarea id="m9-gc" maxlength="300" aria-label="' + esc(CHU_M9.them) + '" placeholder="' + m9C(CHU_M9.themGy) + '"></textarea>'
+    + '<div class="khn-loai" role="radiogroup" aria-labelledby="m9gc-t">' + CHU_M9.loai.map(([k, c], i) => '<button type="button" class="chip' + (i ? '' : ' on') + '" role="radio" aria-checked="'
+      + !i + '" data-khn-loai="' + k + '">' + esc(c) + '</button>').join('') + '</div><div class="phu t13" id="m9-dem">' + esc(khnD(CHU_M9.dem, {n: 0})) + '</div></div>'
+    + '<div class="hop-chan"><button type="button" class="btn btn-phu" data-dong>' + esc(CHU_KHN.K14b) + '</button><button type="button" class="btn btn-chinh" data-khn-luugc disabled>'
+    + khnIc('plus', 'currentColor', 16) + esc(CHU_M9.themNut) + '</button></div></div></div>';
+  (khnMb() ? $('#app') : $('#khung')).insertAdjacentHTML('beforeend', h); if (khnMb()) $('#h-m9gc').style.position = 'fixed';
+  mo('h-m9gc'); $('#m9-gc').focus();
+}
+function m9DemGc() { const o = $('#m9-gc'), d = $('#m9-dem'), n = $('#h-m9gc [data-khn-luugc]'); if (!o) return;
+  if (d) d.textContent = khnD(CHU_M9.dem, {n: o.value.length}); if (n) n.disabled = !o.value.trim(); }
+function m9ChonLoai(t) { t.parentElement.querySelectorAll('.chip').forEach(c => { const on = c === t; c.classList.toggle('on', on); c.setAttribute('aria-checked', String(on)); }); }
+async function m9LuuGc(nut) {
+  const ma = KHN.ma, o = $('#m9-gc'), c = $('#h-m9gc .khn-loai .chip.on'); if (!ma || !o || !o.value.trim() || nut.disabled) return;
+  nut.disabled = true;
+  try { await api('/nhomtc/' + encodeURIComponent(ma) + '/dahoc', {loai: c ? c.dataset.khnLoai : 'suthat', noidung: o.value.trim()}); }
+  catch (e) { nut.disabled = false; if (!e.matKetNoi && e.status !== 401) bao(m9N(CHU_M9.gcLoi), 'loi'); o.focus(); return; }   // tiêu điểm ở lại trong hộp
+  dongHop(); if (KHN.ma !== ma) return; KHN.dh = null; await m9TaiDh(); const b = $('#khn-than [data-khn-ghichu]'); if (b) b.focus();
+}
+// ---- thẻ Tài liệu: khung "Thêm tài liệu" 03 cách (T9-13…T9-18b), ghim (T9-19…T9-22), khối chào (T9-11)
+function m9HtmlThem() {
+  const c = KHN.them, ch = (k, ic, chu) => '<button type="button" class="chip' + (c === k ? ' on' : '') + '" role="radio" aria-checked="' + (c === k) + '" data-khn-cach="' + k + '">'
+    + khnIc(ic, c === k ? 'var(--xanh-chu)' : 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
+  let nd;
+  if (c === 'tai') nd = '<button type="button" class="khn-tha" data-khn-nap>' + khnIc('upload', 'var(--phu)', 24) + '<span>' + m9C(CHU_M9.keo) + '</span></button><div class="khn-goiy">' + khnC(CHU_KHN.K04) + '</div>';
+  else if (c === 'tim') nd = '<div class="khn-o">' + khnIc('search', 'var(--phu)', 16) + '<input type="search" id="khn-timbn" aria-label="' + esc(CHU_M9.timBn) + '" placeholder="'
+    + m9C(CHU_M9.timGy) + '" value="' + esc(KHN.timQ) + '"></div><div id="khn-kqbn">' + m9HtmlKqBn() + '</div>';
+  else { const l = KHN.linkLoi;
+    nd = '<div><input class="khn-in' + (l ? ' loi' : '') + '" id="khn-url" type="url" maxlength="2000" aria-label="' + m9C(CHU_M9.url) + '" placeholder="' + m9C(CHU_M9.url) + '" value="' + esc(KHN.linkUrl) + '"'
+      + (l ? ' aria-invalid="true" aria-describedby="khn-urlloi"' : '') + '>' + (l ? '<div class="khn-loi" id="khn-urlloi" role="alert">' + m9C(CHU_M9[l]) + '</div>' : '') + '</div>'
+      + '<input class="khn-in" id="khn-tengn" type="text" maxlength="160" aria-label="' + m9C(CHU_M9.tenGn) + '" placeholder="' + m9C(CHU_M9.tenGn) + '" value="' + esc(KHN.linkTen) + '">'
+      + '<div class="khn-ph"><button type="button" class="btn btn-phu" data-khn-them>' + esc(CHU_KHN.K14b) + '</button><button type="button" class="btn btn-chinh" data-khn-link'
+      + (l || !KHN.linkUrl.trim() ? ' disabled' : '') + '>' + khnIc('plus', 'currentColor', 16) + esc(CHU_M9.themNut) + '</button></div>'; }
+  return '<div class="khn-them" id="khn-them" role="group" aria-label="' + esc(CHU_M9.themTl) + '"><div class="khn-che' + (m9Chu() ? '' : ' hai') + '" role="radiogroup" aria-label="'
+    + esc(CHU_M9.themTl) + '">' + ch('tai', 'upload', CHU_M9.tai) + (m9Chu() ? ch('tim', 'search', CHU_M9.timBn) : '') + ch('link', 'link', CHU_M9.link) + '</div>' + nd + '</div>';
+}
+function m9Them() {   // nút "Thêm tài liệu" bật / tắt khung; "Hủy" của Dán link cũng tắt
+  dongTha(); KHN.them = KHN.them ? null : (m9Chu() ? 'tim' : 'tai'); KHN.linkLoi = null; khnVeThan();
+  const v = KHN.them ? $('#khn-them .khn-che .chip.on') : $('#khn-nap'); if (v) v.focus();
+}
+function m9Cach(k) {
+  if (k === 'tim' && !m9Chu()) return; KHN.them = k; khnVeThan();
+  const v = k === 'tim' ? $('#khn-timbn') : k === 'link' ? $('#khn-url') : $('#khn-them .khn-che .chip.on'); if (v) v.focus();
+}
+function m9HtmlKqBn() {
+  const kq = KHN.timKq, q = KHN.timQ.trim(); if (!q || kq == null) return '';
+  if (!kq.length) return '<div class="khn-goiy" role="status">' + khnC(khnD(CHU_KHN.K20, {'từ': q})) + '</div>';
+  const daIc = ICON.check ? 'check' : 'circle-check';
+  return kq.map(m => { const dd = m.duong + (m.thumuc ? '/' : ''), da = (KHN.gan || []).some(g => g.loai === 'bonao' && g.duongdan === dd), cha = m.duong.includes('/') ? m.duong.slice(0, m.duong.lastIndexOf('/')) : '';
+    const phu = m.thumuc ? m9SoTep(m.so_tep || 0) + (cha ? ' · ' + cha : '') : cha;   // thư mục: "Thư mục · NN tệp" (T9-17)
+    return '<div class="khn-kqbn">' + khnIc(m.thumuc ? 'folder' : 'file-text', 'var(--chu)', 16) + '<div class="khn-ct"><div class="khn-tn">' + esc(m.ten) + '</div>' + (phu ? '<div class="khn-tt"><span>' + esc(phu) + '</span></div>' : '') + '</div>'
+      + (da ? '<span class="khn-da">' + khnIc(daIc, 'var(--dat)', 14) + esc(CHU_M9.daThem) + '</span>'
+        : '<button type="button" class="btn btn-phu nho" data-khn-gan="' + esc(m.duong) + '">' + khnIc('plus', 'var(--chu)', 14) + esc(CHU_M9.themNut) + '</button>') + '</div>'; }).join('');
+}
+function m9GoTim() {   // gõ liền: 01 lượt gọi sau khi ngừng gõ; gan=1: máy chủ chỉ trả mục gắn được (tệp .md / .txt + thư mục, cách C)
+  clearTimeout(KHN.timHen); const o = $('#khn-timbn'); KHN.timQ = (o && o.value) || ''; KHN.timKq = null;
+  const q = KHN.timQ.trim(), ma = KHN.ma, bn = KHN.bn, ve = () => { const e = $('#khn-kqbn'); if (e) e.innerHTML = m9HtmlKqBn(); };
+  if (!q || !bn) { ve(); return; }
+  KHN.timHen = setTimeout(async () => { let r; try { r = await api('/bonao/' + encodeURIComponent(bn) + '/tep/tim?kieu=ten&gan=1&q=' + encodeURIComponent(q)); } catch (e) { khnBaoLoi(e); return; }
+    if (KHN.ma !== ma || KHN.timQ.trim() !== q) return; KHN.timKq = (r.muc || []).filter(m => m.thumuc || M9_DUOI.test(m.ten || '')); ve(); }, KHN_CHO_TIM);
+}
+async function m9GanBn(duong, nut) {
+  const ma = KHN.ma; if (!ma || nut.disabled) return; nut.disabled = true;
+  try { await api('/nhomtc/' + encodeURIComponent(ma) + '/tailieu', {loai: 'bonao', duongdan: duong}); } catch (e) { nut.disabled = false; khnBaoLoi(e); return; }
+  if (KHN.ma !== ma) return; await m9Tai(ma); khnVeDs(); const e = $('#khn-kqbn'); if (e) e.innerHTML = m9HtmlKqBn(); const o = $('#khn-timbn'); if (o) o.focus();
+}
+function m9GoUrl(o) {   // sửa ô địa chỉ → bỏ câu lỗi, nút Thêm bật khi có chữ
+  KHN.linkUrl = o.value; if (KHN.linkLoi) { KHN.linkLoi = null; o.classList.remove('loi'); o.removeAttribute('aria-invalid'); o.removeAttribute('aria-describedby'); const l = $('#khn-urlloi'); if (l) l.remove(); }
+  const n = $('#khn-them [data-khn-link]'); if (n) n.disabled = !o.value.trim();
+}
+async function m9GanLink(nut) {   // 400 link_sai / link_noibo → câu dưới ô (T9-18a, T9-18b), viền --canh, nút Thêm tắt
+  const url = (KHN.linkUrl || '').trim(), ma = KHN.ma; if (!ma || !url || KHN.linkLoi || nut.disabled) return; nut.disabled = true;
+  try { await api('/nhomtc/' + encodeURIComponent(ma) + '/tailieu', {loai: 'link', duongdan: url, mota: (KHN.linkTen || '').trim() || null}); }
+  catch (e) { if (KHN.ma !== ma) return; const m = e.ct && e.ct.ma;
+    if (m === 'link_sai' || m === 'link_noibo') { KHN.linkLoi = m; khnVeThan(); const o = $('#khn-url'); if (o) o.focus(); } else { nut.disabled = false; khnBaoLoi(e); } return; }
+  if (KHN.ma !== ma) return; Object.assign(KHN, {them: null, linkUrl: '', linkTen: '', linkLoi: null}); await m9Tai(ma); khnVeThan(); const b = $('#khn-nap'); if (b) b.focus();
+}
+async function m9Ghim(id) {   // ghim cách C (CDA 6.37.12): tài liệu kho, tệp bộ não, link
+  const ma = KHN.ma, x = (KHN.ds || []).concat(KHN.gan || []).find(y => y.id === id); dongTha(); if (!ma || !x) return;
+  try { await api('/nhomtc/' + encodeURIComponent(ma) + '/tailieu/' + encodeURIComponent(id) + '/ghim', {ghim: !x.ghim}); } catch (e) { khnBaoLoi(e); return; }
+  if (KHN.ma !== ma) return; await m9Tai(ma); await khnTai(); const b = document.querySelector('#khn-ds [data-khn-ba="' + CSS.escape(id) + '"]'); if (b) b.focus();
+}
+async function m9GoGan(id) {   // tệp bộ não / link: gỡ khỏi thư mục (tệp trong bộ não giữ nguyên) – báo K15
+  const ma = KHN.ma, x = (KHN.gan || []).find(y => y.id === id); dongTha(); if (!ma || !x) return;
+  try { await khnGoi('DELETE', '/nhomtc/' + encodeURIComponent(ma) + '/tailieu/' + encodeURIComponent(id)); } catch (e) { khnBaoLoi(e); return; }
+  bao(khnNb(khnD(CHU_KHN.K15, {'tên': m9Ten(x)})), 'xong'); if (KHN.ma === ma) { await m9Tai(ma); khnVeDs(); const k = $('#khn-kqbn'); if (k) k.innerHTML = m9HtmlKqBn(); const b = $('#khn-nap'); if (b) b.focus(); }
+}
+function m9HtmlGan(g) {   // dòng tệp bộ não (đường trong bộ não) / link (T9-19); tệp không còn đọc được → biểu tượng đỏ
+  const link = g.loai === 'link', tm = !!g.thumuc, [ic, m, c] = link ? ['circle-check', 'var(--dat)', khnD(CHU_M9.linkTt, {'miền': m9Mien(g.duongdan)})]
+    : !g.con ? ['circle-alert', 'var(--canh)', g.duongdan] : ['circle-check', 'var(--dat)', tm ? m9SoTep(g.so_tep || 0) + (g.duongdan.slice(0, -1).includes('/') ? ' · ' + g.duongdan.slice(0, g.duongdan.slice(0, -1).lastIndexOf('/')) : '') : g.duongdan];   // thư mục: số tệp + thư mục cha (như kết quả tìm)
+  return '<div class="khn-dong" data-khn-id="' + esc(g.id) + '"><div class="khn-ic">' + khnIc(link ? 'link' : tm ? 'folder' : 'file-text', 'var(--chu)', 18) + '</div><div class="khn-ct">' + m9TenHang(m9Ten(g), g.ghim)
+    + '<div class="khn-tt">' + khnIc(ic, m, 14) + '<span>' + esc(c) + '</span></div></div><button type="button" class="nut-ico khn-ba" data-khn-ba="' + esc(g.id) + '" aria-haspopup="menu" aria-label="'
+    + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">' + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button></div>';
+}
+function m9DaHieu() {
+  const a = m9Hieu().filter(x => x !== KHN.ma).concat(KHN.ma).slice(-200); try { localStorage.setItem(M9_HIEU, JSON.stringify(a)); } catch (e) {}
+  khnVeThan(); const b = $('#khn-nap'); if (b) b.focus();
 }
 // ---- ngăn (M2–M10)
 function khnBo() { ['#khn', '.khn-lop', '.khn-nen'].forEach(q => document.querySelectorAll(q).forEach(e => e.remove())); }
-function khnDong() { clearTimeout(KHN.hen); clearTimeout(KHN.henTim); KHN.ma = null; KHN.xem = null; KHN.cuMo = false; KHN.lan++; khnBo(); dongTha();
+function khnDong() { m9XaHd(); clearTimeout(KHN.hen); clearTimeout(KHN.timHen); clearTimeout(KHN.henTim); KHN.ma = null; KHN.xem = null; KHN.cuMo = false; KHN.lan++; khnBo(); dongTha();
   const c = $('#khn-chip'); if (c && !khnMb()) c.focus(); }
 async function khnMo(ma) {
   if (!ma) return; dongTha(); khnBo(); clearTimeout(KHN.hen);
-  Object.assign(KHN, {ma, ten: p14TenNhom(ma) || '', ds: null, drive: null, q: '', kq: null, xem: null, moDong: null, cu: null, soCu: 0, cuMo: false});
-  const k = '<div class="khn" id="khn" role="dialog" aria-labelledby="khn-td"><div class="khn-keo"></div><div class="khn-dau" id="khn-dau"></div><div class="khn-than" id="khn-than"></div></div>';
+  Object.assign(KHN, {ma, ten: p14TenNhom(ma) || '', ds: null, drive: null, q: '', kq: null, xem: null, moDong: null, cu: null, soCu: 0, cuMo: false,
+    the: 'tl', hd: null, hdTt: '', hdHen: 0, dh: null, gan: [], bn: '', them: null, timQ: '', timKq: null, linkUrl: '', linkTen: '', linkLoi: null});   // M9 (T124-12)
+  const k = '<div class="khn" id="khn" role="dialog" aria-labelledby="khn-td"><div class="khn-keo"></div><div class="khn-dau" id="khn-dau"></div>'
+    + '<div class="tabs khn-kt" id="khn-kt" role="tablist"></div><div class="khn-than" id="khn-than"></div></div>';
   if (khnMb()) $('#app').insertAdjacentHTML('beforeend', '<div class="khn-nen"></div>' + k);
   else { const g = $('#p08 .tc-giua'); if (!g) return; g.insertAdjacentHTML('beforeend', '<div class="khn-lop"></div>' + k); }
-  khnVeDau(); await khnTai(true);
+  khnVeDau(); await m9Tai(ma); if (KHN.ma === ma) await khnTai(true);
 }
 async function khnTai(dau) {
   const ma = KHN.ma, lan = ++KHN.lan; if (!ma) return; clearTimeout(KHN.hen);
@@ -6932,15 +7177,18 @@ async function khnTai(dau) {
   const doiDrive = !KHN.drive || KHN.drive.noi !== !!(d.drive || {}).noi;
   Object.assign(KHN, {ds: d.tailieu || [], drive: d.drive || {noi: true}, ten: d.thumuc || KHN.ten, soCu: d.so_ban_cu || 0});
   if (KHN.chip === ma) khnVeChip(KHN.ds.length);
-  if (!KHN.xem && !KHN.cuMo) { if (dau || doiDrive || !$('#khn-ds')) khnVeThan(); else khnVeDs(); }
+  if (!KHN.xem && !KHN.cuMo && KHN.the === 'tl') { if (dau || doiDrive || !$('#khn-ds')) khnVeThan(); else khnVeDs(); }   // M9: thẻ khác không vẽ lại (giữ ô đang gõ)
   khnVeDau();
   if (KHN.ds.some(x => x.tt === 'cho' || x.tt === 'dang')) KHN.hen = setTimeout(() => { if (KHN.ma === ma && $('#khn')) khnTai(); }, KHN_CHO);   // trạng thái tự cập nhật
 }
 function khnVeDau() {
   const e = $('#khn-dau'); if (!e) return; const x = KHN.xem, cu = KHN.cuMo;
   e.innerHTML = (x || cu ? '<button type="button" class="nut-ico" data-khn-lai aria-label="' + esc(CHU_KHN.lai) + '" title="' + esc(CHU_KHN.lai) + '">' + khnIc('chevron-left', 'var(--chu)', 18) + '</button>'
-    : khnIc('files', 'var(--chu)', 18)) + '<div class="khn-ten" id="khn-td">' + (x ? esc(x.ten) : esc(cu ? CHU_KHN.cu : CHU_KHN.K01) + (KHN.ten ? ' <span>· ' + esc(KHN.ten) + '</span>' : '')) + '</div>'
+    : icoMau(m6IcNhom(((D.nhom || []).find(n => n.id === KHN.ma) || {}).icon), 'var(--chu)', 18)) + '<div class="khn-ten" id="khn-td">'   // M9: icon + tên thư mục + Đổi tên (T9-12)
+    + (x ? esc(x.ten) : cu ? esc(CHU_KHN.cu) + (KHN.ten ? ' <span>· ' + esc(KHN.ten) + '</span>' : '') : esc(KHN.ten)) + '</div>'
+    + (x || cu ? '' : '<button type="button" class="nut-ico" data-khn-doiten aria-label="' + esc(CHU_TC['3'][2]) + '" title="' + esc(CHU_TC['3'][2]) + '">' + khnIc('pencil', 'var(--chu)', 16) + '</button>')
     + '<button type="button" class="nut-ico" data-khn-dong aria-label="' + esc(CHU_KHN.dong) + '" title="' + esc(CHU_KHN.dong) + '">' + khnIc('x', 'var(--phu)', 18) + '</button>';
+  const kt = $('#khn-kt'); if (kt) { kt.style.display = x || cu ? 'none' : ''; kt.innerHTML = x || cu ? '' : m9HtmlKt(); }
 }
 function khnTt(x) {   // [icon, màu, chữ] dòng trạng thái (M2)
   if (x.tt === 'cho' && x.ban_cu) return ['replace', 'var(--xanh-chu)', khnD(CHU_KHN.K10, {'tên cũ': x.ban_cu.ten})];
@@ -6962,7 +7210,7 @@ function khnHtmlDong(x) {
   const ghi = thay ? (x.tt === 'loi' ? CHU_KHN.K17 : CHU_KHN.K16) : mo ? x.ghichu : '';   // M10: dòng bản mới đứng đầu; M2: mở dòng lỗi / cắt → câu giải thích
   // QĐ821: câu QĐ699 luôn hiện ngay dưới; {tên} ngắt ở "_" như hộp Gỡ / Khôi phục (khnTenNgat – CPO TIẾP-0122), dải trang QĐ824
   const quet = !ghi && khnQuet(x) ? khnD(khnC(CHU_KHN.quet), {'tên': khnTenNgat(x.ten), trang: esc(khnDai(x.trang_quet))}) : '';
-  const ct = '<div class="khn-tn">' + esc(x.ten) + '</div><div class="khn-tt">' + khnIc(ic, m, 14) + '<span>' + khnC(c) + '</span></div>'
+  const ct = (x.ghim ? m9TenHang(x.ten, true) : '<div class="khn-tn">' + esc(x.ten) + '</div>') + '<div class="khn-tt">' + khnIc(ic, m, 14) + '<span>' + khnC(c) + '</span></div>'
     + (ghi ? '<div class="khn-ghi">' + khnC(ghi) + '</div>' : quet ? '<div class="khn-ghi">' + quet + '</div>' : '');
   const ba = x.tt === 'cho' || x.tt === 'dang' ? '' : '<button type="button" class="nut-ico khn-ba" data-khn-ba="' + esc(x.id) + '" aria-haspopup="menu" aria-label="'
     + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">' + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button>';
@@ -6970,7 +7218,8 @@ function khnHtmlDong(x) {
     + (!thay && x.ghichu ? '<button type="button" class="khn-ct" data-khn-hang="' + esc(x.id) + '" aria-expanded="' + mo + '">' + ct + '</button>' : '<div class="khn-ct">' + ct + '</div>') + ba + '</div>';
 }
 const khnNutNap = () => KHN.nap ? '<button type="button" class="btn btn-chinh khn-nap" id="khn-nap" disabled>' + khnIc('loader', 'currentColor', 16) + '<span>' + esc(khnD(CHU_KHN.K19, {n: KHN.nap.n, 'tổng': KHN.nap.tong})) + '</span></button>'
-  : '<button type="button" class="btn btn-chinh khn-nap" id="khn-nap" data-khn-nap>' + khnIc('upload', 'currentColor', 16) + '<span>' + esc(CHU_KHN.K02) + '</span></button>';
+  : '<button type="button" class="btn ' + (KHN.them ? 'btn-phu' : 'btn-chinh') + ' khn-nap" id="khn-nap" data-khn-them aria-expanded="' + !!KHN.them + '">'   // M9 T9-13 (thay K02)
+    + khnIc(KHN.them ? 'chevron-up' : 'plus', KHN.them ? 'var(--chu)' : 'currentColor', 16) + '<span>' + esc(CHU_M9.themTl) + '</span></button>';
 function khnVeNut() { const n = $('#khn-nap'); if (n) n.outerHTML = khnNutNap(); }
 function khnVeThan() {
   const e = $('#khn-than'); if (!e) return; const x = KHN.xem;
@@ -6979,12 +7228,16 @@ function khnVeThan() {
     e.innerHTML = '<div class="khn-tt">' + khnIc(ic, m, 14) + '<span>' + khnC(c) + '</span></div><div class="khn-banchu">' + khnBanChu(x.chu) + '</div>'; e.scrollTop = 0; return;
   }
   if (KHN.cuMo) { e.innerHTML = '<div class="khn-goiy">' + khnC(CHU_KHN.cuGoiy) + '</div><div class="khn-ds" id="khn-ds"></div>'; e.scrollTop = 0; khnVeDs(); return; }   // M12
+  if (KHN.the === 'hd') { m9VeHd(e); return; }
+  if (KHN.the === 'dh') { m9VeDh(e); return; }
   const dv = KHN.drive || {noi: true}, mb = khnMb();
-  let h = '';
+  let h = m9Moi() ? '<div class="khn-bao khn-moi">' + khnIc('info', 'var(--tin)', 18) + '<div class="f1">' + m9C(CHU_M9.moi) + '</div><button type="button" class="btn btn-phu nho" data-khn-hieu>'
+    + esc(CHU_M9.hieu) + '</button></div>' : '';   // T9-11
   if (!dv.noi) h += '<div class="khn-bao">' + khnIc('info', 'var(--tin)', 18) + '<div>' + khnC(dv.chu) + (D.vaiTro === 'chu' ? '<div style="margin-top:10px"><button type="button" class="btn btn-phu" data-cn-ketnoi>'
-    + esc(CHU_CN.nutKetNoi) + '</button></div>' : '') + '</div></div>';   // M4: Chủ c05 + nút; người khác c06, chỉ xem
+    + esc(CHU_CN.nutKetNoi) + '</button></div>' : '') + '</div></div>'   // M4: Chủ c05 + nút; người khác c06, chỉ xem
+    + khnNutNap() + (KHN.them ? m9HtmlThem() : '');   // M9: Tìm trong Bộ não, Dán link không cần Drive
   else h += '<div class="khn-h1"><div class="khn-o">' + khnIc('search', 'var(--phu)', 16) + '<input type="search" id="khn-tim" placeholder="' + esc(CHU_KHN.K03) + '" aria-label="'
-    + esc(CHU_KHN.K03) + '" value="' + esc(KHN.q) + '"></div>' + (mb ? '' : khnNutNap()) + '</div>' + (mb ? khnNutNap() : '') + '<div class="khn-goiy">' + khnC(CHU_KHN.K04) + '</div>';
+    + esc(CHU_KHN.K03) + '" value="' + esc(KHN.q) + '"></div>' + (mb ? '' : khnNutNap()) + '</div>' + (mb ? khnNutNap() : '') + (KHN.them ? m9HtmlThem() : '');   // M9: K04 dưới vùng thả
   e.innerHTML = h + '<div class="khn-ds" id="khn-ds"></div>'; khnVeDs();
 }
 function khnVeDs() {
@@ -6998,8 +7251,10 @@ function khnVeDs() {
     return;
   }
   if (KHN.cuMo) { e.innerHTML = (KHN.cu || []).map(khnHtmlCu).join(''); return; }   // M12: bản cũ
-  const ds = KHN.ds || [];
-  e.innerHTML = (ds.length ? ds.map(khnHtmlDong).join('') : '<div class="khn-rong">' + khnIc('files', 'var(--phu)', 32) + '<div>' + khnC(CHU_KHN.K18) + '</div></div>')   // M3
+  const ds = KHN.ds || [], gan = KHN.gan || [], tat = ds.concat(gan), ghim = tat.filter(y => y.ghim), con = tat.filter(y => !y.ghim);   // M9: kho + tệp bộ não + link, 02 nhóm (T9-20)
+  const hang = y => gan.includes(y) ? m9HtmlGan(y) : khnHtmlDong(y), nhom = c => '<div class="khn-nhom">' + m9C(c) + '</div>';
+  e.innerHTML = (tat.length ? (ghim.length ? nhom(CHU_M9.nhomGhim) + ghim.map(hang).join('') + (con.length ? nhom(CHU_M9.nhomCon) : '') : '') + con.map(hang).join('')
+      + '<div class="khn-ghichu">' + khnIc('info', 'var(--phu)', 16) + '<span>' + m9C(CHU_M9.ghiChu) + '</span></div>' : '<div class="khn-rong">' + khnIc('files', 'var(--phu)', 32) + '<div>' + khnC(CHU_KHN.K18) + '</div></div>')   // M3
     + (KHN.soCu && (KHN.drive || {noi: true}).noi ? '<button type="button" class="khn-culoi" data-khn-culoi>' + khnIc('archive-restore', 'var(--phu)', 16) + '<span class="f1">' + esc(CHU_KHN.cu)
       + '</span><span class="khn-so">' + hai(KHN.soCu) + '</span>' + khnIc('chevron-right', 'var(--phu)', 16) + '</button>' : '');   // M12: lối vào, ẩn khi 00 / Drive chưa nối (CPO tự áp theo QĐ812)
 }
@@ -7105,7 +7360,9 @@ async function khnGo(id) {
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', ev => {   // pha bắt: các nút của khối này xử lý tại đây, không qua bộ bấm chung
-    const t = ev.target.closest && ev.target.closest('[data-khn-tmviec],[data-khn-mo],[data-khn-tm],[data-khn-ba],[data-khn-viec],[data-khn-dong],[data-khn-lai],[data-khn-nap],[data-khn-hang],[data-khn-kq],[data-khn-go],[data-khn-culoi],[data-khn-kp]');
+    const t = ev.target.closest && ev.target.closest('[data-khn-tmviec],[data-khn-mo],[data-khn-tm],[data-khn-ba],[data-khn-viec],[data-khn-dong],[data-khn-lai],[data-khn-nap],[data-khn-hang],[data-khn-kq],[data-khn-go],[data-khn-culoi],[data-khn-kp],'
+      + '[data-khn-the],[data-khn-doiten],[data-khn-them],[data-khn-cach],[data-khn-gan],[data-khn-link],[data-khn-ghim],[data-khn-gogan],[data-khn-hieu],[data-khn-ghichu],[data-khn-loai],[data-khn-luugc],'
+      + '[data-khn-dhviec],[data-khn-dhluu],[data-khn-dhgo],[data-khn-dhht]');
     if (!t) { const c = ev.target.classList; if (c && (c.contains('khn-lop') || c.contains('khn-nen'))) khnDong();
       else if (ev.target.closest && ev.target.closest('#khn [data-cn-ketnoi]')) khnDong(); return; }   // "Kết nối Drive" → màn 11 (bộ bấm chung)
     ev.stopImmediatePropagation(); const d = t.dataset;
@@ -7122,9 +7379,33 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     else if (d.khnGo) khnGo(d.khnGo);
     else if ('khnCuloi' in d) khnMoCu();
     else if (d.khnKp) khnKp(d.khnKp);
+    else if (d.khnThe) m9The(d.khnThe);   // M9 (T124-12)
+    else if ('khnDoiten' in d) m9DoiTen();
+    else if ('khnThem' in d) m9Them();
+    else if (d.khnCach) m9Cach(d.khnCach);
+    else if (d.khnGan) m9GanBn(d.khnGan, t);
+    else if ('khnLink' in d) m9GanLink(t);
+    else if (d.khnGhim) m9Ghim(d.khnGhim);
+    else if (d.khnGogan) m9GoGan(d.khnGogan);
+    else if ('khnHieu' in d) m9DaHieu();
+    else if ('khnGhichu' in d) m9HopGc();
+    else if (d.khnLoai) m9ChonLoai(t);
+    else if ('khnLuugc' in d) m9LuuGc(t);
+    else if (d.khnDhviec) m9HopDh(d.khnDhviec, d.khnId);
+    else if (d.khnDhluu) m9DhGhi('sua', d.khnDhluu, t);
+    else if (d.khnDhgo) m9DhGhi('go', d.khnDhgo, t);
+    else if (d.khnDhht) m9DhHt(d.khnDhht, t);
   }, true);
-  document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'khn-tim') khnGoTim(); });
-  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#khn') && !document.querySelector('.lop:not([hidden])') && !document.querySelector('#tha-khn:not([hidden])')) khnDong(); }, true);
+  document.addEventListener('input', ev => { const id = ev.target && ev.target.id; if (id === 'khn-tim') khnGoTim(); else if (id === 'khn-hd') m9GoHd(); else if (id === 'khn-timbn') m9GoTim();
+    else if (id === 'khn-url') m9GoUrl(ev.target); else if (id === 'khn-tengn') KHN.linkTen = ev.target.value; else if (id === 'm9-gc') m9DemGc(); });
+  document.addEventListener('focusout', ev => { if (ev.target && ev.target.id === 'khn-hd') m9XaHd(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target && ev.target.id === 'khn-url') { ev.preventDefault(); const n = $('#khn-them [data-khn-link]'); if (n) m9GanLink(n); } });
+  ['dragenter', 'dragover'].forEach(k => document.addEventListener(k, ev => { const z = ev.target.closest && ev.target.closest('#khn .khn-tha'); if (!z) return; ev.preventDefault(); z.classList.add('keo'); }));   // T9-15 kéo thả
+  document.addEventListener('dragleave', ev => { const z = ev.target.closest && ev.target.closest('#khn .khn-tha'); if (z) z.classList.remove('keo'); });
+  document.addEventListener('drop', ev => { const z = ev.target.closest && ev.target.closest('#khn .khn-tha'); if (!z) return; ev.preventDefault(); z.classList.remove('keo');
+    const ds = [...((ev.dataTransfer && ev.dataTransfer.files) || [])]; if (ds.length && KHN.ma) khnNap(KHN.ma, ds); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#khn') && !document.querySelector('.lop:not([hidden])') && !document.querySelector('#tha-khn:not([hidden])')
+    && !(ev.target && ev.target.id === 'khn-tenmoi')) khnDong(); }, true);   // M9: Esc trong ô đổi tên chỉ bỏ đổi tên
 }
 // </KHO>
 // <BONAO> 0.12.4 T124-05 (QĐ469, QĐ470, QĐ473, QĐ476, QĐ483, QĐ507, QĐ839; bản vẽ CDO 155 M1–M3 đã duyệt QĐ842; chữ TẠM

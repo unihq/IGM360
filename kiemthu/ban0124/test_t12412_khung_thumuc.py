@@ -90,7 +90,7 @@ class KiemT12412(NenP7):
         (self.goc / "sources").mkdir(exist_ok=True)
         (self.goc / "sources" / "T.md").write_text("x", encoding="utf-8")
         (self.goc / "anh.pdf").write_bytes(b"%PDF")
-        for sai in ("_an.md", "sources/T.md", "anh.pdf", "../x.md", "DuAn", "Khong.md", ".git/config", "DuAn\\A.md"):
+        for sai in ("_an.md", "sources/T.md", "anh.pdf", "../x.md", "Khong.md", ".git/config", "DuAn\\A.md"):   # thư mục "DuAn" gắn được từ cách C (test_t12412c)
             r = self.c.post(self.url("/tailieu"), json={"loai": "bonao", "duongdan": sai}, headers=H)
             self.assertEqual((r.status_code, r.json()["detail"]), (400, {"ma": "duong_sai"}), sai)
         nv = self.khach("nhanvien")

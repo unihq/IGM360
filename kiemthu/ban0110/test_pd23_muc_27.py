@@ -88,7 +88,11 @@ class KiemPD23(unittest.TestCase):
         a = self.js.index("const M6_ICON = ["); m6 = self.js[a:self.js.index("];", a) + 2]
         self.assertEqual(m6.count("'graduation-cap'"), 1)
         self.assertIn("['graduation-cap', 'Kỹ năng']", m6)
-        ngoai = self.js.replace(kn, "").replace(dxk, "").replace(m6, "")
+        # QĐ842 + quy chuẩn giao diện mục 5.17 (CPO HOI-T12412-5): scroll-text thêm nghĩa thẻ "Hướng dẫn" của thư mục trò chuyện (M9) – cùng
+        # họ "quy tắc, hướng dẫn" với dòng 340 (QĐ643), đúng 01 chỗ
+        m9 = "t('hd', 'scroll-text', CHU_M9.hd)"
+        self.assertEqual(self.js.count(m9), 1)
+        ngoai = self.js.replace(kn, "").replace(dxk, "").replace(m6, "").replace(m9, "")
         # index.html: graduation-cap đúng 03 chỗ – mục thanh trái, ô điện thoại, đầu trang #p27
         self.assertEqual(self.html.count("lucide-graduation-cap"), 3)
         for c in ('data-trang="27" title="' + TEN + '"><svg', 'data-trang="27"><svg', '<div class="trang" id="p27" hidden><div class="dau-trang"><div class="ico-tron"><svg'):

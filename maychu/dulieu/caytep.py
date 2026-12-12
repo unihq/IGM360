@@ -228,11 +228,12 @@ def _khop_so(chu: str, ql: str) -> tuple:
     return 0, ""
 
 
-def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
+def tim(ma: str, q, kieu, thumuc_dl=None, gan: bool = False) -> dict:
     """Tìm tệp trong bộ não (bản vẽ QĐ842 chip Tên · Nội dung): `ten` khớp tên tệp không phân biệt dấu, nhiều từ khớp khi tên có
     đủ các từ; `noidung` khớp chữ thường trong tệp chữ ≤ 1 MB, trả dòng + đoạn trích. Không vào tên bắt đầu "." / "_" (`.git`,
     `_nhatky-hoc`, `_caytep.json` – AI, máy chủ dùng), không theo liên kết tượng trưng. {muc: [{duong, ten, khop, dong, trich}],
-    con: còn kết quả ngoài trần}."""
+    con: còn kết quả ngoài trần}. `gan` (ô Tìm trong Bộ não của khung thư mục, cách C CDA 6.37.50): chỉ mục gắn được – tệp
+    .md / .txt và thư mục ngoài vùng cấm (`bonao_tep.ten_duoc`); thư mục khớp tên thêm `thumuc: true`, `so_tep`."""
     from maychu.hethong.mohinh.loc_cau import bo_dau
     if kieu not in ("ten", "noidung") or not isinstance(q, str) or len(q) > 200 or re.search(r"[\x00-\x1f]", q):
         raise LoiCay(400, "sai")
@@ -244,12 +245,28 @@ def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
     tu = qf.split()
     muc, con = [], False
     so_tep, so_byte, het_luc = 0, 0, time.monotonic() + TIM_GIAY
+    if gan:
+        from maychu.hethong.mohinh import bonao_tep
     for dd, ds_tm, ds_tep in os.walk(goc):
         d = Path(dd)
         ds_tm[:] = sorted(x for x in ds_tm if not x.startswith((".", "_")) and not (d / x).is_symlink())
+        if gan and kieu == "ten":
+            for ten in ds_tm:
+                rel = tuple((d / ten).relative_to(goc).parts)
+                bd = bo_dau(ten)
+                if not bonao_tep.ten_duoc(rel) or not (ql in ten.casefold() or qf in bd or (len(tu) > 1 and all(t in bd for t in tu))):
+                    continue
+                if len(muc) >= TIM_TOIDA:
+                    con = True
+                    break
+                ds, _bo = bonao_tep.liet_ke(goc, d / ten, bonao_tep.QUET_TOIDA)
+                muc.append({"duong": _rel(rel), "ten": ten, "khop": kieu, "dong": 0, "trich": "", "thumuc": True,
+                            "so_tep": sum(1 for x in ds if x[0] == "tep")})
+            if con:
+                break
         for ten in sorted(ds_tep):
             p = d / ten
-            if ten.startswith((".", "_")) or p.is_symlink():
+            if ten.startswith((".", "_")) or p.is_symlink() or (gan and bonao_tep.tep_doc_duoc(goc, _rel(tuple(p.relative_to(goc).parts))) is None):
                 continue
             so_tep += 1
             if so_tep > TIM_SO_TEP or so_byte > TIM_BYTE or time.monotonic() > het_luc:

@@ -19,6 +19,9 @@ server/sessions.py 534–546 (trần hướng dẫn 4.000, ghi chú 300, nhãn 1
 (`_project_block`: hướng dẫn ghép mọi lượt, liệt kê ≤ 15 tài liệu / link, chỉ là danh sách), server/main_prompt_rendering.py
 24–30, server/main_attachment_rendering.py 67–77 (khuôn khối). Viết lại: chữ tiếng Việt, H15 / H16 có sẵn, chủ thư mục,
 vùng cấm bộ não, khung thẻ mã ngẫu nhiên cho nhãn / địa chỉ, ghi chú vào sổ tri thức có nhãn thư mục.
+server/main.py 1164–1177 (`_asset_target`, cùng commit): gắn cả thư mục bộ não = 01 dòng, đường có 01 dấu "/" cuối là dấu
+thư mục, 0 bảng 0 cột, đường gốc bị từ chối (CPO chốt cách C, CDA 6.37.50). Viết lại: vùng cấm `bonao_tep`, đếm tệp lúc xem,
+AI tự liệt kê thư mục bằng công cụ liệt kê tệp bộ não có sẵn (không nạp cây vào lượt).
 """
 from __future__ import annotations
 
@@ -40,6 +43,7 @@ LINK_TOIDA = 2000
 MOTA_TOIDA = 160
 LIET_KE_TOIDA = 15         # số tài liệu / link nêu trong khối của 01 lượt (mã gốc PROJECT_FILES_LIET_KE)
 GAN_TOIDA = 200            # số tài liệu gắn (bộ não + link) còn hiệu lực / thư mục
+SO_TEP_DUYET = 2000        # số mục duyệt khi đếm tệp của 01 thư mục đã gắn (như QUET_TOIDA của cây tệp)
 LOAI_BONAO, LOAI_LINK = "bonao", "link"
 # 04 loại sổ tri thức (QĐ469, QĐ601; chữ T9-07 "Sự thật · Tri thức · Quyết định · Câu hỏi"; CDA 6.37.13 – QA KD-0124)
 LOAI_GHICHU = {"suthat": "suthat", "trithuc": "trithuc", "quyetdinh": "quyetdinh", "cauhoi": "cauhoi"}
@@ -56,6 +60,7 @@ CHU = {
           " đọc tệp bộ não khi cần, không đoán nội dung theo tên. Link: chỉ mở được khi lượt này có công cụ tra web; không"
           " có thì nói rõ, không đoán nội dung trang.",
     "dong_bonao": "- tệp bộ não: {duong}{mota}",
+    "dong_thumuc": "- thư mục bộ não: {duong}{mota} (mở bằng công cụ liệt kê tệp bộ não khi cần)",
     "dong_link": "- link: {url}{mota}",
     "con": "[Còn {k} mục không nêu.]",
     "f04_hd": "ghi hướng dẫn thư mục ({n} ký tự)",
@@ -125,7 +130,8 @@ def doc_huongdan(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
         _id, _bn, ten, hd = _thumuc_cua(cn, nhom_id, p)
     finally:
         cn.close()
-    return {"thumuc": ten, "huongdan": hd, "toida": HUONGDAN_TOIDA}
+    # `bonao` (giao diện M9): mã bộ não của thư mục cho ô "Tìm trong Bộ não" (/bonao/{ma}/tep/tim) – 0 cột, 0 đường mới
+    return {"thumuc": ten, "huongdan": hd, "toida": HUONGDAN_TOIDA, "bonao": bonao.ma_cua_project(_bn)}
 
 
 def ghi_huongdan(nhom_id: str, p: dict, chu, thumuc: Path | None = None) -> dict:
@@ -212,10 +218,39 @@ def _goc_bonao(ma_bonao: str, thumuc) -> Path:
     return g
 
 
-def gan(nhom_id: str, p: dict, loai: str, duongdan, mota=None, thumuc: Path | None = None) -> dict:
-    """Gắn 01 tệp bộ não (`loai` bonao, chỉ Chủ – QĐ483 như cây tệp) hoặc 01 link (`loai` link) vào thư mục. Trùng đường /
-    địa chỉ đang gắn → trả dòng cũ (không thêm lần hai). Trả {tailieu: {id, loai, duongdan, mota, ghim}, moi: bool}."""
+def _dich_bonao(goc: Path, duongdan) -> str | None:
+    """Đường lưu của 01 tệp .md / .txt hoặc 01 thư mục đọc được trong bộ não (thư mục: thêm 01 "/" cuối – cách C, CDA
+    6.37.50); None khi không có, vùng cấm (`sources/`, `.git`, tên `_` / `.`), liên kết tượng trưng, đường gốc."""
     from maychu.hethong.mohinh import bonao_tep
+    tep = bonao_tep.tep_doc_duoc(goc, duongdan)
+    if tep is not None:
+        return "/".join(tep.relative_to(goc).parts)
+    if not isinstance(duongdan, str) or not duongdan.strip().strip("/"):
+        return None   # gốc bộ não không gắn được
+    tm = bonao_tep._thumuc_doc_duoc(goc, duongdan)
+    return "/".join(tm.relative_to(goc).parts) + "/" if tm is not None and tm != goc else None
+
+
+def _con_doc_duoc(goc: Path | None, duong: str) -> bool:
+    """Dòng `bonao` đã gắn còn đọc được không (kiểm mỗi lần đọc / mỗi lượt): thư mục có "/" cuối, còn lại là tệp."""
+    if goc is None:
+        return False
+    return _dich_bonao(goc, duong) == duong
+
+
+def _so_tep(goc: Path, duong: str) -> int:
+    """Số tệp đọc được ngay trong 01 thư mục đã gắn ("Thư mục · NN tệp", T9-17) – không đếm vùng cấm, không lộ tên."""
+    from maychu.hethong.mohinh import bonao_tep
+    tm = bonao_tep._thumuc_doc_duoc(goc, duong)
+    if tm is None or tm == goc:
+        return 0
+    ds, _bo = bonao_tep.liet_ke(goc, tm, SO_TEP_DUYET)
+    return sum(1 for x in ds if x[0] == "tep")
+
+
+def gan(nhom_id: str, p: dict, loai: str, duongdan, mota=None, thumuc: Path | None = None) -> dict:
+    """Gắn 01 tệp / 01 thư mục bộ não (`loai` bonao, chỉ Chủ – QĐ483 như cây tệp) hoặc 01 link (`loai` link) vào thư mục. Trùng đường /
+    địa chỉ đang gắn → trả dòng cũ (không thêm lần hai). Trả {tailieu: {id, loai, duongdan, mota, ghim}, moi: bool}."""
     if loai not in (LOAI_BONAO, LOAI_LINK):
         raise LoiKhung(400, "sai_loai")
     if loai == LOAI_BONAO and p.get("vaitro") != "chu":
@@ -228,10 +263,9 @@ def gan(nhom_id: str, p: dict, loai: str, duongdan, mota=None, thumuc: Path | No
         _id, ma_pj, _ten, _hd = _thumuc_cua(cn, nhom_id, p)
         if loai == LOAI_BONAO:
             goc = _goc_bonao(bonao.ma_cua_project(ma_pj), thumuc)
-            tep = bonao_tep.tep_doc_duoc(goc, duongdan)
-            if tep is None:
+            gt = _dich_bonao(goc, duongdan)   # thư mục "A/B" hay "A/B/" cùng 01 đường lưu "A/B/" → trùng không thêm lần hai
+            if gt is None:
                 raise LoiKhung(400, "duong_sai")
-            gt = "/".join(tep.relative_to(goc).parts)
         else:
             gt = _chuan_link(duongdan)
         cn.execute("BEGIN IMMEDIATE")
@@ -262,9 +296,9 @@ def gan(nhom_id: str, p: dict, loai: str, duongdan, mota=None, thumuc: Path | No
 
 
 def danh_sach_gan(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
-    """{tailieu: [{id, loai, duongdan, mota, ghim, con}]} – tệp bộ não + link đang gắn, ghim trước rồi mới gắn trước.
-    `con` False: tệp bộ não đã bị xóa / đổi tên / vào vùng cấm (kiểm lại mỗi lần đọc – CDA 6.37.15)."""
-    from maychu.hethong.mohinh import bonao_tep
+    """{tailieu: [{id, loai, duongdan, mota, ghim, con, thumuc, so_tep}]} – tệp / thư mục bộ não + link đang gắn, ghim trước
+    rồi mới gắn trước. `con` False: tệp / thư mục bộ não đã bị xóa / đổi tên / vào vùng cấm (kiểm lại mỗi lần đọc – CDA
+    6.37.15). Thư mục (`duongdan` có "/" cuối): `so_tep` đếm lúc xem."""
     cn = _mo(thumuc)
     try:
         _id, ma_pj, _ten, _hd = _thumuc_cua(cn, nhom_id, p)
@@ -279,9 +313,14 @@ def danh_sach_gan(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
             goc = _goc_bonao(bonao.ma_cua_project(ma_pj), thumuc)
         except LoiKhung:
             goc = None
-    return {"tailieu": [{"id": h[0], "loai": h[1], "duongdan": h[2] or "", "mota": h[3] or "", "ghim": bool(h[4]),
-                         "con": h[1] == LOAI_LINK or (goc is not None and bonao_tep.tep_doc_duoc(goc, h[2]) is not None)}
-                        for h in hang]}
+    ra = []
+    for h in hang:
+        d = h[2] or ""
+        tm = h[1] == LOAI_BONAO and d.endswith("/")
+        con = h[1] == LOAI_LINK or _con_doc_duoc(goc, d)
+        ra.append({"id": h[0], "loai": h[1], "duongdan": d, "mota": h[3] or "", "ghim": bool(h[4]), "con": con, "thumuc": tm,
+                   "so_tep": _so_tep(goc, d) if tm and con else 0})
+    return {"tailieu": ra}
 
 
 def _dong_gan(cn, nhom_id: str, h16) -> tuple:
@@ -380,7 +419,7 @@ def ds_dahoc(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
     ds = [m for m in trithuc.doc_het(bonao.ma_cua_project(ma_pj), thumuc) if nhan in m.nhan and m.con_hieu_luc(ngay)]
     ds.sort(key=lambda m: (m.tu, m.ma), reverse=True)
     return {"muc": [{"ma": m.ma, "loai": m.loai, "noidung": m.noidung, "nguon": m.nguon, "anh_ghi": m.nguon == NGUON_ANH,
-                     "tu": m.tu} for m in ds]}
+                     "tu": m.tu, "khoa": bool(m.khoa)} for m in ds]}   # khoa: menu ⋯ Sửa · Gỡ (hộp M1) ẩn với mục đã khóa
 
 
 # ---------- Khối ghép vào lượt ----------
@@ -409,7 +448,7 @@ def dung(ten: str, huongdan: str, gan_ds: list, ma: str | None = None) -> str | 
         dong = []
         for loai, duong, mota in gan_ds[:LIET_KE_TOIDA]:
             m = (" – " + _mot_dong(mota, MOTA_TOIDA)) if mota else ""
-            dong.append(CHU["dong_bonao"].format(duong=duong, mota=m) if loai == LOAI_BONAO
+            dong.append(CHU["dong_thumuc" if duong.endswith("/") else "dong_bonao"].format(duong=duong, mota=m) if loai == LOAI_BONAO
                         else CHU["dong_link"].format(url=duong, mota=m))
         if len(gan_ds) > LIET_KE_TOIDA:
             dong.append(CHU["con"].format(k=_so(len(gan_ds) - LIET_KE_TOIDA)))
@@ -420,8 +459,7 @@ def dung(ten: str, huongdan: str, gan_ds: list, ma: str | None = None) -> str | 
 
 def khoi(hoithoai_id: str | None, nguoidung_id: str, thumuc: Path | None = None) -> str | None:
     """Khối hướng dẫn + tài liệu / link của thư mục cuộc cho 01 lượt Trò chuyện; None khi cuộc ngoài thư mục, thư mục trống,
-    lỗi (lượt vẫn chạy). Tệp bộ não không còn đọc được → không nêu."""
-    from maychu.hethong.mohinh import bonao_tep
+    lỗi (lượt vẫn chạy). Tệp / thư mục bộ não không còn đọc được → không nêu."""
     try:
         nhom = nhom_cua_cuoc(hoithoai_id, nguoidung_id, thumuc)
         if not nhom:
@@ -441,7 +479,7 @@ def khoi(hoithoai_id: str | None, nguoidung_id: str, thumuc: Path | None = None)
             except LoiKhung:
                 goc = None
         ds = [(lo, d, m) for lo, d, m in hang
-              if lo == LOAI_LINK or (goc is not None and bonao_tep.tep_doc_duoc(goc, d) is not None)]
+              if lo == LOAI_LINK or _con_doc_duoc(goc, d)]
         return dung(r[0] or "", r[1] or "", ds)
     except Exception:  # noqa: BLE001 – khung thư mục lỗi không làm hỏng lượt
         log.warning("Chưa dựng được khối thư mục cho lượt trò chuyện", exc_info=True)

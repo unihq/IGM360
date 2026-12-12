@@ -1400,9 +1400,10 @@ def cay_ds(ma: str, duong: str = "", p: dict = Depends(can_dang_nhap)):
 
 
 @router.get("/bonao/{ma}/tep/tim")
-def cay_tim(ma: str, q: str = "", kieu: str = "ten", p: dict = Depends(can_dang_nhap)):
-    """{muc: [{duong, ten, khop: ten|noidung, dong, trich}], con} – tìm theo Tên / Nội dung, ≤ 50 kết quả."""
-    return _cay(p, lambda c: c.tim(ma, q, kieu))
+def cay_tim(ma: str, q: str = "", kieu: str = "ten", gan: int = 0, p: dict = Depends(can_dang_nhap)):
+    """{muc: [{duong, ten, khop: ten|noidung, dong, trich}], con} – tìm theo Tên / Nội dung, ≤ 50 kết quả. gan=1: chỉ mục gắn
+    được vào thư mục trò chuyện (tệp .md / .txt + thư mục `thumuc`, `so_tep`; ô Tìm trong Bộ não M9)."""
+    return _cay(p, lambda c: c.tim(ma, q, kieu, gan=bool(gan)))
 
 
 @router.get("/bonao/{ma}/tep/doc")
@@ -1602,7 +1603,7 @@ def _khung(lam):
 
 @router.get("/nhomtc/{ma}/huongdan")
 def doc_huongdan_tm(ma: str, p: dict = Depends(can_dang_nhap)):
-    """{thumuc, huongdan, toida}."""
+    """{thumuc, huongdan, toida, bonao} – bonao: mã bộ não của thư mục (ô Tìm trong Bộ não, M9)."""
     return _khung(lambda k: k.doc_huongdan(ma, p))
 
 
