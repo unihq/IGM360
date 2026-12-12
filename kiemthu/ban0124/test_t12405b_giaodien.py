@@ -117,6 +117,28 @@ class KiemT12405b(unittest.TestCase):
         self.assertTrue(ca(dict(gt, muc_tc=H(99.5, 40))))                      # mốc 99,5 cũ → báo
         self.assertTrue(ca(dict(gt, tc_nhom=H(62, 37.5))))                     # tiêu đề lệch hàng lọc → báo
 
+    # T124-09 M6 (QĐ834, QĐ835, bản vẽ VB_m6_menu / VB_m6_xoa / VB_m6_xoa_rong): menu ⋯ hàng thư mục + hộp xóa 03 dòng đếm
+    def test_m6_menu_xoa(self):
+        js = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8")
+        html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
+        a = js.index("const CHU_M6 = {"); k = js[a:js.index("await napDsHt(); }", js.index("async function m6Xoa(ma)", a))]
+        for chu in ('tieu: "Xóa thư mục \\"{tên}\\"?"', 'cuoc: "{n} cuộc trò chuyện chuyển ra ngoài thư mục, giữ nguyên nội dung."',
+                    'tailieu: "{m} tài liệu bị gỡ khỏi kho, AI không đọc nữa. Tệp gốc vẫn còn trên Google Drive."',
+                    'trithuc: "{k} mục tri thức dựa vào các tài liệu này hết hiệu lực."', 'rong: "Thư mục trống, xóa không ảnh hưởng gì khác."',
+                    'nut: "Xóa thư mục"', 'khongHt: "Không hoàn tác được. Muốn dùng lại tài liệu thì nạp lại từ Google Drive."'):
+            self.assertIn(chu, k)
+        # thứ tự menu: Ghim / Bỏ ghim · Đổi tên · Tài liệu │ Xóa (chữ --canh)
+        m = k[k.index("function khnMenuTm(nut)"):k.index("async function m6Lam")]
+        vt = [m.index(x) for x in ("m('ghim', 'pin', CHU_TC['3'][0])", "m('doiTen', 'pencil'", "khnMuc('files', CHU_KHN.K01", 'role="separator"', 'data-khn-tmviec="xoa"')]
+        self.assertEqual(vt, sorted(vt))
+        self.assertIn("khnIc('trash-2', 'var(--canh)', 16)", m)
+        # hộp: đếm trước bằng GET (0 thân), xóa bằng POST; dòng n / m / k = 0 thì bỏ; T6-07 khi không có dòng nào; T6-09 khi m > 0 hoặc k > 0
+        self.assertIn("d = await api('/nhomtc/' + encodeURIComponent(ma) + '/xoa'); }", k)
+        self.assertIn("await api('/nhomtc/' + encodeURIComponent(ma) + '/xoa', {}); }", k)
+        self.assertIn("(ds || p(C.rong)) + (d.so_tailieu || d.so_trithuc ? p(C.khongHt, 'm6-phu') : '')", k)
+        self.assertIn("'[data-khn-tmviec],[data-khn-mo],[data-khn-tm],", js)
+        self.assertIn("#h-m6xoa .hop-than p{margin:0;font-size:14px;line-height:1.55;color:var(--chu);text-wrap:pretty}", html)
+
     # M05 tiêu đề nhóm (GitHub a7e1fd9 đỏ): chỉ đo icon nhóm svg.nhom-ic; TRÒ CHUYỆN không icon (QĐ674, bản vẽ QĐ842), nhóm khác 16
     def test_s8_m05_nhom(self):
         import sys

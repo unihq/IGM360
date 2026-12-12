@@ -511,6 +511,35 @@ def doi_nguon(ma_bonao: str, ma: str, nguon: str, ngay: str, thumuc_dl: Path | N
 _H16_NGUON = re.compile(r"\[\[sources/[0-9A-HJKMNP-TV-Z]{26}/([0-9A-HJKMNP-TV-Z]{26})\.md\]\]")
 
 
+def _chon_dong(ma_bonao: str, ngay: str, them, thumuc_dl: Path | None) -> list:
+    """Mã các mục còn hiệu lực mà MỌI nguồn tài liệu đã gỡ – tính cả `them` (H16 sắp gỡ, dùng để đếm trước khi xóa thư mục,
+    0.12.4 T124-09 M6). Bản bị thay (cùng điều kiện `chimuc.nguon_dong`) không tính là đã gỡ."""
+    from maychu.dulieu import chimuc, ketnoi
+    mo = [m for m in doc_het(ma_bonao, thumuc_dl) if not m.den and not m.khoa and m.tu <= ngay]
+    theo = {m.ma: _H16_NGUON.findall(m.nguon) for m in mo}
+    ds = sorted({h for hs in theo.values() for h in hs})
+    if not ds:
+        return []
+    cn = ketnoi.mo("Bot", thumuc_dl)
+    try:
+        dau = ",".join("?" for _ in ds)
+        go_roi = {r[0] for r in cn.execute(f"SELECT id FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NOT NULL", ds)}
+        go_roi |= set(them) & set(ds)
+        # T124-08 KD2-N1 (QĐ507: THAY → chờ rà, CHỈ GỠ → hết hiệu lực): bản bị thay cũng có `go_luc` – loại ra, cùng
+        # điều kiện "bị thay" với `chimuc.nguon_dong`; mục có nguồn bị thay chờ mẻ rà, không đóng ở đây.
+        go_roi -= {r[0] for r in cn.execute(f"SELECT thay_cho_id FROM tailieu_gan WHERE thay_cho_id IN ({dau})"
+                                            f" AND boc_trangthai IN {chimuc.SQL_DA_VAO_KHO}", ds)}
+    finally:
+        cn.close()
+    return [ma for ma, hs in theo.items() if hs and all(h in go_roi for h in hs)]
+
+
+def dem_theo_nguon_go(ma_bonao: str, them, ngay: str, thumuc_dl: Path | None = None) -> int:
+    """0.12.4 T124-09 M6 (QĐ835, chữ T6-06): số mục sẽ hết hiệu lực nếu gỡ thêm các H16 `them` – chỉ đọc, 0 commit."""
+    with bonao.KHOA_GIT:
+        return len(_chon_dong(ma_bonao, ngay, them, thumuc_dl))
+
+
 def dong_theo_nguon_go(ma_bonao: str, ngay: str, ly_do: str, thumuc_dl: Path | None = None) -> dict:
     """0.12.3 T123-06a (QĐ507; CDA 6.30.7 P4): mục còn hiệu lực mà MỌI nguồn tài liệu đã gỡ (H16 có `go_luc`) → hết hiệu
     lực ngày `ngay`, 01 commit `hoc: hết hiệu lực – nguồn đã gỡ …` (máy chủ chọn, 0 lượt AI). Mục còn ≥ 01 nguồn chưa gỡ,
@@ -518,24 +547,8 @@ def dong_theo_nguon_go(ma_bonao: str, ngay: str, ly_do: str, thumuc_dl: Path | N
     sót khi commit trước lỗi. 0 mục → 0 commit. Trả {commit, ma: [mã đã đóng]}.
     0.12.4 T124-07: đọc sổ → chọn mục → ghi nằm trọn dưới `bonao.KHOA_GIT` (khóa lặp lại được, `ap_dung` lấy lại cùng
     khóa): 02 lần gỡ cùng lúc thì lần sau đọc sổ SAU khi lần trước đã đóng mục → 0 mục, 0 lỗi, 0 dòng F04 lỗi thừa."""
-    from maychu.dulieu import chimuc, ketnoi
     with bonao.KHOA_GIT:
-        mo = [m for m in doc_het(ma_bonao, thumuc_dl) if not m.den and not m.khoa and m.tu <= ngay]
-        theo = {m.ma: _H16_NGUON.findall(m.nguon) for m in mo}
-        ds = sorted({h for hs in theo.values() for h in hs})
-        if not ds:
-            return {"commit": None, "ma": []}
-        cn = ketnoi.mo("Bot", thumuc_dl)
-        try:
-            dau = ",".join("?" for _ in ds)
-            go_roi = {r[0] for r in cn.execute(f"SELECT id FROM tailieu_gan WHERE id IN ({dau}) AND go_luc IS NOT NULL", ds)}
-            # T124-08 KD2-N1 (QĐ507: THAY → chờ rà, CHỈ GỠ → hết hiệu lực): bản bị thay cũng có `go_luc` – loại ra, cùng
-            # điều kiện "bị thay" với `chimuc.nguon_dong`; mục có nguồn bị thay chờ mẻ rà, không đóng ở đây.
-            go_roi -= {r[0] for r in cn.execute(f"SELECT thay_cho_id FROM tailieu_gan WHERE thay_cho_id IN ({dau})"
-                                                f" AND boc_trangthai IN {chimuc.SQL_DA_VAO_KHO}", ds)}
-        finally:
-            cn.close()
-        dong = [ma for ma, hs in theo.items() if hs and all(h in go_roi for h in hs)]
+        dong = _chon_dong(ma_bonao, ngay, (), thumuc_dl)
         if not dong:
             return {"commit": None, "ma": []}
         kq = ap_dung(ma_bonao, [{"go": ma} for ma in dong], ngay, f"hoc: hết hiệu lực – nguồn đã gỡ ({ly_do})", thumuc_dl)

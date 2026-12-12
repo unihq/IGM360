@@ -686,6 +686,28 @@ def _dong_tri_thuc(ma_bonao: str, ly_do: str, nguoi: str | None, thumuc: Path | 
 _SQL_THUMUC = "SELECT nguoidung_id, bonao FROM nhom_trochuyen WHERE id = ? AND (trangthai IS NULL OR trangthai != 'daxoa')"
 
 
+def dem_xoa_thumuc(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
+    """0.12.4 T124-09 M6 (QĐ835, chữ T6-04…T6-06): số cho hộp xóa thư mục, chỉ đọc, 0 commit – {so_cuoc (cuộc sẽ ra ngoài,
+    như `xoa_thumuc`), so_tailieu (tài liệu kho sẽ gỡ), so_trithuc (mục sẽ hết hiệu lực theo QĐ507)}. Không phải thư mục của
+    người gọi / đã xóa → LoiKho 404."""
+    from maychu.dulieu import trithuc
+    nguoi = p["nguoidung_id"]
+    if not isinstance(nhom_id, str):
+        raise LoiKho(404, "khong_co")
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        r = cn.execute(_SQL_THUMUC, (nhom_id,)).fetchone()
+        if not r or r[0] != nguoi:
+            raise LoiKho(404, "khong_co")
+        so = cn.execute("SELECT COUNT(*) FROM hoithoai WHERE nhom_id = ?", (nhom_id,)).fetchone()[0]
+        ds = [x[0] for x in cn.execute("SELECT id FROM tailieu_gan WHERE nhom_id = ? AND loai = ? AND go_luc IS NULL",
+                                       (nhom_id, LOAI))]
+    finally:
+        cn.close()
+    k = trithuc.dem_theo_nguon_go(bonao.ma_cua_project(r[1]), ds, muigio.hom_nay(), thumuc) if ds else 0
+    return {"so_cuoc": so, "so_tailieu": len(ds), "so_trithuc": k}
+
+
 def xoa_thumuc(nhom_id: str, p: dict, thumuc: Path | None = None) -> dict:
     """Trả {so_cuoc, so_tailieu (tài liệu đem gỡ), chua_go (tài liệu chưa gỡ được – gỡ bù lúc khởi động)}.
     (f) không phải thư mục của người gọi / đã xóa → LoiKho 404. (b) còn tài liệu đang đọc / đang thay → LoiKho 409

@@ -6812,7 +6812,55 @@ function khnMenu(nut, html) {
   const dau = e.querySelector('[role="menuitem"]'); if (dau) dau.focus();
 }
 const khnMuc = (ic, chu, them) => '<button type="button" class="tha-muc" role="menuitem" tabindex="-1"' + them + '>' + khnIc(ic, 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
-function khnMenuTm(nut) { khnMenu(nut, khnMuc('files', CHU_KHN.K01, ' data-khn-mo="' + esc(nut.dataset.khnTm) + '"')); }
+// ---- T124-09 M6 (QĐ834, QĐ835, QĐ842 bản vẽ VB_m6_menu / VB_m6_xoa / VB_m6_xoa_rong): menu ⋯ hàng thư mục trò chuyện + hộp xóa
+const CHU_M6 = {
+  tieu: "Xóa thư mục \"{tên}\"?",   // TAM T6-03
+  cuoc: "{n} cuộc trò chuyện chuyển ra ngoài thư mục, giữ nguyên nội dung.",   // TAM T6-04 (n = 0 thì bỏ dòng)
+  tailieu: "{m} tài liệu bị gỡ khỏi kho, AI không đọc nữa. Tệp gốc vẫn còn trên Google Drive.",   // TAM T6-05 (m = 0 thì bỏ dòng)
+  trithuc: "{k} mục tri thức dựa vào các tài liệu này hết hiệu lực.",   // TAM T6-06 (k = 0 thì bỏ dòng)
+  rong: "Thư mục trống, xóa không ảnh hưởng gì khác.",   // TAM T6-07 (n = m = 0)
+  nut: "Xóa thư mục",   // TAM T6-08 (nút chính; nút phụ "Hủy" dùng lại)
+  khongHt: "Không hoàn tác được. Muốn dùng lại tài liệu thì nạp lại từ Google Drive.",   // TAM T6-09 (m > 0 hoặc k > 0)
+};
+function khnMenuTm(nut) {   // Ghim lên đầu / Bỏ ghim · Đổi tên · Tài liệu │ Xóa (T6-01); "Đổi icon" (T6-02) chờ bản vẽ bảng chọn icon
+  const ma = nut.dataset.khnTm, n = (D.nhom || []).find(x => x.id === ma) || {}, m = (k, ic, chu) => khnMuc(ic, chu, ' data-khn-tmviec="' + k + '" data-khn-id="' + esc(ma) + '"');
+  khnMenu(nut, (n.ghim_luc ? m('boGhim', 'pin-off', CHU_P14B.boGhim) : m('ghim', 'pin', CHU_TC['3'][0])) + m('doiTen', 'pencil', CHU_TC['3'][2])
+    + khnMuc('files', CHU_KHN.K01, ' data-khn-mo="' + esc(ma) + '"') + '<div class="ht-vach" role="separator"></div>'
+    + '<button type="button" class="tha-muc ht-xoa" role="menuitem" tabindex="-1" data-khn-tmviec="xoa" data-khn-id="' + esc(ma) + '">' + khnIc('trash-2', 'var(--canh)', 16)
+    + '<span>' + esc(CHU_TC['3'][7]) + '</span></button>'); }
+async function m6Lam(viec, ma) {
+  if (viec === 'ghim' || viec === 'boGhim') { dongTha(); if (await p14Lam(viec, () => api('/nhomtc/' + encodeURIComponent(ma) + '/ghim', {ghim: viec === 'ghim'}))) { await p14NapNhom(); veDsHt(); } }
+  else if (viec === 'doiTen') m6DoiTen(ma);
+  else if (viec === 'xoa') await m6HopXoa(ma);
+  else if (viec === 'xoaThat') await m6Xoa(ma); }
+function m6DoiTen(ma) {   // như "Tạo thư mục": ô nhập tại hàng (≤ 80), Enter lưu · Esc bỏ · rời ô lưu
+  dongTha(); const b = document.querySelector('#ds-ht [data-p14-nhom="' + CSS.escape(ma) + '"]'), h = b && b.closest('.ht-hang'), n = (D.nhom || []).find(x => x.id === ma); if (!h || !n) return;
+  h.classList.add('sua'); h.innerHTML = icoMau(ICON.folder, 'var(--phu)', 16) + '<input class="ht-ten" maxlength="80" aria-label="' + esc(CHU_TC['3'][2]) + '">';
+  const o = h.querySelector('input'); o.value = n.ten || ''; o.focus(); o.select(); let xong = false;
+  const luu = async huy => { if (xong) return; xong = true; const v = o.value.trim();
+    if (huy || !v || v === n.ten) { veDsHt(); return; }
+    if (await p14Lam('doiTen', () => api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {ten: v}))) { await p14NapNhom(); p14VeLoc(); } veDsHt(); };
+  o.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); luu(false); } else if (ev.key === 'Escape') { ev.preventDefault(); luu(true); } });
+  o.addEventListener('blur', () => luu(false)); }
+async function m6HopXoa(ma) {   // hộp 03 dòng đếm (GET /nhomtc/{ma}/xoa, chỉ đọc) – 0 confirm()
+  dongTha(); const n = (D.nhom || []).find(x => x.id === ma); if (!n) return;
+  let d; try { d = await api('/nhomtc/' + encodeURIComponent(ma) + '/xoa'); } catch (e) { bao(e.message || String(e), 'loi'); return; }
+  const C = CHU_M6, p = (chu, lop) => '<p' + (lop ? ' class="' + lop + '"' : '') + '>' + esc(chu) + '</p>';
+  const ds = (d.so_cuoc ? p(C.cuoc.replace('{n}', so2(d.so_cuoc))) : '') + (d.so_tailieu ? p(C.tailieu.replace('{m}', so2(d.so_tailieu))) : '')
+    + (d.so_trithuc ? p(C.trithuc.replace('{k}', so2(d.so_trithuc))) : '');
+  const h = '<div class="hop" role="dialog" aria-modal="true" aria-labelledby="m6x-t"><div class="hop-dau">' + icoMau(ICON['trash-2'], 'var(--chu)', 18)
+    + '<b id="m6x-t" class="f1">' + esc(C.tieu.replace('{tên}', n.ten || '')) + '</b><button type="button" class="nut-ico" data-dong aria-label="' + esc(CHU_TC['20'][6]) + '">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button></div>'
+    + '<div class="hop-than">' + (ds || p(C.rong)) + (d.so_tailieu || d.so_trithuc ? p(C.khongHt, 'm6-phu') : '') + '</div>'
+    + '<div class="hop-chan"><button type="button" class="btn btn-phu" data-dong>' + esc(CHU_P14B.huy) + '</button>'
+    + '<button type="button" class="btn btn-chinh" data-khn-tmviec="xoaThat" data-khn-id="' + esc(ma) + '">' + icoMau(ICON['trash-2'], 'currentColor', 16) + esc(C.nut) + '</button></div></div>';
+  const e = $('#h-m6xoa'); if (e) e.innerHTML = h; else $('#khung').insertAdjacentHTML('beforeend', '<div class="lop" id="h-m6xoa" hidden>' + h + '</div>');
+  mo('h-m6xoa'); const nh = $('#h-m6xoa .hop-chan [data-dong]'); if (nh) nh.focus(); }
+async function m6Xoa(ma) {
+  const nut = $('#h-m6xoa [data-khn-tmviec="xoaThat"]'); if (nut) nut.disabled = true;
+  try { await api('/nhomtc/' + encodeURIComponent(ma) + '/xoa', {}); }
+  catch (e) { if (nut) nut.disabled = false; bao((e.ct && e.ct.chu) || e.message || String(e), 'loi'); return; }
+  dongHop(); if (P14.nhom === ma) P14.nhom = null; if (KHN.ma === ma) khnDong();
+  await p14NapNhom(); p14VeLoc(); await napDsHt(); }
 function khnMenuDong(nut) {
   if (KHN.cuMo) { const c = (KHN.cu || []).find(y => y.id === nut.dataset.khnBa); if (c) khnMenu(nut, khnMuc('archive-restore', CHU_KHN.kp, ' data-khn-viec="kp" data-khn-id="' + esc(c.id) + '"')); return; }   // M12
   const x = (KHN.ds || []).find(y => y.id === nut.dataset.khnBa); if (!x) return; const doc = x.tt === 'xong' || x.tt === 'cat', id = ' data-khn-id="' + esc(x.id) + '"';
@@ -7011,11 +7059,12 @@ async function khnGo(id) {
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', ev => {   // pha bắt: các nút của khối này xử lý tại đây, không qua bộ bấm chung
-    const t = ev.target.closest && ev.target.closest('[data-khn-mo],[data-khn-tm],[data-khn-ba],[data-khn-viec],[data-khn-dong],[data-khn-lai],[data-khn-nap],[data-khn-hang],[data-khn-kq],[data-khn-go],[data-khn-culoi],[data-khn-kp]');
+    const t = ev.target.closest && ev.target.closest('[data-khn-tmviec],[data-khn-mo],[data-khn-tm],[data-khn-ba],[data-khn-viec],[data-khn-dong],[data-khn-lai],[data-khn-nap],[data-khn-hang],[data-khn-kq],[data-khn-go],[data-khn-culoi],[data-khn-kp]');
     if (!t) { const c = ev.target.classList; if (c && (c.contains('khn-lop') || c.contains('khn-nen'))) khnDong();
       else if (ev.target.closest && ev.target.closest('#khn [data-cn-ketnoi]')) khnDong(); return; }   // "Kết nối Drive" → màn 11 (bộ bấm chung)
     ev.stopImmediatePropagation(); const d = t.dataset;
-    if (d.khnMo) khnMo(d.khnMo);
+    if (d.khnTmviec) m6Lam(d.khnTmviec, d.khnId);
+    else if (d.khnMo) khnMo(d.khnMo);
     else if (d.khnTm) khnMenuTm(t);
     else if (d.khnBa) khnMenuDong(t);
     else if (d.khnViec) { const id = d.khnId; if (d.khnViec === 'xem') khnXem(id); else if (d.khnViec === 'thay') khnChonTep('thay', id); else if (d.khnViec === 'kp') khnHopKp(id); else khnHopGo(id); }

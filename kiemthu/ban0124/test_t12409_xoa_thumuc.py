@@ -67,6 +67,31 @@ class KiemT12409(NenKho):
         self.assertEqual(self.sql("Bot", "SELECT COUNT(*) FROM tailieu_gan WHERE filegoc_id IS NOT NULL AND id IN (?, ?)", a, b)[0][0], 2)
         self.assertEqual(self.xoa().status_code, 404)                          # (f) đã xóa → 404 như cũ
 
+    # M6 (QĐ835, chữ T6-04…T6-06): GET /xoa đếm trước, chỉ đọc; số mục tri thức = đúng số POST /xoa đóng
+    def test_dem_truoc(self):
+        a, b = self.nap_xong("A.pdf"), self.nap_xong("B.pdf")
+        khac = self.project()
+        x = self.nap_xong("X.pdf", h15=khac)
+        chi = self.them("Chỉ từ thư mục này", a, b)
+        self.them("Không nguồn tài liệu")
+        nua = trithuc.them("chung", {"loai": "trithuc", "noidung": "Một nguồn ở thư mục khác",
+                                     "nguon": f"[[sources/{self.h15}/{a}.md]] [[sources/{khac}/{x}.md]]", "dotin": 2}, NGAY, self.dl)["ma_moi"][0]
+        self.cuoc(), self.cuoc()
+        truoc = self.log()
+        r = self.c.get(f"/api/nhomtc/{self.h15}/xoa", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"so_cuoc": 2, "so_tailieu": 2, "so_trithuc": 1})
+        self.assertEqual(self.log(), truoc)                                     # chỉ đọc: 0 commit
+        self.assertEqual(self.h15_tt(), "dung")
+        self.assertEqual(self.go_luc(a, b), [None, None])
+        self.assertEqual(self.xoa().status_code, 200)
+        self.assertIsNotNone(self.muc(chi).den)
+        self.assertIsNone(self.muc(nua).den)
+        self.assertEqual(self.c.get(f"/api/nhomtc/{self.h15}/xoa", headers=H).status_code, 404)   # đã xóa
+        rong = self.project()
+        self.assertEqual(self.c.get(f"/api/nhomtc/{rong}/xoa", headers=H).json(), {"so_cuoc": 0, "so_tailieu": 0, "so_trithuc": 0})
+        self.assertEqual(self.c.get(f"/api/nhomtc/{self.project(nguoi=maso.tao())}/xoa", headers=H).status_code, 404)
+
     # thư mục không có tài liệu kho → xóa như cũ, 0 commit
     def test_thumuc_rong(self):
         truoc = self.log()

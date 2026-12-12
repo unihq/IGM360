@@ -1212,6 +1212,18 @@ def ghim_nhomtc(ma: str, body: GhimCuoc, p: dict = Depends(can_dang_nhap)):
     return _menu(lambda: trochuyen.ghim_nhom(ma, p["nguoidung_id"], body.ghim))
 
 
+@router.get("/nhomtc/{ma}/xoa")
+def dem_xoa_nhomtc(ma: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.4 T124-09 M6 (QĐ835): số cho hộp xóa – {so_cuoc, so_tailieu, so_trithuc}, chỉ đọc · 404."""
+    from maychu.dulieu import kho as khotl
+    try:
+        return khotl.dem_xoa_thumuc(ma, p)
+    except khotl.LoiKho as e:
+        if e.ma == "khong_co":
+            raise HTTPException(404, CHU_KHONG_CO_TC) from None
+        raise HTTPException(e.ma_http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})}) from None
+
+
 @router.post("/nhomtc/{ma}/xoa")
 def xoa_nhomtc(ma: str, p: dict = Depends(can_dang_nhap)):
     """A09: {so_cuoc} (cuộc trong thư mục ra ngoài, giữ nguyên) · 404. 0.12.4 T124-09 (QĐ835): gỡ cả kho của thư mục
