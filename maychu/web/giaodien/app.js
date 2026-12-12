@@ -7373,7 +7373,7 @@ function bnPopDong() { $$('.bn-pop').forEach(x => x.remove()); }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', async ev => {
     const cam = ev.target.closest && ev.target.closest('[data-bn-cam]');
-    if (cam) { ev.stopImmediatePropagation(); ev.preventDefault(); if ($('.bn-pop')) bnPopDong(); else bnPop(cam); return; }
+    if (cam) { ev.stopImmediatePropagation(); ev.preventDefault(); if ($('.bn-pop') && S.xem === 'mb') bnPopDong(); else bnPop(cam); return; }   // QĐ842 M7: máy tính bấm luôn hiện; điện thoại bấm lại thì tắt (CDO soát a7e1fd9)
     bnPopDong();
     const t = ev.target.closest && ev.target.closest('[data-bn-n],[data-bn-xem],[data-bn-kieu],[data-bn-ba],[data-bn-viec],[data-bn-dong],[data-bn-luu],[data-bn-go],[data-bn-ht],[data-bn-het],[data-bn-lai],'
       + '[data-bn-tmba],[data-bn-tmviec],[data-bn-tao],[data-bn-tenok],[data-bn-xoaok],[data-bn-htt]');   // T124-09 M7

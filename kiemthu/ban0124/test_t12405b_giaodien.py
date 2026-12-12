@@ -138,6 +138,7 @@ class KiemT12405b(unittest.TestCase):
         self.assertIn("const ba = cam ? '' :", self.khoi)
         self.assertIn("e.ct.ma === 'vung_cam') { bao(CHU_BN.cam, 'loi'); return; }", self.khoi)
         self.assertIn("BN_TEN_WIN = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i", self.khoi)
+        self.assertIn("if ($('.bn-pop') && S.xem === 'mb') bnPopDong(); else bnPop(cam);", self.khoi)   # QĐ842 M7: máy tính bấm ổ khóa luôn hiện bong bóng
         self.assertIn("'.md'", self.khoi)
         self.assertNotIn("<button type=\"button\" class=\"bn-n' + (BN.chon === duong ? ' on' : '') + (cam ? ' cam' : '') + '\" role=\"treeitem\" data-bn-n=\"' + esc(duong) + '\"'"
                          " + (tm ? ' aria-expanded=\"' + mo + '\"' : '') + ' style=\"padding-left:' + (6 + cap * 18) + 'px\">' + ba", self.khoi)   # không lồng nút ⋯ trong nút dòng

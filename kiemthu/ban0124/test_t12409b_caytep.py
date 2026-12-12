@@ -151,6 +151,53 @@ class KiemT12409b(NenP7):
                 self.assertFalse(dich.exists())
         self.assertTrue((self.goc / "Lan" / "Co.md").is_file())
 
+    # Hoàn tác đổi tên trả đủ trạng thái (CPO 12/12, QĐ834): ghim / mở sẵn (_caytep.json) đi theo tên mới rồi về tên cũ;
+    # thư mục con rỗng về tên cũ, không để lại thư mục tên mới rỗng
+    def test_doi_ten_ghim_hoan_tac(self):
+        self.post("/tao", {"duong": "", "ten": "Tm", "loai": "thumuc"})
+        self.post("/tao", {"duong": "Tm", "ten": "A", "loai": "tep"})
+        self.post("/tao", {"duong": "Tm", "ten": "Rong", "loai": "thumuc"})
+        r = self.post("/ghim", {"ghim": ["Tm"], "mo": ["Tm", "Tm/Rong"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.post("/doiten", {"duong": "Tm", "ten": "Tm2"})
+        self.assertEqual(r.status_code, 200, r.text)
+        g = self.get("/ghim").json()
+        self.assertEqual((g["ghim"], g["mo"]), (["Tm2"], ["Tm2", "Tm2/Rong"]))
+        h = self.post("/hoantac", {"commit": r.json()["commit"]})
+        self.assertEqual(h.status_code, 200, h.text)
+        g = self.get("/ghim").json()
+        self.assertEqual((g["ghim"], g["mo"]), (["Tm"], ["Tm", "Tm/Rong"]))
+        self.assertTrue((self.goc / "Tm" / "A.md").is_file())
+        self.assertTrue((self.goc / "Tm" / "Rong").is_dir())
+        self.assertFalse((self.goc / "Tm2").exists())
+
+    # Lỗi giữa chừng: commit đổi tên hỏng → tên cũ, git, ghim như trước; commit "lưu" hỏng → không để dấu "A" ở chỉ mục
+    def test_doi_ten_loi_giua_chung(self):
+        from unittest import mock
+        goc_commit = caytep._commit
+        self.post("/tao", {"duong": "", "ten": "Tm", "loai": "thumuc"})
+        self.post("/tao", {"duong": "Tm", "ten": "A", "loai": "tep"})
+        self.post("/ghim", {"ghim": ["Tm"], "mo": []})
+        (self.goc / "Chep.md").write_text("chưa vào git", encoding="utf-8")
+        trangthai = lambda: self.git("-C", "chung", "status", "--porcelain")
+        for loai, duong, moi in (("đổi tên", "Tm", "Tm2"), ("lưu", "Chep.md", "Chep2")):
+            with self.subTest(hong=loai):
+                truoc, log_truoc = trangthai(), self.log()
+                def hong(goc, thongdiep, rels, _l=loai):
+                    if thongdiep.startswith(f"tep: {_l} "):
+                        raise caytep.LoiCay(500, "loi_ghi")
+                    return goc_commit(goc, thongdiep, rels)
+                with mock.patch.object(caytep, "_commit", side_effect=hong):
+                    r = self.post("/doiten", {"duong": duong, "ten": moi})
+                self.assertEqual(r.status_code, 500, r.text)
+                self.assertTrue((self.goc / duong).exists())
+                self.assertFalse(any((self.goc / x).exists() for x in (moi, moi + ".md")))
+                self.assertEqual(trangthai(), truoc)
+                self.assertNotIn("A  ", trangthai())
+                self.assertEqual(self.get("/ghim").json()["ghim"], ["Tm"])
+                if loai == "đổi tên":   # commit lưu (tệp đã vào git) không có gì đổi → lịch sử như cũ
+                    self.assertEqual(self.log(), log_truoc)
+
     # Tải nén: bỏ .git và tên bắt đầu "."; đo trước
     def test_nen(self):
         self.post("/tao", {"duong": "", "ten": "DuAn", "loai": "thumuc"})

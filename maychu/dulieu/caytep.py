@@ -371,9 +371,13 @@ def doi_ten(ma: str, duong: str, ten, nguoi: str | None = None, thumuc_dl=None) 
         rc, rm = _rel(phan), _rel(moi_phan)
         # tệp / thư mục chưa vào git (anh chép thẳng vào thư mục): lưu ở tên cũ bằng 01 commit `tep: lưu …` như xoa() –
         # để commit đổi tên là đổi tên thật và hoàn tác trả về tên cũ đủ nội dung (QA KD-0124, CDA phiếu 24 mục 6.37.42)
-        if _git(goc, "add", "-A", "--", rc).returncode != 0:
-            raise LoiCay(500, "loi_ghi")
-        _commit(goc, f"{TIEN_TO} lưu {rc} trước khi đổi tên", [rc])
+        try:
+            if _git(goc, "add", "-A", "--", rc).returncode != 0:
+                raise LoiCay(500, "loi_ghi")
+            _commit(goc, f"{TIEN_TO} lưu {rc} trước khi đổi tên", [rc])
+        except LoiCay:
+            _git(goc, "reset", "-q", "--", rc)   # commit lưu hỏng: gỡ khỏi chỉ mục, không để dấu "A" (QA KD-0124; CPO 12/12, QĐ834)
+            raise
         os.rename(cu, moi)
         try:
             if _git(goc, "add", "-A", "--", rc, rm).returncode != 0:
@@ -437,6 +441,27 @@ def xoa(ma: str, duong: str, nguoi: str | None = None, thumuc_dl=None) -> dict:
     return {"duong": rel, "commit": ma_commit}
 
 
+def _ve_ten_cu(goc: Path, moi: str, cu: str) -> None:
+    """Gọi trong KHOA_GIT sau khi hoàn tác 01 commit đổi tên: git trả tệp về tên cũ; còn lại thư mục con rỗng (git không giữ) ở
+    tên mới thì dựng lại ở tên cũ rồi bỏ tên mới – chỉ khi tên mới không còn tệp nào; ghim / mở sẵn đổi về tên cũ."""
+    try:
+        pm, pc = _duong(goc, _phan(moi)), _duong(goc, _phan(cu))
+    except LoiCay:
+        return
+    if pm.is_dir() and not pm.is_symlink():
+        con = []
+        for g, thumucs, teps in os.walk(pm, followlinks=False):
+            if teps:
+                con = None
+                break
+            con += [Path(g, x).relative_to(pm) for x in thumucs]
+        if con is not None:
+            for c in con:
+                (pc / c).mkdir(parents=True, exist_ok=True)
+            shutil.rmtree(pm, ignore_errors=True)
+    _theo(goc, moi, cu)
+
+
 def hoan_tac(ma: str, commit, nguoi: str | None = None, thumuc_dl=None) -> dict:
     """Đảo 01 commit `tep:` (tạo, sửa, đổi tên, xóa) bằng 01 commit `tep: hoàn tác …`; commit khác → 409."""
     goc = _goc(ma, thumuc_dl)
@@ -448,12 +473,16 @@ def hoan_tac(ma: str, commit, nguoi: str | None = None, thumuc_dl=None) -> dict:
     tieude = (r.stdout or "").strip()
     if not tieude.startswith(TIEN_TO):
         raise LoiCay(409, "khong_phai_tep")
-    try:
-        kq = bonao.hoan_tac_commit(ma, commit, f"{TIEN_TO} hoàn tác {commit}", thumuc_dl=thumuc_dl)
-    except (bonao.LoiDuong, ValueError):
-        raise LoiCay(400, "ten_sai") from None
-    except bonao.LoiGhi:
-        raise LoiCay(500, "loi_ghi") from None
+    doi = re.fullmatch(re.escape(TIEN_TO) + r" đổi tên (.+) → (.+)", tieude)
+    with bonao.KHOA_GIT:
+        try:
+            kq = bonao.hoan_tac_commit(ma, commit, f"{TIEN_TO} hoàn tác {commit}", thumuc_dl=thumuc_dl)
+        except (bonao.LoiDuong, ValueError):
+            raise LoiCay(400, "ten_sai") from None
+        except bonao.LoiGhi:
+            raise LoiCay(500, "loi_ghi") from None
+        if doi:   # hoàn tác đổi tên trả đủ trạng thái (CPO 12/12, QĐ834): ghim / mở sẵn và thư mục con rỗng về tên cũ
+            _ve_ten_cu(goc, doi.group(2), doi.group(1))
     _f04("hoantac", f"hoàn tác {commit} (commit {kq['commit']})", nguoi, thumuc_dl)
     return {"commit": kq["commit"]}
 
