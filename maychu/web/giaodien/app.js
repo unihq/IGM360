@@ -782,7 +782,9 @@ function veChuong(d) {   // QĐ553 (3): 02 thẻ Thông báo · Cần xử lý, 
   if (D.tbBan && $('#nav-ban-so')) { $('#nav-ban-so').textContent = 'IGM360 ' + D.tbBan; $('#nav-ban-thu').textContent = D.tbBan; }   // QĐ566 (1), QĐ671 (1): 02 dòng; thu gọn chỉ số bản (QĐ676)
   const e = $('#tha-chuong'); if (!e) return;
   const the = D.tbThe || 'tb', loc = the === 'cxl' ? ds.filter(x => x.muc === 'do') : ds, moi = loc.filter(x => x.moi), cu = loc.filter(x => !x.moi);
-  e.innerHTML = '<div class="tha-dau tl-dau"><b>' + CHU_BA.thongBao + '</b><button class="tl-nutchu" data-tamtat>' + icoMau(ICON[tat ? 'bell' : 'bell-off'], 'currentColor', 16)
+  // Quan sát QA T124-06 (M8 390): mở chuông → demSo(true) vẽ lại cả danh sách đang mở; vẽ lại chen giữa nhấn / nhả thì cú bấm tin mất.
+  // Chữ không đổi → giữ nguyên nút cũ (không vẽ lại); chữ đổi hoặc hộp đã bị xóa ruột → vẽ như cũ.
+  const h = '<div class="tha-dau tl-dau"><b>' + CHU_BA.thongBao + '</b><button class="tl-nutchu" data-tamtat>' + icoMau(ICON[tat ? 'bell' : 'bell-off'], 'currentColor', 16)
       + (tat ? CHU_BA.moLai : CHU_BA.tamTat) + '</button>' + (ds.some(x => x.moi) ? '<button class="tl-nutchu x" id="tb-dochet" data-dochet>' + icoMau(ICON.check, 'currentColor', 16)
       + CHU_BA.docHet + '</button>' : '') + '</div>'
     + (tat ? '<div class="tl-dai" role="status">' + icoMau(ICON['bell-off'], 'var(--xem)', 18) + '<span class="nd3">' + cum(CHU_BA.daiTat) + '</span><button class="tl-nutchu x" data-tamtat>'
@@ -792,6 +794,8 @@ function veChuong(d) {   // QĐ553 (3): 02 thẻ Thông báo · Cần xử lý, 
     + '<div class="tb-ds" id="chuong-ds">' + (!loc.length ? '<div class="tb-rong"><span class="ico-tron">' + icoMau(ICON.bell, 'var(--phu)', 20) + '</span><span class="t13 phu">' + CHU_BA.rong + '</span></div>'
       : moi.map(dongTb).join('') + (cu.length ? (D.tbHienDoc ? cu.map(dongTb).join('') : '<button class="tl-hien" data-tbhien>' + CHU_BA.hienDoc(hai(cu.length)) + '</button>') : '')) + '</div>'
     + '<div class="tl-chan">IGM360 ' + esc(D.tbBan || '') + '<button data-di="capnhat">' + CHU_BA.coGiMoi + '</button></div>';
+  if (h === D.tbVe && e.firstChild) return;
+  e.innerHTML = h; D.tbVe = h;
 }
 // Tự cập nhật số mỗi 60 giây khi phần mềm đang mở (hỏi lại máy chủ, 0 thư viện)
 setInterval(() => { if (S.g !== '01' && document.visibilityState === 'visible') lamMoi13(), demSo(); }, 60e3);   // 01 vòng 60 giây

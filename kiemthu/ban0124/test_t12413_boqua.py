@@ -2,10 +2,15 @@
 6.37.29): đếm từ nhật ký học (không giữ trong bộ nhớ), tệp mẻ hỏng ghi mã, 01 tin chuông / bộ não, Học lại = dòng T01 mới trỏ
 mã cũ (dòng cũ giữ `boqua` – QĐ632), mẻ rà cùng luật 03 lần, chỉ Chủ. Lượt AI giả, 0 mạng, 0 CLI, dữ liệu tạm.
 """
+import json
+import subprocess
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest import mock
 
+from kiemthu.ban0110.kn_node import CO_NODE, NODE
 from kiemthu.ban0124.test_t12402_me_hoc import NenHoc
 from kiemthu.ban0124 import test_t12403_me_ra as t03   # nạp mô-đun, không nạp lớp: tránh chạy lặp bài T124-03
 from maychu.dulieu import ketnoi
@@ -14,6 +19,7 @@ from maychu.hethong.mohinh import hoc, trochuyen
 
 H = {"X-IGM360": "1"}
 HONG = "em không trả JSON được"
+GD = Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien"
 
 
 class KiemBoquaHoc(NenHoc):
@@ -242,6 +248,43 @@ class KiemBoquaRa(t03.KiemT12403):
         self.assertEqual(self.cho_ra(), {m})                           # dòng giữ nguyên, còn chờ rà
         self.assertEqual(hoc.hoc_lai("chung", None, "chu", self.dl), {"n": 1, "nhom": 1})
         self.assertEqual([x["ma"] for x in hoc.gom_ra("chung", self.dl)["hoi"]], [m])
+
+
+class KiemChuongKhongVeLai(unittest.TestCase):
+    """Quan sát QA T124-06 (M8 390): mở chuông → demSo(true) vẽ lại cả danh sách đang mở; vẽ lại chen giữa nhấn / nhả làm mất
+    cú bấm tin "nhóm sự việc bị bỏ qua". CPO duyệt phòng ngừa (sửa lỗi, không đổi điều người dùng thấy): chữ không đổi → không vẽ lại.
+    Chạy mã thật veChuong bằng node, hàm phụ thay bằng hàm rỗng; 0 mạng, 0 trình duyệt."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = (GD / "app.js").read_text(encoding="utf-8")
+
+    def test_hop_dong(self):
+        self.assertIn("  if (h === D.tbVe && e.firstChild) return;\n  e.innerHTML = h; D.tbVe = h;\n}\n", self.app)
+        self.assertIn("  const h = '<div class=\"tha-dau tl-dau\"><b>' + CHU_BA.thongBao", self.app)
+
+    @unittest.skipUnless(CO_NODE, "máy không có node")
+    def test_ve_lai_khi_doi(self):
+        a = self.app
+        ham = a[a.index("function veChuong(d) {"):a.index("// Tự cập nhật số mỗi 60 giây")]
+        js = (
+            "let SO_VE = 0; let RUOT = '';\n"
+            "const e = {get innerHTML() { return RUOT; }, set innerHTML(v) { SO_VE++; RUOT = v; }, get firstChild() { return RUOT ? {} : null; }};\n"
+            "const $ = q => q === '#tha-chuong' ? e : null; const D = {}; const canKeu = () => false, amBat = () => false, keuChuong = () => {},"
+            " veBa = () => {}; const icoMau = () => '', ICON = {}, cum = x => x, hai = n => String(n), esc = x => String(x),"
+            " dongTb = x => '<button data-di=\"bonao\">' + x.chu + '</button>';\n"
+            "const CHU_BA = {thongBao: 'TB', moLai: 'M', tamTat: 'T', docHet: 'D', daiTat: 'DT', canXl: 'C', rong: 'R', coGiMoi: 'G', hienDoc: n => n};\n"
+            + ham +
+            "const tin = c => ({thongbao: [{id: 'a', chu: c, moi: true, muc: 'vang'}], so_moi: 1});\n"
+            "const a = []; veChuong(tin('x')); a.push(SO_VE); veChuong(tin('x')); a.push(SO_VE); veChuong(tin('y')); a.push(SO_VE);"
+            " RUOT = ''; veChuong(tin('y')); a.push(SO_VE); console.log(JSON.stringify(a));\n")
+        with tempfile.TemporaryDirectory() as tm:
+            f = Path(tm) / "chuong.js"
+            f.write_text(js, encoding="utf-8")
+            r = subprocess.run([NODE, str(f)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+        # vẽ lần đầu; cùng chữ → không vẽ; chữ đổi → vẽ; ruột bị xóa → vẽ lại
+        self.assertEqual(json.loads(r.stdout), [1, 1, 2, 3])
 
 
 if __name__ == "__main__":
