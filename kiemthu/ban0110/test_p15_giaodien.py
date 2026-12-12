@@ -66,6 +66,8 @@ LINK = {"ma_lienket": "Ab-12_xy", "nhan": "Tỷ giá MYR tuần này", "duongdan
         "luotxem_7ngay": 3, "khach": 2, "tao_luc": "2026-12-01T21:04:00+07:00"}
 
 
+CUM = "(typeof giuCumTC === 'function' ? giuCumTC : String)"   # QĐ855 cụm không ngắt
+
 @unittest.skipUnless(CO_NODE, "máy không có node")
 class KiemT603(unittest.TestCase):
     def test_pd53_chu_chiase(self):
@@ -178,7 +180,7 @@ class KiemQrGd(unittest.TestCase):
 
     def test_pd52_qr_khoi(self):
         self.assertIn("api('/chiase/' + encodeURIComponent(ma) + '/qr')", self.p15)              # tải khi bấm, không dựng N mã
-        for v in ("<div class=\"p15-qr-ma\">' + svg + '</div>", "esc(CHU_P15.qrTieu)", "esc(CHU_P15.qrGiai)",
+        for v in ("<div class=\"p15-qr-ma\">' + svg + '</div>", "esc(CHU_P15.qrTieu)", "esc(" + CUM + "(CHU_P15.qrGiai))",
                   "p15Nut('btn btn-phu', 'taiQr', ma, 'download', CHU_P15.taiQr)", "'/qr?kieu=png'", "'.png'"):   # QĐ739: tải .png
             self.assertIn(v, self.p15)
         css = {".p15-qr-nut[aria-expanded=\"true\"]{background:var(--xam)}",

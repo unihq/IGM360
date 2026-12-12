@@ -214,11 +214,14 @@ function viTriBao() {
   const r = tr.getBoundingClientRect();   // 0.11.0 M23: trang dài hơn cửa sổ (màn 13) – đáy khối dưới mép màn thì hộp vẫn trọn trong cửa sổ (≥ 08 px)
   return Math.max(8, innerHeight - (r.bottom - parseFloat(getComputedStyle(tr).paddingBottom || 0)) + 8) + 'px';
 }
+// QĐ855 + CDO SOAT-QD855 (2)–(4): cụm "cuộc trò chuyện" không ngắt giữa dòng (khoảng trắng không ngắt) – áp ở hộp báo cho mọi câu,
+// công tắc N07, chú thích mã QR; chữ không đổi
+function giuCumTC(s) { return String(s).replace(/[Cc]uộc trò chuyện/g, m => m.replace(/ /g, '\u00a0')); }
 function bao(t, loai) {
   const e = $('#tb-msg'), loi = loai === 'loi', giu = loai !== 'xong', [ic, mau] = MAU_BAO[loai] || MAU_BAO.loi;
   e.innerHTML = icoMau(ICON[ic], mau, 18)
     + '<span class="f1"></span>' + (giu ? '<button class="nut-ico hb-dong" aria-label="Đóng">' + icoMau(ICON.x, 'var(--phu)', 16) + '</button>' : '');
-  e.querySelector('span').textContent = t;
+  e.querySelector('span').textContent = (typeof giuCumTC === 'function' ? giuCumTC : String)(t);
   const d = e.querySelector('.hb-dong'); if (d) d.onclick = () => { e.hidden = true; };
   e.setAttribute('role', loi ? 'alert' : 'status');
   const v = S.xem !== 'mb' && $('#app .vung'), r = v && v.getBoundingClientRect();
@@ -2505,7 +2508,7 @@ function p13HtmlHop(d) {   // hộp "Xem bản tóm": N03 · N04 · 06 mục N05
 function p13HtmlMenu(bat) {   // 01 dòng công tắc N07 + dòng phụ N08 theo trạng thái (mặc định bật)
   const C = CHU_P13;
   return '<button class="tg-bat" role="menuitemcheckbox" aria-checked="' + !!bat + '" data-p13-gat>' + icoMau(ICON['list-collapse'], 'var(--chu)', 16)
-    + '<span class="tg-t"><span>' + esc(C.N07) + '</span><span class="tg-p">' + esc(C.N08[bat ? 0 : 1]) + '</span></span>'
+    + '<span class="tg-t"><span>' + esc((typeof giuCumTC === 'function' ? giuCumTC : String)(C.N07)) + '</span><span class="tg-p">' + esc(C.N08[bat ? 0 : 1]) + '</span></span>'
     + '<span class="gat-o"><input type="checkbox" tabindex="-1"' + (bat ? ' checked' : '') + '><span class="gat"></span></span></button>'; }
 function p13NutTc() {   // nút ⋯ cuối hàng tên cuộc (trước cụm chuông): chỉ hiện khi cờ BẬT + đang mở 01 cuộc
   let b = $('#tc-ba'); const td = $('#tc-tieude');
@@ -2761,7 +2764,7 @@ function p14Muc(x) {   // [khóa, icon, chữ] theo trạng thái dòng; null = 
     x.chua_doc ? ['daDoc', 'mail-open', P.daDoc] : ['chuaDoc', 'mail', C[5]], ['luuTru', 'archive', C[6]], null, ['xoa', 'trash-2', C[7]]]; }
 const p14HtmlNen = x => { const bat = x.nen !== false;   // N07 + N08 (khuôn công tắc T3-06), áp cho cuộc của dòng
   return '<button type="button" class="tg-bat" role="menuitemcheckbox" aria-checked="' + bat + '" tabindex="-1" data-p14="nen" data-p14-ma="' + esc(x.id) + '">'
-    + icoMau(ICON['list-collapse'], 'var(--chu)', 16) + '<span class="tg-t"><span>' + esc(CHU_P13.N07) + '</span><span class="tg-p">' + esc(CHU_P13.N08[bat ? 0 : 1])
+    + icoMau(ICON['list-collapse'], 'var(--chu)', 16) + '<span class="tg-t"><span>' + esc((typeof giuCumTC === 'function' ? giuCumTC : String)(CHU_P13.N07)) + '</span><span class="tg-p">' + esc(CHU_P13.N08[bat ? 0 : 1])
     + '</span></span><span class="gat-o"><input type="checkbox" tabindex="-1"' + (bat ? ' checked' : '') + '><span class="gat"></span></span></button>'; };
 function p14HtmlMenu(x) {
   const muc = m => m ? '<button type="button" class="tha-muc' + (m[0] === 'xoa' || m[0] === 'xoaVinhVien' ? ' ht-xoa' : '') + '" role="menuitem" tabindex="-1" data-p14="' + m[0]
@@ -3058,7 +3061,7 @@ const p15Nut = (cls, k, ma, ic, chu, nhan) => '<button type="button" class="' + 
   + (chu ? esc(chu) : '') + '</button>';
 const p15NutQr = (cls, ma, chu) => p15Nut(cls, 'qr', ma, 'qr-code', chu, chu ? '' : CHU_P15.qr).replace('<button ', '<button aria-expanded="false" ');   // bấm → mở / đóng khối mã
 const p15HtmlQr = (ma, svg) => '<div class="p15-qr" role="group" aria-label="' + esc(CHU_P15.qrTieu) + '"><div class="p15-qr-ma">' + svg + '</div>'   // ô mã nền trắng 148 (390: 124)
-  + '<div class="p15-qr-chu"><b>' + esc(CHU_P15.qrTieu) + '</b><span>' + esc(CHU_P15.qrGiai) + '</span>' + p15Nut('btn btn-phu', 'taiQr', ma, 'download', CHU_P15.taiQr) + '</div></div>';
+  + '<div class="p15-qr-chu"><b>' + esc(CHU_P15.qrTieu) + '</b><span>' + esc((typeof giuCumTC === 'function' ? giuCumTC : String)(CHU_P15.qrGiai)) + '</span>' + p15Nut('btn btn-phu', 'taiQr', ma, 'download', CHU_P15.taiQr) + '</div></div>';
 const p15Mo1 = (u, cls, nhan, chu) => '<a class="' + cls + '" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"' + (nhan ? ' aria-label="' + esc(nhan)
   + '" title="' + esc(nhan) + '"' : '') + '>' + icoMau(ICON['external-link'], 'var(--chu)', 16) + (chu ? esc(chu) : '') + '</a>';
 const p15Dau = (ic, tieu, them = '') => '<div class="hop p15-hop" role="dialog" aria-modal="true" aria-labelledby="p15-t"><div class="hop-dau">'

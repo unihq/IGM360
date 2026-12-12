@@ -3,7 +3,9 @@
 (goiy, lichsu, hoc) giữ nguyên. Kèm 05 mã chữ 0.12.4 CDO rà lại (CPO tự áp): T7-01, T7-10, T7-05, T8-29,
 T1-25. 0 mạng, 0 CLI.
 """
+import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -34,6 +36,7 @@ def chuoi_js(s: str) -> list[str]:
                 i += 1
     return ra
 
+CUM = "(typeof giuCumTC === 'function' ? giuCumTC : String)"
 
 class KiemQd855(unittest.TestCase):
     @classmethod
@@ -75,6 +78,19 @@ class KiemQd855(unittest.TestCase):
         self.assertNotIn("CHU_BN.tenTrung,", a)
         self.assertIn("'Không hoàn tác được vì sổ đã có thay đổi mới hơn. {Gọi} sửa hoặc gỡ mục trực tiếp.'", a)
 
+
+    # CDO SOAT-QD855 (2)–(4): cụm "cuộc trò chuyện" không ngắt giữa dòng ở hộp báo (mọi câu qua bao()), công tắc N07, chú thích QR
+    def test_cum_khong_ngat(self):
+        a = self.app
+        self.assertIn("e.querySelector('span').textContent = " + CUM + "(t);", a)
+        self.assertIn("esc(" + CUM + "(C.N07))", a)
+        self.assertIn("esc(" + CUM + "(CHU_P13.N07))", a)
+        self.assertIn("esc(" + CUM + "(CHU_P15.qrGiai))", a)
+        i = a.index("function giuCumTC(s)"); ham = a[i:a.index("\n", i)]
+        ma = ham + "\nconsole.log(JSON.stringify([giuCumTC('Tự tóm cuộc trò chuyện dài'), giuCumTC('Cuộc trò chuyện được chia sẻ'),"
+        ma += " giuCumTC('Tìm tệp…')]));"
+        ra = json.loads(subprocess.run(["node", "-e", ma], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        self.assertEqual(ra, ["Tự tóm cuộc\u00a0trò\u00a0chuyện dài", "Cuộc\u00a0trò\u00a0chuyện được chia sẻ", "Tìm tệp…"])
 
 if __name__ == "__main__":
     unittest.main()
