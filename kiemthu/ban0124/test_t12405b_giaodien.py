@@ -117,6 +117,19 @@ class KiemT12405b(unittest.TestCase):
         self.assertTrue(ca(dict(gt, muc_tc=H(99.5, 40))))                      # mốc 99,5 cũ → báo
         self.assertTrue(ca(dict(gt, tc_nhom=H(62, 37.5))))                     # tiêu đề lệch hàng lọc → báo
 
+    # M05 tiêu đề nhóm (GitHub a7e1fd9 đỏ): chỉ đo icon nhóm svg.nhom-ic; TRÒ CHUYỆN không icon (QĐ674, bản vẽ QĐ842), nhóm khác 16
+    def test_s8_m05_nhom(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "giaodien"))
+        import maythu_ci as m
+        mjs = (Path(__file__).resolve().parents[1] / "giaodien" / "ca_giaodien.mjs").read_text(encoding="utf-8")
+        self.assertIn("i = b.querySelector('svg.nhom-ic');", mjs)
+        N = lambda ten, icon: {"ten": ten, "co": "13px", "icon": icon, "mau_chu": "rgb(1, 2, 3)", "stroke_icon": "rgb(1, 2, 3)" if icon else None}
+        ca = lambda ds: m.cham("M05", {"ten": "M05_p03", "kho": "1440x900", "chedo": "sang", "gt": {"nhom": ds}})
+        self.assertEqual(ca([N("TRÒ CHUYỆN", None), N("QUẢN TRỊ TMĐT", [16, 16])]), [])
+        self.assertTrue(ca([N("TRÒ CHUYỆN", [14, 14])]))    # có icon (vd. lấy nhầm mũi tên) → báo
+        self.assertTrue(ca([N("QUẢN TRỊ TMĐT", None)]))    # nhóm khác thiếu icon → báo
+
     # CPO tự quyết theo QĐ678 (CDO soát 72cccfe): dải icon cột 2 – nút Tìm đỉnh 125, tâm 143 thẳng mục Trò chuyện AI;
     # khung thấp 720 × 450: khối "Hiện thêm khi tới giai đoạn" không co dưới phần nút, không đè HỆ THỐNG (lỗi có từ 3c748a7)
     def test_dai_icon_va_gd_sau(self):

@@ -166,7 +166,7 @@ const DO_M05 = `(() => { ${CONG_CU}
   const vach = [...document.querySelectorAll('#khung *')].filter(vis).filter(e => { const s = getComputedStyle(e); const bl = parseFloat(s.borderLeftWidth), br = parseFloat(s.borderRightWidth), bt = parseFloat(s.borderTopWidth);
       const sh = s.boxShadow || ''; const q = sh.indexOf('inset') >= 0 ? sh.split('inset')[1].trim().split(' ') : null; const inset = q && parseFloat(q[0]) > 0 && parseFloat(q[1]) === 0;
       return (bl >= 2 && bl > br && bl > bt && s.borderLeftColor !== 'rgba(0, 0, 0, 0)') || inset; }).map(ten);
-  const nhom = [...document.querySelectorAll('nav.menu .nhom-nut')].filter(vis).map(b => { const t = b.querySelector('.nhom-ten'), i = b.querySelector('svg');
+  const nhom = [...document.querySelectorAll('nav.menu .nhom-nut')].filter(vis).map(b => { const t = b.querySelector('.nhom-ten'), i = b.querySelector('svg.nhom-ic');   // icon nhóm, không lấy mũi tên ˅ (T124-05 S8)
     const ri = i ? i.getBoundingClientRect() : null; const pa = i ? i.querySelector('path, rect, circle, line') : null;
     return {ten: (t ? t.innerText : b.innerText).trim(), co: getComputedStyle(t || b).fontSize, icon: ri ? [Math.round(ri.width), Math.round(ri.height)] : null,
       mau_chu: getComputedStyle(t || b).color, stroke_icon: pa ? getComputedStyle(pa).stroke : null}; });

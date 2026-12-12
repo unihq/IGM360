@@ -265,8 +265,9 @@ def cham(bai, d):
             kq.append("trang cuộn ngang")
         if g.get("so_vach_trai"):
             kq.append(f"vạch màu mép trái: {g['vach'][:2]}")
-        for n in g.get("nhom") or []:
-            if n.get("co") != "13px" or n.get("icon") != [16, 16] or (n.get("stroke_icon") and n["stroke_icon"] != n.get("mau_chu")):
+        for n in g.get("nhom") or []:   # QĐ674: icon 16 trước tên nhóm; nhóm TRÒ CHUYỆN không icon (QĐ674, bản vẽ QĐ842 VB_menu_tm)
+            icon_can = None if n.get("ten") == "TRÒ CHUYỆN" else [16, 16]
+            if n.get("co") != "13px" or n.get("icon") != icon_can or (n.get("stroke_icon") and n["stroke_icon"] != n.get("mau_chu")):
                 kq.append(f"nhóm {n.get('ten')}: cỡ {n.get('co')}, icon {n.get('icon')}, nét {n.get('stroke_icon')} / chữ {n.get('mau_chu')}")
     elif bai == "M06":
         for k in ("dau_man", "tc_hang", "logo"):
