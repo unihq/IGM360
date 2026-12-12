@@ -7035,6 +7035,8 @@ const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : S
   goThan: () => (typeof xh === 'function' ? xh : String)('AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.'), daGo: 'Đã gỡ mục tri thức.', daSua: 'Đã lưu mục tri thức.',   // T1-11…T1-13 TẠM
   lyDo: 'Lý do (không bắt buộc)', lyDoGy: () => (typeof xh === 'function' ? xh : String)('Ghi ngắn vì sao {gọi} sửa hoặc gỡ mục này'), luu: 'Lưu', huy: 'Hủy', noiDung: 'Nội dung',   // T2-01…T2-03
   hoanTac: 'Hoàn tác', dong: 'Đóng', lai: 'Quay lại', them: 'Thêm thao tác',
+  xemT: 'Mục tri thức',   // T1-30 TẠM (CDO cột A): tiêu đề hộp xem mục
+  chuaHetT: 'Chưa tìm hết', chuaHet: () => (typeof xh === 'function' ? xh : String)('Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu hẹp.'),   // T1-31 TẠM (CDO cột A)
   nguoiGhi: () => (typeof xh === 'function' ? xh : String)('{gọi} ghi'),   // T9-09 TẠM: nguồn mục người dùng ghi tay; sau "Nguồn: " viết thường như "trò chuyện"
   // T1-18…T1-25 TẠM (CDO cột A): câu báo theo mã máy chủ; hàm để mẫu xưng hô thay lúc hiện
   loi: {khoa_bimat: () => (typeof xh === 'function' ? xh : String)('Lý do có chuỗi giống mật khẩu hoặc khóa bí mật nên chưa lưu. {Gọi} xóa chuỗi đó rồi lưu lại.'),
@@ -7134,7 +7136,8 @@ function bnKq(x) {   // 01 kết quả tìm: tên tệp + đường thư mục c
 function bnVeCay() {
   const q = BN.q.trim();
   let ds;
-  if (q) ds = BN.kq === null ? '' : BN.kq.length ? BN.kq.map(bnKq).join('') : '<div class="bn-rong phu t13">' + esc(bnD(BN.kieu === 'noidung' ? CHU_BN.timRongNd : CHU_BN.timRong, {q})) + '</div>';
+  if (q) ds = (BN.kq === null ? '' : BN.kq.length ? BN.kq.map(bnKq).join('') : '<div class="bn-rong phu t13">' + esc(bnD(BN.kieu === 'noidung' ? CHU_BN.timRongNd : CHU_BN.timRong, {q})) + '</div>')
+    + (BN.kq !== null && BN.con ? '<div class="bn-chuahet" role="status">' + bnI('info', 'var(--phu)', 16) + '<span><b>' + esc(CHU_BN.chuaHetT) + '</b> · ' + cum(CHU_BN.chuaHet()) + '</span></div>' : '');   // T1-31: cờ con của máy chủ (trần 50 kết quả / tệp / byte / giây)
   else { const gh = BN.ghim.map(d => { const ten = d.split('/').pop(), cha = d.includes('/') ? d.slice(0, d.lastIndexOf('/')) : '';
       const x = (BN.cay[cha] || []).find(y => y.ten === ten) || {ten, loai: 'thumuc', chi_doc: false}; return bnN(x, d, 0); }).join('');
     ds = (gh ? gh + '<div class="bn-vach" role="separator"></div>' : '') + bnCay('', 0); }
@@ -7213,7 +7216,7 @@ function bnHopGo(ma) {
 function bnHopXem(ma) {   // T1-07b: nội dung đủ + dòng phụ; nguồn trò chuyện thì thêm lời trích (≤ 200 ký tự máy chủ cắt)
   const m = bnMucXem(ma); if (!m) return; const n = m.nguon || {};
   const tc = n.loai === 'trochuyen' && n.trich ? '<p class="phu t13 bn-trich-hop">' + esc(bnD(CHU_BN.trich, {'ngày': ngay(n.ngay), 'trích': n.trich})) + '</p>' : '';
-  bnHop('file-text', BN.chon.split('/').pop(), '<p class="bn-nd">' + esc(m.noidung) + '</p><div class="bn-meta">' + bnThe(m) + '</div>' + tc, '', CHU_BN.dong);
+  bnHop('file-text', CHU_BN.xemT, '<p class="bn-nd">' + esc(m.noidung) + '</p><div class="bn-meta">' + bnThe(m) + '</div>' + tc, '', CHU_BN.dong);
 }
 function bnDongHop() { const l = $('#h-bn'); if (l) l.hidden = true; BN.sua = null; BN.goMa = null; }
 // ---- ghi: 01 thao tác = 01 commit; báo + nút Hoàn tác (T1-12)
@@ -7240,7 +7243,7 @@ function bnVeGiu() { const o = $('#bn-tim'), dang = o && document.activeElement 
 async function bnTim() {
   const q = BN.q.trim(), lan = ++BN.lanTim; if (!q) return;
   let r; try { r = await bnApi('/tep/tim?q=' + encodeURIComponent(q) + '&kieu=' + BN.kieu); } catch (e) { if (lan === BN.lanTim) bnLoi(e); return; }
-  if (lan !== BN.lanTim || q !== BN.q.trim()) return; BN.kq = r.muc || []; bnVeGiu();
+  if (lan !== BN.lanTim || q !== BN.q.trim()) return; BN.kq = r.muc || []; BN.con = !!r.con; bnVeGiu();
 }
 // ---- bong bóng vùng cấm (CDO S4, bản vẽ VB_cam): bấm / rê ổ khóa → T7-09; điện thoại không rê được nên bấm
 function bnPop(o) { bnPopDong(); const goc = S.xem === 'mb' ? $('#app') : $('#khung'), rb = o.getBoundingClientRect();

@@ -49,7 +49,9 @@ class KiemT12405b(unittest.TestCase):
         for c in ("Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được", "AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.",
                   "Lý do (không bắt buộc)", "Phần mềm tự quản lý tệp này, không sửa, không xóa được.",
                   "Trích lời trò chuyện ngày {ngày}: “{trích}”", "locTen: 'Tên', locNd: 'Nội dung'", "Không có ghi chú nào chứa \"{q}\".",
-                  "moKhoa: 'Mở khóa', daKhoa: 'Đã khóa mục tri thức.', daMoKhoa: 'Đã mở khóa mục tri thức.'"):
+                  "moKhoa: 'Mở khóa', daKhoa: 'Đã khóa mục tri thức.', daMoKhoa: 'Đã mở khóa mục tri thức.'",
+                  "xemT: 'Mục tri thức'", "chuaHetT: 'Chưa tìm hết'",   # T1-30, T1-31 TẠM (CDO cột A)
+                  "Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu hẹp."):
             self.assertIn(c, self.khoi)
 
     # Tên bộ não lấy từ máy chủ (CPO 11/12 điểm 3 – không chữ cố định); tìm qua máy chủ, đoạn khớp qua esc() rồi mới in đậm

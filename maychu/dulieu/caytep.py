@@ -198,6 +198,36 @@ def doc(ma: str, duong: str, thumuc_dl=None) -> dict:
             "sua_duoc": not cd and p.suffix.lower() in DUOI_TAO}
 
 
+def _cat_trich(chu: str, i: int) -> str:
+    """Đoạn trích quanh chữ khớp: ≈ 20 ký tự trước (QA 12/12: từ khớp không bị cắt ở ô hẹp; mã tham khảo 40), ≈ 100 ký tự sau;
+    cắt ở ranh giới từ, đoạn bị cắt có "…" (CDO S6)."""
+    a, b = max(0, i - 20), min(len(chu), i + 100)
+    if a > 0:
+        j = chu.find(" ", a, i)
+        a = j + 1 if j >= 0 else a
+    if b < len(chu):
+        j = chu.rfind(" ", i, b)
+        b = j if j > i else b
+    return ("…" if a > 0 else "") + " ".join(chu[a:b].split()) + ("…" if b < len(chu) else "")
+
+
+_TEP_SO = frozenset({"suthat.md", "trithuc.md", "quyetdinh.md", "cauhoi.md"})   # 04 tệp sổ ở gốc bộ não (trithuc.TEP)
+
+
+def _khop_so(chu: str, ql: str) -> tuple:
+    """Tệp sổ: mục đầu tiên có chữ khớp trong nội dung → (dòng đầu của mục, trích từ nội dung). Dòng ngoài khuôn mục (chữ
+    anh tự ghi) tìm như tệp thường. Không khớp → (0, "")."""
+    from maychu.dulieu import trithuc
+    dong = 1
+    for loai, x in trithuc.doc_chu(chu)[0]:
+        bai = x.noidung if loai == "muc" else x
+        i = bai.casefold().find(ql)
+        if i >= 0:
+            return dong, _cat_trich(bai, i)
+        dong += 2 if loai == "muc" else 1
+    return 0, ""
+
+
 def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
     """Tìm tệp trong bộ não (bản vẽ QĐ842 chip Tên · Nội dung): `ten` khớp tên tệp không phân biệt dấu, nhiều từ khớp khi tên có
     đủ các từ; `noidung` khớp chữ thường trong tệp chữ ≤ 1 MB, trả dòng + đoạn trích. Không vào tên bắt đầu "." / "_" (`.git`,
@@ -241,11 +271,15 @@ def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
                     continue
                 so_byte += len(tho)   # byte thật trên đĩa (QA, CDA 6.37.38: len(chu) là số ký tự)
                 chu = tho.decode("utf-8", errors="ignore").replace("\r\n", "\n").replace("\r", "\n")   # như read_text
-                i = chu.casefold().find(ql)
-                if i < 0:
-                    continue
-                dong = chu.count("\n", 0, i) + 1
-                trich = " ".join(chu[max(0, i - 20):i + 100].split())   # QA 12/12: 20 ký tự trước (mã tham khảo 40) – từ khớp không bị cắt ở ô hẹp
+                if d == goc and ten in _TEP_SO:   # CDO S6: tệp sổ – chỉ tìm trong chữ của mục, không lộ ^tt-…, dotin…, @…, #…
+                    dong, trich = _khop_so(chu, ql)
+                    if not dong:
+                        continue
+                else:
+                    i = chu.casefold().find(ql)
+                    if i < 0:
+                        continue
+                    dong, trich = chu.count("\n", 0, i) + 1, _cat_trich(chu, i)
             if len(muc) >= TIM_TOIDA:
                 con = True
                 break

@@ -90,5 +90,25 @@ class KiemT12405c(NenP7):
         self.assertEqual((len(kq["muc"]), kq["con"]), (1, True))   # đếm ký tự (403 ≤ 450) sẽ đọc thêm tệp thứ 02
         self.assertEqual(kq["muc"][0]["dong"], 2)
 
+    def test_tep_so_chi_chu_muc(self):
+        """CDO S6: tìm Nội dung trong tệp sổ – trích từ chữ của mục, không lộ ^tt-…, dotin / coich / cohai, [loai], @…, #…;
+        dòng = dòng đầu của mục; khớp chỉ ở ký hiệu thì không ra kết quả; tệp sổ ở thư mục con tìm như tệp thường."""
+        from maychu.dulieu import trithuc
+        m1 = trithuc.Muc(loai="quyetdinh", noidung="Dừng nhập hàng A", ma="qd-00001", nhan=["mang/kd"], nguon="anh", tu="2026-12-01")
+        m2 = trithuc.Muc(loai="quyetdinh", noidung="Đối chiếu tồn kho mỗi thứ Hai trước khi chốt đơn", ma="qd-00002", nhan=["mang/kv"],
+                         nguon="anh", tu="2026-12-01", khoa=True, luongui=True)
+        (self.goc / "quyetdinh.md").write_text("# Quyết định\n" + trithuc.viet_muc(m1) + "\n" + trithuc.viet_muc(m2) + "\n", encoding="utf-8")
+        ds = [x for x in self.tim("đối chiếu", "noidung").json()["muc"] if x["duong"] == "quyetdinh.md"]
+        self.assertEqual(len(ds), 1)
+        self.assertEqual((ds[0]["dong"], ds[0]["trich"]), (4, "Đối chiếu tồn kho mỗi thứ Hai trước khi chốt đơn"))
+        for x in ("^qd-", "dotin", "cohai", "[quyetdinh]", "@", "#mang"):
+            self.assertNotIn(x, ds[0]["trich"])
+        self.assertFalse([x for x in self.tim("qd-00002", "noidung").json()["muc"] if x["duong"] == "quyetdinh.md"])
+        self.assertFalse([x for x in self.tim("mang/kv", "noidung").json()["muc"] if x["duong"] == "quyetdinh.md"])
+        self.assertTrue([x for x in self.tim("Quyết định", "noidung").json()["muc"] if x["duong"] == "quyetdinh.md"])   # dòng chữ thường
+        (self.goc / "Quy_trinh" / "quyetdinh.md").write_text("cohai: 0 ^tt-1 đối chiếu", encoding="utf-8")
+        d2 = [x for x in self.tim("đối chiếu", "noidung").json()["muc"] if x["duong"] == "Quy_trinh/quyetdinh.md"]
+        self.assertEqual(d2[0]["dong"], 1)
+
 if __name__ == "__main__":
     unittest.main()
