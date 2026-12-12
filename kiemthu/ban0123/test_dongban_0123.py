@@ -3,6 +3,8 @@ chờ anh duyệt "Có gì mới" ở bước duyệt gộp, đổi chữ thì s
 thức nằm ở tệp chỉ mục dựng lại được): "Nâng dữ liệu: không", giữ bản 5; Tóm tắt dưới 50 ký tự; cụm từ giữ liền (U+00A0); mục
 0.12.2 đọc được ngay sau; dòng nguồn mã bên thứ ba có ở giấy phép. 0 CLI thật, 0 mạng.
 """
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -10,16 +12,27 @@ from maychu.dulieu import khoitao
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
+# 0.12.4 (QĐ854): VERSION lên 0.12.4 – đọc VERSION, THAYDOI ở mốc main 0.12.3 (cùng cách test_dongban_0122); câu kiểm giữ
+# nguyên; bản 0.12.4 kiểm ở kiemthu/ban0124/test_dongban_0124.py
+MOC_0123 = "3c748a7"
 TOMTAT = 'Nền bộ não: sổ tri thức, sổ sự việc'
 DONG = ['Khi trò chuyện, AI nhận kèm tối đa 06 mục tri thức khớp câu hỏi, khung riêng với 06 đoạn tài liệu kho, có 02 chỗ cho rủi ro và cơ hội. Sổ tri thức còn trống – AI bắt đầu tự học từ bản 0.12.4.', 'Cảm xúc anh thả và câu trả lời anh ghim được ghi lại làm nguyên liệu cho bộ não tự học.', 'Gỡ 01 tài liệu khỏi kho thì mục tri thức chỉ dựa vào tài liệu đó tự hết hiệu lực.']
 
 
+def doc_moc(tc, tep):
+    r = subprocess.run(["git", "show", MOC_0123 + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        tc.skipTest("máy chạy không có commit mốc " + MOC_0123)
+    return r.stdout
+
+
+@unittest.skipUnless(shutil.which("git"), "máy không có git")
 class DongBan0123(unittest.TestCase):
     def test_version_0123(self):
-        self.assertEqual((GOC / "VERSION").read_text(encoding="utf-8").strip(), "0.12.3")
+        self.assertEqual(doc_moc(self, "VERSION").strip(), "0.12.3")
 
     def test_thaydoi_khop_version(self):
-        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        ds = capnhat.phan_tich_thaydoi(doc_moc(self, "THAYDOI.md"))
         self.assertEqual([m["ban"] for m in ds[:2]], ["0.12.3", "0.12.2"])   # mục mới nhất đứng đầu
         muc = ds[0]
         self.assertIs(muc["nang_dulieu"], False)

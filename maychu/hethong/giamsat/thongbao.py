@@ -76,7 +76,7 @@ LOAI = {
     # Khóa `hoc_boqua:<bộ não>` – 01 tin / bộ não (CDA 6.37.29 (2)); nguong = số nhóm, giatri = số mục
     "hoc_boqua": ("xem", "brain", "bonao", "bn-boqua", "Bộ não"),
 }
-# TẠM T8-27 (CDO Danhsach_Chu_Tam_0124, QĐ846): 02 dòng tin chuông bỏ qua; "03 lần", "học hỏng" không ngắt dòng
+# T8-27 (QĐ846, chữ duyệt QĐ854): 02 dòng tin chuông bỏ qua; "03 lần", "học hỏng" không ngắt dòng
 CHU_HOC_BOQUA = {"tin1": "{n} nhóm sự việc bị bỏ qua sau 03 lần học hỏng", "tin2": "{ten} · AI chưa học được {m} sự việc",
                  "chung": "Bộ não chung"}
 # TẠM T10-14 (bản vẽ VD3_03 cột A, CPO gom duyệt chữ cuối bản – QĐ723): dòng 1, dòng 2 tin chuông so token trước / sau.
@@ -693,7 +693,7 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
         return CHU_QUYTAC[loai]
     if loai == "quytac_chung_vuot":    # PD30 – QĐ641 (08); số lưu lúc quét = len(cat_phan_gui(lõi)) (G09)
         return CHU_QUYTAC[loai].format(n=_so_cham(gt), muc=_so_cham(ng))
-    if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 1 (TẠM)
+    if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 1 (QĐ854)
         return CHU_HOC_BOQUA["tin1"].format(n=_dem(ng)).replace("03 lần", _nb("03 lần")).replace("học hỏng", _nb("học hỏng"))
     if loai == "tk_khoa":   # T120-02 – CDO Chu_0120 dòng 2 cột A (QĐ807)
         ten = _ten_goi(sau) if sau.startswith("goi_") else (_ten_nguon_ai(d.get("dong_nguon_id")) or "Khóa API")
@@ -807,7 +807,7 @@ def _ts_doi(a, b) -> str:
 def _dong2(loai: str, khoa: str, d: dict | None = None, thumuc: Path | None = None) -> dict:
     """QĐ662 dòng 2 của tin sự kiện. Tên miền: chữ đủ ở máy chủ. Múi giờ: trả `mg` = [cũ, mới] + mã nước để giao diện ghi
     tên múi theo QĐ652 ("Việt Nam – Hồ Chí Minh (UTC+7)" – tên nước tiếng Việt do trình duyệt dịch, như ngăn Chung)."""
-    if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 2 (TẠM): tên bộ não · số mục
+    if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 2 (QĐ854): tên bộ não · số mục
         return {"phu": CHU_HOC_BOQUA["tin2"].format(ten=_ten_bonao(khoa.split(":", 1)[1], thumuc), m=_dem((d or {}).get("giatri")))}
     if loai == "token_truocsau":   # T10-14 dòng 2 (TẠM CHU_TS): Trò chuyện AI a → b token mỗi lượt (giảm x%) · Việc nền c → d (tăng y%)
         from maychu.hethong.mohinh import truocsau

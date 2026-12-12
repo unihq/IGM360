@@ -5894,7 +5894,7 @@ const CHU_TBL = {dem: (n, k) => hai(n) + ' loại' + (k ? ' · ' + hai(k) + ' đ
     congcu_la: 'Chặn công cụ lạ',   // PD35: F05-12 cột A – QĐ718 (anh "Duyệt cột A")
     token_truocsau: 'So token trước / sau',   // T10-14 (QĐ785): TẠM, CPO gom duyệt cuối bản
     tk_khoa: 'Tài khoản bị khóa',   // 0.12.0 T120-02: CDO Chu_0120 dòng 1 cột A (QĐ807)
-    hoc_boqua: 'Sự việc bị bỏ qua'}};   // 0.12.4 T124-13 (QĐ845): TẠM T8-28 – duyệt chữ cuối bản
+    hoc_boqua: 'Sự việc bị bỏ qua'}};   // 0.12.4 T124-13 (QĐ845): T8-28 cột A (QĐ854)
 async function napThongBaoCd() { D.tbl = await api('/thongbao/loai'); D.tbTamTat = !!D.tbl.tamtat; veThongBaoCd(); }   // nút Mở lại / Tạm tắt dùng trạng thái mới nhất
 function veThongBaoCd() {
   const g = $('#ngan-thongbao'); if (!g || !D.tbl) return; const C = CHU_TBL, ds = D.tbl.ds;
@@ -6923,7 +6923,7 @@ function khnMenuDong(nut) {
     + khnMuc('file-x', CHU_KHN.K11b, ' data-khn-viec="go"' + id));
 }
 // ---- 0.12.4 T124-12 M9 (QĐ841; bản vẽ CDO 155 M9 – m9_hd, m9_hoc, m9_rong, m9_them, m9_tl, m9_tl_them, m9_tl_tai, m9_tl_link, m9_tl_menu, m9_moi;
-// chữ TẠM T9-01…T9-22, duyệt 01 lần cuối bản): khung thư mục 03 thẻ Hướng dẫn · Đã học · Tài liệu trên ngăn kho đã duyệt (QĐ818–QĐ825).
+// chữ T9-01…T9-22 duyệt QĐ854): khung thư mục 03 thẻ Hướng dẫn · Đã học · Tài liệu trên ngăn kho đã duyệt (QĐ818–QĐ825).
 // Máy chủ có sẵn: /nhomtc/{ma}/huongdan (+ mã bộ não) · /dahoc · /tailieu · /tailieu/{h16}/ghim; tìm tệp bộ não /bonao/{ma}/tep/tim.
 // Phần lấy từ mã nguồn bên thứ ba (commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): khung project 03 thẻ –
 // viết lại: ô hướng dẫn tự lưu sau 0,8 giây ngừng gõ và khi rời ô, đếm n/4.000; danh sách đã học (nội dung, nhãn loại, nguồn · ngày) +
@@ -7422,26 +7422,26 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     && !(ev.target && ev.target.id === 'khn-tenmoi')) khnDong(); }, true);   // M9: Esc trong ô đổi tên chỉ bỏ đổi tên
 }
 // </KHO>
-// <BONAO> 0.12.4 T124-05 (QĐ469, QĐ470, QĐ473, QĐ476, QĐ483, QĐ507, QĐ839; bản vẽ CDO 155 M1–M3 đã duyệt QĐ842; chữ TẠM
-// T1-01…T1-13, T2-01…T2-03, T7-01, T7-09, T7-10 – duyệt 01 lần cuối bản): màn Bộ não › Tệp tin. Cây thư mục thật của bộ não
+// <BONAO> 0.12.4 T124-05 (QĐ469, QĐ470, QĐ473, QĐ476, QĐ483, QĐ507, QĐ839; bản vẽ CDO 155 M1–M3 đã duyệt QĐ842; chữ
+// T1-01…T1-13, T2-01…T2-03, T7-01, T7-09, T7-10 duyệt QĐ854): màn Bộ não › Tệp tin. Cây thư mục thật của bộ não
 // (đường cây tệp T124-09 máy chủ, chỉ đọc ở task này) + sổ tri thức 04 tệp (xem, sửa, gỡ, luôn gửi, hoàn tác – /bonao/{ma}/trithuc).
 // Chỉ Chủ (QĐ483, CDA S7): vai khác không có lối vào; máy chủ vẫn chặn 403. Chữ từ tệp luôn qua esc() (CDA: dòng có <script>).
 // Bổ sung (CPO 11/12): tìm Tên · Nội dung qua máy chủ (/tep/tim, T7-02, T7-10); tên bộ não lấy từ máy chủ; bấm mục mở hộp xem có
 // lời trích (T1-07b); QĐ848 Khóa / Mở khóa ở menu ⋯ mục (T1-14…T1-17; icon lock-open QĐ849).
-const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : String)('Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được'),   // T1-01 TẠM
+const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : String)('Điều AI tự học từ trò chuyện, tài liệu kho · {gọi} xem, sửa, gỡ được'),   // T1-01 (QĐ854)
   tep: 'Tệp tin', tim: 'Tìm ghi chú…', timRong: 'Không có ghi chú nào tên khớp "{q}".', timRongNd: 'Không có ghi chú nào chứa "{q}".', locTen: 'Tên', locNd: 'Nội dung', cam: 'Phần mềm tự quản lý tệp này, không sửa, không xóa được.',   // T7-01, T7-10, T7-09
-  soMuc: '{n} mục đang hiệu lực', soCho: ' · {c} mục chờ rà', choRa: 'Chờ rà', luonGui: 'Ưu tiên', khoa: 'Khóa', hetHl: 'Hết hiệu lực',   // T1-02…T1-06 TẠM; QĐ850 nhãn / menu dấu @luongui = "Ưu tiên"
-  nguon: 'Nguồn: {tên}', tc: 'trò chuyện {ngày}', tu: 'từ {ngày}', rr: 'Rủi ro', ch: 'Cơ hội',   // T1-07 TẠM; S13 (QĐ570)
-  trich: 'Trích lời trò chuyện ngày {ngày}: “{trích}”',   // T1-07b TẠM
-  moKhoa: 'Mở khóa', daKhoa: 'Đã khóa mục tri thức.', daMoKhoa: 'Đã mở khóa mục tri thức.',   // T1-14…T1-17 TẠM (QĐ848)
-  sua: 'Sửa', thoiGui: 'Bỏ ưu tiên',   /* QĐ850 */ go: 'Gỡ', suaT: 'Sửa mục tri thức', goT: 'Gỡ mục này?',   // T1-08…T1-10 TẠM
-  goThan: () => (typeof xh === 'function' ? xh : String)('AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.'), daGo: 'Đã gỡ mục tri thức.', daSua: 'Đã lưu mục tri thức.',   // T1-11…T1-13 TẠM
+  soMuc: '{n} mục đang hiệu lực', soCho: ' · {c} mục chờ rà', choRa: 'Chờ rà', luonGui: 'Ưu tiên', khoa: 'Khóa', hetHl: 'Hết hiệu lực',   // T1-02…T1-06 (QĐ854); QĐ850 nhãn / menu dấu @luongui = "Ưu tiên"
+  nguon: 'Nguồn: {tên}', tc: 'trò chuyện {ngày}', tu: 'từ {ngày}', rr: 'Rủi ro', ch: 'Cơ hội',   // T1-07 (QĐ854); S13 (QĐ570)
+  trich: 'Trích lời trò chuyện ngày {ngày}: “{trích}”',   // T1-07b (QĐ854)
+  moKhoa: 'Mở khóa', daKhoa: 'Đã khóa mục tri thức.', daMoKhoa: 'Đã mở khóa mục tri thức.',   // T1-14…T1-17 (QĐ848, QĐ854)
+  sua: 'Sửa', thoiGui: 'Bỏ ưu tiên',   /* QĐ850 */ go: 'Gỡ', suaT: 'Sửa mục tri thức', goT: 'Gỡ mục này?',   // T1-08…T1-10 (QĐ854)
+  goThan: () => (typeof xh === 'function' ? xh : String)('AI không dùng mục này nữa. {Gọi} hoàn tác được ngay sau khi gỡ.'), daGo: 'Đã gỡ mục tri thức.', daSua: 'Đã lưu mục tri thức.',   // T1-11…T1-13 (QĐ854)
   lyDo: 'Lý do (không bắt buộc)', lyDoGy: () => (typeof xh === 'function' ? xh : String)('Ghi ngắn vì sao {gọi} sửa hoặc gỡ mục này'), luu: 'Lưu', huy: 'Hủy', noiDung: 'Nội dung',   // T2-01…T2-03
   hoanTac: 'Hoàn tác', dong: 'Đóng', lai: 'Quay lại', them: 'Thêm thao tác',
-  xemT: 'Mục tri thức',   // T1-30 TẠM (CDO cột A): tiêu đề hộp xem mục
-  chuaHetT: 'Chưa tìm hết', chuaHet: () => (typeof xh === 'function' ? xh : String)('Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu\u00a0hẹp.'),   // S9: không ngắt cụm "thu hẹp"   // T1-31 TẠM (CDO cột A)
-  nguoiGhi: () => (typeof xh === 'function' ? xh : String)('{gọi} ghi'),   // T9-09 TẠM: nguồn mục người dùng ghi tay; sau "Nguồn: " viết thường như "trò chuyện"
-  // T1-18…T1-25 TẠM (CDO cột A): câu báo theo mã máy chủ; hàm để mẫu xưng hô thay lúc hiện
+  xemT: 'Mục tri thức',   // T1-30 cột A (QĐ854): tiêu đề hộp xem mục
+  chuaHetT: 'Chưa tìm hết', chuaHet: () => (typeof xh === 'function' ? xh : String)('Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu\u00a0hẹp.'),   // S9: không ngắt cụm "thu hẹp"   // T1-31 cột A (QĐ854)
+  nguoiGhi: () => (typeof xh === 'function' ? xh : String)('{gọi} ghi'),   // T9-09 (QĐ854): nguồn mục người dùng ghi tay; sau "Nguồn: " viết thường như "trò chuyện"
+  // T1-18…T1-25 cột A (QĐ854): câu báo theo mã máy chủ; hàm để mẫu xưng hô thay lúc hiện
   loi: {khoa_bimat: () => (typeof xh === 'function' ? xh : String)('Lý do có chuỗi giống mật khẩu hoặc khóa bí mật nên chưa lưu. {Gọi} xóa chuỗi đó rồi lưu lại.'),
     chen_lenh: () => (typeof xh === 'function' ? xh : String)('Lý do có câu giống lệnh cho AI nên chưa lưu. {Gọi} viết lại lý do.'),
     qua_dai: () => 'Chữ dài quá mức nên chưa lưu: nội dung tối đa 1.000, lý do tối đa 300 ký tự.',
@@ -7451,12 +7451,12 @@ const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : S
     da_du: () => (typeof xh === 'function' ? xh : String)('Đã đủ 03 mục ưu tiên. {Gọi} bỏ ưu tiên 01 mục khác trước.'),   // QĐ850
     da_doi: () => 'Không hoàn tác được vì sổ đã có thay đổi mới hơn.'},
   daBat: 'Đã ưu tiên.', daTat: 'Đã bỏ ưu tiên.', daHt: 'Đã hoàn tác.',
-  taoTep: 'Tạo tệp', taoTm: 'Tạo thư mục con', ghimDau: 'Ghim lên đầu', boGhim: 'Bỏ ghim', moSan: 'Luôn mở sẵn', thoiMoSan: 'Thôi mở sẵn',   // T7-03 TẠM
-  taiTm: 'Tải thư mục', doiTen: 'Đổi tên', xoa: 'Xóa', tenTep: 'Tên tệp mới', tenTm: 'Tên thư mục mới', tao: 'Tạo',   // T7-03, T7-04 TẠM
-  tenRong: 'Tên chưa có chữ.', tenTrung: 'Đã có "{tên}" trong thư mục này.',   // T7-05 TẠM
-  tenWin: () => (typeof xh === 'function' ? xh : String)('"{tên}" là tên Windows dành riêng. {Gọi} đặt tên khác.'),   // T7-05b TẠM
-  xoaTepT: 'Xóa "{tên}"?', xoaTmT: 'Xóa "{tên}" và {n} tệp bên trong?', xoaThan: () => (typeof xh === 'function' ? xh : String)('{Gọi} hoàn tác được ngay sau khi xóa.'),   // T7-06, T7-07 TẠM
-  daXoa: 'Đã xóa "{tên}".'};   // T7-08 TẠM   // QĐ850 (T1-26, T1-27); T1-28 TẠM
+  taoTep: 'Tạo tệp', taoTm: 'Tạo thư mục con', ghimDau: 'Ghim lên đầu', boGhim: 'Bỏ ghim', moSan: 'Luôn mở sẵn', thoiMoSan: 'Thôi mở sẵn',   // T7-03 (QĐ854)
+  taiTm: 'Tải thư mục', doiTen: 'Đổi tên', xoa: 'Xóa', tenTep: 'Tên tệp mới', tenTm: 'Tên thư mục mới', tao: 'Tạo',   // T7-03, T7-04 (QĐ854)
+  tenRong: 'Tên chưa có chữ.', tenTrung: 'Đã có "{tên}" trong thư mục này.',   // T7-05 (QĐ854)
+  tenWin: () => (typeof xh === 'function' ? xh : String)('"{tên}" là tên Windows dành riêng. {Gọi} đặt tên khác.'),   // T7-05b (QĐ854)
+  xoaTepT: 'Xóa "{tên}"?', xoaTmT: 'Xóa "{tên}" và {n} tệp bên trong?', xoaThan: () => (typeof xh === 'function' ? xh : String)('{Gọi} hoàn tác được ngay sau khi xóa.'),   // T7-06, T7-07 (QĐ854)
+  daXoa: 'Đã xóa "{tên}".'};   // T7-08 (QĐ854)   // QĐ850 (T1-26, T1-27); T1-28 (QĐ854)
 const BN_TRI = {'suthat.md': 'suthat', 'trithuc.md': 'trithuc', 'quyetdinh.md': 'quyetdinh', 'cauhoi.md': 'cauhoi'};   // 04 tệp sổ ở gốc bộ não
 const BN_TRAN = {lydo: 300, noidung: 1000};   // máy chủ: sotrithuc.TRAN_LYDO, trithuc.TRAN_NOIDUNG
 const BN = {the: 'tep', hoc: null, bq: null, gsHet: false, nkHet: false, cuon: null, ma: 'chung', ten: '', cay: {}, ghim: [], mo: new Set(), moSan: new Set(), chon: '', xem: null, q: '', kieu: 'ten', kq: null, lanTim: 0, tH: 0, het: false, man: 'cay', lan: 0, sua: null, goMa: null};
@@ -7777,30 +7777,30 @@ function bnPopDong() { $$('.bn-pop').forEach(x => x.remove()); }
 // 2680–2875 `renderLearn` (chỉ số, Hoàn tác lần học gần nhất, nhật ký học) – lấy bố cục qua bản vẽ CDO 155 M8, viết lại: 04 ô số
 // theo bản vẽ (không số token), không nút Học ngay / Dừng / cấu hình (chưa có QĐ), thêm khối báo nhóm bị bỏ qua (T124-13).
 const CHU_HOC = {the: 'Tự học',   // QĐ469 (tên màn theo ảnh 111)
-  m1: 'Mục tri thức', m2: 'Mẻ học hôm nay', m3: 'Lần ghi sổ', m4: 'Lượt AI hôm nay',   // T8-01…T8-04 TẠM
-  gs: 'Lần ghi sổ gần đây', nk: 'Nhật ký học', undo: 'Hoàn tác lần học gần nhất', dangHoc: 'Đang học…',   // T8-06…T8-09 TẠM
-  me: 'Mẻ học · thêm {a}, sửa {b}, hết hiệu lực {c}',   // T8-10 TẠM
-  get anhSua() { return (typeof xh === 'function' ? xh : String)('{Gọi} sửa 01 mục'); },   // T8-11 TẠM
+  m1: 'Mục tri thức', m2: 'Mẻ học hôm nay', m3: 'Lần ghi sổ', m4: 'Lượt AI hôm nay',   // T8-01…T8-04 (QĐ854)
+  gs: 'Lần ghi sổ gần đây', nk: 'Nhật ký học', undo: 'Hoàn tác lần học gần nhất', dangHoc: 'Đang học…',   // T8-06…T8-09 (QĐ854)
+  me: 'Mẻ học · thêm {a}, sửa {b}, hết hiệu lực {c}',   // T8-10 (QĐ854)
+  get anhSua() { return (typeof xh === 'function' ? xh : String)('{Gọi} sửa 01 mục'); },   // T8-11 (QĐ854)
   get anhGo() { return (typeof xh === 'function' ? xh : String)('{Gọi} gỡ 01 mục'); },
-  get uuTien() { return (typeof xh === 'function' ? xh : String)('{Gọi} ưu tiên 01 mục'); },   // T8-31…T8-35 TẠM (CDO HOI-T12411-2)
+  get uuTien() { return (typeof xh === 'function' ? xh : String)('{Gọi} ưu tiên 01 mục'); },   // T8-31…T8-35 (CDO HOI-T12411-2, QĐ854)
   get boUuTien() { return (typeof xh === 'function' ? xh : String)('{Gọi} bỏ ưu tiên 01 mục'); },
   get khoa() { return (typeof xh === 'function' ? xh : String)('{Gọi} khóa 01 mục'); },
   get moKhoa() { return (typeof xh === 'function' ? xh : String)('{Gọi} mở khóa 01 mục'); },
   get htTt() { return (typeof xh === 'function' ? xh : String)('{Gọi} hoàn tác 01 thao tác'); },
   hetNguon: 'Mục tri thức hết hiệu lực vì tài liệu nguồn đã gỡ',
   get ghiChu() { return (typeof xh === 'function' ? xh : String)('{Gọi} thêm 01 ghi chú ở thư mục {tên}'); },
-  get ghiChuXoa() { return (typeof xh === 'function' ? xh : String)('{Gọi} thêm 01 ghi chú ở thư mục đã xóa'); },   // TẠM CTO – chờ CDO: thư mục đã xóa
+  get ghiChuXoa() { return (typeof xh === 'function' ? xh : String)('{Gọi} thêm 01 ghi chú ở thư mục đã xóa'); },   // T8-34b (QĐ854): thư mục đã xóa
   get htMe() { return (typeof xh === 'function' ? xh : String)('{Gọi} hoàn tác lần học lúc {giờ}'); },
-  khac: 'Cập nhật sổ tri thức',   // TẠM CTO: lần ghi sổ không thuộc loại nào ở trên
-  nkDong: 'Học {n} cuộc trò chuyện · {m} lượt AI · thêm {a}, sửa {b}',   // T8-12 TẠM (số theo CPO HOI-T12411-1)
+  khac: 'Cập nhật sổ tri thức',   // T8-36 (QĐ854): lần ghi sổ không thuộc loại nào ở trên
+  nkDong: 'Học {n} cuộc trò chuyện · {m} lượt AI · thêm {a}, sửa {b}',   // T8-12 (số theo CPO HOI-T12411-1, QĐ854)
   nkLoi: 'Mẻ học dừng: AI không trả lời, mẻ sau học lại', nkHoan: 'Mẻ học hoãn: AI đã hết hạn mức, mẻ sau học lại',   // T8-13, T8-16
   nkJson: 'Mẻ học dừng: AI trả lời không đúng mẫu, mẻ sau học lại', nkGhi: 'Mẻ học dừng: chưa ghi được sổ tri thức, mẻ sau học lại',   // T8-17, T8-18
   nkBo: 'Bỏ qua {n} sự việc sau 03 lần học hỏng',   // T8-19
   rongGs: 'Chưa có lần học nào.', rongNk: 'Chưa có nhật ký học.', xemThem: 'Xem thêm',   // T8-14
   daUndo: 'Đã hoàn tác lần học lúc {giờ}.',   // T8-15
-  get daDoi() { return (typeof xh === 'function' ? xh : String)('Không hoàn tác được vì sổ tri thức đã thay đổi sau lần học này. {Gọi} sửa hoặc gỡ mục ở màn Tệp tin.'); },   // T8-29 TẠM
-  get dangChan() { return (typeof xh === 'function' ? xh : String)('Bộ não đang học nên chưa hoàn tác được. {Gọi} thử lại khi mẻ học xong.'); },   // T8-30 TẠM
-  bqT: '{n} nhóm sự việc bị bỏ qua sau 03 lần học hỏng',   // T8-20 TẠM
+  get daDoi() { return (typeof xh === 'function' ? xh : String)('Không hoàn tác được vì sổ tri thức đã thay đổi sau lần học này. {Gọi} sửa hoặc gỡ mục ở màn Tệp tin.'); },   // T8-29 (QĐ854)
+  get dangChan() { return (typeof xh === 'function' ? xh : String)('Bộ não đang học nên chưa hoàn tác được. {Gọi} thử lại khi mẻ học xong.'); },   // T8-30 (QĐ854)
+  bqT: '{n} nhóm sự việc bị bỏ qua sau 03 lần học hỏng',   // T8-20 (QĐ854)
   get bqG() { return (typeof xh === 'function' ? xh : String)('AI chưa học được các sự việc này. {Gọi} nhờ AI xem nguyên nhân hoặc cho học lại.'); },   // T8-21
   bqD: '{n} sự việc', bqLy: 'Lý do: {lý do}',   // T8-22
   lyDo: {json_hong: 'AI trả lời không đúng mẫu', loi_ghi: 'chưa ghi được sổ tri thức', loi: 'lỗi khi gọi AI'},
@@ -7829,7 +7829,7 @@ function hocDongGs(x) {   // 01 lần ghi sổ: loại + giờ + tệp sổ đã
   return '<div class="bn-dg">' + bnI('list-checks', 'var(--phu)', 16) + '<div class="bn-ct"><div>' + cum(hocN(c)) + '</div><div class="phu">' + esc([hocLuc(x.luc)].concat(x.tep || []).join(' · ')) + '</div></div></div>';
 }
 function hocChuNk(x) {   // 01 mẻ trong nhật ký học: [icon, màu, chữ]
-  if (x.kq === 'xong' && x.me === 'ra') return ['circle-check', 'var(--dat)', bnD(CHU_HOC.me, {a: hai(0), b: hai(x.sua || 0), c: hai(x.het || 0)})];   // mẻ rà – TẠM theo T8-10 (HOI-T12411-2)
+  if (x.kq === 'xong' && x.me === 'ra') return ['circle-check', 'var(--dat)', bnD(CHU_HOC.me, {a: hai(0), b: hai(x.sua || 0), c: hai(x.het || 0)})];   // mẻ rà – theo T8-10 (QĐ854) (HOI-T12411-2)
   if (x.kq === 'xong') {   // T8-12: vế thiếu số trong tệp nhật ký (mẻ cũ) thì bỏ vế đó
     const v = bnD(CHU_HOC.nkDong, {n: hai(x.cuoc), m: hai(x.luot_ai), a: hai(x.moi || 0), b: hai(x.thay || 0)}).split(' · ');
     return ['circle-check', 'var(--dat)', v.filter((_, i) => i > 1 || Number.isInteger(i ? x.luot_ai : x.cuoc)).join(' · ')]; }

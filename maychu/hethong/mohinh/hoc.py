@@ -801,7 +801,7 @@ def hoan_tac_me(ma: str, tep, vaitro: str | None, thumuc=None) -> dict:
     return {"commit": kq["commit"], "luc": _luc_tep(tep)}
 
 # Nút "Nhờ AI xử lý" (QĐ844; CDA 6.37.22, 6.37.29 (3)): khối ẩn 01 lượt – ghép vào khung bộ não của lượt Trò chuyện, không
-# lưu vào tin, 0 cột. Chữ gửi AI (không hiện trên giao diện); lý do = nửa sau T8-17 / T8-18, mã loi TẠM (T8-22)
+# lưu vào tin, 0 cột. Chữ gửi AI (không hiện trên giao diện); lý do = nửa sau T8-17 / T8-18, mã loi (T8-22, QĐ854)
 CHU_NHO = {
     "dau": ("NGƯỜI DÙNG NHỜ XEM CÁC NHÓM MẺ HỌC BỘ NÃO ĐÃ BỎ QUA. Mẻ học bộ não {ten} đã bỏ qua các nhóm dưới đây sau 03 lần"
             " học hỏng. Giải thích ngắn nguyên nhân có thể có và cách xử lý. Muốn học lại thì người dùng bấm Học lại ở trang Bộ"

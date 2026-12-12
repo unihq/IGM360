@@ -3,6 +3,18 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.4
+Tóm tắt: Bộ não: cây tệp, thư mục, AI tự học
+Nâng dữ liệu: có
+- Mục "Bộ não" mới trên thanh trái, ngay sau Trò chuyện AI, có 02 thẻ Tệp tin và Tự học.
+- Tệp tin: cây tệp của bộ não – tạo tệp, tạo thư mục con, ghim, luôn mở sẵn, tải thư mục, đổi tên, xóa (hoàn tác được); tìm theo Tên hoặc Nội dung.
+- Sổ tri thức: xem từng mục AI đã học; sửa, gỡ (ghi lý do nếu muốn), Ưu tiên tối đa 03 mục để AI luôn đọc trước, Khóa / Mở khóa; mọi thao tác hoàn tác được.
+- AI tự học từ trò chuyện: khi nhắn lại sau lúc nghỉ, khi trò chuyện liền thì 02 giờ 01 lần, khi nhờ ghi nhớ thì học ngay. Không gửi tin vào khung trò chuyện.
+- Trang Tự học: 04 số, các lần ghi sổ gần đây, nhật ký học, nút Hoàn tác lần học gần nhất (chỉ Chủ). Sự việc học hỏng 03 lần thì có chuông và khối báo với nút Nhờ AI xử lý, Học lại.
+- Thư mục trò chuyện: menu ⋯ thêm Đổi icon (28 icon) và Xóa thư mục – các cuộc trò chuyện ra ngoài thư mục, tài liệu kho của thư mục được gỡ.
+- Khung thư mục 03 thẻ Hướng dẫn · Đã học · Tài liệu: hướng dẫn riêng ghép vào mọi lượt; ghim tài liệu để AI đọc trước; thêm tài liệu từ máy, từ Bộ não hoặc dán link.
+- Khi trả lời, AI tự mở tệp trong bộ não khi cần. Thay tài liệu bằng bản mới thì mục tri thức dựa vào bản cũ được học lại: giữ, sửa hoặc hết hiệu lực.
+
 ## 0.12.3
 Tóm tắt: Nền bộ não: sổ tri thức, sổ sự việc
 Nâng dữ liệu: không
