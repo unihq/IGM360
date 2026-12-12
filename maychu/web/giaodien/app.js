@@ -2781,7 +2781,7 @@ function p14MoMenu(nut, ma, diem, ve) {   // ve: quay lại menu chính từ men
   e.style.position = 'fixed'; e.style.right = 'auto'; e.style['left'] = v['left'] + 'px'; e.style['top'] = v['top'] + 'px';
   const dau = e.querySelector('[role^="menuitem"]'); if (dau) dau.focus(); }
 const p14Viec = khoa => { const m = p14Muc({}).concat([['boGhim', '', CHU_P14B.boGhim], ['daDoc', '', CHU_P14B.daDoc], ['nen', '', CHU_P13.N07],
-    ['vaoNhom', '', CHU_TC['3'][1]], ['taoNhom', '', CHU_TC['2'][2]], ['xoaVinhVien', '', CHU_P14F.xvv]]).find(y => y && y[0] === khoa);
+    ['vaoNhom', '', CHU_TC['3'][1]], ['taoNhom', '', CHU_TC['2'][2]], ['xoaVinhVien', '', CHU_P14F.xvv], ['doiIcon', '', CHU_M6IC.doiIcon]]).find(y => y && y[0] === khoa);
   return m ? m[2].replace(' ▸', '').toLowerCase() : khoa; };
 async function p14Lam(khoa, f) {   // lỗi → P14-03 (role=alert qua bao 'loi'); 401 → trang đăng nhập tự xử lý
   try { await f(); return true; } catch (e) { if (e.status !== 401) bao(CHU_P14B.loi.replace('{việc}', p14Viec(khoa)), 'loi'); return false; } }
@@ -2896,9 +2896,18 @@ const p14TenNhom = id => ((D.nhom || []).find(n => n.id === id) || {}).ten;
 const p14HtmlLoc = () => '<button type="button" class="tc-loc-nut" data-p14-loc aria-haspopup="menu"><span>' + esc((P14.nhom && p14TenNhom(P14.nhom)) || CHU_TC['2'][0]) + '</span>'
   + icoMau(ICON['chevron-down'], 'var(--phu)', 16) + '</button><button type="button" class="nut-ico tc-loc-tm" data-p14-taonhom aria-label="' + esc(CHU_TC['2'][2])
   + '" title="' + esc(CHU_TC['2'][2]) + '">' + icoMau(ICON.folder, 'var(--phu)', 18) + '</button>';
+// QĐ851: 28 icon thư mục (bảng chọn "Đổi icon" ở khối KHO); hàng thư mục vẽ icon đã chọn
+const M6_ICON = [['store', 'Shop'], ['package', 'Hàng hóa'], ['boxes', 'Combo'], ['barcode', 'Mã vạch'], ['warehouse', 'Kho'], ['truck', 'Nhà cung cấp'],
+  ['network', 'Kênh bán'], ['building-2', 'Công ty'], ['users', 'Nhân viên'], ['map-pin', 'Khu vực'], ['graduation-cap', 'Kỹ năng'], ['workflow', 'Quy trình'],
+  ['goal', 'Kế hoạch'], ['target', 'Mục tiêu'], ['circle-dollar-sign', 'Dòng tiền'], ['banknote', 'Sổ quỹ'], ['wallet', 'Lương'], ['landmark', 'Ngân hàng'],
+  ['receipt', 'Hóa đơn'], ['calendar', 'Kỳ'], ['file-spreadsheet', 'Bảng tính'], ['file-text', 'Văn bản'], ['database', 'Dữ liệu'], ['server', 'Máy chủ'],
+  ['brain-circuit', 'AI'], ['globe', 'Trang web'], ['messages-square', 'Kênh nhắn'], ['wrench', 'Công cụ']];   // TAM T6-11 (tên = nghĩa ở từ điển icon 5.17; graduation-cap = Kỹ năng theo QĐ643 – CPO 12/12)
+const m6IcNhom = ic => ICON[M6_ICON.some(x => x[0] === ic) ? ic : 'folder'];   // icon hàng thư mục: chỉ 28 icon của bảng, còn lại folder
 const p14HtmlNhom = () => !(D.nhom || []).length || P14.xem ? '' : '<div class="nhom-ht">' + esc(CHU_P14C.nhomTieu) + '</div>' + D.nhom.map(n =>
-  '<div class="ht-hang xem khn-tm"><button type="button" class="ht ht-nhom' + (P14.nhom === n.id ? ' on' : '') + '" data-p14-nhom="' + esc(n.id) + '">' + icoMau(ICON.folder, 'var(--phu)', 16)
-  + '<span>' + esc(n.ten) + '</span><span class="ht-so">' + esc(String(n.so || 0).padStart(2, '0')) + '</span></button>'
+  '<div class="ht-hang xem khn-tm"><button type="button" class="ht ht-nhom' + (P14.nhom === n.id ? ' on' : '') + '" data-p14-nhom="' + esc(n.id) + '">' + icoMau(m6IcNhom(n.icon), 'var(--phu)', 16)   // QĐ851: icon đã chọn
+  + '<span>' + esc(n.ten) + '</span>' + (n.ghim_luc ? '<span class="ht-ghim" role="img" aria-label="' + esc(CHU_TC['12'][0]) + '" title="' + esc(CHU_TC['12'][0]) + '">'
+    + icoMau(ICON.pin, 'var(--xanh-chu)', 14) + '</span>' : '')   // QĐ834 (như mã gốc): dấu ghim sau tên, luôn hiện – giải thích thứ tự danh sách
+  + '<span class="ht-so">' + esc(String(n.so || 0).padStart(2, '0')) + '</span></button>'
   + '<button type="button" class="nut-ico ht-ba" data-khn-tm="' + esc(n.id) + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">'   // T121b-06 T2: menu ⋯ thư mục → "Tài liệu"
   + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button></div>').join('');
 function p14HtmlCon(x) {   // menu con "Chuyển vào thư mục ▸": ← về menu chính · các thư mục (thư mục đang ở được đánh dấu) · ra khỏi thư mục (CHU_TC.chua_xep) · Tạo thư mục
@@ -6822,30 +6831,67 @@ const CHU_M6 = {
   nut: "Xóa thư mục",   // TAM T6-08 (nút chính; nút phụ "Hủy" dùng lại)
   khongHt: "Không hoàn tác được. Muốn dùng lại tài liệu thì nạp lại từ Google Drive.",   // TAM T6-09 (m > 0 hoặc k > 0)
 };
-function khnMenuTm(nut) {   // Ghim lên đầu / Bỏ ghim · Đổi tên · Tài liệu │ Xóa (T6-01); "Đổi icon" (T6-02) chờ bản vẽ bảng chọn icon
+// QĐ851 (bản vẽ VB_m6_icon / VB_m6_icon_rong): bảng chọn icon thư mục – 28 icon trong từ điển 5.17, lưới 07 cột, ô lọc, "Bỏ icon" về icon thư mục.
+// Phần lấy từ mã nguồn bên thứ ba (commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): bảng chọn icon `pickIcon` –
+// viết lại: đóng menu ⋯, bảng mới cùng neo nút ⋯; ô lọc theo tên, lọc không ra thì 01 dòng báo; bấm ô → lưu rồi đóng. Đã đổi: tên lọc là tên
+// tiếng Việt (T6-11), không phải tên icon; lưu qua POST /nhomtc/{ma}/ten có sẵn (trường icon, 0 cột mới); "Bỏ icon" lưu 'folder'.
+const CHU_M6IC = {
+  doiIcon: "Đổi icon",   // TAM T6-02
+  loc: "Lọc theo tên icon", bo: "Bỏ icon", rong: "Không có icon nào tên chứa \"{q}\".",   // TAM T6-10
+};
+ICON['palette'] = ICON['palette'] || svgLucide('palette', ['M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z',
+  '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />', '<circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />',
+  '<circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />', '<circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />']);   // Lucide (ISC) – bản vẽ Banve_Cuoi dòng 85
+function khnMenuTm(nut) {   // Ghim lên đầu / Bỏ ghim · Đổi tên · Đổi icon · Tài liệu │ Xóa (T6-01, T6-02)
   const ma = nut.dataset.khnTm, n = (D.nhom || []).find(x => x.id === ma) || {}, m = (k, ic, chu) => khnMuc(ic, chu, ' data-khn-tmviec="' + k + '" data-khn-id="' + esc(ma) + '"');
-  khnMenu(nut, (n.ghim_luc ? m('boGhim', 'pin-off', CHU_P14B.boGhim) : m('ghim', 'pin', CHU_TC['3'][0])) + m('doiTen', 'pencil', CHU_TC['3'][2])
+  khnMenu(nut, (n.ghim_luc ? m('boGhim', 'pin-off', CHU_P14B.boGhim) : m('ghim', 'pin', CHU_TC['3'][0])) + m('doiTen', 'pencil', CHU_TC['3'][2]) + m('doiIcon', 'palette', CHU_M6IC.doiIcon)
     + khnMuc('files', CHU_KHN.K01, ' data-khn-mo="' + esc(ma) + '"') + '<div class="ht-vach" role="separator"></div>'
     + '<button type="button" class="tha-muc ht-xoa" role="menuitem" tabindex="-1" data-khn-tmviec="xoa" data-khn-id="' + esc(ma) + '">' + khnIc('trash-2', 'var(--canh)', 16)
     + '<span>' + esc(CHU_TC['3'][7]) + '</span></button>'); }
-async function m6Lam(viec, ma) {
+async function m6Lam(viec, ma, t) {
   if (viec === 'ghim' || viec === 'boGhim') { dongTha(); if (await p14Lam(viec, () => api('/nhomtc/' + encodeURIComponent(ma) + '/ghim', {ghim: viec === 'ghim'}))) { await p14NapNhom(); veDsHt(); } }
   else if (viec === 'doiTen') m6DoiTen(ma);
+  else if (viec === 'doiIcon') m6MoIcon(ma, '');
+  else if (viec === 'chonIcon' || viec === 'boIcon') await m6LuuIcon(ma, viec === 'boIcon' ? 'folder' : t.dataset.ic);
   else if (viec === 'xoa') await m6HopXoa(ma);
   else if (viec === 'xoaThat') await m6Xoa(ma); }
 function m6DoiTen(ma) {   // như "Tạo thư mục": ô nhập tại hàng (≤ 80), Enter lưu · Esc bỏ · rời ô lưu
   dongTha(); const b = document.querySelector('#ds-ht [data-p14-nhom="' + CSS.escape(ma) + '"]'), h = b && b.closest('.ht-hang'), n = (D.nhom || []).find(x => x.id === ma); if (!h || !n) return;
-  h.classList.add('sua'); h.innerHTML = icoMau(ICON.folder, 'var(--phu)', 16) + '<input class="ht-ten" maxlength="80" aria-label="' + esc(CHU_TC['3'][2]) + '">';
+  h.classList.add('sua'); h.innerHTML = icoMau(m6IcNhom(n.icon), 'var(--phu)', 16) + '<input class="ht-ten" maxlength="80" aria-label="' + esc(CHU_TC['3'][2]) + '">';
   const o = h.querySelector('input'); o.value = n.ten || ''; o.focus(); o.select(); let xong = false;
   const luu = async huy => { if (xong) return; xong = true; const v = o.value.trim();
     if (huy || !v || v === n.ten) { veDsHt(); return; }
     if (await p14Lam('doiTen', () => api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {ten: v}))) { await p14NapNhom(); p14VeLoc(); } veDsHt(); };
   o.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); luu(false); } else if (ev.key === 'Escape') { ev.preventDefault(); luu(true); } });
   o.addEventListener('blur', () => luu(false)); }
+function m6LuoiIcon(ma, q, cur) {   // lưới 07 cột; lọc theo tên (không phân biệt hoa thường); không ra → 01 dòng T6-10
+  const k = q.trim().toLowerCase(), ds = k ? M6_ICON.filter(x => x[1].toLowerCase().includes(k)) : M6_ICON;
+  return !ds.length ? '<div class="m6ic-rong" role="status">' + esc(CHU_M6IC.rong.replace('{q}', q.trim())) + '</div>' : ds.map(([n, ten]) =>
+    '<button type="button" class="m6ic-o' + (n === cur ? ' on' : '') + '" role="option" aria-selected="' + (n === cur) + '" aria-label="' + esc(ten) + '" title="' + esc(ten)
+    + '" data-khn-tmviec="chonIcon" data-khn-id="' + esc(ma) + '" data-ic="' + esc(n) + '">' + icoMau(ICON[n], n === cur ? 'var(--xanh-chu)' : 'var(--chu)', khnMb() ? 20 : 18) + '</button>').join(''); }
+function m6MoIcon(ma, q) {   // mở tại chỗ menu ⋯ (cùng neo nút ⋯ của hàng): mép phải canh nút, thiếu chỗ thì lật lên, cách mép màn 08
+  dongTha(); const nut = document.querySelector('#ds-ht [data-khn-tm="' + CSS.escape(ma) + '"]'), n = (D.nhom || []).find(x => x.id === ma); if (!nut || !n) return;
+  const goc = khnMb() ? $('#app') : $('#khung'); let e = $('#tha-khic'); if (e) e.remove();
+  goc.insertAdjacentHTML('beforeend', '<div class="tha" id="tha-khic" role="dialog" aria-label="' + esc(CHU_M6IC.doiIcon) + '"><div class="m6ic-dau"><label class="m6ic-loc">'
+    + icoMau(ICON.search, 'var(--phu)', 16) + '<input type="text" placeholder="' + esc(CHU_M6IC.loc) + '" aria-label="' + esc(CHU_M6IC.loc) + '"></label>'
+    + '<button type="button" class="btn btn-phu m6ic-bo" data-khn-tmviec="boIcon" data-khn-id="' + esc(ma) + '">' + esc(CHU_M6IC.bo) + '</button></div>'
+    + '<div class="m6ic-luoi" role="listbox" aria-label="' + esc(CHU_M6IC.doiIcon) + '">' + m6LuoiIcon(ma, q, n.icon) + '</div></div>');
+  e = $('#tha-khic'); const hang = nut.closest('.ht-hang'); if (hang) hang.classList.add('mo');
+  const v = p14ViTri(nut.getBoundingClientRect(), innerWidth, innerHeight, e.offsetWidth, e.offsetHeight);
+  Object.assign(e.style, {position: 'fixed', right: 'auto', left: v['left'] + 'px', top: v['top'] + 'px', zIndex: 90});
+  const o = e.querySelector('input'); o.value = q; o.addEventListener('input', () => { e.querySelector('.m6ic-luoi').innerHTML = m6LuoiIcon(ma, o.value, n.icon); });
+  e.addEventListener('keydown', ev => { if (ev.key !== 'Escape') return; ev.preventDefault(); dongTha();   // Esc: con trỏ về nút ⋯; nút ẩn (hết rê) thì về hàng thư mục
+    const v = nut.offsetParent ? nut : hang && hang.querySelector('[data-p14-nhom]'); if (v) v.focus(); });
+  o.focus(); }
+async function m6LuuIcon(ma, ic) {   // lưu qua đường đổi tên có sẵn (giữ tên) → vẽ lại danh sách
+  const n = (D.nhom || []).find(x => x.id === ma); dongTha(); if (!n || !ic || ic === (n.icon || 'folder')) return;
+  if (await p14Lam('doiIcon', () => api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {ten: n.ten, icon: ic}))) { await p14NapNhom(); veDsHt(); } }
+const m6Cum = s => s.replace(/^(\d+) /, '$1\u00a0')   // không tách cụm từ khi xuống dòng (Quychuan dòng 121)
+  .replace(/(giữ|nội|hiệu|nạp|Google|[Tt]hư|tài|tri|trò|hoàn) (nguyên|dung|lực|lại|Drive|mục|liệu|thức|chuyện|tác)/g, '$1\u00a0$2');
 async function m6HopXoa(ma) {   // hộp 03 dòng đếm (GET /nhomtc/{ma}/xoa, chỉ đọc) – 0 confirm()
   dongTha(); const n = (D.nhom || []).find(x => x.id === ma); if (!n) return;
   let d; try { d = await api('/nhomtc/' + encodeURIComponent(ma) + '/xoa'); } catch (e) { bao(e.message || String(e), 'loi'); return; }
-  const C = CHU_M6, p = (chu, lop) => '<p' + (lop ? ' class="' + lop + '"' : '') + '>' + esc(chu) + '</p>';
+  const C = CHU_M6, p = (chu, lop) => '<p' + (lop ? ' class="' + lop + '"' : '') + '>' + esc(m6Cum(chu)) + '</p>';
   const ds = (d.so_cuoc ? p(C.cuoc.replace('{n}', so2(d.so_cuoc))) : '') + (d.so_tailieu ? p(C.tailieu.replace('{m}', so2(d.so_tailieu))) : '')
     + (d.so_trithuc ? p(C.trithuc.replace('{k}', so2(d.so_trithuc))) : '');
   const h = '<div class="hop" role="dialog" aria-modal="true" aria-labelledby="m6x-t"><div class="hop-dau">' + icoMau(ICON['trash-2'], 'var(--chu)', 18)
@@ -6858,7 +6904,7 @@ async function m6HopXoa(ma) {   // hộp 03 dòng đếm (GET /nhomtc/{ma}/xoa, 
 async function m6Xoa(ma) {
   const nut = $('#h-m6xoa [data-khn-tmviec="xoaThat"]'); if (nut) nut.disabled = true;
   try { await api('/nhomtc/' + encodeURIComponent(ma) + '/xoa', {}); }
-  catch (e) { if (nut) nut.disabled = false; bao((e.ct && e.ct.chu) || e.message || String(e), 'loi'); return; }
+  catch (e) { if (nut) { nut.disabled = false; nut.focus(); } bao((e.ct && e.ct.chu) || e.message || String(e), 'loi'); return; }   // 409: tiêu điểm ở lại trong hộp (Quychuan dòng 445)
   dongHop(); if (P14.nhom === ma) P14.nhom = null; if (KHN.ma === ma) khnDong();
   await p14NapNhom(); p14VeLoc(); await napDsHt(); }
 function khnMenuDong(nut) {
@@ -7063,7 +7109,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (!t) { const c = ev.target.classList; if (c && (c.contains('khn-lop') || c.contains('khn-nen'))) khnDong();
       else if (ev.target.closest && ev.target.closest('#khn [data-cn-ketnoi]')) khnDong(); return; }   // "Kết nối Drive" → màn 11 (bộ bấm chung)
     ev.stopImmediatePropagation(); const d = t.dataset;
-    if (d.khnTmviec) m6Lam(d.khnTmviec, d.khnId);
+    if (d.khnTmviec) m6Lam(d.khnTmviec, d.khnId, t);
     else if (d.khnMo) khnMo(d.khnMo);
     else if (d.khnTm) khnMenuTm(t);
     else if (d.khnBa) khnMenuDong(t);

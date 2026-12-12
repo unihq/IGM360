@@ -2043,6 +2043,7 @@ body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 a
 #app:not(.mb) nav.menu .gd-ds{min-height:0;overflow-y:auto}
 #app:not(.mb) nav.menu.gd-cuon{overflow-y:auto}   /* T124-05: danh sách Hiện thêm < 120 px thì cả thanh trái cuộn */
 #app:not(.mb) nav.menu.gd-cuon .gd-sau{flex:none;overflow:visible}
+#app:not(.mb) nav.menu.gd-cuon .menu-giua{flex:none;overflow:visible}   /* CDO SOAT 5b2016f (CPO 12/12): cả thanh trái cuộn thì khối giữa thôi cuộn riêng – 01 thanh cuộn */
 #app.thu:not(.mb) nav.menu .gd-sau{display:none}   /* CDO LOI-THU-GDSAU: luật C01 ở trên (display:flex, mạnh hơn ".thu .gd-sau" dòng 136) làm lộ "Hiện…" khi thu gọn */
 #app:not(.mb) .nhom-nut .nhom-ic{flex:none}
 #app.thu:not(.mb) nav.menu .nhom-ds[data-nhom="HỆ THỐNG"]{margin-top:auto;position:relative;padding-top:8px}
@@ -2329,6 +2330,23 @@ button.khn-ct{cursor:pointer}
 .tc-dau .khn-chip svg{flex:none}
 .mb .khn-tm .ht-ba{display:flex}   /* điện thoại không có rê chuột: ⋯ hàng thư mục luôn hiện (44 px – .mb .ht-ba) */
 .mb #tha-khn{left:auto;right:auto;width:240px}   /* CDO L1 (QĐ678): như .mb #tha-ht – menu ⋯ thẳng mép phải nút, không trải cả khổ */
+.ht-nhom .ht-ghim{flex:none;display:inline-flex;align-items:center}   /* QĐ834: dấu ghim thư mục, luôn hiện (không ẩn khi rê như số đếm) */
+#tha-khic{width:292px;padding:8px}   /* QĐ851 bảng chọn icon thư mục (VB_m6_icon): rộng 292, đệm 08, lưới 07 × 36, khe 04 */
+.mb #tha-khic{left:auto;right:auto;width:348px}   /* điện thoại: 348, ô 44 */
+#tha-khic .m6ic-dau{display:flex;gap:6px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--ke)}
+#tha-khic .m6ic-loc{flex:1;min-width:0;height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--vien);border-radius:8px;background:var(--khoi)}
+#tha-khic .m6ic-loc input{border:0;outline:0;background:none;font:inherit;font-size:13px;color:var(--chu);min-width:0;flex:1;padding:0;height:100%}
+#tha-khic .m6ic-loc input::placeholder{color:var(--goi-y)}
+#tha-khic .m6ic-loc:focus-within{border-color:var(--xanh-chu)}
+#tha-khic .m6ic-bo{height:36px;min-height:0;padding:0 10px;font-size:13px;white-space:nowrap;flex:none}
+#tha-khic .m6ic-luoi{display:grid;grid-template-columns:repeat(7,36px);gap:4px}
+#tha-khic .m6ic-o{width:36px;height:36px;border-radius:8px;border:1px solid transparent;background:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+#tha-khic .m6ic-o:hover{background:var(--xam)}
+#tha-khic .m6ic-o.on{border-color:var(--xanh-chu)}
+#tha-khic .m6ic-rong{grid-column:1/-1;padding:14px 6px;text-align:center;font-size:13px;line-height:1.5;color:var(--phu)}
+.mb #tha-khic .m6ic-loc,.mb #tha-khic .m6ic-bo{height:44px}
+.mb #tha-khic .m6ic-luoi{grid-template-columns:repeat(7,44px)}
+.mb #tha-khic .m6ic-o{width:44px;height:44px}
 #h-khngo .hop-dau b{min-width:0;overflow-wrap:anywhere}   /* M9: tên tệp dài (không dấu cách) xuống dòng, không đẩy hộp cuộn ngang, không đè nút Đóng */
 .khn-culoi{display:flex;align-items:center;gap:10px;width:100%;height:40px;margin-top:4px;padding:0 4px;background:none;border:0;border-radius:8px;font:inherit;font-size:14px;color:var(--chu);text-align:left;cursor:pointer}
 .khn-culoi:hover{background:var(--xam)}.mb .khn-culoi{height:44px}.khn-culoi .khn-so{color:var(--phu)}   /* M12: khuôn dòng "Đã lưu trữ" cuối cột cuộc */

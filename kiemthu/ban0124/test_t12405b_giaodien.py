@@ -138,6 +138,42 @@ class KiemT12405b(unittest.TestCase):
         self.assertIn("(ds || p(C.rong)) + (d.so_tailieu || d.so_trithuc ? p(C.khongHt, 'm6-phu') : '')", k)
         self.assertIn("'[data-khn-tmviec],[data-khn-mo],[data-khn-tm],", js)
         self.assertIn("#h-m6xoa .hop-than p{margin:0;font-size:14px;line-height:1.55;color:var(--chu);text-wrap:pretty}", html)
+        # CDO soát 36f6ed8 (QA KD-0124): 409 → tiêu điểm về nút Xóa thư mục (Quychuan dòng 445); dấu ghim sau tên thư mục ghim (QĐ834)
+        self.assertIn("if (nut) { nut.disabled = false; nut.focus(); }", k)
+        self.assertIn("(n.ghim_luc ? '<span class=\"ht-ghim\" role=\"img\" aria-label=\"' + esc(CHU_TC['12'][0])", js)
+        self.assertIn("icoMau(ICON.pin, 'var(--xanh-chu)', 14)", js)
+        # cụm từ không tách dòng ở hộp (Quychuan dòng 121)
+        self.assertIn("esc(m6Cum(chu))", k)
+
+    # QĐ851 (bản vẽ VB_m6_icon / VB_m6_icon_rong): bảng chọn icon thư mục – 28 icon, ô lọc, "Bỏ icon", viền xanh icon đang dùng; hàng vẽ icon đã chọn
+    def test_m6_doi_icon(self):
+        goc = Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien"
+        js = (goc / "app.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+        html = (goc / "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
+        icon = (goc / "icon.js").read_text(encoding="utf-8")
+        a = js.index("const M6_ICON = ["); ds = re.findall(r"\['([a-z0-9-]+)', '([^']+)'\]", js[a:js.index("];", a)])
+        self.assertEqual(len(ds), 28)
+        self.assertEqual([t for _, t in ds][:7], ["Shop", "Hàng hóa", "Combo", "Mã vạch", "Kho", "Nhà cung cấp", "Kênh bán"])
+        for n, _ in ds:   # 28 icon có sẵn trong bộ icon (0 icon tự vẽ)
+            self.assertIn('"%s":' % n, icon, n)
+        for chu in ('doiIcon: "Đổi icon"', 'loc: "Lọc theo tên icon"', 'bo: "Bỏ icon"', 'rong: "Không có icon nào tên chứa \\"{q}\\"."'):
+            self.assertIn(chu, js)
+        # menu: Đổi tên · Đổi icon · Tài liệu
+        m = js[js.index("function khnMenuTm(nut)"):js.index("async function m6Lam")]
+        self.assertLess(m.index("m('doiTen'"), m.index("m('doiIcon', 'palette'")); self.assertLess(m.index("m('doiIcon'"), m.index("khnMuc('files'"))
+        # lưu qua đường đổi tên có sẵn, giữ tên; Bỏ icon = folder; hàng chỉ vẽ 28 icon, còn lại folder
+        self.assertIn("api('/nhomtc/' + encodeURIComponent(ma) + '/ten', {ten: n.ten, icon: ic})", js)
+        self.assertIn("viec === 'boIcon' ? 'folder' : t.dataset.ic", js)
+        self.assertIn("const m6IcNhom = ic => ICON[M6_ICON.some(x => x[0] === ic) ? ic : 'folder'];", js)
+        self.assertIn("icoMau(m6IcNhom(n.icon), 'var(--phu)', 16)   // QĐ851", js)
+        self.assertIn("(commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): bảng chọn icon `pickIcon`", js)   # QĐ471 ghi nguồn
+        self.assertIn("Bảng chọn icon thư mục", (Path(__file__).resolve().parents[2] / "tailieu" / "Songuongoc.md").read_text(encoding="utf-8"))
+        self.assertLess(js.index("const M6_ICON = ["), js.index("const p14HtmlNhom = () =>"))   # khối P14 dùng được
+        # số đo bản vẽ: rộng 292 / 348, lưới 07 × 36 / 44, khe 04
+        for x in ("#tha-khic{width:292px;padding:8px}", ".mb #tha-khic{left:auto;right:auto;width:348px}",
+                  "#tha-khic .m6ic-luoi{display:grid;grid-template-columns:repeat(7,36px);gap:4px}",
+                  ".mb #tha-khic .m6ic-luoi{grid-template-columns:repeat(7,44px)}", "#tha-khic .m6ic-o.on{border-color:var(--xanh-chu)}"):
+            self.assertIn(x, html)
 
     # M05 tiêu đề nhóm (GitHub a7e1fd9 đỏ): chỉ đo icon nhóm svg.nhom-ic; TRÒ CHUYỆN không icon (QĐ674, bản vẽ QĐ842), nhóm khác 16
     def test_s8_m05_nhom(self):
@@ -161,6 +197,7 @@ class KiemT12405b(unittest.TestCase):
         # CPO chốt 12/12 (phương án CDO): danh sách "Hiện thêm" < 120 px → cả thanh trái cuộn, đóng lại về đầu
         self.assertIn("#app:not(.mb) nav.menu.gd-cuon{overflow-y:auto}", html)
         self.assertIn("#app:not(.mb) nav.menu.gd-cuon .gd-sau{flex:none;overflow:visible}", html)
+        self.assertIn("#app:not(.mb) nav.menu.gd-cuon .menu-giua{flex:none;overflow:visible}", html)   # 01 thanh cuộn (CDO soát 5b2016f)
         js = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8")
         self.assertIn("const GD_CUON = 120;", js)
         self.assertIn("if (!g.hidden && g.clientHeight < GD_CUON && g.clientHeight < g.scrollHeight) { nav.classList.add('gd-cuon');", js)

@@ -84,7 +84,11 @@ class KiemPD23(unittest.TestCase):
         self.assertIn("icoMau(ICON['graduation-cap'], 'var(--xanh-chu)', 20)", dxk)
         for ic in ("scroll-text", "hard-drive-upload"):
             self.assertNotIn("'" + ic + "'", dxk, ic)
-        ngoai = self.js.replace(kn, "").replace(dxk, "")
+        # QĐ851 + CPO 12/12 (QĐ643 01 icon 01 nghĩa): bảng chọn icon thư mục có graduation-cap, tên lọc "Kỹ năng" – cùng nghĩa, đúng 01 chỗ
+        a = self.js.index("const M6_ICON = ["); m6 = self.js[a:self.js.index("];", a) + 2]
+        self.assertEqual(m6.count("'graduation-cap'"), 1)
+        self.assertIn("['graduation-cap', 'Kỹ năng']", m6)
+        ngoai = self.js.replace(kn, "").replace(dxk, "").replace(m6, "")
         # index.html: graduation-cap đúng 03 chỗ – mục thanh trái, ô điện thoại, đầu trang #p27
         self.assertEqual(self.html.count("lucide-graduation-cap"), 3)
         for c in ('data-trang="27" title="' + TEN + '"><svg', 'data-trang="27"><svg', '<div class="trang" id="p27" hidden><div class="dau-trang"><div class="ico-tron"><svg'):
