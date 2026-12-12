@@ -117,6 +117,13 @@ class KiemT12405b(unittest.TestCase):
         self.assertTrue(ca(dict(gt, muc_tc=H(99.5, 40))))                      # mốc 99,5 cũ → báo
         self.assertTrue(ca(dict(gt, tc_nhom=H(62, 37.5))))                     # tiêu đề lệch hàng lọc → báo
 
+    # CPO tự quyết theo QĐ678 (CDO soát 72cccfe): dải icon cột 2 – nút Tìm đỉnh 125, tâm 143 thẳng mục Trò chuyện AI;
+    # khung thấp 720 × 450: khối "Hiện thêm khi tới giai đoạn" không co dưới phần nút, không đè HỆ THỐNG (lỗi có từ 3c748a7)
+    def test_dai_icon_va_gd_sau(self):
+        html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("#app:not(.mb) #p08.thu-cot .tc-dai [data-tc-timdai]{margin-top:6px}", html)
+        self.assertIn("#app:not(.mb) nav.menu .gd-sau{flex:0 1 auto;min-height:38.5px;overflow:clip;overflow-clip-margin:4px;", html)
+
     # T124-09 M7 (bản vẽ 155 menu_tm, hop_tao, hop_xoa, da_xoa; chữ T7-03…T7-08 TẠM): menu ⋯ thư mục 07 mục 03 nhóm, tệp 02 mục;
     # vùng cấm không có ⋯; 403 vung_cam không bị coi là "không phải Chủ"; đuôi .md cố định; tên Windows dành riêng như máy chủ
     def test_m7_cay(self):
