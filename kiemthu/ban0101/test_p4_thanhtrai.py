@@ -155,7 +155,8 @@ class KiemChuoi(unittest.TestCase):
 
     def test_qa_c01_hien_them_man_thap(self):   # QA C01: danh sách "Hiện thêm" ngoài khối giữa – màn thấp tự co, cuộn riêng
         g = self.luat("#app:not(.mb) nav.menu .gd-sau")
-        for x in ("flex:0 1 auto", "min-height:0", "flex-direction:column"):
+        # 0.12.4 (CPO 12/12, QĐ678 không đè; b731d5c): khối co tới phần nút 38,5 px, không co tới 0 – chữ "Hiện thêm" từng đè HỆ THỐNG ở 720 × 450
+        for x in ("flex:0 1 auto", "min-height:38.5px", "flex-direction:column"):
             self.assertIn(x, g)
         d = self.luat("#app:not(.mb) nav.menu .gd-ds")
         for x in ("min-height:0", "overflow-y:auto"):
