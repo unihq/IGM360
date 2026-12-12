@@ -7019,7 +7019,8 @@ async function m9TaiDh() {
   if (KHN.ma !== ma) return; KHN.dh = r.muc || []; if (KHN.the === 'dh' && !KHN.xem && !KHN.cuMo) khnVeThan();
 }
 const m9TenLoai = l => (CHU_M9.loai.find(x => x[0] === l) || [l, l])[1];
-const m9HtmlMuc = m => '<div class="bn-muc"><div class="bn-ct"><div class="bn-nd">' + esc(m.noidung) + '</div><div class="bn-meta"><span class="bn-the">' + esc(m9TenLoai(m.loai))
+const m9HtmlMuc = m => '<div class="bn-muc"><div class="bn-ct"><div class="bn-nd">' + esc(m.noidung) + '</div><div class="bn-meta">'
+  + (m.khoa ? '<span class="bn-the">' + bnI('lock', 'var(--phu)', 12) + esc(CHU_BN.khoa) + '</span>' : '') + '<span class="bn-the">' + esc(m9TenLoai(m.loai))   // T1-05, QĐ848: nhãn Khóa như màn Tệp tin (CDO SOAT bcc66c4)
   + '</span><span>' + esc(xh(m.anh_ghi ? CHU_M9.banGhi : CHU_M9.aiGhi)) + (m9Ngay(m.tu) ? ' · ' + m9Ngay(m.tu) : '') + '</span></div></div>'
   + (m.khoa ? '' : '<button type="button" class="nut-ico khn-ba" data-khn-ba="' + esc(m.ma) + '" aria-haspopup="menu" aria-label="' + esc(CHU_P14B.them) + '" title="' + esc(CHU_P14B.them) + '">'
     + icoMau(ICON.ellipsis, 'var(--phu)', 16) + '</button>') + '</div>';   // menu ⋯ Sửa · Gỡ = hộp M1 (CPO HOI-T12412 (1)); mục đã khóa không có menu
@@ -7082,7 +7083,7 @@ async function m9LuuGc(nut) {
 // ---- thẻ Tài liệu: khung "Thêm tài liệu" 03 cách (T9-13…T9-18b), ghim (T9-19…T9-22), khối chào (T9-11)
 function m9HtmlThem() {
   const c = KHN.them, ch = (k, ic, chu) => '<button type="button" class="chip' + (c === k ? ' on' : '') + '" role="radio" aria-checked="' + (c === k) + '" data-khn-cach="' + k + '">'
-    + khnIc(ic, c === k ? 'var(--xanh-chu)' : 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
+    + khnIc(ic, c === k ? 'var(--xanh-chu)' : 'var(--chu)', 16) + '<span>' + m9C(chu) + '</span></button>';   // CDO SOAT bcc66c4: cụm 'Bộ não' không ngắt (Quychuan dòng 121)
   let nd;
   if (c === 'tai') nd = '<button type="button" class="khn-tha" data-khn-nap>' + khnIc('upload', 'var(--phu)', 24) + '<span>' + m9C(CHU_M9.keo) + '</span></button><div class="khn-goiy">' + khnC(CHU_KHN.K04) + '</div>';
   else if (c === 'tim') nd = '<div class="khn-o">' + khnIc('search', 'var(--phu)', 16) + '<input type="search" id="khn-timbn" aria-label="' + esc(CHU_M9.timBn) + '" placeholder="'

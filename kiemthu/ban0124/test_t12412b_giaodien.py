@@ -56,6 +56,12 @@ class KiemT12412bGiaoDien(unittest.TestCase):
             self.assertIn(f"'{k}'", self.khoi)
         self.assertIn("api('/nhomtc/' + encodeURIComponent(ma) + '/dahoc', {loai: c ? c.dataset.khnLoai : 'suthat', noidung: o.value.trim()})", self.khoi)
 
+    # CDO SOAT bcc66c4: nhãn 03 cách thêm qua m9C (cụm "Bộ não" không ngắt – Quychuan dòng 121); mục khóa có nhãn Khóa (T1-05, QĐ848)
+    def test_soat_bcc66c4(self):
+        self.assertIn("'<span>' + m9C(chu) + '</span></button>';", self.khoi)
+        self.assertIn("'Bộ não'", self.khoi[self.khoi.index("const M9_CUM = ["):self.khoi.index("const M9_HIEU")])
+        self.assertIn("+ (m.khoa ? '<span class=\"bn-the\">' + bnI('lock', 'var(--phu)', 12) + esc(CHU_BN.khoa) + '</span>' : '')", self.khoi)
+
     # Dán link: lỗi theo mã máy chủ (QĐ846), câu dưới ô có role=alert, viền --canh
     def test_link_loi(self):
         self.assertIn("if (m === 'link_sai' || m === 'link_noibo') { KHN.linkLoi = m;", self.khoi)
