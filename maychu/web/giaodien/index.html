@@ -2353,6 +2353,15 @@ button.khn-ct{cursor:pointer}
 .bn-chuahet{display:flex;align-items:flex-start;gap:6px;padding:8px 12px;font-size:13px;line-height:18px;color:var(--phu)}.bn-chuahet>svg{margin-top:1px}.bn-chuahet b{color:var(--chu);font-weight:600}
 /* CDO S7, VB_muc_menu_390 (QD842): menu ... rong 210, mep phai canh nut (p14ViTri), khong keo het man nhu .mb .tha */
 .mb #tha-bn{width:210px;right:auto}
+/* T124-09 M7 (ban ve 155 menu_tm, hop_tao): hang cay + nut ... mep phai; o ten + duoi .md; cau loi ten */
+.bn-hang{position:relative}.bn-hang.co-ba>.bn-n{padding-right:34px}
+.bn-tmba{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:28px;height:28px;opacity:0}
+.bn-hang:hover>.bn-tmba,.bn-hang:focus-within>.bn-tmba,.bn-tmba[aria-expanded="true"],.mb .bn-tmba{opacity:1}
+.mb .bn-tmba{width:44px;height:44px;right:0}.mb .bn-hang.co-ba>.bn-n{padding-right:46px}
+.bn-dau-nut{display:flex;gap:2px;margin-left:auto}.mb .bn-dau-nut .nut-ico{width:44px;height:44px}
+.bn-o-ten{position:relative;display:flex;align-items:center}.bn-o-ten input{flex:1;min-width:0}.bn-o-ten input.sai{border-color:var(--canh)}
+.bn-duoi{position:absolute;right:12px;font-size:13px;color:var(--phu);pointer-events:none}.bn-o-ten input:has(+.bn-duoi){padding-right:44px}
+.bn-ten-loi{margin:6px 0 0;font-size:13px;color:var(--canh);min-height:18px}
 .bn-trich{display:block;font-size:12px;line-height:18px;font-weight:400;color:var(--phu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bn-trich b{color:var(--chu)}
 .bn-hop .bn-meta{margin-top:-6px}
 .bn-than{flex:1;overflow:auto;padding:4px 20px 16px}

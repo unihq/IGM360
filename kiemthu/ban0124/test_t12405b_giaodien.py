@@ -41,8 +41,9 @@ class KiemT12405b(unittest.TestCase):
     # Đường gọi đúng 05 đường máy chủ sổ tri thức + cây tệp chỉ đọc (T124-05 không ghi cây – ghi là T124-09)
     def test_duong_goi(self):
         goi = set(re.findall(r"bnApi\('(/[a-z/]+)", self.khoi)) | set(re.findall(r"bnGhi\('([a-z]+)'", self.khoi))
-        self.assertEqual(goi, {"/tep/ghim", "/tep", "/tep/doc", "/tep/tim", "/trithuc", "/trithuc/", "/trithuc/hoantac", "luongui", "sua", "go", "khoa"})
-        self.assertNotRegex(self.khoi, r"bnApi\('/tep/(tao|ghi|doiten|xoa|hoantac)'")
+        self.assertEqual(goi, {"/tep/ghim", "/tep", "/tep/doc", "/tep/tim", "/trithuc", "/trithuc/", "/trithuc/hoantac", "luongui", "sua", "go", "khoa",
+                               "/tep/tao", "/tep/doiten", "/tep/xoa", "/tep/hoantac", "/tep/nen"})   # T124-09 M7: tạo, đổi tên, xóa, hoàn tác, tải
+        self.assertNotRegex(self.khoi, r"bnApi\('/tep/ghi'")   # sửa chữ tệp: chưa có trong bản vẽ M7
 
     # Chữ TẠM đúng Danh sách chữ 0.12.4 (T1-01, T1-11, T2-01, T7-09)
     def test_chu_tam(self):
@@ -84,6 +85,24 @@ class KiemT12405b(unittest.TestCase):
             self.assertIn(c, self.khoi)
         chu = re.findall(r"'([^'\n]*)'", "\n".join(d for d in self.khoi.splitlines() if not d.lstrip().startswith("//")))
         self.assertFalse([c for c in chu if "luôn gửi" in c.lower()])
+
+    # T124-09 M7 (bản vẽ 155 menu_tm, hop_tao, hop_xoa, da_xoa; chữ T7-03…T7-08 TẠM): menu ⋯ thư mục 07 mục 03 nhóm, tệp 02 mục;
+    # vùng cấm không có ⋯; 403 vung_cam không bị coi là "không phải Chủ"; đuôi .md cố định; tên Windows dành riêng như máy chủ
+    def test_m7_cay(self):
+        for c in ("taoTep: 'Tạo tệp', taoTm: 'Tạo thư mục con', ghimDau: 'Ghim lên đầu', boGhim: 'Bỏ ghim', moSan: 'Luôn mở sẵn', thoiMoSan: 'Thôi mở sẵn'",
+                  "taiTm: 'Tải thư mục', doiTen: 'Đổi tên', xoa: 'Xóa', tenTep: 'Tên tệp mới', tenTm: 'Tên thư mục mới', tao: 'Tạo'",
+                  "tenRong: 'Tên chưa có chữ.', tenTrung: 'Đã có \"{tên}\" trong thư mục này.'", "là tên Windows dành riêng. {Gọi} đặt tên khác.",
+                  "xoaTepT: 'Xóa \"{tên}\"?', xoaTmT: 'Xóa \"{tên}\" và {n} tệp bên trong?'", "'{Gọi} hoàn tác được ngay sau khi xóa.'", "daXoa: 'Đã xóa \"{tên}\".'"):
+            self.assertIn(c, self.khoi)
+        menu = self.khoi[self.khoi.index("function bnMenuTm("):self.khoi.index("function bnHopTen(")]
+        self.assertEqual(menu.count("muc("), 8)   # 07 lời gọi mục thư mục + Đổi tên của tệp (Xóa dùng chung 02 nhánh)
+        self.assertEqual(menu.count("+ vach +"), 2)   # 02 vạch ngăn 03 nhóm
+        self.assertIn("const ba = cam ? '' :", self.khoi)
+        self.assertIn("e.ct.ma === 'vung_cam') { bao(CHU_BN.cam, 'loi'); return; }", self.khoi)
+        self.assertIn("BN_TEN_WIN = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i", self.khoi)
+        self.assertIn("'.md'", self.khoi)
+        self.assertNotIn("<button type=\"button\" class=\"bn-n' + (BN.chon === duong ? ' on' : '') + (cam ? ' cam' : '') + '\" role=\"treeitem\" data-bn-n=\"' + esc(duong) + '\"'"
+                         " + (tm ? ' aria-expanded=\"' + mo + '\"' : '') + ' style=\"padding-left:' + (6 + cap * 18) + 'px\">' + ba", self.khoi)   # không lồng nút ⋯ trong nút dòng
 
     # Kiểu: 01 khối, chữ ASCII (index.html giữ ASCII), không vạch mép trái (QĐ575)
     def test_kieu(self):
