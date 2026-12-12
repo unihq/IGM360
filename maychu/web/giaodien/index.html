@@ -2041,6 +2041,8 @@ body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 a
 #app:not(.mb) nav.menu .menu-giua{flex:1;min-height:min(120px,20vh);overflow-y:auto;overflow-x:hidden}   /* QA C01: màn 1024×600 mở cả HỆ THỐNG và "Hiện thêm" – khối giữa còn tối thiểu 03 dòng, không co về 0 */
 #app:not(.mb) nav.menu .gd-sau{flex:0 1 auto;min-height:38.5px;overflow:clip;overflow-clip-margin:4px;display:flex;flex-direction:column}   /* QA C01: màn thấp – danh sách "Hiện thêm" tự co, cuộn riêng; HỆ THỐNG, chân không bị cắt */
 #app:not(.mb) nav.menu .gd-ds{min-height:0;overflow-y:auto}
+#app:not(.mb) nav.menu.gd-cuon{overflow-y:auto}   /* T124-05: danh sách Hiện thêm < 120 px thì cả thanh trái cuộn */
+#app:not(.mb) nav.menu.gd-cuon .gd-sau{flex:none;overflow:visible}
 #app.thu:not(.mb) nav.menu .gd-sau{display:none}   /* CDO LOI-THU-GDSAU: luật C01 ở trên (display:flex, mạnh hơn ".thu .gd-sau" dòng 136) làm lộ "Hiện…" khi thu gọn */
 #app:not(.mb) .nhom-nut .nhom-ic{flex:none}
 #app.thu:not(.mb) nav.menu .nhom-ds[data-nhom="HỆ THỐNG"]{margin-top:auto;position:relative;padding-top:8px}

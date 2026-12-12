@@ -176,6 +176,15 @@ function veNhom() {
       + esc(x.ten + ': ' + x.so) + '">' + esc(x.so) + '</span>').join(''); });   // L3 A
   cuonMucChon();   // 0.11.0 PD23: mục đang chọn ngoài vùng nhìn khối giữa thanh trái → cuộn vào giữa (chỉ khi đổi trang)
 }
+// T124-05 (CPO chốt 12/12, phương án CDO): mở "Hiện thêm" mà danh sách ở thanh trái còn < 120 px → cả thanh trái cuộn, danh sách hiện đủ
+const GD_CUON = 120;
+function gdCuon() {
+  const nav = typeof document === 'object' && document.querySelector ? document.querySelector('nav.menu') : null, g = nav && nav.querySelector('.gd-sau .gd-ds');
+  if (!g) return;
+  if (nav.classList.contains('gd-cuon')) { nav.classList.remove('gd-cuon'); nav.scrollTop = 0; }   // bỏ cuộn thì về đầu, không che logo
+  if (!g.hidden && g.clientHeight < GD_CUON && g.clientHeight < g.scrollHeight) { nav.classList.add('gd-cuon'); g.scrollIntoView({block: 'nearest'}); }
+}
+if (typeof addEventListener === 'function') addEventListener('resize', () => gdCuon());
 function batNhom(ten) { if (NHOM.mo.has(ten)) NHOM.mo.delete(ten); else { const giu = NHOM.mo.has(NHOM_GIU); NHOM.mo.clear(); if (giu) NHOM.mo.add(NHOM_GIU); NHOM.mo.add(ten); } veNhom(); }   // L1 A; S8: mở nhóm khác không gập TRÒ CHUYỆN
 // 0.11.0 PD23 (QĐ635; 1024 × 768): đổi trang mà mục đang chọn của khối giữa thanh trái nằm ngoài vùng nhìn → cuộn mục vào giữa
 // khối; chỉ chạy khi đổi trang (không giành lại cuộn khi anh tự cuộn thanh trái), chỉ khổ máy tính.
@@ -6643,7 +6652,7 @@ document.addEventListener('click', async ev => {
   else if ('mdGt' in d) { moMdGt(); return; }
   else if ('mdChep' in d) { if (await chep(CHU_Z15.lenh)) bao(CHU_Z15.daChep, 'xong'); else bao(CHU_Z15.chepLoi, 'thongtin'); return; }   // N34
   else if ('cncho' in d) { await capNhat('cho'); }
-  else if ('gd' in d) { const g = t.nextElementSibling; g.hidden = !g.hidden; }
+  else if ('gd' in d) { const g = t.nextElementSibling; g.hidden = !g.hidden; gdCuon(); }
   else if ('giu' in d) { try { const k = await api('/phien/giahan', {}); D.hetLuc = k.het_luc; S.k = 'binhthuong';
       bao(Date.parse(k.het_luc) - Date.now() > 5 * 60e3 ? 'Đã gia hạn phiên đăng nhập.' : (typeof xh === 'function' ? xh : String)('Đã đủ 30 ngày từ lần đăng nhập, {gọi} đăng nhập lại để dùng tiếp.'), 'xong'); } catch (e) { /* */ } }
   else if ('dxkhac' in d) xacnhan('Đăng xuất mọi máy khác?', 'Các máy khác phải đăng nhập lại. Máy này vẫn giữ đăng nhập.', 'Đăng xuất', async () => {

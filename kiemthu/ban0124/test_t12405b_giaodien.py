@@ -136,6 +136,14 @@ class KiemT12405b(unittest.TestCase):
         html = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "index.html").read_text(encoding="utf-8")
         self.assertIn("#app:not(.mb) #p08.thu-cot .tc-dai [data-tc-timdai]{margin-top:6px}", html)
         self.assertIn("#app:not(.mb) nav.menu .gd-sau{flex:0 1 auto;min-height:38.5px;overflow:clip;overflow-clip-margin:4px;", html)
+        # CPO chốt 12/12 (phương án CDO): danh sách "Hiện thêm" < 120 px → cả thanh trái cuộn, đóng lại về đầu
+        self.assertIn("#app:not(.mb) nav.menu.gd-cuon{overflow-y:auto}", html)
+        self.assertIn("#app:not(.mb) nav.menu.gd-cuon .gd-sau{flex:none;overflow:visible}", html)
+        js = (Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const GD_CUON = 120;", js)
+        self.assertIn("if (!g.hidden && g.clientHeight < GD_CUON && g.clientHeight < g.scrollHeight) { nav.classList.add('gd-cuon');", js)
+        self.assertIn("nav.classList.remove('gd-cuon'); nav.scrollTop = 0; }", js)
+        self.assertIn("g.hidden = !g.hidden; gdCuon(); }", js)
 
     # T124-09 M7 (bản vẽ 155 menu_tm, hop_tao, hop_xoa, da_xoa; chữ T7-03…T7-08 TẠM): menu ⋯ thư mục 07 mục 03 nhóm, tệp 02 mục;
     # vùng cấm không có ⋯; 403 vung_cam không bị coi là "không phải Chủ"; đuôi .md cố định; tên Windows dành riêng như máy chủ
