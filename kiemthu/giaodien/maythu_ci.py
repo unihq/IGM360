@@ -278,6 +278,8 @@ def cham(bai, d):
         # S8 cách C (QĐ678, QĐ682, QĐ842; CPO chọn): mục Trò chuyện AI đỉnh GHIM_MO; tâm tiêu đề TRÒ CHUYỆN = tâm hàng lọc, tâm mục = tâm ô tìm (± 01)
         if g.get("muc_tc") and not (gan(g["muc_tc"]["hop"][1], GHIM_MO) and gan(g["muc_tc"]["hop"][3], 40)):
             kq.append(f"muc_tc {g['muc_tc']['hop']} (cần đỉnh {GHIM_MO}, cao 40)")
+        if g.get("muc_tc") and not g.get("tc_nhom"):   # CPO 12/12 (góp ý CDA 6.37.41): thiếu số đo tiêu đề nhóm thì báo, không lọt im lặng
+            kq.append("thiếu số đo tiêu đề TRÒ CHUYỆN (nav.menu .nhom-nut.giu)")
         if g.get("tc_loc") and g.get("tc_nhom") and not gan(g["tc_nhom"]["tam"], g["tc_loc"]["tam"], 1):
             kq.append(f"tiêu đề TRÒ CHUYỆN tâm {g['tc_nhom']['tam']} ≠ hàng lọc tâm {g['tc_loc']['tam']}")
         if g.get("tc_loc") and g.get("tc_tim") and g.get("muc_tc") and not gan(g["muc_tc"]["tam"], g["tc_tim"]["tam"], 1):

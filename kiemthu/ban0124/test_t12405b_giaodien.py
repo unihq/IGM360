@@ -104,6 +104,19 @@ class KiemT12405b(unittest.TestCase):
         i = self.khoi.index("  if (q) ds = (BN.kq !== null && BN.con ? '<div class=\"bn-chuahet\""); j = self.khoi.index("BN.kq.map(bnKq)")
         self.assertLess(i, j)
 
+    # S8 cách C (QĐ678, QĐ682, QĐ842): bài M06 chấm thẳng hàng màn 08; thiếu số đo tiêu đề nhóm thì CHƯA ĐẠT (CPO 12/12)
+    def test_s8_m06_cham(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "giaodien"))
+        import maythu_ci as m
+        H = lambda top, cao: {"hop": [8, top, 232, cao], "tam": top + cao / 2}
+        gt = {"muc_tc": H(123, 40), "tc_nhom": H(75.5, 37.5), "tc_loc": H(74, 40), "tc_tim": H(123, 40)}
+        ca = lambda g: m.cham("M06", {"ten": "M06_p08", "kho": "1440x900", "chedo": "sang", "gt": g})
+        self.assertEqual(ca(gt), [])
+        self.assertTrue(ca({k: v for k, v in gt.items() if k != "tc_nhom"}))   # thiếu tiêu đề → báo
+        self.assertTrue(ca(dict(gt, muc_tc=H(99.5, 40))))                      # mốc 99,5 cũ → báo
+        self.assertTrue(ca(dict(gt, tc_nhom=H(62, 37.5))))                     # tiêu đề lệch hàng lọc → báo
+
     # T124-09 M7 (bản vẽ 155 menu_tm, hop_tao, hop_xoa, da_xoa; chữ T7-03…T7-08 TẠM): menu ⋯ thư mục 07 mục 03 nhóm, tệp 02 mục;
     # vùng cấm không có ⋯; 403 vung_cam không bị coi là "không phải Chủ"; đuôi .md cố định; tên Windows dành riêng như máy chủ
     def test_m7_cay(self):
