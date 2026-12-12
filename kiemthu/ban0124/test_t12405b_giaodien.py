@@ -91,6 +91,7 @@ class KiemT12405b(unittest.TestCase):
         css = self.html[i:self.html.index("</style>", i)]
         self.assertTrue(css.isascii())
         self.assertNotRegex(css, r"border-left\s*:\s*[2-9]")
+        self.assertIn(".mb #tha-bn{width:210px;right:auto}", css)   # CDO S7: menu ⋯ khổ điện thoại rộng 210, canh mép phải nút (VB_muc_menu_390)
 
 
 if __name__ == "__main__":
