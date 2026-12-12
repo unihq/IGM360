@@ -53,6 +53,7 @@ async function api(duong, than) {
   if (duong === '/trochuyen' && than && typeof mucThem === 'function') than = mucThem(than);   // T8-03: tin đầu cuộc mới kèm mức suy nghĩ đã chọn (khối <HANGDUOI>)
   if (duong === '/trochuyen' && than && typeof nhanhThem === 'function') than = nhanhThem(than);   // T8-06: tin đầu cuộc mới kèm Trả lời nhanh (khối <NHANH>)
   if (typeof tkThan === 'function' && than && !tho) than = tkThan(duong, than);   // T8-05 PD61: mã tệp kèm tin A31 / câu chờ A26 (khối <TEPDK>)
+  if (duong === '/trochuyen' && than && typeof D === 'object' && D.nhoAi) { if (!than.hoithoai_id) than = {...than, hoc_boqua: D.nhoAi}; D.nhoAi = null; }   // T124-13: nút Nhờ AI xử lý – tin đầu cuộc mới
   if (duong === '/trochuyen' && than) than = {...than, nen: true};   // N0 (QĐ344, QĐ355): gửi tin trò chuyện luôn mở lượt chạy nền
   try {
     r = await fetch('/api' + duong, {method: than === undefined ? 'GET' : 'POST', credentials: 'same-origin',
@@ -80,7 +81,7 @@ function ve() {
   $$('.bao, .cham').forEach(e => { if (!e.textContent) e.hidden = true; });
   $$('.trang').forEach(e => e.hidden = e.id !== 'p' + S.trang);
   $$('[data-trang]').forEach(e => e.classList.toggle('on', e.dataset.trang === S.trang));
-  $$('.tab').forEach(e => e.classList.toggle('on', e.dataset.tab === S.tab));
+  $$('.tab:not([data-bn-the])').forEach(e => e.classList.toggle('on', e.dataset.tab === S.tab));   // T124-11: thẻ Bộ não tự giữ trạng thái
   danhDauMenuCd(); const p9 = $('#p09'); if (p9) p9.classList.toggle('man2', S.cdMan === 2);   // điện thoại: màn 2 = khối chi tiết
   $('#tieude-tren').innerHTML = (ICO[S.trang] || '') + '<b class="t16 nw">' + (TEN[S.trang] || '') + '</b>';
   const nutDn = $('[data-dangnhap]');   // 0.8.9 (CDA SOAT-KH-088 điểm 3): "Đang xử lý…" theo S.lv riêng; S.dn giữ 07 giá trị
@@ -6634,7 +6635,8 @@ document.addEventListener('click', async ev => {
   else if ('bat2lop' in d) await gui2Lop(false);
   else if ('dochet' in d) { try { await api('/thongbao/dochet', {}); } catch (e) { bao(cau(e.message), 'loi'); } await demSo(); return; }
   else if (d.di && D.anToan && d.di !== 'capnhat') { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
-  else if (d.di === '08' && ('cuoc' in d || 'cuocxoa' in d)) { tbDoc(d.tbid); dongTha(); await moCuocTb(d.cuoc); }   // QĐ718: tin chuông mở đúng 01 cuộc
+  else if (d.di === '08' && ('cuoc' in d || 'cuocxoa' in d)) { tbDoc(d.tbid); dongTha(); await moCuocTb(d.cuoc); }
+  else if (d.di === 'bonao') { tbDoc(d.tbid); dongTha(); if (typeof napHoc === 'function' && $('#pbn')) { S.trang = 'bn'; BN.the = 'hoc'; BN.cuon = d.cuon || null; ve(); await napBn(); } }   // T124-13 (QĐ845): tin chuông hoc_boqua → Bộ não › Tự học, cuộn tới khối báo   // QĐ718: tin chuông mở đúng 01 cuộc
   else if (d.di) { tbDoc(d.tbid); dongTha(); if (d.di === 'mucdung' || d.di === 'taikhoan' || d.di === 'ketkhoa' || d.di === 'capnhat' || d.di === 'chung') { S.trang = '09'; S.tab = d.di; S.cdMan = 2; napTab(); } else { S.trang = d.di; if (d.di === '09') napTab(); if (d.di === '13') napMoHinh(); if (d.di === '27') napKynang(); if (d.di === 'bn') napBn(); }   // T01-0110: tin chuông hoso_vuot mở màn 27
     if (d.di === 'mucdung') D.mdTsCuon = true; if (d.cuon) setTimeout(() => { const e = document.getElementById(d.cuon); if (e) e.scrollIntoView({block: 'start'}); }, 0); }
   else if ('noilai' in d) { try { await api('/demso'); S.k = 'binhthuong'; bao('Đã nối lại máy chủ.', 'xong'); } catch (e) { /* vẫn mất */ } }
@@ -7445,7 +7447,7 @@ const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : S
   daXoa: 'Đã xóa "{tên}".'};   // T7-08 TẠM   // QĐ850 (T1-26, T1-27); T1-28 TẠM
 const BN_TRI = {'suthat.md': 'suthat', 'trithuc.md': 'trithuc', 'quyetdinh.md': 'quyetdinh', 'cauhoi.md': 'cauhoi'};   // 04 tệp sổ ở gốc bộ não
 const BN_TRAN = {lydo: 300, noidung: 1000};   // máy chủ: sotrithuc.TRAN_LYDO, trithuc.TRAN_NOIDUNG
-const BN = {ma: 'chung', ten: '', cay: {}, ghim: [], mo: new Set(), moSan: new Set(), chon: '', xem: null, q: '', kieu: 'ten', kq: null, lanTim: 0, tH: 0, het: false, man: 'cay', lan: 0, sua: null, goMa: null};
+const BN = {the: 'tep', hoc: null, bq: null, gsHet: false, nkHet: false, cuon: null, ma: 'chung', ten: '', cay: {}, ghim: [], mo: new Set(), moSan: new Set(), chon: '', xem: null, q: '', kieu: 'ten', kq: null, lanTim: 0, tH: 0, het: false, man: 'cay', lan: 0, sua: null, goMa: null};
 const bnI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'], m, c || 16);
 const bnD = (s, o) => Object.keys(o).reduce((a, k) => a.split('{' + k + '}').join(o[k]), s);
 const bnApi = (duoi, than) => api('/bonao/' + encodeURIComponent(BN.ma) + duoi, than);
@@ -7468,12 +7470,13 @@ function bnLoiVao() {
   if (o) { const b = o.cloneNode(false); b.dataset.trang = 'bn'; b.innerHTML = icoMau(ICON.brain, 'var(--phu)', 22) + '<span>' + esc(CHU_BN.bn) + '</span>'; o.after(b); }
   if (!$('#pbn')) { const p27 = $('#p27'), d = document.createElement('div'); d.className = 'trang'; d.id = 'pbn'; d.hidden = true;
     d.innerHTML = '<div class="dau-trang"><div class="ico-tron">' + bnI('brain', 'var(--xanh-chu)', 22) + '</div><div class="f1"><div class="t20 b7">' + esc(CHU_BN.bn)
-      + '</div><div class="phu t13">' + cum(CHU_BN.bnPhu()) + '</div></div><span class="bn-chip">' + bnI('brain', 'var(--xanh-chu)', 16) + '<span id="bn-ten"></span></span></div><div id="bn-khoi"></div>';
+      + '</div><div class="phu t13">' + cum(CHU_BN.bnPhu()) + '</div></div><span class="bn-chip">' + bnI('brain', 'var(--xanh-chu)', 16) + '<span id="bn-ten"></span></span></div><div class="tabs" id="bn-the" role="tablist"></div><div id="bn-khoi"></div>';
     if (p27) p27.after(d); }
   ve();
 }
 // ---- nạp
 async function napBn() {
+  if (BN.the === 'hoc') { bnVe(); return napHoc(); }   // T124-11: thẻ Tự học
   const lan = ++BN.lan; BN.cay = {}; BN.xem = null; BN.q = ''; BN.kq = null; BN.het = false; BN.man = 'cay'; let t;
   try { const [g, r, so] = await Promise.all([bnApi('/tep/ghim'), bnApi('/tep?duong='), bnApi('/trithuc?loai=trithuc')]);
     if (lan !== BN.lan) return; BN.ghim = g.ghim || []; BN.mo = new Set(g.mo || []); BN.moSan = new Set(g.mo || []); BN.cay[''] = r.muc || []; BN.ten = so.ten_bonao || BN.ma; t = so;
@@ -7506,6 +7509,8 @@ function bnVe() {
   bnHep();
   const mot = bnMot();
   const tn = $('#bn-ten'); if (tn) tn.textContent = BN.ten || BN.ma;
+  const th = $('#bn-the'); if (th) th.innerHTML = bnHtmlThe();
+  if (BN.the === 'hoc') { k.innerHTML = '<div class="bn-hoc">' + bnHtmlHoc() + '</div>'; return; }   // T124-11
   k.innerHTML = '<div class="bn-tt">' + (mot ? (BN.man === 'xem' && BN.xem ? bnVeXem(true) : bnVeCay()) : bnVeCay() + bnVeXem(false)) + '</div>';
 }
 function bnN(x, duong, cap) {   // 01 dòng cây: thư mục / tệp; vùng cấm mờ + khóa (T7-09); nút ⋯ mép phải hàng (T124-09 M7)
@@ -7755,14 +7760,137 @@ function bnPop(o) { bnPopDong(); const goc = S.xem === 'mb' ? $('#app') : $('#kh
   Object.assign(p.style, {left: Math.max(8, Math.min(innerWidth - 8 - w, Math.round(rb.left - 12))) + 'px', top: Math.round(rb.bottom + 6) + 'px'}); }
 function bnPopDong() { $$('.bn-pop').forEach(x => x.remove()); }
 // ---- bấm (pha bắt, như khối <KHO>)
+// ---- Tự học (0.12.4 T124-11 QĐ837, QĐ838, QĐ469, QĐ474, QĐ499 (4), QĐ483; T124-13 QĐ844–QĐ846; bản vẽ CDO 155 M8; CDA 6.37.51)
+// Phần lấy từ mã nguồn bên thứ ba (commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): `dashboard/console.js`
+// 2680–2875 `renderLearn` (chỉ số, Hoàn tác lần học gần nhất, nhật ký học) – lấy bố cục qua bản vẽ CDO 155 M8, viết lại: 04 ô số
+// theo bản vẽ (không số token), không nút Học ngay / Dừng / cấu hình (chưa có QĐ), thêm khối báo nhóm bị bỏ qua (T124-13).
+const CHU_HOC = {the: 'Tự học',   // QĐ469 (tên màn theo ảnh 111)
+  m1: 'Mục tri thức', m2: 'Mẻ học hôm nay', m3: 'Lần ghi sổ', m4: 'Lượt AI hôm nay',   // T8-01…T8-04 TẠM
+  gs: 'Lần ghi sổ gần đây', nk: 'Nhật ký học', undo: 'Hoàn tác lần học gần nhất', dangHoc: 'Đang học…',   // T8-06…T8-09 TẠM
+  me: 'Mẻ học · thêm {a}, sửa {b}, hết hiệu lực {c}',   // T8-10 TẠM
+  get anhSua() { return (typeof xh === 'function' ? xh : String)('{Gọi} sửa 01 mục'); },   // T8-11 TẠM
+  get anhGo() { return (typeof xh === 'function' ? xh : String)('{Gọi} gỡ 01 mục'); },
+  get uuTien() { return (typeof xh === 'function' ? xh : String)('{Gọi} ưu tiên 01 mục'); },   // T8-31…T8-35 TẠM (CDO HOI-T12411-2)
+  get boUuTien() { return (typeof xh === 'function' ? xh : String)('{Gọi} bỏ ưu tiên 01 mục'); },
+  get khoa() { return (typeof xh === 'function' ? xh : String)('{Gọi} khóa 01 mục'); },
+  get moKhoa() { return (typeof xh === 'function' ? xh : String)('{Gọi} mở khóa 01 mục'); },
+  get htTt() { return (typeof xh === 'function' ? xh : String)('{Gọi} hoàn tác 01 thao tác'); },
+  hetNguon: 'Mục tri thức hết hiệu lực vì tài liệu nguồn đã gỡ',
+  get ghiChu() { return (typeof xh === 'function' ? xh : String)('{Gọi} thêm 01 ghi chú ở thư mục {tên}'); },
+  get ghiChuXoa() { return (typeof xh === 'function' ? xh : String)('{Gọi} thêm 01 ghi chú ở thư mục đã xóa'); },   // TẠM CTO – chờ CDO: thư mục đã xóa
+  get htMe() { return (typeof xh === 'function' ? xh : String)('{Gọi} hoàn tác lần học lúc {giờ}'); },
+  khac: 'Cập nhật sổ tri thức',   // TẠM CTO: lần ghi sổ không thuộc loại nào ở trên
+  nkDong: 'Học {n} cuộc trò chuyện · {m} lượt AI · thêm {a}, sửa {b}',   // T8-12 TẠM (số theo CPO HOI-T12411-1)
+  nkLoi: 'Mẻ học dừng: AI không trả lời, mẻ sau học lại', nkHoan: 'Mẻ học hoãn: AI đã hết hạn mức, mẻ sau học lại',   // T8-13, T8-16
+  nkJson: 'Mẻ học dừng: AI trả lời không đúng mẫu, mẻ sau học lại', nkGhi: 'Mẻ học dừng: chưa ghi được sổ tri thức, mẻ sau học lại',   // T8-17, T8-18
+  nkBo: 'Bỏ qua {n} sự việc sau 03 lần học hỏng',   // T8-19
+  rongGs: 'Chưa có lần học nào.', rongNk: 'Chưa có nhật ký học.', xemThem: 'Xem thêm',   // T8-14
+  daUndo: 'Đã hoàn tác lần học lúc {giờ}.',   // T8-15
+  get daDoi() { return (typeof xh === 'function' ? xh : String)('Không hoàn tác được vì sổ tri thức đã thay đổi sau lần học này. {Gọi} sửa hoặc gỡ mục ở màn Tệp tin.'); },   // T8-29 TẠM
+  get dangChan() { return (typeof xh === 'function' ? xh : String)('Bộ não đang học nên chưa hoàn tác được. {Gọi} thử lại khi mẻ học xong.'); },   // T8-30 TẠM
+  bqT: '{n} nhóm sự việc bị bỏ qua sau 03 lần học hỏng',   // T8-20 TẠM
+  get bqG() { return (typeof xh === 'function' ? xh : String)('AI chưa học được các sự việc này. {Gọi} nhờ AI xem nguyên nhân hoặc cho học lại.'); },   // T8-21
+  bqD: '{n} sự việc', bqLy: 'Lý do: {lý do}',   // T8-22
+  lyDo: {json_hong: 'AI trả lời không đúng mẫu', loi_ghi: 'chưa ghi được sổ tri thức', loi: 'lỗi khi gọi AI'},
+  nhoAi: 'Nhờ AI xử lý', hocLai: 'Học lại',   // T8-23, T8-24
+  nhoCau: 'Mẻ học bộ não bỏ qua {n} sự việc ({m} nhóm) sau 03 lần học hỏng. Nhờ AI xem nguyên nhân và cách xử lý.',   // T8-25
+  daHocLai: 'Đã đưa {n} sự việc vào mẻ học sau.'};   // T8-26
+const HOC_HIEN = 5;   // bản vẽ M8: 05 dòng + "Xem thêm" (≤ 12 lần)
+ICON['history'] = ICON['history'] || svgLucide('history', ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5', 'M12 7v5l4 2']);   // Lucide (ISC) – bản vẽ 155 M8
+ICON['folder-tree'] = ICON['folder-tree'] || svgLucide('folder-tree', ['M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z',
+  'M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z', 'M3 5a2 2 0 0 0 2 2h3', 'M3 3v13a2 2 0 0 0 2 2h3']);   // Lucide (ISC) – QĐ842
+const hocSo = n => Number.isInteger(n) ? soVN(n) : '–';
+const hocLuc = s => gio(s) + ' · ' + ngay(s);
+function bnHtmlThe() {   // 02 thẻ đầu trang Bộ não (bản vẽ M1, M8)
+  const t = (k, ic, chu) => { const on = BN.the === k; return '<button type="button" class="tab' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '" data-bn-the="' + k + '">'
+    + bnI(ic, on ? 'var(--xanh-chu)' : 'var(--phu)', 16) + esc(chu) + '</button>'; };
+  return t('tep', 'folder-tree', CHU_BN.tep) + t('hoc', 'history', CHU_HOC.the);
+}
+function hocDongGs(x) {   // 01 lần ghi sổ: loại + giờ + tệp sổ đã đổi
+  const c = x.loai === 'me' || x.loai === 'ra' ? bnD(CHU_HOC.me, {a: hai(x.moi || 0), b: hai(x.sua || 0), c: hai(x.het || 0)})
+    : x.loai === 'sua' ? CHU_HOC.anhSua : x.loai === 'go' ? CHU_HOC.anhGo : x.loai === 'uutien' ? CHU_HOC.uuTien : x.loai === 'bo_uutien' ? CHU_HOC.boUuTien
+    : x.loai === 'khoa' ? CHU_HOC.khoa : x.loai === 'mo_khoa' ? CHU_HOC.moKhoa : x.loai === 'hoantac_tt' ? CHU_HOC.htTt : x.loai === 'het_nguon' ? CHU_HOC.hetNguon
+    : x.loai === 'ghichu' ? (x.thumuc_ten ? bnD(CHU_HOC.ghiChu, {'tên': x.thumuc_ten}) : CHU_HOC.ghiChuXoa)
+    : x.loai === 'hoantac_me' && x.gio_me ? bnD(CHU_HOC.htMe, {'giờ': gio(x.gio_me)}) : CHU_HOC.khac;
+  return '<div class="bn-dg">' + bnI('list-checks', 'var(--phu)', 16) + '<div class="bn-ct"><div>' + cum(c) + '</div><div class="phu">' + esc([hocLuc(x.luc)].concat(x.tep || []).join(' · ')) + '</div></div></div>';
+}
+function hocChuNk(x) {   // 01 mẻ trong nhật ký học: [icon, màu, chữ]
+  if (x.kq === 'xong' && x.me === 'ra') return ['circle-check', 'var(--dat)', bnD(CHU_HOC.me, {a: hai(0), b: hai(x.sua || 0), c: hai(x.het || 0)})];   // mẻ rà – TẠM theo T8-10 (HOI-T12411-2)
+  if (x.kq === 'xong') {   // T8-12: vế thiếu số trong tệp nhật ký (mẻ cũ) thì bỏ vế đó
+    const v = bnD(CHU_HOC.nkDong, {n: hai(x.cuoc), m: hai(x.luot_ai), a: hai(x.moi || 0), b: hai(x.thay || 0)}).split(' · ');
+    return ['circle-check', 'var(--dat)', v.filter((_, i) => i > 1 || Number.isInteger(i ? x.luot_ai : x.cuoc)).join(' · ')]; }
+  if (x.kq === 'hoan') return ['hourglass', 'var(--xem)', CHU_HOC.nkHoan];
+  const c = x.kq === 'json_hong' ? CHU_HOC.nkJson : x.kq === 'loi_ghi' ? CHU_HOC.nkGhi : CHU_HOC.nkLoi;
+  return ['circle-alert', 'var(--xem)', c + (x.bo_qua ? ' · ' + bnD(CHU_HOC.nkBo, {n: hai(x.bo_qua)}) : '')];
+}
+function hocKhoi(tieu, ds, het, kieu, rong) {   // 01 khối: tiêu đề + 05 dòng + Xem thêm (≤ 12)
+  const than = ds.length ? (het ? ds : ds.slice(0, HOC_HIEN)).map(kieu).join('')
+    : '<div class="kn-rong bn-rongk">' + bnI('history', 'var(--phu)', 28) + '<div>' + esc(rong) + '</div></div>';
+  return '<div class="the bn-k"><div class="bn-dau"><b>' + esc(tieu) + '</b></div><div class="bn-than">' + than + '</div>'
+    + (ds.length > HOC_HIEN && !het ? '<div class="bn-chan"><button type="button" class="btn btn-phu nho" data-bn-xt="' + (kieu === hocDongGs ? 'gs' : 'nk') + '">' + esc(CHU_HOC.xemThem) + '</button></div>' : '') + '</div>';
+}
+function hocHtmlBq() {   // T124-13 khối báo nhóm bị bỏ qua (QĐ844; T8-20…T8-24): có ≥ 01 nhóm thì hiện, viền --vien-xem, 0 vạch mép trái (QĐ575)
+  const ds = (BN.bq && BN.bq.nhom) || []; if (!ds.length) return '';
+  return '<div class="bn-bq" id="bn-boqua" role="status"><div class="bn-bq-dau">' + bnI('circle-alert', 'var(--xem)', 20) + '<div><b>' + cum(bnD(CHU_HOC.bqT, {n: hai(ds.length)})) + '</b>'
+    + '<div class="phu">' + cum(CHU_HOC.bqG) + '</div></div></div><div class="bn-bq-ds">'
+    + ds.map(g => '<div class="bn-bq-d"><span><b>' + cum(bnD(CHU_HOC.bqD, {n: hai(g.so)})) + '</b> · ' + esc(g.ngay ? ngay(g.ngay) : '') + '</span><span class="phu">'
+      + esc(bnD(CHU_HOC.bqLy, {'lý do': CHU_HOC.lyDo[g.ly_do] || CHU_HOC.lyDo.loi})) + '</span></div>').join('')
+    + '</div><div class="bn-bq-nut"><button type="button" class="btn btn-chinh" data-bn-nhoai>' + bnI('message-square', 'var(--chu-tren-nut)', 16) + esc(CHU_HOC.nhoAi) + '</button>'
+    + '<button type="button" class="btn btn-phu" data-bn-hoclai>' + bnI('refresh-cw', 'var(--chu)', 16) + esc(CHU_HOC.hocLai) + '</button></div></div>';
+}
+function bnHtmlHoc() {   // M8: khối báo + 04 ô số + nút hoàn tác + 02 khối cao bằng nhau
+  const h = BN.hoc; if (!h) return '';
+  const o = (ic, nhan, so) => '<div class="the bn-o"><div class="bn-on">' + bnI(ic, 'var(--phu)', 16) + '<span>' + esc(nhan) + '</span></div><div class="bn-os">' + hocSo(so) + '</div></div>';
+  const s = h.so || {}, dang = !!(h.hoan_tac && h.hoan_tac.dang), co = !!(h.hoan_tac && h.hoan_tac.tep);
+  return hocHtmlBq() + '<div class="bn-so4">' + o('brain', CHU_HOC.m1, s.muc) + o('history', CHU_HOC.m2, s.me_hom_nay) + o('list-checks', CHU_HOC.m3, s.lan_ghi) + o('sparkles', CHU_HOC.m4, s.luot_ai) + '</div>'
+    + '<div class="bn-nut"><button type="button" class="btn btn-phu" data-bn-hthoc' + (co && !dang ? '' : ' disabled') + '>' + bnI('rotate-ccw', 'var(--chu)', 16) + esc(CHU_HOC.undo) + '</button>'
+    + (dang ? '<span class="bn-dang">' + bnI('loader', 'var(--xanh-chu)', 16) + esc(CHU_HOC.dangHoc) + '</span>' : '') + '</div>'
+    + '<div class="bn-2k">' + hocKhoi(CHU_HOC.gs, h.lan_ghi || [], BN.gsHet, hocDongGs, CHU_HOC.rongGs)
+    + hocKhoi(CHU_HOC.nk, h.nhat_ky || [], BN.nkHet, x => { const [ic, m, c] = hocChuNk(x); return '<div class="bn-dg">' + bnI(ic, m, 16) + '<div class="bn-ct"><div>' + cum(c) + '</div><div class="phu">' + esc(hocLuc(x.luc)) + '</div></div></div>'; }, CHU_HOC.rongNk) + '</div>';
+}
+async function napHoc() {
+  const lan = ++BN.lan;
+  try { const [h, q] = await Promise.all([bnApi('/hoc'), bnApi('/hoc/boqua')]); if (lan !== BN.lan) return; BN.hoc = h; BN.bq = q; }
+  catch (e) { bnLoi(e); return; }
+  bnVe();
+  if (BN.cuon) { const e = document.getElementById(BN.cuon); BN.cuon = null; if (e) e.scrollIntoView({block: 'start'}); }   // tin chuông hoc_boqua → khối báo
+}
+async function hocHoanTac(nut) {   // H1: gửi tên tệp mẻ trang đang hiện – máy chủ kiểm lại mẻ mới nhất
+  const tep = BN.hoc && BN.hoc.hoan_tac && BN.hoc.hoan_tac.tep; if (!tep) return;
+  if (nut) nut.disabled = true;
+  try { const r = await bnApi('/hoc/hoantac', {tep}); bao(bnD(CHU_HOC.daUndo, {'giờ': gio(r.luc)}), 'xong'); }
+  catch (e) { const ma = e && e.ct && e.ct.ma;
+    if (e && e.status === 409 && ma === 'da_doi') bao(cau(CHU_HOC.daDoi), 'loi');
+    else if (e && e.status === 409 && ma === 'dang_hoc') bao(cau(CHU_HOC.dangChan), 'thongtin');
+    else if (!(e && e.status === 409)) bnLoi(e); }
+  await napHoc();
+}
+async function hocHocLai(nut) {
+  if (nut) nut.disabled = true;
+  try { const r = await bnApi('/hoc/hoclai', {}); bao(bnD(CHU_HOC.daHocLai, {n: hai(r.n)}), 'xong'); }
+  catch (e) { if (!(e && e.status === 409)) bnLoi(e); }
+  await napHoc();
+}
+async function hocNhoAi() {   // T8-23: mở Trò chuyện mới, điền sẵn T8-25; người dùng tự bấm gửi (QĐ837); tin đầu cuộc mới kèm {bonao, tep}
+  const ds = (BN.bq && BN.bq.nhom) || []; if (!ds.length) return;
+  D.nhoAi = {bonao: BN.ma, tep: ds.map(g => g.tep)};
+  S.trang = '08'; ve(); await napTroChuyen();
+  const m = $('[data-tc-moi]'); if (m) m.click();
+  const o = $('#tc-o'); if (o) { o.value = bnD(CHU_HOC.nhoCau, {n: hai(ds.reduce((a, g) => a + g.so, 0)), m: hai(ds.length)}); if (typeof onCao === 'function') onCao(o); o.focus(); }
+}
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', async ev => {
     const cam = ev.target.closest && ev.target.closest('[data-bn-cam]');
     if (cam) { ev.stopImmediatePropagation(); ev.preventDefault(); if ($('.bn-pop') && S.xem === 'mb') bnPopDong(); else bnPop(cam); return; }   // QĐ842 M7: máy tính bấm luôn hiện; điện thoại bấm lại thì tắt (CDO soát a7e1fd9)
     bnPopDong();
     const t = ev.target.closest && ev.target.closest('[data-bn-n],[data-bn-xem],[data-bn-kieu],[data-bn-ba],[data-bn-viec],[data-bn-dong],[data-bn-luu],[data-bn-go],[data-bn-ht],[data-bn-het],[data-bn-lai],'
-      + '[data-bn-tmba],[data-bn-tmviec],[data-bn-tao],[data-bn-tenok],[data-bn-xoaok],[data-bn-htt]');   // T124-09 M7
+      + '[data-bn-tmba],[data-bn-tmviec],[data-bn-tao],[data-bn-tenok],[data-bn-xoaok],[data-bn-htt],[data-bn-the],[data-bn-hthoc],[data-bn-hoclai],[data-bn-nhoai],[data-bn-xt]');   // T124-09 M7; T124-11, T124-13
     if (!t) return; ev.stopImmediatePropagation(); const d = t.dataset; if (!d.bnBa && !d.bnTmba) dongTha();
+    if (d.bnThe) { if (BN.the !== d.bnThe) { BN.the = d.bnThe; BN.gsHet = BN.nkHet = false; if (BN.the === 'tep') { bnVe(); await napBn(); } else { bnVe(); await napHoc(); } } return; }   // T124-11: 02 thẻ
+    if ('bnHthoc' in d) { await hocHoanTac(t); return; }
+    if ('bnHoclai' in d) { await hocHocLai(t); return; }   // T124-13
+    if ('bnNhoai' in d) { await hocNhoAi(); return; }
+    if (d.bnXt) { BN[d.bnXt === 'gs' ? 'gsHet' : 'nkHet'] = true; bnVe(); return; }
     if (d.bnTmba !== undefined) { bnMenuTm(t); return; }
     if (d.bnTmviec) { dongTha(); const v = d.bnTmviec, p = d.bnD;
       if (v === 'taoTep' || v === 'taoTm') bnHopTen(v === 'taoTep' ? 'tep' : 'thumuc', p); else if (v === 'doiTen') bnHopTen('doi', p);

@@ -42,7 +42,8 @@ class KiemT12405b(unittest.TestCase):
     def test_duong_goi(self):
         goi = set(re.findall(r"bnApi\('(/[a-z/]+)", self.khoi)) | set(re.findall(r"bnGhi\('([a-z]+)'", self.khoi))
         self.assertEqual(goi, {"/tep/ghim", "/tep", "/tep/doc", "/tep/tim", "/trithuc", "/trithuc/", "/trithuc/hoantac", "luongui", "sua", "go", "khoa",
-                               "/tep/tao", "/tep/doiten", "/tep/xoa", "/tep/hoantac", "/tep/nen"})   # T124-09 M7: tạo, đổi tên, xóa, hoàn tác, tải
+                               "/tep/tao", "/tep/doiten", "/tep/xoa", "/tep/hoantac", "/tep/nen",   # T124-09 M7: tạo, đổi tên, xóa, hoàn tác, tải
+                               "/hoc", "/hoc/boqua", "/hoc/hoantac", "/hoc/hoclai"})   # T124-11, T124-13 Tự học (QĐ837, QĐ838, QĐ844; CPO DEM-T12411 (2))
         self.assertNotRegex(self.khoi, r"bnApi\('/tep/ghi'")   # sửa chữ tệp: chưa có trong bản vẽ M7
 
     # Chữ TẠM đúng Danh sách chữ 0.12.4 (T1-01, T1-11, T2-01, T7-09)

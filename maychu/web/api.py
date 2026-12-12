@@ -1534,6 +1534,10 @@ class HocLai(BaseModel):
     tep: list[str] | None = None
 
 
+class HoanTacHoc(BaseModel):
+    tep: str
+
+
 def _hoc(p: dict, lam):
     """T124-13: nhóm bị bỏ qua sau 03 lần học hỏng – chỉ Chủ (QĐ483, CDA 6.37.29). Lỗi `{ma}`: chi_chu 403 · khong_co 404 ·
     khong_con 409 (nhóm đã học lại / không có) · dang_hoc 409 (mẻ đang chạy, bấm lại sau)."""
@@ -1563,6 +1567,19 @@ def hoc_hoclai(ma: str, body: HocLai, p: dict = Depends(can_dang_nhap)):
     """{n (số sự việc / dòng vào mẻ sau), nhom} – thân {tep: [tên tệp mẻ]} hoặc trống = mọi nhóm."""
     return _hoc(p, lambda hoc, _bn: hoc.hoc_lai(ma, body.tep, p.get("vaitro")))
 
+
+# 0.12.4 T124-11 (QĐ837, QĐ838, QĐ474, QĐ499 (4), QĐ483; CDA 6.37.9, 6.37.51): trang Tự học – chỉ Chủ (403 chi_chu). Hoàn
+# tác lỗi {ma}: sai 400 · khong_co 404 · khong_con / da_doi / dang_hoc 409 · loi_ghi 500. Chữ báo: CDO (T8-29, T8-30).
+@router.get("/bonao/{ma}/hoc")
+def hoc_tongquan(ma: str, p: dict = Depends(can_dang_nhap)):
+    """{so: {muc, me_hom_nay, lan_ghi, luot_ai}, lan_ghi: [≤ 12], nhat_ky: [≤ 12, mới trước], hoan_tac: {tep, dang}}."""
+    return _hoc(p, lambda hoc, _bn: hoc.tong_quan(ma, p.get("vaitro")))
+
+
+@router.post("/bonao/{ma}/hoc/hoantac")
+def hoc_hoantac(ma: str, body: HoanTacHoc, p: dict = Depends(can_dang_nhap)):
+    """{commit, luc (giờ của lần học đã hoàn tác)} – thân {tep: tên tệp nhật ký mẻ trang đang hiện}."""
+    return _hoc(p, lambda hoc, _bn: hoc.hoan_tac_me(ma, body.tep, p.get("vaitro")))
 
 def _kho_doc(lam):
     """T121b-06: 03 đường chỉ đọc của ngăn kho – project / tài liệu không phải của mình → 404 (K7)."""

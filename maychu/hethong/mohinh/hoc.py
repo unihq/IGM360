@@ -191,7 +191,7 @@ def _luot_tin(tin_ids: set, thumuc) -> dict:
                                f" NULL OR n.trangthai != 'daxoa')", ht_ids).fetchall()) if ht_ids else {}
     finally:
         cn.close()
-    luot = {t[0]: {"hoi": t[2], "tra": None, "luc": t[3], "nhom": nhom.get(t[5])} for t in tin if t[1] == "nguoi"}
+    luot = {t[0]: {"hoi": t[2], "tra": None, "luc": t[3], "nhom": nhom.get(t[5]), "ht": t[5]} for t in tin if t[1] == "nguoi"}
     for t in tin:
         if t[1] == "ai" and t[4] in luot:
             luot[t[4]]["tra"] = t[2]                                 # theo thứ tự giờ: giữ tin trả lời mới nhất
@@ -218,7 +218,7 @@ def gom(ma: str, thumuc=None) -> dict:
             rieng.append(x)          # sự việc về 01 dòng tri thức (anh sửa / gỡ, đánh giá) – không cần chữ lượt
         else:
             boqua.append(x["id"])    # tin đã xóa / tua lại / cuộc đã xóa / cuộc không phải Trợ lý
-    phan, anh, anh_nhom, dung, co_bam, dem = [], [], [], [], set(), 0
+    phan, anh, anh_nhom, dung, co_bam, dem, cuoc = [], [], [], [], set(), 0, set()
     day = False
     for so, g in enumerate(sorted(nhom.values(), key=lambda g: (g["luot"]["luc"] or "", g["sv"][0]["id"])), 1):
         l = g["luot"]
@@ -238,6 +238,7 @@ def gom(ma: str, thumuc=None) -> dict:
         anh_nhom.append(l.get("nhom"))
         dem += len(hoi) + len(tra)
         dung += [x["id"] for x in g["sv"]]
+        cuoc.add(l.get("ht"))
         if any(x["loai"] in ("anh_thich", "anh_khongthich", "anh_haihuoc", "anh_ghim", "lenh_hoc") for x in g["sv"]):
             co_bam.add(_so_cau(hoi))
     if not day:
@@ -255,7 +256,7 @@ def gom(ma: str, thumuc=None) -> dict:
             dem += len(ld)
             dung.append(x["id"])
     return {"phan": phan, "anh": anh, "anh_nhom": anh_nhom, "dung": dung, "boqua": boqua, "co_bam": co_bam,
-            "so_kytu": dem}
+            "so_kytu": dem, "cuoc": len(cuoc - {None})}   # T124-11 T8-12: số cuộc trò chuyện của mẻ
 
 
 # ---------- câu gửi AI ----------
@@ -572,6 +573,220 @@ def _bao_chuong(ma: str, thumuc) -> None:
         log.warning("hoc: chưa cập nhật được tin chuông bỏ qua", exc_info=True)
 
 
+# ---------- 0.12.4 T124-11: trang Tự học (QĐ837, QĐ838, QĐ469, QĐ474, QĐ499 (4), QĐ483; CDA 6.37.9, 6.37.51 H1–H10) ----------
+# Phần lấy từ mã nguồn bên thứ ba (commit 838ea70c; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): `server/learn.py`
+# 2543–2610 (`/learn/review`, `/learn/undo`, `/learn/log`, `/learn/metrics`), `server/git_brain.py` `list_learn_commits`,
+# `revert_last_learn` – viết lại: nhật ký đọc từ `_nhatky-hoc/`; 04 số theo 6.37.9 (bỏ token); hoàn tác chọn mẻ theo nhật ký
+# học, không theo git log (H1); lấy lại bản trước mẻ bằng `bonao.hoan_tac_commit`, sổ đã đổi sau mẻ → từ chối (H2) thay cho
+# `git revert` + xung đột; giữ khóa bộ não rồi `KHOA_GIT` (H3).
+SO_HIEN = 12              # ≤ 12 lần ghi sổ / mẻ nhật ký trên trang (Kehoach T124-11)
+_GHI_TOIDA = 10000        # trần commit đọc khi đếm lần ghi sổ
+_LOAI_GHI = (("hoc: mẻ học", "me"), ("hoc: mẻ rà", "ra"), ("hoc: người dùng sửa mục", "sua"), ("hoc: người dùng gỡ mục", "go"),
+             ("hoc: người dùng bật luôn gửi", "uutien"), ("hoc: người dùng tắt luôn gửi", "bo_uutien"),
+             ("hoc: người dùng khóa mục", "khoa"), ("hoc: người dùng mở khóa mục", "mo_khoa"),
+             ("hoc: người dùng hoàn tác", "hoantac_tt"), ("hoc: hết hiệu lực – nguồn đã gỡ", "het_nguon"),
+             ("hoc: thêm mục đã học của thư mục", "ghichu"), ("hoc: hoàn tác mẻ", "hoantac_me"))   # chữ T8-10, T8-11, T8-31…T8-35
+_ME_GIT = ("hoc: mẻ học", "hoc: mẻ rà")
+_TRUONG_NK = ("kq", "su_viec", "moi", "thay", "muc", "giu", "sua", "het", "cuoc", "luot_ai", "tom_tat")   # H5: 0 mã T01 / dòng
+_KHONG_ME = ("hoc_lai", "hoan_tac")   # H8: tệp nhật ký không phải mẻ
+CHU_HT = {"commit": "hoc: hoàn tác mẻ {c}", "f04": "bộ não {bn}: hoàn tác mẻ {c} (commit {m})"}
+
+
+def _da_hoan(nk: list) -> set:
+    return {t for _, d in nk if d.get("kq") == "hoan_tac" and isinstance(d.get("xu_ly"), list) for t in d["xu_ly"]}
+
+
+def _me_cuoi(nk: list) -> tuple[str, dict] | None:
+    """H1: tệp mẻ mới nhất có `kq` xong, có commit, chưa có tệp hoàn tác trỏ tới (mẻ học, mẻ rà)."""
+    da = _da_hoan(nk)
+    for ten, d in reversed(nk):
+        c = d.get("commit")
+        if d.get("kq") == "xong" and isinstance(c, str) and re.fullmatch(r"[0-9a-f]{4,40}", c) and ten not in da:
+            return ten, d
+    return None
+
+
+def _luc_tep(ten: str) -> str:
+    ngay, gio = (ten.split("_") + ["", ""])[:2]
+    return f"{ngay}T{gio[0:2]}:{gio[2:4]}:{gio[4:6]}"   # giờ theo múi đã chọn lúc ghi (`muigio.bay_chon`)
+
+
+def _day_du(goc: Path, cac: list) -> set:
+    ra = set()
+    for c in cac:
+        if isinstance(c, str) and re.fullmatch(r"[0-9a-f]{4,40}", c):
+            r = bonao.chay_git(goc, "rev-parse", "--verify", "-q", c + "^{commit}")
+            if r.returncode == 0 and (r.stdout or "").strip():
+                ra.add(r.stdout.strip())
+    return ra
+
+
+def _so_muc(ma: str, thumuc) -> int | None:
+    """Số mục tri thức đang hiệu lực (6.37.9, cùng bộ lọc `bonao_chen.chon`). Lỗi chỉ mục → None (trang hiện "–")."""
+    try:
+        chimuc.cap_nhat_trithuc(ma, thumuc)
+        ngay = muigio.hom_nay(thumuc)
+        cn = chimuc.mo(ma, thumuc)
+        try:
+            return cn.execute("SELECT COUNT(*) FROM chimuc_trithuc WHERE hieuluc_tu <= ? AND (hieuluc_den IS NULL OR"
+                              " hieuluc_den > ?)", (ngay, ngay)).fetchone()[0]
+        finally:
+            cn.close()
+    except Exception:   # noqa: BLE001 – thiếu chỉ mục vẫn xem được trang
+        log.warning("hoc: chưa đếm được mục tri thức", exc_info=True)
+        return None
+
+
+def _nhan_thumuc(goc: Path, h: str, so_tep: set) -> str | None:
+    """Mã thư mục (chữ thường) trong nhãn `thumuc/<mã>` của dòng commit ghi chú thêm vào sổ; không đọc được → None."""
+    from maychu.hethong.mohinh import khungthumuc
+    r = bonao.chay_git(goc, "show", "--format=", "-U0", h, "--", *sorted(so_tep))
+    if r.returncode != 0:
+        return None
+    m = re.search(r"^\+.*" + re.escape(khungthumuc.TIEN_TO_NHAN) + r"([0-9a-z]{26})", r.stdout or "", re.M)
+    return m.group(1) if m else None
+
+
+def _ten_thumuc(ma_ds: set, thumuc) -> dict:
+    """{mã chữ thường: tên} các thư mục trò chuyện còn (chưa xóa) – dòng T8-34; thư mục đã xóa → không có tên."""
+    if not ma_ds:
+        return {}
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        ds = sorted(ma_ds)
+        return {r[0].lower(): r[1] for r in cn.execute(
+            f"SELECT id, ten FROM nhom_trochuyen WHERE lower(id) IN ({', '.join('?' * len(ds))}) AND (trangthai IS NULL OR"
+            " trangthai != 'daxoa')", ds) if r[1]}
+    finally:
+        cn.close()
+
+
+def _lan_ghi(goc: Path, nk: list) -> tuple[int, list]:
+    """(số commit `hoc:`, ≤ SO_HIEN lần gần nhất): {commit ngắn, luc, loai (me | ra | sua | go | khac), tep (04 tệp sổ),
+    moi / sua / het của mẻ}. Không trả chủ đề commit."""
+    r = bonao.chay_git(goc, "log", "-n", str(_GHI_TOIDA), "--format=%x1e%h%x1f%cI%x1f%s", "--name-only")
+    if r.returncode != 0:
+        return 0, []
+    so_tep = set(trithuc.TEP.values())
+    theo_c = {}
+    for ten, d in nk:
+        c = d.get("commit")
+        if isinstance(c, str) and c and d.get("kq") not in _KHONG_ME:
+            theo_c[c[:7]] = (ten, d)
+    dem, ds = 0, []
+    for khoi in (r.stdout or "").split("\x1e")[1:]:
+        dong = khoi.strip("\n").split("\n")
+        h, luc, s = (dong[0].split("\x1f") + ["", "", ""])[:3]
+        if not s.startswith("hoc:"):
+            continue
+        dem += 1
+        if len(ds) >= SO_HIEN:
+            continue
+        loai = next((l for t, l in _LOAI_GHI if s.startswith(t)), "khac")
+        x = {"commit": h[:7], "luc": luc, "loai": loai, "tep": [t for t in dong[1:] if t in so_tep]}
+        td = theo_c.get(h[:7]) if loai in ("me", "ra") else None
+        if td:
+            d = td[1]
+            x.update({"moi": d.get("moi", 0), "sua": d.get("thay" if loai == "me" else "sua", 0), "het": d.get("het", 0)})
+        elif loai == "hoantac_me":   # T8-35: giờ của mẻ bị hoàn tác
+            td = theo_c.get(s[len("hoc: hoàn tác mẻ"):].strip()[:7])
+            x["gio_me"] = _luc_tep(td[0]) if td else None
+        elif loai == "ghichu":       # T8-34: thư mục của ghi chú – đọc nhãn dòng vừa thêm
+            x["thumuc"] = _nhan_thumuc(goc, h, so_tep)
+        ds.append(x)
+    return dem, ds
+
+
+def tong_quan(ma: str, vaitro: str | None, thumuc=None) -> dict:
+    """Trang Tự học (chỉ Chủ – QĐ483): {so: {muc, me_hom_nay, lan_ghi, luot_ai}, lan_ghi: [≤ 12], nhat_ky: [≤ 12 mẻ, mới
+    trước], hoan_tac: {tep (mẻ hoàn tác được) | None, dang (mẻ đang chạy)}}."""
+    if vaitro != "chu":
+        raise LoiHoc(403, "chi_chu")
+    if not bonao.ma_hop_le(ma) and ma != bonao.CHUNG:
+        raise LoiHoc(404, "khong_co")
+    nk = doc_nhatky(ma, thumuc)
+    da = _da_hoan(nk)
+    me = [(t, d) for t, d in nk if d.get("kq") not in _KHONG_ME]
+    hom = muigio.hom_nay(thumuc)
+    me_hn = [d for _, d in me if d.get("ngay") == hom]
+    try:
+        dem, ghi = _lan_ghi(bonao.thumuc(ma, thumuc), nk)
+    except (OSError, ValueError):
+        dem, ghi = 0, []
+    try:
+        ten_tm = _ten_thumuc({x["thumuc"] for x in ghi if x.get("thumuc")}, thumuc)
+    except Exception:   # noqa: BLE001 – thiếu tên thư mục vẫn xem được trang (câu T8-34 không tên)
+        log.warning("hoc: chưa đọc được tên thư mục", exc_info=True)
+        ten_tm = {}
+    for x in ghi:
+        if "thumuc" in x:
+            x["thumuc_ten"] = ten_tm.get(x.pop("thumuc") or "")
+    ds = []
+    for ten, d in reversed(me[-SO_HIEN:]):
+        x = {k: d[k] for k in _TRUONG_NK if k in d}
+        x.update({"tep": ten, "luc": _luc_tep(ten), "me": "ra" if d.get("me") == "ra" else "hoc",
+                  "commit": d["commit"][:7] if isinstance(d.get("commit"), str) and d["commit"] else None,
+                  "da_hoan_tac": ten in da,
+                  "bo_qua": len(d.get("ma_dong" if d.get("me") == "ra" else "ma_suviec") or [])
+                  if d.get("boqua_sau_3_lan") is True else 0})
+        ds.append(x)
+    cuoi = _me_cuoi(nk)
+    return {"so": {"muc": _so_muc(ma, thumuc), "me_hom_nay": len(me_hn), "lan_ghi": dem,
+                   "luot_ai": sum(d["luot_ai"] for d in me_hn if isinstance(d.get("luot_ai"), int))
+                   if any("luot_ai" in d for d in me_hn) else None},
+            "lan_ghi": ghi, "nhat_ky": ds,
+            "hoan_tac": {"tep": cuoi[0] if cuoi else None, "dang": khoa_bonao(ma).locked()}}
+
+
+def hoan_tac_me(ma: str, tep, vaitro: str | None, thumuc=None) -> dict:
+    """Nút Hoàn tác lần học gần nhất (QĐ474, QĐ499 (4); chỉ Chủ QĐ483). `tep` = tên tệp nhật ký mẻ trang đang hiện; máy chủ
+    kiểm lại đúng mẻ mới nhất còn hoàn tác được (H1), sổ chưa đổi sau mẻ (H2), giữ khóa bộ não không chờ rồi `KHOA_GIT` (H3).
+    01 commit `hoc:` lấy lại bản trước mẻ + 01 tệp nhật ký `hoan_tac` (H6); T01 giữ `dahoc` (H7). {commit, luc}."""
+    if vaitro != "chu":
+        raise LoiHoc(403, "chi_chu")
+    if not bonao.ma_hop_le(ma) and ma != bonao.CHUNG:
+        raise LoiHoc(404, "khong_co")
+    if not isinstance(tep, str) or not TEP_NK_RE.fullmatch(tep):
+        raise LoiHoc(400, "sai")
+    k = khoa_bonao(ma)
+    if not k.acquire(blocking=False):                                  # H3: mẻ học / mẻ rà / học lại đang chạy
+        raise LoiHoc(409, "dang_hoc")
+    try:
+        nk = doc_nhatky(ma, thumuc)
+        cuoi = _me_cuoi(nk)
+        if not cuoi or cuoi[0] != tep:
+            raise LoiHoc(409, "khong_con")
+        c = cuoi[1]["commit"]
+        goc = bonao.thumuc(ma, thumuc)
+        with bonao.KHOA_GIT:
+            r = bonao.chay_git(goc, "log", "-1", "--format=%H%x1f%s", c, "--")
+            h, _, s = (r.stdout or "").strip().partition("\x1f")
+            if r.returncode != 0 or not s.startswith(_ME_GIT):
+                raise LoiHoc(409, "khong_con")
+            sau = bonao.chay_git(goc, "log", "--format=%H", f"{h}..HEAD", "--", *trithuc.TEP.values())
+            if sau.returncode != 0:
+                raise LoiHoc(500, "loi_ghi")
+            # H2: commit sau mẻ chạm 04 tệp sổ → từ chối; trừ cặp mẻ đã hoàn tác + commit hoàn tác của nó (đổi rồi đổi lại)
+            bo = _day_du(goc, [d.get("commit") for t, d in nk if d.get("kq") == "hoan_tac" or t in _da_hoan(nk)])
+            if any(x not in bo for x in (sau.stdout or "").split()):
+                raise LoiHoc(409, "da_doi")
+            try:
+                kq = bonao.hoan_tac_commit(ma, c, CHU_HT["commit"].format(c=c[:7]), thumuc_dl=thumuc)
+            except ValueError:
+                raise LoiHoc(409, "khong_con") from None
+            except bonao.LoiGhi:
+                raise LoiHoc(500, "loi_ghi") from None
+        _ghi_nhatky(ma, {"ngay": muigio.hom_nay(thumuc), "kq": "hoan_tac", "me": "hoantac", "xu_ly": [tep],
+                         "commit": kq["commit"]}, thumuc)
+    finally:
+        k.release()
+    try:
+        chimuc.cap_nhat_trithuc(ma, thumuc)
+    except Exception:   # noqa: BLE001 – chỉ mục tự khớp lại ở lần đọc sau
+        log.warning("hoc: chưa cập nhật được chỉ mục sau hoàn tác", exc_info=True)
+    _f04(CHU_HT["f04"].format(bn=ma, c=c[:7], m=kq["commit"]), "dat", thumuc)
+    return {"commit": kq["commit"], "luc": _luc_tep(tep)}
+
 # Nút "Nhờ AI xử lý" (QĐ844; CDA 6.37.22, 6.37.29 (3)): khối ẩn 01 lượt – ghép vào khung bộ não của lượt Trò chuyện, không
 # lưu vào tin, 0 cột. Chữ gửi AI (không hiện trên giao diện); lý do = nửa sau T8-17 / T8-18, mã loi TẠM (T8-22)
 CHU_NHO = {
@@ -742,12 +957,12 @@ def me(ma: str, thumuc=None) -> dict:
         trangthai, tho = _hoi_ai(cau(ma, g, thumuc), thumuc)
         if trangthai != "xong":                                        # S5: hết hạn mức / lỗi → 0 ghi, T01 giữ `moi`
             _f04(CHU["f04_loi"].format(bn=ma, sv=_so(sv), ly_do=trangthai), "loi", thumuc)
-            bo = _hong(ma, "hoc", {"ngay": ngay, "kq": trangthai, "su_viec": sv}, g["dung"], thumuc)
+            bo = _hong(ma, "hoc", {"ngay": ngay, "kq": trangthai, "su_viec": sv, "luot_ai": 0}, g["dung"], thumuc)
             return {"kq": trangthai, "su_viec": sv, "boqua": bo}
         d = boc_json(tho)
         if d is None:
             _f04(CHU["f04_loi"].format(bn=ma, sv=_so(sv), ly_do="json_hong"), "loi", thumuc)
-            bo = _hong(ma, "hoc", {"ngay": ngay, "kq": "json_hong", "su_viec": sv}, g["dung"], thumuc)
+            bo = _hong(ma, "hoc", {"ngay": ngay, "kq": "json_hong", "su_viec": sv, "luot_ai": 1}, g["dung"], thumuc)
             return {"kq": "json_hong", "su_viec": sv, "boqua": bo}
         with bonao.KHOA_GIT:                                           # đọc sổ → chọn → ghi: 01 khóa (như T124-07)
             hien = {x.ma: x for x in trithuc.doc_het(ma, thumuc)}
@@ -758,7 +973,7 @@ def me(ma: str, thumuc=None) -> dict:
             except (trithuc.LoiTriThuc, RuntimeError, OSError):   # ghi sổ lỗi → 0 ghi, T01 giữ `moi` (S5)
                 log.warning("hoc: mẻ học không ghi được sổ tri thức", exc_info=True)
                 _f04(CHU["f04_loi"].format(bn=ma, sv=_so(sv), ly_do="loi_ghi"), "loi", thumuc)
-                bo = _hong(ma, "hoc", {"ngay": ngay, "kq": "loi_ghi", "su_viec": sv}, g["dung"], thumuc)
+                bo = _hong(ma, "hoc", {"ngay": ngay, "kq": "loi_ghi", "su_viec": sv, "luot_ai": 1}, g["dung"], thumuc)
                 return {"kq": "loi_ghi", "su_viec": sv, "boqua": bo}
         for i in g["dung"]:                                            # SAU commit
             suviec.xong(i, "dahoc", thumuc)
@@ -768,7 +983,7 @@ def me(ma: str, thumuc=None) -> dict:
         noi = {"ngay": ngay, "kq": "xong", "su_viec": sv, "boqua": len(g["boqua"]), "moi": dem["moi"], "thay": dem["sua"],
                "trung": dem["gop"], "mau_thuan": dem["mt"], "bo": bo, "bo_anh_da_go": dem["bo_dago"],
                "bo_khong_trich": dem["bo_trich"], "dau_hieu_bo_qua": dem["dau_hieu"], "ma_moi": kq["ma_moi"],
-               "commit": kq["commit"], "tom_tat": tom}
+               "commit": kq["commit"], "tom_tat": tom, "cuoc": g.get("cuoc", 0), "luot_ai": 1}   # T8-12 (CPO HOI-T12411-1 chốt A)
         _ghi_nhatky(ma, noi, thumuc)
         _f04(CHU["f04"].format(bn=ma, sv=_so(sv), moi=_so(dem["moi"]), sua=_so(dem["sua"]), gop=_so(dem["gop"]),
                                mt=_so(dem["mt"]), bo=_so(bo)), "dat", thumuc)
@@ -961,9 +1176,10 @@ def me_ra(ma: str, thumuc=None) -> dict:
         if not n:
             return {"kq": "trong"}
         ngay = muigio.hom_nay(thumuc)
-        tt, dem, trangthai = [], {"giu": 0, "sua": 0, "het": 0}, "xong"
+        tt, dem, trangthai, luot = [], {"giu": 0, "sua": 0, "het": 0}, "xong", 0
         if g["hoi"]:
             trangthai, tho = _hoi_ai(cau_ra(g), thumuc)
+            luot = 1 if trangthai == "xong" else 0   # T8-12: lượt AI có trả chữ
             d = boc_json(tho) if trangthai == "xong" else None
             if trangthai == "xong" and d is None:
                 trangthai = "json_hong"
@@ -985,7 +1201,7 @@ def me_ra(ma: str, thumuc=None) -> dict:
                 except (trithuc.LoiTriThuc, RuntimeError, OSError):
                     log.warning("hoc: mẻ rà không ghi được sổ tri thức", exc_info=True)
                     _f04(CHU_RA["f04_loi"].format(bn=ma, n=_so(n), ly_do="loi_ghi"), "loi", thumuc)
-                    bo = _hong(ma, "ra", {"ngay": ngay, "kq": "loi_ghi", "me": "ra", "muc": n},
+                    bo = _hong(ma, "ra", {"ngay": ngay, "kq": "loi_ghi", "me": "ra", "muc": n, "cuoc": 0, "luot_ai": luot},
                                [x["ma"] for x in g["hoi"]], thumuc)
                     return {"kq": "loi", "muc": n, "boqua": bo}
                 bo_tt += [tt[i] for i, _ in kq.get("bo") or []]
@@ -996,7 +1212,7 @@ def me_ra(ma: str, thumuc=None) -> dict:
             bo_tt = []
         bo = n - len(tt) + len([x for x in bo_tt if x in tt])
         noi = {"ngay": ngay, "kq": trangthai, "me": "ra", "muc": n, **dem, "cho_ra_tiep": bo, "con": g["con"],
-               "commit": kq["commit"]}
+               "commit": kq["commit"], "cuoc": 0, "luot_ai": luot}
         if trangthai == "xong":
             _ghi_nhatky(ma, noi, thumuc)
         else:                                                          # T124-13: đếm 03 lần hỏng như mẻ học (CPO GIAO-0124 (b))
