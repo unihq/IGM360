@@ -52,7 +52,7 @@ class KiemT12405b(unittest.TestCase):
                   "Trích lời trò chuyện ngày {ngày}: “{trích}”", "locTen: 'Tên', locNd: 'Nội dung'", "Không có ghi chú nào chứa \"{q}\".",
                   "moKhoa: 'Mở khóa', daKhoa: 'Đã khóa mục tri thức.', daMoKhoa: 'Đã mở khóa mục tri thức.'",
                   "xemT: 'Mục tri thức'", "chuaHetT: 'Chưa tìm hết'",   # T1-30, T1-31 TẠM (CDO cột A)
-                  "Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu hẹp."):
+                  "Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu\\u00a0hẹp."):
             self.assertIn(c, self.khoi)
 
     # Tên bộ não lấy từ máy chủ (CPO 11/12 điểm 3 – không chữ cố định); tìm qua máy chủ, đoạn khớp qua esc() rồi mới in đậm
@@ -85,6 +85,24 @@ class KiemT12405b(unittest.TestCase):
             self.assertIn(c, self.khoi)
         chu = re.findall(r"'([^'\n]*)'", "\n".join(d for d in self.khoi.splitlines() if not d.lstrip().startswith("//")))
         self.assertFalse([c for c in chu if "luôn gửi" in c.lower()])
+
+    # S8 (CPO chọn B, QĐ842 bản vẽ VB_menu_tm, VB_teptin): nhóm TRÒ CHUYỆN đếm cả Bộ não → hiện tiêu đề; mở trang / nhóm khác không gập TRÒ CHUYỆN;
+    # T1-31 "Chưa tìm hết" đứng đầu danh sách kết quả (CPO đồng ý CDO KD-0124-TL)
+    def test_s8_nhom_tro_chuyen(self):
+        import json, subprocess
+        goc = Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien" / "app.js"
+        app = goc.read_text(encoding="utf-8"); ma = app[app.index("// <NHOM>"):app.index("// </NHOM>")]
+        self.assertIn("so: g.ds.querySelectorAll(':scope > .muc').length,", ma)
+        dau = "const esc = x => String(x), $ = () => null, ICON = {}, S = {trang: '03'};\nfunction veNhom() {}\n"
+        cau = ("(() => { const kq = []; NHOM.mo = new Set(['TRÒ CHUYỆN']); batNhom('NĂNG LỰC'); kq.push([...NHOM.mo]);"
+               " batNhom('KẾT NỐI'); kq.push([...NHOM.mo]); batNhom('TRÒ CHUYỆN'); kq.push([...NHOM.mo]); batNhom('NĂNG LỰC'); kq.push([...NHOM.mo]); return kq; })()")
+        ra = subprocess.run(["node", "-e", dau + ma.replace("function veNhom()", "function veNhomCu()") + "\nconsole.log(JSON.stringify(" + cau + "));"],
+                            capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(ra.returncode, 0, ra.stderr)
+        self.assertEqual(json.loads(ra.stdout), [["TRÒ CHUYỆN", "NĂNG LỰC"], ["TRÒ CHUYỆN", "KẾT NỐI"], ["KẾT NỐI"], ["NĂNG LỰC"]])
+        self.assertIn("  if (giu) NHOM.mo.add(NHOM_GIU);", ma)
+        i = self.khoi.index("  if (q) ds = (BN.kq !== null && BN.con ? '<div class=\"bn-chuahet\""); j = self.khoi.index("BN.kq.map(bnKq)")
+        self.assertLess(i, j)
 
     # T124-09 M7 (bản vẽ 155 menu_tm, hop_tao, hop_xoa, da_xoa; chữ T7-03…T7-08 TẠM): menu ⋯ thư mục 07 mục 03 nhóm, tệp 02 mục;
     # vùng cấm không có ⋯; 403 vung_cam không bị coi là "không phải Chủ"; đuôi .md cố định; tên Windows dành riêng như máy chủ

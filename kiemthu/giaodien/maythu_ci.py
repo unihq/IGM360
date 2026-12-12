@@ -120,6 +120,11 @@ def luot_cua_phan(phan: str) -> list:
     return ds
 
 
+# T124-05 S8 (QĐ842 bản vẽ VB_menu_tm, VB_teptin: tiêu đề TRÒ CHUYỆN trên Trò chuyện AI + Bộ não; CPO chọn B HOI-T12405-NHOM 12/12 14:50):
+# mục Trò chuyện AI khổ mở rộng đỉnh 99,5 (đo thật 1440 / 1024); khổ thu gọn giữ 74 (không có tiêu đề nhóm)
+GHIM_MO = 99.5
+
+
 def gan(a, b, sai=0.5):
     return a is not None and b is not None and abs(a - b) <= sai
 
@@ -475,7 +480,7 @@ def cham(bai, d):
         mo, thu = g.get("mo") or {}, g.get("thu") or {}
         if not (mo.get("logo") and gan(mo["logo"]["tam"], 37)):
             kq.append(f"logo {mo.get('logo')}")
-        if not (mo.get("ghim") and gan(mo["ghim"]["hop"][1], 74)):
+        if not (mo.get("ghim") and gan(mo["ghim"]["hop"][1], GHIM_MO)):
             kq.append(f"ghim {mo.get('ghim')}")
         if not (mo.get("chan") and gan(mo["chan"]["hop"][3], 52)) or mo.get("chu_thu_gon_hien"):
             kq.append(f"chân {mo.get('chan')}, chữ Thu gọn menu hiện {mo.get('chu_thu_gon_hien')}")
@@ -515,7 +520,7 @@ def cham(bai, d):
         else:
             if not g.get("muc27_on") or g.get("muc27_tron") is False:
                 kq.append(f"mục 27 chọn {g.get('muc27_on')}, trọn trong khối giữa {g.get('muc27_tron')}")
-            if not (g.get("logo") and gan(g["logo"]["tam"], 37)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], 74)):
+            if not (g.get("logo") and gan(g["logo"]["tam"], 37)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], GHIM_MO)):
                 kq.append(f"thanh trái lệch: logo {g.get('logo')}, ghim {g.get('ghim')}")
             ct, ch, kh = g.get("chan_trai"), g.get("chan"), g.get("khoi")
             if not (ct and gan(ct["hop"][3], 52)):
@@ -554,7 +559,7 @@ def cham(bai, d):
             if any(h < 44 for h in g.get("dong_o") or []):
                 kq.append(f"dòng ô chọn thấp hơn 44: {g.get('dong_o')}")
         else:
-            if not (g.get("logo") and gan(g["logo"]["tam"], 37)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], 74)):
+            if not (g.get("logo") and gan(g["logo"]["tam"], 37)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], GHIM_MO)):
                 kq.append(f"thanh trái lệch: logo {g.get('logo')}, ghim {g.get('ghim')}")
             ct, ch, kh = g.get("chan_trai"), g.get("chan"), g.get("khoi")
             if not (ct and kh and gan(kh[1] + kh[3], ct["hop"][1] + ct["hop"][3])):

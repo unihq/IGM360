@@ -132,6 +132,7 @@ function mo(id) { dongTha(); $('#' + id).hidden = false; }
 // L5 B: nhóm 01 mục ("Trò chuyện AI") đứng riêng, bỏ tiêu đề · không lưu (QĐ327) · không câu rê chuột ở tiêu đề (QĐ330).
 // L6 (cuộn riêng) KHÔNG làm ở bản này: đi cùng QĐ317 B1.
 const NHOM = {ds: [], mo: new Set(), trangCu: null};
+const NHOM_GIU = 'TRÒ CHUYỆN';   // T124-05 S8 (QĐ842 bản vẽ VB_menu_tm, VB_teptin): nhóm Trò chuyện AI + Bộ não có tiêu đề, không tự gập khi mở trang nhóm khác; bấm ˅ vẫn gập tay
 // Hàm thuần (bài kiểm chạy bằng node): ds = [{ten, so: số mục, bao: [{ten, so, do}]}], mo = tên nhóm đang mở, cur = nhóm
 // chứa trang đang mở → [{ten, rieng, mo, coTrang, bao}].
 const tinhNhom = (ds, mo, cur) => ds.map(g => { const rieng = g.so === 1, m = rieng || mo.has(g.ten);
@@ -151,7 +152,7 @@ function dungNhom() {   // gom mục của mỗi tiêu đề vào 01 khối, ti�
     b.innerHTML = icoNhom(ten) + '<span class="nhom-ten">' + esc(ten) + '</span><span class="nhom-bao"></span><span class="nhom-mt"></span>';
     h.replaceWith(b); b.after(ds); NHOM.ds.push({ten, b, ds});
   });
-  const c = nhomCua(S.trang); NHOM.mo = new Set(c ? [c.ten] : []); NHOM.trangCu = S.trang;
+  const c = nhomCua(S.trang); NHOM.mo = new Set([NHOM_GIU, ...(c ? [c.ten] : [])]); NHOM.trangCu = S.trang;
 }
 const muiTen = mo => ICON[mo ? 'chevron-down' : 'chevron-right'].replace(/color:[^;"]*/, 'color:var(--phu)')
   .replace(/width="\d+"/, 'width="14"').replace(/height="\d+"/, 'height="14"');   // QĐ331
@@ -159,20 +160,23 @@ function veNhom() {
   if (!NHOM.ds.length) dungNhom();
   if (!NHOM.ds.length) return;
   const cur = nhomCua(S.trang);
+  const giu = NHOM.mo.has(NHOM_GIU);   // S8: nhóm TRÒ CHUYỆN đang mở thì giữ khi đổi trang
   if (S.trang !== NHOM.trangCu) { NHOM.trangCu = S.trang; if (cur) NHOM.mo = new Set([cur.ten]); }   // L2 A
-  const kq = tinhNhom(NHOM.ds.map(g => ({ten: g.ten, so: g.ds.querySelectorAll(':scope > .muc:not([data-trang="bn"])').length,   // T124-05: mục Bộ não nằm trong nhóm ghim Trò chuyện AI – không tính, nhóm ghim vẫn luôn mở (dogiaodien M28)
+  if (giu) NHOM.mo.add(NHOM_GIU);
+  const kq = tinhNhom(NHOM.ds.map(g => ({ten: g.ten, so: g.ds.querySelectorAll(':scope > .muc').length,   // T124-05 S8: nhóm TRÒ CHUYỆN 02 mục (Trò chuyện AI, Bộ não) → hiện tiêu đề như bản vẽ QĐ842
     bao: [...g.ds.querySelectorAll('.bao')].filter(x => !x.hidden && x.textContent.trim())
       .map(x => ({ten: x.closest('.muc').title, so: x.textContent.trim(), do: x.classList.contains('do')}))})),
   NHOM.mo, cur && cur.ten);
   NHOM.ds.forEach((g, i) => { const k = kq[i];
     g.b.hidden = k.rieng; g.ds.classList.toggle('rieng', k.rieng); g.ds.classList.toggle('gap', !k.mo);
+    g.ds.classList.toggle('giu', g.ten === NHOM_GIU);   // S8: khổ thu gọn giữ khoảng cách + vạch ngăn như nhóm ghim cũ
     g.b.classList.toggle('co-trang', k.coTrang); g.b.setAttribute('aria-expanded', String(k.mo));
     g.b.querySelector('.nhom-mt').innerHTML = muiTen(k.mo);
     g.b.querySelector('.nhom-bao').innerHTML = k.bao.map(x => '<span class="bao' + (x.do ? ' do' : '') + '" title="'
       + esc(x.ten + ': ' + x.so) + '">' + esc(x.so) + '</span>').join(''); });   // L3 A
   cuonMucChon();   // 0.11.0 PD23: mục đang chọn ngoài vùng nhìn khối giữa thanh trái → cuộn vào giữa (chỉ khi đổi trang)
 }
-function batNhom(ten) { if (NHOM.mo.has(ten)) NHOM.mo.delete(ten); else { NHOM.mo.clear(); NHOM.mo.add(ten); } veNhom(); }   // L1 A
+function batNhom(ten) { if (NHOM.mo.has(ten)) NHOM.mo.delete(ten); else { const giu = NHOM.mo.has(NHOM_GIU); NHOM.mo.clear(); if (giu) NHOM.mo.add(NHOM_GIU); NHOM.mo.add(ten); } veNhom(); }   // L1 A; S8: mở nhóm khác không gập TRÒ CHUYỆN
 // 0.11.0 PD23 (QĐ635; 1024 × 768): đổi trang mà mục đang chọn của khối giữa thanh trái nằm ngoài vùng nhìn → cuộn mục vào giữa
 // khối; chỉ chạy khi đổi trang (không giành lại cuộn khi anh tự cuộn thanh trái), chỉ khổ máy tính.
 function cuonMucChon() {
@@ -7036,7 +7040,7 @@ const CHU_BN = {bn: 'Bộ não', bnPhu: () => (typeof xh === 'function' ? xh : S
   lyDo: 'Lý do (không bắt buộc)', lyDoGy: () => (typeof xh === 'function' ? xh : String)('Ghi ngắn vì sao {gọi} sửa hoặc gỡ mục này'), luu: 'Lưu', huy: 'Hủy', noiDung: 'Nội dung',   // T2-01…T2-03
   hoanTac: 'Hoàn tác', dong: 'Đóng', lai: 'Quay lại', them: 'Thêm thao tác',
   xemT: 'Mục tri thức',   // T1-30 TẠM (CDO cột A): tiêu đề hộp xem mục
-  chuaHetT: 'Chưa tìm hết', chuaHet: () => (typeof xh === 'function' ? xh : String)('Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu hẹp.'),   // T1-31 TẠM (CDO cột A)
+  chuaHetT: 'Chưa tìm hết', chuaHet: () => (typeof xh === 'function' ? xh : String)('Bộ não nhiều tệp nên mới tìm được một phần. {Gọi} thêm từ khóa để thu\u00a0hẹp.'),   // S9: không ngắt cụm "thu hẹp"   // T1-31 TẠM (CDO cột A)
   nguoiGhi: () => (typeof xh === 'function' ? xh : String)('{gọi} ghi'),   // T9-09 TẠM: nguồn mục người dùng ghi tay; sau "Nguồn: " viết thường như "trò chuyện"
   // T1-18…T1-25 TẠM (CDO cột A): câu báo theo mã máy chủ; hàm để mẫu xưng hô thay lúc hiện
   loi: {khoa_bimat: () => (typeof xh === 'function' ? xh : String)('Lý do có chuỗi giống mật khẩu hoặc khóa bí mật nên chưa lưu. {Gọi} xóa chuỗi đó rồi lưu lại.'),
@@ -7149,8 +7153,8 @@ function bnKq(x) {   // 01 kết quả tìm: tên tệp + đường thư mục c
 function bnVeCay() {
   const q = BN.q.trim();
   let ds;
-  if (q) ds = (BN.kq === null ? '' : BN.kq.length ? BN.kq.map(bnKq).join('') : '<div class="bn-rong phu t13">' + esc(bnD(BN.kieu === 'noidung' ? CHU_BN.timRongNd : CHU_BN.timRong, {q})) + '</div>')
-    + (BN.kq !== null && BN.con ? '<div class="bn-chuahet" role="status">' + bnI('info', 'var(--phu)', 16) + '<span><b>' + esc(CHU_BN.chuaHetT) + '</b> · ' + cum(CHU_BN.chuaHet()) + '</span></div>' : '');   // T1-31: cờ con của máy chủ (trần 50 kết quả / tệp / byte / giây)
+  if (q) ds = (BN.kq !== null && BN.con ? '<div class="bn-chuahet" role="status">' + bnI('info', 'var(--phu)', 16) + '<span><b>' + esc(CHU_BN.chuaHetT) + '</b> · ' + cum(CHU_BN.chuaHet()) + '</span></div>' : '')   // T1-31: cờ con của máy chủ (trần 50 kết quả / tệp / byte / giây); đầu danh sách (CPO đồng ý CDO KD-0124-TL)
+    + (BN.kq === null ? '' : BN.kq.length ? BN.kq.map(bnKq).join('') : '<div class="bn-rong phu t13">' + esc(bnD(BN.kieu === 'noidung' ? CHU_BN.timRongNd : CHU_BN.timRong, {q})) + '</div>');
   else { const gh = BN.ghim.map(d => { const ten = d.split('/').pop(), cha = d.includes('/') ? d.slice(0, d.lastIndexOf('/')) : '';
       const x = (BN.cay[cha] || []).find(y => y.ten === ten) || {ten, loai: 'thumuc', chi_doc: false}; return bnN(x, d, 0); }).join('');
     ds = (gh ? gh + '<div class="bn-vach" role="separator"></div>' : '') + bnCay('', 0); }
