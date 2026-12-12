@@ -5803,7 +5803,7 @@ function goKhung() {   // H4: trang tự chuyển → gỡ khung, X06 trong thâ
 function dongXem(thay) {   // 01 hàm đóng: nút ✕ / ‹ (X04, X09) và tự đóng QĐ715; `thay` = mở tệp khác ngay sau (giữ cột thu)
   if (!XT) return; const p = $('#p08'); XT.el.remove(); if (XT.vach) XT.vach.remove(); XT = null;
   if (p) { p.classList.remove('xt-mo', 'xt-phu', 'xt-chia'); p.style.removeProperty('--xt-rong'); }
-  if (!thay) { S.thuTam = false; veCot(); } }   // QĐ716: bỏ cờ, ĐỌC LẠI igm360_tc_thu
+  if (!thay) { S.thuTam = typeof KHN === 'object' && !!KHN.ma; veCot(); } }   // QĐ716: bỏ cờ, ĐỌC LẠI igm360_tc_thu; ngăn thư mục M9 còn mở → giữ thu (QĐ842)
 ganVach({chon: '#p08 .xt-vach', dau: -1, rong: () => (XT && XT.rong) || XT_MIN, ap: w => veXem(w), md: () => null,
   luu: w => { if (XT && w >= XT_MIN) { XT.muon = w; luuXem(w); } },
   thu: {duoi: XT_THU, mo: b => { if (XT) { XT.el.classList.toggle('xt-dang-thu', b); if (XT.vach) XT.vach.classList.toggle('xt-sap', b); } }, chay: () => dongXem()}});
@@ -7161,7 +7161,10 @@ function m9DaHieu() {
 }
 // ---- ngăn (M2–M10)
 function khnBo() { ['#khn', '.khn-lop', '.khn-nen'].forEach(q => document.querySelectorAll(q).forEach(e => e.remove())); }
-function khnDong() { m9XaHd(); clearTimeout(KHN.hen); clearTimeout(KHN.timHen); clearTimeout(KHN.henTim); KHN.ma = null; KHN.xem = null; KHN.cuMo = false; KHN.lan++; khnBo(); dongTha();
+// QĐ716 + bản vẽ M9 (QĐ842, ngăn 420 / 398 px): ngăn thư mục mở ở khổ không phải điện thoại → cột danh sách tự thu (cờ trang S.thuTam,
+// KHÔNG ghi igm360_tc_thu), kể cả khi người dùng đã tự mở cột; đóng → bỏ cờ, đọc lại khóa (khung xem còn mở thì giữ thu) – như khung xem.
+function khnCot(mo) { if (khnMb()) return; S.thuTam = !!mo || !!XT; veCot(); }
+function khnDong() { m9XaHd(); clearTimeout(KHN.hen); clearTimeout(KHN.timHen); clearTimeout(KHN.henTim); KHN.ma = null; KHN.xem = null; KHN.cuMo = false; KHN.lan++; khnBo(); dongTha(); khnCot(false);
   const c = $('#khn-chip'); if (c && !khnMb()) c.focus(); }
 async function khnMo(ma) {
   if (!ma) return; dongTha(); khnBo(); clearTimeout(KHN.hen);
@@ -7170,7 +7173,7 @@ async function khnMo(ma) {
   const k = '<div class="khn" id="khn" role="dialog" aria-labelledby="khn-td"><div class="khn-keo"></div><div class="khn-dau" id="khn-dau"></div>'
     + '<div class="tabs khn-kt" id="khn-kt" role="tablist"></div><div class="khn-than" id="khn-than"></div></div>';
   if (khnMb()) $('#app').insertAdjacentHTML('beforeend', '<div class="khn-nen"></div>' + k);
-  else { const g = $('#p08 .tc-giua'); if (!g) return; g.insertAdjacentHTML('beforeend', '<div class="khn-lop"></div>' + k); }
+  else { const g = $('#p08 .tc-giua'); if (!g) return; khnCot(true); g.insertAdjacentHTML('beforeend', '<div class="khn-lop"></div>' + k); }   // cột thu trước khi gắn ngăn
   khnVeDau(); await m9Tai(ma); if (KHN.ma === ma) await khnTai(true);
 }
 async function khnTai(dau) {

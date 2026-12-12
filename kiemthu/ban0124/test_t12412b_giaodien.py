@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from kiemthu.ban0110.khung_p7 import NenP7
+from kiemthu.ban0110.khung_p19 import CO_NODE, chay
 
 GD = Path(__file__).resolve().parents[2] / "maychu" / "web" / "giaodien"
 H = {"X-IGM360": "1"}
@@ -121,6 +122,44 @@ class KiemT12412bGiaoDien(unittest.TestCase):
     def test_mb_44(self):
         self.assertIn(".mb .khn-che .chip{flex-direction:row;min-height:44px", self.html)
         self.assertIn(".mb .khn-in,.mb .khn-kqbn .btn,.mb .khn-dhd .btn,.mb .khn-moi .btn,.mb #h-m9gc .chip{height:44px;min-height:44px}", self.html)
+
+
+class KiemT12412bCotThu(unittest.TestCase):
+    """Soát CDO 756176a (quan sát QA T124-06): khổ 768 / 720, cột danh sách tự mở rồi mở ngăn M9 → ngăn bị ép 262 / 214 px.
+    Bản vẽ M9 (QĐ842: ngăn 420 / 398 px), QĐ716 (khung bên mở → cột tự thu, cờ trang, không ghi igm360_tc_thu), QĐ678."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = (GD / "app.js").read_text(encoding="utf-8")
+
+    def test_hop_dong(self):
+        a = self.app
+        self.assertIn("function khnCot(mo) { if (khnMb()) return; S.thuTam = !!mo || !!XT; veCot(); }", a)
+        self.assertIn("if (!g) return; khnCot(true); g.insertAdjacentHTML('beforeend', '<div class=\"khn-lop\"></div>' + k); }", a)
+        self.assertIn("KHN.lan++; khnBo(); dongTha(); khnCot(false);", a)
+        self.assertIn("if (!thay) { S.thuTam = typeof KHN === 'object' && !!KHN.ma; veCot(); } }", a)
+
+    @unittest.skipUnless(CO_NODE, "máy không có node")
+    def test_cot_thu_that(self):
+        a = self.app
+        ham = a[a.index("function khnCot(mo) {"):]
+        ham = ham[:ham.index("\n") + 1]
+        kq = chay(
+            "const khnMb = () => S.xem === 'mb'; const KHN = {ma: null};\n" + ham
+            + "const a = {}; const thu = () => p08.lop.has('thu-cot');\n"
+            # 768: .tc hẹp, người dùng tự mở cột → mở ngăn: cột thu, khóa giữ '0'; đóng ngăn: cột mở lại (lựa chọn tự mở còn)
+            "KHOI_THU = 600; veCot(); datThu(false, p08); veCot(); a.a = [thu()]; KHN.ma = 'tm1'; khnCot(true); a.a.push(thu(), KHO.igm360_tc_thu);"
+            " KHN.ma = null; khnCot(false); a.a.push(thu(), KHO.igm360_tc_thu);\n"
+            # Khổ rộng, cột mở: mở ngăn → thu; khung xem cũng mở → đóng ngăn vẫn thu; đóng khung xem khi ngăn còn mở → vẫn thu
+            "KHOI_THU = 1118; delete KHO.igm360_tc_thu; veCot(); a.b = [thu()]; KHN.ma = 'tm1'; khnCot(true); a.b.push(thu());"
+            " XT = {el: new El('div')}; KHN.ma = null; khnCot(false); a.b.push(thu()); KHN.ma = 'tm1'; khnCot(true); dongXem(); a.b.push(thu());"
+            " KHN.ma = null; khnCot(false); a.b.push(thu(), 'igm360_tc_thu' in KHO);\n"
+            # Điện thoại: không đụng cờ
+            "S.xem = 'mb'; S.thuTam = false; khnCot(true); a.c = S.thuTam;\n"
+            "console.log(JSON.stringify(a));")
+        self.assertEqual(kq["a"], [False, True, "0", False, "0"])
+        self.assertEqual(kq["b"], [False, True, True, True, False, False])
+        self.assertFalse(kq["c"])
 
 
 if __name__ == "__main__":
