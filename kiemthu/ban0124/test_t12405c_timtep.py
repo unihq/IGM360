@@ -76,5 +76,19 @@ class KiemT12405c(NenP7):
         self.assertEqual(self.tim("phí sàn", "noidung").json()["con"], False)
 
 
+    def test_tran_byte_that(self):
+        """QA, CDA 6.37.38: trần TIM_BYTE đếm byte trên đĩa, không đếm ký tự; dòng CRLF vẫn đếm như read_text."""
+        import pathlib
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            g = pathlib.Path(d)
+            for i in range(3):
+                (g / f"a{i}.md").write_bytes(("x\r\n" + "phí sàn " * 50).encode("utf-8"))   # 403 ký tự, 504 byte
+            with mock.patch.object(caytep, "_goc", lambda ma, t: g), mock.patch.object(caytep, "TIM_BYTE", 450):
+                kq = caytep.tim("chung", "phí sàn", "noidung")
+        self.assertEqual((len(kq["muc"]), kq["con"]), (1, True))   # đếm ký tự (403 ≤ 450) sẽ đọc thêm tệp thứ 02
+        self.assertEqual(kq["muc"][0]["dong"], 2)
+
 if __name__ == "__main__":
     unittest.main()

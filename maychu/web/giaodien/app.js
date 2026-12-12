@@ -160,7 +160,7 @@ function veNhom() {
   if (!NHOM.ds.length) return;
   const cur = nhomCua(S.trang);
   if (S.trang !== NHOM.trangCu) { NHOM.trangCu = S.trang; if (cur) NHOM.mo = new Set([cur.ten]); }   // L2 A
-  const kq = tinhNhom(NHOM.ds.map(g => ({ten: g.ten, so: g.ds.querySelectorAll(':scope > .muc').length,
+  const kq = tinhNhom(NHOM.ds.map(g => ({ten: g.ten, so: g.ds.querySelectorAll(':scope > .muc:not([data-trang="bn"])').length,   // T124-05: mục Bộ não nằm trong nhóm ghim Trò chuyện AI – không tính, nhóm ghim vẫn luôn mở (dogiaodien M28)
     bao: [...g.ds.querySelectorAll('.bao')].filter(x => !x.hidden && x.textContent.trim())
       .map(x => ({ten: x.closest('.muc').title, so: x.textContent.trim(), do: x.classList.contains('do')}))})),
   NHOM.mo, cur && cur.ten);
@@ -7053,13 +7053,11 @@ const bnI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'], m, c || 16);
 const bnD = (s, o) => Object.keys(o).reduce((a, k) => a.split('{' + k + '}').join(o[k]), s);
 const bnApi = (duoi, than) => api('/bonao/' + encodeURIComponent(BN.ma) + duoi, than);
 const bnMot = () => { const p = $('#pbn'); return S.xem === 'mb' || !!(p && p.classList.contains('bn-hep')); };
-[['brain', ['M12 18V5', 'M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4', 'M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5', 'M17.997 5.125a4 4 0 0 1 2.526 5.77',
-  'M18 18a4 4 0 0 0 2-7.464', 'M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517', 'M6 18a4 4 0 0 1-2-7.464', 'M6.003 5.125a4 4 0 0 0-2.526 5.77']],
- ['folder', ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z']],
- ['folder-open', ['m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2']],
- ['lock-open', ['<rect width="18" height="11" x="3" y="11" rx="2" ry="2" />', 'M7 11V7a5 5 0 0 1 9.9-1']],   // QĐ849 anh duyệt 23:42
- ['pin-off', ['M12 17v5', 'M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89', 'm2 2 20 20', 'M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11']]]
-  .forEach(([k, n]) => { ICON[k] = ICON[k] || svgLucide(k, n); });   // Lucide (ISC) – bộ 06 icon mới QĐ842, lock-open QĐ849 + icon có sẵn của Lucide
+ICON['brain'] = ICON['brain'] || svgLucide('brain', ['M12 18V5', 'M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4', 'M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5', 'M17.997 5.125a4 4 0 0 1 2.526 5.77', 'M18 18a4 4 0 0 0 2-7.464', 'M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517', 'M6 18a4 4 0 0 1-2-7.464', 'M6.003 5.125a4 4 0 0 0-2.526 5.77']);
+ICON['folder'] = ICON['folder'] || svgLucide('folder', ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z']);
+ICON['folder-open'] = ICON['folder-open'] || svgLucide('folder-open', ['m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2']);
+ICON['lock-open'] = ICON['lock-open'] || svgLucide('lock-open', ['<rect width="18" height="11" x="3" y="11" rx="2" ry="2" />', 'M7 11V7a5 5 0 0 1 9.9-1']);
+ICON['pin-off'] = ICON['pin-off'] || svgLucide('pin-off', ['M12 17v5', 'M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89', 'm2 2 20 20', 'M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11']);   // Lucide (ISC) – bộ 06 icon mới QĐ842, lock-open QĐ849 + icon có sẵn của Lucide
 // Lối vào (M3): mục "Bộ não" ở nhóm TRÒ CHUYỆN ngay sau "Trò chuyện AI", ô lưới điện thoại sau ô "Trò chuyện AI"; chỉ Chủ
 function bnLoiVao() {
   const chu = D.vaiTro === 'chu';

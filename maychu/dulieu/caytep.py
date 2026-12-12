@@ -236,10 +236,11 @@ def tim(ma: str, q, kieu, thumuc_dl=None) -> dict:
                 try:
                     if p.stat().st_size > TIM_TEP_TOIDA:
                         continue
-                    chu = p.read_text(encoding="utf-8", errors="ignore")
+                    tho = p.read_bytes()
                 except OSError:
                     continue
-                so_byte += len(chu)
+                so_byte += len(tho)   # byte thật trên đĩa (QA, CDA 6.37.38: len(chu) là số ký tự)
+                chu = tho.decode("utf-8", errors="ignore").replace("\r\n", "\n").replace("\r", "\n")   # như read_text
                 i = chu.casefold().find(ql)
                 if i < 0:
                     continue
