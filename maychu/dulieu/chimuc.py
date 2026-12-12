@@ -521,12 +521,13 @@ def _doan_dau(ma: str, thumuc: Path | None, nhom_ids: list[str], h16: list[str])
 
 
 def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thumuc: Path | None = None,
-        uu_tien: set | None = None) -> dict:
+        uu_tien: set | None = None, doan_dau: bool = True) -> dict:
     """Tìm đoạn kho khớp câu hỏi trong các project `nhom_ids` (của chính người hỏi – người gọi kiểm). Trả
     {doan: [{id, h16, nhom_id, tieude, dong_dau, dong_cuoi, noidung, diem}], do_tin, do_phu}; không ghi F04 (đoạn là chữ tài liệu).
     0.12.4 T124-12 (QĐ841; ghim cách C – CDA 6.37.12): `uu_tien` = mã H16 tài liệu ghim – đoạn khớp của tài liệu ghim đứng
     trước, tài liệu ghim không có đoạn khớp thì lấy đoạn đầu; vẫn ≤ `toi_da` đoạn (trần khung kho không đổi). Có đoạn ghim
-    thì độ tin thấp chỉ bỏ đoạn không ghim."""
+    thì độ tin thấp chỉ bỏ đoạn không ghim. `doan_dau=False` (mẻ rà QĐ507 – chỉ "đoạn khớp của bản mới"): tài liệu ưu tiên không
+    có đoạn khớp thì KHÔNG lấy đoạn đầu (đường ghim của trò chuyện giữ mặc định True)."""
     rong = {"doan": [], "do_tin": 0.0, "do_phu": 0.0}
     tu = tu_hoi(cau)
     nhom_ids = [x for x in dict.fromkeys(nhom_ids or []) if x]
@@ -568,7 +569,7 @@ def tim(ma: str, cau: str, nhom_ids: list[str], toi_da: int = SO_DOAN_CHEN, thum
         co = {r[1] for _, _, r in chon if r[1] in ghim}
         thieu = [x for x in ghim if x not in co]
         try:
-            them_ghim = [(0.0, 0, r) for r in _doan_dau(ma, thumuc, nhom_ids, thieu)] if thieu else []
+            them_ghim = [(0.0, 0, r) for r in _doan_dau(ma, thumuc, nhom_ids, thieu)] if thieu and doan_dau else []
         except sqlite3.DatabaseError:
             them_ghim = []
         chon = [x for x in chon if x[2][1] in ghim] + them_ghim + [x for x in chon if x[2][1] not in ghim]

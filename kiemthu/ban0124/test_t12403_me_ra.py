@@ -94,6 +94,30 @@ class KiemT12403(KiemT12407b):
         self.assertIsNotNone(self.muc(h).den)
         self.assertNotIn(c2, self.muc(h).nguon)
 
+    # T124-01(b) G5 (AI thật 12/12/2026; CDA, CPO duyệt; QĐ507 "đoạn khớp của bản mới"): mục không còn trong bản mới ra
+    # "[Bản mới: không có đoạn khớp]" – không gửi đoạn đầu không liên quan; AI trả mã kèm "^" vẫn áp đủ giữ / sửa / hết
+    def test_g5_doan_khop_that(self):
+        a = self.nap_xong("A.pdf")
+        g = self.them("Phí sàn Shopee tháng 12 là 8 phần trăm", a)
+        s = self.them("Giá sỉ áo thun là 85000 đồng", a)
+        h = self.them("Kho Bình Dương nghỉ chủ nhật", a)
+        self.thay(a, "Phi san Shopee thang 12 la 8 phan tram. Gia si ao thun la 90000 dong")
+        self.tra = ket({"ma": "^" + g, "viec": "giu", "trich": "Phi san Shopee thang 12 la 8 phan tram"},
+                       {"ma": "^" + s, "viec": "sua", "noidung_moi": "Giá sỉ áo thun là 90.000 đồng",
+                        "trich": "Gia si ao thun la 90000 dong"},
+                       {"ma": "^" + h, "viec": "het"})
+        kq = hoc.me_ra("chung", self.dl)
+        self.assertEqual((kq["kq"], kq["giu"], kq["sua"], kq["het"]), ("xong", 1, 1, 1))
+        cau = self.cau[0][0]
+        khoi = {m: cau[cau.index("[Mục ^" + m):].split("\n\n")[0] for m in (g, s, h)}
+        self.assertIn(hoc.CHU_RA["khong_doan"], khoi[h])
+        self.assertNotIn("Phi san", khoi[h])
+        self.assertIn("Phi san Shopee", khoi[g])
+        self.assertNotIn(hoc.CHU_RA["khong_doan"], khoi[g])
+        self.assertIn("không có đoạn khớp", hoc.CHU_RA["viec"])
+        self.assertIsNotNone(self.muc(h).den)
+        self.assertIsNone(self.muc(g).den)
+
     # CDA SOAT-0124 (7), QĐ476: sửa giữ nhãn thư mục, độ tin, liên kết và dấu luôn gửi của dòng cũ
     def test_sua_giu_nhan_luongui(self):
         a = self.nap_xong("A.pdf")
