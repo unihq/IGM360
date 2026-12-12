@@ -39,6 +39,7 @@ BONG = {".the", "#app:not(.mb) nav.menu .muc.on", "#app:not(.mb) .vung", "#app:n
         ".gt-ds",   # 0.11.0 P18 T9-03b: danh sách ghim nổi đè chỗ thanh ghim – CPO HOI-T903b-BONG – bản vẽ 105 .vt-ds
         ".mh-tim:focus-within",   # 0.11.0 P18 T9-05: viền chọn ô "Tìm nguồn, mô hình…" như .lop .o-nhap:focus-within – CPO HOI-T905-BONG – 117 T905-3
         "#tc-tim:focus-within",   # 0.11.0 P18 T9-06 T906-3: viền chọn ô "Tìm hội thoại cũ" như .mh-tim – CPO SANSANG-T906 (tiền lệ HOI-T905-BONG) – CDO 121
+        ".bn-pop",   # 0.12.4 T124-05 CDO S4: bong bóng ổ khóa vùng cấm nổi trên cây tệp – bản vẽ anh duyệt QĐ842 (ảnh VB_cam), CDO S4 ĐẠT; CPO HOI-T12405-BONG chọn A (tiền lệ .gt-ds / .khn)
         ".khn", ".mb .khn"}   # 0.12.1b T121b-06: ngăn kho nổi trên khung chat / tấm trượt đáy – bóng theo bản vẽ cuối CDO VE-0121b (.kn); xin CPO duyệt (tiền lệ .gt-ds)
 
 
