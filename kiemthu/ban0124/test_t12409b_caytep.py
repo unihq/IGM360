@@ -127,6 +127,30 @@ class KiemT12409b(NenP7):
         self.assertTrue((self.goc / "Cu" / "A.md").is_file())
         self.assertFalse((self.goc / "Moi" / "A.md").exists())
 
+    # Đổi tên tệp / thư mục chưa vào git (anh chép thẳng vào thư mục): không 500; commit đổi tên là đổi tên thật,
+    # hoàn tác trả về tên cũ đủ byte (QA KD-0124 98dc626, CDA phiếu 24 mục 6.37.42)
+    def test_doi_ten_chua_git(self):
+        byte = "dòng 1\r\nđúng byte ✓".encode("utf-8")
+        (self.goc / "Chep.md").write_bytes(byte)                                   # tệp chưa vào git
+        (self.goc / "ThuMucChep").mkdir()
+        (self.goc / "ThuMucChep" / "X.md").write_bytes(byte)                       # thư mục chưa vào git
+        self.post("/tao", {"duong": "", "ten": "Lan", "loai": "thumuc"})
+        self.post("/tao", {"duong": "Lan", "ten": "Co", "loai": "tep"})
+        (self.goc / "Lan" / "Them.md").write_bytes(byte)                           # đã vào git, lẫn tệp chưa vào git
+        for cu, moi, tep in (("Chep.md", "Chep2", None), ("ThuMucChep", "ThuMucMoi", "X.md"), ("Lan", "Lan2", "Them.md")):
+            with self.subTest(cu=cu):
+                r = self.post("/doiten", {"duong": cu, "ten": moi})
+                self.assertEqual(r.status_code, 200, r.text)
+                dich = self.goc / r.json()["duong"]
+                self.assertEqual((dich / tep if tep else dich).read_bytes(), byte)
+                self.assertTrue(self.log()[0].startswith(f"tep: đổi tên {cu} → "), self.log()[:2])
+                self.assertEqual(self.log()[1], f"tep: lưu {cu} trước khi đổi tên")
+                h = self.post("/hoantac", {"commit": r.json()["commit"]})
+                self.assertEqual(h.status_code, 200, h.text)
+                self.assertEqual((self.goc / cu / tep if tep else self.goc / cu).read_bytes(), byte)
+                self.assertFalse(dich.exists())
+        self.assertTrue((self.goc / "Lan" / "Co.md").is_file())
+
     # Tải nén: bỏ .git và tên bắt đầu "."; đo trước
     def test_nen(self):
         self.post("/tao", {"duong": "", "ten": "DuAn", "loai": "thumuc"})

@@ -369,6 +369,11 @@ def doi_ten(ma: str, duong: str, ten, nguoi: str | None = None, thumuc_dl=None) 
             raise LoiCay(409, "da_co")
         _kiem_ten_ben_trong(goc, cu)
         rc, rm = _rel(phan), _rel(moi_phan)
+        # tệp / thư mục chưa vào git (anh chép thẳng vào thư mục): lưu ở tên cũ bằng 01 commit `tep: lưu …` như xoa() –
+        # để commit đổi tên là đổi tên thật và hoàn tác trả về tên cũ đủ nội dung (QA KD-0124, CDA phiếu 24 mục 6.37.42)
+        if _git(goc, "add", "-A", "--", rc).returncode != 0:
+            raise LoiCay(500, "loi_ghi")
+        _commit(goc, f"{TIEN_TO} lưu {rc} trước khi đổi tên", [rc])
         os.rename(cu, moi)
         try:
             if _git(goc, "add", "-A", "--", rc, rm).returncode != 0:
