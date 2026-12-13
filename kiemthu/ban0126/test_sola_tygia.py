@@ -187,7 +187,7 @@ class KiemLech(NenSoLa):
     def test_nguong_chi_nhan_1_den_100(self):   # CPO TIEN-SOLA (c): QĐ93, QĐ66 dòng 14, QĐ877 M7-12 – số nguyên 1–100
         def dat(gt, ngay):
             return self.c.post("/api/thongso/nguong_lech_tygia", json={"giatri": gt, "hieuluc_tu": ngay}, headers=H)
-        for i, gt in enumerate(("0", "101", "20.5", "-5", "abc", "1e2")):
+        for i, gt in enumerate(("0", "101", "20.5", "-5", "abc", "1e2", "inf", "nan")):   # inf, nan: QA KQ-SOLA-TYGIA (b)
             r = dat(gt, f"2099-01-{i + 10:02d}")
             self.assertEqual(r.status_code, 400, gt)   # cùng đường lỗi các thông số khác (POST /thongso/{ten} → 400 + o)
             self.assertEqual(r.json()["detail"]["o"], "giatri", gt)
