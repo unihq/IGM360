@@ -128,9 +128,9 @@ function datKeLogo() {
   if (!k) { lg.insertAdjacentHTML('beforeend', '<div class="logo-ke" aria-hidden="true"></div>'); k = lg.querySelector('.logo-ke'); }
   if (S.xem === 'mb') { k.hidden = true; return; }
   const dm = [...document.querySelectorAll('#dau-man, #p08 .tc-dau')].find(e => e.offsetParent && e.getBoundingClientRect().height > 0);
-  if (!dm) { k.hidden = !k.style.top; return; }   // màn không có khối đầu: giữ vị trí lần đo trước
+  if (!dm) { k.hidden = !k.style['top']; return; }   // màn không có khối đầu: giữ vị trí lần đo trước
   const r = dm.getBoundingClientRect(), vien = parseFloat(getComputedStyle(dm).borderBottomWidth) || 0;
-  k.style.top = (r.bottom - vien / 2 - lg.getBoundingClientRect().top - 1.5).toFixed(1) + 'px'; k.hidden = false;
+  k.style['top'] = (r.bottom - vien / 2 - lg.getBoundingClientRect().top - 1.5).toFixed(1) + 'px'; k.hidden = false;
 }
 // KH-090 2.2 (c), CDO P1: 02 bảng thả xuống mở từ cột menu nổi trên cùng (position: fixed), mép trái 08 px, ngay dưới chuông.
 function datTha(e, nut) {   // bảng nổi: canh mép phải nút góc phải khung; menu tài khoản mở sang phải mục "Tài khoản" ở thanh trái
