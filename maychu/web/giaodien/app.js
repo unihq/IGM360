@@ -2440,7 +2440,8 @@ async function duyetTin(id, cho, nut) {   // A35 POST /api/trochuyen/tin/{id}/du
   if (nut) nut.disabled = true;
   try { const kq = await api('/trochuyen/tin/' + encodeURIComponent(id) + '/duyet', {cho_phep: !!cho});
     if (D.xdHm) delete D.xdHm[x.phu.dau];
-    if (!kq.luot_id) { if (D.htId) await moHt(D.htId); return; }   // 'het_han' (R2, R3): máy chủ đã ghi tin kết quả, không chạy tiếp → vẽ lại cuộc đã lưu
+    if (!kq.luot_id) { const ht = D.htId; if (ht) { await moHt(ht);   // T125-02 (CDA 6.40.1): het_han cũng có thể mở câu chờ (luot_tiep)
+        if (kq.luot_tiep && typeof lbSauCho === 'function') lbSauCho(ht, kq.luot_tiep.cho_id); } return; }   // 'het_han' (R2, R3): máy chủ đã ghi tin kết quả, không chạy tiếp → vẽ lại cuộc đã lưu
     const ket = kq.tin && kq.tin.phu ? kq.tin : {id: 'xd-' + x.phu.dau, vai: 'hethong', noidung: '', trangthai: 'dung', luc: new Date().toISOString(),
       phu: {loai: 'ket_duyet', dau: x.phu.dau, kq: kq.kq || (cho ? 'cho_phep' : 'tu_choi')}};   // máy chủ đã ghi tin kết quả trước khi chạy tiếp (K1)
     const ds = [...D.tin, ket];

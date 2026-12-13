@@ -77,6 +77,9 @@ class KiemLuuBoNaoGiaoDien(unittest.TestCase):
         self.assertIn("lbGhiCho(kq.cho_id, nd)", xep)
         self.assertIn("lbSauCho(id, kq.luot_tiep.cho_id)", xep)
         self.assertIn("lbSauCho(id, e.luot_tiep.cho_id)", sau)
+        duyet = js[js.index("/duyet', {cho_phep: !!cho}"):]   # CDA 6.40.1: duyệt ghi tệp hết hạn (het_han) cũng trả luot_tiep
+        duyet = duyet[:duyet.index("const ket = ")]
+        self.assertIn("lbSauCho(ht, kq.luot_tiep.cho_id)", duyet)
 
     def test_hoi_truoc_nhieu_me(self):
         kq = chay("API_FN = (u, t) => t && !t.dong_y ? {kq: 'hoi', so_me: 3, so_tailieu: 1} : {kq: 'dang', so_me: 3};"
