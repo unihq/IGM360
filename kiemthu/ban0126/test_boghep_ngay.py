@@ -8,7 +8,7 @@ import json
 import unittest
 
 from kiemthu.ban0126.test_t12601_bomachung import NenBMC, U
-from kiemthu.ban0126.test_t12602_giaodien import BMC, _node
+from kiemthu.ban0126.test_t12602_giaodien import APP, BMC, _node
 from maychu.dulieu import muigio
 
 
@@ -136,6 +136,48 @@ class KiemMayChuNgayMoRong(NenBMC):
         self.loi("/giavon_tam", {"sku_id": a["id"], "gia_chiec": 12000, "tien_ma": "VND", "hieuluc_tu": hn}, 422, "tu_ngay_sai")
         ngay = chon_gia_von(hn, ds, a["id"], hn)["value"]
         self.post("/giavon_tam", {"sku_id": a["id"], "gia_chiec": 12000, "tien_ma": "VND", "hieuluc_tu": ngay})
+
+
+def dong_ho_that(ms: int, tu: str, mui: str = "Asia/Ho_Chi_Minh", hom_nay_js: str = "") -> dict:
+    """Hộp Bỏ ghép + hộp Giá vốn với `theoMui`, `homNay` THẬT của app.js; chỉ giả lập đồng hồ `Date.now() = ms`.
+
+    `hom_nay_js` thay hàm homNay (để chứng minh bài bắt được cách lấy ngày UTC – chỉ dùng khi kiểm bài đỏ).
+    """
+    dau = [x for x in APP.split("\n") if x.startswith(("let MUI = ", "const theoMui = ", "const homNay = "))]
+    assert len(dau) == 3, dau
+    if hom_nay_js:
+        dau = [hom_nay_js if x.startswith("const homNay = ") else x for x in dau]
+    bmc = [x for x in BMC.split("\n") if x.startswith(("const bmcHomNay = ", "const bmcNgaySau = ", "const bmcGvMin = "))]
+    i = BMC.index("function bmcGvNgay(")
+    ma = ("Date.now = () => " + str(ms) + ";\n" + "\n".join(dau) + "\nMUI = " + json.dumps(mui) + ";\n" + "\n".join(bmc) + "\n"
+          "const BMC = {ds: [{id: 'g1', barcode: '8934567890123', sku_id: 'a', hieuluc_tu: " + json.dumps(tu) + ", hieuluc_den: null}]};\n"
+          "const CHU_BMC = {boGhepTieu: 'Bỏ ghép {ma}', ghiGhep: 'x', boGhepTu: 'Thôi ghép từ ngày', boGhep: 'Bỏ ghép'};\n"
+          "const esc = s => String(s), bmcNb = s => s, bmcChu = (s, o) => s.replace('{ma}', o.ma), bmcI = () => '', bmcChan = () => '';\n"
+          "let than = ''; const bmcHop = (a, b, c, d) => { than = d; };\n" + _ham("bmcMoBoGhep")
+          + "const o = {value: '', min: '', removeAttribute(k) { this[k] = ''; }}, s = {value: 'a'};\n"
+          "const $ = q => q.includes('sku_id') ? s : o;\n" + BMC[i:BMC.index("\n", i)] + "\n"
+          "bmcMoBoGhep('g1'); bmcGvNgay();\n"
+          "console.log(JSON.stringify({hom_nay: homNay(), bo_ghep: than.match(/value=\"([^\"]*)\"/)[1], gia_von: o.value}));")
+    return json.loads(_node(ma))
+
+
+class KiemDongHoThat(unittest.TestCase):
+    """CPO (14/12/2026): "hôm nay" theo múi đã chọn (QĐ636), không theo ngày UTC – 00:00–07:00 giờ VN ngày UTC còn là hôm trước."""
+    VN_0100 = 1797184800000   # 14/12/2026 01:00 giờ VN = 13/12/2026 18:00 UTC
+
+    def test_moc_dong_ho(self):
+        import datetime
+        self.assertEqual(datetime.datetime.fromtimestamp(self.VN_0100 / 1000, datetime.timezone(datetime.timedelta(hours=7))).isoformat(),
+                         "2026-12-14T01:00:00+07:00")
+
+    def test_01_gio_sang_vn_dien_hom_nay_vn(self):
+        self.assertEqual(dong_ho_that(self.VN_0100, "2026-12-01"), {"hom_nay": "2026-12-14", "bo_ghep": "2026-12-14", "gia_von": "2026-12-14"})
+
+    def test_01_gio_sang_vn_hieu_luc_hom_nay_dien_mai(self):
+        self.assertEqual(dong_ho_that(self.VN_0100, "2026-12-14"), {"hom_nay": "2026-12-14", "bo_ghep": "2026-12-15", "gia_von": "2026-12-15"})
+
+    def test_mui_tokyo(self):   # 14/12 03:00 Tokyo, cùng mốc
+        self.assertEqual(dong_ho_that(self.VN_0100, "2026-12-01", "Asia/Tokyo")["bo_ghep"], "2026-12-14")
 
 
 if __name__ == "__main__":
