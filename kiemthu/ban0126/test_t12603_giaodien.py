@@ -65,5 +65,35 @@ class KiemHopDongTG(unittest.TestCase):
         self.assertNotIn("soVN(", dong)   # soVN đệm "00" cho số < 10 – tiền 0 USD thành "≈ 00 đ"
 
 
+def _node(ma: str) -> str:
+    import shutil
+    import subprocess
+    nd = shutil.which("node")
+    if not nd:
+        raise unittest.SkipTest("máy không có node")
+    r = subprocess.run([nd, "-"], input=ma, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+class KiemSoatCDO(unittest.TestCase):
+    """CDO SOAT-T126-03 màn 07 (13/12/2026) 02 điểm: thẻ đang chọn (bản vẽ V3, QĐ91); số đếm 0 không đệm."""
+
+    def test_1_ve_khong_go_on_the_ty_gia(self):
+        dong = next(d for d in APP.splitlines() if "e.dataset.tab === S.tab" in d and "classList.toggle('on'" in d)
+        bo_chon = dong.split("$$('", 1)[1].split("')", 1)[0]
+        self.assertIn(":not([data-tg-tab])", bo_chon)   # ve() không gỡ "on" khỏi thẻ màn 07 (thẻ tự giữ trạng thái như thẻ Bộ não)
+        self.assertIn(":not([data-bn-the])", bo_chon)
+
+    def test_2_so_ngay_0_khong_dem(self):
+        hai = next(d for d in APP.splitlines() if d.startswith("const hai = "))
+        ham = next((d for d in TG.splitlines() if d.startswith("const tgSoNgay = ")), None)
+        self.assertIsNotNone(ham, "chưa có hàm tgSoNgay")
+        ra = _node(hai + "\n" + ham + "\nconsole.log([0, 5, 13, 31].map(tgSoNgay).join(','));")
+        self.assertEqual(ra, "0,05,13,31")   # bản vẽ V3 "0/21"; số 1–9 mới ghi 02 chữ số
+        dong = next(d for d in TG.splitlines() if "CHU_TG.ngaySo" in d and "bmcChu(" in d)
+        self.assertIn("n: tgSoNgay(n)", dong)
+
+
 if __name__ == "__main__":
     unittest.main()

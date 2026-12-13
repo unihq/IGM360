@@ -82,7 +82,7 @@ function ve() {
   $$('.bao, .cham').forEach(e => { if (!e.textContent) e.hidden = true; });
   $$('.trang').forEach(e => e.hidden = e.id !== 'p' + S.trang);
   $$('[data-trang]').forEach(e => e.classList.toggle('on', e.dataset.trang === S.trang));
-  $$('.tab:not([data-bn-the])').forEach(e => e.classList.toggle('on', e.dataset.tab === S.tab));   // T124-11: thẻ Bộ não tự giữ trạng thái
+  $$('.tab:not([data-bn-the]):not([data-tg-tab])').forEach(e => e.classList.toggle('on', e.dataset.tab === S.tab));   // T124-11: thẻ Bộ não tự giữ trạng thái; 0.12.6 T126-03: thẻ màn 07 cũng vậy (CDO SOAT-T126-03)
   danhDauMenuCd(); const p9 = $('#p09'); if (p9) p9.classList.toggle('man2', S.cdMan === 2);   // điện thoại: màn 2 = khối chi tiết
   $('#tieude-tren').innerHTML = (ICO[S.trang] || '') + '<b class="t16 nw">' + (TEN[S.trang] || '') + '</b>';
   const nutDn = $('[data-dangnhap]');   // 0.8.9 (CDA SOAT-KH-088 điểm 3): "Đang xử lý…" theo S.lv riêng; S.dn giữ 07 giá trị
@@ -8435,6 +8435,7 @@ const CHU_TG = {   // chữ bản vẽ đã duyệt (QĐ91 + V3); TẠM = chữ 
     sai_truong: 'Loại giá chưa đúng.', da_khoaso: 'Tỷ giá này đã dùng cho {n} dòng ở kỳ đã khóa sổ, không sửa được.', da_khoa: 'Tháng đã khóa, không sửa được.',
     thieu_lydo: 'Ghi lý do sửa.', chua_co_gia: 'Chưa có tỷ giá quản trị để khóa.', dang_lay: 'Đang lấy tỷ giá, chờ xong rồi bấm lại.',
     khong_quyen: 'Tài khoản này chỉ được xem.'}};
+const tgSoNgay = n => n ? hai(n) : '0';   // CDO SOAT-T126-03: chưa có giá ghi "0/13" (bản vẽ V3 "0/21"), chỉ số 1–9 mới ghi 02 chữ số
 const TG_CUM = ['tỷ giá', 'Tỷ giá', 'giá cũ', 'Giá cũ', 'chuyển khoản', 'quản trị', 'khóa sổ', 'không sửa', 'hằng ngày', 'Cài đặt', 'quy đổi', 'Lấy lại',
   'chưa có', 'Hôm nay', 'gắn nhãn', 'sửa được', 'Khóa rồi', 'thông số', 'Loại giá', 'Đang dùng', 'Lần lấy', 'lấy bây giờ', 'nhập tay', 'biểu đồ', 'lấy về',
   'ở đây', 'dùng ngay', 'lý do', 'thử lại'];   // cụm không tách dòng (bản vẽ V3)
@@ -8495,7 +8496,7 @@ function tgThe() {
   return `<div class="the tgv-k tgv-th"><div class="tgv-kd">${tgI('calendar', 'var(--xanh-chu)')}<span>${esc(bmcChu(CHU_TG.thang, {t: tgTh(hn.slice(0, 7))}))}</span></div>
     <div class="kv"><span>${esc(bmcChu(CHU_TG.tgqt, {cap: TG_CAP}))}</span><b>${tgSo(q && q.gia)}</b></div>
     <div class="kv"><span>${CHU_TG.tt}</span><b style="color:${khoa ? 'var(--phu)' : 'var(--xem)'}">${khoa ? CHU_TG.daKhoa : CHU_TG.chuaKhoa}</b></div>
-    <div class="kv"><span>${CHU_TG.ngayCo}</span><b>${esc(bmcChu(CHU_TG.ngaySo, {n: hai(n), t: hai(t)})).replace(' ngày', '&nbsp;ngày')}</b></div><div class="xh-n" style="height:6px"><div style="width:${pt}%"></div></div>
+    <div class="kv"><span>${CHU_TG.ngayCo}</span><b>${esc(bmcChu(CHU_TG.ngaySo, {n: tgSoNgay(n), t: hai(t)})).replace(' ngày', '&nbsp;ngày')}</b></div><div class="xh-n" style="height:6px"><div style="width:${pt}%"></div></div>
     <div class="tgv-chan">${g}${nut}</div></div>`; }
 function tgDsHtml() {
   if (TG.tab === 'thang') {
