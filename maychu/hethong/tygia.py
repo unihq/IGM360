@@ -119,18 +119,14 @@ def _nguong(cn, thumuc=None) -> Decimal:
     """Thông số "Ngưỡng lệch tỷ giá" (%) đang áp dụng hôm nay; trống / sai → giá trị mặc định của thông số (QĐ877 M7-12)."""
     macdinh = Decimal(thongso.THEO_TEN[TS_NGUONG][5])
     d = thongso._dong_dang_dung(cn, TS_NGUONG, muigio.hom_nay(thumuc))
-    try:
-        n = Decimal(str(d[1]).strip()) if d and d[1] not in (None, "") else macdinh
-    except InvalidOperation:
-        return macdinh
-    a, b = thongso.KHOANG_SO[TS_NGUONG]
-    return n if n.is_finite() and a <= n <= b else macdinh
+    n = thongso.so_khoang(TS_NGUONG, d[1]) if d else None   # ngoài 0,01–100 / sai dạng / trống → mặc định (phiếu 25 mục 14.5 điểm 3)
+    return macdinh if n is None else n
 
 
 def _lech(cn, cap: str, loai: str, gia: int, moc: str, bo_ngay: str | None = None, nguong: Decimal | None = None,
           thumuc=None) -> dict | None:
     """Giá gần nhất theo ngày cùng (cặp, loại) – gần `moc` nhất, bỏ ngày `bo_ngay`, nguồn nào cũng tính. Lệch quá ngưỡng →
-    {gia_gan_nhat, ngay_gan_nhat, gia_moi, lech (% số nguyên, làm tròn lên: vượt ngưỡng phần lẻ thì không hiện bằng ngưỡng)}; trong ngưỡng / chưa có giá → None."""
+    {gia_gan_nhat, ngay_gan_nhat, gia_moi, lech (% chữ, 02 số lẻ, làm tròn lên ở 0,01 – QĐ878; phiếu 25 mục 14.5 điểm 4)}; trong ngưỡng / chưa có giá → None."""
     g = cn.execute("SELECT tygia, ngay FROM tygia_ngay WHERE cap_tien = ? AND loai_gia = ? AND ngay != ?"
                    " ORDER BY abs(julianday(ngay) - julianday(?)), ngay DESC LIMIT 1",
                    (cap, loai, bo_ngay or "", moc)).fetchone()
@@ -140,7 +136,7 @@ def _lech(cn, cap: str, loai: str, gia: int, moc: str, bo_ngay: str | None = Non
     if ty <= (_nguong(cn, thumuc) if nguong is None else nguong):
         return None
     return {"gia_gan_nhat": gia_chu(g[0]), "ngay_gan_nhat": g[1], "gia_moi": gia_chu(gia),
-            "lech": int(ty.quantize(Decimal(1), rounding=ROUND_CEILING))}
+            "lech": format(ty.quantize(Decimal("0.01"), rounding=ROUND_CEILING).normalize(), "f")}
 
 
 def _tai() -> bytes:

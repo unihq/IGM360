@@ -56,6 +56,7 @@ class KiemDangChu(NenSoLa):
         for chu in ("\u0661\u0662\u0663", "\uff16\uff13\uff12\uff16.\uff14\uff17", "6,\u0663\u0662\u0666.47"):
             self.assertIsNone(tygia.doi_so(chu), chu)
         self.assertIsNotNone(thongso.kiem_giatri("nguong_lech_tygia", "\uff12\uff10"))
+        self.assertIsNotNone(thongso.kiem_giatri("nguong_lech_tygia", "2,\uff12"))
         self.assertIsNone(thongso.kiem_giatri("nguong_lech_tygia", "20"))
 
     def test_thang_chu_so_unicode(self):   # CDA SOAT-9618DDA: tháng "２０２６-12" từng ra 500 (date.fromisoformat) → 422 thang_sai
@@ -123,7 +124,7 @@ class KiemLech(NenSoLa):
         r = self.c.post("/api/tygia/ngay", json=b, headers=H)
         self.assertEqual(r.status_code, 422, r.text)
         self.assertEqual(r.json()["detail"], {"loi": "gia_lech", "gia_gan_nhat": "6326.47", "ngay_gan_nhat": ng,
-                                              "gia_moi": "632647", "lech": 9900})
+                                              "gia_moi": "632647", "lech": "9900"})
         self.assertEqual(self.sql("SELECT count(*) FROM tygia_ngay")[0][0], 1)
         c20 = self.so_c20()
         self.loi("/api/tygia/ngay", {**b, "xacnhan_lech": True}, 422, "thieu_lydo")   # xác nhận không lý do → không ghi
@@ -158,7 +159,7 @@ class KiemLech(NenSoLa):
         r = self.c.post("/api/tygia/quantri/" + th, json={"cap": "MYR/VND", "gia": "632647"}, headers=H)
         self.assertEqual(r.status_code, 422, r.text)
         self.assertEqual(r.json()["detail"], {"loi": "gia_lech", "gia_gan_nhat": "6326.47", "ngay_gan_nhat": ng,
-                                              "gia_moi": "632647", "lech": 9900})
+                                              "gia_moi": "632647", "lech": "9900"})
         self.loi("/api/tygia/quantri/" + th, {"cap": "MYR/VND", "gia": "632647", "xacnhan_lech": True}, 422, "thieu_lydo")
         self.assertEqual(self.sql("SELECT count(*) FROM tygia_quantri")[0][0], 0)
         r = self.c.post("/api/tygia/quantri/" + th, json={"cap": "MYR/VND", "gia": "632647", "xacnhan_lech": True,
@@ -188,18 +189,44 @@ class KiemLech(NenSoLa):
         kq = tygia.lay_tygia_vcb(self.dl)
         self.assertEqual((kq["kq"], kq["ghi"]), ("dat", 4))
 
-    def test_nguong_chi_nhan_1_den_100(self):   # CPO TIEN-SOLA (c): QĐ93, QĐ66 dòng 14, QĐ877 M7-12 – số nguyên 1–100
+    def test_nguong_so_le_0_01_den_100(self):   # QĐ878, QĐ879; phiếu 25 mục 14.5 điểm 1–3, 5 (thay số nguyên 1–100)
         def dat(gt, ngay):
             return self.c.post("/api/thongso/nguong_lech_tygia", json={"giatri": gt, "hieuluc_tu": ngay}, headers=H)
-        for i, gt in enumerate(("0", "101", "20.5", "-5", "abc", "1e2", "inf", "nan")):   # inf, nan: QA KQ-SOLA-TYGIA (b)
+        sai = ("0", "0,00", "0,009", "100,01", "101", "-5", "abc", "1e2", "inf", "nan", "1,000", "2,345", "0,", ",5", "2.2.2")
+        for i, gt in enumerate(sai):
             r = dat(gt, f"2099-01-{i + 10:02d}")
             self.assertEqual(r.status_code, 400, gt)   # cùng đường lỗi các thông số khác (POST /thongso/{ten} → 400 + o)
-            self.assertEqual(r.json()["detail"]["o"], "giatri", gt)
+            self.assertEqual(r.json()["detail"], {"loi": "Giá trị phải từ 0,01 đến 100, tối đa 02 chữ số lẻ", "o": "giatri"}, gt)
         self.assertEqual(self.sql("SELECT giatri FROM thongso WHERE ten = 'nguong_lech_tygia'"), [("20",)])   # giữ giá trị cũ
-        self.assertEqual(dat("1", "2099-02-01").status_code, 200)
-        self.assertEqual(dat("007", "2099-02-15").status_code, 200)   # CPO: lưu chuẩn hóa "7" (QĐ312 bỏ số 0 thừa)
-        self.assertEqual(self.sql("SELECT giatri FROM thongso WHERE ten = 'nguong_lech_tygia' AND hieuluc_tu = '2099-02-15'"), [("7",)])
-        self.assertEqual(dat("100", "2099-03-01").status_code, 200)
+        dung = (("0,01", "0.01"), ("2,2", "2.2"), ("3.45", "3.45"), (" 2,20 ", "2.2"), ("007", "7"), ("100,00", "100"), ("100", "100"))
+        for i, (gt, luu) in enumerate(dung):
+            ngay = f"2099-03-{i + 10:02d}"
+            self.assertEqual(dat(gt, ngay).status_code, 200, gt)
+            self.assertEqual(self.sql("SELECT giatri FROM thongso WHERE ten = 'nguong_lech_tygia' AND hieuluc_tu = ?", ngay), [(luu,)], gt)
+
+    def test_nguong_so_le_bien_hoi(self):   # QĐ878; phiếu 25 mục 14.5 điểm 4, 5: ngưỡng 2,2 – bằng ngưỡng không hỏi
+        self.gieo("100")
+        self.dat_nguong("2.2")
+        hn = muigio.hom_nay()
+        cn = tygia._mo(self.dl)
+        try:
+            for gia, ket in (("102.2", None), ("97.8", None), ("102.21", "2.21"), ("97.79", "2.21")):
+                l = tygia._lech(cn, "MYR/VND", "mua_chuyenkhoan", tygia._gia(gia), hn, hn, thumuc=self.dl)
+                self.assertEqual(l and l["lech"], ket, gia)
+        finally:
+            cn.close()
+        d = self.nhap({"ngay": hn, "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": "102.21"}, 422)["detail"]
+        self.assertEqual((d["loi"], d["lech"]), ("gia_lech", "2.21"))
+        self.assertEqual(self.nhap({"ngay": hn, "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": "102.2"})["kq"], "them")
+
+    def test_nguong_doc_ngoai_khoang_ve_mac_dinh(self):   # phiếu 25 mục 14.5 điểm 3
+        cn = tygia._mo(self.dl)
+        try:
+            for gt, ra in (("0", "20"), ("150", "20"), ("", "20"), ("2.2", "2.2"), ("0.01", "0.01")):
+                self.dat_nguong(gt)
+                self.assertEqual(tygia._nguong(cn, self.dl), tygia.Decimal(ra), gt)
+        finally:
+            cn.close()
 
     def test_nguong_doi_o_thong_so(self):
         self.gieo("6326.47")
@@ -246,10 +273,10 @@ class KiemLichThieu(NenSoLa):
         self.assertIsNone(tygia.chay_lich(self.luc("09:10")))
         self.assertEqual(self.goi, 1)
 
-    def test_lech_lam_tron_len(self):
+    def test_lech_lam_tron_len(self):   # QĐ878 (phiếu 25 mục 14.5 điểm 4): làm tròn LÊN ở 0,01, trả chữ
         self.gieo("100")
-        d = self.nhap({"ngay": muigio.hom_nay(), "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": "120.4"}, 422)["detail"]
-        self.assertEqual((d["loi"], d["lech"]), ("gia_lech", 21))   # lệch 20,4% > 20 → hiện 21, không hiện "20%"
+        d = self.nhap({"ngay": muigio.hom_nay(), "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": "120.401"}, 422)["detail"]
+        self.assertEqual((d["loi"], d["lech"]), ("gia_lech", "20.41"))
 
     def test_nguong_doc_theo_thu_muc(self):
         self.assertIn("muigio.hom_nay(thumuc)", Path(tygia.__file__).read_text(encoding="utf-8").split("def _nguong")[1][:600])
@@ -260,6 +287,11 @@ class KiemGiaoDien(unittest.TestCase):
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
         self.assertIn("{p: bmcSo(c.lech), d}", js)
         self.assertNotIn("{p: soVN(", js)
+
+    def test_thong_so_phan_tram_kieu_viet(self):   # QĐ878: ngưỡng hiện 2,2 % – 7 % (không "07 %", QĐ312)
+        js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
+        dong = js.split("const hienGt = t =>")[1].split("\n")[0:2]
+        self.assertIn("t.donvi === '%'", "".join(dong))
 
     def test_ngay_d_khong_tach(self):   # CPO TOM-SOAT-SOLA (Quychuan dòng 121): 375 tiêu đề M7-11 tách "ngày" / "12/12"
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")

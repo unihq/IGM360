@@ -882,7 +882,7 @@ const nutTsI = t => '<button class="nut-i" data-ts-i="' + esc(t.ten) + '" title=
 const NHOM_ICO = {'Tài chính': 'nhom0', 'Máy chủ, sao lưu': 'nhom1', 'AI': 'nhom2', 'Báo cáo, dữ liệu': 'nhom3'};
 const giaiDoanSau = t => /^Từ GĐ \d/.test(t.khong_sua || '');
 const hienGt = t => t.giatri_chu === null || t.giatri_chu === '' ? null
-  : ((t.kieu === 'so' ? soVN(t.giatri_chu) : t.giatri_chu) + (t.donvi && t.kieu === 'so' ? ' ' + t.donvi : ''));
+  : ((t.kieu === 'so' ? (t.donvi === '%' ? bmcSo(t.giatri_chu) : soVN(t.giatri_chu)) : t.giatri_chu) + (t.donvi && t.kieu === 'so' ? ' ' + t.donvi : ''));   // % không thêm số 0 (QĐ312; QĐ878 2,2 %)
 function veThongSo() {
   const d = D.thongso, nhom = {};
   d.thongso.forEach(t => (nhom[t.nhom] = nhom[t.nhom] || []).push(t));

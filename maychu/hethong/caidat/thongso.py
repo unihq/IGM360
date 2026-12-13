@@ -5,6 +5,7 @@ Thông số trống: không chặn lưu, phần mềm làm cách an toàn nhất
 """
 import json
 import re
+from decimal import Decimal
 from datetime import date, datetime
 from pathlib import Path
 
@@ -289,9 +290,21 @@ def lich_su(ten: str, thumuc: Path | None = None) -> list[dict]:
 
 
 # Thông số số có khoảng nhận riêng (số nguyên): ngoài khoảng thì không ghi, giữ giá trị cũ.
-# nguong_lech_tygia 1–100 (CPO TIEN-SOLA; QĐ93, QĐ66 dòng 14 – ngưỡng 0 làm Vietcombank hằng ngày không ghi được giá mới; QĐ877 M7-12)
-KHOANG_SO = {"nguong_lech_tygia": (1, 100)}
-LOI_KHOANG = "Giá trị phải là số nguyên từ {a} đến {b}"   # TẠM – chưa có trong bảng chữ anh duyệt (CTO gửi CPO)
+# nguong_lech_tygia 0,01–100, tối đa 02 chữ số lẻ, dấu chấm hoặc phẩy (QĐ878 thay số nguyên 1–100; > 0 vì ngưỡng 0 làm Vietcombank
+# hằng ngày không ghi được giá mới – QĐ93, QĐ66 dòng 14; QĐ877 M7-12; phiếu tác động 25 mục 14.5)
+KHOANG_SO = {"nguong_lech_tygia": (Decimal("0.01"), Decimal("100"))}
+DANG_SO_LE = re.compile(r"[0-9]{1,3}([.,][0-9]{1,2})?")   # chỉ chữ số 0–9; phẩy / chấm là dấu thập phân, không ngăn nghìn
+LOI_KHOANG = "Giá trị phải từ 0,01 đến 100, tối đa 02 chữ số lẻ"   # QĐ879 (anh duyệt)
+
+
+def so_khoang(ten: str, giatri) -> Decimal | None:
+    """Giá trị của thông số trong KHOANG_SO: đúng dạng + trong khoảng → Decimal; sai → None (phiếu 25 mục 14.5 điểm 1, 2)."""
+    chu = str(giatri or "").strip()
+    if not DANG_SO_LE.fullmatch(chu):
+        return None
+    n = Decimal(chu.replace(",", "."))
+    a, b = KHOANG_SO[ten]
+    return n if a <= n <= b else None
 
 
 def kiem_giatri(ten: str, giatri: str) -> str | None:
@@ -301,16 +314,14 @@ def kiem_giatri(ten: str, giatri: str) -> str | None:
     kieu, lua = d[3], d[6]
     if lua and giatri not in lua:
         return "Giá trị không nằm trong danh sách chọn"
+    if ten in KHOANG_SO:   # kiểm riêng: nhận dấu phẩy thập phân (float() không nhận) – QĐ878
+        return None if so_khoang(ten, giatri) is not None else LOI_KHOANG
     if kieu == "so":
         try:
             if float(giatri) < 0:
                 return "Giá trị phải từ 0 trở lên"
         except ValueError:
             return "Giá trị phải là số"
-        if ten in KHOANG_SO:
-            a, b = KHOANG_SO[ten]
-            if not re.fullmatch(r"[0-9]{1,3}", giatri) or not a <= int(giatri) <= b:
-                return LOI_KHOANG.format(a=a, b=b)
     return None
 
 
@@ -552,8 +563,8 @@ def dat(ten: str, giatri: str, hieuluc_tu: str, ghichu: str = "", nguoi: str = "
     loi = kiem_giatri(ten, giatri) if giatri else ("Thông số này không để trống được" if THEO_TEN.get(ten, [0] * 8)[5] else None)
     if loi:
         return {"loi": loi, "o": "giatri"}
-    if ten in KHOANG_SO and giatri:   # "007" lưu "7" (CPO; QĐ312 bỏ số 0 thừa) – đã qua kiem_giatri nên là số nguyên 0–9
-        giatri = str(int(giatri))
+    if ten in KHOANG_SO and giatri:   # lưu chuẩn: dấu chấm, bỏ số 0 thừa – "2,20" → "2.2", "007" → "7", "100,00" → "100" (phiếu 25 mục 14.5 điểm 3)
+        giatri = format(so_khoang(ten, giatri).normalize(), "f")
     try:
         tu = date.fromisoformat(hieuluc_tu).isoformat()
     except (TypeError, ValueError):
