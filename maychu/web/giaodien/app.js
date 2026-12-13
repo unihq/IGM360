@@ -1017,7 +1017,7 @@ async function moSua(ten) {
   const ls = await api('/thongso/' + ten + '/lichsu');
   $('#sua-ls').innerHTML = ls.length ? ls.map((x, i) => '<div class="dong"><span class="nhan ' + (i === 0 ? 'n-dat' : 'n-xam') + '"><i></i>'
     + (x.hieuluc_den ? 'Đã thay' : 'Đang dùng') + '</span><span><b>' + esc(hienGt({...t, giatri_chu: (t.luachon.find(l => l.giatri === x.giatri) || {}).chu || x.giatri}) || 'Trống')
-    + '</b> · từ ' + ngay(x.hieuluc_tu) + (x.hieuluc_den ? ' đến ' + ngay(x.hieuluc_den) : '') + ' · ' + (x.nguoi_dat === 'hethong' ? 'Mặc định' : 'Chủ') + '</span></div>').join('')
+    + '</b> · từ ' + ngay(x.hieuluc_tu) + (x.hieuluc_den ? ' đến ' + ngay(x.hieuluc_den) : '') + ' · ' + (x.nguoi_dat === 'hethong' ? 'Mặc\u00a0định' : 'Chủ') + '</span></div>').join('')   // không tách "Mặc định" (Quychuan dòng 121; CPO TOM-SOAT-QD878)
     : '<span class="phu">Chưa đặt lần nào</span>';
 }
 async function luuSua() {
@@ -1031,7 +1031,7 @@ async function luuSua() {
     dongHop(); bao((t.giatri ? 'Đã lưu. Giá trị mới chạy từ ' : 'Đã đặt. Chạy từ ') + ngay(tu) + (t.giatri ? ', giá trị cũ giữ trong lịch sử.' : '.'), 'xong');
     await napThongSo();
     if (kq && kq.nhac_quytac && D.thongso && !D.thongso.nhac_quytac) { D.thongso.nhac_quytac = kq.nhac_quytac; veThongSo(); }   // L-P8-2: Q26 theo đầu ra lưu
-  } catch (e) { if (e.o === 'tu') { $('#sua-loi span').textContent = cau(e.message); $('#sua-loi').hidden = false; } else bao(cau(e.message), 'loi'); }
+  } catch (e) { if (e.o === 'tu') { $('#sua-loi span').textContent = cau(e.message); $('#sua-loi').hidden = false; } else { e.message = String(e.message).replace('02 chữ số', '02\u00a0chữ\u00a0số'); bao(cau(e.message), 'loi'); } }   // câu QĐ879 không tách cụm (Quychuan dòng 121)
 }
 
 // ---- Màn 09 ngăn Tài khoản và 02 lớp
