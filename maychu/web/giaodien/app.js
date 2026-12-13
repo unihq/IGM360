@@ -1009,7 +1009,7 @@ async function moSua(ten) {
   const chon = t.luachon.length > 0;
   $('#sua-o').hidden = chon; $('#sua-chon').hidden = !chon;
   if (chon) $('#sua-chon').innerHTML = t.luachon.map(l => '<option value="' + esc(l.giatri) + '"' + (l.giatri === t.giatri ? ' selected' : '') + '>' + esc(l.chu) + '</option>').join('');
-  else { $('#sua-gt').value = t.giatri ?? ''; $('#sua-dv').textContent = t.donvi || ''; $('#sua-gt').placeholder = t.ten === 'gio_baocao_sang' ? '07:30' : ''; }
+  else { $('#sua-gt').value = t.giatri == null ? '' : (t.kieu === 'so' && t.donvi === '%' ? String(t.giatri).replace('.', ',') : t.giatri); $('#sua-dv').textContent = t.donvi || ''; $('#sua-gt').placeholder = t.ten === 'gio_baocao_sang' ? '07:30' : ''; }
   const mai = theoMui(Date.now() + 864e5).slice(0, 10);   // ② ngày mai theo múi đã chọn
   $('#sua-tu').value = ngay(mai); $('#sua-loi').hidden = true; $('#sua-moc').textContent = ngay(t.hieuluc_tu);
   $('#h-sua input[placeholder^="Vì sao"]').value = '';

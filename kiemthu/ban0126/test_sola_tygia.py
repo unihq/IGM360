@@ -295,6 +295,10 @@ class KiemGiaoDien(unittest.TestCase):
         # CPO 3027fee: "%" liền số ("2,2%", "7%" – quy chuẩn anh "0,5%, 83%", chữ QĐ877 "20%"); đơn vị chữ giữ cách ("05 ngày")
         self.assertIn("(t.donvi === '%' ? '' : ' ') + t.donvi", "".join(dong))
 
+    def test_o_sua_dien_san_dau_phay(self):   # CDO TRALOI-QD878 (QĐ878 "hiện theo kiểu Việt"): ô Sửa điền "2,2", không "2.2"
+        js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
+        self.assertIn("$('#sua-gt').value = t.giatri == null ? '' : (t.kieu === 'so' && t.donvi === '%' ? String(t.giatri).replace('.', ',') : t.giatri);", js)
+
     def test_ngay_d_khong_tach(self):   # CPO TOM-SOAT-SOLA (Quychuan dòng 121): 375 tiêu đề M7-11 tách "ngày" / "12/12"
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
         cum = js.split("const TG_CUM = [")[1].split("];")[0]
