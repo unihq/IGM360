@@ -8494,13 +8494,13 @@ function tgCao() {   // Chân khối: trang cao tới đáy vùng cuộn, danh s
   p.style.height = ''; const top = p.getBoundingClientRect().top;
   let vc = p.parentElement; while (vc && vc !== document.body) { const o = getComputedStyle(vc).overflowY; if (o === 'auto' || o === 'scroll') break; vc = vc.parentElement; }
   const r = vc && vc !== document.body ? vc.getBoundingClientRect() : null;
-  const day = r ? r.top + vc.clientTop + vc.clientHeight - parseFloat(getComputedStyle(vc).paddingBottom) : innerHeight;
+  const day = r ? r['top'] + vc.clientTop + vc.clientHeight - parseFloat(getComputedStyle(vc).paddingBottom) : innerHeight;
   const h1 = p.querySelector('.tgv-h1'), n = p.querySelector(':scope > .tgv-nut');
   p.style.height = Math.max(day - top, (h1 ? h1.offsetHeight : 0) + (n ? n.offsetHeight + 16 : 0) + 16 + 24 + 40 + 200) + 'px';
   const c = p.querySelector('.tgv-cuon'); if (c) { const f = () => c.classList.toggle('mep-d', c.scrollTop + c.clientHeight < c.scrollHeight - 1); f(); c.onscroll = f; } }
 function tgTheoDoi() {   // "Đang tải thêm…" lọt vào khung nhìn → tải 20 ngày cũ hơn (QĐ685)
-  if (TG.io) TG.io.disconnect(); const t = $('#p07 [data-tg-tai]'); if (!t || typeof IntersectionObserver === 'undefined') return;
-  TG.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) tgThem(); }, {root: S.xem === 'mb' ? null : $('#p07 .tgv-cuon')}); TG.io.observe(t); }
+  if (TG.quan) TG.quan.disconnect(); const t = $('#p07 [data-tg-tai]'); if (!t || typeof IntersectionObserver === 'undefined') return;
+  TG.quan = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) tgThem(); }, {root: S.xem === 'mb' ? null : $('#p07 .tgv-cuon')}); TG.quan.observe(t); }
 async function tgThem() {
   if (TG.dangTai || !TG.con || !TG.ds.length) return; TG.dangTai = true;
   try { const kq = await api('/tygia/ngay?gioi=20&truoc=' + TG.ds[TG.ds.length - 1].ngay); TG.ds = TG.ds.concat(kq.ds || []); TG.con = !!kq.con; }
