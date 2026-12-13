@@ -95,6 +95,14 @@ class KiemLuuBoNaoGiaoDien(unittest.TestCase):
         self.assertIn("đính&nbsp;kèm", kq[2])
         self.assertIn("&quot;lưu&nbsp;vào&nbsp;bộ&nbsp;não&quot;", kq[1])
 
+    def test_mcrong_khong_tach_cum(self):   # CDO QĐ861 mục 8: khổ 390 tách "lưu vào bộ / não" → cum() như lbP
+        from kiemthu.ban0111.test_sua1013_hep import chay as chay_cum
+        js = kn_node.doc("app.js")
+        self.assertIn("lhTra(tieu + '<p>' + (typeof cum === 'function' ? cum : esc)(CHU_LH.mcRong) + '</p>')", js)
+        chu = re.search(r"get mcRong\(\) \{ return \(typeof xh === 'function' \? xh : String\)\('([^']*)'\)", js).group(1)
+        kq = chay_cum("console.log(JSON.stringify(cum(" + json.dumps(chu, ensure_ascii=False) + ")));")
+        self.assertIn("&quot;lưu&nbsp;vào&nbsp;bộ&nbsp;não&quot;", kq)
+
     def test_hoi_truoc_nhieu_me(self):
         kq = chay("API_FN = (u, t) => t && !t.dong_y ? {kq: 'hoi', so_me: 3, so_tailieu: 1} : {kq: 'dang', so_me: 3};"
                   "await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html; KQ.goi = GOI.filter(x => x[0].includes('/luubonao')).length;")

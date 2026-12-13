@@ -45,7 +45,7 @@ class DongBan0125(unittest.TestCase):
         for dong in app.splitlines():
             if "['memory'," in dong or "mcTieu:" in dong or "mcRong()" in dong or "mcLoi:" in dong or "QĐ861 LB-" in dong:
                 self.assertNotIn("TẠM", dong)
-        self.assertEqual(app.count("QĐ861"), 11)   # 10 dòng chú thích (dòng mô tả khối LB ghi 01 lần)
+        self.assertEqual(app.count("QĐ861"), 12)   # 10 dòng chữ + dòng mô tả khối LB + dòng cum() mcRong (CDO mục 8)
         self.assertIn("['memory', 'Mục lục bộ não', 'Xem các mục bộ não đang nhớ']", app)
         self.assertNotIn("bộ nhớ của bộ não", app)
 

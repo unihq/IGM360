@@ -4588,7 +4588,7 @@ async function lhBoNho() {   // T125-01 /memory: mục lục sổ tri thức c�
   let kq; try { kq = await api('/bonao/mucluc' + (D.htId ? '?hoithoai_id=' + encodeURIComponent(D.htId) : '')); }
   catch (e) { if (e.matKetNoi) return; lhTra('<p>' + esc(e.ct && e.ct.ma === 'chi_chu' ? CHU_LH.mcChu : CHU_LH.mcLoi) + '</p>'); return; }
   const tieu = '<p><b>' + esc(CHU_LH.mcTieu.replace('{tên bộ não}', kq.ten_bonao || '')) + '</b></p>';
-  if (!kq.so) { lhTra(tieu + '<p>' + esc(CHU_LH.mcRong) + '</p>'); return; }
+  if (!kq.so) { lhTra(tieu + '<p>' + (typeof cum === 'function' ? cum : esc)(CHU_LH.mcRong) + '</p>'); return; }   // CDO QĐ861 mục 8: giữ cụm "lưu vào bộ não" (Quychuan 121)
   const ten = Object.fromEntries(CHU_M9.loai), dau = m => (m.luongui ? ' · ' + CHU_BN.luonGui : '') + (m.khoa ? ' · ' + CHU_BN.khoa : '');
   lhTra(tieu + (kq.loai || []).filter(g => g.so).map(g => '<p><b>' + esc(ten[g.loai] || g.loai) + '</b> · ' + esc(CHU_BN.soMuc.replace('{n}', soVN(g.so))) + '</p><ul>'
     + (g.muc || []).map(m => '<li>' + esc(m.noidung) + esc(dau(m)) + '</li>').join('') + '</ul>'
