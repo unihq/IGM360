@@ -109,7 +109,7 @@ class KiemDuongThat(NenTG):
         self.ty_gia()
         self.assertEqual(self.mo_mang, 0)      # 0 lần mở kết nối mạng suốt lượt
         with self.assertRaises(OSError):       # chặn thật: thử mở kết nối thì báo lỗi
-            socket.create_connection(("203.0.113.1", 443))   # địa chỉ dành cho tài liệu, không có máy thật
+            socket.create_connection(("vcb.invalid", 443))   # đuôi .invalid dành riêng, không có máy thật; bị chặn trước khi tra tên miền
         self.assertEqual(self.mo_mang, 1)
 
 
