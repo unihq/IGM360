@@ -71,21 +71,22 @@ def chay(kich: str) -> dict:
 class KiemLenh(unittest.TestCase):
     def test_go_gach_cheo_hien_dung_05_lenh_qd698(self):
         kq = chay("KQ.ds = lhLoc('/').map(x => [x.ma, x.ten, x.mota]); KQ.m = lhLoc('/M').map(x => x.ma); KQ.x = lhLoc('/xyz');"
-                  "KQ.giua = lhLoc('xem /new'); KQ.cach = lhLoc('/new '); KQ.mem = lhLoc('/memory');")
+                  "KQ.giua = lhLoc('xem /new'); KQ.cach = lhLoc('/new '); KQ.mem = lhLoc('/memory').map(x => x.ma);")
         self.assertEqual(kq["ds"], [
             ["new", "Trò chuyện mới", "Bắt đầu cuộc trò chuyện mới"], ["stop", "Dừng", "Dừng lượt đang trả lời"],
             ["model", "Đổi mô hình", "Mở bảng chọn mô hình, hoặc gõ /model kèm tên mô hình"],
-            ["export", "Xuất ra tệp .md", "Tải cuộc trò chuyện này về thành tệp .md"], ["help", "Trợ giúp", "Xem các lệnh của phần mềm"]])
-        self.assertEqual(kq["m"], ["model"])
+            ["export", "Xuất ra tệp .md", "Tải cuộc trò chuyện này về thành tệp .md"], ["help", "Trợ giúp", "Xem các lệnh của phần mềm"],
+            ["memory", "Bộ nhớ", "Xem mục lục điều AI đã nhớ trong bộ não"]])   # 0.12.5 T125-01 (QĐ546 (8), QĐ858, QĐ860): +/memory, chữ TẠM
+        self.assertEqual(kq["m"], ["model", "memory"])   # 0.12.5 T125-01: "/M" khớp đầu cả /memory
         self.assertEqual(kq["x"], [])          # 07-6: "/" + chữ không khớp → 0 dòng → ẩn bảng
         self.assertIsNone(kq["giua"])         # lệnh chỉ ở đầu ô nhập
         self.assertIsNone(kq["cach"])
-        self.assertEqual(kq["mem"], [])       # R2: không có /memory ở 0.11.0
+        self.assertEqual(kq["mem"], ["memory"])   # R2: 0.11.0 chưa có /memory; 0.12.5 T125-01 thêm (QĐ546 (8), QĐ860)
 
     def test_khong_co_lenh_ngoai_pham_vi(self):
         js = kn_node.doc("app.js")
         k = js[js.index("// <LENH> "):js.index("// </LENH>")]
-        for tu in ("'memory'", "'compact'", "'clear'", "'skill'"):
+        for tu in ("'compact'", "'clear'", "'skill'"):   # 0.12.5 T125-01: /memory vào phạm vi (QĐ860)
             self.assertNotIn(tu, k)
 
     def test_gui_lenh_chay_tai_cho_khong_gui_ai(self):

@@ -4528,20 +4528,27 @@ gyNap();
 const CHU_LH = {
   ds: [['new', 'Trò chuyện mới', 'Bắt đầu cuộc trò chuyện mới'], ['stop', 'Dừng', 'Dừng lượt đang trả lời'],
     ['model', 'Đổi mô hình', 'Mở bảng chọn mô hình, hoặc gõ /model kèm tên mô hình'], ['export', 'Xuất ra tệp .md', 'Tải cuộc trò chuyện này về thành tệp .md'],
-    ['help', 'Trợ giúp', 'Xem các lệnh của phần mềm']],   // QĐ698 (2) – F05-4
+    ['help', 'Trợ giúp', 'Xem các lệnh của phần mềm'],   // QĐ698 (2) – F05-4
+    ['memory', 'Bộ nhớ', 'Xem mục lục điều AI đã nhớ trong bộ não']],   // TẠM T125-01 (QĐ546 (8) "/memory nối bộ não"; tên, mô tả như mã gốc lenh.memory_*)
   nhom: {lenh: CHU_TK.lenh},   // P17-01 (QĐ754) "Lệnh"
   tieu: 'Lệnh của phần mềm', chan: 'Lệnh chỉ chạy khi gõ ở đầu ô nhập.',   // TẠM P17-08 cột A – chờ anh ở đợt gom chữ (QĐ648)
   khongDung: 'Không có lượt nào đang trả lời.',   // TẠM P17-09 cột A (QĐ648)
   mhDang: 'Đang dùng {nguồn} · {mô hình}. Gõ /model kèm tên để đổi.', mhDoi: 'Đã chuyển sang {nguồn} · {mô hình}.',
   mhNhieu: '"{chữ}" khớp nhiều mô hình: {ds}. Gõ đủ tên hơn hoặc mở bảng chọn.',
   mhKhong: 'Không có mô hình nào khớp "{chữ}". Gõ /model để mở bảng chọn.',   // TẠM P17-07 cột A (QĐ648)
-  xuat: 'Đã tải cuộc trò chuyện về: {tên tệp}.', xuatRong: 'Chưa có tin nào để xuất.' };   // F17b – QĐ702
+  xuat: 'Đã tải cuộc trò chuyện về: {tên tệp}.', xuatRong: 'Chưa có tin nào để xuất.',   // F17b – QĐ702
+  mcTieu: 'Bộ nhớ của {tên bộ não}', mcRong: 'Bộ não này chưa nhớ điều nào. Nhờ AI ghi nhớ một điều là AI tự ghi vào đây.',
+  mcCat: 'Còn {n} mục nữa – xem đủ ở mục Bộ não.', mcChu: 'Chỉ tài khoản Chủ xem được bộ nhớ của bộ não.',
+  mcLoi: 'Chưa đọc được bộ nhớ của bộ não. Thử lại sau.' };   // TẠM T125-01 (/memory; mẫu chữ mã gốc lenh.mem_*; mcChu theo mẫu QĐ651 / QĐ652 "Chỉ tài khoản Chủ …", QĐ483)
 const LH_DS = CHU_LH.ds.map(([ma, ten, mota]) => ({ma, ten, mota, nhom: 'lenh'}));
+// T125-01: /memory chỉ Chủ thấy (QĐ483 "giai đoạn 1 chỉ Chủ xem" – như lối vào Bộ não bnLoiVao T124-05); vai khác không có lệnh trong
+// bảng, gõ "/memory" thì gửi như tin thường. Chưa biết vai (trước khi nạp tài khoản) → giữ, máy chủ chặn 403 chi_chu.
+const lhDs = () => LH_DS.filter(x => x.ma !== 'memory' || !D.vaiTro || D.vaiTro === 'chu');
 const LH = {ds: [], chon: 0};
 const lhMo = () => { const b = $('#lh-bang'); return !!b && !b.hidden; };
 function lhLoc(v) {   // chữ đang gõ ở đầu ô nhập ("/" + tên chưa có dấu cách) → các lệnh khớp đầu tên; không phải lệnh → null
   const m = /^\/([^\s/]*)$/.exec(String(v || '')); if (!m) return null; const q = m[1].toLowerCase();
-  return LH_DS.filter(x => x.ma.startsWith(q)); }
+  return lhDs().filter(x => x.ma.startsWith(q)); }
 function lhAn() { const b = $('#lh-bang'); if (b) b.hidden = true; LH.ds = []; const o = $('#tc-o'); if (o) o.removeAttribute('aria-activedescendant'); }
 function lhVe() {
   const o = $('#tc-o'), k = o && o.parentElement, g = $('#p08 .tc-giua');
@@ -4567,8 +4574,20 @@ function lhVe() {
   const on = b.querySelector('.lh-dong.on'); if (on && on.scrollIntoView) on.scrollIntoView({block: 'nearest'}); }
 function lhChon(i) { const x = LH.ds[i]; if (!x) return; const o = $('#tc-o'); lhAn(); if (o) { o.value = ''; o.dispatchEvent(new Event('input', {bubbles: true})); } lhChay(x.ma, ''); }
 function lhGui(chu) {   // guiTin: gõ đủ lệnh ở đầu ô rồi Enter ("/model opus") → chạy tại chỗ, không gửi AI; không phải lệnh → gửi như tin thường
-  const m = /^\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(String(chu || '').trim()); const x = m && LH_DS.find(y => y.ma === m[1].toLowerCase()); if (!x) return false;
+  const m = /^\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(String(chu || '').trim()); const x = m && lhDs().find(y => y.ma === m[1].toLowerCase()); if (!x) return false;
   const o = $('#tc-o'); lhAn(); if (o) { o.value = ''; o.dispatchEvent(new Event('input', {bubbles: true})); } lhChay(x.ma, (m[2] || '').trim()); return true; }
+async function lhBoNho() {   // T125-01 /memory: mục lục sổ tri thức của bộ não đang chọn (bộ não của cuộc đang mở, không có cuộc → chung) – chỉ Chủ
+  // (QĐ483; máy chủ chặn 403 chi_chu). Bong bóng cục bộ như /help (VT-03), không gửi AI, không lưu. Chữ từ sổ luôn qua esc().
+  // Học và viết lại từ mã gốc (tailieu/Songuongoc.md): dashboard/chat-lenh.js 398–402 (lenhMemory), 212–221 (dinhDangBoNho), server/main.py
+  // 34652–34675 (_doc_muc_luc_bo_nho, /slash/memory) – không chép nguyên văn.
+  let kq; try { kq = await api('/bonao/mucluc' + (D.htId ? '?hoithoai_id=' + encodeURIComponent(D.htId) : '')); }
+  catch (e) { if (e.matKetNoi) return; lhTra('<p>' + esc(e.ct && e.ct.ma === 'chi_chu' ? CHU_LH.mcChu : CHU_LH.mcLoi) + '</p>'); return; }
+  const tieu = '<p><b>' + esc(CHU_LH.mcTieu.replace('{tên bộ não}', kq.ten_bonao || '')) + '</b></p>';
+  if (!kq.so) { lhTra(tieu + '<p>' + esc(CHU_LH.mcRong) + '</p>'); return; }
+  const ten = Object.fromEntries(CHU_M9.loai), dau = m => (m.luongui ? ' · ' + CHU_BN.luonGui : '') + (m.khoa ? ' · ' + CHU_BN.khoa : '');
+  lhTra(tieu + (kq.loai || []).filter(g => g.so).map(g => '<p><b>' + esc(ten[g.loai] || g.loai) + '</b> · ' + esc(CHU_BN.soMuc.replace('{n}', String(g.so).padStart(2, '0'))) + '</p><ul>'
+    + (g.muc || []).map(m => '<li>' + esc(m.noidung) + esc(dau(m)) + '</li>').join('') + '</ul>'
+    + (g.cat ? '<p>' + esc(CHU_LH.mcCat.replace('{n}', String(g.cat).padStart(2, '0'))) + '</p>' : '')).join('')); }
 function lhTra(html) {   // bong bóng trả lời cục bộ (07-9 A, TẠM): kiểu câu AI, không hàng nút, không vào D.tin – vẽ lại cuộc thì mất
   const d = $('#ds-tin'); if (!d) return; if (S.tc === 'rong') { S.tc = 'co'; ve(); }
   d.insertAdjacentHTML('beforeend', '<div class="tn ai lh-tra"><div class="tn-noi"><div class="mk">' + html + '</div></div></div>');
@@ -4578,7 +4597,8 @@ async function lhChay(ma, chu) {
   if (ma === 'stop') { if (LUOT.id && S.tc === 'dang') await tdDung(); else bao(CHU_LH.khongDung, 'thongtin'); return; }
   if (ma === 'export') { if (!D.htId || !(D.tin || []).length) { bao(CHU_LH.xuatRong, 'thongtin'); return; }
     try { const ten = await p14XuatMd(D.htId); bao(CHU_LH.xuat.replace('{tên tệp}', ten || ''), 'xong'); } catch (e) { bao(cau(e.message), 'loi'); } return; }
-  if (ma === 'help') { lhTra('<p><b>' + esc(CHU_LH.tieu) + '</b></p><ul>' + LH_DS.map(x => '<li><code>/' + esc(x.ma) + '</code> ' + esc(x.ten) + ' – ' + esc(x.mota) + '</li>').join('')
+  if (ma === 'memory') { await lhBoNho(); return; }
+  if (ma === 'help') { lhTra('<p><b>' + esc(CHU_LH.tieu) + '</b></p><ul>' + lhDs().map(x => '<li><code>/' + esc(x.ma) + '</code> ' + esc(x.ten) + ' – ' + esc(x.mota) + '</li>').join('')
     + '</ul><p>' + esc(CHU_LH.chan) + '</p>'); return; }
   if (ma === 'model') { if (!chu) { MH.noi = 'chat'; MH.tim = ''; MH.mo = null; veNutMh(); if (await napDsMh(true)) veLaiMh(); return; }
     await napDsMh(); const tim = gyGap(chu), ds = [];

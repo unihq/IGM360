@@ -1494,6 +1494,13 @@ def _so(lam):
         raise HTTPException(e.http, {"ma": e.ma}) from None
 
 
+@router.get("/bonao/mucluc")
+def so_mucluc(hoithoai_id: str | None = None, p: dict = Depends(can_dang_nhap)):
+    """0.12.5 T125-01 – lệnh `/memory`: {ten_bonao, so, loai: [{loai, so, muc, cat}]} của bộ não đang chọn (bộ não của cuộc
+    `hoithoai_id`, không có → chung). Chỉ đọc. 403 chi_chu (QĐ483) · 404 khong_co_cuoc."""
+    return _so(lambda s: s.muc_luc(hoithoai_id, p))
+
+
 @router.get("/bonao/{ma}/trithuc")
 def so_doc(ma: str, loai: str = "trithuc", p: dict = Depends(can_dang_nhap)):
     """{loai, tep, muc, het, so_hieuluc, so_chora, so_luongui, luongui_toida} – 01 tệp sổ (suthat | trithuc | quyetdinh | cauhoi)."""

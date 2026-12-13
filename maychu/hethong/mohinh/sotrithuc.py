@@ -244,3 +244,44 @@ def hoan_tac(ma: str, commit, p: dict, thumuc: Path | None = None) -> dict:
             raise LoiSo(500, "loi_ghi") from None
     _f04("hoantac", f"hoàn tác {commit} (commit {kq['commit']})", p, thumuc)
     return {"commit": kq["commit"]}
+
+# ---------- mục lục cho lệnh /memory (0.12.5 T125-01) ----------
+
+MUCLUC_TOIDA = 20     # TẠM: số mục mỗi loại hiện trong bong bóng /memory; còn lại xem ở màn Bộ não
+MUCLUC_CHU = 200      # TẠM: cắt nội dung 01 mục (như trích nguồn `_nguon`)
+
+
+def muc_luc(hoithoai_id, p: dict, thumuc: Path | None = None) -> dict:
+    """0.12.5 T125-01 – lệnh `/memory` (QĐ546 (8) "/memory nối bộ não"): mục lục sổ tri thức của bộ não đang chọn – bộ não
+    của cuộc đang mở (`suviec.bonao_cua_cuoc`: thư mục có bộ não → bộ não đó, không → chung); không có cuộc → bộ não chung.
+    Chỉ đọc: 0 ghi, 0 F04, 0 bảng, 0 cột. Chỉ Chủ (QĐ483) → 403 chi_chu; cuộc không có / không của người hỏi → 404
+    khong_co_cuoc (như `_cuoc_cua` của Trò chuyện: người ngoài không biết cuộc có hay không).
+    {ten_bonao, so, loai: [{loai, so, muc: [{noidung, luongui, khoa}], cat}]} – chỉ mục còn hiệu lực; "luôn gửi" trước, rồi mới
+    trước; mỗi loại tối đa MUCLUC_TOIDA mục (`cat` = số mục không hiện). Chữ là chữ của tệp – trang thoát HTML."""
+    if p.get("vaitro") != "chu":
+        raise LoiSo(403, "chi_chu")
+    ma = bonao.CHUNG
+    if hoithoai_id is not None:
+        if not isinstance(hoithoai_id, str) or not hoithoai_id:
+            raise LoiSo(404, "khong_co_cuoc")
+        cn = ketnoi.mo("Bot", thumuc)
+        try:
+            r = cn.execute("SELECT nguoidung_id FROM hoithoai WHERE id = ? AND loai = 'troly'", (hoithoai_id,)).fetchone()
+        finally:
+            cn.close()
+        if not r or r[0] != p.get("nguoidung_id"):
+            raise LoiSo(404, "khong_co_cuoc")
+        bn = suviec.bonao_cua_cuoc(hoithoai_id, thumuc)
+        if bn and bn[0]:
+            ma = bn[0]
+    ngay = muigio.hom_nay(thumuc)
+    ds = trithuc.doc_het(ma, thumuc) if bonao.thumuc(ma, thumuc).is_dir() else []
+    ra, tong = [], 0
+    for loai in trithuc.LOAI:
+        con = sorted((m for m in ds if m.loai == loai and m.con_hieu_luc(ngay)), key=lambda m: (m.luongui, m.tu, m.ma), reverse=True)
+        tong += len(con)
+        ra.append({"loai": loai, "so": len(con), "cat": max(0, len(con) - MUCLUC_TOIDA),
+                   "muc": [{"noidung": m.noidung if len(m.noidung) <= MUCLUC_CHU else m.noidung[:MUCLUC_CHU - 1] + "…",
+                            "luongui": m.luongui, "khoa": m.khoa} for m in con[:MUCLUC_TOIDA]]})
+    from maychu.hethong.giamsat import thongbao
+    return {"ten_bonao": thongbao._ten_bonao(ma, thumuc), "so": tong, "loai": ra}
