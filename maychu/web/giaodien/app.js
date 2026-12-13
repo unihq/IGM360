@@ -4598,7 +4598,7 @@ async function lhBoNho() {   // T125-01 /memory: mục lục sổ tri thức c�
 const LB_RE = /lưu\s+(?:vào|lên)\s+bộ\s+não/i;
 const CHU_LB = {dang: 'Đang chưng cất mẻ {i}/{s}', xong: 'Đã chưng cất {K} mục vào kho kiến thức.', trong: 'Không có điều gì mới để ghi.',   // S5 (QĐ509)
   xem: 'Xem', ht: 'Hoàn tác', daHt: 'Đã hoàn tác lần ghi này.', chay: 'Chạy {s} mẻ', huy: 'Hủy',
-  hoi: 'Tài liệu dài, cần chưng cất {s} mẻ. {Gọi} đồng ý chạy không?',   // TẠM – S5 viết cho cuộc dài, đổi "Cuộc trò chuyện này" → "Tài liệu"
+  get hoi() { return (typeof xh === 'function' ? xh : String)('Tài liệu dài, cần chưng cất {s} mẻ. {Gọi} đồng ý chạy không?'); },   // TẠM – S5 viết cho cuộc dài, đổi "Cuộc trò chuyện này" → "Tài liệu"
   loi: {ngoai_thumuc: 'Cuộc trò chuyện chưa nằm trong thư mục nào. Chuyển cuộc vào 01 thư mục rồi gửi lại câu "lưu vào bộ não".',   // TẠM (S7)
     da_don: 'Tệp đính kèm không còn trên máy chủ. Đính kèm lại tệp rồi gửi "lưu vào bộ não".',   // TẠM (L3)
     khong_tailieu: 'Chưa có tài liệu để lưu: đính kèm tệp, hoặc gửi "lưu vào bộ não" ngay sau câu trả lời có dùng tài liệu kho.',   // TẠM (S6)
@@ -4618,7 +4618,7 @@ const lbP = chu => '<p>' + (typeof cum === 'function' ? cum : esc)(chu) + '</p>'
 async function lbChay(ht, tin, dongY) {
   let r; try { r = await api('/trochuyen/' + encodeURIComponent(ht) + '/luubonao', {tin_id: tin, dong_y: !!dongY}); }
   catch (e) { if (e.matKetNoi) return; const m = e.ct && e.ct.ma; lbTra(ht, lbP(e.ct && e.ct.chu || CHU_LB.loi[m] || CHU_LB.loi.khac)); return; }
-  if (r.kq === 'hoi') { lbTra(ht, lbP((typeof xh === 'function' ? xh : String)(CHU_LB.hoi).replace('{s}', lbHai(r.so_me))) + '<p><button type="button" class="btn btn-chinh nho" data-lb-chay="' + esc(tin) + '" data-lb-ht="' + esc(ht)
+  if (r.kq === 'hoi') { lbTra(ht, lbP(CHU_LB.hoi.replace('{s}', lbHai(r.so_me))) + '<p><button type="button" class="btn btn-chinh nho" data-lb-chay="' + esc(tin) + '" data-lb-ht="' + esc(ht)
     + '">' + esc(CHU_LB.chay.replace('{s}', lbHai(r.so_me))) + '</button> <button type="button" class="btn btn-phu nho" data-lb-huy>' + esc(CHU_LB.huy) + '</button></p>'); return; }
   lbTheo(ht, tin); }
 async function lbTheo(ht, tin) {   // hỏi tiến độ mỗi 02 giây tới khi xong
