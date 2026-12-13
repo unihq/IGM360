@@ -24,9 +24,12 @@ class TenThuMucDai(unittest.TestCase):
         cls.html = (GD / "index.html").read_text(encoding="utf-8")
 
     def test_css_cat_trong_menu(self):
-        self.assertIn(".ht-menu .tha-muc>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.ht-menu .tha-muc>svg{flex:none}", self.html)
+        self.assertIn(".ht-menu .tha-muc[title]>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.ht-menu .tha-muc[title]>svg{flex:none}", self.html)
         self.assertIn(".tha-muc{display:flex;gap:10px;align-items:center;width:100%;padding:9px 10px;border-radius:8px;text-align:left;font-size:14px}", self.html)
         self.assertIn(".ht-menu{width:210px;padding:6px}", self.html)
+        # QA 5e47479: quy tắc cắt chỉ áp mục có title (tên thư mục) – mục "Chuyển vào thư mục ▸", menu kho, bộ não không bị co
+        self.assertNotIn(".ht-menu .tha-muc>span{", self.html)
+        self.assertNotIn("title", self.app.split("const khnMuc = ", 1)[1].split("\n", 1)[0])
 
     def test_title_aria_hai_menu(self):
         loc = ham(self.app, "p14MoLoc")
