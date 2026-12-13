@@ -263,12 +263,24 @@ def _ten_ma(cn, bang: str, id_) -> tuple:
     return (r[0], r[1]) if r else (None, None)
 
 
+def _ten_theo_ma(cn, bang: str, ma) -> tuple:
+    """(mã, tên) theo khóa bền `ma` (A10, QĐ142): ưu tiên phiên bản đang hiệu lực hôm nay, không có thì phiên bản mới nhất."""
+    if not ma:
+        return None, None
+    hn = muigio.hom_nay()
+    r = cn.execute(f"SELECT ma, ten FROM {bang} WHERE ma = ? ORDER BY (hieuluc_tu <= ? AND (hieuluc_den IS NULL OR hieuluc_den > ?))"
+                   " DESC, hieuluc_tu DESC LIMIT 1", (ma, hn, hn)).fetchone()
+    return (r[0], r[1]) if r else (None, None)
+
+
 def _kem_ten(cn, ten: str, ds: list[dict]) -> list[dict]:
     """Bảng ghép, giá vốn tạm: thêm mã + tên của dòng được trỏ (0.12.6 T126-02 – màn 06 cột "Ghép với")."""
     for d in ds:
         if ten == "mangoai":
             bang = _BANG_DT.get(d.get("doituong_loai") or "")
-            d["doituong_ma"], d["doituong_ten"] = _ten_ma(cn, bang, d.get("doituong_id")) if bang else (None, None)
+            loai = d.get("doituong_loai")
+            d["doituong_ma"], d["doituong_ten"] = (_ten_ma(cn, bang, d.get("doituong_id")) if loai == "nguoi"
+                                                   else _ten_theo_ma(cn, bang, d.get("doituong_id"))) if bang else (None, None)
             d["shop_ma"], d["shop_ten"] = _ten_ma(cn, "shop", d.get("shop_id"))
         elif ten == "combo":
             d["combo_ma"], d["combo_ten"] = _ten_ma(cn, "sku", d.get("combo_id"))

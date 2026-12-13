@@ -8218,9 +8218,9 @@ function bmcHop(cls, ic, tieu, than, chan) {
   l.innerHTML = `<div class="hop bmv-hop ${cls}" role="dialog" aria-modal="true" aria-labelledby="bmc-hop-tieu"><div class="hop-dau">${ic}<b class="f1 t16" id="bmc-hop-tieu">${tieu}</b><button class="nut-ico" aria-label="Đóng" data-dong>${bmcI('x', 'var(--phu)')}</button></div><div class="hop-than">${than}</div>${chan ? `<div class="hop-chan">${chan}</div>` : ''}</div>`;
   mo('bmc-lop'); const o = $('#bmc-lop .hop-than input, #bmc-lop .hop-than select'); if (o) o.focus(); }
 const bmcChan = (t, a) => `<button class="btn btn-phu" data-dong>${CHU_BMC.huy}</button><button class="btn btn-chinh" ${a}>${t}</button>`;
-async function bmcDsChon(kieu) {   // dm:<tên>[:<lọc>] → [[id, "mã tên"]]; chỉ dòng đang dùng (ngừng dùng ẩn khỏi ô chọn – chữ hộp xóa)
+async function bmcDsChon(kieu) {   // dm:<tên>[:<lọc>] → [[id, "mã tên", mã]]; chỉ dòng đang dùng (ngừng dùng ẩn khỏi ô chọn – chữ hộp xóa)
   const [, ten, loc] = kieu.split(':'); BMC.chon[ten] = BMC.chon[ten] || (await api('/bomachung/' + ten + '?trangthai=dung')).ds || [];
-  return BMC.chon[ten].filter(d => !loc || (loc === 'le' ? d.loai !== 'combo' : d.loai === loc)).map(d => [d.id, (d.ma || '') + ' ' + (d.ten || '')]); }
+  return BMC.chon[ten].filter(d => !loc || (loc === 'le' ? d.loai !== 'combo' : d.loai === loc)).map(d => [d.id, (d.ma || '') + ' ' + (d.ten || ''), d.ma]); }
 async function bmcO(o, gt) {
   const [c, nhan, kieu] = o, v = gt == null ? '' : gt;
   let h;
@@ -8338,7 +8338,7 @@ async function bmcMoGhep(id) {   // dòng "Chưa ghép" → ghép với 01 mã t
   const than = `<label>${CHU_BMC.ghepLoai}<select class="o-nhap" data-o="doituong_loai">${loai.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label><label data-nhan="doituong_id">${CHU_BMC.cGhepVoi}<select class="o-nhap" data-o="doituong_id"></select></label><label>${CHU_BMC.cHl}<input class="o-nhap" type="date" data-o="hieuluc_tu" value="${bmcHomNay()}"></label>`;
   BMC.mo = d; bmcHop('', bmcI('link-2', 'var(--xanh-chu)', 18), esc(bmcNb(bmcChu(CHU_BMC.ghepTieu, {ma: d.ma_ngoai}))), than, bmcChan(CHU_BMC.ghep, 'data-bmc-luughep'));
   const l = $('#bmc-lop [data-o="doituong_loai"]'), f = async () => { const ds = await bmcDsChon('dm:' + (l.value === 'combo' ? 'sku:combo' : l.value === 'sku' ? 'sku:le' : l.value));
-    $('#bmc-lop [data-o="doituong_id"]').innerHTML = ds.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join(''); }; l.onchange = f; await f(); }
+    $('#bmc-lop [data-o="doituong_id"]').innerHTML = ds.map(([k, t, m]) => `<option value="${esc(m || k)}">${esc(t)}</option>`).join(''); }; l.onchange = f; await f(); }   // A10 gửi mã (khóa bền QĐ142)
 async function bmcLuuGhep() {
   const d = BMC.mo; if (!d) return; const v = c => ($('#bmc-lop [data-o="' + c + '"]') || {}).value;
   if (await bmcLam('/bomachung/mangoai', {nguon: d.nguon, shop_id: d.shop_id, ma_ngoai: d.ma_ngoai, doituong_loai: v('doituong_loai'), doituong_id: v('doituong_id'), hieuluc_tu: v('hieuluc_tu'), khoa_gui: 'ghep:' + d.id + ':' + v('doituong_id')})) bao(CHU_BMC.daLuu, 'xong'); }
