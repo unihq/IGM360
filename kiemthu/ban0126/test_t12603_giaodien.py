@@ -80,10 +80,11 @@ class KiemSoatCDO(unittest.TestCase):
     """CDO SOAT-T126-03 màn 07 (13/12/2026) 02 điểm: thẻ đang chọn (bản vẽ V3, QĐ91); số đếm 0 không đệm."""
 
     def test_1_ve_khong_go_on_the_ty_gia(self):
-        dong = next(d for d in APP.splitlines() if "e.dataset.tab === S.tab" in d and "classList.toggle('on'" in d)
-        bo_chon = dong.split("$$('", 1)[1].split("')", 1)[0]
-        self.assertIn(":not([data-tg-tab])", bo_chon)   # ve() không gỡ "on" khỏi thẻ màn 07 (thẻ tự giữ trạng thái như thẻ Bộ não)
-        self.assertIn(":not([data-bn-the])", bo_chon)
+        # ve() gỡ "on" khỏi mọi .tab theo S.tab; dòng ngay sau trả "on" cho thẻ màn 07 theo data-tg-chon do veTg vẽ (giữ nguyên dòng cũ – bài t12411b)
+        ds = APP.splitlines()
+        i = next(i for i, d in enumerate(ds) if "e.dataset.tab === S.tab" in d and "classList.toggle('on'" in d)
+        self.assertIn("$$('.tabs[data-tg-chon] > [data-tg-tab]').forEach(e => e.classList.toggle('on', e.dataset.tgTab === e.parentElement.dataset.tgChon));", ds[i + 1])
+        self.assertIn("<div class=\"tabs\" data-tg-chon=\"${TG.tab === 'thang' ? 'thang' : 'ngay'}\">", TG)
 
     def test_2_so_ngay_0_khong_dem(self):
         hai = next(d for d in APP.splitlines() if d.startswith("const hai = "))

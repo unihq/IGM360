@@ -82,7 +82,8 @@ function ve() {
   $$('.bao, .cham').forEach(e => { if (!e.textContent) e.hidden = true; });
   $$('.trang').forEach(e => e.hidden = e.id !== 'p' + S.trang);
   $$('[data-trang]').forEach(e => e.classList.toggle('on', e.dataset.trang === S.trang));
-  $$('.tab:not([data-bn-the]):not([data-tg-tab])').forEach(e => e.classList.toggle('on', e.dataset.tab === S.tab));   // T124-11: thẻ Bộ não tự giữ trạng thái; 0.12.6 T126-03: thẻ màn 07 cũng vậy (CDO SOAT-T126-03)
+  $$('.tab:not([data-bn-the])').forEach(e => e.classList.toggle('on', e.dataset.tab === S.tab));   // T124-11: thẻ Bộ não tự giữ trạng thái
+  $$('.tabs[data-tg-chon] > [data-tg-tab]').forEach(e => e.classList.toggle('on', e.dataset.tgTab === e.parentElement.dataset.tgChon));   // 0.12.6 T126-03: thẻ màn 07 giữ thẻ đang chọn (CDO SOAT-T126-03)
   danhDauMenuCd(); const p9 = $('#p09'); if (p9) p9.classList.toggle('man2', S.cdMan === 2);   // điện thoại: màn 2 = khối chi tiết
   $('#tieude-tren').innerHTML = (ICO[S.trang] || '') + '<b class="t16 nw">' + (TEN[S.trang] || '') + '</b>';
   const nutDn = $('[data-dangnhap]');   // 0.8.9 (CDA SOAT-KH-088 điểm 3): "Đang xử lý…" theo S.lv riêng; S.dn giữ 07 giá trị
@@ -8517,7 +8518,7 @@ function veTg() {
   $$('.tgv-nut').forEach(e => e.remove());
   if (dau && TG.d.duoc_sua) dau.insertAdjacentHTML('beforeend', `<div class="tgv-nut"><button class="btn btn-phu" data-tg-nhapthang>${tgI('calendar', 'var(--chu)')}${CHU_TG.nhapThang}</button><button class="btn btn-chinh" data-tg-nhap>${tgI('plus', 'var(--chu-tren-nut)')}${CHU_TG.nhapNgay}</button></div>`);
   tgVach(k);
-  const ds = `<div class="the tgv-ds"><div class="tabs"><button class="tab${TG.tab === 'thang' ? '' : ' on'}" data-tg-tab="ngay">${CHU_TG.tabNgay}</button><button class="tab${TG.tab === 'thang' ? ' on' : ''}" data-tg-tab="thang">${CHU_TG.tabThang}</button></div>${TG.tab === 'thang' ? `<div class="tgv-dg">${CHU_TG.ghiThang}</div>` : ''}<div class="tgv-cuon">${tgDsHtml()}</div></div>`;
+  const ds = `<div class="the tgv-ds"><div class="tabs" data-tg-chon="${TG.tab === 'thang' ? 'thang' : 'ngay'}"><button class="tab${TG.tab === 'thang' ? '' : ' on'}" data-tg-tab="ngay">${CHU_TG.tabNgay}</button><button class="tab${TG.tab === 'thang' ? ' on' : ''}" data-tg-tab="thang">${CHU_TG.tabThang}</button></div>${TG.tab === 'thang' ? `<div class="tgv-dg">${CHU_TG.ghiThang}</div>` : ''}<div class="tgv-cuon">${tgDsHtml()}</div></div>`;
   p.insertAdjacentHTML('beforeend', `<div class="tgv-h1">${tgBieuDo(k)}${tgThe()}</div>` + ds);
   p.classList.remove('hep'); const hep = !mb && p.clientWidth > 0 && p.clientWidth < 760; p.classList.toggle('hep', hep);
   if (hep && dau) { const n = dau.querySelector('.tgv-nut'); if (n) p.prepend(n); }
