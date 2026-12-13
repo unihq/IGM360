@@ -29,9 +29,9 @@ class NenLuu(NenKho):
         self.addCleanup(chungcat._TIEN.clear)
         self.cau = []
         self.tra = tra_ai("Doanh thu thang mot")
-        self.ai = self.enterContext(mock.patch.object(hoc, "_hoi_ai", side_effect=self._ai))
+        self.ai_gia = self.enterContext(mock.patch.object(hoc, "_hoi_ai", side_effect=self._tra_gia))
 
-    def _ai(self, c, thumuc):
+    def _tra_gia(self, c, thumuc):
         self.cau.append(c)
         return ("xong", self.tra) if isinstance(self.tra, str) else self.tra
 
