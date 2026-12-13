@@ -8120,7 +8120,7 @@ const bmcIco = (k, m, c) => icoMau(ICON[(BMC_DM[k] || [])[1]] || ICON['circle-he
 const bmcI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'] || '', m || 'var(--phu)', c || 16);
 const bmcNgay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : ''; };
 const bmcHomNay = () => homNay();   // ngày theo múi giờ đang chọn (hàm chung, không tự cộng giờ)
-const bmcNgaySau = s => new Date(Date.parse(s + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);   // ngày lịch kế tiếp của 'YYYY-MM-DD' (tính theo UTC, không lệch múi)
+const bmcNgaySau = s => { const d = new Date(Date.parse(s + 'T00:00:00Z') + 864e5); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); };   // ngày lịch kế tiếp của chuỗi ngày 'YYYY-MM-DD' (cộng trên UTC, không cắt giờ, không lệch múi)
 const bmcGvMin = sku => { const d = (BMC.ds || []).filter(x => x.sku_id === sku && x.hieuluc_den == null).map(x => x.hieuluc_tu || '').sort().pop(); return d ? bmcNgaySau(d) : ''; };   // giá vốn tạm: ngày > giá đang dùng của SKU (BOGHEP-A)
 const bmcChu = (t, o) => String(t).replace(/\{(\w+)\}/g, (_, k) => o && o[k] != null ? o[k] : '');
 const bmcSo = n => Number(n || 0).toLocaleString('vi-VN');
