@@ -23,6 +23,15 @@ CHU_CU = ("Cửa chờ", "Tiền thật", "tiền thật", "Trả cố định t
           "Cách chia chi phí mua hàng", "Theo số chiếc", "Việc máy chưa tự làm được", "Hồ thô", "Kho sạch",
           "Lớp điều chỉnh", "Shop chết", "Lãi nằm ở đâu", "Giá vốn tạm", "Giá vốn thật", "Lệch ngưỡng", "Nợ quảng cáo",
           "Tiền trên sàn", "Tiền chờ về", "Tiền bị giữ", "Chi phí nuôi shop", "Dữ liệu nhạy cảm")
+# Tên đã duyệt chứa cách gọi cũ (QĐ137, Từ điển dòng 13 "Giá vốn tạm tính"): bỏ đúng cụm này trước khi dò chữ cũ;
+# "Giá vốn tạm" đứng riêng vẫn bị chặn (0.12.6, CPO 13/12).
+CHU_DUYET = ("Giá vốn tạm tính",)
+
+
+def bo_chu_duyet(chu: str) -> str:
+    for d in CHU_DUYET:
+        chu = chu.replace(d, "")
+    return chu
 
 
 class KiemChanBanCu(unittest.TestCase):
@@ -153,6 +162,7 @@ class KiemChuGiaoDien(unittest.TestCase):
         self.html = (GD / "index.html").read_text(encoding="utf-8")
         self.js = (GD / "app.js").read_text(encoding="utf-8")
         self.ico = (GD / "icon.js").read_text(encoding="utf-8")
+        self.html, self.js, self.ico = (bo_chu_duyet(x) for x in (self.html, self.js, self.ico))   # QĐ137
 
     def test_chan_chu_cu(self):
         for tep, chu in (("index.html", self.html), ("app.js", self.js), ("icon.js", self.ico)):
@@ -164,6 +174,13 @@ class KiemChuGiaoDien(unittest.TestCase):
         for cu in CHU_CU:
             with self.subTest(thongso=cu):
                 self.assertFalse(any(cu in x for x in nhan), cu)
+
+    def test_gia_von_tam_dung_rieng_van_chan(self):
+        """QĐ137: chỉ cụm "Giá vốn tạm tính" được qua; "Giá vốn tạm" đứng riêng vẫn là chữ cũ."""
+        self.assertNotIn("Giá vốn tạm", bo_chu_duyet("Giá vốn tạm tính: 12.000"))
+        for mau in ("Giá vốn tạm: 12.000", "Giá vốn tạm\n", "<b>Giá vốn tạm</b>"):
+            with self.subTest(mau=mau):
+                self.assertIn("Giá vốn tạm", bo_chu_duyet(mau))
 
     def test_chu_moi_theo_tu_dien(self):
         for moi in ("Chờ duyệt", "Mô hình AI", "Phí theo lượt", "Phí cố định tháng", "Chi phí AI tháng", "Chưa đặt hạn mức",
