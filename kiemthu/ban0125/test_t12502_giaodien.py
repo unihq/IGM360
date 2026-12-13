@@ -81,6 +81,20 @@ class KiemLuuBoNaoGiaoDien(unittest.TestCase):
         duyet = duyet[:duyet.index("const ket = ")]
         self.assertIn("lbSauCho(ht, kq.luot_tiep.cho_id)", duyet)
 
+    # CDO mục 5 (Quychuan 121): câu báo qua cum() – "lưu vào bộ não", "Đính kèm" không tách dòng; chữ vẫn thoát HTML
+    def test_cau_bao_khong_tach_cum(self):
+        from kiemthu.ban0111.test_sua1013_hep import chay as chay_cum
+        js = kn_node.doc("app.js")
+        self.assertIn("const lbP = chu => '<p>' + (typeof cum === 'function' ? cum : esc)(chu) + '</p>';", js)
+        loi = re.search(r"loi: \{(.*?)\}\};", js, re.S).group(1)
+        ds = {k: v for k, v in re.findall(r"(ngoai_thumuc|da_don|khong_tailieu): '([^']*)'", loi)}
+        kq = chay_cum("console.log(JSON.stringify(" + json.dumps([ds["ngoai_thumuc"], ds["da_don"], ds["khong_tailieu"]], ensure_ascii=False)
+                       + ".map(cum)));")
+        self.assertIn("lưu&nbsp;vào&nbsp;bộ&nbsp;não", kq[0])
+        self.assertIn("Đính&nbsp;kèm", kq[1])
+        self.assertIn("đính&nbsp;kèm", kq[2])
+        self.assertIn("&quot;lưu&nbsp;vào&nbsp;bộ&nbsp;não&quot;", kq[1])
+
     def test_hoi_truoc_nhieu_me(self):
         kq = chay("API_FN = (u, t) => t && !t.dong_y ? {kq: 'hoi', so_me: 3, so_tailieu: 1} : {kq: 'dang', so_me: 3};"
                   "await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html; KQ.goi = GOI.filter(x => x[0].includes('/luubonao')).length;")

@@ -40,6 +40,7 @@ CUM.push('trả về', 'giữ được', 'an toàn', 'bản sao Drive');   // Y3
 CUM.push('Khóa API', 'khởi động', 'chưa được', 'Dữ liệu', 'dữ liệu');   // Y38f U14 L1 (A1), L2 (A6, A7)
 CUM.push('Kết nối lại');   // CDO K3 (không ngắt dòng giữa một cụm từ): câu lỗi Drive màn 11 "bấm Kết nối lại"
 CUM.push('đường D', 'Thứ tự dùng');   // SUA-T1013 (CDO t1013_suathu; QĐ678, không ngắt dòng giữa cụm từ): cột Loại việc, Mô hình khổ 1024 không ngắt giữa cụm
+CUM.push('lưu vào bộ não', 'Đính kèm', 'đính kèm');   // CDO T125-02 mục 5 (Quychuan 121): câu báo "lưu vào bộ não" khổ 390 không tách cụm
 // Số luôn đi liền chữ đứng sau (04 dòng, 1.240 dòng); "tài khoản 01", "ưu tiên 2", "bản 0.5.0", "02 lớp" không tách.
 const cum = s => { let r = esc(s).replace(/(?<![\p{L}\d])(\d+(?:[.,]\d+)*) (?=\p{L})/gu, '$1&nbsp;');
   CUM.forEach(c => { c = (typeof xh === 'function' ? xh : String)(c); r = r.split(c).join(c.replace(/ /g, '&nbsp;')); });   // (d) 'chờ {gọi}'
@@ -4613,7 +4614,7 @@ function lbTra(ht, html) {   // chờ lượt AI của cuộc xong mới vẽ (v
   if (D.htId !== ht) return;
   if (S.tc === 'dang') { setTimeout(() => lbTra(ht, html), 1000); return; }
   lhTra(html); }
-const lbP = chu => '<p>' + esc(chu) + '</p>';
+const lbP = chu => '<p>' + (typeof cum === 'function' ? cum : esc)(chu) + '</p>';   // cum(): đã thoát HTML, không tách cụm (CDO mục 5)
 async function lbChay(ht, tin, dongY) {
   let r; try { r = await api('/trochuyen/' + encodeURIComponent(ht) + '/luubonao', {tin_id: tin, dong_y: !!dongY}); }
   catch (e) { if (e.matKetNoi) return; const m = e.ct && e.ct.ma; lbTra(ht, lbP(e.ct && e.ct.chu || CHU_LB.loi[m] || CHU_LB.loi.khac)); return; }
