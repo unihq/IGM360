@@ -3,6 +3,18 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.6
+Tóm tắt: Bộ mã chung, tỷ giá Vietcombank
+Nâng dữ liệu: có
+- Màn Bộ mã chung (máy tính và điện thoại): danh mục Kho, SKU, Barcode, Combo, Ghép mã ngoài, Tài khoản, Nhà cung cấp, Khoản chi, Giá vốn tạm tính… Thêm, sửa (Sửa lỗi gõ hoặc Thay đổi từ ngày), ngừng, dùng lại, xóa, bỏ ghép, xem lịch sử 01 mã; mọi thao tác hoàn tác được. Mã hiện bằng số tăng dần, không cấp lại số đã xóa.
+- Màn Tỷ giá (máy tính và điện thoại): biểu đồ 14 ngày, bảng tỷ giá ngày, tỷ giá quản trị tháng nhập tay, khóa tháng. Tài khoản chỉ xem không thấy nút ghi. Sửa giá đã có phải ghi lý do.
+- Tự lấy tỷ giá Vietcombank lúc 09:00 (giờ đặt ở lịch chạy), cặp MYR/VND và USD/VND. Tới 09:30 chưa lấy được thì dùng giá gần nhất, ghi nhãn tỷ giá cũ. Có nút Lấy lại từ Vietcombank.
+- Giá nhập lệch nhiều so với giá gần nhất: hộp "Giá lệch …% so với ngày …" hỏi lại – Sửa lại, hoặc ghi lý do rồi Vẫn lưu. Giá Vietcombank lệch hoặc lạ thì không ghi ô đó.
+- Cài đặt › Thông số có "Ngưỡng lệch tỷ giá", mặc định 20%, nhận số lẻ từ 0,01 đến 100.
+- Tiền AI ở màn Giám sát AI và Mô hình AI có thêm số đồng Việt tham khảo, quy đổi theo giá USD/VND gần nhất.
+- Thanh trái: nhóm TRÒ CHUYỆN có icon, khối logo có đường kẻ chân.
+- Số phần trăm viết liền ký hiệu: "70 %" thành "70%", "80 %" thành "80%".
+
 ## 0.12.5
 Tóm tắt: Lệnh /memory, lưu tài liệu vào bộ não
 Nâng dữ liệu: không

@@ -3,6 +3,8 @@
 cụm từ giữ liền (U+00A0); mục 0.12.4 đọc được ngay sau; tệp lấy mã bên thứ ba của 0.12.5 có dòng nguồn + giấy phép + sổ nguồn gốc;
 chú thích chữ 0.12.5 hết dấu TẠM. 0 CLI thật, 0 mạng.
 """
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -10,16 +12,27 @@ from maychu.dulieu import khoitao
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
+# 0.12.6 (QĐ880): VERSION lên 0.12.6 – đọc VERSION, THAYDOI ở mốc main 0.12.5 (cùng cách test_dongban_0124); câu kiểm giữ
+# nguyên; bản 0.12.6 kiểm ở kiemthu/ban0126/test_dongban_0126.py
+MOC_0125 = "71dc1dc"
 TOMTAT = 'Lệnh /memory, lưu tài liệu vào bộ não'
 DONG = ['Trò chuyện AI có lệnh /memory: xem mục lục điều AI đã nhớ trong bộ não của cuộc đang mở, nhóm theo 04 loại sổ, mỗi loại tối đa 20 mục, mục Ưu tiên đứng trước. Chỉ tài khoản Chủ thấy lệnh; lệnh chỉ đọc, không gửi AI.', 'Gõ "lưu vào bộ não" trong tin nhắn: tệp đính kèm được nạp vào kho của thư mục rồi AI chưng cất thành tri thức. Không đính kèm thì dùng tài liệu kho mà câu trả lời liền trước đã đọc. Chỉ tài khoản Chủ; cuộc trò chuyện phải nằm trong 01 thư mục.', 'Tài liệu dài cần nhiều mẻ thì phần mềm hỏi trước khi chạy. Xong có bong bóng báo số mục đã ghi, nút Xem (mở Bộ não › Tự học) và Hoàn tác.', 'Gõ "lưu vào bộ não" lúc AI đang trả lời: câu vào hàng chờ, tới lượt câu đó thì tự chạy.', 'Menu chọn thư mục: tên thư mục dài cắt gọn bằng "…" trong khung, di chuột vào thấy tên đầy đủ.']
 
 
+def doc_moc(tc, tep):
+    r = subprocess.run(["git", "show", MOC_0125 + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        tc.skipTest("máy chạy không có commit mốc " + MOC_0125)
+    return r.stdout
+
+
+@unittest.skipUnless(shutil.which("git"), "máy không có git")
 class DongBan0125(unittest.TestCase):
     def test_version_0125(self):
-        self.assertEqual((GOC / "VERSION").read_text(encoding="utf-8").strip(), "0.12.5")
+        self.assertEqual(doc_moc(self, "VERSION").strip(), "0.12.5")
 
     def test_thaydoi_khop_version(self):
-        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        ds = capnhat.phan_tich_thaydoi(doc_moc(self, "THAYDOI.md"))
         self.assertEqual([m["ban"] for m in ds[:2]], ["0.12.5", "0.12.4"])   # mục mới nhất đứng đầu
         muc = ds[0]
         self.assertIs(muc["nang_dulieu"], False)
