@@ -2678,6 +2678,13 @@ def _bmc_doc(ham):
         raise HTTPException(e.http, {"loi": e.ma, **e.them}) from None
 
 
+@router.get("/bomachung")
+def bmc_tonghop(p: dict = Depends(can_dang_nhap)):
+    """0.12.6 T126-02: số dòng cột trái + 03 ô số màn 06; `duoc_sua` để giao diện ẩn nút khi tài khoản chỉ xem."""
+    _bmc_quyen(p, "xem")
+    return {**bomachung.tong_hop(), "duoc_sua": quyen.duoc_phep(p, "man", "06", "sua")}
+
+
 @router.get("/bomachung/{danhmuc}")
 def bmc_danhsach(danhmuc: str, tim: str | None = None, trangthai: str | None = None, p: dict = Depends(can_dang_nhap)):
     _bmc_quyen(p, "xem")

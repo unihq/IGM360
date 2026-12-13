@@ -287,13 +287,97 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .lop.keo .hop{width:460px;border-radius:0;max-height:none;height:100%}
 .mb .lop.keo{align-items:flex-end}
 .mb .lop.keo .hop{width:100%;height:92%;border-radius:18px 18px 0 0}
-.thongbao{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(var(--bong),.15);z-index:120;font-size:14px;max-width:min(520px,90vw)}
-.mb .thongbao{position:fixed;left:16px;right:16px;bottom:76px;transform:none;max-width:none}
+.thongbao{width:max-content;position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(var(--bong),.15);z-index:120;font-size:14px;max-width:min(520px,90vw)}
+.mb .thongbao{position:fixed;left:16px;right:16px;bottom:76px;transform:none;max-width:none;width:auto}
+/* 0.12.6 T126-02 (CDO V2 gửi CTO (1), Quychuan dòng 121): .thongbao width:max-content – left:50% làm hộp báo co còn nửa màn, chữ ngắt giữa mã ("SKU 0012|9" ở 720); điện thoại width:auto */
 /* 0.11.0 P17 T8-01 PD70 (CDO 5.399 f, 5.401; Quychuan dòng 211): màn 08 – đáy hộp báo cách mép trên khối ô nhập 08 px, máy tính + điện thoại;
    --cao-nhap do app.js datCaoNhap() đặt (khối <ONHAP>); chỉ đổi vị trí, không đổi giao diện hộp báo (QĐ413, QĐ575) */
 #tb-msg.tren-nhap{bottom:calc(var(--cao-nhap,0px) + 8px)}
 .thongbao .f1{overflow-wrap:anywhere}   /* QA LOI-KB17-01: câu máy chủ có tên tài liệu dài không dấu cách xuống dòng trong hộp, không đè ✕ */
 .hb-dong{width:24px;height:24px;flex:none;margin-right:-6px}.mb .hb-dong{width:44px;height:44px;margin:-10px -12px -10px 0}   /* QĐ419: ✕ "Đóng" vùng bấm ≥ 24 (điện thoại ≥ 44) */
+/* <BMC> 0.12.6 T126-02 màn 06 Bộ mã chung – chép CSS bản vẽ V2 của CDO (lớp bmv-*; QĐ575 không vạch mép trái, QĐ678 cân đối, QĐ685 danh sách cuộn riêng) */
+#p06{gap:16px;box-sizing:border-box}
+#dau-man > .dau-trang[data-cua="p06"] .t20{white-space:nowrap}
+#p06 .dau-trang{flex:none}
+.bmv-nut{display:flex;gap:10px;margin-left:auto;flex:none}
+.bmv-g{display:grid;grid-template-columns:248px minmax(0,1fr);gap:16px;flex:1 1 0;min-height:0}
+.bmv-trai{overflow:auto;padding:8px 0}
+.bmv-nh{font-size:12px;font-weight:600;color:var(--phu);padding:12px 16px 4px}
+.bmv-dm{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;margin:0 8px;border-radius:8px;font-size:14px;color:var(--chu);width:calc(100% - 16px);background:none;border:0;cursor:pointer;text-align:left}
+.bmv-dm span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bmv-dm em{font-style:normal;color:var(--phu);font-size:13px;font-variant-numeric:tabular-nums}
+.bmv-dm.on{background:rgba(var(--xanh-rgb),.10);color:var(--xanh-chu);font-weight:600}.bmv-dm.on em{color:var(--xanh-chu)}
+.bmv-phai{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+.bmv-o3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;flex:none}
+.bmv-o{padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.bmv-oc{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--phu)}
+.bmv-os{font-size:28px;font-weight:700;line-height:1.15;color:var(--chu);font-variant-numeric:tabular-nums}
+.bmv-op{font-size:12px;color:var(--phu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bmv-ds{flex:1 1 0;min-height:240px;display:flex;flex-direction:column;overflow:hidden}
+.bmv-cc{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--ke);flex:none;flex-wrap:wrap}
+.bmv-tim{flex:1 1 220px;max-width:340px;height:40px}
+.bmv-o3.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bmv-loc{display:flex;gap:6px}.bmv-loc .chip{width:auto;height:32px}.bmv-loc .chip.on{border-color:var(--xanh-chu);color:var(--xanh-chu);font-weight:600;background:rgba(var(--xanh-rgb),.08)}
+.bmv-cc .btn{margin-left:auto}
+.bmv-cuon{flex:1;min-height:0;overflow:auto}
+.bmv-cuon.mep-d,.bmv-trai.mep-d{-webkit-mask-image:linear-gradient(to bottom,black calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to bottom,black calc(100% - 16px),transparent 100%)}
+.bmv-bg{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+.bmv-bg th,.bmv-bg td{padding:0 10px;height:44px;text-align:left;border-bottom:1px solid var(--ke);white-space:nowrap;color:var(--chu)}
+.bmv-bg thead th{position:sticky;top:0;background:var(--xam);height:36px;font-weight:600;color:var(--phu);font-size:12px;z-index:1}
+.bmv-bg th:first-child,.bmv-bg td:first-child{padding-left:16px}.bmv-bg td.ten{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.bmv-bg td.hai{height:52px;line-height:1.3}.bmv-bg td.hai span{display:block;font-size:12px;color:var(--phu)}
+.bmv-bg td.ma{font-weight:600;font-variant-numeric:tabular-nums}.bmv-bg .so{text-align:right;font-variant-numeric:tabular-nums}
+.bmv-bg td.tai{text-align:center;color:var(--phu);border-bottom:0}
+.bmv-bg td.tac{text-align:right;width:1%;padding-right:8px}
+.bmv-tac{display:inline-flex;gap:2px}.bmv-bg td.tac .btn{min-width:104px;justify-content:center}.bmv-tac .nut-ico{width:30px;height:30px}
+.bmv-tt{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.bmv-ghi{font-size:12px;color:var(--phu);padding:10px 16px;border-top:1px solid var(--ke);flex:none}
+.bmv-ai{display:inline-flex;align-items:center;gap:4px;color:var(--phu);font-size:12px;margin-left:8px}
+.bmv-rong{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+.bmv-vong{width:64px;height:64px;border-radius:50%;background:rgba(var(--xanh-rgb),.08);display:flex;align-items:center;justify-content:center}
+#p06.hep .bmv-g{grid-template-columns:1fr}
+#p06.hep .bmv-trai,.mb .bmv-trai{display:none}
+.bmv-chondm{display:none}
+#p06.hep .bmv-chondm,.mb .bmv-chondm{display:flex;flex:none;justify-content:space-between;font-weight:600}
+#p06.hep > .bmv-nut{width:100%;margin-left:0;flex:none}
+.bmv-hop{width:min(560px,calc(100vw - 32px))}
+.bmv-hop .hop-than{display:flex;flex-direction:column;gap:14px}
+.bmv-hop label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.bmv-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bmv-cap{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--phu);background:var(--xam);border-radius:8px;padding:10px 12px}
+.bmv-chon{display:flex;flex-direction:column;gap:8px}
+.bmv-chon div{border:1px solid var(--ke);border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.bmv-chon div.on{border-color:var(--xanh-chu);background:rgba(var(--xanh-rgb),.06)}
+.bmv-chon i{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--vien);margin-top:2px;box-sizing:border-box}.bmv-chon .on i{border:5px solid var(--xanh-chu)}
+.bmv-chon b{display:block;font-size:14px}.bmv-chon span{font-size:12px;color:var(--phu)}
+.bmv-doi{font-size:12px;color:var(--phu)}.bmv-doi s{color:var(--phu)}.bmv-doi b{color:var(--chu)}
+.bmv-ls{display:flex;flex-direction:column}
+.bmv-ls>div{display:grid;grid-template-columns:132px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--ke);font-size:13px}
+.bmv-ls>div:last-child{border-bottom:0}
+.bmv-ls .gio{color:var(--phu);font-variant-numeric:tabular-nums}.bmv-ls b{display:block;margin-bottom:2px}.bmv-ls span{color:var(--phu)}
+.mb .bmv-nut{width:100%;margin-left:0}.mb .bmv-nut .btn{flex:1;justify-content:center}
+.mb #p06 .dau-trang{flex-wrap:wrap}
+.mb .bmv-g{display:flex;flex-direction:column;gap:12px}
+.mb .bmv-o3{grid-template-columns:1fr;gap:0}
+.mb .bmv-o3 .the{border-radius:0;border-width:0 0 1px 0;box-shadow:none!important}
+.mb .bmv-o3wrap{flex:none;border:1px solid var(--ke);border-radius:12px;overflow:hidden;background:var(--khoi)}
+.mb .bmv-o{flex-direction:row;align-items:center;justify-content:space-between;padding:10px 14px}.mb .bmv-os{font-size:20px}
+.mb .bmv-ds{flex:none;min-height:0;overflow:visible}
+#p06.hep .bmv-o3{grid-template-columns:1fr;gap:0}#p06.hep .bmv-o3 .the{border-radius:0;border-width:0 0 1px 0;box-shadow:none!important}#p06.hep .bmv-o3wrap{border:1px solid var(--ke);border-radius:12px;overflow:hidden;background:var(--khoi);flex:none}#p06.hep .bmv-o{flex-direction:row;align-items:center;justify-content:space-between;padding:10px 14px;flex-wrap:wrap}#p06.hep .bmv-os{font-size:20px}
+.mb .bmv-cc{position:sticky;top:56px;background:var(--khoi);z-index:3;border-radius:12px 12px 0 0;padding:10px 12px}
+.mb .bmv-tim{max-width:none;flex:1 1 100%}
+.mb .bmv-loc{flex:1 1 100%}.mb .bmv-loc .chip{flex:1;justify-content:center}
+.mb .bmv-cc .btn{margin-left:0;flex:1 1 100%;justify-content:center}
+.bmv-th{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-bottom:1px solid var(--ke)}
+.bmv-th .d1{display:flex;align-items:center;gap:8px}.bmv-th .d1 b{font-variant-numeric:tabular-nums}.bmv-th .d1 .bmv-tt{margin-left:auto;font-size:13px}
+.bmv-th .d2{font-size:15px;color:var(--chu)}.bmv-th .d3{font-size:12px;color:var(--phu)}
+.bmv-th .d4{display:flex;gap:4px;margin:0 -8px -6px}.bmv-th .d4 .btn-chu{height:44px}
+.mb .bmv-hop.toan{width:100vw;max-width:none;height:100%;max-height:none;border-radius:0;display:flex;flex-direction:column}
+.mb .bmv-hop.toan .hop-than{flex:1;overflow:auto}
+.mb .bmv-2{grid-template-columns:1fr}
+.mb .bmv-ls>div{grid-template-columns:1fr;gap:4px}
+.bmv-sheet .bmv-dm{height:48px}
+.mb #p06 .btn,.mb #p06 .chip,.mb .bmv-hop .btn{min-height:44px}   /* T126-02: điện thoại ô bấm ≥ 44 điểm ảnh (AGENTS giao diện mục 6) */
+/* </BMC> */
 
 .dt #tieude-tren{visibility:hidden}
 .giua b{font-size:16px}
@@ -3222,7 +3306,7 @@ button.khn-ct{cursor:pointer}
   <path d="M17 4h2" />
   <path d="M20 15.2V21a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
   <circle cx="17" cy="10" r="2" />
-</svg></div><div class="f1"><div class="t20 b7">Bộ mã chung</div><div class="phu t13">Danh mục dùng chung: shop, SKU, barcode, combo, mã sàn, tài&nbsp;khoản, nhân viên…</div></div></div><div class="the cho-dung"><div class="phu">Màn này có từ ngày 08&nbsp;của giai đoạn 1.</div></div></div><div class="trang" id="p07" hidden><div class="dau-trang"><div class="ico-tron"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;vertical-align:middle;color:var(--xanh-chu)"><circle cx="7.5" cy="7.5" r="5"/><circle cx="16.5" cy="16.5" r="5"/><path d="M14 3.5h2.5a3 3 0 0 1 3 3V9"/><path d="M17.5 7.5 19.5 9.5 21.5 7.5"/><path d="M10 20.5H7.5a3 3 0 0 1-3-3V15"/><path d="M6.5 16.5 4.5 14.5 2.5 16.5"/><text x="7.5" y="10.3" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="UNI,sans-serif">$</text><text x="16.5" y="19.3" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="UNI,sans-serif">₫</text></svg></div><div class="f1"><div class="t20 b7">Tỷ giá</div><div class="phu t13">Tỷ giá ngày để quy đổi, tỷ giá quản trị tháng để khóa sổ</div></div></div><div class="the cho-dung"><div class="phu">Màn này có từ ngày 08&nbsp;của giai đoạn 1.</div></div></div>
+</svg></div><div class="f1"><div class="t20 b7">Bộ mã chung</div><div class="phu t13">Danh mục dùng chung: shop, SKU, barcode, combo, mã sàn, tài&nbsp;khoản, nhân viên…</div></div><div class="bmv-nut"><button class="btn btn-chinh" data-bmc-them hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--chu-tren-nut)"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Thêm</button></div></div><div class="bmv-g" id="bmc"></div></div><div class="trang" id="p07" hidden><div class="dau-trang"><div class="ico-tron"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;vertical-align:middle;color:var(--xanh-chu)"><circle cx="7.5" cy="7.5" r="5"/><circle cx="16.5" cy="16.5" r="5"/><path d="M14 3.5h2.5a3 3 0 0 1 3 3V9"/><path d="M17.5 7.5 19.5 9.5 21.5 7.5"/><path d="M10 20.5H7.5a3 3 0 0 1-3-3V15"/><path d="M6.5 16.5 4.5 14.5 2.5 16.5"/><text x="7.5" y="10.3" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="UNI,sans-serif">$</text><text x="16.5" y="19.3" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="UNI,sans-serif">₫</text></svg></div><div class="f1"><div class="t20 b7">Tỷ giá</div><div class="phu t13">Tỷ giá ngày để quy đổi, tỷ giá quản trị tháng để khóa sổ</div></div></div><div class="the cho-dung"><div class="phu">Màn này có từ ngày 08&nbsp;của giai đoạn 1.</div></div></div>
    <div class="trang" id="p09" hidden>
      <div class="dau-trang"><div class="ico-tron"><svg
   style="flex:none;vertical-align:middle;color:var(--xanh-chu)" class="lucide lucide-settings"

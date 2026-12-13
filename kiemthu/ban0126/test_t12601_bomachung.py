@@ -5,6 +5,7 @@ phiếu tác động 25 mục 9, 12, 16 – H3–H8, H12, S5, S7, S9, S12, S13; 
 """
 import json
 import unittest
+from unittest import mock
 
 from kiemthu.ban0110.khung_p7 import NenP7
 from maychu.dulieu import bomachung, dsmorong, ketnoi, phienban, songuoi
@@ -399,3 +400,34 @@ class KiemSoatCDA(NenBMC):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KiemTongHopT12602(NenBMC):
+    """0.12.6 T126-02: GET /api/bomachung – số cột trái, 03 ô số; danh sách ghép kèm mã + tên, không cần đọc `id`."""
+
+    def test_tong_hop_va_ten_kem(self):
+        s = self.post("/shop", {"ten": "Shop A"})
+        h = self.sku()
+        cb = self.post("/sku", {"ten": "Combo 02 áo", "loai": "combo", "hieuluc_tu": "2026-01-01"})
+        kq = self.c.get("/api/bomachung", headers=H).json()
+        self.assertEqual((kq["sku_dung"], kq["sku_tong"], kq["so"]["sku"], kq["so"]["shop"]), (2, 2, 2, 1))
+        self.assertEqual([x["ma"] for x in kq["combo_thieu"]], [cb["ma"]])
+        self.assertTrue(kq["duoc_sua"])
+        self.assertIn("USD", kq["ds"]["ds_tien"])
+        self.assertNotIn("file_*", kq["ds"]["ds_nguon_mangoai"])
+        self.post("/combo", {"combo_id": cb["id"], "sku_id": h["id"], "so_chiec": 2, "hieuluc_tu": "2026-01-01"})
+        self.post("/mangoai", {"nguon": "shopee", "shop_id": s["id"], "ma_ngoai": "SP-1", "doituong_loai": "sku",
+                               "doituong_id": h["id"], "hieuluc_tu": "2026-01-01"})
+        kq = self.c.get("/api/bomachung", headers=H).json()
+        self.assertEqual((kq["combo_thieu"], kq["so"]["combo"], kq["so"]["mangoai"], kq["chua_ghep"]), ([], 1, 1, 0))
+        g = self.c.get(U + "/mangoai").json()["ds"][0]
+        self.assertEqual((g["doituong_ma"], g["shop_ten"]), (h["ma"], "Shop A"))
+        c = self.c.get(U + "/combo").json()["ds"][0]
+        self.assertEqual((c["combo_ma"], c["sku_ma"]), (cb["ma"], h["ma"]))
+        self.assertEqual(self.c.get(U + "/mangoai", params={"tim": h["ma"]}).json()["tong"], 1)
+
+    def test_chi_xem_khong_sua(self):
+        with mock.patch("maychu.web.api.quyen.duoc_phep", side_effect=lambda p, l, m, t: t == "xem"):
+            kq = self.c.get("/api/bomachung", headers=H)
+        self.assertEqual(kq.status_code, 200)
+        self.assertFalse(kq.json()["duoc_sua"])

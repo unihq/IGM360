@@ -21,7 +21,7 @@ import sqlite3
 import threading
 import time
 
-from maychu.dulieu import ketnoi, maso, muigio, phienban, songuoi
+from maychu.dulieu import dsmorong, ketnoi, maso, muigio, phienban, songuoi
 
 
 class LoiBMC(Exception):
@@ -252,6 +252,77 @@ def chua_ghep(cn) -> list[dict]:
     return _dict(cn, _CHUA_GHEP + " ORDER BY g.ma_ngoai", (hn, hn))
 
 
+_BANG_DT = {"sku": "sku", "combo": "sku", "taikhoan": "taikhoan", "kho": "kho", "shop": "shop", "nguoi": "nguoi"}
+
+
+def _ten_ma(cn, bang: str, id_) -> tuple:
+    """(mã, tên) của 01 dòng danh mục theo `id` – để giao diện hiện mã + tên, không hiện `id` (T126-02)."""
+    if not id_:
+        return None, None
+    r = cn.execute(f"SELECT ma, ten FROM {bang} WHERE id = ?", (id_,)).fetchone()
+    return (r[0], r[1]) if r else (None, None)
+
+
+def _kem_ten(cn, ten: str, ds: list[dict]) -> list[dict]:
+    """Bảng ghép, giá vốn tạm: thêm mã + tên của dòng được trỏ (0.12.6 T126-02 – màn 06 cột "Ghép với")."""
+    for d in ds:
+        if ten == "mangoai":
+            bang = _BANG_DT.get(d.get("doituong_loai") or "")
+            d["doituong_ma"], d["doituong_ten"] = _ten_ma(cn, bang, d.get("doituong_id")) if bang else (None, None)
+            d["shop_ma"], d["shop_ten"] = _ten_ma(cn, "shop", d.get("shop_id"))
+        elif ten == "combo":
+            d["combo_ma"], d["combo_ten"] = _ten_ma(cn, "sku", d.get("combo_id"))
+            d["sku_ma"], d["sku_ten"] = _ten_ma(cn, "sku", d.get("sku_id"))
+        elif ten in ("barcode", GIAVON):
+            d["sku_ma"], d["sku_ten"] = _ten_ma(cn, "sku", d.get("sku_id"))
+    return ds
+
+
+def _dang_hl(bang: str) -> str:
+    return f"SELECT COUNT(*) FROM {bang} WHERE hieuluc_tu <= ? AND (hieuluc_den IS NULL OR hieuluc_den > ?)"
+
+
+def combo_thieu(cn) -> list[dict]:
+    """SKU loại combo đang dùng mà không có dòng thành phần nào đang hiệu lực hôm nay (bản vẽ GĐ 1: ô "Combo thiếu thành phần")."""
+    hn = muigio.hom_nay()
+    ma_ds = [r[0] for r in cn.execute("SELECT DISTINCT ma FROM sku WHERE loai = 'combo'")]
+    kq = []
+    for m in ma_ds:
+        d = _dang(cn, "sku", m)
+        if not d or d.get("trangthai") != "dung" or d.get("loai") != "combo":
+            continue
+        ids = _ids_cua_ma(cn, "sku", m)
+        co = cn.execute(f"SELECT 1 FROM combo_thanhphan WHERE combo_id IN ({','.join('?' * len(ids))}) AND hieuluc_tu <= ?"
+                        " AND (hieuluc_den IS NULL OR hieuluc_den > ?) LIMIT 1", (*ids, hn, hn)).fetchone()
+        if not co:
+            kq.append({"ma": d["ma"], "ten": d.get("ten")})
+    return kq
+
+
+# Danh sách mở rộng giao diện dùng làm ô chọn (giá trị ngoài danh sách bị trigger chặn → 422); mục có `*` (file_*) bỏ khỏi ô chọn.
+DS_CHON = ("ds_tien", "ds_thitruong", "ds_loai_kenh", "ds_nguon_mangoai", "ds_nhom_khoanchi", "ds_nhom_lydo_shopchet")
+
+
+def tong_hop() -> dict:
+    """Số dòng từng danh mục (cột trái) + 03 ô số đầu màn 06 (bản vẽ GĐ 1): SKU đang dùng / tổng, mã ngoài chưa ghép,
+    combo thiếu thành phần. Danh mục có mã đếm số mã (mỗi mã 01 dòng, bản đang dùng); bảng ghép đếm dòng đang hiệu lực."""
+    cn = _mo()
+    hn = muigio.hom_nay()
+    try:
+        so = {}
+        for k, (bang, *_x) in DM.items():
+            so[k] = cn.execute(f"SELECT COUNT(DISTINCT ma) FROM {bang}").fetchone()[0]
+        for k, (bang, *_x) in GHEP.items():
+            so[k] = cn.execute(_dang_hl(bang), (hn, hn)).fetchone()[0]
+        so[GIAVON] = cn.execute("SELECT COUNT(DISTINCT sku_id) FROM giavon_chiec WHERE loai_gia = 'tam'").fetchone()[0]
+        sku = [d for d in (_dang(cn, "sku", r[0]) for r in cn.execute("SELECT DISTINCT ma FROM sku")) if d]
+        ds = {k: [x for x in dsmorong.doc(cn, k) if isinstance(x, str) and "*" not in x] for k in DS_CHON}
+        return {"so": so, "sku_dung": sum(1 for d in sku if d.get("trangthai") == "dung"), "sku_tong": len(sku),
+                "chua_ghep": len(chua_ghep(cn)), "combo_thieu": combo_thieu(cn), "ds": ds}
+    finally:
+        cn.close()
+
+
 def danh_sach(ten: str, tim: str | None = None, trangthai: str | None = None) -> dict:
     bang = bang_cua(ten)
     cn = _mo()
@@ -269,13 +340,16 @@ def danh_sach(ten: str, tim: str | None = None, trangthai: str | None = None) ->
             ds = _dict(cn, "SELECT * FROM giavon_chiec WHERE loai_gia = 'tam' ORDER BY sku_id, hieuluc_tu DESC")
         else:
             ds = _dict(cn, f"SELECT * FROM {bang} ORDER BY tao_luc DESC")
+        if ten in GHEP or ten == GIAVON:
+            ds = _kem_ten(cn, ten, ds)
     finally:
         cn.close()
     if trangthai in ("dung", "ngung"):
         ds = [d for d in ds if d.get("trangthai") == trangthai]
     if tim:
         t = tim.strip().casefold()
-        ds = [d for d in ds if any(t in str(d.get(k) or "").casefold() for k in ("ma", "ten", "barcode", "ma_ngoai"))]
+        ds = [d for d in ds if any(t in str(d.get(k) or "").casefold()
+                                   for k in ("ma", "ten", "barcode", "ma_ngoai", "sku_ma", "sku_ten", "doituong_ma", "doituong_ten"))]
     return {"ds": ds, "tong": len(ds), **them}
 
 
