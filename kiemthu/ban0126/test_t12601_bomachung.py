@@ -358,5 +358,44 @@ class KiemPhienBanSua(NenBMC):
                          [(c, "dunglai", '{"trangthai": "ngung"}', '{"trangthai": "dung"}')])
 
 
+class KiemSoatCDA(NenBMC):
+    """CDA SOAT-T126-01 (03 điểm CHƯA ĐẠT): khóa bền A10 (QĐ142), chỗ trỏ rỗng (QĐ864 S5), chỗ trỏ khác tệp Viecnen (QĐ864 S11)."""
+
+    def test_a10_luu_ma_ben_qua_doi_tu_ngay(self):
+        s = self.post("/shop", {"ten": "Shop A"})
+        h = self.post("/sku", {"ten": "Nho xanh", "loai": "hang", "hieuluc_tu": "2026-01-01"})
+        self.post("/mangoai", {"nguon": "tiktokshop", "shop_id": s["id"], "ma_ngoai": "TT-7", "doituong_loai": "sku",
+                               "doituong_id": h["id"], "hieuluc_tu": "2026-01-01"})
+        self.assertEqual(self.sql("SELECT doituong_id FROM ghep_mangoai")[0][0], h["ma"])   # nhận id → lưu ma
+        self.post(f"/sku/{h['id']}/sua", {"kieu": "tungay", "thaydoi": {"donvi": "kg"}, "phienban": 1, "tu_ngay": "2026-02-01"})
+        self.assertEqual(self.sql("SELECT count(*) FROM sku WHERE ma = ?", h["ma"])[0][0], 2)
+        self.assertEqual(self.sql("SELECT doituong_id FROM ghep_mangoai")[0][0], h["ma"])   # vẫn trỏ mã sau khi có bản 02
+        self.post("/mangoai", {"nguon": "tiktokshop", "shop_id": s["id"], "ma_ngoai": "TT-8", "doituong_loai": "sku",
+                               "doituong_id": h["ma"]})   # nhận thẳng ma
+        self.loi(f"/sku/{h['id']}/xoa", {}, 409, "da_dung")
+
+    def test_a10_tu_choi_cho_tro_rong(self):
+        s = self.post("/shop", {"ten": "Shop A"})
+        for loai in ("sku", "combo", "shop", "kho", "taikhoan", "nguoi"):
+            d = self.loi("/mangoai", {"nguon": "tiktokshop", "shop_id": s["id"], "ma_ngoai": "X-" + loai, "doituong_loai": loai,
+                                      "doituong_id": "KHONG_CO_DONG_NAY"}, 422, "sai_truong")
+            self.assertEqual(d["truong"], "doituong_id", loai)
+        self.assertEqual(self.sql("SELECT count(*) FROM ghep_mangoai")[0][0], 0)
+
+    def test_xoa_han_dem_cho_tro_viecnen(self):
+        s, k, l = self.post("/shop", {"ten": "Shop A"}), self.post("/kenh", {"ten": "Kênh A"}), self.post("/lydo_shopchet", {"ten": "Khóa"})
+        cn = ketnoi.mo("Viecnen", self.dl)
+        try:
+            cn.execute("INSERT INTO bn_suviec (id, luc, loai, shop_id, kenh_id) VALUES ('sv1', '2026-01-01T00:00:00+07:00', 'sua', ?, ?)",
+                       (s["id"], k["id"]))
+            cn.execute("INSERT INTO baihoc (id, lydo_shopchet_id) VALUES ('bh1', ?)", (l["id"],))
+            cn.commit()
+        finally:
+            cn.close()
+        self.loi(f"/shop/{s['id']}/xoa", {}, 409, "da_dung")
+        self.loi(f"/kenh/{k['id']}/xoa", {}, 409, "da_dung")
+        self.loi(f"/lydo_shopchet/{l['id']}/xoa", {}, 409, "da_dung")
+
+
 if __name__ == "__main__":
     unittest.main()

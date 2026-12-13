@@ -70,6 +70,11 @@ LOAI_K = (("kehoach_nguong", "phamvi_id", False), ("ketqua_chiso", "phamvi_id", 
           ("chiphi_chung", "phanbo_json", True), ("luong_nhansu", "phanbo_json", True),
           ("banxuat", "boloc_json", True), ("quytac_kiemdu", "boloc_json", True), ("thieu_dulieu", "doituong_json", True))
 A10_THEO = {"sku": ("sku", "combo"), "shop": ("shop",), "kho": ("kho",), "taikhoan": ("taikhoan",)}
+# A10 `doituong_id` lưu khóa bền (QĐ142): `ma` của danh mục; riêng `nguoi` lưu id A18 (Sổ người chung, 01 id / người).
+A10_BANG = {"sku": "sku", "combo": "sku", "taikhoan": "taikhoan", "kho": "kho", "shop": "shop"}
+# Tệp Viecnen trỏ danh mục theo id (QĐ864 S11: 0 chỗ trỏ, gồm cả khác tệp) – mở kết nối riêng như Ketnoi.
+VIECNEN_TRO = {"shop": (("bn_suviec", "shop_id"),), "kenh": (("bn_suviec", "kenh_id"),),
+               "lydo_shopchet": (("baihoc", "lydo_shopchet_id"),)}
 
 
 def _bay_gio() -> str:
@@ -337,6 +342,16 @@ def dem_cho_tro(cn, bang: str, ids: list[str], ma: str | None, ten: str | None =
         ch_l = ",".join("?" for _ in loai)
         tong += cn.execute(f"SELECT count(*) FROM ghep_mangoai WHERE doituong_loai IN ({ch_l}) AND doituong_id IN"
                            f" ({','.join('?' for _ in giatri)})", (*loai, *giatri)).fetchone()[0]
+    if bang in VIECNEN_TRO:
+        vn = ketnoi.mo("Viecnen")
+        try:
+            co = {r[0] for r in vn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            for t, c in VIECNEN_TRO[bang]:
+                if t in co:
+                    tong += vn.execute(f"SELECT count(*) FROM {t} WHERE {c} IN ({','.join('?' for _ in giatri)})",
+                                       giatri).fetchone()[0]
+        finally:
+            vn.close()
     if bang == "shop":
         kn = ketnoi.mo("Ketnoi")
         try:
@@ -524,6 +539,22 @@ def _loai_sku(cn, sku_id: str) -> str | None:
     return dang["loai"] if dang else None
 
 
+def _khoa_ben(cn, loai: str, gt) -> str:
+    """A10: đổi chỗ trỏ về khóa bền (QĐ142) – `ma` của danh mục (nhận `ma`, hoặc id 01 phiên bản bất kỳ thì đổi ra `ma`);
+    `nguoi` → id A18. Không có dòng nào → 422 sai_truong (QĐ864 S5: không ghi chỗ trỏ rỗng)."""
+    gt = str(gt)
+    if loai == "nguoi":
+        if cn.execute("SELECT 1 FROM nguoi WHERE id = ? LIMIT 1", (gt,)).fetchone():
+            return gt
+        raise LoiBMC("sai_truong", 422, truong="doituong_id")
+    bang = A10_BANG[loai]
+    d = cn.execute(f"SELECT ma FROM {bang} WHERE ma = ? LIMIT 1", (gt,)).fetchone() \
+        or cn.execute(f"SELECT ma FROM {bang} WHERE id = ? LIMIT 1", (gt,)).fetchone()
+    if not d:
+        raise LoiBMC("sai_truong", 422, truong="doituong_id")
+    return d[0]
+
+
 def them_ghep(ten: str, dl: dict, nguoi: dict) -> dict:
     bang, duoc, khoa = GHEP[ten]
     tu_sinh = bool((dl or {}).get("tu_sinh")) if ten == "barcode" else False
@@ -561,6 +592,7 @@ def them_ghep(ten: str, dl: dict, nguoi: dict) -> dict:
                         raise LoiBMC("sai_truong", 422, truong=k)
                 if dong["doituong_loai"] not in DOITUONG_A10:
                     raise LoiBMC("sai_truong", 422, truong="doituong_loai")
+                dong["doituong_id"] = _khoa_ben(cn, dong["doituong_loai"], dong["doituong_id"])
             k = {c: dong.get(c) for c in khoa}
             if _chong_lan_ghep(cn, bang, k, dong["hieuluc_tu"], None):
                 raise LoiBMC("chong_lan_hieuluc", 409)
