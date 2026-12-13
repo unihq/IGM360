@@ -882,7 +882,7 @@ const nutTsI = t => '<button class="nut-i" data-ts-i="' + esc(t.ten) + '" title=
 const NHOM_ICO = {'Tài chính': 'nhom0', 'Máy chủ, sao lưu': 'nhom1', 'AI': 'nhom2', 'Báo cáo, dữ liệu': 'nhom3'};
 const giaiDoanSau = t => /^Từ GĐ \d/.test(t.khong_sua || '');
 const hienGt = t => t.giatri_chu === null || t.giatri_chu === '' ? null
-  : ((t.kieu === 'so' ? (t.donvi === '%' ? bmcSo(t.giatri_chu) : soVN(t.giatri_chu)) : t.giatri_chu) + (t.donvi && t.kieu === 'so' ? (t.donvi === '%' ? '' : ' ') + t.donvi : ''));   // % không thêm số 0, liền số: 2,2%, 7% (QĐ312, QĐ878; CPO); đơn vị chữ giữ cách
+  : ((t.kieu === 'so' ? (t.donvi === '%' ? Number(t.giatri_chu).toLocaleString('vi-VN') : soVN(t.giatri_chu)) : t.giatri_chu) + (t.donvi && t.kieu === 'so' ? (t.donvi === '%' ? '' : ' ') + t.donvi : ''));   // % không thêm số 0, liền số: 2,2%, 7% (QĐ312, QĐ878; CPO); đơn vị chữ giữ cách
 function veThongSo() {
   const d = D.thongso, nhom = {};
   d.thongso.forEach(t => (nhom[t.nhom] = nhom[t.nhom] || []).push(t));
@@ -923,7 +923,7 @@ function veCongTac(t, d) {
       + icoMau(ICON['cloud-alert'], 'var(--xem)', 13) + '<span>' + cum(CHU_Z21.chuaNoi) + '</span></div>'
       + '<div style="margin-top:2px"><button class="btn-chu" data-cn-ketnoi>' + cum(CHU_Z21.ketNoi) + '</button></div>' : '') + '</div><div class="ts-phai"><div class="ts-gt">'   // CDO SOAT-0121a-05 C3: nút dòng riêng
     + '<span class="b7 so">' + (bat ? CHU_Z21.bat : CHU_Z21.tat) + '</span><span class="t12 phu">'
-    + (t.hieuluc_tu ? CHU_Z21.tu(ngay(t.hieuluc_tu)) + (t.nguoi_dat === 'hethong' ? CHU_Z21.macDinh : CHU_Z21.banDoi) : ' ') + '</span></div>'
+    + (t.hieuluc_tu ? CHU_Z21.tu(ngay(t.hieuluc_tu)).replace('Từ ', 'Từ\u00a0') + (t.nguoi_dat === 'hethong' ? CHU_Z21.macDinh.replace('Mặc định', 'Mặc\u00a0định') : CHU_Z21.banDoi) : ' ') + '</span></div>'   // không tách cụm (Quychuan dòng 121; CPO rà Cài đặt)
     + '<button class="gat-o nut-gat" data-gat="' + esc(t.ten) + '" role="switch" aria-checked="' + bat + '" aria-label="' + esc(t.nhan) + '">'
     + '<input type="checkbox" tabindex="-1"' + (bat ? ' checked' : '') + '><span class="gat"></span></button></div></div>';
 }
