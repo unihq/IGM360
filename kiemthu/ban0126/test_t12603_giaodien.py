@@ -35,16 +35,19 @@ class KiemHopDongTG(unittest.TestCase):
             self.assertIn(d, API)
 
     def test_truong_gui_may_chu_doc(self):
-        gui = re.search(r"api\('/tygia/ngay', \{(.*?)\}\)", TG).group(1)
+        gui = re.search(r"const body = \{(ngay: .*?)\}", TG).group(1)   # SOLA-TYGIA: thân gửi đặt tên `body` (gửi lại khi xác nhận lệch)
         self.assertEqual(set(re.findall(r"(?:^|, )(\w+)", gui)), {"ngay", "cap", "loai", "gia", "lydo"})
-        for k in ("ngay", "cap", "loai", "gia", "lydo"):
+        self.assertIn("await api('/tygia/ngay', body);", TG)
+        for k in ("ngay", "cap", "loai", "gia", "lydo", "xacnhan_lech"):
             self.assertIn(f'dl.get("{k}")', TYGIA)
         self.assertIn("{cap: o('cap'), gia}", TG)
+        self.assertIn("{...k.body, lydo, xacnhan_lech: true}", TG)   # QĐ877 M7-11: gửi lại kèm xác nhận + lý do
 
     def test_moi_ma_loi_co_cau(self):
         ma = set(re.findall(r'LoiTyGia\("(\w+)"', TYGIA)) | {"khong_quyen", "dang_lay"}
         cau = set(re.findall(r"(\w+): '", re.search(r"loi: \{(.*?)\}\}", TG, re.S).group(1)))
-        self.assertLessEqual(ma, cau, ma - cau)
+        self.assertLessEqual(ma - {"gia_lech"}, cau, ma - cau)
+        self.assertEqual(TG.count("e.ct.loi === 'gia_lech'"), 2)   # gia_lech không có câu lỗi: mở hộp hỏi lại M7-11 (QĐ877) ở 02 hộp nhập
 
     def test_cap_chinh_va_khong_nhac_khoa(self):
         self.assertIn("TG_CAP = 'MYR/VND'", TG)   # Bảng dữ liệu màn 07: cặp tiền chính MYR/VND
@@ -52,9 +55,11 @@ class KiemHopDongTG(unittest.TestCase):
         self.assertIn("data-tg-nhap>${CHU_TG.tay}", TG)   # QĐ871: giữ nút Nhập tay ở thanh báo
 
     def test_chu_moi_co_tam(self):
-        for k in ("choP:", "thuP:", "ban:", "// TẠM (ngoài bản vẽ)"):
+        # chữ ngoài bản vẽ đánh dấu TẠM tới khi anh duyệt – QĐ876 đã duyệt → chú thích QĐ876
+        for k in ("choP:", "thuP:", "ban:", "// QĐ876 (ngoài bản vẽ"):
             dong = next(d for d in TG.splitlines() if k in d)
-            self.assertIn("TẠM", dong, k)
+            self.assertIn("QĐ876", dong, k)
+        self.assertNotIn("TẠM", TG)
 
     def test_dau_kieu_moi(self):
         for cu in ("xo\u00e1", "kho\u00e1", "ho\u00e1", "hu\u1ef7", "Kho\u00e1", "Hu\u1ef7"):   # dấu kiểu cũ viết bằng mã (bài Y50 quét cả kho)

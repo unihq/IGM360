@@ -14,6 +14,11 @@ S4, S6.
   không cần); kỳ đã khóa sổ (C21 `dachot`) → `da_khoaso`. Không tính lại số đã quy đổi
   ở bản này (QĐ868 – phần tính lại ở 0.12.8).
 - Không gửi tin bot, không thêm loại chuông (D6 – tin bot ở 0.13.0).
+- "Số lạ" (phiếu tác động 25 mục 14.4; QĐ877): chữ giá chỉ nhận 02 dạng, kiểm trên chữ gốc – kiểu Vietcombank "6,326.47"
+  hoặc không ngăn nhóm "6326.47"; ≤ 0 hoặc > 10 triệu là số lạ. Giá lệch quá thông số "Ngưỡng lệch tỷ giá" (Cài đặt,
+  `nguong_lech_tygia`) so với giá gần nhất theo ngày cùng (cặp, loại), nguồn nào cũng tính: Vietcombank bỏ ô đó, lần lấy
+  "lỗi" kèm (cặp, loại, chữ gốc); nhập tay → 422 `gia_lech`, gửi lại kèm `xacnhan_lech` + lý do thì ghi (C20 có lý do).
+  Chưa có giá cùng (cặp, loại) thì bỏ bước so.
 """
 import re
 import sqlite3
@@ -21,10 +26,11 @@ import threading
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from maychu.dulieu import dsmorong, ketnoi, maso, muigio, phienban
+from maychu.hethong.caidat import thongso
 
 URL_VCB = "https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx"
 HAN_CHO_GIAY = 20
@@ -35,6 +41,10 @@ CAC_CAP = tuple(CAP.values())
 LOAI_VCB = {"Transfer": "mua_chuyenkhoan", "Sell": "ban"}
 NHAN = Decimal(1_000_000)
 GIA_TOIDA = Decimal(10_000_000)  # 01 đơn vị ngoại tệ ≤ 10 triệu đồng: chặn gõ nhầm (thông số kỹ thuật CTO)
+# 02 dạng chữ giá nhận được (phiếu 25 mục 14.4 dòng 1): kiểu Vietcombank – phẩy ngăn nhóm 03 số, chấm ngăn phần lẻ; không ngăn nhóm
+DANG_VCB = re.compile(r"\d{1,3}(,\d{3})+(\.\d{1,6})?")
+DANG_TRON = re.compile(r"\d{1,12}(\.\d{1,6})?")   # lưu × 1.000.000: tối đa 06 số lẻ (CDA SOAT-T126-03 (a))
+TS_NGUONG = "nguong_lech_tygia"
 LICH_LAY, LICH_BAO = "lay_tygia_vcb", "bao_chua_lay_tygia"
 GIOI_TOIDA = 100
 
@@ -55,8 +65,10 @@ def doi_so(chu) -> int | None:
     """Chữ số kiểu VCB ("6,191.69") hoặc người nhập ("5480.25") → số nguyên × 1.000.000; "-", trống, số lạ → None."""
     if not isinstance(chu, str):
         return None
-    chu = chu.strip().replace(",", "")
-    if not re.fullmatch(r"\d{1,12}(\.\d{1,6})?", chu):   # lưu × 1.000.000: tối đa 06 số lẻ (CDA SOAT-T126-03 (a))
+    chu = chu.strip()
+    if DANG_VCB.fullmatch(chu):   # kiểm trên chữ gốc, rồi mới bỏ phẩy ngăn nhóm (phiếu 25 mục 14.4: "6.326,47" là số lạ)
+        chu = chu.replace(",", "")
+    elif not DANG_TRON.fullmatch(chu):
         return None
     try:
         d = Decimal(chu)
@@ -69,6 +81,12 @@ def doi_so(chu) -> int | None:
 
 def doc_xml(than: bytes) -> tuple[str, list[tuple[str, str, int]]]:
     """→ (ngày ISO trên bảng, [(cặp, loại, giá × 10^6)]). Phản hồi hỏng / quá cỡ → ValueError (người gọi ghi "lỗi")."""
+    ngay, ds, _ = doc_xml_du(than)
+    return ngay, ds
+
+
+def doc_xml_du(than: bytes) -> tuple[str, list[tuple[str, str, int]], list[dict]]:
+    """Như `doc_xml`, kèm danh sách giá số lạ [{cap, loai, chu, ly_do: dang_so}] (giá "-" / trống không tính là số lạ)."""
     if len(than) > CO_TOIDA:
         raise ValueError("phản hồi quá cỡ")
     if b"<!DOCTYPE" in than.upper() or b"<!ENTITY" in than.upper():
@@ -82,16 +100,45 @@ def doc_xml(than: bytes) -> tuple[str, list[tuple[str, str, int]]]:
         ngay = datetime.strptime(gio, "%m/%d/%Y %I:%M:%S %p").date().isoformat()
     except ValueError:
         raise ValueError("không đọc được ngày trên bảng") from None
-    ds = []
+    ds, so_la = [], []
     for e in goc.iter("Exrate"):
         cap = CAP.get((e.get("CurrencyCode") or "").strip())
         if not cap:
             continue
         for thuoctinh, loai in LOAI_VCB.items():
-            gia = doi_so(e.get(thuoctinh))
+            chu = e.get(thuoctinh)
+            gia = doi_so(chu)
             if gia is not None:
                 ds.append((cap, loai, gia))
-    return ngay, ds
+            elif chu is not None and chu.strip() not in ("", "-"):
+                so_la.append({"cap": cap, "loai": loai, "chu": chu[:40], "ly_do": "dang_so"})
+    return ngay, ds, so_la
+
+
+def _nguong(cn) -> Decimal:
+    """Thông số "Ngưỡng lệch tỷ giá" (%) đang áp dụng hôm nay; trống / sai → giá trị mặc định của thông số (QĐ877 M7-12)."""
+    macdinh = Decimal(thongso.THEO_TEN[TS_NGUONG][5])
+    d = thongso._dong_dang_dung(cn, TS_NGUONG, muigio.hom_nay())
+    try:
+        n = Decimal(str(d[1]).strip()) if d and d[1] not in (None, "") else macdinh
+    except InvalidOperation:
+        return macdinh
+    return n if n.is_finite() and n >= 0 else macdinh
+
+
+def _lech(cn, cap: str, loai: str, gia: int, moc: str, bo_ngay: str | None = None, nguong: Decimal | None = None) -> dict | None:
+    """Giá gần nhất theo ngày cùng (cặp, loại) – gần `moc` nhất, bỏ ngày `bo_ngay`, nguồn nào cũng tính. Lệch quá ngưỡng →
+    {gia_gan_nhat, ngay_gan_nhat, gia_moi, lech (% số nguyên)}; trong ngưỡng / chưa có giá → None."""
+    g = cn.execute("SELECT tygia, ngay FROM tygia_ngay WHERE cap_tien = ? AND loai_gia = ? AND ngay != ?"
+                   " ORDER BY abs(julianday(ngay) - julianday(?)), ngay DESC LIMIT 1",
+                   (cap, loai, bo_ngay or "", moc)).fetchone()
+    if not g or not g[0]:
+        return None
+    ty = Decimal(abs(gia - g[0])) * 100 / Decimal(g[0])
+    if ty <= (_nguong(cn) if nguong is None else nguong):
+        return None
+    return {"gia_gan_nhat": gia_chu(g[0]), "ngay_gan_nhat": g[1], "gia_moi": gia_chu(gia),
+            "lech": int(ty.quantize(Decimal(1), rounding=ROUND_HALF_UP))}
 
 
 def _tai() -> bytes:
@@ -128,10 +175,16 @@ def so_dong_khoaso(cn, tygia_id: str) -> int:
     return so
 
 
-def ghi_vcb(cn, ngay: str, ds: list, thumuc=None) -> int:
-    """Ghi giá Vietcombank; trả số dòng thêm / thay. Gọi trong giao dịch ghi."""
+def ghi_vcb(cn, ngay: str, ds: list, thumuc=None, bo: list | None = None) -> int:
+    """Ghi giá Vietcombank; trả số dòng thêm / thay. Gọi trong giao dịch ghi. Giá lệch quá ngưỡng so với giá gần nhất cùng
+    (cặp, loại) không ghi, thêm vào `bo` (phiếu 25 mục 14.4 dòng 3)."""
     so = 0
+    nguong = _nguong(cn)
     for cap, loai, gia in ds:
+        if _lech(cn, cap, loai, gia, ngay, ngay, nguong):
+            if bo is not None:
+                bo.append({"cap": cap, "loai": loai, "chu": gia_chu(gia), "ly_do": "lech"})
+            continue
         d = cn.execute("SELECT id, tygia, la_giacu FROM tygia_ngay WHERE cap_tien = ? AND loai_gia = ? AND ngay = ?",
                        (cap, loai, ngay)).fetchone()
         if d and not d[2]:
@@ -188,17 +241,20 @@ def lay_tygia_vcb(thumuc=None, ep: bool = False) -> dict:
             return {"kq": "cho", "con_giay": int(CACH_GIAY - (bay - _LAN_GOI["luc"]))}
         _LAN_GOI["luc"] = bay
         try:
-            ngay, ds = doc_xml(_tai())
+            ngay, ds, so_la = doc_xml_du(_tai())
         except Exception as e:  # noqa: BLE001 – lỗi mạng, phản hồi hỏng: ghi "lỗi", lịch thử lại sau 05 phút
             return {"kq": "loi", "ly_do": type(e).__name__}
         if not ds:
-            return {"kq": "loi", "ly_do": "khong_co_gia"}
+            return {"kq": "loi", "ly_do": "so_la", "ngay": ngay, "ghi": 0, "so_la": so_la} if so_la \
+                else {"kq": "loi", "ly_do": "khong_co_gia"}
         cn = _mo(thumuc)
         try:
             with phienban.giao_dich(cn):
-                so = ghi_vcb(cn, ngay, ds, thumuc)
+                so = ghi_vcb(cn, ngay, ds, thumuc, so_la)
         finally:
             cn.close()
+        if so_la:   # số lạ / lệch quá ngưỡng: ô đó không ghi, lần lấy ghi "lỗi" kèm (cặp, loại, chữ gốc)
+            return {"kq": "loi", "ly_do": "so_la", "ngay": ngay, "ghi": so, "so_la": so_la}
         return {"kq": "dat", "ngay": ngay, "ghi": so, "cap": sorted({c for c, _, _ in ds})}
     finally:
         _KHOA_LAY.release()
@@ -266,6 +322,14 @@ def _gia(chu) -> int:
     return g
 
 
+def _hoi_lech(lech: dict | None, xacnhan: bool, lydo: str | None) -> None:
+    """Giá lệch quá ngưỡng: chưa xác nhận → 422 `gia_lech` (kèm giá, ngày gần nhất); xác nhận mà thiếu lý do → `thieu_lydo`."""
+    if lech and not xacnhan:
+        raise LoiTyGia("gia_lech", 422, **lech)
+    if lech and not lydo:
+        raise LoiTyGia("thieu_lydo", 422)
+
+
 def nhap_ngay(dl: dict, nguoi: dict, thumuc=None) -> dict:
     """Nhập / sửa tỷ giá 01 ngày → {id, kq: them | sua | trung}. Ngày tương lai → 422 `ngay_sai`; sửa tỷ giá đang được dòng
     ở kỳ đã khóa sổ dùng → 409 `da_khoaso` + `so_dong` (QĐ868 C); thêm tỷ giá mới không chặn."""
@@ -275,6 +339,7 @@ def nhap_ngay(dl: dict, nguoi: dict, thumuc=None) -> dict:
     cap, gia = _cap(dl.get("cap")), _gia(dl.get("gia"))
     loai = dl.get("loai")
     lydo = (dl.get("lydo") or "").strip()[:500] or None
+    xacnhan = dl.get("xacnhan_lech") is True
     cn = _mo(thumuc)
     try:
         if loai not in dsmorong.doc(cn, "ds_loai_gia_tygia"):
@@ -288,6 +353,8 @@ def nhap_ngay(dl: dict, nguoi: dict, thumuc=None) -> dict:
                 so = so_dong_khoaso(cn, d[0])
                 if so:
                     raise LoiTyGia("da_khoaso", 409, so_dong=so)
+            _hoi_lech(_lech(cn, cap, loai, gia, ngay, ngay), xacnhan, lydo)
+            if d:
                 if not d[3] and not lydo:
                     raise LoiTyGia("thieu_lydo", 422)   # QĐ868 C: sửa tỷ giá đã có ghi C20, lý do bắt buộc
                 cn.execute("UPDATE tygia_ngay SET tygia = ?, nguon = 'nhaptay', la_giacu = 0, ngay_giagoc = NULL,"
@@ -308,6 +375,8 @@ def nhap_ngay(dl: dict, nguoi: dict, thumuc=None) -> dict:
 def nhap_quantri(thang: str, dl: dict, nguoi: dict, thumuc=None) -> dict:
     """A13 tỷ giá quản trị tháng – anh nhập tay (QĐ50). Tháng đã khóa → 409 `da_khoa`."""
     thang, cap, gia = _thang(thang), _cap(dl.get("cap")), _gia(dl.get("gia"))
+    lydo = (dl.get("lydo") or "").strip()[:500] or None
+    xacnhan = dl.get("xacnhan_lech") is True
     cn = _mo(thumuc)
     try:
         with phienban.giao_dich(cn):
@@ -317,14 +386,18 @@ def nhap_quantri(thang: str, dl: dict, nguoi: dict, thumuc=None) -> dict:
             if d:
                 if d[1] == gia:
                     return {"id": d[0], "trung": True}
+            # so giá ngày gần cuối tháng nhất của loại giá dùng để quy đổi (P01), cùng cặp (phiếu 25 mục 14.4 dòng 3)
+            cuoi = (date.fromisoformat(thang + "-01").replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+            _hoi_lech(_lech(cn, cap, _loai_chinh(cn), gia, cuoi.isoformat()), xacnhan, lydo)
+            if d:
                 cn.execute("UPDATE tygia_quantri SET tygia = ?, nguoi_nhap = ? WHERE id = ?", (gia, str(nguoi.get("khai")), d[0]))
                 return {"id": d[0], "dieuchinh_id": _c20(cn, "tygia_quantri", d[0], "tygia", {"tygia": d[1]}, {"tygia": gia},
-                                                         None, nguoi)}
+                                                         lydo, nguoi)}
             i = maso.tao()
             cn.execute("INSERT INTO tygia_quantri (id, cap_tien, thang, tygia, nguon, nguoi_nhap, da_khoa)"
                        " VALUES (?, ?, ?, ?, 'nhaptay', ?, 0)", (i, cap, thang, gia, str(nguoi.get("khai"))))
             return {"id": i, "dieuchinh_id": _c20(cn, "tygia_quantri", i, "them", None, {"cap": cap, "thang": thang,
-                                                                                          "tygia": gia}, None, nguoi)}
+                                                                                          "tygia": gia}, lydo, nguoi)}
     finally:
         cn.close()
 

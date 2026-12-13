@@ -19,6 +19,9 @@ DANHMUC = [
     ("thue_quangcao_khautru", 0, "Khấu trừ thuế trên tiền nạp quảng cáo", "codong", "", "0", {"1": "Có", "0": "Không"}, ""),
     ("loai_gia_tygia", 0, "Loại tỷ giá dùng để quy đổi", "chu", "", "mua_chuyenkhoan",
      {"mua_chuyenkhoan": "Mua chuyển khoản", "ban": "Bán"}, ""),
+    # 0.12.6 SOLA-TYGIA (QĐ877 M7-12; phiếu tác động 25 mục 14.4 dòng 3): giá lệch quá ngưỡng so với giá gần nhất cùng
+    # (cặp, loại) → Vietcombank không ghi, nhập tay hỏi lại; máy chủ đọc ngưỡng ở đây (tygia._nguong), không viết cứng
+    ("nguong_lech_tygia", 0, "Ngưỡng lệch tỷ giá", "so", "%", "20", None, ""),
     ("cach_phanbo_chiphimua", 0, "Tiêu thức phân bổ", "chu", "", "theo_sochiec",
      {"theo_sochiec": "Theo số lượng", "theo_giatri": "Theo giá trị"}, ""),
     ("nguong_ocung", 1, "Báo khi ổ cứng máy chủ dùng quá", "so", "%", "70", None, ""),
@@ -133,6 +136,8 @@ AN_O_THONGSO = {"tunang_congcu_ai",   # công tắc đặt ở chỗ khác theo 
                 "giong_goi",                  # T10-12b: Cài đặt › Giọng nói, dòng Giọng khi gọi
                 "mucsuynghi_loaiviec"}        # T10-13: màn Mô hình AI, cột Mức suy nghĩ (CDA 23 dòng 2496, D1)
 GIAI_THICH = {"saoluu_drive": "Tắt khi đang phát triển. Khi dùng thật, bật và nối Drive."}   # QĐ278 Z21 dòng 1
+# Chữ nút (i) cạnh tên thông số (QĐ877 M7-12)
+NUT_I = {"nguong_lech_tygia": "Giá nhập tay lệch quá mức này so với giá gần nhất thì phần mềm hỏi lại trước khi lưu."}
 # QĐ390 (phương án A, CDA 16g), SOAT-KH090 (a): cờ "Đăng nhập 02 lớp" là thông số hệ thống P01, không nằm trong DANHMUC
 # (không hiện ở ngăn Thông số, không đếm vào số đã đặt). Chỉ đổi qua 02 đường riêng /api/2lop/tat, /api/2lop/bat và lệnh
 # datlai, ghi bằng 01 hàm `ghi_co_2lop`; `dat()`, `gat()` (đường sửa chung, đường gạt chung) từ chối mọi tên trong tập này.
@@ -265,7 +270,7 @@ def doc_het(thumuc: Path | None = None, xungho: dict | None = None) -> dict:
                        "hieuluc_tu": d[2] if d else None, "nguoi_dat": d[3] if d else None,
                        "luachon": [{"giatri": k, "chu": v} for k, v in (lua or {}).items()],
                        "khi_trong": hoso.ghep_xungho(trong, xungho), "khong_sua": KHONG_SUA.get(ten),
-                       "cong_tac": ten in CONG_TAC, "giai_thich": GIAI_THICH.get(ten), "sap_ap_dung": {"giatri": sap[0], "tu": sap[1]} if sap else None})
+                       "cong_tac": ten in CONG_TAC, "giai_thich": GIAI_THICH.get(ten), "nut_i": NUT_I.get(ten), "sap_ap_dung": {"giatri": sap[0], "tu": sap[1]} if sap else None})
     finally:
         cn.close()
     tinh = [x for x in ds if x["ten"] not in GIAIDOAN_SAU]

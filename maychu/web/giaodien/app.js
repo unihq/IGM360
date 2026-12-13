@@ -877,6 +877,8 @@ function danhDauMenuCd() {   // ngăn đang mở: nền --xam + chữ, icon --xa
     : D.thongso.thongso.filter(t => t.nhom === S.nhom && !giaiDoanSau(t)).length;
   $('#cd-dem').textContent = S.tab === 'thongbao' && D.tbl ? CHU_TBL.dem(D.tbl.ds.length, D.tbl.ds.filter(x => x.tat).length) : n ? hai(n) + ' thông số' : '';
 }
+// QĐ877 M7-12: nút (i) cạnh tên thông số – máy tính rê chuột hiện chữ, điện thoại bấm hiện hộp báo (như nút (i) Z12)
+const nutTsI = t => '<button class="nut-i" data-ts-i="' + esc(t.ten) + '" title="' + esc(t.nut_i) + '" aria-label="' + esc(t.nut_i) + '">' + icoMau(ICON['info'], 'var(--phu)', 14) + '</button>';
 const NHOM_ICO = {'Tài chính': 'nhom0', 'Máy chủ, sao lưu': 'nhom1', 'AI': 'nhom2', 'Báo cáo, dữ liệu': 'nhom3'};
 const giaiDoanSau = t => /^Từ GĐ \d/.test(t.khong_sua || '');
 const hienGt = t => t.giatri_chu === null || t.giatri_chu === '' ? null
@@ -889,7 +891,7 @@ function veThongSo() {
   const chua = d.tong - d.da_dat; $('#ts-chua').textContent = chua ? hai(chua) + (typeof xh === 'function' ? xh : String)(' thông số {gọi} chưa đặt') : (typeof xh === 'function' ? xh : String)('{Gọi} đã đặt đủ thông số');
   const dong = t => { const gt = hienGt(t);
       if (t.cong_tac) return veCongTac(t, d);
-      return '<div class="ts' + (gt ? '' : ' chua') + '"><div class="ts-ten">' + esc(t.nhan)
+      return '<div class="ts' + (gt ? '' : ' chua') + '"><div class="ts-ten">' + esc(t.nhan) + (t.nut_i ? nutTsI(t) : '')
         + (gt || !t.khi_trong ? '' : '<div class="t12 xem-chu">' + cum(t.khi_trong) + '</div>') + '</div><div class="ts-phai"><div class="ts-gt">'
         + (gt ? '<span class="b7 so">' + esc(gt) + '</span><span class="t12 phu">Từ ' + ngay(t.hieuluc_tu) + ' · ' + (t.nguoi_dat === 'hethong' ? 'Mặc định' : 'Chủ') + '</span>'
              : '<span class="ttag xem">' + (t.ten === 'nhip_lay_dulieu' ? 'Chưa đặt loại nào' : 'Chưa đặt') + '</span>' + (t.ten === 'nhip_lay_dulieu' ? '' : '<span class="t12 phu">\u00a0</span>'))
@@ -6749,6 +6751,7 @@ document.addEventListener('click', async ev => {
   else if ('noilai' in d) { try { await api('/demso'); S.k = 'binhthuong'; bao('Đã nối lại máy chủ.', 'xong'); } catch (e) { /* vẫn mất */ } }
   else if (d.mo) { if (d.mo === 'h-2lop') datLaiDoiMay(); mo(d.mo); }
   else if ('dong' in d) dongHop();
+  else if (d.tsI) { const x = ((D.thongso || {}).thongso || []).find(y => y.ten === d.tsI); if (x && x.nut_i) bao(x.nut_i, 'thongtin'); }   // QĐ877 M7-12
   else if (d.sua) { await moSua(d.sua); }
   else if (d.gat) { await gatCongTac(d.gat); }   // QĐ278: công tắc Thông số
   else if (d.nhomNut !== undefined) { batNhom(d.nhomNut); return; }   // Y52 L1: bấm tiêu đề nhóm
@@ -8048,47 +8051,47 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 // </BONAO>
 
 // <BMC> 0.12.6 T126-02 – màn 06 Bộ mã chung (QĐ79 màn 06, QĐ863, QĐ864, QĐ866 "A. Làm đủ", QĐ873; bản vẽ V2 của CDO 13/12/2026, lớp bmv-*;
-// hợp đồng /api/bomachung của T126-01). Chữ bản vẽ GĐ 1 đã duyệt + dấu kiểu mới; dòng có chú thích TẠM là chữ mới chờ anh duyệt (gom 01 lần cuối bản,
+// hợp đồng /api/bomachung của T126-01). Chữ bản vẽ GĐ 1 đã duyệt + dấu kiểu mới; dòng có chú thích QĐ876 là chữ mới anh đã duyệt (gom 01 lần cuối bản,
 // QĐ723 (2)). Không hiện mã nội bộ `id` (Kehoach T126-02). Tài khoản chỉ xem: ẩn nút ghi (máy chủ vẫn chặn 403).
 const CHU_BMC = {
-  them: 'Thêm', barcode: 'Sinh barcode nội bộ', tim: 'Tìm theo mã, tên', dangDung: 'Đang dùng', ngung: 'Ngừng dùng', tatCa: 'Tất cả', chuaGhep: 'Chưa ghép',
-  o1: 'SKU đang dùng', o2: 'Mã ngoài chưa ghép', o3: 'Combo thiếu thành phần', moGhep: 'Mở Ghép mã ngoài',   // o2, moGhep TẠM (L4: "mã sàn" → "mã ngoài")
+  them: 'Thêm', barcode: 'Sinh barcode nội bộ', tim: 'Tìm mã, tên', dangDung: 'Đang dùng', ngung: 'Ngừng dùng', tatCa: 'Tất cả', chuaGhep: 'Chưa ghép',
+  o1: 'SKU đang dùng', o2: 'Mã ngoài chưa ghép', o3: 'Combo thiếu thành phần', moGhep: 'Mở Ghép mã ngoài',   // o2, moGhep QĐ876 (L4: "mã sàn" → "mã ngoài")
   cMa: 'Mã', cTen: 'Tên', cLoai: 'Loại', cDm: 'Định mức', cHl: 'Hiệu lực từ', cBan: 'Bản', cTt: 'Trạng thái', cNguon: 'Nguồn', cMaNgoai: 'Mã ngoài', cGhepVoi: 'Ghép với',
-  cSku: 'SKU', cCombo: 'Combo', cThanhPhan: 'Thành phần', cSoChiec: 'Số chiếc', cGia: 'Giá / chiếc', cTien: 'Tiền tệ', cDen: 'đến',   // cThanhPhan… cDen TẠM
+  cSku: 'SKU', cCombo: 'Combo', cThanhPhan: 'Thành phần', cSoChiec: 'Số chiếc', cGia: 'Giá / chiếc', cTien: 'Tiền tệ', cDen: 'đến',   // cThanhPhan… cDen QĐ876
   sua: 'Sửa', ls: 'Lịch sử', xoa: 'Xóa', dungLai: 'Dùng lại', boGhep: 'Bỏ ghép', ghep: 'Ghép', thieuTp: 'Thiếu thành phần', dangTai: 'Đang tải thêm…',
-  ghi: 'Mã do máy cấp, không sửa. Sửa lỗi gõ sửa ngay trên bản đang dùng; thay đổi từ ngày tạo bản mới, bản cũ giữ để tính lại kỳ trước.',   // TẠM (QĐ864)
-  ghiGhep: '01 mã ngoài chỉ ghép 01 mã trong cùng nguồn, cùng shop. Bỏ ghép: thôi ghép từ ngày chọn, số đã nạp giữ nguyên.',   // TẠM
-  maCap: 'Mã máy cấp khi lưu', huy: 'Hủy', luu: 'Lưu', donVi: 'Đơn vị', barcodeTu: 'Sinh khi lưu · đầu 20',   // maCap TẠM
+  ghi: 'Mã do máy cấp, không sửa. Sửa lỗi gõ sửa ngay trên bản đang dùng; thay đổi từ ngày tạo bản mới, bản cũ giữ để tính lại kỳ trước.',   // QĐ876 (QĐ864)
+  ghiGhep: '01 mã ngoài chỉ ghép 01 mã trong cùng nguồn, cùng shop. Bỏ ghép: thôi ghép từ ngày chọn, số đã nạp giữ nguyên.',   // QĐ876
+  maCap: 'Mã máy cấp khi lưu', huy: 'Hủy', luu: 'Lưu', donVi: 'Đơn vị', barcodeTu: 'Sinh khi lưu · đầu 20',   // maCap QĐ876
   apDung: 'Áp dụng thay đổi', kieu1: 'Sửa lỗi gõ', kieu1p: 'Sửa ngay trên bản đang dùng; số cũ hiện theo chữ mới.',
-  kieu2: 'Thay đổi từ ngày', kieu2p: 'Tạo bản {moi} từ ngày chọn; bản {cu} giữ để tính lại kỳ trước.',   // kieu1p, kieu2p TẠM
-  xoaTieu: 'Không xóa được {dm} {ma}', xoaThan: 'Mã đang được {n} dòng số liệu dùng. Ngừng dùng: ẩn khỏi ô chọn và lần nạp mới, số cũ vẫn hiện đúng tên mã. Dùng lại được bất cứ lúc nào.',   // TẠM
-  daXoa: 'Đã xóa {dm} {ma} {ten}.', hoanTac: 'Hoàn tác', daLuu: 'Đã lưu.', daHoanTac: 'Đã hoàn tác.',   // daXoa, daLuu, daHoanTac TẠM
-  lsTieu: 'Lịch sử {dm} {ma}', lsRong: 'Chưa có thay đổi nào.',   // lsRong TẠM
-  rongTieu: 'Danh mục {dm} còn trống', rongPhu: 'Thêm từng {dm}; mã do máy cấp.',   // rongPhu TẠM (nạp file sang Cổng nạp 0.12.7, QĐ867)
-  dmChon: 'Danh mục', chuaKhaiLoai: 'Chưa khai loại',   // chuaKhaiLoai TẠM (CDA L6 (3))
-  boGhepTieu: 'Bỏ ghép {ma}', boGhepTu: 'Thôi ghép từ ngày', ghepTieu: 'Ghép {ma}', ghepLoai: 'Loại mã', themTieu: 'Thêm {dm}', suaTieu: 'Sửa {dm} {ma}',   // boGhepTu, ghepLoai TẠM
+  kieu2: 'Thay đổi từ ngày', kieu2p: 'Tạo bản {moi} từ ngày chọn; bản {cu} giữ để tính lại kỳ trước.',   // kieu1p, kieu2p QĐ876
+  xoaTieu: 'Không xóa được {dm} {ma}', xoaThan: 'Mã đang được {n} dòng số liệu dùng. Ngừng dùng: ẩn khỏi ô chọn và lần nạp mới, số cũ vẫn hiện đúng tên mã. Dùng lại được bất cứ lúc nào.',   // QĐ876
+  daXoa: 'Đã xóa {dm} {ma} {ten}.', hoanTac: 'Hoàn tác', daLuu: 'Đã lưu.', daHoanTac: 'Đã hoàn tác.',   // daXoa, daLuu, daHoanTac QĐ876
+  lsTieu: 'Lịch sử {dm} {ma}', lsRong: 'Chưa có thay đổi nào.',   // lsRong QĐ876
+  rongTieu: 'Danh mục {dm} còn trống', rongPhu: 'Thêm từng {dm}; mã do máy cấp.',   // rongPhu QĐ876 (nạp file sang Cổng nạp 0.12.7, QĐ867)
+  dmChon: 'Danh mục', chuaKhaiLoai: 'Chưa khai loại',   // chuaKhaiLoai QĐ876 (CDA L6 (3))
+  boGhepTieu: 'Bỏ ghép {ma}', boGhepTu: 'Thôi ghép từ ngày', ghepTieu: 'Ghép {ma}', ghepLoai: 'Loại mã', themTieu: 'Thêm {dm}', suaTieu: 'Sửa {dm} {ma}',   // boGhepTu, ghepLoai QĐ876
   loi: {sai_truong: 'Kiểm lại ô {o}.', da_doi: 'Mã vừa được sửa ở nơi khác. Mở lại để xem bản mới.', tu_ngay_sai: 'Ngày áp dụng phải sau ngày hiệu lực của bản đang dùng.',
     da_dung: 'Mã đã được dùng, không xóa được.', barcode_trung: 'Barcode này đang thuộc SKU khác.', chong_lan_hieuluc: 'Đã có dòng ghép đang hiệu lực cho mã này.',
     so_da_cap: 'Số này đã cấp cho mã khác, không hoàn tác được.', da_hoantac: 'Thao tác này đã được hoàn tác.', sotk_qua_dai: 'Tên tài khoản không được chứa số tài khoản đầy đủ.',
-    het_so: 'Danh mục đã dùng hết dải số.', khong_quyen: 'Tài khoản không có quyền sửa Bộ mã chung.', khong_xoa: 'Giá vốn tạm tính không xóa; thêm giá mới từ ngày khác.'},   // loi.* TẠM
-  nguoi: {chu: 'Chủ tài khoản', nhanvien: 'Nhân viên', ai: 'AI'},   // chu: bản vẽ; nhanvien, ai TẠM (C20 nguoi_sua_loai của Chủ → chu)
-  viec: {them: 'Thêm mã · Bản 01', loigo: 'Sửa lỗi gõ', tungay: 'Bản {pb} từ {ngay}', ngung: 'Ngừng dùng', dunglai: 'Dùng lại', xoa: 'Xóa', boghep: 'Bỏ ghép', giavon: 'Giá mới', hoantac: 'Hoàn tác'}};   // viec.* trừ them TẠM
+    het_so: 'Danh mục đã dùng hết dải số.', khong_quyen: 'Tài khoản không có quyền sửa Bộ mã chung.', khong_xoa: 'Giá vốn tạm tính không xóa; thêm giá mới từ ngày khác.'},   // loi.* QĐ876
+  nguoi: {chu: 'Chủ tài khoản', nhanvien: 'Nhân viên', ai: 'AI'},   // chu: bản vẽ; nhanvien, ai QĐ876 (C20 nguoi_sua_loai của Chủ → chu)
+  viec: {them: 'Thêm mã · Bản 01', loigo: 'Sửa lỗi gõ', tungay: 'Bản {pb} từ {ngay}', ngung: 'Ngừng dùng', dunglai: 'Dùng lại', xoa: 'Xóa', boghep: 'Bỏ ghép', giavon: 'Giá mới', hoantac: 'Hoàn tác'}};   // viec.* trừ them QĐ876
 // 13 danh mục (CDA phiếu 25 mục 12.1) + A15 Nhân viên (qua Sổ người A18, CDA L3) + C19 giá vốn tạm tính (CDA L2, Từ điển dòng 13; chữ hiện có dấu cách không ngắt sau "vốn") – nhóm theo bản vẽ GĐ 1.
 const BMC_NHOM = [['01 · Công ty, kênh, shop', ['congty', 'kenh', 'shop', 'lydo_shopchet']], ['02 · Kho', ['kho']], ['03 · SKU', ['sku', 'barcode', 'giavon_tam']],
   ['04 · Combo', ['combo']], ['05 · Ghép mã ngoài, tài khoản', ['mangoai', 'taikhoan']], ['06 · Tỷ giá', ['_tygia']], ['07 · Danh mục khác', ['nhacungcap', 'nhanvien', 'khoanchi']], ['08 · Khu vực', ['khuvuc']]];
-// [tên, icon]; icon lydo_shopchet, giavon_tam TẠM (L1, L2). Tên "Lý do shop chết", "Ghép mã ngoài" TẠM (L1, L4).
+// [tên, icon]; icon lydo_shopchet, giavon_tam QĐ876 (L1, L2). Tên "Lý do shop chết", "Ghép mã ngoài" QĐ876 (L1, L4).
 const BMC_DM = {congty: ['Công ty', 'building-2'], kenh: ['Kênh', 'network'], shop: ['Shop', 'store'], lydo_shopchet: ['Lý do shop chết', 'circle-x'], kho: ['Kho', 'warehouse'],
   sku: ['SKU', 'package'], barcode: ['Barcode', 'barcode'], giavon_tam: ['Giá vốn tạm tính', 'circle-dollar-sign'], combo: ['Combo', 'boxes'], mangoai: ['Ghép mã ngoài', 'link-2'],
   taikhoan: ['Tài khoản', 'landmark'], nhacungcap: ['Nhà cung cấp', 'truck'], nhanvien: ['Nhân viên', 'users'], khoanchi: ['Khoản chi', 'receipt'], khuvuc: ['Khu vực', 'map-pin']};
 const BMC_GHEP = ['barcode', 'combo', 'mangoai'];
-// Nhãn giá trị mã (TẠM trừ 05 loại SKU – CDO V2 L6; 02 tên quà TẠM).
+// Nhãn giá trị mã (QĐ876 trừ 05 loại SKU – CDO V2 L6; 02 tên quà QĐ876).
 const BMC_GT = {loai_sku: {hang: 'Hàng bán', combo: 'Combo', qua_kemdieukien: 'Quà kèm điều kiện', qua_khongdieukien: 'Quà không kèm điều kiện', baobi: 'Bao bì'},
   loai_tk: {banhang: 'Bán hàng', quangcao: 'Quảng cáo', nganhang: 'Ngân hàng'}, tinhtrang: {danglam: 'Đang làm', danghi: 'Đã nghỉ việc'},
   ds_loai_kenh: {tiktokshop: 'TikTok Shop', shopee: 'Shopee', trangbanhang: 'Trang bán hàng', tructiep: 'Trực tiếp', khac: 'Khác'},
   ds_nguon_mangoai: {tiktokshop: 'TikTok Shop', shopee: 'Shopee', pancake: 'Pancake', zalo: 'Zalo', telegram: 'Telegram', whatsapp: 'WhatsApp', mail: 'Mail'},
   ds_nhom_khoanchi: {banhang: 'Bán hàng', quanly: 'Quản lý', khuyenmai: 'Khuyến mãi', tonthat: 'Tổn thất', khac: 'Khác', nhansu: 'Nhân sự'},
   doituong: {sku: 'SKU', combo: 'Combo', taikhoan: 'Tài khoản', kho: 'Kho', shop: 'Shop'}, nguon_bc: {noibo: 'Nội bộ', nhacungcap: 'Nhà cung cấp'}};
-// Ô nhập từng danh mục: [cột, nhãn, kiểu]; kiểu: chu · so · ngay · gt:<bảng nhãn> · ds:<danh sách mở rộng> · dm:<danh mục> · dm:sku:<loại>. Nhãn ngoài bản vẽ là TẠM.
+// Ô nhập từng danh mục: [cột, nhãn, kiểu]; kiểu: chu · so · ngay · gt:<bảng nhãn> · ds:<danh sách mở rộng> · dm:<danh mục> · dm:sku:<loại>. Nhãn ngoài bản vẽ: QĐ876.
 const BMC_O = {
   congty: [['ten', 'Tên', 'chu'], ['tien_goc', 'Tiền gốc', 'ds:ds_tien']],
   kenh: [['ten', 'Tên', 'chu'], ['loai', 'Loại kênh', 'ds:ds_loai_kenh']],
@@ -8096,7 +8099,7 @@ const BMC_O = {
   lydo_shopchet: [['ten', 'Tên', 'chu'], ['nhom', 'Nhóm', 'ds:ds_nhom_lydo_shopchet']],
   kho: [['ten', 'Tên', 'chu'], ['ma_kho_pancake', 'Mã kho Pancake', 'chu'], ['quocgia', 'Quốc gia', 'chu']],
   sku: [['ten', 'Tên', 'chu'], ['loai', 'Loại', 'gt:loai_sku'], ['donvi', 'Đơn vị', 'chu'], ['nganhhang', 'Ngành hàng', 'chu'], ['dinhmuc_baobi', 'Định mức', 'so']],
-  taikhoan: [['ten', 'Tên', 'chu'], ['loai', 'Loại', 'gt:loai_tk'], ['sotk_4socuoi', '04 số cuối số tài khoản', 'chu'], ['shop_id', 'Shop', 'dm:shop'], ['tien_ma', 'Tiền tệ', 'ds:ds_tien'], ['phapnhan_dungten_id', 'Pháp nhân đứng tên', 'dm:congty']],
+  taikhoan: [['ten', 'Tên', 'chu'], ['loai', 'Loại', 'gt:loai_tk'], ['sotk_4socuoi', '04 số cuối', 'chu'], ['shop_id', 'Shop', 'dm:shop'], ['tien_ma', 'Tiền tệ', 'ds:ds_tien'], ['phapnhan_dungten_id', 'Pháp nhân đứng tên', 'dm:congty']],
   nhacungcap: [['ten', 'Tên', 'chu'], ['dieukhoan_tra', 'Điều khoản trả', 'chu'], ['songay_no', 'Số ngày nợ', 'so'], ['tien_ma', 'Tiền tệ', 'ds:ds_tien']],
   nhanvien: [['ten', 'Tên', 'chu'], ['phongban', 'Phòng ban', 'chu'], ['tinhtrang', 'Tình trạng', 'gt:tinhtrang'], ['ngay_nghiviec', 'Ngày nghỉ việc', 'ngay']],
   khoanchi: [['ten', 'Tên', 'chu'], ['nhom', 'Nhóm', 'ds:ds_nhom_khoanchi']],
@@ -8413,37 +8416,40 @@ addEventListener('resize', () => { if (S.trang === '06' && BMC.th) veBmc(); });
 // Căn cứ: QĐ50 (tỷ giá quản trị tháng nhập tay, khóa), QĐ93 (Vietcombank, giờ đọc từ lịch), QĐ868 C (sửa giá ghi lý do), QĐ871 (giữ nút Nhập tay);
 // Bảng dữ liệu màn 07: cặp tiền chính MYR/VND, biểu đồ 14 ngày theo loại giá thông số P01, ô tháng: tỷ giá quản trị, khóa chưa, số ngày có giá.
 // Dòng nhắc khóa ngày 01 ẩn tới 0.13.0 (tin bot, QĐ626). Máy chủ: /api/tygia… (maychu/hethong/tygia.py).
-const CHU_TG = {   // chữ bản vẽ đã duyệt (QĐ91 + V3); TẠM = chữ mới chờ anh duyệt, gom cuối bản (QĐ723 (2))
+const CHU_TG = {   // chữ bản vẽ đã duyệt (QĐ91 + V3); chữ ngoài bản vẽ anh duyệt QĐ876 (M7-01 … M7-10), QĐ877 (M7-11)
   nhapThang: 'Nhập tỷ giá tháng', nhapNgay: 'Nhập tỷ giá ngày', layLai: 'Lấy lại từ Vietcombank', tay: 'Nhập tay',
   baoB: 'Hôm nay {d} chưa có tỷ giá {cap}.', baoP: 'Lần lấy {g} từ Vietcombank chưa được. Đang dùng giá {dg}, gắn nhãn giá cũ.',
-  choP: 'Giá lấy lúc {g} hằng ngày từ Vietcombank.',   // TẠM: chưa tới giờ lấy
-  thuP: 'Lần lấy {g} từ Vietcombank chưa được, đang thử lại.',   // TẠM: giữa giờ lấy và giờ báo
+  choP: 'Giá lấy lúc {g} hằng ngày từ Vietcombank.',   // QĐ876 M7-01: chưa tới giờ lấy
+  thuP: 'Lần lấy {g} từ Vietcombank chưa được, đang thử lại.',   // QĐ876 M7-02: giữa giờ lấy và giờ báo
   bd: '{cap} · {loai} · 14 ngày', bdGhi: 'Loại giá theo thông số "Loại tỷ giá dùng để quy đổi" ở mục Cài đặt.', giaCu: 'Giá cũ · giá {d}',
   thang: 'Tháng {t}', tgqt: 'Tỷ giá quản trị {cap}', tt: 'Trạng thái', chuaKhoa: 'Chưa khóa', daKhoa: 'Đã khóa', ngayCo: 'Ngày có giá', ngaySo: '{n}/{t} ngày',
   gio: 'Lấy giá {g} hằng ngày', khoaThang: 'Khóa tháng', tabNgay: 'Tỷ giá ngày', tabThang: 'Tỷ giá quản trị tháng',
   ghiThang: 'Khóa khi khóa sổ; tháng đã khóa không sửa được',
   cNgay: 'Ngày', cCap: 'Cặp tiền', cLoai: 'Loại giá', cTg: 'Tỷ giá', cNguon: 'Nguồn', cNhan: 'Nhãn', cThang: 'Tháng', cTgqt: 'Tỷ giá quản trị',
-  loai: {mua_chuyenkhoan: 'Mua chuyển khoản', ban: 'Bán'},   // ban: TẠM
+  loai: {mua_chuyenkhoan: 'Mua chuyển khoản', ban: 'Bán'},   // ban: QĐ876 M7-09
   nguon: {VCB: 'Vietcombank', nhaptay: 'Nhập tay'}, dangTai: 'Đang tải thêm…',
   khoaHoi: 'Khóa tỷ giá tháng {t}?', khoaThan: 'Tỷ giá quản trị {ds}. Khóa rồi không sửa được.', huy: 'Hủy', luu: 'Lưu', loaiGhi: 'Theo thông số ở mục Cài đặt',
   trongB: 'Chưa có tỷ giá nào.', trongP: 'Lần lấy đầu lúc {g} từ Vietcombank. Cần dùng ngay thì lấy bây giờ hoặc nhập tay.', layNgay: 'Lấy từ Vietcombank',
   bdTrong: 'Chưa có giá để vẽ biểu đồ', dangLay: 'Đang lấy…', loiP: 'Lần lấy lúc {g} từ Vietcombank chưa được. Lấy lại hoặc nhập tay.',
   loiBao: 'Không lấy được tỷ giá từ Vietcombank.', dsTrong: 'Chưa có tỷ giá ngày', dsTrongP: 'Giá lấy về hoặc nhập tay sẽ hiện ở đây.',
-  // TẠM (ngoài bản vẽ): hộp tháng, lý do sửa, câu báo, câu lỗi
+  // QĐ876 (ngoài bản vẽ, anh đã duyệt): hộp tháng, lý do sửa, câu báo, câu lỗi
   thTrong: 'Chưa có tỷ giá quản trị tháng', cLydo: 'Lý do sửa', lydoGhi: 'Ngày này đã có giá {g}. Sửa thì ghi lý do.',
   daLuu: 'Đã lưu.', daLay: 'Đã lấy tỷ giá ngày {d}.', cho: 'Vietcombank chỉ cho lấy 01 lần / 05 phút. Thử lại sau {n} phút.', daKhoaBao: 'Đã khóa tỷ giá tháng {t}.',
+  // QĐ877 M7-11: hộp hỏi lại khi tỷ giá nhập tay lệch quá ngưỡng (CDA phiếu 25 mục 14.4 dòng 3; thông số M7-12 ở Cài đặt)
+  lechTieu: 'Giá lệch {p}% so với ngày {d}', lechThan: 'Giá {cap} ngày {d}: {cu}. Giá vừa nhập: {moi}. Kiểm lại dấu chấm, dấu phẩy. Đúng giá thì ghi lý do rồi lưu.',
+  cLydoLech: 'Lý do giá lệch', suaLai: 'Sửa lại', vanLuu: 'Vẫn lưu', lechTrong: 'Ghi lý do giá lệch.',
   loi: {gia_sai: 'Tỷ giá chưa đúng.', ngay_sai: 'Ngày chưa đúng: không nhập ngày tới.', thang_sai: 'Tháng chưa đúng.', cap_la: 'Cặp tiền chưa có trong danh sách.',
     sai_truong: 'Loại giá chưa đúng.', da_khoaso: 'Tỷ giá này đã dùng cho {n} dòng ở kỳ đã khóa sổ, không sửa được.', da_khoa: 'Tháng đã khóa, không sửa được.',
     thieu_lydo: 'Ghi lý do sửa.', chua_co_gia: 'Chưa có tỷ giá quản trị để khóa.', dang_lay: 'Đang lấy tỷ giá, chờ xong rồi bấm lại.',
-    khong_quyen: 'Tài khoản này chỉ được xem.'}};
+    khong_quyen: 'Tài khoản không có quyền sửa Tỷ giá.'}};
 const tgSoNgay = n => n ? hai(n) : '0';   // CDO SOAT-T126-03: chưa có giá ghi "0/13" (bản vẽ V3 "0/21"), chỉ số 1–9 mới ghi 02 chữ số
 const TG_CUM = ['tỷ giá', 'Tỷ giá', 'giá cũ', 'Giá cũ', 'chuyển khoản', 'quản trị', 'khóa sổ', 'không sửa', 'hằng ngày', 'Cài đặt', 'quy đổi', 'Lấy lại',
   'chưa có', 'Hôm nay', 'gắn nhãn', 'sửa được', 'Khóa rồi', 'thông số', 'Loại giá', 'Đang dùng', 'Lần lấy', 'lấy bây giờ', 'nhập tay', 'biểu đồ', 'lấy về',
-  'ở đây', 'dùng ngay', 'lý do', 'thử lại'];   // cụm không tách dòng (bản vẽ V3)
+  'ở đây', 'dùng ngay', 'lý do', 'thử lại', 'rồi lưu', 'dấu chấm', 'dấu phẩy', 'vừa nhập', 'Giá lệch', 'giá lệch'];   // cụm không tách dòng (bản vẽ V3; 06 cụm cuối: hộp M7-11 QĐ877)
 const tgCum = s => TG_CUM.reduce((a, c) => a.split(c).join(c.replace(/ /g, ' ')), String(s));
 (function tgCumHet(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = tgCum(o[k]); else tgCumHet(o[k]); } })(CHU_TG);
 const TG_CAP = 'MYR/VND', TG_CAC_CAP = ['MYR/VND', 'USD/VND'];   // cặp tiền chính: Bảng dữ liệu màn 07 dòng "Còn vướng"
-const TG = {d: null, bd: [], ds: [], con: false, tab: 'ngay', th: null, lay: '', lucLoi: '', dang: false, dangTai: false};
+const TG = {d: null, bd: [], ds: [], con: false, tab: 'ngay', th: null, lay: '', lucLoi: '', dang: false, dangTai: false, lech: null};
 const tgI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'], m, c || 16);
 const tgDm = iso => { if (!iso) return ''; const [, m, d] = iso.split('-'); return d + '/' + m; };   // ngày máy chủ trả (YYYY-MM-DD, không giờ)
 const tgTh = t => { if (!t) return ''; const [y, m] = t.split('-'); return m + '/' + y; };
@@ -8548,13 +8554,13 @@ async function tgLay() {
     const kq = await api('/tygia/laylai', {});
     if (kq.kq === 'dat') { TG.lay = ''; bao(bmcChu(CHU_TG.daLay, {d: tgDm(kq.ngay)}), 'xong'); await napTg(); return; }
     if (kq.kq === 'cho') { TG.lay = ''; tgVach(tgTinh()); bao(bmcChu(CHU_TG.cho, {n: hai(Math.max(1, Math.ceil(kq.con_giay / 60)))}), 'loi'); return; }   // chưa lấy được lúc này: hộp lỗi (không thêm hộp thông tin – bài đếm hopbao)
-    TG.lay = 'loi'; TG.lucLoi = tgBayGio(); tgVach(tgTinh()); bao(CHU_TG.loiBao, 'loi');
+    TG.lay = 'loi'; TG.lucLoi = tgBayGio(); tgVach(tgTinh()); bao(CHU_TG.loiBao, 'loi'); if (kq.ghi) await napTg();   // số lạ ở ô khác: ô đúng đã ghi
   } catch (e) { TG.lay = ''; tgVach(tgTinh()); bao(tgLoiChu(e), 'loi'); } }
 function tgGiaGui(v) {   // "5.880,25" | "5880.25" → "5880.25" (máy chủ đổi Decimal); sai → ''
   let s = String(v || '').trim().replace(/\s/g, '');
   if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   return /^\d+(\.\d+)?$/.test(s) ? s : ''; }
-function tgMoNhap() {
+function tgMoNhap(giu) {
   const d = TG.d, hn = d.hom_nay;
   const than = `<label class="t13 b7">${CHU_TG.cNgay}<input class="o-nhap" style="margin-top:6px" type="date" data-tg-o="ngay" value="${hn}" max="${hn}"></label>
     <label class="t13 b7">${CHU_TG.cCap}<select class="o-nhap" style="margin-top:6px" data-tg-o="cap">${TG_CAC_CAP.map(c => `<option>${c}</option>`).join('')}</select></label>
@@ -8562,7 +8568,7 @@ function tgMoNhap() {
     <label class="t13 b7">${CHU_TG.cTg}<input class="o-nhap" style="margin-top:6px" inputmode="decimal" data-tg-o="gia"></label>
     <div data-tg-lydo hidden><div class="tgv-ghi" data-tg-lydoghi></div><label class="t13 b7">${CHU_TG.cLydo}<input class="o-nhap" style="margin-top:6px" maxlength="500" data-tg-o="lydo"></label></div>`;
   bmcHop('', (ICO['07'] || '').replace(/width="\d+"/, 'width="18"').replace(/height="\d+"/, 'height="18"'), CHU_TG.nhapNgay, than, bmcChan(CHU_TG.luu, 'data-tg-luunhap'));
-  tgDoiNhap(); }
+  if (giu) tgGiu(giu); else tgDoiNhap(); }
 async function tgDoiNhap() {   // ngày + cặp đã có giá thật → hiện ô lý do (QĐ868 C)
   const o = k => $('#bmc-lop [data-tg-o="' + k + '"]'), ng = o('ngay') && o('ngay').value, cap = o('cap') && o('cap').value; if (!ng || !cap) return;
   let r = TG.bd.concat(TG.ds).find(x => x.ngay === ng && x.cap === cap && x.loai === TG.d.loai_chinh);
@@ -8572,22 +8578,50 @@ async function tgDoiNhap() {   // ngày + cặp đã có giá thật → hiện 
 async function tgLuuNhap() {
   const o = k => ($('#bmc-lop [data-tg-o="' + k + '"]') || {}).value || '', gia = tgGiaGui(o('gia'));
   if (!gia) { bao(CHU_TG.loi.gia_sai, 'loi'); return; }
+  const body = {ngay: o('ngay'), cap: o('cap'), loai: TG.d.loai_chinh, gia, lydo: o('lydo')}, l = $('#bmc-lop [data-tg-lydo]'), lg = $('#bmc-lop [data-tg-lydoghi]');
+  const giu = {o: {ngay: o('ngay'), cap: o('cap'), gia: o('gia'), lydo: o('lydo')}, an: l ? l.hidden : true, ghi: lg ? lg.textContent : ''};
   try {
-    await api('/tygia/ngay', {ngay: o('ngay'), cap: o('cap'), loai: TG.d.loai_chinh, gia, lydo: o('lydo')});
+    await api('/tygia/ngay', body);
     dongHop(); bao(CHU_TG.daLuu, 'xong'); await napTg();
-  } catch (e) { if (e.ct && e.ct.loi === 'thieu_lydo') { const k = $('#bmc-lop [data-tg-lydo]'); if (k) k.hidden = false; } bao(tgLoiChu(e), 'loi'); } }
-function tgMoThang() {
+  } catch (e) { if (e.ct && e.ct.loi === 'gia_lech') { tgHopLech({kieu: 'ngay', duong: '/tygia/ngay', body, ct: e.ct, giu}); return; }
+    if (e.ct && e.ct.loi === 'thieu_lydo') { const k = $('#bmc-lop [data-tg-lydo]'); if (k) k.hidden = false; } bao(tgLoiChu(e), 'loi'); } }
+function tgMoThang(giu) {
   const hn = TG.d.hom_nay;
   const than = `<label class="t13 b7">${CHU_TG.cThang}<input class="o-nhap" style="margin-top:6px" type="month" data-tg-o="thang" value="${hn.slice(0, 7)}" max="${hn.slice(0, 7)}"></label>
     <label class="t13 b7">${CHU_TG.cCap}<select class="o-nhap" style="margin-top:6px" data-tg-o="cap">${TG_CAC_CAP.map(c => `<option>${c}</option>`).join('')}</select></label>
     <label class="t13 b7">${CHU_TG.cTgqt}<input class="o-nhap" style="margin-top:6px" inputmode="decimal" data-tg-o="gia"></label><div class="tgv-ghi">${CHU_TG.ghiThang}</div>`;
-  bmcHop('', tgI('calendar', 'var(--xanh-chu)', 18), CHU_TG.nhapThang, than, bmcChan(CHU_TG.luu, 'data-tg-luuthang')); }
+  bmcHop('', tgI('calendar', 'var(--xanh-chu)', 18), CHU_TG.nhapThang, than, bmcChan(CHU_TG.luu, 'data-tg-luuthang')); if (giu) tgGiu(giu); }
 async function tgLuuThang() {
   const o = k => ($('#bmc-lop [data-tg-o="' + k + '"]') || {}).value || '', gia = tgGiaGui(o('gia')), th = o('thang');
   if (!gia) { bao(CHU_TG.loi.gia_sai, 'loi'); return; }
   if (!/^\d{4}-\d{2}$/.test(th)) { bao(CHU_TG.loi.thang_sai, 'loi'); return; }
-  try { await api('/tygia/quantri/' + th, {cap: o('cap'), gia}); dongHop(); bao(CHU_TG.daLuu, 'xong'); TG.th = null; await napTg(); }
-  catch (e) { bao(tgLoiChu(e), 'loi'); } }
+  const body = {cap: o('cap'), gia}, giu = {o: {thang: th, cap: o('cap'), gia: o('gia')}};
+  try { await api('/tygia/quantri/' + th, body); dongHop(); bao(CHU_TG.daLuu, 'xong'); TG.th = null; await napTg(); }
+  catch (e) { if (e.ct && e.ct.loi === 'gia_lech') { tgHopLech({kieu: 'thang', duong: '/tygia/quantri/' + th, body, ct: e.ct, giu}); return; }
+    bao(tgLoiChu(e), 'loi'); } }
+// QĐ877 M7-11: máy chủ trả gia_lech (CDA phiếu 25 mục 14.4 dòng 3) → hỏi lại; "Vẫn lưu" chỉ bấm được khi đã ghi lý do;
+// "Sửa lại" về hộp nhập, giữ chữ đã gõ, đặt con trỏ ở ô Tỷ giá (0 lời gọi máy chủ)
+function tgHopLech(k) {
+  TG.lech = k; const c = k.ct, d = tgDm(c.ngay_gan_nhat);
+  const than = `<div class="t13">${esc(bmcChu(CHU_TG.lechThan, {cap: k.body.cap, d, cu: tgSo(c.gia_gan_nhat), moi: tgSo(c.gia_moi)}))}</div>
+    <label class="t13 b7">${CHU_TG.cLydoLech}<input class="o-nhap" style="margin-top:6px" maxlength="500" data-tg-o="lydolech"></label><div class="t12 xem-chu" data-tg-lechbao hidden>${CHU_TG.lechTrong}</div>`;
+  bmcHop('', tgI('triangle-alert', 'var(--xem)', 18), esc(bmcChu(CHU_TG.lechTieu, {p: soVN(c.lech), d})), than,
+    `<button class="btn btn-phu" data-tg-sualai>${CHU_TG.suaLai}</button><button class="btn btn-chinh" data-tg-vanluu disabled>${CHU_TG.vanLuu}</button>`); }
+function tgLechO() {   // ô lý do trống → "Vẫn lưu" khóa + câu "Ghi lý do giá lệch."
+  const o = $('#bmc-lop [data-tg-o="lydolech"]'), n = $('#bmc-lop [data-tg-vanluu]'), b = $('#bmc-lop [data-tg-lechbao]'); if (!o || !n) return;
+  const trong = !o.value.trim(); n.disabled = trong; if (b) b.hidden = !trong; }
+async function tgVanLuu() {
+  const k = TG.lech, o = $('#bmc-lop [data-tg-o="lydolech"]'), ly = o ? o.value.trim() : ''; if (!k) return;
+  if (!ly) { tgLechO(); return; }
+  const lydo = k.body.lydo ? k.body.lydo + ' · ' + ly : ly;   // sửa giá đã có: giữ lý do sửa, nối lý do giá lệch
+  try { await api(k.duong, {...k.body, lydo, xacnhan_lech: true}); TG.lech = null; dongHop(); bao(CHU_TG.daLuu, 'xong'); if (k.kieu === 'thang') TG.th = null; await napTg(); }
+  catch (e) { bao(e.ct && e.ct.loi === 'thieu_lydo' ? CHU_TG.lechTrong : tgLoiChu(e), 'loi'); } }
+function tgSuaLai() { const k = TG.lech; if (!k) return; TG.lech = null; if (k.kieu === 'thang') tgMoThang(k.giu); else tgMoNhap(k.giu); }
+function tgGiu(g) {   // điền lại hộp nhập như lúc bấm Lưu
+  for (const k in g.o) { const e = $('#bmc-lop [data-tg-o="' + k + '"]'); if (e) e.value = g.o[k]; }
+  const l = $('#bmc-lop [data-tg-lydo]'); if (l && g.an !== undefined) l.hidden = g.an;
+  const t = $('#bmc-lop [data-tg-lydoghi]'); if (t && g.ghi != null) t.textContent = g.ghi;
+  const gia = $('#bmc-lop [data-tg-o="gia"]'); if (gia) { gia.focus(); gia.select(); } }
 function tgMoKhoa() {
   const d = TG.d, t = tgTh(d.hom_nay.slice(0, 7)), ds = (d.quantri || []).map(q => q.cap + ' ' + tgSo(q.gia)).join(', ');
   bmcHop('', tgI('lock', 'var(--xanh-chu)', 18), esc(bmcChu(CHU_TG.khoaHoi, {t})), `<div class="t13">${esc(bmcChu(CHU_TG.khoaThan, {ds}))}</div>`, bmcChan(CHU_TG.khoaThang, 'data-tg-luukhoa')); }
@@ -8604,8 +8638,11 @@ async function nutTg(t, d) {
   if ('tgLuunhap' in d) { await tgLuuNhap(); return true; }
   if ('tgLuuthang' in d) { await tgLuuThang(); return true; }
   if ('tgLuukhoa' in d) { await tgLuuKhoa(); return true; }
+  if ('tgVanluu' in d) { await tgVanLuu(); return true; }
+  if ('tgSualai' in d) { tgSuaLai(); return true; }
   return false; }
 document.addEventListener('change', e => { if (S.trang === '07' && e.target.closest('#bmc-lop [data-tg-o="ngay"], #bmc-lop [data-tg-o="cap"]')) tgDoiNhap(); });
+document.addEventListener('input', e => { if (S.trang === '07' && e.target.closest && e.target.closest('#bmc-lop [data-tg-o="lydolech"]')) tgLechO(); });
 addEventListener('resize', () => { if (S.trang === '07' && TG.d) { clearTimeout(TG.rs); TG.rs = setTimeout(veTg, 150); } });
 // </TG>
 

@@ -75,11 +75,12 @@ class KiemHopDongBMC(unittest.TestCase):
         self.assertNotRegex(BMC, r"<td[^>]*>\$\{esc\(d\.id\)\}")
 
     def test_chu_moi_co_danh_dau_tam(self):
-        # chữ ngoài bản vẽ GĐ 1 phải nằm trong khối CHU_BMC có chú thích TẠM (QĐ723 (2) gom 01 lần)
-        self.assertGreaterEqual(BMC.count("TẠM"), 15)
+        # chữ ngoài bản vẽ GĐ 1: chú thích TẠM (QĐ723 (2) gom 01 lần) – anh đã duyệt QĐ876 → chú thích QĐ876, không còn TẠM
+        self.assertEqual(BMC.count("TẠM"), 0)
+        self.assertGreaterEqual(BMC.count("QĐ876"), 15)
         for k in ("chuaKhaiLoai", "daXoa", "rongPhu", "maCap", "kieu2p"):
             dong = next(d for d in BMC.splitlines() if k + ":" in d)
-            self.assertIn("TẠM", dong, k)
+            self.assertIn("QĐ876", dong, k)
 
     def test_dau_kieu_moi(self):
         for cu in ("xo\u00e1", "kho\u00e1", "ho\u00e1", "hu\u1ef7", "Xo\u00e1", "Hu\u1ef7"):   # dấu kiểu cũ viết bằng mã (bài Y50 quét cả kho)
