@@ -11,6 +11,7 @@ import unittest
 
 from kiemthu.ban0110 import kn_node
 from kiemthu.ban0110.test_pd65_lenh import GIA, khoi
+from kiemthu.ban0125.test_t12501_giaodien import so_js
 
 API_CU = "const api = async (u, t) => { GOI.push(['/api' + u, t]); return {bat: t.bat}; };"
 GIA3 = GIA.replace(API_CU, """let API_FN = () => ({});
@@ -26,7 +27,7 @@ def chay(kich: str) -> dict:
     with tempfile.TemporaryDirectory() as t:
         p = f"{t}/k.js"
         with open(p, "w", encoding="utf-8") as f:
-            f.write(GIA3 + khoi(js) + "\nconst nghi = async n => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };"
+            f.write(GIA3 + so_js(js) + khoi(js) + "\nconst nghi = async n => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };"
                     "\n(async () => { const KQ = {};\n" + kich
                     + "\nprocess.stdout.write(JSON.stringify(KQ)); })().catch(e => { console.error(e.stack); process.exit(1); });\n")
         r = subprocess.run([kn_node.NODE, p], capture_output=True, text=True, encoding="utf-8", timeout=60)

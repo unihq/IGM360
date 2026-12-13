@@ -4585,9 +4585,9 @@ async function lhBoNho() {   // T125-01 /memory: mục lục sổ tri thức c�
   const tieu = '<p><b>' + esc(CHU_LH.mcTieu.replace('{tên bộ não}', kq.ten_bonao || '')) + '</b></p>';
   if (!kq.so) { lhTra(tieu + '<p>' + esc(CHU_LH.mcRong) + '</p>'); return; }
   const ten = Object.fromEntries(CHU_M9.loai), dau = m => (m.luongui ? ' · ' + CHU_BN.luonGui : '') + (m.khoa ? ' · ' + CHU_BN.khoa : '');
-  lhTra(tieu + (kq.loai || []).filter(g => g.so).map(g => '<p><b>' + esc(ten[g.loai] || g.loai) + '</b> · ' + esc(CHU_BN.soMuc.replace('{n}', String(g.so).padStart(2, '0'))) + '</p><ul>'
+  lhTra(tieu + (kq.loai || []).filter(g => g.so).map(g => '<p><b>' + esc(ten[g.loai] || g.loai) + '</b> · ' + esc(CHU_BN.soMuc.replace('{n}', soVN(g.so))) + '</p><ul>'
     + (g.muc || []).map(m => '<li>' + esc(m.noidung) + esc(dau(m)) + '</li>').join('') + '</ul>'
-    + (g.cat ? '<p>' + esc(CHU_LH.mcCat.replace('{n}', String(g.cat).padStart(2, '0'))) + '</p>' : '')).join('')); }
+    + (g.cat ? '<p>' + esc(CHU_LH.mcCat.replace('{n}', soVN(g.cat))) + '</p>' : '')).join('')); }
 // 0.12.5 T125-02 "lưu vào bộ não" (QĐ477, QĐ859 A, QĐ497; chữ S5 QĐ509; CDA phiếu 24 mục 6.38.1, 6.39): tin của Chủ có câu "lưu vào bộ
 // não" → máy chủ nạp tệp đính kèm vào kho thư mục (hoặc tài liệu kho câu trả lời liền trước) rồi chưng cất. Không nút mới (QĐ859, CDO):
 // gửi tin như thường, kết quả là bong bóng cục bộ như /memory (07-9 A) hiện sau khi lượt AI xong. Chữ S5 đã duyệt; chữ báo lỗi TẠM.
@@ -4600,7 +4600,7 @@ const CHU_LB = {dang: 'Đang chưng cất mẻ {i}/{s}', xong: 'Đã chưng cấ
     khong_tailieu: 'Chưa có tài liệu để lưu: đính kèm tệp, hoặc bảo lưu ngay sau câu trả lời có dùng tài liệu kho.',   // TẠM (S6)
     dang_hoc: 'Bộ não đang học. Thử lại sau ít phút.', chi_chu: 'Chỉ tài khoản Chủ lưu được vào bộ não.',   // TẠM
     hoan: 'Hết hạn mức AI nên chưa chưng cất được. Thử lại sau.', khac: 'Chưa chưng cất được. Thử lại sau.'}};   // TẠM
-const lbHai = n => String(n).padStart(2, '0');
+const lbHai = n => soVN(n);   // 1–9 → 02 chữ số, từ 1.000 chấm ngăn nghìn (Quychuan, CDO T125-01)
 function lbTra(ht, html) {   // chờ lượt AI của cuộc xong mới vẽ (veTin vẽ lại #ds-tin); đã sang cuộc khác → không vẽ (kết quả ở Bộ não › Tự học)
   if (D.htId !== ht) return;
   if (S.tc === 'dang') { setTimeout(() => lbTra(ht, html), 1000); return; }

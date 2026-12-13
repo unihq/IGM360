@@ -19,11 +19,16 @@ const DS = {html: '', insertAdjacentHTML(v, h) { this.html += h; }}; PHAN['#ds-t
 """)
 
 
+def so_js(js: str) -> str:
+    """Hàm hai + soVN lấy nguyên từ đầu app.js (số 1–9 → 02 chữ số, từ 1.000 chấm ngăn nghìn) – khối LENH dùng soVN."""
+    return js[js.index("const hai = "):js.index("\n", js.index("const soVN = ")) + 1] + js[js.index("\n", js.index("const soVN = ")) + 1:].split(" };\n", 1)[0] + " };\n"
+
+
 def chay(kich: str) -> dict:
     js = kn_node.doc("app.js")
     m9 = re.search(r"\n  loai: (\[\['suthat'.*?\]\]),", js).group(1)
     bn = js[js.index("const CHU_BN = {"):]
-    them = ("const CHU_M9 = {loai: " + m9 + "};\nconst CHU_BN = {luonGui: " + json.dumps(re.search(r"luonGui: '([^']*)'", bn).group(1), ensure_ascii=False)
+    them = so_js(js) + ("const CHU_M9 = {loai: " + m9 + "};\nconst CHU_BN = {luonGui: " + json.dumps(re.search(r"luonGui: '([^']*)'", bn).group(1), ensure_ascii=False)
             + ", khoa: " + json.dumps(re.search(r"\bkhoa: '([^']*)'", bn).group(1), ensure_ascii=False)
             + ", soMuc: " + json.dumps(re.search(r"soMuc: '([^']*)'", bn).group(1), ensure_ascii=False) + "};\n")
     assert API_CU in GIA
@@ -61,6 +66,17 @@ class KiemBoNhoGiaoDien(unittest.TestCase):
         self.assertNotIn("Quyết định", h)          # loại 0 mục không hiện
         self.assertNotIn("<script>", h)
         self.assertEqual(kq["bao"], [])
+
+    # CDO T125-01: số mục, số còn theo soVN – 1–9 ghi 02 chữ số, từ 1.000 chấm ngăn nghìn (không "1234")
+    def test_so_ngan_nghin(self):
+        mau = {"ten_bonao": "Bộ não chung", "so": 1254, "loai": [{"loai": "trithuc", "so": 1234, "cat": 1214, "muc": [{"noidung": "A", "luongui": False, "khoa": False}]},
+               {"loai": "suthat", "so": 20, "cat": 0, "muc": [{"noidung": "B", "luongui": False, "khoa": False}]}]}
+        kq = chay("TRA_API = " + json.dumps(mau, ensure_ascii=False) + "; lhGui('/memory'); await cho(); await cho(); KQ.html = DS.html;")
+        h = kq["html"]
+        self.assertIn("<b>Tri thức</b> · 1.234 mục đang hiệu lực", h)
+        self.assertIn("Còn 1.214 mục nữa", h)
+        self.assertIn("<b>Sự thật</b> · 20 mục đang hiệu lực", h)
+        self.assertNotIn("1234", h)
 
     def test_rong_khong_cuoc(self):
         kq = chay("D.htId = null; TRA_API = {ten_bonao: 'Bộ não chung', so: 0, loai: []}; lhGui('/memory'); await cho(); await cho();"
