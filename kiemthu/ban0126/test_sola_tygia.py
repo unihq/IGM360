@@ -173,8 +173,12 @@ class KiemLech(NenSoLa):
         r = self.c.post("/api/tygia/quantri/" + th, json={"cap": "MYR/VND", "gia": "6400"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
 
+    def gieo_truoc_xml(self, gia="6326.47"):
+        """XML mẫu ghi cứng ngày 13/12/2026: giá trước đó gieo ngày cố định 12/12/2026, không tính theo ngày máy (GitHub #429 đỏ khi chạy sang 14/12)."""
+        self.nhap({"ngay": "2026-12-12", "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": gia})
+
     def test_vcb_lech_qua_nguong_khong_ghi(self):
-        self.gieo("6326.47")
+        self.gieo_truoc_xml()
         self.phan_hoi = xml_vcb(myr=("-", "632,647.00", "6,330.00"))
         kq = tygia.lay_tygia_vcb(self.dl)
         self.assertEqual(kq["kq"], "loi")
@@ -184,7 +188,7 @@ class KiemLech(NenSoLa):
         self.assertEqual(self.sql("SELECT count(*) FROM tygia_ngay WHERE nguon = 'VCB'")[0][0], 3)
 
     def test_vcb_trong_nguong_ghi(self):
-        self.gieo("6326.47")
+        self.gieo_truoc_xml()
         self.phan_hoi = xml_vcb(myr=("-", "7,500.00", "6,330.00"))   # ≈ 18,5%
         kq = tygia.lay_tygia_vcb(self.dl)
         self.assertEqual((kq["kq"], kq["ghi"]), ("dat", 4))
