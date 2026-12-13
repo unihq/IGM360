@@ -8125,7 +8125,7 @@ const bmcGvMin = sku => { const d = (BMC.ds || []).filter(x => x.sku_id === sku 
 const bmcChu = (t, o) => String(t).replace(/\{(\w+)\}/g, (_, k) => o && o[k] != null ? o[k] : '');
 const bmcSo = n => Number(n || 0).toLocaleString('vi-VN');
 // Giữ cụm không tách dòng (Quychuan dòng 121; danh sách cụm bản vẽ V2 + "điều kiện" – CDO SOAT-T126-02 (1)); áp 01 lần cho CHU_BMC, BMC_GT, BMC_DM.
-const BMC_CUM = ['chưa ghép', 'nạp tệp', 'có thêm', 'Bộ mã', 'mã chung', 'Đang dùng', 'Ngừng dùng', 'Dùng lại', 'Bỏ ghép', 'Hoàn tác', 'Lịch sử', 'Sửa lỗi', 'lỗi gõ', 'Thay đổi', 'từ ngày', 'bản mới', 'bản cũ', 'kỳ trước', 'máy cấp', 'mã ngoài', 'cùng nguồn', 'cùng shop', 'số liệu', 'ô chọn', 'nạp mới', 'số cũ', 'tên mã', 'bất cứ', 'thành phần', 'Chủ tài khoản', 'chữ mới', 'Khu vực', 'còn trống', 'điều kiện'].sort((a, b) => b.length - a.length);
+const BMC_CUM = ['chưa ghép', 'nạp tệp', 'có thêm', 'Bộ mã', 'mã chung', 'Đang dùng', 'Ngừng dùng', 'Dùng lại', 'Bỏ ghép', 'Hoàn tác', 'Lịch sử', 'Sửa lỗi', 'lỗi gõ', 'Thay đổi', 'từ ngày', 'bản mới', 'bản cũ', 'kỳ trước', 'máy cấp', 'mã ngoài', 'cùng nguồn', 'cùng shop', 'số liệu', 'ô chọn', 'nạp mới', 'số cũ', 'tên mã', 'bất cứ', 'thành phần', 'Chủ tài khoản', 'chữ mới', 'Khu vực', 'còn trống', 'điều kiện', 'đã nạp'].sort((a, b) => b.length - a.length);
 const bmcGiuCum = s => BMC_CUM.reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), String(s));
 (function giu(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = bmcGiuCum(o[k]); else if (o[k] && typeof o[k] === 'object') giu(o[k]); } })(CHU_BMC);
 for (const b of Object.values(BMC_GT)) for (const k in b) b[k] = bmcGiuCum(b[k]);

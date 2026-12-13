@@ -180,5 +180,18 @@ class KiemDongHoThat(unittest.TestCase):
         self.assertEqual(dong_ho_that(self.VN_0100, "2026-12-01", "Asia/Tokyo")["bo_ghep"], "2026-12-14")
 
 
+class KiemCumGhiGhep(unittest.TestCase):
+    """CPO (14/12/2026), CDO đo khổ 375: câu ghiGhep xuống dòng "số đã | nạp" – giữ liền "đã nạp" (Quychuan dòng 121; chữ không đổi)."""
+
+    def test_da_nap_khong_tach(self):
+        import re
+        goc = re.search(r"^\s*ghiGhep: '([^']*)'", BMC, re.M).group(1)
+        self.assertIn("số đã nạp giữ nguyên", goc)   # chữ đã duyệt (QĐ876) giữ nguyên trong mã
+        dong = [x for x in BMC.split("\n") if x.startswith(("const BMC_CUM = ", "const bmcGiuCum = "))]
+        kq = json.loads(_node("\n".join(dong) + "\nconsole.log(JSON.stringify(bmcGiuCum(" + json.dumps(goc) + ")));"))
+        self.assertIn("đã\u00a0nạp", kq)
+        self.assertEqual(kq.replace("\u00a0", " "), goc)   # chỉ đổi dấu cách, không đổi chữ
+
+
 if __name__ == "__main__":
     unittest.main()
