@@ -192,13 +192,13 @@ class KiemLech(NenSoLa):
     def test_nguong_so_le_0_01_den_100(self):   # QĐ878, QĐ879; phiếu 25 mục 14.5 điểm 1–3, 5 (thay số nguyên 1–100)
         def dat(gt, ngay):
             return self.c.post("/api/thongso/nguong_lech_tygia", json={"giatri": gt, "hieuluc_tu": ngay}, headers=H)
-        sai = ("0", "0,00", "0,009", "100,01", "101", "-5", "abc", "1e2", "inf", "nan", "1,000", "2,345", "0,", ",5", "2.2.2")
+        sai = ("0", "0,00", "0,009", "100,01", "101", "-5", "abc", "1e2", "inf", "nan", "1,000", "2,345", "0,", ",5", "2.2.2", "0.001", "1.234")   # 02 ca cuối: tin CPO QĐ878
         for i, gt in enumerate(sai):
             r = dat(gt, f"2099-01-{i + 10:02d}")
             self.assertEqual(r.status_code, 400, gt)   # cùng đường lỗi các thông số khác (POST /thongso/{ten} → 400 + o)
             self.assertEqual(r.json()["detail"], {"loi": "Giá trị phải từ 0,01 đến 100, tối đa 02 chữ số lẻ", "o": "giatri"}, gt)
         self.assertEqual(self.sql("SELECT giatri FROM thongso WHERE ten = 'nguong_lech_tygia'"), [("20",)])   # giữ giá trị cũ
-        dung = (("0,01", "0.01"), ("2,2", "2.2"), ("3.45", "3.45"), (" 2,20 ", "2.2"), ("007", "7"), ("100,00", "100"), ("100", "100"))
+        dung = (("0,01", "0.01"), ("2,2", "2.2"), ("3.45", "3.45"), (" 2,20 ", "2.2"), ("007", "7"), ("100,00", "100"), ("100", "100"), ("02.20", "2.2"))
         for i, (gt, luu) in enumerate(dung):
             ngay = f"2099-03-{i + 10:02d}"
             self.assertEqual(dat(gt, ngay).status_code, 200, gt)
