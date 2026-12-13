@@ -250,7 +250,9 @@ class KiemManBay(NenTG):
         self.c.post("/api/tygia/ngay", json={"ngay": muigio.hom_nay(), "cap": "USD/VND", "loai": "mua_chuyenkhoan", "gia": "25380.5"},
                     headers=H)
         self.assertEqual(self.c.get("/api/mucdung", headers=H).json()["ty_gia_usd"], "25380.5")
-        self.assertEqual(self.c.get("/api/mohinh", headers=H).json()["ty_gia_usd"], "25380.5")
+        # /api/mohinh: thẻ gói dò CLI AI ở luồng nền – giả lập (0 lần gọi CLI thật, bài test_zz G14)
+        with mock.patch("maychu.web.api.dangnhap_goi.tinh_hinh_goi", return_value={"claude": [], "chatgpt": []}):
+            self.assertEqual(self.c.get("/api/mohinh", headers=H).json()["ty_gia_usd"], "25380.5")
 
     def test_doc_thang_tra_quyen_va_hom_nay(self):
         kq = self.c.get("/api/tygia", headers=H).json()
