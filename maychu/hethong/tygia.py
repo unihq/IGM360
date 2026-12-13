@@ -10,11 +10,13 @@ S4, S6.
   ROUND_HALF_UP (không dùng số thực). `ngay` = ngày trên bảng Vietcombank.
 - Gọi lại trong ngày không thêm dòng (S6): đã có (cặp, loại, ngày) thì bỏ qua; dòng "giá cũ" thì thay bằng giá thật + C20.
 - Tới giờ "Báo chưa lấy được tỷ giá" (mặc định 09:30) chưa có giá hôm nay → ghi giá gần nhất `la_giacu` = 1, `ngay_giagoc`.
-- Nhập tay / sửa: dòng đã có → sửa + 01 dòng C20; kỳ đã khóa sổ (C21 `dachot`) → `da_khoaso`. Không tính lại số đã quy đổi
+- Nhập tay / sửa: dòng đã có → sửa + 01 dòng C20 (sửa giá thật bắt buộc `lydo`, thiếu → 422 `thieu_lydo`; thay giá cũ thì
+  không cần); kỳ đã khóa sổ (C21 `dachot`) → `da_khoaso`. Không tính lại số đã quy đổi
   ở bản này (QĐ868 – phần tính lại ở 0.12.8).
 - Không gửi tin bot, không thêm loại chuông (D6 – tin bot ở 0.13.0).
 """
 import re
+import sqlite3
 import threading
 import time
 import urllib.request
@@ -266,6 +268,8 @@ def nhap_ngay(dl: dict, nguoi: dict, thumuc=None) -> dict:
             if d:
                 if d[1] == gia and d[2] == "nhaptay" and not d[3]:
                     return {"id": d[0], "trung": True}
+                if not d[3] and not lydo:
+                    raise LoiTyGia("thieu_lydo", 422)   # QĐ868 C: sửa tỷ giá đã có ghi C20, lý do bắt buộc
                 cn.execute("UPDATE tygia_ngay SET tygia = ?, nguon = 'nhaptay', la_giacu = 0, ngay_giagoc = NULL,"
                            " nguoi_nhap = ? WHERE id = ?", (gia, str(nguoi.get("khai")), d[0]))
                 c20 = _c20(cn, "tygia_ngay", d[0], "tygia", {"tygia": d[1], "nguon": d[2], "la_giacu": d[3]},
@@ -342,6 +346,30 @@ def _dong_ngay(r) -> dict:
 _COT_NGAY = "id, ngay, cap_tien, loai_gia, tygia, nguon, la_giacu, ngay_giagoc"
 
 
+def _loai_chinh(cn) -> str:
+    """Thông số P01 `loai_gia_tygia` (Loại tỷ giá dùng để quy đổi)."""
+    loai = cn.execute("SELECT giatri FROM thongso WHERE ten = 'loai_gia_tygia' AND congty_id IS NULL AND hieuluc_den IS NULL"
+                      " ORDER BY hieuluc_tu DESC LIMIT 1").fetchone()
+    return loai[0] if loai and loai[0] else "mua_chuyenkhoan"
+
+
+def gia_usd_chinh(thumuc=None) -> str | None:
+    """H11 (QĐ122): giá USD/VND gần nhất theo loại giá P01 – giao diện quy tiền AI ra đồng Việt lúc hiện, không lưu số quy đổi.
+    Chưa có giá (hoặc chưa có bảng) → None: giao diện ghi "chưa có tỷ giá"."""
+    try:
+        cn = _mo(thumuc)
+    except (sqlite3.Error, OSError):
+        return None
+    try:
+        r = cn.execute("SELECT tygia FROM tygia_ngay WHERE cap_tien = 'USD/VND' AND loai_gia = ? ORDER BY ngay DESC LIMIT 1",
+                       (_loai_chinh(cn),)).fetchone()
+        return gia_chu(r[0]) if r else None
+    except sqlite3.Error:
+        return None
+    finally:
+        cn.close()
+
+
 def doc_thang(thang: str, thumuc=None) -> dict:
     thang = _thang(thang)
     cn = _mo(thumuc)
@@ -352,11 +380,10 @@ def doc_thang(thang: str, thumuc=None) -> dict:
               for r in cn.execute("SELECT id, thang, cap_tien, tygia, da_khoa FROM tygia_quantri WHERE thang = ?"
                                   " ORDER BY cap_tien", (thang,))]
         khoaso = _khoaso(cn, thang + "-01")
-        loai = cn.execute("SELECT giatri FROM thongso WHERE ten = 'loai_gia_tygia' AND congty_id IS NULL AND hieuluc_den IS NULL"
-                          " ORDER BY hieuluc_tu DESC LIMIT 1").fetchone()
+        loai = _loai_chinh(cn)
     finally:
         cn.close()
-    return {"ngay": ngay, "quantri": qt, "khoaso": khoaso, "loai_chinh": loai[0] if loai else "mua_chuyenkhoan",
+    return {"ngay": ngay, "quantri": qt, "khoaso": khoaso, "loai_chinh": loai,
             "gio_lay": _gio_lich(LICH_LAY, thumuc), "gio_bao": _gio_lich(LICH_BAO, thumuc)}
 
 

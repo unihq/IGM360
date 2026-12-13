@@ -93,6 +93,7 @@ function ve() {
     nutDn.classList.toggle('dang', S.lv === 'dang'); }
   if (S.g === '01') dongTacLv();   // 0.8.9: linh vật màn 01
   datDauMan();   // 0.10.1 (QĐ671 (4)): đầu màn ngoài vùng cuộn
+  $$('#tg-vach').forEach(e => e.hidden = S.trang !== '07');   // 0.12.6 T126-03: thanh báo tỷ giá chỉ ở màn 07
   if (S.xem === 'mb') { const t = $('nav.tab-duoi'); if (t) document.documentElement.style.setProperty('--cao-tab', t.getBoundingClientRect().height + 'px'); }   // 0.10.1 PD08 (QĐ677): ô nhập bám trên thanh tab; cao thật, không làm tròn (SOAT-GD-0101 (02))
   doiViTri();   // 0.10.1: cụm chuông · âm thanh · chế độ màu cuối hàng đầu màn
   if (S.trang === '08') { veCot(); if (XT) veXem(XT.muon); }   // 0.10.1 PD10, PD11: độ rộng / thu gọn cột hội thoại đã nhớ; 0.11.0 PD117 khung xem
@@ -741,6 +742,7 @@ async function vaoPhanMem() {
   if (S.trang === '09') napTab();
   if (S.trang === '11') napNguon();
   if (S.trang === '06') napBmc();   // 0.12.6 T126-02
+  if (S.trang === '07') napTg();   // 0.12.6 T126-03
 }
 // ---- Chuông thông báo bước 1 (QĐ165, bản vẽ Z7b): số = dòng Mới (sau mốc đọc); nhóm Mới rồi Đã xem, còn mở
 const MAU_TB = {do: ['do-n', 'var(--canh)'], xem: ['xem-n', 'var(--xem)'], tin: ['tin-n', 'var(--xanh-chu)']};
@@ -1698,7 +1700,7 @@ const logoGoi = g => g === 'claude'
   : '<span class="logo-o" data-hang="ChatGPT" title="ChatGPT" style="width:40px;height:40px">' + ICON.logo_chatgpt + '</span>';   // QĐ92: logo gốc OpenAI – Sáng đen, Tối trắng bằng CSS (QĐ688, PD29)
 const usd = v => Number(v || 0).toFixed(2).replace('.', ',') + '&nbsp;USD';
 // Tiền đủ 02 cột (QĐ50, QĐ122): USD kèm đồng Việt tham khảo; chưa có tỷ giá (trước ngày 18) thì ghi rõ.
-const vnd = (v, tg) => tg ? '≈&nbsp;' + soVN(Math.round(Number(v || 0) * tg / 1000) * 1000) + '&nbsp;đ tham&nbsp;khảo' : 'chưa có tỷ&nbsp;giá';
+const vnd = (v, tg) => tg ? '≈&nbsp;' + String(Math.round(Number(v || 0) * Number(tg) / 1000) * 1000).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '&nbsp;đ tham&nbsp;khảo' : 'chưa có tỷ&nbsp;giá';   // 0.12.6 H11: số tiền không đệm 0 ("≈ 0 đ", không "00 đ")
 // N09: dòng dưới "Tài khoản 1": lúc đăng nhập gói (F04); chưa có dòng nào là đăng nhập lúc cài máy.
 const dnLuc = x => !x.dangnhap_luc ? 'Đăng nhập lúc cài&nbsp;máy'
   : Date.now() - Date.parse(x.dangnhap_luc) < 10 * 60e3 ? 'Vừa đăng nhập' : 'Đăng nhập lúc&nbsp;' + esc(luc(x.dangnhap_luc));
@@ -6071,7 +6073,7 @@ function veMucDung() {
         : '<div class="md-ph">' + C.dinhP(Math.round(tl * 100), fTok(k.dinh), kh) + '</div><div class="md-ph">' + C.chuaTran + '</div>');
   }
   h += '</div><div class="md-os"><div class="md-tn">' + icoMau(ICON['circle-dollar-sign'] || ICON.wallet || ICON['receipt'] || '', 'var(--phu)', 16) + C.chiPhi(k.thang) + '</div>'
-    + '<div class="md-so">' + fUsd(k.tien_thang) + ' USD<span class="md-tag">' + C.tamTinh + '</span></div><div class="md-ph">' + C.chiTiet(fUsd(k.phi_goi), fUsd(k.tien_api)) + '</div>'
+    + '<div class="md-so">' + fUsd(k.tien_thang) + ' USD<span class="md-tag">' + C.tamTinh + '</span></div><div class="md-ph">' + vnd((k.tien_thang || 0) / 1e6, k.ty_gia_usd) + '</div><div class="md-ph">' + C.chiTiet(fUsd(k.phi_goi), fUsd(k.tien_api)) + '</div>'   // H11 (QĐ122): đồng Việt tham khảo lúc hiện
     + '<div class="md-ph">' + C.hmThang(k.tran_tien_thang) + '</div></div></div>';
   if (typeof mdTsHtml === 'function') h += mdTsHtml();   // T10-14: dưới 03 ô số (bản vẽ VD3_03)
   // biểu đồ 1: cửa sổ 05 giờ tại mỗi giờ
@@ -6670,8 +6672,9 @@ document.addEventListener('click', async ev => {
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !t.closest('.tha')) dongTha();
   if (d.set) { const [k, v] = d.set.split(':'); S[k] = v; }
   else if (D.anToan && ((d.trang && d.trang !== '09') || (d.tab && d.tab !== 'capnhat'))) { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
-  else if (d.trang) { if (S.g !== '01') { S.trang = d.trang; dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); if (d.trang === '09') napTab(); if (d.trang === '13') napMoHinh(); if (d.trang === '08') napTroChuyen(); if (d.trang === '27') napKynang(); if (d.trang === '11') napNguon(); if (d.trang === 'bn') napBn(); if (d.trang === '06') napBmc(); } }   // KH-090 2.2 (a): khổ máy tính cuộn ở .cuon-trong
+  else if (d.trang) { if (S.g !== '01') { S.trang = d.trang; dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); if (d.trang === '09') napTab(); if (d.trang === '13') napMoHinh(); if (d.trang === '08') napTroChuyen(); if (d.trang === '27') napKynang(); if (d.trang === '11') napNguon(); if (d.trang === 'bn') napBn(); if (d.trang === '06') napBmc(); if (d.trang === '07') napTg(); } }   // KH-090 2.2 (a): khổ máy tính cuộn ở .cuon-trong
   else if (S.trang === '27' && await nutKynang(t, d)) { /* 0.11.0 PD24: màn 27 Kỹ năng, quy tắc */ }
+  else if (S.trang === '07' && await nutTg(t, d)) { /* 0.12.6 T126-03: màn 07 Tỷ giá (khối <TG>) */ }
   else if (S.trang === '06' && await nutBmc(t, d)) { /* 0.12.6 T126-02: màn 06 Bộ mã chung (khối <BMC>) */ }
   else if (S.trang === '11' && await nutNguon(t, d)) { /* 0.12.1a T121a-05: thẻ Drive màn 11 */ }
   else if (S.trang === '13' && await nutTtd(t, d)) { /* 0.11.0 PD94, PD95: Thứ tự dùng màn 13 */ }
@@ -8374,6 +8377,201 @@ document.addEventListener('scroll', ev => { const c = ev.target; if (!c.matches 
   if (c.scrollTop + c.clientHeight > c.scrollHeight - 80 && bmcLoc().length > BMC.hien) { BMC.hien += 100; veBmc(); } }, true);
 addEventListener('resize', () => { if (S.trang === '06' && BMC.th) veBmc(); });
 // </BMC>
+// <TG> 0.12.6 T126-03 màn 07 Tỷ giá – bản vẽ V3 của CDO (lớp tgv-*; QĐ91 bản vẽ GĐ 1, QĐ685 danh sách cuộn riêng, Quychuan 5.10 thanh báo).
+// Căn cứ: QĐ50 (tỷ giá quản trị tháng nhập tay, khóa), QĐ93 (Vietcombank, giờ đọc từ lịch), QĐ868 C (sửa giá ghi lý do), QĐ871 (giữ nút Nhập tay);
+// Bảng dữ liệu màn 07: cặp tiền chính MYR/VND, biểu đồ 14 ngày theo loại giá thông số P01, ô tháng: tỷ giá quản trị, khóa chưa, số ngày có giá.
+// Dòng nhắc khóa ngày 01 ẩn tới 0.13.0 (tin bot, QĐ626). Máy chủ: /api/tygia… (maychu/hethong/tygia.py).
+const CHU_TG = {   // chữ bản vẽ đã duyệt (QĐ91 + V3); TẠM = chữ mới chờ anh duyệt, gom cuối bản (QĐ723 (2))
+  nhapThang: 'Nhập tỷ giá tháng', nhapNgay: 'Nhập tỷ giá ngày', layLai: 'Lấy lại từ Vietcombank', tay: 'Nhập tay',
+  baoB: 'Hôm nay {d} chưa có tỷ giá {cap}.', baoP: 'Lần lấy {g} từ Vietcombank chưa được. Đang dùng giá {dg}, gắn nhãn giá cũ.',
+  choP: 'Giá lấy lúc {g} hằng ngày từ Vietcombank.',   // TẠM: chưa tới giờ lấy
+  thuP: 'Lần lấy {g} từ Vietcombank chưa được, đang thử lại.',   // TẠM: giữa giờ lấy và giờ báo
+  bd: '{cap} · {loai} · 14 ngày', bdGhi: 'Loại giá theo thông số "Loại tỷ giá dùng để quy đổi" ở mục Cài đặt.', giaCu: 'Giá cũ · giá {d}',
+  thang: 'Tháng {t}', tgqt: 'Tỷ giá quản trị {cap}', tt: 'Trạng thái', chuaKhoa: 'Chưa khóa', daKhoa: 'Đã khóa', ngayCo: 'Ngày có giá', ngaySo: '{n}/{t} ngày',
+  gio: 'Lấy giá {g} hằng ngày', khoaThang: 'Khóa tháng', tabNgay: 'Tỷ giá ngày', tabThang: 'Tỷ giá quản trị tháng',
+  ghiThang: 'Khóa khi khóa sổ; tháng đã khóa không sửa được',
+  cNgay: 'Ngày', cCap: 'Cặp tiền', cLoai: 'Loại giá', cTg: 'Tỷ giá', cNguon: 'Nguồn', cNhan: 'Nhãn', cThang: 'Tháng', cTgqt: 'Tỷ giá quản trị',
+  loai: {mua_chuyenkhoan: 'Mua chuyển khoản', ban: 'Bán'},   // ban: TẠM
+  nguon: {VCB: 'Vietcombank', nhaptay: 'Nhập tay'}, dangTai: 'Đang tải thêm…',
+  khoaHoi: 'Khóa tỷ giá tháng {t}?', khoaThan: 'Tỷ giá quản trị {ds}. Khóa rồi không sửa được.', huy: 'Hủy', luu: 'Lưu', loaiGhi: 'Theo thông số ở mục Cài đặt',
+  trongB: 'Chưa có tỷ giá nào.', trongP: 'Lần lấy đầu lúc {g} từ Vietcombank. Cần dùng ngay thì lấy bây giờ hoặc nhập tay.', layNgay: 'Lấy từ Vietcombank',
+  bdTrong: 'Chưa có giá để vẽ biểu đồ', dangLay: 'Đang lấy…', loiP: 'Lần lấy lúc {g} từ Vietcombank chưa được. Lấy lại hoặc nhập tay.',
+  loiBao: 'Không lấy được tỷ giá từ Vietcombank.', dsTrong: 'Chưa có tỷ giá ngày', dsTrongP: 'Giá lấy về hoặc nhập tay sẽ hiện ở đây.',
+  // TẠM (ngoài bản vẽ): hộp tháng, lý do sửa, câu báo, câu lỗi
+  thTrong: 'Chưa có tỷ giá quản trị tháng', cLydo: 'Lý do sửa', lydoGhi: 'Ngày này đã có giá {g}. Sửa thì ghi lý do.',
+  daLuu: 'Đã lưu.', daLay: 'Đã lấy tỷ giá ngày {d}.', cho: 'Vietcombank chỉ cho lấy 01 lần / 05 phút. Thử lại sau {n} phút.', daKhoaBao: 'Đã khóa tỷ giá tháng {t}.',
+  loi: {gia_sai: 'Tỷ giá chưa đúng.', ngay_sai: 'Ngày chưa đúng: không nhập ngày tới.', thang_sai: 'Tháng chưa đúng.', cap_la: 'Cặp tiền chưa có trong danh sách.',
+    sai_truong: 'Loại giá chưa đúng.', da_khoaso: 'Tháng này đã khóa sổ, không sửa được tỷ giá.', da_khoa: 'Tháng đã khóa, không sửa được.',
+    thieu_lydo: 'Ghi lý do sửa.', chua_co_gia: 'Chưa có tỷ giá quản trị để khóa.', dang_lay: 'Đang lấy tỷ giá, chờ xong rồi bấm lại.',
+    khong_quyen: 'Tài khoản này chỉ được xem.'}};
+const TG_CUM = ['tỷ giá', 'Tỷ giá', 'giá cũ', 'Giá cũ', 'chuyển khoản', 'quản trị', 'khóa sổ', 'không sửa', 'hằng ngày', 'Cài đặt', 'quy đổi', 'Lấy lại',
+  'chưa có', 'Hôm nay', 'gắn nhãn', 'sửa được', 'Khóa rồi', 'thông số', 'Loại giá', 'Đang dùng', 'Lần lấy', 'lấy bây giờ', 'nhập tay', 'biểu đồ', 'lấy về',
+  'ở đây', 'dùng ngay', 'lý do', 'thử lại'];   // cụm không tách dòng (bản vẽ V3)
+const tgCum = s => TG_CUM.reduce((a, c) => a.split(c).join(c.replace(/ /g, ' ')), String(s));
+(function tgCumHet(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = tgCum(o[k]); else tgCumHet(o[k]); } })(CHU_TG);
+const TG_CAP = 'MYR/VND', TG_CAC_CAP = ['MYR/VND', 'USD/VND'];   // cặp tiền chính: Bảng dữ liệu màn 07 dòng "Còn vướng"
+const TG = {d: null, bd: [], ds: [], con: false, tab: 'ngay', th: null, lay: '', lucLoi: '', dang: false, dangTai: false};
+const tgI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'], m, c || 16);
+const tgDm = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+const tgTh = t => t ? t.slice(5, 7) + '/' + t.slice(0, 4) : '';
+const tgSo = g => g == null || g === '' ? '—' : soVN(Number(g));
+const tgLui = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+const tgBayGio = () => gio(new Date().toISOString());
+function tgLoiChu(e) { const k = e && e.ct && e.ct.loi; return CHU_TG.loi[k] || (e && e.message) || 'Có lỗi'; }
+async function napTg() {
+  if (TG.dang) return; TG.dang = true;
+  try {
+    const d = await api('/tygia'), hn = d.hom_nay;
+    const [bd, ds] = await Promise.all([api('/tygia/ngay?tu=' + tgLui(hn, 13) + '&den=' + hn), api('/tygia/ngay?gioi=20')]);
+    TG.d = d; TG.bd = bd.ds || []; TG.ds = ds.ds || []; TG.con = !!ds.con;
+    if (TG.tab === 'thang') TG.th = await api('/tygia/thang');
+  } catch (e) { TG.dang = false; bao(tgLoiChu(e), 'loi'); return; }
+  TG.dang = false; veTg(); }
+function tgTinh() {   // trạng thái hôm nay của cặp chính: du | thieu (cu = dòng giá cũ) | trong (chưa có giá nào)
+  const d = TG.d, hn = d.hom_nay;
+  if (!TG.bd.length && !TG.ds.length) return {tt: 'trong'};
+  const r = TG.bd.find(x => x.ngay === hn && x.cap === TG_CAP && x.loai === d.loai_chinh);
+  if (r && !r.la_giacu) return {tt: 'du'};
+  return {tt: 'thieu', cu: r && r.la_giacu ? r : null}; }
+function tgVach(k) {
+  $$('#tg-vach').forEach(e => e.remove());
+  if (k.tt === 'du') return;
+  const d = TG.d, g = d.gio_lay || '', dang = TG.lay === 'dang', loi = TG.lay === 'loi';
+  const b = k.tt === 'trong' ? CHU_TG.trongB : bmcChu(CHU_TG.baoB, {d: tgDm(d.hom_nay), cap: TG_CAP});
+  const p = loi ? bmcChu(CHU_TG.loiP, {g: TG.lucLoi}) : !g ? '' : k.tt === 'trong' ? bmcChu(CHU_TG.trongP, {g}) : k.cu ? bmcChu(CHU_TG.baoP, {g, dg: tgDm(k.cu.ngay_giagoc)})
+    : bmcChu(tgBayGio() < g ? CHU_TG.choP : d.gio_bao && tgBayGio() >= d.gio_bao ? CHU_TG.loiP : CHU_TG.thuP, {g});   // qua giờ báo: không còn tự thử
+  const nut = !d.duoc_sua ? '' : `<div class="tgv-vn">${dang ? `<button class="btn btn-phu nho dang" disabled>${tgI('loader', 'var(--chu)')}${CHU_TG.dangLay}</button>`
+    : `<button class="btn btn-phu nho" data-tg-lay>${tgI('download', 'var(--chu)')}${k.tt === 'trong' && !loi ? CHU_TG.layNgay : CHU_TG.layLai}</button>`}<button class="btn btn-chinh nho" data-tg-nhap>${CHU_TG.tay}</button></div>`;
+  const h = `<div class="vach" id="tg-vach">${tgI('circle-alert', 'var(--xem)', 18)}<span class="f1"><b style="color:var(--xem)">${esc(b)}</b> ${esc(p)}</span>${nut}</div>`;
+  if (S.xem === 'mb') { const dau = $('#p07 > .dau-trang'); if (dau) dau.insertAdjacentHTML('afterend', h); } else { const o = $('#dau-man'); if (o) o.insertAdjacentHTML('afterend', h); } }
+function tgBieuDo(k) {
+  const d = TG.d, v = TG.bd.filter(x => x.cap === TG_CAP && x.loai === d.loai_chinh).sort((a, b) => a.ngay < b.ngay ? -1 : 1);
+  const tieu = bmcChu(CHU_TG.bd, {cap: TG_CAP, loai: CHU_TG.loai[d.loai_chinh] || d.loai_chinh});
+  const dau = `<div class="tgv-kd">${tgI('trending-up', 'var(--xanh-chu)')}<span>${esc(tieu)}</span></div>`;
+  if (!v.length) return `<div class="the tgv-k tgv-bd">${dau}<div class="tgv-trong">${tgI('trending-up', 'var(--phu)', 28)}<span>${CHU_TG.bdTrong}</span></div><div class="tgv-ghi">${CHU_TG.bdGhi}</div></div>`;
+  const so = v.map(x => Number(x.gia)), n = so.length, lo = Math.min(...so), hi = Math.max(...so), du = Math.max((hi - lo) * 0.1, 1);
+  const W = 600, H = 120, x = i => n === 1 ? W / 2 : 8 + i * (W - 16) / (n - 1), y = s => 8 + (hi + du - s) * (H - 30) / (hi - lo + 2 * du);
+  const duong = so.map((s, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(s).toFixed(1)).join(' ');
+  const moc = [...new Set([0, 3, 6, 9, n - 1].filter(i => i < n))];
+  const cuoi = v[n - 1], cu = cuoi.la_giacu ? `<span class="tgv-nhan">${esc(bmcChu(CHU_TG.giaCu, {d: tgDm(cuoi.ngay_giagoc)}))}</span>` : '';
+  const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(tieu)}"><path d="${duong} L ${x(n - 1).toFixed(1)} ${H - 22} L ${x(0).toFixed(1)} ${H - 22} Z" fill="rgba(var(--xanh-rgb),.08)" stroke="none"/><path d="${duong}" fill="none" stroke="var(--h-chinh)" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="0" x2="${W}" y1="${H - 22}" y2="${H - 22}" stroke="var(--ke)" vector-effect="non-scaling-stroke"/></svg>`;
+  return `<div class="the tgv-k tgv-bd">${dau}<div class="tgv-so"><b>${tgSo(cuoi.gia)}</b>${cu}</div>${svg}<div class="tgv-truc">${moc.map(i => '<span>' + tgDm(v[i].ngay) + '</span>').join('')}</div><div class="tgv-ghi">${CHU_TG.bdGhi}</div></div>`; }
+function tgThe() {
+  const d = TG.d, hn = d.hom_nay, qt = d.quantri || [], q = qt.find(x => x.cap === TG_CAP), khoa = qt.length > 0 && qt.every(x => x.khoa);
+  const n = new Set((d.ngay || []).filter(x => !x.la_giacu).map(x => x.ngay)).size, t = Number(hn.slice(8, 10)), pt = t ? Math.min(100, Math.round(n * 100 / t)) : 0;
+  const nut = d.duoc_sua ? `<button class="btn btn-phu nho" data-tg-khoa${!qt.length || khoa ? ' disabled' : ''}>${tgI('lock', 'var(--chu)')}${CHU_TG.khoaThang}</button>` : '';
+  const g = d.gio_lay ? `<span class="tgv-ghi">${tgI('clock', 'var(--phu)', 14)}<span>${esc(bmcChu(CHU_TG.gio, {g: d.gio_lay}))}</span></span>` : '<span class="tgv-ghi"></span>';
+  return `<div class="the tgv-k tgv-th"><div class="tgv-kd">${tgI('calendar', 'var(--xanh-chu)')}<span>${esc(bmcChu(CHU_TG.thang, {t: tgTh(hn.slice(0, 7))}))}</span></div>
+    <div class="kv"><span>${esc(bmcChu(CHU_TG.tgqt, {cap: TG_CAP}))}</span><b>${tgSo(q && q.gia)}</b></div>
+    <div class="kv"><span>${CHU_TG.tt}</span><b style="color:${khoa ? 'var(--phu)' : 'var(--xem)'}">${khoa ? CHU_TG.daKhoa : CHU_TG.chuaKhoa}</b></div>
+    <div class="kv"><span>${CHU_TG.ngayCo}</span><b>${esc(bmcChu(CHU_TG.ngaySo, {n: hai(n), t: hai(t)})).replace(' ngày', '&nbsp;ngày')}</b></div><div class="xh-n" style="height:6px"><div style="width:${pt}%"></div></div>
+    <div class="tgv-chan">${g}${nut}</div></div>`; }
+function tgDsHtml() {
+  if (TG.tab === 'thang') {
+    const r = ((TG.th || {}).ds || []).flatMap(t => t.quantri.map(q => [t.thang, q]));
+    if (!r.length) return `<div class="tgv-trong">${(ICO['07'] || '').replace(/width="\d+"/, 'width="28"').replace(/height="\d+"/, 'height="28"')}<b>${CHU_TG.thTrong}</b></div>`;
+    return `<table class="tgv-bg"><thead><tr><th>${CHU_TG.cThang}</th><th>${CHU_TG.cCap}</th><th class="so">${CHU_TG.cTgqt}</th><th>${CHU_TG.tt}</th></tr></thead><tbody>${r.map(([t, q]) => `<tr><td>${tgTh(t)}</td><td>${esc(q.cap)}</td><td class="so">${tgSo(q.gia)}</td><td><span class="tgv-kh" style="color:${q.khoa ? 'var(--phu)' : 'var(--xem)'}">${tgI('lock', q.khoa ? 'var(--phu)' : 'var(--xem)', 14)}${q.khoa ? CHU_TG.daKhoa : CHU_TG.chuaKhoa}</span></td></tr>`).join('')}</tbody></table>`; }
+  if (!TG.ds.length) return `<div class="tgv-trong">${(ICO['07'] || '').replace(/width="\d+"/, 'width="28"').replace(/height="\d+"/, 'height="28"')}<b>${CHU_TG.dsTrong}</b><span>${CHU_TG.dsTrongP}</span></div>`;
+  const dong = TG.ds.map(r => `<tr><td>${tgDm(r.ngay)}</td><td>${esc(r.cap)}</td><td class="so">${tgSo(r.gia)}</td><td>${r.la_giacu ? `<span class="tgv-nhan">${esc(bmcChu(CHU_TG.giaCu, {d: tgDm(r.ngay_giagoc)}))}</span>` : ''}</td><td>${esc(CHU_TG.nguon[r.nguon] || r.nguon || '')}</td><td>${esc(CHU_TG.loai[r.loai] || r.loai)}</td></tr>`);
+  if (TG.con) dong.push(`<tr data-tg-tai><td colspan="6" class="tai">${CHU_TG.dangTai}</td></tr>`);
+  return `<table class="tgv-bg"><thead><tr><th>${CHU_TG.cNgay}</th><th>${CHU_TG.cCap}</th><th class="so">${CHU_TG.cTg}</th><th>${CHU_TG.cNhan}</th><th>${CHU_TG.cNguon}</th><th>${CHU_TG.cLoai}</th></tr></thead><tbody>${dong.join('')}</tbody></table>`; }
+function veTg() {
+  const p = $('#p07'); if (!p || !TG.d) return;
+  const mb = S.xem === 'mb', dau = $('#p07 > .dau-trang') || $('#dau-man > .dau-trang[data-cua="p07"]'), k = tgTinh();
+  [...p.children].forEach(c => { if (!c.classList.contains('dau-trang')) c.remove(); });
+  $$('.tgv-nut').forEach(e => e.remove());
+  if (dau && TG.d.duoc_sua) dau.insertAdjacentHTML('beforeend', `<div class="tgv-nut"><button class="btn btn-phu" data-tg-nhapthang>${tgI('calendar', 'var(--chu)')}${CHU_TG.nhapThang}</button><button class="btn btn-chinh" data-tg-nhap>${tgI('plus', 'var(--chu-tren-nut)')}${CHU_TG.nhapNgay}</button></div>`);
+  tgVach(k);
+  const ds = `<div class="the tgv-ds"><div class="tabs"><button class="tab${TG.tab === 'thang' ? '' : ' on'}" data-tg-tab="ngay">${CHU_TG.tabNgay}</button><button class="tab${TG.tab === 'thang' ? ' on' : ''}" data-tg-tab="thang">${CHU_TG.tabThang}</button></div>${TG.tab === 'thang' ? `<div class="tgv-dg">${CHU_TG.ghiThang}</div>` : ''}<div class="tgv-cuon">${tgDsHtml()}</div></div>`;
+  p.insertAdjacentHTML('beforeend', `<div class="tgv-h1">${tgBieuDo(k)}${tgThe()}</div>` + ds);
+  p.classList.remove('hep'); const hep = !mb && p.clientWidth > 0 && p.clientWidth < 760; p.classList.toggle('hep', hep);
+  if (hep && dau) { const n = dau.querySelector('.tgv-nut'); if (n) p.prepend(n); }
+  $$('#tg-vach').forEach(v => v.classList.toggle('hep', hep));
+  tgCao(); tgTheoDoi(); }
+function tgCao() {   // Chân khối: trang cao tới đáy vùng cuộn, danh sách giãn và cuộn bên trong (máy tính); điện thoại cuộn cả trang
+  const p = $('#p07'); if (!p || p.hidden) return;
+  if (S.xem === 'mb') { p.style.height = ''; return; }
+  p.style.height = ''; const top = p.getBoundingClientRect().top;
+  let vc = p.parentElement; while (vc && vc !== document.body) { const o = getComputedStyle(vc).overflowY; if (o === 'auto' || o === 'scroll') break; vc = vc.parentElement; }
+  const r = vc && vc !== document.body ? vc.getBoundingClientRect() : null;
+  const day = r ? r.top + vc.clientTop + vc.clientHeight - parseFloat(getComputedStyle(vc).paddingBottom) : innerHeight;
+  const h1 = p.querySelector('.tgv-h1'), n = p.querySelector(':scope > .tgv-nut');
+  p.style.height = Math.max(day - top, (h1 ? h1.offsetHeight : 0) + (n ? n.offsetHeight + 16 : 0) + 16 + 24 + 40 + 200) + 'px';
+  const c = p.querySelector('.tgv-cuon'); if (c) { const f = () => c.classList.toggle('mep-d', c.scrollTop + c.clientHeight < c.scrollHeight - 1); f(); c.onscroll = f; } }
+function tgTheoDoi() {   // "Đang tải thêm…" lọt vào khung nhìn → tải 20 ngày cũ hơn (QĐ685)
+  if (TG.io) TG.io.disconnect(); const t = $('#p07 [data-tg-tai]'); if (!t || typeof IntersectionObserver === 'undefined') return;
+  TG.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) tgThem(); }, {root: S.xem === 'mb' ? null : $('#p07 .tgv-cuon')}); TG.io.observe(t); }
+async function tgThem() {
+  if (TG.dangTai || !TG.con || !TG.ds.length) return; TG.dangTai = true;
+  try { const kq = await api('/tygia/ngay?gioi=20&truoc=' + TG.ds[TG.ds.length - 1].ngay); TG.ds = TG.ds.concat(kq.ds || []); TG.con = !!kq.con; }
+  catch (e) { TG.con = false; bao(tgLoiChu(e), 'loi'); }
+  TG.dangTai = false; const c = $('#p07 .tgv-cuon'); if (c && TG.tab === 'ngay') { const y = c.scrollTop; c.innerHTML = tgDsHtml(); c.scrollTop = y; tgTheoDoi(); } }
+async function tgLay() {
+  TG.lay = 'dang'; tgVach(tgTinh());
+  try {
+    const kq = await api('/tygia/laylai', {});
+    if (kq.kq === 'dat') { TG.lay = ''; bao(bmcChu(CHU_TG.daLay, {d: tgDm(kq.ngay)}), 'xong'); await napTg(); return; }
+    if (kq.kq === 'cho') { TG.lay = ''; tgVach(tgTinh()); bao(bmcChu(CHU_TG.cho, {n: hai(Math.max(1, Math.ceil(kq.con_giay / 60)))}), 'loi'); return; }   // chưa lấy được lúc này: hộp lỗi (không thêm hộp thông tin – bài đếm hopbao)
+    TG.lay = 'loi'; TG.lucLoi = tgBayGio(); tgVach(tgTinh()); bao(CHU_TG.loiBao, 'loi');
+  } catch (e) { TG.lay = ''; tgVach(tgTinh()); bao(tgLoiChu(e), 'loi'); } }
+function tgGiaGui(v) {   // "5.880,25" | "5880.25" → "5880.25" (máy chủ đổi Decimal); sai → ''
+  let s = String(v || '').trim().replace(/\s/g, '');
+  if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return /^\d+(\.\d+)?$/.test(s) ? s : ''; }
+function tgMoNhap() {
+  const d = TG.d, hn = d.hom_nay;
+  const than = `<label class="t13 b7">${CHU_TG.cNgay}<input class="o-nhap" style="margin-top:6px" type="date" data-tg-o="ngay" value="${hn}" max="${hn}"></label>
+    <label class="t13 b7">${CHU_TG.cCap}<select class="o-nhap" style="margin-top:6px" data-tg-o="cap">${TG_CAC_CAP.map(c => `<option>${c}</option>`).join('')}</select></label>
+    <div class="t13"><b>${CHU_TG.cLoai}</b><div class="tgv-chi">${CHU_TG.loai[d.loai_chinh] || esc(d.loai_chinh)}</div><div class="tgv-ghi" style="margin-top:4px">${CHU_TG.loaiGhi}</div></div>
+    <label class="t13 b7">${CHU_TG.cTg}<input class="o-nhap" style="margin-top:6px" inputmode="decimal" data-tg-o="gia"></label>
+    <div data-tg-lydo hidden><div class="tgv-ghi" data-tg-lydoghi></div><label class="t13 b7">${CHU_TG.cLydo}<input class="o-nhap" style="margin-top:6px" maxlength="500" data-tg-o="lydo"></label></div>`;
+  bmcHop('', (ICO['07'] || '').replace(/width="\d+"/, 'width="18"').replace(/height="\d+"/, 'height="18"'), CHU_TG.nhapNgay, than, bmcChan(CHU_TG.luu, 'data-tg-luunhap'));
+  tgDoiNhap(); }
+async function tgDoiNhap() {   // ngày + cặp đã có giá thật → hiện ô lý do (QĐ868 C)
+  const o = k => $('#bmc-lop [data-tg-o="' + k + '"]'), ng = o('ngay') && o('ngay').value, cap = o('cap') && o('cap').value; if (!ng || !cap) return;
+  let r = TG.bd.concat(TG.ds).find(x => x.ngay === ng && x.cap === cap && x.loai === TG.d.loai_chinh);
+  if (!r && ng < tgLui(TG.d.hom_nay, 13)) { try { r = ((await api('/tygia/ngay?tu=' + ng + '&den=' + ng)).ds || []).find(x => x.cap === cap && x.loai === TG.d.loai_chinh); } catch (e) { r = null; } }
+  const k = $('#bmc-lop [data-tg-lydo]'); if (!k) return; k.hidden = !(r && !r.la_giacu);
+  const g = $('#bmc-lop [data-tg-lydoghi]'); if (g) g.textContent = r ? bmcChu(CHU_TG.lydoGhi, {g: tgSo(r.gia)}) : ''; }
+async function tgLuuNhap() {
+  const o = k => ($('#bmc-lop [data-tg-o="' + k + '"]') || {}).value || '', gia = tgGiaGui(o('gia'));
+  if (!gia) { bao(CHU_TG.loi.gia_sai, 'loi'); return; }
+  try {
+    await api('/tygia/ngay', {ngay: o('ngay'), cap: o('cap'), loai: TG.d.loai_chinh, gia, lydo: o('lydo')});
+    dongHop(); bao(CHU_TG.daLuu, 'xong'); await napTg();
+  } catch (e) { if (e.ct && e.ct.loi === 'thieu_lydo') { const k = $('#bmc-lop [data-tg-lydo]'); if (k) k.hidden = false; } bao(tgLoiChu(e), 'loi'); } }
+function tgMoThang() {
+  const hn = TG.d.hom_nay;
+  const than = `<label class="t13 b7">${CHU_TG.cThang}<input class="o-nhap" style="margin-top:6px" type="month" data-tg-o="thang" value="${hn.slice(0, 7)}" max="${hn.slice(0, 7)}"></label>
+    <label class="t13 b7">${CHU_TG.cCap}<select class="o-nhap" style="margin-top:6px" data-tg-o="cap">${TG_CAC_CAP.map(c => `<option>${c}</option>`).join('')}</select></label>
+    <label class="t13 b7">${CHU_TG.cTgqt}<input class="o-nhap" style="margin-top:6px" inputmode="decimal" data-tg-o="gia"></label><div class="tgv-ghi">${CHU_TG.ghiThang}</div>`;
+  bmcHop('', tgI('calendar', 'var(--xanh-chu)', 18), CHU_TG.nhapThang, than, bmcChan(CHU_TG.luu, 'data-tg-luuthang')); }
+async function tgLuuThang() {
+  const o = k => ($('#bmc-lop [data-tg-o="' + k + '"]') || {}).value || '', gia = tgGiaGui(o('gia')), th = o('thang');
+  if (!gia) { bao(CHU_TG.loi.gia_sai, 'loi'); return; }
+  if (!/^\d{4}-\d{2}$/.test(th)) { bao(CHU_TG.loi.thang_sai, 'loi'); return; }
+  try { await api('/tygia/quantri/' + th, {cap: o('cap'), gia}); dongHop(); bao(CHU_TG.daLuu, 'xong'); TG.th = null; await napTg(); }
+  catch (e) { bao(tgLoiChu(e), 'loi'); } }
+function tgMoKhoa() {
+  const d = TG.d, t = tgTh(d.hom_nay.slice(0, 7)), ds = (d.quantri || []).map(q => q.cap + ' ' + tgSo(q.gia)).join(', ');
+  bmcHop('', tgI('lock', 'var(--xanh-chu)', 18), esc(bmcChu(CHU_TG.khoaHoi, {t})), `<div class="t13">${esc(bmcChu(CHU_TG.khoaThan, {ds}))}</div>`, bmcChan(CHU_TG.khoaThang, 'data-tg-luukhoa')); }
+async function tgLuuKhoa() {
+  const th = TG.d.hom_nay.slice(0, 7);
+  try { await api('/tygia/quantri/' + th + '/khoa', {}); dongHop(); bao(bmcChu(CHU_TG.daKhoaBao, {t: tgTh(th)}), 'xong'); TG.th = null; await napTg(); }
+  catch (e) { bao(tgLoiChu(e), 'loi'); } }
+async function nutTg(t, d) {
+  if ('tgTab' in d) { TG.tab = d.tgTab; if (TG.tab === 'thang' && !TG.th) { try { TG.th = await api('/tygia/thang'); } catch (e) { bao(tgLoiChu(e), 'loi'); } } veTg(); return true; }
+  if ('tgLay' in d) { await tgLay(); return true; }
+  if ('tgNhap' in d) { tgMoNhap(); return true; }
+  if ('tgNhapthang' in d) { tgMoThang(); return true; }
+  if ('tgKhoa' in d) { tgMoKhoa(); return true; }
+  if ('tgLuunhap' in d) { await tgLuuNhap(); return true; }
+  if ('tgLuuthang' in d) { await tgLuuThang(); return true; }
+  if ('tgLuukhoa' in d) { await tgLuuKhoa(); return true; }
+  return false; }
+document.addEventListener('change', e => { if (S.trang === '07' && e.target.closest('#bmc-lop [data-tg-o="ngay"], #bmc-lop [data-tg-o="cap"]')) tgDoiNhap(); });
+addEventListener('resize', () => { if (S.trang === '07' && TG.d) { clearTimeout(TG.rs); TG.rs = setTimeout(veTg, 150); } });
+// </TG>
 
 
 onGan();

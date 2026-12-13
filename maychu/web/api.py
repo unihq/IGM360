@@ -249,7 +249,7 @@ def dat_loai_thong_bao(body: LoaiThongBao, p: dict = Depends(can_dang_nhap)):
 def muc_dung(nguon: str | None = None, p: dict = Depends(can_dang_nhap)):
     """Ngăn Mức dùng (QĐ564 B): hạn mức gói, cửa sổ 05 giờ, đỉnh 60 ngày, token theo giờ (múi ③), giờ bận 07 ngày, tiền tháng (②)."""
     from maychu.hethong.mohinh import mucdung
-    return mucdung.tong_hop(nguon=nguon or None)
+    return {**mucdung.tong_hop(nguon=nguon or None), "ty_gia_usd": tygia.gia_usd_chinh()}   # H11 (QĐ122): đồng Việt tham khảo lúc hiện
 
 
 @router.get("/mucdung/truoc_sau")
@@ -744,7 +744,7 @@ def xem_mohinh(p: dict = Depends(can_dang_nhap)):
     nguon = _ds_nguon()
     return {"goi": goi, "nguon": nguon, "so_viec_ai_songsong": thongso.doc_mot("so_viec_ai_songsong"),
             "tuan": congai.tom_tat_tuan(), "thang": congai.tom_tat_thang(),
-            "ty_gia_usd": None}   # QĐ122: lấy tỷ giá USD làm ở ngày 18; tới đó giao diện ghi "chưa có tỷ giá"
+            "ty_gia_usd": tygia.gia_usd_chinh()}   # QĐ122, H11 (0.12.6 T126-03): giá USD/VND gần nhất; chưa có → None, giao diện ghi "chưa có tỷ giá"
 
 
 class MaNguon(BaseModel):
@@ -2747,7 +2747,8 @@ def _tg(ham):
 @router.get("/tygia")
 def tg_thang(thang: str | None = None, p: dict = Depends(can_dang_nhap)):
     _tg_quyen(p, "xem")
-    return _tg(lambda: tygia.doc_thang(thang or muigio.hom_nay()[:7]))
+    return {**_tg(lambda: tygia.doc_thang(thang or muigio.hom_nay()[:7])), "hom_nay": muigio.hom_nay(),
+            "duoc_sua": quyen.duoc_phep(p, "man", "07", "sua")}
 
 
 @router.get("/tygia/ngay")

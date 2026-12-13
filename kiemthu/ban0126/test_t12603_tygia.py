@@ -228,5 +228,38 @@ class KiemNhapTay(NenTG):
         self.assertEqual(m["USD/VND"]["mua_chuyenkhoan"]["gia"], "25880")
 
 
+class KiemManBay(NenTG):
+    """Phần màn 07 + H11 (0.12.6 T126-03): lý do bắt buộc khi sửa giá thật (QĐ868 C), giá USD cho tiền AI (QĐ122), quyền sửa."""
+
+    def test_sua_gia_that_bat_buoc_lydo_thay_gia_cu_thi_khong(self):
+        hn = muigio.hom_nay()
+        hq = (datetime.fromisoformat(hn) - __import__("datetime").timedelta(days=1)).date().isoformat()
+        b = {"ngay": hq, "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": "5480"}
+        self.assertEqual(self.c.post("/api/tygia/ngay", json=b, headers=H).status_code, 200)
+        self.loi("/api/tygia/ngay", {**b, "gia": "5481"}, 422, "thieu_lydo")
+        self.assertEqual(self.sql("SELECT tygia FROM tygia_ngay"), [(5480000000,)])   # không đổi
+        tygia.ghi_giacu(hn, self.dl)   # hôm nay: dòng giá cũ
+        r = self.c.post("/api/tygia/ngay", json={**b, "ngay": hn, "gia": "5490"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)   # thay giá cũ: không cần lý do
+        self.assertEqual(self.sql("SELECT la_giacu, nguon FROM tygia_ngay WHERE ngay = ?", hn), [(0, "nhaptay")])
+
+    def test_gia_usd_cho_tien_ai(self):
+        self.assertIsNone(self.c.get("/api/mucdung", headers=H).json()["ty_gia_usd"])
+        self.c.post("/api/tygia/ngay", json={"ngay": muigio.hom_nay(), "cap": "USD/VND", "loai": "ban", "gia": "26000"}, headers=H)
+        self.assertIsNone(tygia.gia_usd_chinh(self.dl))   # loại giá P01 mặc định mua chuyển khoản – "ban" không dùng
+        self.c.post("/api/tygia/ngay", json={"ngay": muigio.hom_nay(), "cap": "USD/VND", "loai": "mua_chuyenkhoan", "gia": "25380.5"},
+                    headers=H)
+        self.assertEqual(self.c.get("/api/mucdung", headers=H).json()["ty_gia_usd"], "25380.5")
+        self.assertEqual(self.c.get("/api/mohinh", headers=H).json()["ty_gia_usd"], "25380.5")
+
+    def test_doc_thang_tra_quyen_va_hom_nay(self):
+        kq = self.c.get("/api/tygia", headers=H).json()
+        self.assertEqual((kq["duoc_sua"], kq["hom_nay"]), (True, muigio.hom_nay()))
+        with mock.patch("maychu.web.api.quyen.duoc_phep", side_effect=lambda p, k, m, t: t == "xem"):
+            kq = self.c.get("/api/tygia", headers=H).json()
+            self.assertFalse(kq["duoc_sua"])
+            self.loi("/api/tygia/ngay", {"ngay": muigio.hom_nay(), "cap": "MYR/VND", "loai": "ban", "gia": "1"}, 403, "khong_quyen")
+
+
 if __name__ == "__main__":
     unittest.main()
