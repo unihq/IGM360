@@ -8118,6 +8118,15 @@ const bmcNgay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})
 const bmcHomNay = () => homNay();   // ngày theo múi giờ đang chọn (hàm chung, không tự cộng giờ)
 const bmcChu = (t, o) => String(t).replace(/\{(\w+)\}/g, (_, k) => o && o[k] != null ? o[k] : '');
 const bmcSo = n => Number(n || 0).toLocaleString('vi-VN');
+// Giữ cụm không tách dòng (Quychuan dòng 121; danh sách cụm bản vẽ V2 + "điều kiện" – CDO SOAT-T126-02 (1)); áp 01 lần cho CHU_BMC, BMC_GT, BMC_DM.
+const BMC_CUM = ['chưa ghép', 'nạp tệp', 'có thêm', 'Bộ mã', 'mã chung', 'Đang dùng', 'Ngừng dùng', 'Dùng lại', 'Bỏ ghép', 'Hoàn tác', 'Lịch sử', 'Sửa lỗi', 'lỗi gõ', 'Thay đổi', 'từ ngày', 'bản mới', 'bản cũ', 'kỳ trước', 'máy cấp', 'mã ngoài', 'cùng nguồn', 'cùng shop', 'số liệu', 'ô chọn', 'nạp mới', 'số cũ', 'tên mã', 'bất cứ', 'thành phần', 'Chủ tài khoản', 'chữ mới', 'Khu vực', 'còn trống', 'điều kiện'].sort((a, b) => b.length - a.length);
+const bmcGiuCum = s => BMC_CUM.reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), String(s));
+(function giu(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = bmcGiuCum(o[k]); else if (o[k] && typeof o[k] === 'object') giu(o[k]); } })(CHU_BMC);
+for (const b of Object.values(BMC_GT)) for (const k in b) b[k] = bmcGiuCum(b[k]);
+for (const k in BMC_DM) BMC_DM[k][0] = bmcGiuCum(BMC_DM[k][0]);
+// Định mức bao bì: "01 túi / đơn" (bản vẽ V2; A07 chiếc mỗi đơn – CDO SOAT-T126-02 (4)).
+const bmcDmHien = (n, dv) => hai(n) + (dv ? ' ' + dv : '') + ' / đơn';
+const bmcGtO = (o, v, dv) => o[0] === 'dinhmuc_baobi' && v != null && v !== '' ? bmcDmHien(v, dv) : bmcGt(o[2], v);
 function bmcGt(kieu, v) {
   if (v == null || v === '') return '';
   if (kieu.startsWith('gt:')) return (BMC_GT[kieu.slice(3)] || {})[v] || v;
@@ -8132,8 +8141,10 @@ async function napBmc(giu) {
   try {
     const [th, ds] = await Promise.all([api('/bomachung'), BMC.dm === '_tygia' ? {ds: []} : api('/bomachung/' + BMC.dm)]);
     BMC.th = th; BMC.duoc = !!th.duoc_sua; BMC.ds = ds.ds || []; if (!giu) BMC.hien = 100;
-  } catch (e) { BMC.dang = false; bao(bmcLoiChu(e), 'loi'); return; }
+  } catch (e) { BMC.dang = false; if (e.status === 403) { anMucBmc(); return; } bao(bmcLoiChu(e), 'loi'); return; }
   BMC.dang = false; veBmc(); }
+// Không có quyền xem màn 06 (403 – CPO quyết theo QĐ144, cách màn 27 QĐ637): ẩn mục thanh trái + ô lưới điện thoại, về Bảng điều hành; không báo lỗi
+function anMucBmc() { $$('[data-trang="06"]').forEach(x => { x.hidden = true; }); if (S.trang === '06') { S.trang = '03'; ve(); } }
 function bmcLoc() {
   const t = BMC.tim.trim().toLocaleLowerCase('vi'), hn = bmcHomNay();
   let ds = BMC.ds;
@@ -8172,7 +8183,7 @@ function bmcCot3(d) {
   const o = BMC_O[BMC.dm].find(x => x[0] === c), v = d[c];
   if (BMC.dm === 'sku' && !v) return `<span style="color:var(--xem);font-weight:600">${CHU_BMC.chuaKhaiLoai}</span>`;
   let h = esc(bmcGt(o[2], v));
-  if (BMC.dm === 'sku' && v === 'baobi' && d.dinhmuc_baobi != null) h += '<span>' + CHU_BMC.cDm + ' ' + esc(hai(d.dinhmuc_baobi)) + '</span>';
+  if (BMC.dm === 'sku' && v === 'baobi' && d.dinhmuc_baobi != null) h += '<span>' + CHU_BMC.cDm + ' ' + esc(bmcDmHien(d.dinhmuc_baobi, d.donvi)) + '</span>';
   return h; }
 function veBmc() {
   const g = $('#bmc'); if (!g || !BMC.th) return;
@@ -8307,8 +8318,9 @@ function bmcDoiSua() {   // dòng so cũ → mới (phiếu 25 mục 9.2 A) + ki
   const d = BMC.mo, dm = BMC.dm, doi = bmcThayDoi(), lg = BMC_LOIGO[dm] || [];
   const k = Object.keys(doi), coLg = k.some(c => lg.includes(c)), coTn = k.some(c => !lg.includes(c));
   const e = $('#bmc-lop [data-bmc-doi]'); if (e) e.innerHTML = k.map(c => { const o = BMC_O[dm].find(x => x[0] === c) || [c, c, 'chu'];
-    return `${esc(o[1])}: <s>${esc(bmcGt(o[2], d[c]) || '—')}</s> → <b>${esc(bmcGt(o[2], doi[c]) || '—')}</b>`; }).join('<br>');
-  $$('#bmc-lop .bmv-chon > div').forEach(x => { const on = x.dataset.kieu === 'loigo' ? coLg : coTn; x.classList.toggle('on', on); x.style.opacity = on || !k.length ? '' : '.55'; });
+    const dv = doi.donvi !== undefined ? doi.donvi : d.donvi;
+    return `${esc(o[1])}: <s>${esc(bmcGtO(o, d[c], d.donvi) || '—')}</s> → <b>${esc(bmcGtO(o, doi[c], dv) || '—')}</b>`; }).join('<br>');
+  $$('#bmc-lop .bmv-chon > div').forEach(x => { const on = x.dataset.kieu === 'loigo' ? coLg : coTn; x.classList.toggle('on', on); });   // bản vẽ V2 không làm mờ kiểu không áp dụng (CDO SOAT-T126-02 (2))
   const n = $('#bmc-lop [data-bmc-luusua]'); if (n) n.disabled = !k.length; }
 async function bmcLuuSua() {
   const d = BMC.mo, dm = BMC.dm, doi = bmcThayDoi(), lg = BMC_LOIGO[dm] || []; if (!d || !Object.keys(doi).length) return;
@@ -8347,7 +8359,7 @@ async function bmcLichSu(id) {
     let viec = CHU_BMC.viec[loai] || loai, chi = '';
     if (loai === 'tungay') { const p = pbCua[r.dong_id] || {}; viec = bmcChu(viec, {pb: hai(p.phienban || ''), ngay: bmcNgay(p.hieuluc_tu)}); }
     if ((loai === 'loigo' || loai === 'tungay') && cot) chi = cot.split(',').map(c => { const o = (BMC_O[dm] || []).find(x => x[0] === c) || [c, c, 'chu'];
-      const a = cu && typeof cu === 'object' ? cu[c] : cu, b = moi && typeof moi === 'object' ? moi[c] : moi; return o[1] + ': ' + (bmcGt(o[2], a) || '—') + ' → ' + (bmcGt(o[2], b) || '—'); }).join(' · ');
+      const a = cu && typeof cu === 'object' ? cu[c] : cu, b = moi && typeof moi === 'object' ? moi[c] : moi; return o[1] + ': ' + (bmcGtO(o, a, d.donvi) || '—') + ' → ' + (bmcGtO(o, b, d.donvi) || '—'); }).join(' · ');
     if (cot && loai !== 'loigo' && loai !== 'tungay') viec += ' · ' + ten(cot);
     if (loai === 'loigo' && cot) viec += ' · ' + cot.split(',').map(ten).join(', ');
     const ng = CHU_BMC.nguoi[r.nguoi_sua_loai === 'nhanvien' || r.nguoi_sua_loai === 'ai' ? r.nguoi_sua_loai : 'chu'] || '';

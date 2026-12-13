@@ -344,6 +344,7 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .bmv-hop .hop-than{display:flex;flex-direction:column;gap:14px}
 .bmv-hop label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
 .bmv-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bmv-2>:only-child,.bmv-2:has(>[hidden])>:not([hidden]){grid-column:1/-1}   /* QĐ678: ô đứng 01 mình giãn hết hàng (CDO SOAT-T126-02 (3)) */
 .bmv-cap{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--phu);background:var(--xam);border-radius:8px;padding:10px 12px}
 .bmv-chon{display:flex;flex-direction:column;gap:8px}
 .bmv-chon div{border:1px solid var(--ke);border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
@@ -365,7 +366,7 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .bmv-ds{flex:none;min-height:0;overflow:visible}
 #p06.hep .bmv-o3{grid-template-columns:1fr;gap:0}#p06.hep .bmv-o3 .the{border-radius:0;border-width:0 0 1px 0;box-shadow:none!important}#p06.hep .bmv-o3wrap{border:1px solid var(--ke);border-radius:12px;overflow:hidden;background:var(--khoi);flex:none}#p06.hep .bmv-o{flex-direction:row;align-items:center;justify-content:space-between;padding:10px 14px;flex-wrap:wrap}#p06.hep .bmv-os{font-size:20px}
 .mb .bmv-cc{position:sticky;top:56px;background:var(--khoi);z-index:3;border-radius:12px 12px 0 0;padding:10px 12px}
-.mb .bmv-tim{max-width:none;flex:1 1 100%}
+.mb .bmv-tim{max-width:none;flex:1 1 100%;height:44px}
 .mb .bmv-loc{flex:1 1 100%}.mb .bmv-loc .chip{flex:1;justify-content:center}
 .mb .bmv-cc .btn{margin-left:0;flex:1 1 100%;justify-content:center}
 .bmv-th{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-bottom:1px solid var(--ke)}
