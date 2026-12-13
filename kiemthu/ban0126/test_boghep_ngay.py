@@ -1,4 +1,4 @@
-"""0.12.6 BOGHEP-A – hộp "Bỏ ghép" màn 06: ngày thôi ghép phải sau ngày hiệu lực của dòng ghép.
+"""0.12.6 BOGHEP-A – ô ngày màn 06 (Bỏ ghép; mở rộng: Sửa "Thay đổi từ ngày", Giá vốn tạm tính): ngày phải sau ngày hiệu lực.
 
 Căn cứ: quy tắc máy chủ `bomachung.bo_ghep` (ngày thôi ghép > ngày hiệu lực, khác thì 422 `tu_ngay_sai`; phiếu tác động 25
 mục 9.1); màn 06 T126-02 (QĐ863, QĐ864). Lỗi cũ: ghép hôm nay rồi mở Bỏ ghép → ô ngày điền sẵn hôm nay → lưu bị từ chối.
@@ -58,6 +58,84 @@ class KiemMayChuBoGhep(NenBMC):
         self.loi(f"/barcode/{g['id']}/boghep", {"den_ngay": hn}, 422, "tu_ngay_sai")   # ngày cũ hộp điền sẵn → bị từ chối
         mai = mo_hop(hn, dong["hieuluc_tu"])["value"]
         self.assertEqual(self.post(f"/barcode/{g['id']}/boghep", {"den_ngay": mai})["kq"], "da_bo")
+
+
+def mo_sua(hn: str, tu: str) -> dict:
+    """Chạy `bmcMoSua` thật (giả lập ô, hộp), trả {value, min} của ô "Thay đổi từ ngày"."""
+    i = BMC.index("async function bmcMoSua(")
+    ham = BMC[i:BMC.index("function bmcThayDoi(", i)]
+    dong = [x for x in BMC.split("\n") if x.startswith("const bmcNgaySau = ")]
+    ma = ("const BMC = {dm: 'sku', ds: [{id: 's1', ma: '00001', phienban: 1, hieuluc_tu: " + json.dumps(tu) + "}]};\n"
+          "const BMC_O = {sku: [['ten', 'Tên', 'chu']]}; const bmcO = async () => '<x>';\n"
+          "const homNay = () => " + json.dumps(hn) + "; const bmcHomNay = () => homNay();\n"
+          "const CHU_BMC = {apDung: '', kieu1: '', kieu1p: '', kieu2: '', kieu2p: '', suaTieu: '', luu: ''};\n"
+          "const esc = s => String(s), bmcNb = s => s, bmcChu = s => s, bmcI = () => '', bmcChan = () => '', bmcTen = s => s,"
+          " bmcLuoi = a => a.join(''), hai = n => String(n).padStart(2, '0'), bmcDinhMuc = () => {}, bmcDoiSua = () => {};\n"
+          "const $ = () => ({}); let than = ''; const bmcHop = (a, b, c, d) => { than = d; };\n"
+          + "\n".join(dong) + "\n" + ham
+          + "bmcMoSua('s1').then(() => { const o = than.match(/<input[^>]*data-o=\"tu_ngay\"[^>]*>/)[0];\n"
+          "console.log(JSON.stringify({value: (o.match(/value=\"([^\"]*)\"/) || [])[1], min: (o.match(/min=\"([^\"]*)\"/) || [])[1]})); });")
+    return json.loads(_node(ma))
+
+
+def chon_gia_von(hn: str, ds: list, sku: str, gt: str) -> dict:
+    """Chạy `bmcGvNgay` thật: hộp thêm Giá vốn tạm tính, chọn SKU `sku`, ô ngày đang `gt` → {value, min}."""
+    i = BMC.index("function bmcGvNgay(")
+    ham = BMC[i:BMC.index("\n", i)] + "\n"
+    dong = [x for x in BMC.split("\n") if x.startswith(("const bmcNgaySau = ", "const bmcGvMin = "))]
+    ma = ("const BMC = {ds: " + json.dumps(ds) + "};\nconst homNay = () => " + json.dumps(hn) + "; const bmcHomNay = () => homNay();\n"
+          "const o = {value: " + json.dumps(gt) + ", min: '', removeAttribute(k) { this[k] = ''; }}, s = {value: " + json.dumps(sku) + "};\n"
+          "const $ = q => q.includes('sku_id') ? s : o;\n" + "\n".join(dong) + "\n" + ham
+          + "bmcGvNgay();\nconsole.log(JSON.stringify({value: o.value, min: o.min}));")
+    return json.loads(_node(ma))
+
+
+class KiemHopSuaTuNgay(unittest.TestCase):   # (a) bomachung.sua: tu_ngay > hiệu lực bản đang sửa
+    def test_ban_tu_hom_nay_thi_dien_ngay_mai(self):
+        self.assertEqual(mo_sua("2026-12-14", "2026-12-14"), {"value": "2026-12-15", "min": "2026-12-15"})
+
+    def test_ban_tu_truoc_thi_dien_hom_nay(self):
+        self.assertEqual(mo_sua("2026-12-14", "2026-03-01"), {"value": "2026-12-14", "min": "2026-03-02"})
+
+
+class KiemHopGiaVon(unittest.TestCase):   # (b) bomachung.them_giavon: hiệu lực > giá đang dùng của SKU đó
+    DS = [{"sku_id": "a", "hieuluc_tu": "2026-12-01", "hieuluc_den": "2026-12-14"},
+          {"sku_id": "a", "hieuluc_tu": "2026-12-14", "hieuluc_den": None},
+          {"sku_id": "b", "hieuluc_tu": "2026-05-01", "hieuluc_den": None}]
+
+    def test_sku_co_gia_tu_hom_nay_thi_dien_ngay_mai(self):
+        self.assertEqual(chon_gia_von("2026-12-14", self.DS, "a", "2026-12-14"), {"value": "2026-12-15", "min": "2026-12-15"})
+
+    def test_sku_co_gia_tu_truoc_giu_hom_nay(self):
+        self.assertEqual(chon_gia_von("2026-12-14", self.DS, "b", "2026-12-14"), {"value": "2026-12-14", "min": "2026-05-02"})
+
+    def test_sku_chua_co_gia_khong_chan(self):
+        self.assertEqual(chon_gia_von("2026-12-14", self.DS, "c", "2026-12-14"), {"value": "2026-12-14", "min": ""})
+
+    def test_doi_sku_thi_tinh_lai(self):
+        js = BMC[BMC.index("async function bmcMoThem("):BMC.index("async function bmcMoSua(")]
+        self.assertIn("if (dm === 'giavon_tam') { const s = $('#bmc-lop [data-o=\"sku_id\"]'); if (s) s.addEventListener('change', bmcGvNgay); }", js)
+
+
+class KiemMayChuNgayMoRong(NenBMC):
+    """Đường thật: ngày cũ hộp điền sẵn → 422 tu_ngay_sai; ngày hộp mới điền → máy chủ nhận."""
+
+    def test_sua_thay_doi_tu_ngay(self):
+        hn = muigio.hom_nay()
+        a = self.post("/sku", {"ten": "Nho xanh", "loai": "hang", "hieuluc_tu": hn})
+        dong = next(x for x in self.c.get(U + "/sku").json()["ds"] if x["id"] == a["id"])
+        b = {"kieu": "tungay", "thaydoi": {"donvi": "kg"}, "phienban": 1}
+        self.loi(f"/sku/{a['id']}/sua", {**b, "tu_ngay": hn}, 422, "tu_ngay_sai")
+        self.post(f"/sku/{a['id']}/sua", {**b, "tu_ngay": mo_sua(hn, dong["hieuluc_tu"])["value"]})
+
+    def test_gia_von_moi_cung_ngay(self):
+        hn = muigio.hom_nay()
+        a = self.sku()
+        self.post("/giavon_tam", {"sku_id": a["id"], "gia_chiec": 10000, "tien_ma": "VND", "hieuluc_tu": hn})
+        ds = self.c.get(U + "/giavon_tam").json()["ds"]
+        self.loi("/giavon_tam", {"sku_id": a["id"], "gia_chiec": 12000, "tien_ma": "VND", "hieuluc_tu": hn}, 422, "tu_ngay_sai")
+        ngay = chon_gia_von(hn, ds, a["id"], hn)["value"]
+        self.post("/giavon_tam", {"sku_id": a["id"], "gia_chiec": 12000, "tien_ma": "VND", "hieuluc_tu": ngay})
 
 
 if __name__ == "__main__":

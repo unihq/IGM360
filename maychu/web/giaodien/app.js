@@ -8121,6 +8121,7 @@ const bmcI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'] || '', m || 'var
 const bmcNgay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : ''; };
 const bmcHomNay = () => homNay();   // ngày theo múi giờ đang chọn (hàm chung, không tự cộng giờ)
 const bmcNgaySau = s => new Date(Date.parse(s + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);   // ngày lịch kế tiếp của 'YYYY-MM-DD' (tính theo UTC, không lệch múi)
+const bmcGvMin = sku => { const d = (BMC.ds || []).filter(x => x.sku_id === sku && x.hieuluc_den == null).map(x => x.hieuluc_tu || '').sort().pop(); return d ? bmcNgaySau(d) : ''; };   // giá vốn tạm: ngày > giá đang dùng của SKU (BOGHEP-A)
 const bmcChu = (t, o) => String(t).replace(/\{(\w+)\}/g, (_, k) => o && o[k] != null ? o[k] : '');
 const bmcSo = n => Number(n || 0).toLocaleString('vi-VN');
 // Giữ cụm không tách dòng (Quychuan dòng 121; danh sách cụm bản vẽ V2 + "điều kiện" – CDO SOAT-T126-02 (1)); áp 01 lần cho CHU_BMC, BMC_GT, BMC_DM.
@@ -8259,6 +8260,7 @@ const bmcChan = (t, a) => `<button class="btn btn-phu" data-dong>${CHU_BMC.huy}<
 async function bmcDsChon(kieu) {   // dm:<tên>[:<lọc>] → [[id, "mã tên", mã]]; chỉ dòng đang dùng (ngừng dùng ẩn khỏi ô chọn – chữ hộp xóa)
   const [, ten, loc] = kieu.split(':'); BMC.chon[ten] = BMC.chon[ten] || (await api('/bomachung/' + ten + '?trangthai=dung')).ds || [];
   return BMC.chon[ten].filter(d => !loc || (loc === 'le' ? d.loai !== 'combo' : d.loai === loc)).map(d => [d.id, (d.ma || '') + ' ' + (d.ten || ''), d.ma]); }
+function bmcGvNgay() { const o = $('#bmc-lop [data-o="hieuluc_tu"]'), s = $('#bmc-lop [data-o="sku_id"]'); if (!o || !s) return; const min = bmcGvMin(s.value), hn = bmcHomNay(); if (min) { o.min = min; if (!o.value || o.value < min) o.value = min > hn ? min : hn; } else o.removeAttribute('min'); }
 async function bmcO(o, gt) {
   const [c, nhan, kieu] = o, v = gt == null ? '' : gt;
   let h;
@@ -8287,6 +8289,7 @@ async function bmcMoThem(tuSinh) {
   oHtml.push(`<label>${CHU_BMC.cHl}<input class="o-nhap" type="date" data-o="hieuluc_tu" value="${hn}"></label>`);
   than += bmcLuoi(oHtml.filter(Boolean));
   bmcHop('toan', bmcIco(dm, 'var(--xanh-chu)', 18), esc(bmcChu(CHU_BMC.themTieu, {dm: bmcTen(dm)})), than, bmcChan(CHU_BMC.luu, 'data-bmc-luuthem' + (tuSinh ? ' data-tusinh' : '')));
+  if (dm === 'giavon_tam') { const s = $('#bmc-lop [data-o="sku_id"]'); if (s) s.addEventListener('change', bmcGvNgay); }
   bmcDinhMuc(); }
 function bmcLuoi(ds) { let h = ''; for (let i = 0; i < ds.length; i++) { if (i === 0 || /data-nhan="ten"/.test(ds[i])) { h += ds[i]; continue; } h += `<div class="bmv-2">${ds[i]}${ds[i + 1] || ''}</div>`; i++; } return h; }
 function bmcDinhMuc() {   // định mức chỉ cho hàng bao bì (bản vẽ V2: dòng phụ Định mức ở ô Loại)
@@ -8308,10 +8311,10 @@ async function bmcMoSua(id) {
   const dm = BMC.dm, oHtml = [];
   for (const o of BMC_O[dm]) { if (dm === 'sku' && o[0] === 'dinhmuc_baobi') continue; oHtml.push(await bmcO(o, d[o[0]])); }
   if (dm === 'sku') oHtml.push(await bmcO(['dinhmuc_baobi', CHU_BMC.cDm, 'so'], d.dinhmuc_baobi));
-  const pb = Number(d.phienban || 1), hn = bmcHomNay();
+  const pb = Number(d.phienban || 1), hn = bmcHomNay(), min = d.hieuluc_tu ? bmcNgaySau(d.hieuluc_tu) : '', dien = min > hn ? min : hn;   // máy chủ: từ ngày > hiệu lực bản đang dùng (BOGHEP-A)
   const than = bmcLuoi(oHtml.filter(Boolean)) + `<div class="bmv-doi" data-bmc-doi></div><div><div class="t13 b7" style="margin-bottom:8px">${CHU_BMC.apDung}</div><div class="bmv-chon">`
     + `<div data-kieu="loigo"><i></i><span><b>${CHU_BMC.kieu1}</b><span>${CHU_BMC.kieu1p}</span></span></div>`
-    + `<div data-kieu="tungay"><i></i><span style="flex:1"><b>${CHU_BMC.kieu2}</b><span>${esc(bmcChu(CHU_BMC.kieu2p, {moi: hai(pb + 1), cu: hai(pb)}))}</span><input class="o-nhap" style="margin-top:8px" type="date" data-o="tu_ngay" value="${hn > (d.hieuluc_tu || '') ? hn : ''}"></span></div></div></div>`;
+    + `<div data-kieu="tungay"><i></i><span style="flex:1"><b>${CHU_BMC.kieu2}</b><span>${esc(bmcChu(CHU_BMC.kieu2p, {moi: hai(pb + 1), cu: hai(pb)}))}</span><input class="o-nhap" style="margin-top:8px" type="date" data-o="tu_ngay"${min ? ` min="${min}"` : ''} value="${dien}"></span></div></div></div>`;
   BMC.mo = d; bmcHop('toan', bmcI('pencil', 'var(--xanh-chu)', 18), esc(bmcNb(bmcChu(CHU_BMC.suaTieu, {dm: bmcTen(dm), ma: d.ma}))), than, bmcChan(CHU_BMC.luu, 'data-bmc-luusua'));
   bmcDinhMuc(); const l = $('#bmc-lop'); l.oninput = l.onchange = () => { bmcDinhMuc(); bmcDoiSua(); }; bmcDoiSua(); }
 function bmcThayDoi() {   // {cột: giá trị mới} các ô đã đổi so với bản đang xem
