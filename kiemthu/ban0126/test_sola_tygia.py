@@ -306,6 +306,10 @@ class KiemGiaoDien(unittest.TestCase):
         mo = js.split("$('#sua-ls').innerHTML = ls.length")[1].split("\n")[0:3]
         self.assertIn("'Mặc\\u00a0định'", "".join(mo))
         self.assertNotIn("'Mặc định'", "".join(mo))
+        # CDO SOAT-CUM: dòng phụ danh sách thông số (375 tách "Mặc / định")
+        ds = js.split("<span class=\"t12 phu\">Từ")[1].split("\n")[0]
+        self.assertTrue(ds.startswith("\\u00a0' + ngay(t.hieuluc_tu)"), ds[:40])
+        self.assertIn("'Mặc\\u00a0định'", ds)
 
     def test_ngay_d_khong_tach(self):   # CPO TOM-SOAT-SOLA (Quychuan dòng 121): 375 tiêu đề M7-11 tách "ngày" / "12/12"
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")

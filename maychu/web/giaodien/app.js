@@ -893,7 +893,7 @@ function veThongSo() {
       if (t.cong_tac) return veCongTac(t, d);
       return '<div class="ts' + (gt ? '' : ' chua') + '"><div class="ts-ten">' + esc(t.nhan) + (t.nut_i ? nutTsI(t) : '')
         + (gt || !t.khi_trong ? '' : '<div class="t12 xem-chu">' + cum(t.khi_trong) + '</div>') + '</div><div class="ts-phai"><div class="ts-gt">'
-        + (gt ? '<span class="b7 so">' + esc(gt) + '</span><span class="t12 phu">Từ ' + ngay(t.hieuluc_tu) + ' · ' + (t.nguoi_dat === 'hethong' ? 'Mặc định' : 'Chủ') + '</span>'
+        + (gt ? '<span class="b7 so">' + esc(gt) + '</span><span class="t12 phu">Từ\u00a0' + ngay(t.hieuluc_tu) + ' · ' + (t.nguoi_dat === 'hethong' ? 'Mặc\u00a0định' : 'Chủ') + '</span>'
              : '<span class="ttag xem">' + (t.ten === 'nhip_lay_dulieu' ? 'Chưa đặt loại nào' : 'Chưa đặt') + '</span>' + (t.ten === 'nhip_lay_dulieu' ? '' : '<span class="t12 phu">\u00a0</span>'))
         + '</div>' + (t.ten === 'nhip_lay_dulieu' ? '<button class="btn-chu" data-trang="11">Đặt ở Nguồn dữ liệu' + ICON.sangtrang + '</button>'   // QĐ583, QĐ585: icon sau chữ
           : t.khong_sua ? '<span class="t12 phu nw khoa-ts">' + ICON.khoats + esc(t.khong_sua) + '</span>'
