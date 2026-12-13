@@ -4189,7 +4189,8 @@ async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặ
     else bao(cau(e.message), 'loi'); return; }
   if (typeof ttCnBo === 'function') ttCnBo();
   HC.chu[kq.cho_id] = nd; if (tg && typeof tkXong === 'function') tkXong();
-  if (kq.luot_tiep) { if (D.htId === id) await moHt(id); return; }   // máy rảnh: máy chủ đã mở lượt câu "chờ" đầu → theo lượt đó
+  if (typeof lbGhiCho === 'function') lbGhiCho(kq.cho_id, nd);   // T125-02 (CDA 6.40): câu chờ có "lưu vào bộ não" → chạy khi câu được mở lượt
+  if (kq.luot_tiep) { if (D.htId === id) { await moHt(id); if (typeof lbSauCho === 'function') lbSauCho(id, kq.luot_tiep.cho_id); } return; }   // máy rảnh: máy chủ đã mở lượt câu "chờ" đầu → theo lượt đó
   if (HC.ht !== id) { HC.ht = id; HC.ds = []; }
   HC.ds.push({cho_id: kq.cho_id, noidung: nd, noidung_rut: nd, tep_so: tg ? tg.ma.length : 0, trangthai: 'cho'}); hcVe();
   if (typeof cuonDay === 'function') cuonDay(true); }
@@ -4211,7 +4212,8 @@ async function hcHuy(ma) {   // A26 POST /cho/{id}/huy – 404 / 409 da_chay: t�
 function hcSauLuot(e, pX) {   // sự kiện kết thúc lượt, SAU khi xongLuot vẽ xong (không đua 02 lần vẽ lại): có `luot_tiep` → tải lại cuộc
   // (theo lượt mới đã vào sổ – CDA 50.1 điểm 4); dừng / lỗi / xong mà còn câu → tải lại hàng (câu chuyển "đã dừng")
   const id = D.htId, tiep = !!(e && e.luot_tiep); if (!id || (!tiep && !(HC.ht === id && HC.ds.length))) return;
-  Promise.resolve(pX).catch(() => {}).then(() => { if (D.htId !== id || LUOT.id) return; if (tiep) moHt(id); else hcNap(); }); }
+  Promise.resolve(pX).catch(() => {}).then(() => { if (D.htId !== id || LUOT.id) return;
+    if (tiep) moHt(id).then(() => { if (typeof lbSauCho === 'function') lbSauCho(id, e.luot_tiep.cho_id); }); else hcNap(); }); }
 // </HANGCHO>
 // <TEPDK> 0.11.0 P17 T8-05 – PD61 nút "+" (sổ mục menu), thẻ tệp đính kèm, kéo thả, dán ảnh, dán đoạn dài (Tasklist T8-05; QĐ440 C,
 // QĐ448 bản vẽ TC_tep, TC_teptin, TC_khongtep; QĐ754 P17-01, P17-02; QĐ755 P17-03; bản vẽ P17 ca_hc_p17_ve). Tệp tải lên ngay khi chọn
@@ -4600,6 +4602,11 @@ const CHU_LB = {dang: 'Đang chưng cất mẻ {i}/{s}', xong: 'Đã chưng cấ
     khong_tailieu: 'Chưa có tài liệu để lưu: đính kèm tệp, hoặc bảo lưu ngay sau câu trả lời có dùng tài liệu kho.',   // TẠM (S6)
     dang_hoc: 'Bộ não đang học. Thử lại sau ít phút.', chi_chu: 'Chỉ tài khoản Chủ lưu được vào bộ não.',   // TẠM
     hoan: 'Hết hạn mức AI nên chưa chưng cất được. Thử lại sau.', khac: 'Chưa chưng cất được. Thử lại sau.'}};   // TẠM
+const LB = {cho: new Set()};   // mã câu chờ (A26) có câu lệnh – câu gõ lúc lượt AI đang chạy đi hàng chờ, chưa có mã tin (CDA 6.40)
+function lbGhiCho(cho, nd) { if (cho && LB_RE.test(nd || '')) LB.cho.add(cho); }
+function lbSauCho(ht, cho) {   // câu chờ vừa được mở lượt + cuộc đã tải lại: tin người cuối cùng là câu đó → chạy như tin gửi thẳng
+  if (!cho || !LB.cho.has(cho)) return; LB.cho.delete(cho); if (D.htId !== ht) return;
+  const t = (D.tin || []).filter(x => x.vai === 'nguoi').pop(); if (t && t.id && LB_RE.test(t.noidung || '')) lbChay(ht, t.id); }
 const lbHai = n => soVN(n);   // 1–9 → 02 chữ số, từ 1.000 chấm ngăn nghìn (Quychuan, CDO T125-01)
 function lbTra(ht, html) {   // chờ lượt AI của cuộc xong mới vẽ (veTin vẽ lại #ds-tin); đã sang cuộc khác → không vẽ (kết quả ở Bộ não › Tự học)
   if (D.htId !== ht) return;

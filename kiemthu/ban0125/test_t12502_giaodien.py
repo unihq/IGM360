@@ -56,6 +56,28 @@ class KiemLuuBoNaoGiaoDien(unittest.TestCase):
         self.assertIn('data-lb-xem="chung">Xem</button>', h)
         self.assertIn('data-lb-undo="2026-12-13_101010_ab12.md" data-lb-bn="chung">Hoàn tác</button>', h)
 
+    # CDA 6.40 (QĐ859): gõ lệnh lúc lượt AI đang chạy → câu đi hàng chờ (chưa có mã tin); câu chờ được mở lượt → cuộc tải lại →
+    # chạy lưu với mã tin người cuối. Câu chờ không có lệnh / câu chờ khác → 0 lời gọi.
+    def test_cau_cho(self):
+        kq = chay("API_FN = (u, t) => u.endsWith('/luubonao') ? {kq: 'dang', so_me: 1} : {kq: 'trong'};"
+                  "D.htId = 'h1'; lbGhiCho('c1', 'Nhờ lưu vào bộ não tài liệu này'); lbGhiCho('c2', 'Tóm tắt giúp');"
+                  "D.tin = [{id: 't1', vai: 'nguoi', noidung: 'chào'}, {id: 't2', vai: 'ai', noidung: 'x'}, {id: 't3', vai: 'nguoi', noidung: 'Nhờ lưu vào bộ não tài liệu này'}];"
+                  "lbSauCho('h1', 'c2'); lbSauCho('h1', 'c9'); await nghi(3); KQ.truoc = GOI.filter(x => x[0].includes('/luubonao')).length;"
+                  "lbSauCho('h1', 'c1'); await nghi(10); lbSauCho('h1', 'c1'); await nghi(3);"
+                  "KQ.goi = GOI.filter(x => x[0].includes('/luubonao')); KQ.html = DS.html;")
+        self.assertEqual(kq["truoc"], 0)
+        self.assertEqual(kq["goi"][0], ["/api/trochuyen/h1/luubonao", {"tin_id": "t3", "dong_y": False}])
+        self.assertEqual(len([x for x in kq["goi"] if x[1]]), 1)          # 01 lần POST dù gọi lại
+        self.assertIn("<p>Không có điều gì mới để ghi.</p>", kq["html"])
+
+    def test_hang_cho_goi_lbsaucho(self):   # 02 đường mở câu chờ (hcXep máy rảnh, sự kiện xong có luot_tiep) đều gọi lbSauCho
+        js = kn_node.doc("app.js")
+        xep = js[js.index("async function hcXep("):js.index("function hcChuaBao(")]
+        sau = js[js.index("function hcSauLuot("):js.index("// </HANGCHO>")]
+        self.assertIn("lbGhiCho(kq.cho_id, nd)", xep)
+        self.assertIn("lbSauCho(id, kq.luot_tiep.cho_id)", xep)
+        self.assertIn("lbSauCho(id, e.luot_tiep.cho_id)", sau)
+
     def test_hoi_truoc_nhieu_me(self):
         kq = chay("API_FN = (u, t) => t && !t.dong_y ? {kq: 'hoi', so_me: 3, so_tailieu: 1} : {kq: 'dang', so_me: 3};"
                   "await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html; KQ.goi = GOI.filter(x => x[0].includes('/luubonao')).length;")
