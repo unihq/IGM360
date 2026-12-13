@@ -8443,9 +8443,9 @@ const CHU_TG = {   // chữ bản vẽ đã duyệt (QĐ91 + V3); chữ ngoài b
     thieu_lydo: 'Ghi lý do sửa.', chua_co_gia: 'Chưa có tỷ giá quản trị để khóa.', dang_lay: 'Đang lấy tỷ giá, chờ xong rồi bấm lại.',
     khong_quyen: 'Tài khoản không có quyền sửa Tỷ giá.'}};
 const tgSoNgay = n => n ? hai(n) : '0';   // CDO SOAT-T126-03: chưa có giá ghi "0/13" (bản vẽ V3 "0/21"), chỉ số 1–9 mới ghi 02 chữ số
-const TG_CUM = ['tỷ giá', 'Tỷ giá', 'giá cũ', 'Giá cũ', 'chuyển khoản', 'quản trị', 'khóa sổ', 'không sửa', 'hằng ngày', 'Cài đặt', 'quy đổi', 'Lấy lại',
+const TG_CUM = ['Giá vừa nhập: {moi}', 'Giá {cap} ngày {d}: {cu}', 'tỷ giá', 'Tỷ giá', 'giá cũ', 'Giá cũ', 'chuyển khoản', 'quản trị', 'khóa sổ', 'không sửa', 'hằng ngày', 'Cài đặt', 'quy đổi', 'Lấy lại',
   'chưa có', 'Hôm nay', 'gắn nhãn', 'sửa được', 'Khóa rồi', 'thông số', 'Loại giá', 'Đang dùng', 'Lần lấy', 'lấy bây giờ', 'nhập tay', 'biểu đồ', 'lấy về',
-  'ở đây', 'dùng ngay', 'lý do', 'thử lại', 'rồi lưu', 'dấu chấm', 'dấu phẩy', 'vừa nhập', 'Giá lệch', 'giá lệch', 'ngày {d}'];   // cụm không tách dòng (bản vẽ V3; 07 cụm cuối: hộp M7-11 QĐ877 – 'ngày {d}' CPO TOM-SOAT-SOLA)
+  'ở đây', 'dùng ngay', 'lý do', 'thử lại', 'rồi lưu', 'dấu chấm', 'dấu phẩy', 'vừa nhập', 'Giá lệch', 'giá lệch', 'ngày {d}'];   // cụm không tách dòng (bản vẽ V3; 02 cụm đầu – nhãn liền số, CPO TIEN-SOLA – và 07 cụm cuối: hộp M7-11 QĐ877; 'ngày {d}' CPO TOM-SOAT-SOLA)
 const tgCum = s => TG_CUM.reduce((a, c) => a.split(c).join(c.replace(/ /g, ' ')), String(s));
 (function tgCumHet(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = tgCum(o[k]); else tgCumHet(o[k]); } })(CHU_TG);
 const TG_CAP = 'MYR/VND', TG_CAC_CAP = ['MYR/VND', 'USD/VND'];   // cặp tiền chính: Bảng dữ liệu màn 07 dòng "Còn vướng"

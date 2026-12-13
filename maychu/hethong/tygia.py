@@ -123,7 +123,8 @@ def _nguong(cn, thumuc=None) -> Decimal:
         n = Decimal(str(d[1]).strip()) if d and d[1] not in (None, "") else macdinh
     except InvalidOperation:
         return macdinh
-    return n if n.is_finite() and n >= 0 else macdinh
+    a, b = thongso.KHOANG_SO[TS_NGUONG]
+    return n if n.is_finite() and a <= n <= b else macdinh
 
 
 def _lech(cn, cap: str, loai: str, gia: int, moc: str, bo_ngay: str | None = None, nguong: Decimal | None = None,
@@ -280,9 +281,12 @@ def _co_gia(ngay: str, thumuc=None) -> bool:
     try:
         if not cn.execute("SELECT 1 FROM tygia_ngay WHERE ngay = ? LIMIT 1", (ngay,)).fetchone():
             return False
-        return not cn.execute("SELECT 1 FROM (SELECT DISTINCT cap_tien, loai_gia FROM tygia_ngay WHERE ngay < ?) t"
+        # chỉ xét (cặp, loại) Vietcombank trả về – loại chỉ nhập tay ghi_giacu không điền, xét vào thì lịch gọi cả ngày (CDA SOAT-LAI)
+        cap, loai = tuple(CAC_CAP), tuple(LOAI_VCB.values())
+        return not cn.execute("SELECT 1 FROM (SELECT DISTINCT cap_tien, loai_gia FROM tygia_ngay WHERE ngay < ?"
+                              f" AND cap_tien IN ({','.join('?' * len(cap))}) AND loai_gia IN ({','.join('?' * len(loai))})) t"
                               " WHERE NOT EXISTS (SELECT 1 FROM tygia_ngay h WHERE h.ngay = ? AND h.cap_tien = t.cap_tien"
-                              " AND h.loai_gia = t.loai_gia) LIMIT 1", (ngay, ngay)).fetchone()
+                              " AND h.loai_gia = t.loai_gia) LIMIT 1", (ngay, *cap, *loai, ngay)).fetchone()
     finally:
         cn.close()
 

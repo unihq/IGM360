@@ -4,6 +4,7 @@ Sửa = thêm 01 dòng mới có ngày áp dụng, đóng `hieuluc_den` của d�
 Thông số trống: không chặn lưu, phần mềm làm cách an toàn nhất (nhật ký mục 5.57 D câu 05).
 """
 import json
+import re
 from datetime import date, datetime
 from pathlib import Path
 
@@ -287,6 +288,12 @@ def lich_su(ten: str, thumuc: Path | None = None) -> list[dict]:
     return [dict(zip(("giatri", "hieuluc_tu", "hieuluc_den", "nguoi_dat", "ghichu"), d)) for d in dong]
 
 
+# Thông số số có khoảng nhận riêng (số nguyên): ngoài khoảng thì không ghi, giữ giá trị cũ.
+# nguong_lech_tygia 1–100 (CPO TIEN-SOLA; QĐ93, QĐ66 dòng 14 – ngưỡng 0 làm Vietcombank hằng ngày không ghi được giá mới; QĐ877 M7-12)
+KHOANG_SO = {"nguong_lech_tygia": (1, 100)}
+LOI_KHOANG = "Giá trị phải là số nguyên từ {a} đến {b}"   # TẠM – chưa có trong bảng chữ anh duyệt (CTO gửi CPO)
+
+
 def kiem_giatri(ten: str, giatri: str) -> str | None:
     d = THEO_TEN.get(ten)
     if not d:
@@ -300,6 +307,10 @@ def kiem_giatri(ten: str, giatri: str) -> str | None:
                 return "Giá trị phải từ 0 trở lên"
         except ValueError:
             return "Giá trị phải là số"
+        if ten in KHOANG_SO:
+            a, b = KHOANG_SO[ten]
+            if not re.fullmatch(r"\d{1,3}", giatri) or not a <= int(giatri) <= b:
+                return LOI_KHOANG.format(a=a, b=b)
     return None
 
 

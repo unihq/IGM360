@@ -178,6 +178,17 @@ class KiemLech(NenSoLa):
         kq = tygia.lay_tygia_vcb(self.dl)
         self.assertEqual((kq["kq"], kq["ghi"]), ("dat", 4))
 
+    def test_nguong_chi_nhan_1_den_100(self):   # CPO TIEN-SOLA (c): QĐ93, QĐ66 dòng 14, QĐ877 M7-12 – số nguyên 1–100
+        def dat(gt, ngay):
+            return self.c.post("/api/thongso/nguong_lech_tygia", json={"giatri": gt, "hieuluc_tu": ngay}, headers=H)
+        for i, gt in enumerate(("0", "101", "20.5", "-5", "abc", "1e2")):
+            r = dat(gt, f"2099-01-{i + 10:02d}")
+            self.assertEqual(r.status_code, 400, gt)   # cùng đường lỗi các thông số khác (POST /thongso/{ten} → 400 + o)
+            self.assertEqual(r.json()["detail"]["o"], "giatri", gt)
+        self.assertEqual(self.sql("SELECT giatri FROM thongso WHERE ten = 'nguong_lech_tygia'"), [("20",)])   # giữ giá trị cũ
+        self.assertEqual(dat("1", "2099-02-01").status_code, 200)
+        self.assertEqual(dat("100", "2099-03-01").status_code, 200)
+
     def test_nguong_doi_o_thong_so(self):
         self.gieo("6326.47")
         hn = muigio.hom_nay()
@@ -242,6 +253,10 @@ class KiemGiaoDien(unittest.TestCase):
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
         cum = js.split("const TG_CUM = [")[1].split("];")[0]
         self.assertIn("'ngày {d}'", cum)
+        # CPO TIEN-SOLA (Quychuan dòng 121): nhãn đi liền số ở 390 / 375
+        self.assertIn("'Giá vừa nhập: {moi}'", cum)
+        self.assertIn("'Giá {cap} ngày {d}: {cu}'", cum)
+        self.assertLess(cum.index("'Giá vừa nhập: {moi}'"), cum.index("'vừa nhập'"))   # cụm dài áp trước cụm ngắn
 
     """Hộp M7-11 (QĐ877), thông số M7-12 nút (i), chữ QĐ876, gỡ dấu TẠM màn 06, 07."""
 
