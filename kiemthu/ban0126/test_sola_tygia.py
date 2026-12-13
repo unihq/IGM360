@@ -52,6 +52,12 @@ class NenSoLa(NenTG):
 class KiemDangChu(NenSoLa):
     """KP10 – dòng 1, 2 phiếu 25 mục 14.4."""
 
+    def test_chu_so_unicode_la_so_la(self):   # CDA SOLA-UNICODE (phiếu 25 mục 14.4 dòng 1: chỉ chữ số 0–9)
+        for chu in ("\u0661\u0662\u0663", "\uff16\uff13\uff12\uff16.\uff14\uff17", "6,\u0663\u0662\u0666.47"):
+            self.assertIsNone(tygia.doi_so(chu), chu)
+        self.assertIsNotNone(thongso.kiem_giatri("nguong_lech_tygia", "\uff12\uff10"))
+        self.assertIsNone(thongso.kiem_giatri("nguong_lech_tygia", "20"))
+
     def test_doi_so_chi_nhan_02_dang(self):
         for chu in ("6.326,47", "6,32,647", "1,23", "6.326.47", "6 326.47", "6,326,47", ",326.47", "6326,47"):
             self.assertIsNone(tygia.doi_so(chu), chu)

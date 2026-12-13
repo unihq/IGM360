@@ -42,8 +42,8 @@ LOAI_VCB = {"Transfer": "mua_chuyenkhoan", "Sell": "ban"}
 NHAN = Decimal(1_000_000)
 GIA_TOIDA = Decimal(10_000_000)  # 01 đơn vị ngoại tệ ≤ 10 triệu đồng: chặn gõ nhầm (thông số kỹ thuật CTO)
 # 02 dạng chữ giá nhận được (phiếu 25 mục 14.4 dòng 1): kiểu Vietcombank – phẩy ngăn nhóm 03 số, chấm ngăn phần lẻ; không ngăn nhóm
-DANG_VCB = re.compile(r"\d{1,3}(,\d{3})+(\.\d{1,6})?")
-DANG_TRON = re.compile(r"\d{1,12}(\.\d{1,6})?")   # lưu × 1.000.000: tối đa 06 số lẻ (CDA SOAT-T126-03 (a))
+DANG_VCB = re.compile(r"[0-9]{1,3}(,[0-9]{3})+(\.[0-9]{1,6})?")   # chỉ chữ số 0–9 (CDA SOLA-UNICODE)
+DANG_TRON = re.compile(r"[0-9]{1,12}(\.[0-9]{1,6})?")   # lưu × 1.000.000: tối đa 06 số lẻ (CDA SOAT-T126-03 (a))
 TS_NGUONG = "nguong_lech_tygia"
 LICH_LAY, LICH_BAO = "lay_tygia_vcb", "bao_chua_lay_tygia"
 GIOI_TOIDA = 100

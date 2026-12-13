@@ -309,7 +309,7 @@ def kiem_giatri(ten: str, giatri: str) -> str | None:
             return "Giá trị phải là số"
         if ten in KHOANG_SO:
             a, b = KHOANG_SO[ten]
-            if not re.fullmatch(r"\d{1,3}", giatri) or not a <= int(giatri) <= b:
+            if not re.fullmatch(r"[0-9]{1,3}", giatri) or not a <= int(giatri) <= b:
                 return LOI_KHOANG.format(a=a, b=b)
     return None
 
