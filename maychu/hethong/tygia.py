@@ -315,7 +315,7 @@ def _ngay(chu, khoa="ngay_sai") -> str:
 
 
 def _thang(chu) -> str:
-    if not isinstance(chu, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", chu):
+    if not isinstance(chu, str) or not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", chu):
         raise LoiTyGia("thang_sai", 422)
     return chu
 

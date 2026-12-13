@@ -58,6 +58,10 @@ class KiemDangChu(NenSoLa):
         self.assertIsNotNone(thongso.kiem_giatri("nguong_lech_tygia", "\uff12\uff10"))
         self.assertIsNone(thongso.kiem_giatri("nguong_lech_tygia", "20"))
 
+    def test_thang_chu_so_unicode(self):   # CDA SOAT-9618DDA: tháng "２０２６-12" từng ra 500 (date.fromisoformat) → 422 thang_sai
+        self.loi("/api/tygia/quantri/\uff12\uff10\uff12\uff16-12", {"cap": "MYR/VND", "gia": "5500"}, 422, "thang_sai")
+        self.assertEqual(self.sql("SELECT count(*) FROM tygia_quantri")[0][0], 0)
+
     def test_doi_so_chi_nhan_02_dang(self):
         for chu in ("6.326,47", "6,32,647", "1,23", "6.326.47", "6 326.47", "6,326,47", ",326.47", "6326,47"):
             self.assertIsNone(tygia.doi_so(chu), chu)
