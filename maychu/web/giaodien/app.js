@@ -4533,7 +4533,7 @@ const CHU_LH = {
   ds: [['new', 'Trò chuyện mới', 'Bắt đầu cuộc trò chuyện mới'], ['stop', 'Dừng', 'Dừng lượt đang trả lời'],
     ['model', 'Đổi mô hình', 'Mở bảng chọn mô hình, hoặc gõ /model kèm tên mô hình'], ['export', 'Xuất ra tệp .md', 'Tải cuộc trò chuyện này về thành tệp .md'],
     ['help', 'Trợ giúp', 'Xem các lệnh của phần mềm'],   // QĐ698 (2) – F05-4
-    ['memory', 'Bộ nhớ', 'Xem mục lục điều AI đã nhớ trong bộ não']],   // TẠM T125-01 (QĐ546 (8) "/memory nối bộ não"; tên, mô tả như mã gốc lenh.memory_*)
+    ['memory', 'Mục lục bộ não', 'Xem các mục bộ não đang nhớ']],   // T125-01 (QĐ546 (8)); chữ QĐ861 (MEM-01, MEM-02 cột B)
   nhom: {lenh: CHU_TK.lenh},   // P17-01 (QĐ754) "Lệnh"
   tieu: 'Lệnh của phần mềm', chan: 'Lệnh chỉ chạy khi gõ ở đầu ô nhập.',   // TẠM P17-08 cột A – chờ anh ở đợt gom chữ (QĐ648)
   khongDung: 'Không có lượt nào đang trả lời.',   // TẠM P17-09 cột A (QĐ648)
@@ -4541,9 +4541,10 @@ const CHU_LH = {
   mhNhieu: '"{chữ}" khớp nhiều mô hình: {ds}. Gõ đủ tên hơn hoặc mở bảng chọn.',
   mhKhong: 'Không có mô hình nào khớp "{chữ}". Gõ /model để mở bảng chọn.',   // TẠM P17-07 cột A (QĐ648)
   xuat: 'Đã tải cuộc trò chuyện về: {tên tệp}.', xuatRong: 'Chưa có tin nào để xuất.',   // F17b – QĐ702
-  mcTieu: 'Bộ nhớ của {tên bộ não}', mcRong: 'Bộ não này chưa nhớ điều nào. Nhờ AI ghi nhớ một điều là AI tự ghi vào đây.',
-  mcCat: 'Còn {n} mục nữa – xem đủ ở mục Bộ não.', mcChu: 'Chỉ tài khoản Chủ xem được bộ nhớ của bộ não.',
-  mcLoi: 'Chưa đọc được bộ nhớ của bộ não. Thử lại sau.' };   // TẠM T125-01 (/memory; mẫu chữ mã gốc lenh.mem_*; mcChu theo mẫu QĐ651 / QĐ652 "Chỉ tài khoản Chủ …", QĐ483)
+  mcTieu: 'Mục lục {tên bộ não}',   // QĐ861 MEM-03 B
+  get mcRong() { return (typeof xh === 'function' ? xh : String)('Bộ não này chưa có mục nào. AI tự ghi khi học từ trò chuyện hoặc khi {Gọi} gửi câu "lưu vào bộ não".'); },   // QĐ861 MEM-04 B
+  mcCat: 'Còn {n} mục nữa – xem đủ ở mục Bộ não.', mcChu: 'Chỉ tài khoản Chủ xem được mục lục bộ não.',
+  mcLoi: 'Chưa đọc được mục lục bộ não. Thử lại sau.' };   // T125-01 /memory – chữ QĐ861: MEM-05 A, MEM-06, MEM-07 B (mcChu mẫu QĐ651 / QĐ652, QĐ483)
 const LH_DS = CHU_LH.ds.map(([ma, ten, mota]) => ({ma, ten, mota, nhom: 'lenh'}));
 // T125-01: /memory chỉ Chủ thấy (QĐ483 "giai đoạn 1 chỉ Chủ xem" – như lối vào Bộ não bnLoiVao T124-05); vai khác không có lệnh trong
 // bảng, gõ "/memory" thì gửi như tin thường. Chưa biết vai (trước khi nạp tài khoản) → giữ, máy chủ chặn 403 chi_chu.
@@ -4594,16 +4595,16 @@ async function lhBoNho() {   // T125-01 /memory: mục lục sổ tri thức c�
     + (g.cat ? '<p>' + esc(CHU_LH.mcCat.replace('{n}', soVN(g.cat))) + '</p>' : '')).join('')); }
 // 0.12.5 T125-02 "lưu vào bộ não" (QĐ477, QĐ859 A, QĐ497; chữ S5 QĐ509; CDA phiếu 24 mục 6.38.1, 6.39): tin của Chủ có câu "lưu vào bộ
 // não" → máy chủ nạp tệp đính kèm vào kho thư mục (hoặc tài liệu kho câu trả lời liền trước) rồi chưng cất. Không nút mới (QĐ859, CDO):
-// gửi tin như thường, kết quả là bong bóng cục bộ như /memory (07-9 A) hiện sau khi lượt AI xong. Chữ S5 đã duyệt; chữ báo lỗi TẠM.
+// gửi tin như thường, kết quả là bong bóng cục bộ như /memory (07-9 A) hiện sau khi lượt AI xong. Chữ S5 đã duyệt; LB-01…08 duyệt QĐ861 (cột A).
 const LB_RE = /lưu\s+(?:vào|lên)\s+bộ\s+não/i;
 const CHU_LB = {dang: 'Đang chưng cất mẻ {i}/{s}', xong: 'Đã chưng cất {K} mục vào kho kiến thức.', trong: 'Không có điều gì mới để ghi.',   // S5 (QĐ509)
   xem: 'Xem', ht: 'Hoàn tác', daHt: 'Đã hoàn tác lần ghi này.', chay: 'Chạy {s} mẻ', huy: 'Hủy',
-  get hoi() { return (typeof xh === 'function' ? xh : String)('Tài liệu dài, cần chưng cất {s} mẻ. {Gọi} đồng ý chạy không?'); },   // TẠM – S5 viết cho cuộc dài, đổi "Cuộc trò chuyện này" → "Tài liệu"
-  loi: {ngoai_thumuc: 'Cuộc trò chuyện chưa nằm trong thư mục nào. Chuyển cuộc vào 01 thư mục rồi gửi lại câu "lưu vào bộ não".',   // TẠM (S7)
-    da_don: 'Tệp đính kèm không còn trên máy chủ. Đính kèm lại tệp rồi gửi "lưu vào bộ não".',   // TẠM (L3)
-    khong_tailieu: 'Chưa có tài liệu để lưu: đính kèm tệp, hoặc gửi "lưu vào bộ não" ngay sau câu trả lời có dùng tài liệu kho.',   // TẠM (S6)
-    dang_hoc: 'Bộ não đang học. Thử lại sau ít phút.', chi_chu: 'Chỉ tài khoản Chủ lưu được vào bộ não.',   // TẠM
-    hoan: 'Hết hạn mức AI nên chưa chưng cất được. Thử lại sau.', khac: 'Chưa chưng cất được. Thử lại sau.'}};   // TẠM
+  get hoi() { return (typeof xh === 'function' ? xh : String)('Tài liệu dài, cần chưng cất {s} mẻ. {Gọi} đồng ý chạy không?'); },   // QĐ861 LB-01 A (S5 viết cho cuộc dài, đổi "Cuộc trò chuyện này" → "Tài liệu")
+  loi: {ngoai_thumuc: 'Cuộc trò chuyện chưa nằm trong thư mục nào. Chuyển cuộc vào 01 thư mục rồi gửi lại câu "lưu vào bộ não".',   // QĐ861 LB-02 (S7)
+    da_don: 'Tệp đính kèm không còn trên máy chủ. Đính kèm lại tệp rồi gửi "lưu vào bộ não".',   // QĐ861 LB-04 (L3)
+    khong_tailieu: 'Chưa có tài liệu để lưu: đính kèm tệp, hoặc gửi "lưu vào bộ não" ngay sau câu trả lời có dùng tài liệu kho.',   // QĐ861 LB-03 (S6)
+    dang_hoc: 'Bộ não đang học. Thử lại sau ít phút.', chi_chu: 'Chỉ tài khoản Chủ lưu được vào bộ não.',   // QĐ861 LB-05, LB-06
+    hoan: 'Hết hạn mức AI nên chưa chưng cất được. Thử lại sau.', khac: 'Chưa chưng cất được. Thử lại sau.'}};   // QĐ861 LB-07, LB-08
 const LB = {cho: new Set()};   // mã câu chờ (A26) có câu lệnh – câu gõ lúc lượt AI đang chạy đi hàng chờ, chưa có mã tin (CDA 6.40)
 function lbGhiCho(cho, nd) { if (cho && LB_RE.test(nd || '')) LB.cho.add(cho); }
 function lbSauCho(ht, cho) {   // câu chờ vừa được mở lượt + cuộc đã tải lại: tin người cuối cùng là câu đó → chạy như tin gửi thẳng

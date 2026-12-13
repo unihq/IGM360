@@ -57,7 +57,7 @@ class KiemBoNhoGiaoDien(unittest.TestCase):
         self.assertEqual(kq["goi"], [["/api/bonao/mucluc?hoithoai_id=h1", None]])
         h = kq["html"]
         self.assertIn('class="tn ai lh-tra"', h)
-        self.assertIn("<b>Bộ nhớ của Bộ não &lt;chung&gt;</b>", h)
+        self.assertIn("<b>Mục lục Bộ não &lt;chung&gt;</b>", h)
         self.assertIn("<b>Sự thật</b> · 01 mục đang hiệu lực", h)
         self.assertIn("<li>Kho nghỉ &lt;script&gt;x&lt;/script&gt; · Ưu tiên</li>", h)
         self.assertIn("<b>Tri thức</b> · 22 mục đang hiệu lực", h)
@@ -82,15 +82,15 @@ class KiemBoNhoGiaoDien(unittest.TestCase):
         kq = chay("D.htId = null; TRA_API = {ten_bonao: 'Bộ não chung', so: 0, loai: []}; lhGui('/memory'); await cho(); await cho();"
                   "KQ.goi = GOI.filter(x => x[0].startsWith('/api/bonao')); KQ.html = DS.html;")
         self.assertEqual(kq["goi"], [["/api/bonao/mucluc", None]])
-        self.assertIn("Bộ não này chưa nhớ điều nào.", kq["html"])
+        self.assertIn("Bộ não này chưa có mục nào. AI tự ghi khi học từ trò chuyện hoặc khi {Gọi} gửi câu", kq["html"])   # QĐ861 MEM-04 (khung bài không có xh)
 
     def test_chi_chu_va_loi(self):
         kq = chay("LOI_API = Object.assign(new Error('Có lỗi'), {status: 403, ct: {ma: 'chi_chu'}}); lhGui('/memory'); await cho(); await cho();"
                   "KQ.a = DS.html; DS.html = ''; LOI_API = Object.assign(new Error('Có lỗi'), {status: 500, ct: {ma: 'x'}}); lhGui('/memory');"
                   "await cho(); await cho(); KQ.b = DS.html; DS.html = ''; LOI_API = Object.assign(new Error('mất'), {matKetNoi: true});"
                   "lhGui('/memory'); await cho(); await cho(); KQ.c = DS.html;")
-        self.assertIn("Chỉ tài khoản Chủ xem được bộ nhớ của bộ não.", kq["a"])
-        self.assertIn("Chưa đọc được bộ nhớ của bộ não. Thử lại sau.", kq["b"])
+        self.assertIn("Chỉ tài khoản Chủ xem được mục lục bộ não.", kq["a"])
+        self.assertIn("Chưa đọc được mục lục bộ não. Thử lại sau.", kq["b"])
         self.assertEqual(kq["c"], "")              # mất kết nối: dải báo chung của api() đã hiện, không thêm bong bóng
 
     def test_vai_khac_khong_co_lenh(self):
@@ -105,7 +105,7 @@ class KiemBoNhoGiaoDien(unittest.TestCase):
 
     def test_help_liet_ke_memory(self):
         kq = chay("lhGui('/help'); await cho(); KQ.html = DS.html;")
-        self.assertIn("<li><code>/memory</code> Bộ nhớ – Xem mục lục điều AI đã nhớ trong bộ não</li>", kq["html"])
+        self.assertIn("<li><code>/memory</code> Mục lục bộ não – Xem các mục bộ não đang nhớ</li>", kq["html"])
 
 
 if __name__ == "__main__":

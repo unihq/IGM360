@@ -76,7 +76,7 @@ class KiemLenh(unittest.TestCase):
             ["new", "Trò chuyện mới", "Bắt đầu cuộc trò chuyện mới"], ["stop", "Dừng", "Dừng lượt đang trả lời"],
             ["model", "Đổi mô hình", "Mở bảng chọn mô hình, hoặc gõ /model kèm tên mô hình"],
             ["export", "Xuất ra tệp .md", "Tải cuộc trò chuyện này về thành tệp .md"], ["help", "Trợ giúp", "Xem các lệnh của phần mềm"],
-            ["memory", "Bộ nhớ", "Xem mục lục điều AI đã nhớ trong bộ não"]])   # 0.12.5 T125-01 (QĐ546 (8), QĐ858, QĐ860): +/memory, chữ TẠM
+            ["memory", "Mục lục bộ não", "Xem các mục bộ não đang nhớ"]])   # 0.12.5 T125-01 (QĐ546 (8), QĐ858, QĐ860): +/memory, chữ TẠM
         self.assertEqual(kq["m"], ["model", "memory"])   # 0.12.5 T125-01: "/M" khớp đầu cả /memory
         self.assertEqual(kq["x"], [])          # 07-6: "/" + chữ không khớp → 0 dòng → ẩn bảng
         self.assertIsNone(kq["giua"])         # lệnh chỉ ở đầu ô nhập
