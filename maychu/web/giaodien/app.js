@@ -8445,7 +8445,7 @@ const CHU_TG = {   // chữ bản vẽ đã duyệt (QĐ91 + V3); chữ ngoài b
 const tgSoNgay = n => n ? hai(n) : '0';   // CDO SOAT-T126-03: chưa có giá ghi "0/13" (bản vẽ V3 "0/21"), chỉ số 1–9 mới ghi 02 chữ số
 const TG_CUM = ['tỷ giá', 'Tỷ giá', 'giá cũ', 'Giá cũ', 'chuyển khoản', 'quản trị', 'khóa sổ', 'không sửa', 'hằng ngày', 'Cài đặt', 'quy đổi', 'Lấy lại',
   'chưa có', 'Hôm nay', 'gắn nhãn', 'sửa được', 'Khóa rồi', 'thông số', 'Loại giá', 'Đang dùng', 'Lần lấy', 'lấy bây giờ', 'nhập tay', 'biểu đồ', 'lấy về',
-  'ở đây', 'dùng ngay', 'lý do', 'thử lại', 'rồi lưu', 'dấu chấm', 'dấu phẩy', 'vừa nhập', 'Giá lệch', 'giá lệch'];   // cụm không tách dòng (bản vẽ V3; 06 cụm cuối: hộp M7-11 QĐ877)
+  'ở đây', 'dùng ngay', 'lý do', 'thử lại', 'rồi lưu', 'dấu chấm', 'dấu phẩy', 'vừa nhập', 'Giá lệch', 'giá lệch', 'ngày {d}'];   // cụm không tách dòng (bản vẽ V3; 07 cụm cuối: hộp M7-11 QĐ877 – 'ngày {d}' CPO TOM-SOAT-SOLA)
 const tgCum = s => TG_CUM.reduce((a, c) => a.split(c).join(c.replace(/ /g, ' ')), String(s));
 (function tgCumHet(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = tgCum(o[k]); else tgCumHet(o[k]); } })(CHU_TG);
 const TG_CAP = 'MYR/VND', TG_CAC_CAP = ['MYR/VND', 'USD/VND'];   // cặp tiền chính: Bảng dữ liệu màn 07 dòng "Còn vướng"
@@ -8605,7 +8605,7 @@ function tgHopLech(k) {
   TG.lech = k; const c = k.ct, d = tgDm(c.ngay_gan_nhat);
   const than = `<div class="t13">${esc(bmcChu(CHU_TG.lechThan, {cap: k.body.cap, d, cu: tgSo(c.gia_gan_nhat), moi: tgSo(c.gia_moi)}))}</div>
     <label class="t13 b7">${CHU_TG.cLydoLech}<input class="o-nhap" style="margin-top:6px" maxlength="500" data-tg-o="lydolech"></label><div class="t12 xem-chu" data-tg-lechbao hidden>${CHU_TG.lechTrong}</div>`;
-  bmcHop('', tgI('triangle-alert', 'var(--xem)', 18), esc(bmcChu(CHU_TG.lechTieu, {p: soVN(c.lech), d})), than,
+  bmcHop('', tgI('triangle-alert', 'var(--xem)', 18), esc(bmcChu(CHU_TG.lechTieu, {p: bmcSo(c.lech), d})), than,
     `<button class="btn btn-phu" data-tg-sualai>${CHU_TG.suaLai}</button><button class="btn btn-chinh" data-tg-vanluu disabled>${CHU_TG.vanLuu}</button>`); }
 function tgLechO() {   // ô lý do trống → "Vẫn lưu" khóa + câu "Ghi lý do giá lệch."
   const o = $('#bmc-lop [data-tg-o="lydolech"]'), n = $('#bmc-lop [data-tg-vanluu]'), b = $('#bmc-lop [data-tg-lechbao]'); if (!o || !n) return;

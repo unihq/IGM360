@@ -12,7 +12,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from kiemthu.ban0126.test_t12603_tygia import H, NenTG, xml_vcb
-from maychu.dulieu import muigio
+from datetime import datetime
+
+from maychu.dulieu import maso, muigio
 from maychu.hethong import tygia
 from maychu.hethong.caidat import thongso
 
@@ -188,7 +190,59 @@ class KiemLech(NenSoLa):
         self.loi("/api/tygia/ngay", {**b, "loai": "mua_chuyenkhoan", "ngay": _lui(hn, 3), "gia": "9000"}, 422, "gia_lech")
 
 
+class KiemLichThieu(NenSoLa):
+    """CDA SOAT-SOLA-TYGIA (1) – QĐ66 dòng 14 B, phiếu 25 D5 + mục 14.4: Vietcombank bỏ 01 ô vì lệch → lịch vẫn thử lại trước
+    giờ báo, từ giờ báo ghi giá cũ đúng ô thiếu; đủ ô thì thôi gọi."""
+    def luc(self, gio):
+        return datetime.fromisoformat(f"2026-12-13T{gio}:00+07:00")
+
+    def gieo_12(self):
+        for cap, loai, g in (("USD/VND", "mua_chuyenkhoan", 25880000000), ("USD/VND", "ban", 26220000000),
+                             ("MYR/VND", "mua_chuyenkhoan", 6191690000), ("MYR/VND", "ban", 6330000000)):
+            self.ghi("INSERT INTO tygia_ngay (id, cap_tien, loai_gia, ngay, tygia, nguon, la_giacu) VALUES (?, ?, ?, '2026-12-12', ?,"
+                     " 'VCB', 0)", maso.tao(), cap, loai, g)
+
+    def test_bo_o_lech_thi_ghi_gia_cu_o_do(self):
+        self.gieo_12()
+        self.phan_hoi = xml_vcb(myr=("-", "6,191.69", "63,300.00"))   # MYR bán gõ nhầm 10 lần
+        kq = tygia.chay_lich(self.luc("09:00"))
+        self.assertEqual((kq["kq"], kq["ghi"]), ("loi", 3))
+        self.assertIsNotNone(tygia.chay_lich(self.luc("09:05")))   # còn thiếu 01 ô → chưa thôi
+        kq = tygia.chay_lich(self.luc("09:30"))
+        self.assertEqual((kq["kq"], kq["ghi"]), ("giacu", 1))
+        self.assertEqual(self.sql("SELECT tygia, la_giacu, ngay_giagoc FROM tygia_ngay WHERE ngay = '2026-12-13'"
+                                  " AND cap_tien = 'MYR/VND' AND loai_gia = 'ban'"), [(6330000000, 1, "2026-12-12")])
+        self.assertEqual(self.sql("SELECT count(*) FROM tygia_ngay WHERE ngay = '2026-12-13'")[0][0], 4)
+        n = self.goi
+        self.assertIsNone(tygia.chay_lich(self.luc("09:40")))   # đủ 04 ô → không gọi nữa
+        self.assertEqual(self.goi, n)
+
+    def test_du_o_thi_thoi(self):
+        self.gieo_12()
+        self.assertEqual(tygia.chay_lich(self.luc("09:00"))["kq"], "dat")
+        self.assertIsNone(tygia.chay_lich(self.luc("09:10")))
+        self.assertEqual(self.goi, 1)
+
+    def test_lech_lam_tron_len(self):
+        self.gieo("100")
+        d = self.nhap({"ngay": muigio.hom_nay(), "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": "120.4"}, 422)["detail"]
+        self.assertEqual((d["loi"], d["lech"]), ("gia_lech", 21))   # lệch 20,4% > 20 → hiện 21, không hiện "20%"
+
+    def test_nguong_doc_theo_thu_muc(self):
+        self.assertIn("muigio.hom_nay(thumuc)", Path(tygia.__file__).read_text(encoding="utf-8").split("def _nguong")[1][:600])
+
+
 class KiemGiaoDien(unittest.TestCase):
+    def test_phan_tram_khong_them_so_0(self):   # CDO SOAT-SOLA (QĐ312): {p} 6 hiện "6%", không "06%"; nghìn vẫn có dấu chấm
+        js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
+        self.assertIn("{p: bmcSo(c.lech), d}", js)
+        self.assertNotIn("{p: soVN(", js)
+
+    def test_ngay_d_khong_tach(self):   # CPO TOM-SOAT-SOLA (Quychuan dòng 121): 375 tiêu đề M7-11 tách "ngày" / "12/12"
+        js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
+        cum = js.split("const TG_CUM = [")[1].split("];")[0]
+        self.assertIn("'ngày {d}'", cum)
+
     """Hộp M7-11 (QĐ877), thông số M7-12 nút (i), chữ QĐ876, gỡ dấu TẠM màn 06, 07."""
 
     def test_chu_hop_m7_11_nguyen_van(self):
