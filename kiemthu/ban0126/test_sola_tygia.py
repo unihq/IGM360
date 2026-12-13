@@ -197,6 +197,8 @@ class KiemLech(NenSoLa):
             self.assertEqual(r.json()["detail"]["o"], "giatri", gt)
         self.assertEqual(self.sql("SELECT giatri FROM thongso WHERE ten = 'nguong_lech_tygia'"), [("20",)])   # giữ giá trị cũ
         self.assertEqual(dat("1", "2099-02-01").status_code, 200)
+        self.assertEqual(dat("007", "2099-02-15").status_code, 200)   # CPO: lưu chuẩn hóa "7" (QĐ312 bỏ số 0 thừa)
+        self.assertEqual(self.sql("SELECT giatri FROM thongso WHERE ten = 'nguong_lech_tygia' AND hieuluc_tu = '2099-02-15'"), [("7",)])
         self.assertEqual(dat("100", "2099-03-01").status_code, 200)
 
     def test_nguong_doi_o_thong_so(self):

@@ -552,6 +552,8 @@ def dat(ten: str, giatri: str, hieuluc_tu: str, ghichu: str = "", nguoi: str = "
     loi = kiem_giatri(ten, giatri) if giatri else ("Thông số này không để trống được" if THEO_TEN.get(ten, [0] * 8)[5] else None)
     if loi:
         return {"loi": loi, "o": "giatri"}
+    if ten in KHOANG_SO and giatri:   # "007" lưu "7" (CPO; QĐ312 bỏ số 0 thừa) – đã qua kiem_giatri nên là số nguyên 0–9
+        giatri = str(int(giatri))
     try:
         tu = date.fromisoformat(hieuluc_tu).isoformat()
     except (TypeError, ValueError):
