@@ -9,6 +9,7 @@
 - đọc tệp phiên Codex mới nhất mỗi 10 phút để cập nhật % hạn mức gói ChatGPT, không gọi AI (QĐ192, bản 0.7.7);
 - mỗi giờ dọn thư mục lượt trò chuyện, tệp đính kèm chờ gắn, tệp lời dặn quá 03 ngày (QĐ458, bản 0.11.0 PD21).
 - mỗi giờ xóa dấu "đã đọc" tin chuông (D05) quá 30 ngày (QĐ794, PTD-06; bản 0.11.2 T11-01).
+- mỗi vòng (60 giây) xét lịch lấy tỷ giá Vietcombank (giờ đọc ở lịch màn 12; QĐ93, bản 0.12.6 T126-03) – việc nền riêng;
 - mỗi vòng (60 giây) dọn bản đề xuất "AI sửa giúp" màn 27 quá hạn 30 phút – vòng riêng, chỉ thư mục `_dexuat_sua/` (0.11.0 PD40).
 Việc nặng chạy ở luồng phụ để không chặn máy chủ web.
 """
@@ -17,7 +18,7 @@ import logging
 
 from maychu.dulieu import muigio
 from maychu.dulieu import saoluu
-from maychu.hethong import capnhat
+from maychu.hethong import capnhat, tygia
 from maychu.hethong.caidat import thongso
 from maychu.hethong.giamsat import domay, thongbao
 from maychu.hethong.mohinh import nangcli
@@ -29,7 +30,8 @@ NHIP_THONGBAO_GIAY = 600   # ước lượng, chưa đo: gói AI hỏi CLI mỗi
 log = logging.getLogger("igm360.lich")
 
 
-_VIEC_CLI = {"viec": None}   # giữ tham chiếu việc nền kiểm công cụ AI (không bị dọn giữa chừng, không chạy chồng)
+_VIEC_CLI = {"viec": None}
+_VIEC_TYGIA = {"viec": None}   # 0.12.6 T126-03: lấy tỷ giá (gọi mạng ≤ 20 giây) chạy nền, không chạy chồng   # giữ tham chiếu việc nền kiểm công cụ AI (không bị dọn giữa chừng, không chạy chồng)
 
 
 def dang_kiem_cli() -> bool:
@@ -43,6 +45,15 @@ async def _kiem_cli_nen() -> None:
         log.info("công cụ AI: %s", kq)
     except Exception:  # noqa: BLE001 - lỗi 01 lượt không làm dừng lịch
         log.exception("kiểm công cụ AI lỗi")
+
+
+async def _tygia_nen() -> None:
+    try:
+        kq = await asyncio.to_thread(tygia.chay_lich)
+        if kq:
+            log.info("tỷ giá: %s", kq)
+    except Exception:  # noqa: BLE001 - lỗi 01 lượt không làm dừng lịch
+        log.exception("lấy tỷ giá lỗi")
 
 
 async def chay_mai() -> None:
@@ -87,6 +98,9 @@ async def chay_mai() -> None:
             except Exception:  # noqa: BLE001
                 log.exception("dọn bản đề xuất màn Kỹ năng lỗi")
             capnhat.xu_ly_cho()
+            v = _VIEC_TYGIA["viec"]
+            if v is None or v.done():   # QĐ93: lấy tỷ giá 09:00 (giờ ở lịch màn 12); tới giờ báo chưa có → giá cũ
+                _VIEC_TYGIA["viec"] = asyncio.create_task(_tygia_nen())
             try:   # N0 H2 (SOAT-H2 S1–S4): lượt kẹt, hàm riêng, không chặn vòng lịch; lỗi không làm bỏ các việc khác
                 await asyncio.to_thread(luot.dong_luot_ket)
             except Exception:  # noqa: BLE001

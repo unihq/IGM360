@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 
 from maychu.dulieu import muigio
 from maychu.dulieu import bomachung, hoso, ketnoi
-from maychu.hethong import capnhat
+from maychu.hethong import capnhat, tygia
 from maychu.hethong.caidat import linhvat, menu_linhvat, tenmien, thongso
 from maychu.hethong.giong import doc as giongdoc
 from maychu.hethong.kekhoa import kho
@@ -2721,3 +2721,80 @@ def bmc_thaotac(danhmuc: str, dong_id: str, thaotac: str, body: dict = Body({}),
     if ham is None:
         raise HTTPException(404, {"loi": "thaotac_la"})
     return _bmc_chay(p, f"{danhmuc}:{thaotac}", ham, body.get("khoa_gui"))
+
+
+# ---------- 0.12.6 T126-03: Tỷ giá – màn 07 (QĐ50, QĐ93, QĐ122, QĐ868 C; lớp ghi `maychu/hethong/tygia.py`) ----------
+
+def _tg_quyen(p: dict, thaotac: str) -> None:
+    if not quyen.duoc_phep(p, "man", "07", thaotac):
+        raise HTTPException(403, {"loi": "khong_quyen"})
+
+
+def _tg(ham):
+    try:
+        return ham()
+    except tygia.LoiTyGia as e:
+        raise HTTPException(e.http, {"loi": e.ma, **e.them}) from None
+
+
+@router.get("/tygia")
+def tg_thang(thang: str | None = None, p: dict = Depends(can_dang_nhap)):
+    _tg_quyen(p, "xem")
+    return _tg(lambda: tygia.doc_thang(thang or muigio.hom_nay()[:7]))
+
+
+@router.get("/tygia/ngay")
+def tg_ngay(tu: str | None = None, den: str | None = None, truoc: str | None = None, gioi: str | None = None,
+            p: dict = Depends(can_dang_nhap)):
+    _tg_quyen(p, "xem")
+    return _tg(lambda: tygia.doc_ngay(tu, den, truoc, gioi))
+
+
+@router.get("/tygia/thang")
+def tg_ds_thang(p: dict = Depends(can_dang_nhap)):
+    _tg_quyen(p, "xem")
+    return tygia.ds_thang()
+
+
+@router.get("/tygia/moinhat")
+def tg_moinhat(p: dict = Depends(can_dang_nhap)):
+    """H11: giá gần nhất để giao diện quy đổi tiền AI sang đồng Việt lúc hiện (không lưu số quy đổi)."""
+    _tg_quyen(p, "xem")
+    return tygia.moi_nhat()
+
+
+@router.post("/tygia/ngay")
+def tg_nhap_ngay(body: dict = Body({}), p: dict = Depends(can_dang_nhap)):
+    _tg_quyen(p, "sua")
+    kq = _tg(lambda: tygia.nhap_ngay(body, bomachung.nguoi_tu_phien(p)))
+    if not kq.get("trung"):
+        ghi_f04("tygia", "nhap_ngay", f"{body.get('cap')} {body.get('loai')} {body.get('ngay')}", nguoi_id=p["nguoidung_id"])
+    return kq
+
+
+@router.post("/tygia/quantri/{thang}")
+def tg_nhap_quantri(thang: str, body: dict = Body({}), p: dict = Depends(can_dang_nhap)):
+    _tg_quyen(p, "sua")
+    kq = _tg(lambda: tygia.nhap_quantri(thang, body, bomachung.nguoi_tu_phien(p)))
+    if not kq.get("trung"):
+        ghi_f04("tygia", "nhap_quantri", f"{body.get('cap')} {thang}", nguoi_id=p["nguoidung_id"])
+    return kq
+
+
+@router.post("/tygia/quantri/{thang}/khoa")
+def tg_khoa_thang(thang: str, p: dict = Depends(can_dang_nhap)):
+    _tg_quyen(p, "sua")
+    kq = _tg(lambda: tygia.khoa_thang(thang, bomachung.nguoi_tu_phien(p)))
+    ghi_f04("tygia", "khoa_thang", thang, nguoi_id=p["nguoidung_id"])
+    return kq
+
+
+@router.post("/tygia/laylai")
+def tg_lay_lai(p: dict = Depends(can_dang_nhap)):
+    """Nút "Lấy lại từ Vietcombank": đang lấy → 409 `dang_lay`; chưa đủ 05 phút → {kq: cho, con_giay}; lỗi nguồn → {kq: loi}."""
+    _tg_quyen(p, "sua")
+    kq = tygia.lay_tygia_vcb(ep=True)
+    if kq["kq"] == "dang_lay":
+        raise HTTPException(409, {"loi": "dang_lay"})
+    ghi_f04("tygia", "lay_lai", kq["kq"], ketqua="dat" if kq["kq"] == "dat" else "loi", nguoi_id=p["nguoidung_id"])
+    return kq
