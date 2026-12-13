@@ -8412,10 +8412,10 @@ const tgCum = s => TG_CUM.reduce((a, c) => a.split(c).join(c.replace(/ /g, ' ')
 const TG_CAP = 'MYR/VND', TG_CAC_CAP = ['MYR/VND', 'USD/VND'];   // cặp tiền chính: Bảng dữ liệu màn 07 dòng "Còn vướng"
 const TG = {d: null, bd: [], ds: [], con: false, tab: 'ngay', th: null, lay: '', lucLoi: '', dang: false, dangTai: false};
 const tgI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'], m, c || 16);
-const tgDm = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
-const tgTh = t => t ? t.slice(5, 7) + '/' + t.slice(0, 4) : '';
+const tgDm = iso => { if (!iso) return ''; const [, m, d] = iso.split('-'); return d + '/' + m; };   // ngày máy chủ trả (YYYY-MM-DD, không giờ)
+const tgTh = t => { if (!t) return ''; const [y, m] = t.split('-'); return m + '/' + y; };
 const tgSo = g => g == null || g === '' ? '—' : soVN(Number(g));
-const tgLui = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+const tgLui = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().split('T')[0]; };   // lùi n ngày trên ngày lịch (UTC, không múi)
 const tgBayGio = () => gio(new Date().toISOString());
 function tgLoiChu(e) { const k = e && e.ct && e.ct.loi; return CHU_TG.loi[k] || (e && e.message) || 'Có lỗi'; }
 async function napTg() {
@@ -8458,7 +8458,7 @@ function tgBieuDo(k) {
   return `<div class="the tgv-k tgv-bd">${dau}<div class="tgv-so"><b>${tgSo(cuoi.gia)}</b>${cu}</div>${svg}<div class="tgv-truc">${moc.map(i => '<span>' + tgDm(v[i].ngay) + '</span>').join('')}</div><div class="tgv-ghi">${CHU_TG.bdGhi}</div></div>`; }
 function tgThe() {
   const d = TG.d, hn = d.hom_nay, qt = d.quantri || [], q = qt.find(x => x.cap === TG_CAP), khoa = qt.length > 0 && qt.every(x => x.khoa);
-  const n = new Set((d.ngay || []).filter(x => !x.la_giacu).map(x => x.ngay)).size, t = Number(hn.slice(8, 10)), pt = t ? Math.min(100, Math.round(n * 100 / t)) : 0;
+  const n = new Set((d.ngay || []).filter(x => !x.la_giacu).map(x => x.ngay)).size, t = Number(hn.split('-')[2]), pt = t ? Math.min(100, Math.round(n * 100 / t)) : 0;
   const nut = d.duoc_sua ? `<button class="btn btn-phu nho" data-tg-khoa${!qt.length || khoa ? ' disabled' : ''}>${tgI('lock', 'var(--chu)')}${CHU_TG.khoaThang}</button>` : '';
   const g = d.gio_lay ? `<span class="tgv-ghi">${tgI('clock', 'var(--phu)', 14)}<span>${esc(bmcChu(CHU_TG.gio, {g: d.gio_lay}))}</span></span>` : '<span class="tgv-ghi"></span>';
   return `<div class="the tgv-k tgv-th"><div class="tgv-kd">${tgI('calendar', 'var(--xanh-chu)')}<span>${esc(bmcChu(CHU_TG.thang, {t: tgTh(hn.slice(0, 7))}))}</span></div>
