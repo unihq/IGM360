@@ -287,9 +287,10 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .lop.keo .hop{width:460px;border-radius:0;max-height:none;height:100%}
 .mb .lop.keo{align-items:flex-end}
 .mb .lop.keo .hop{width:100%;height:92%;border-radius:18px 18px 0 0}
-.thongbao{width:max-content;position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(var(--bong),.15);z-index:120;font-size:14px;max-width:min(520px,90vw)}
-.mb .thongbao{position:fixed;left:16px;right:16px;bottom:76px;transform:none;max-width:none;width:auto}
-/* 0.12.6 T126-02 (CDO V2 gửi CTO (1), Quychuan dòng 121): .thongbao width:max-content – left:50% làm hộp báo co còn nửa màn, chữ ngắt giữa mã ("SKU 0012|9" ở 720); điện thoại width:auto */
+.thongbao{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--khoi);border:1px solid var(--ke);border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(var(--bong),.15);z-index:120;font-size:14px;max-width:min(520px,90vw)}
+.mb .thongbao{position:fixed;left:16px;right:16px;bottom:76px;transform:none;max-width:none}
+#app:not(.mb) .thongbao{width:max-content}
+/* 0.12.6 T126-02 (CDO V2 gửi CTO (1), Quychuan dòng 121): máy tính .thongbao width:max-content – left:50% làm hộp báo co còn nửa màn, chữ ngắt giữa mã ("SKU 0012|9" ở 720); điện thoại giữ left / right 16 */
 /* 0.11.0 P17 T8-01 PD70 (CDO 5.399 f, 5.401; Quychuan dòng 211): màn 08 – đáy hộp báo cách mép trên khối ô nhập 08 px, máy tính + điện thoại;
    --cao-nhap do app.js datCaoNhap() đặt (khối <ONHAP>); chỉ đổi vị trí, không đổi giao diện hộp báo (QĐ413, QĐ575) */
 #tb-msg.tren-nhap{bottom:calc(var(--cao-nhap,0px) + 8px)}

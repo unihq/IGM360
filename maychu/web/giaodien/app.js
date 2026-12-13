@@ -8047,15 +8047,15 @@ const CHU_BMC = {
   loi: {sai_truong: 'Kiểm lại ô {o}.', da_doi: 'Mã vừa được sửa ở nơi khác. Mở lại để xem bản mới.', tu_ngay_sai: 'Ngày áp dụng phải sau ngày hiệu lực của bản đang dùng.',
     da_dung: 'Mã đã được dùng, không xóa được.', barcode_trung: 'Barcode này đang thuộc SKU khác.', chong_lan_hieuluc: 'Đã có dòng ghép đang hiệu lực cho mã này.',
     so_da_cap: 'Số này đã cấp cho mã khác, không hoàn tác được.', da_hoantac: 'Thao tác này đã được hoàn tác.', sotk_qua_dai: 'Tên tài khoản không được chứa số tài khoản đầy đủ.',
-    het_so: 'Danh mục đã dùng hết dải số.', khong_quyen: 'Tài khoản không có quyền sửa Bộ mã chung.', khong_xoa: 'Giá vốn tạm tính không xóa; thêm giá mới từ ngày khác.'},   // loi.* TẠM
+    het_so: 'Danh mục đã dùng hết dải số.', khong_quyen: 'Tài khoản không có quyền sửa Bộ mã chung.', khong_xoa: 'Giá vốn tạm tính không xóa; thêm giá mới từ ngày khác.'},   // loi.* TẠM
   nguoi: {chu: 'Chủ tài khoản', nhanvien: 'Nhân viên', ai: 'AI'},   // chu: bản vẽ; nhanvien, ai TẠM (C20 nguoi_sua_loai của Chủ → chu)
   viec: {them: 'Thêm mã · Bản 01', loigo: 'Sửa lỗi gõ', tungay: 'Bản {pb} từ {ngay}', ngung: 'Ngừng dùng', dunglai: 'Dùng lại', xoa: 'Xóa', boghep: 'Bỏ ghép', giavon: 'Giá mới', hoantac: 'Hoàn tác'}};   // viec.* trừ them TẠM
-// 13 danh mục (CDA phiếu 25 mục 12.1) + A15 Nhân viên (qua Sổ người A18, CDA L3) + C19 Giá vốn tạm tính (CDA L2, Từ điển dòng 13) – nhóm theo bản vẽ GĐ 1.
+// 13 danh mục (CDA phiếu 25 mục 12.1) + A15 Nhân viên (qua Sổ người A18, CDA L3) + C19 giá vốn tạm tính (CDA L2, Từ điển dòng 13; chữ hiện có dấu cách không ngắt sau "vốn") – nhóm theo bản vẽ GĐ 1.
 const BMC_NHOM = [['01 · Công ty, kênh, shop', ['congty', 'kenh', 'shop', 'lydo_shopchet']], ['02 · Kho', ['kho']], ['03 · SKU', ['sku', 'barcode', 'giavon_tam']],
   ['04 · Combo', ['combo']], ['05 · Ghép mã ngoài, tài khoản', ['mangoai', 'taikhoan']], ['06 · Tỷ giá', ['_tygia']], ['07 · Danh mục khác', ['nhacungcap', 'nhanvien', 'khoanchi']], ['08 · Khu vực', ['khuvuc']]];
 // [tên, icon]; icon lydo_shopchet, giavon_tam TẠM (L1, L2). Tên "Lý do shop chết", "Ghép mã ngoài" TẠM (L1, L4).
 const BMC_DM = {congty: ['Công ty', 'building-2'], kenh: ['Kênh', 'network'], shop: ['Shop', 'store'], lydo_shopchet: ['Lý do shop chết', 'circle-x'], kho: ['Kho', 'warehouse'],
-  sku: ['SKU', 'package'], barcode: ['Barcode', 'barcode'], giavon_tam: ['Giá vốn tạm tính', 'circle-dollar-sign'], combo: ['Combo', 'boxes'], mangoai: ['Ghép mã ngoài', 'link-2'],
+  sku: ['SKU', 'package'], barcode: ['Barcode', 'barcode'], giavon_tam: ['Giá vốn tạm tính', 'circle-dollar-sign'], combo: ['Combo', 'boxes'], mangoai: ['Ghép mã ngoài', 'link-2'],
   taikhoan: ['Tài khoản', 'landmark'], nhacungcap: ['Nhà cung cấp', 'truck'], nhanvien: ['Nhân viên', 'users'], khoanchi: ['Khoản chi', 'receipt'], khuvuc: ['Khu vực', 'map-pin']};
 const BMC_GHEP = ['barcode', 'combo', 'mangoai'];
 // Nhãn giá trị mã (TẠM trừ 05 loại SKU – CDO V2 L6; 02 tên quà TẠM).
@@ -8093,7 +8093,7 @@ const bmcTen = k => (BMC_DM[k] || [k])[0];
 const bmcIco = (k, m, c) => icoMau(ICON[(BMC_DM[k] || [])[1]] || ICON['circle-help'] || '', m || 'var(--phu)', c || 16);
 const bmcI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'] || '', m || 'var(--phu)', c || 16);
 const bmcNgay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : ''; };
-const bmcHomNay = () => { const d = new Date(Date.now() + 7 * 3600e3); return d.toISOString().slice(0, 10); };   // giờ Việt Nam
+const bmcHomNay = () => homNay();   // ngày theo múi giờ đang chọn (hàm chung, không tự cộng giờ)
 const bmcChu = (t, o) => String(t).replace(/\{(\w+)\}/g, (_, k) => o && o[k] != null ? o[k] : '');
 const bmcSo = n => Number(n || 0).toLocaleString('vi-VN');
 function bmcGt(kieu, v) {

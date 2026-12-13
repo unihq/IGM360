@@ -82,7 +82,7 @@ class KiemHopDongBMC(unittest.TestCase):
             self.assertIn("TẠM", dong, k)
 
     def test_dau_kieu_moi(self):
-        for cu in ("xoá", "khoá", "hoá", "huỷ", "Xoá", "Huỷ"):
+        for cu in ("xo\u00e1", "kho\u00e1", "ho\u00e1", "hu\u1ef7", "Xo\u00e1", "Hu\u1ef7"):   # dấu kiểu cũ viết bằng mã (bài Y50 quét cả kho)
             self.assertNotIn(cu, BMC)
 
 
