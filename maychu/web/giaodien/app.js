@@ -4578,7 +4578,7 @@ function lhGui(chu) {   // guiTin: gõ đủ lệnh ở đầu ô rồi Enter ("
   const o = $('#tc-o'); lhAn(); if (o) { o.value = ''; o.dispatchEvent(new Event('input', {bubbles: true})); } lhChay(x.ma, (m[2] || '').trim()); return true; }
 async function lhBoNho() {   // T125-01 /memory: mục lục sổ tri thức của bộ não đang chọn (bộ não của cuộc đang mở, không có cuộc → chung) – chỉ Chủ
   // (QĐ483; máy chủ chặn 403 chi_chu). Bong bóng cục bộ như /help (VT-03), không gửi AI, không lưu. Chữ từ sổ luôn qua esc().
-  // Học và viết lại từ mã gốc (tailieu/Songuongoc.md): dashboard/chat-lenh.js 398–402 (lenhMemory), 212–221 (dinhDangBoNho), server/main.py
+  // Phần lấy từ mã nguồn bên thứ ba (commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/chat-lenh.js 398–402 (lenhMemory), 212–221 (dinhDangBoNho), server/main.py
   // 34652–34675 (_doc_muc_luc_bo_nho, /slash/memory) – không chép nguyên văn.
   let kq; try { kq = await api('/bonao/mucluc' + (D.htId ? '?hoithoai_id=' + encodeURIComponent(D.htId) : '')); }
   catch (e) { if (e.matKetNoi) return; lhTra('<p>' + esc(e.ct && e.ct.ma === 'chi_chu' ? CHU_LH.mcChu : CHU_LH.mcLoi) + '</p>'); return; }

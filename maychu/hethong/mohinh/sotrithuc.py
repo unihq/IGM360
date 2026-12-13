@@ -251,6 +251,8 @@ MUCLUC_TOIDA = 20     # TẠM: số mục mỗi loại hiện trong bong bóng /
 MUCLUC_CHU = 200      # TẠM: cắt nội dung 01 mục (như trích nguồn `_nguon`)
 
 
+# 0.12.5 T125-01 /memory. Phần lấy từ mã nguồn bên thứ ba (commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md):
+# server/main.py `_doc_muc_luc_bo_nho` 34652–34671 (mục lục bộ nhớ có trần) – viết lại trên sổ tri thức IGM360, không chép nguyên văn.
 def muc_luc(hoithoai_id, p: dict, thumuc: Path | None = None) -> dict:
     """0.12.5 T125-01 – lệnh `/memory` (QĐ546 (8) "/memory nối bộ não"): mục lục sổ tri thức của bộ não đang chọn – bộ não
     của cuộc đang mở (`suviec.bonao_cua_cuoc`: thư mục có bộ não → bộ não đó, không → chung); không có cuộc → bộ não chung.

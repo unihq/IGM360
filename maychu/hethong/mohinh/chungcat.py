@@ -16,7 +16,7 @@ Người dùng gửi 01 tin có câu "lưu vào bộ não" (giao diện nhận c
 - Chỉ Chủ (QĐ477 "khi anh bảo", QĐ483). 0 bảng, 0 cột: tiến độ mẻ giữ trong bộ nhớ theo mã tin; kết quả ở nhật ký học (S1).
   F04 chỉ có số (S11).
 
-Học từ mã nguồn bên thứ ba (commit 838ea70c, MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): docs/13 dòng 193–208
+Phần lấy từ mã nguồn bên thứ ba (commit 838ea70; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): docs/13 dòng 193–208
 (cụm lệnh lưu trong tin, tệp đính kèm → bản `.md` trong sources/ rồi chưng cất) – viết lại theo kho + sổ tri thức IGM360.
 """
 from __future__ import annotations
