@@ -155,7 +155,7 @@ const NHOM_GIU = 'TRÒ CHUYỆN';   // T124-05 S8 (QĐ842 bản vẽ VB_menu_tm,
 const tinhNhom = (ds, mo, cur) => ds.map(g => { const rieng = g.so === 1, m = rieng || mo.has(g.ten);
   return {ten: g.ten, rieng, mo: m, coTrang: !m && g.ten === cur, bao: m ? [] : g.bao}; });
 const nhomCua = tr => NHOM.ds.find(g => g.ds.querySelector('[data-trang="' + tr + '"]'));
-// 0.10.1 PD13 (QĐ674 bộ A): icon 16 px trước tên 04 nhóm, nét theo màu chữ tên nhóm (currentColor); nhóm 01 mục (Trò chuyện AI ghim) không icon
+// 0.10.1 PD13 (QĐ674 bộ A): icon 16 px trước tên 04 nhóm, nét theo màu chữ tên nhóm (currentColor); nhóm ghim TRÒ CHUYỆN có icon từ 0.12.6 (QĐ869 thay phần "không icon" – NHOM_IC_GHIM bên dưới)
 const NHOM_IC = {'QUẢN TRỊ TMĐT': 'shopping-bag', 'NĂNG LỰC': 'cpu', 'KẾT NỐI': 'link', 'HỆ THỐNG': 'settings-2'};
 const icoNhom = ten => NHOM_IC[ten] && ICON[NHOM_IC[ten]] ? ICON[NHOM_IC[ten]].replace(/color:[^;"]*/, 'color:currentColor').replace(/width="\d+"/, 'width="16"')
   .replace(/height="\d+"/, 'height="16"').replace('class="lucide', 'class="nhom-ic lucide') : '';
