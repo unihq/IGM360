@@ -1,0 +1,103 @@
+"""Bài kiểm 0.12.5 T125-02 – phần GIAO DIỆN "lưu vào bộ não" (khối `// <LENH>` của app.js): tin có câu lệnh → POST
+`/trochuyen/{ma}/luubonao` với mã tin vừa gửi; > 01 mẻ → bong bóng hỏi trước "Chạy {s} mẻ" · "Hủy" (S5 QĐ509); đang chạy → hộp báo
+"Đang chưng cất mẻ {i}/{s}"; xong → bong bóng "Đã chưng cất {K} mục vào kho kiến thức." + Xem · Hoàn tác; lỗi → câu TẠM theo mã.
+Bong bóng chỉ vẽ khi lượt AI của cuộc đã xong (S.tc khác 'dang'). Chạy khối thật bằng node với DOM / API giả (0 trình duyệt, 0 máy chủ).
+"""
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+
+from kiemthu.ban0110 import kn_node
+from kiemthu.ban0110.test_pd65_lenh import GIA, khoi
+
+API_CU = "const api = async (u, t) => { GOI.push(['/api' + u, t]); return {bat: t.bat}; };"
+GIA3 = GIA.replace(API_CU, """let API_FN = () => ({});
+const api = async (u, t) => { GOI.push(['/api' + u, t === undefined ? null : t]); return API_FN(u, t); };
+const DS = {html: '', insertAdjacentHTML(v, h) { this.html += h; }}; PHAN['#ds-tin'] = DS;
+globalThis.setTimeout = f => { setImmediate(f); return 0; };   // hẹn giờ chạy ở vòng sau (không chờ 02 giây)
+""")
+
+
+def chay(kich: str) -> dict:
+    js = kn_node.doc("app.js")
+    assert API_CU in GIA
+    with tempfile.TemporaryDirectory() as t:
+        p = f"{t}/k.js"
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(GIA3 + khoi(js) + "\nconst nghi = async n => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };"
+                    "\n(async () => { const KQ = {};\n" + kich
+                    + "\nprocess.stdout.write(JSON.stringify(KQ)); })().catch(e => { console.error(e.stack); process.exit(1); });\n")
+        r = subprocess.run([kn_node.NODE, p], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode != 0:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(r.stdout)
+
+
+def loi(ma, chu=None, ket=False):
+    ct = {"ma": ma, **({"chu": chu} if chu else {})}
+    return "Object.assign(new Error('x'), {status: 409, ct: " + json.dumps(ct, ensure_ascii=False) + (", matKetNoi: true" if ket else "") + "})"
+
+
+@unittest.skipUnless(kn_node.CO_NODE, "cần node")
+class KiemLuuBoNaoGiaoDien(unittest.TestCase):
+    def test_xong(self):
+        kq = chay("let lan = 0; API_FN = (u, t) => u.endsWith('/luubonao') ? {kq: 'dang', so_me: 1}"
+                  " : (lan++ ? {kq: 'xong', so: 3, so_me: 1, tep: '2026-12-13_101010_ab12.md', bonao: 'chung'} : {kq: 'dang', me: 1, so_me: 1});"
+                  "await lbChay('h1', 't9'); await nghi(20); KQ.goi = GOI.filter(x => x[0].includes('/luubonao')); KQ.html = DS.html; KQ.bao = BAO;")
+        self.assertEqual(kq["goi"][0], ["/api/trochuyen/h1/luubonao", {"tin_id": "t9", "dong_y": False}])
+        self.assertEqual(kq["goi"][1], ["/api/trochuyen/h1/luubonao/t9", None])
+        self.assertIn(["Đang chưng cất mẻ 1/1", "thongtin"], kq["bao"])
+        h = kq["html"]
+        self.assertIn('class="tn ai lh-tra"', h)
+        self.assertIn("<p>Đã chưng cất 03 mục vào kho kiến thức.</p>", h)
+        self.assertIn('data-lb-xem="chung">Xem</button>', h)
+        self.assertIn('data-lb-undo="2026-12-13_101010_ab12.md" data-lb-bn="chung">Hoàn tác</button>', h)
+
+    def test_hoi_truoc_nhieu_me(self):
+        kq = chay("API_FN = (u, t) => t && !t.dong_y ? {kq: 'hoi', so_me: 3, so_tailieu: 1} : {kq: 'dang', so_me: 3};"
+                  "await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html; KQ.goi = GOI.filter(x => x[0].includes('/luubonao')).length;")
+        self.assertIn("<p>Tài liệu dài, cần chưng cất 03 mẻ. Bạn đồng ý chạy không?</p>", kq["html"])
+        self.assertIn('data-lb-chay="t9" data-lb-ht="h1">Chạy 03 mẻ</button>', kq["html"])
+        self.assertIn("data-lb-huy>Hủy</button>", kq["html"])
+        self.assertEqual(kq["goi"], 1)                          # chưa đồng ý: chỉ 01 lời gọi, chưa theo dõi
+        kq = chay("API_FN = (u, t) => t ? {kq: 'dang', so_me: 3} : {kq: 'trong', so_me: 3};"
+                  "await lbChay('h1', 't9', true); await nghi(10); KQ.goi = GOI.filter(x => x[0].includes('/luubonao')); KQ.html = DS.html;")
+        self.assertEqual(kq["goi"][0][1], {"tin_id": "t9", "dong_y": True})
+        self.assertIn("<p>Không có điều gì mới để ghi.</p>", kq["html"])
+
+    def test_loi(self):
+        for ma, chu in (("ngoai_thumuc", "Cuộc trò chuyện chưa nằm trong thư mục nào."), ("da_don", "Tệp đính kèm đã được dọn."),
+                        ("khong_tailieu", "Chưa có tài liệu để lưu"), ("dang_hoc", "Bộ não đang học."),
+                        ("chi_chu", "Chỉ tài khoản Chủ lưu được vào bộ não."), ("la", "Chưa chưng cất được. Thử lại sau.")):
+            kq = chay("API_FN = () => { throw " + loi(ma) + "; }; await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html;")
+            self.assertIn(chu, kq["html"], ma)
+        kq = chay("API_FN = () => { throw " + loi("sai_loai", "anh.png: kho chỉ nhận PDF, Word, Excel.") + "; };"
+                  "await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html;")
+        self.assertIn("<p>anh.png: kho chỉ nhận PDF, Word, Excel.</p>", kq["html"])   # câu của kho giữ nguyên
+        kq = chay("API_FN = () => { throw " + loi("x", ket=True) + "; }; await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html;")
+        self.assertEqual(kq["html"], "")
+        kq = chay("let lan = 0; API_FN = (u, t) => t ? {kq: 'dang', so_me: 1} : {kq: 'hoan'};"
+                  "await lbChay('h1', 't9'); await nghi(10); KQ.html = DS.html;")
+        self.assertIn("Hết hạn mức AI nên chưa chưng cất được.", kq["html"])
+
+    def test_cho_luot_ai_xong(self):
+        kq = chay("S.tc = 'dang'; API_FN = (u, t) => t ? {kq: 'dang', so_me: 1} : {kq: 'trong'};"
+                  "await lbChay('h1', 't9'); await nghi(10); KQ.a = DS.html; S.tc = 'co'; await nghi(10); KQ.b = DS.html;")
+        self.assertEqual(kq["a"], "")
+        self.assertIn("Không có điều gì mới để ghi.", kq["b"])
+
+    def test_noi_vao_guiTin_va_cau_lenh(self):
+        js = kn_node.doc("app.js")
+        g = js[js.index("async function guiTin(chu) {"):]
+        g = g[:g.index("\n}\n")]
+        self.assertIn("if (LB_RE.test(nd) && kq.hoi && kq.hoi.id) lbChay(kq.hoithoai_id, kq.hoi.id); }", g)
+        kq = chay("KQ.co = ['lưu vào bộ não', 'Lưu  lên Bộ Não giúp em', 'LƯU VÀO BỘ NÃO'].map(x => LB_RE.test(x));"
+                  "KQ.khong = ['lưu lại', 'bộ não là gì', ''].map(x => LB_RE.test(x));")
+        self.assertEqual((kq["co"], kq["khong"]), ([True] * 3, [False] * 3))
+        self.assertNotRegex(js[js.index("const CHU_LB = {"):js.index("const lbHai")], r"\banh\b")
+
+
+if __name__ == "__main__":
+    unittest.main()

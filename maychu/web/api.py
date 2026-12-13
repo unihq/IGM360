@@ -1588,6 +1588,34 @@ def hoc_hoantac(ma: str, body: HoanTacHoc, p: dict = Depends(can_dang_nhap)):
     """{commit, luc (giờ của lần học đã hoàn tác)} – thân {tep: tên tệp nhật ký mẻ trang đang hiện}."""
     return _hoc(p, lambda hoc, _bn: hoc.hoan_tac_me(ma, body.tep, p.get("vaitro")))
 
+
+# 0.12.5 T125-02 (QĐ477, QĐ859, QĐ497, QĐ509 S5; CDA phiếu 24 mục 6.38.1 L1–L4, 6.39 S1–S12): "lưu vào bộ não" – chỉ Chủ.
+# Lỗi {ma, chu?}: chi_chu 403 · khong_co 404 · khong_lenh 400 · ngoai_thumuc / khong_tailieu / dang_hoc 409 · da_don 410 ·
+# lỗi nạp kho giữ mã + câu của kho (sai_loai 415, can_drive 409, o_day 507).
+class LuuBoNao(BaseModel):
+    tin_id: str
+    dong_y: bool = False
+
+
+def _luubonao(lam):
+    from maychu.hethong.mohinh import chungcat
+    try:
+        return lam(chungcat)
+    except chungcat.LoiCC as e:
+        raise HTTPException(e.http, {"ma": e.ma, **({"chu": e.chu} if e.chu else {})}) from None
+
+
+@router.post("/trochuyen/{ma}/luubonao")
+def luubonao(ma: str, body: LuuBoNao, p: dict = Depends(can_dang_nhap)):
+    """{kq: hoi, so_me, so_tailieu} (> 01 mẻ, chưa đồng ý) | {kq: dang, so_me}."""
+    return _luubonao(lambda cc: cc.bat_dau(ma, body.tin_id, body.dong_y, p))
+
+
+@router.get("/trochuyen/{ma}/luubonao/{tin_id}")
+def luubonao_xem(ma: str, tin_id: str, p: dict = Depends(can_dang_nhap)):
+    """{kq: dang, me, so_me} | {kq: xong, so, so_me, tep, bonao} | {kq: trong | hoan | loi | json_hong | loi_ghi | dang_hoc}."""
+    return _luubonao(lambda cc: cc.xem(ma, tin_id, p))
+
 def _kho_doc(lam):
     """T121b-06: 03 đường chỉ đọc của ngăn kho – project / tài liệu không phải của mình → 404 (K7)."""
     from maychu.dulieu import kho as khotl

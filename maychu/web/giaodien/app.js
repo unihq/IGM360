@@ -4588,6 +4588,48 @@ async function lhBoNho() {   // T125-01 /memory: mục lục sổ tri thức c�
   lhTra(tieu + (kq.loai || []).filter(g => g.so).map(g => '<p><b>' + esc(ten[g.loai] || g.loai) + '</b> · ' + esc(CHU_BN.soMuc.replace('{n}', String(g.so).padStart(2, '0'))) + '</p><ul>'
     + (g.muc || []).map(m => '<li>' + esc(m.noidung) + esc(dau(m)) + '</li>').join('') + '</ul>'
     + (g.cat ? '<p>' + esc(CHU_LH.mcCat.replace('{n}', String(g.cat).padStart(2, '0'))) + '</p>' : '')).join('')); }
+// 0.12.5 T125-02 "lưu vào bộ não" (QĐ477, QĐ859 A, QĐ497; chữ S5 QĐ509; CDA phiếu 24 mục 6.38.1, 6.39): tin của Chủ có câu "lưu vào bộ
+// não" → máy chủ nạp tệp đính kèm vào kho thư mục (hoặc tài liệu kho câu trả lời liền trước) rồi chưng cất. Không nút mới (QĐ859, CDO):
+// gửi tin như thường, kết quả là bong bóng cục bộ như /memory (07-9 A) hiện sau khi lượt AI xong. Chữ S5 đã duyệt; chữ báo lỗi TẠM.
+const LB_RE = /lưu\s+(?:vào|lên)\s+bộ\s+não/i;
+const CHU_LB = {dang: 'Đang chưng cất mẻ {i}/{s}', xong: 'Đã chưng cất {K} mục vào kho kiến thức.', trong: 'Không có điều gì mới để ghi.',   // S5 (QĐ509)
+  xem: 'Xem', ht: 'Hoàn tác', daHt: 'Đã hoàn tác lần ghi này.', chay: 'Chạy {s} mẻ', huy: 'Hủy',
+  hoi: 'Tài liệu dài, cần chưng cất {s} mẻ. Bạn đồng ý chạy không?',   // TẠM – S5 viết cho cuộc dài, đổi "Cuộc trò chuyện này" → "Tài liệu"
+  loi: {ngoai_thumuc: 'Cuộc trò chuyện chưa nằm trong thư mục nào. Chuyển cuộc vào 01 thư mục rồi bảo lưu lại.',   // TẠM (S7)
+    da_don: 'Tệp đính kèm đã được dọn. Đính kèm lại tệp rồi bảo lưu vào bộ não.',   // TẠM (L3)
+    khong_tailieu: 'Chưa có tài liệu để lưu: đính kèm tệp, hoặc bảo lưu ngay sau câu trả lời có dùng tài liệu kho.',   // TẠM (S6)
+    dang_hoc: 'Bộ não đang học. Thử lại sau ít phút.', chi_chu: 'Chỉ tài khoản Chủ lưu được vào bộ não.',   // TẠM
+    hoan: 'Hết hạn mức AI nên chưa chưng cất được. Thử lại sau.', khac: 'Chưa chưng cất được. Thử lại sau.'}};   // TẠM
+const lbHai = n => String(n).padStart(2, '0');
+function lbTra(ht, html) {   // chờ lượt AI của cuộc xong mới vẽ (veTin vẽ lại #ds-tin); đã sang cuộc khác → không vẽ (kết quả ở Bộ não › Tự học)
+  if (D.htId !== ht) return;
+  if (S.tc === 'dang') { setTimeout(() => lbTra(ht, html), 1000); return; }
+  lhTra(html); }
+const lbP = chu => '<p>' + esc(chu) + '</p>';
+async function lbChay(ht, tin, dongY) {
+  let r; try { r = await api('/trochuyen/' + encodeURIComponent(ht) + '/luubonao', {tin_id: tin, dong_y: !!dongY}); }
+  catch (e) { if (e.matKetNoi) return; const m = e.ct && e.ct.ma; lbTra(ht, lbP(e.ct && e.ct.chu || CHU_LB.loi[m] || CHU_LB.loi.khac)); return; }
+  if (r.kq === 'hoi') { lbTra(ht, lbP(CHU_LB.hoi.replace('{s}', lbHai(r.so_me))) + '<p><button type="button" class="btn btn-chinh nho" data-lb-chay="' + esc(tin) + '" data-lb-ht="' + esc(ht)
+    + '">' + esc(CHU_LB.chay.replace('{s}', lbHai(r.so_me))) + '</button> <button type="button" class="btn btn-phu nho" data-lb-huy>' + esc(CHU_LB.huy) + '</button></p>'); return; }
+  lbTheo(ht, tin); }
+async function lbTheo(ht, tin) {   // hỏi tiến độ mỗi 02 giây tới khi xong
+  let x; try { x = await api('/trochuyen/' + encodeURIComponent(ht) + '/luubonao/' + encodeURIComponent(tin)); }
+  catch (e) { if (e.matKetNoi) setTimeout(() => lbTheo(ht, tin), 5000); else lbTra(ht, lbP(CHU_LB.loi.khac)); return; }
+  if (x.kq === 'dang') { if (D.htId === ht) bao(CHU_LB.dang.replace('{i}', x.me || 1).replace('{s}', x.so_me || 1), 'thongtin'); setTimeout(() => lbTheo(ht, tin), 2000); return; }
+  if (x.kq === 'trong') { lbTra(ht, lbP(CHU_LB.trong)); return; }
+  if (x.kq !== 'xong') { lbTra(ht, lbP(CHU_LB.loi[x.kq] || CHU_LB.loi.khac)); return; }
+  lbTra(ht, lbP(CHU_LB.xong.replace('{K}', lbHai(x.so || 0))) + '<p><button type="button" class="btn btn-phu nho" data-lb-xem="' + esc(x.bonao || '') + '">' + esc(CHU_LB.xem)
+    + '</button> <button type="button" class="btn btn-phu nho" data-lb-undo="' + esc(x.tep || '') + '" data-lb-bn="' + esc(x.bonao || '') + '">' + esc(CHU_LB.ht) + '</button></p>'); }
+async function lbBam(ev) {   // nút trong bong bóng: Chạy {s} mẻ · Hủy · Xem (Bộ não › Tự học) · Hoàn tác (đường hoàn tác mẻ sẵn có)
+  const n = ev.target.closest && ev.target.closest('[data-lb-chay],[data-lb-huy],[data-lb-xem],[data-lb-undo]'); if (!n) return;
+  const bb = n.closest('.lh-tra'), d = n.dataset;
+  if (d.lbChay) { if (bb) bb.remove(); await lbChay(d.lbHt, d.lbChay, true); return; }
+  if (d.lbHuy !== undefined) { if (bb) bb.remove(); return; }
+  if (d.lbXem !== undefined) { BN.ma = d.lbXem || 'chung'; S.trang = 'bn'; BN.the = 'hoc'; ve(); if (typeof napBn === 'function') await napBn(); return; }
+  let chu = CHU_LB.daHt; try { await api('/bonao/' + encodeURIComponent(d.lbBn || 'chung') + '/hoc/hoantac', {tep: d.lbUndo}); }
+  catch (e) { if (e.matKetNoi) return; chu = CHU_LB.loi[e.ct && e.ct.ma] || CHU_LB.loi.khac; }   // lỗi ghi vào bong bóng (0 hộp báo mới)
+  if (bb) bb.querySelector('.mk').innerHTML = lbP(chu); }
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', lbBam);
 function lhTra(html) {   // bong bóng trả lời cục bộ (07-9 A, TẠM): kiểu câu AI, không hàng nút, không vào D.tin – vẽ lại cuộc thì mất
   const d = $('#ds-tin'); if (!d) return; if (S.tc === 'rong') { S.tc = 'co'; ve(); }
   d.insertAdjacentHTML('beforeend', '<div class="tn ai lh-tra"><div class="tn-noi"><div class="mk">' + html + '</div></div></div>');
@@ -5183,7 +5225,8 @@ async function guiTin(chu) {
     if (!ht0) { (D.tcMuc = D.tcMuc || {})[D.htId] = D.mucMoi || null; D.mucMoi = null; }   // T8-03: mức gửi kèm tin đầu, máy chủ ghi lúc INSERT
     if (!ht0) { (D.tcNhanh = D.tcNhanh || {})[D.htId] = !!D.nhanhMoi; D.nhanhMoi = false; }   // T8-06: Trả lời nhanh gửi kèm tin đầu
     if (!ht0) { D.htNen = true; p13NutTc(); }   // 0.11.0 P13 T3-06: cuộc mới – công tắc tự tóm mặc định bật
-    theoLuot(kq.luot_id, [...cu, kq.hoi || {vai: 'nguoi', noidung: nd}], gh); }
+    theoLuot(kq.luot_id, [...cu, kq.hoi || {vai: 'nguoi', noidung: nd}], gh);
+    if (LB_RE.test(nd) && kq.hoi && kq.hoi.id) lbChay(kq.hoithoai_id, kq.hoi.id); }   // T125-02: "lưu vào bộ não" – chạy song song lượt AI
   catch (e) {
     o.value = nd; cao();   // 0.11.0 T8-01: mọi nhánh lỗi trả câu hỏi về ô nhập → đặt lại cao ô (nhánh dưới gán lại cùng chữ)
     if (e.ma === 'cho_capnhat') { $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChoCn(e.message);
