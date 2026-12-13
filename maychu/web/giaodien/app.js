@@ -8207,7 +8207,7 @@ function bmcCao() {
   p.style.height = ''; const top = p.getBoundingClientRect().top;
   let vc = p.parentElement; while (vc && vc !== document.body) { const o = getComputedStyle(vc).overflowY; if (o === 'auto' || o === 'scroll') break; vc = vc.parentElement; }
   const r = vc && vc !== document.body ? vc.getBoundingClientRect() : null;
-  const day = r ? r.top + vc.clientTop + vc.clientHeight - parseFloat(getComputedStyle(vc).paddingBottom) : innerHeight;
+  const day = r ? r['top'] + vc.clientTop + vc.clientHeight - parseFloat(getComputedStyle(vc).paddingBottom) : innerHeight;
   p.style.height = Math.max(day - top, 24 + 110 + 16 + 360 + (p.classList.contains('hep') ? 60 : 0)) + 'px';
   $$('#p06 .bmv-cuon, #p06 .bmv-trai').forEach(c => { const f = () => c.classList.toggle('mep-d', c.scrollTop + c.clientHeight < c.scrollHeight - 1); f(); if (!c.dataset.bmcMep) { c.dataset.bmcMep = '1'; c.addEventListener('scroll', f); } }); }
 // ---- hộp
