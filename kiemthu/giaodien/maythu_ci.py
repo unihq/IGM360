@@ -124,6 +124,9 @@ def luot_cua_phan(phan: str) -> list:
 # cách C (CDO HOI-S8-M06-TL, CPO chọn; QĐ678, QĐ682, QĐ842): tiêu đề cách trên 13,5, khối mục đệm trên 10 → mục Trò chuyện AI
 # khổ mở rộng đỉnh 123 (tâm 143 = tâm ô tìm cột 2 màn 08); khổ thu gọn giữ 74 (không có tiêu đề nhóm)
 GHIM_MO = 123
+# 0.12.6 T126-05 (QĐ870 "A. Thon trơn", thông số CDO 157 mục 10): khối logo máy tính lên 05 px (margin-top −5) – tâm logo 37 → 32;
+# đường kẻ chân logo .logo-ke tâm trùng viền dưới khối đầu màn (#dau-man, màn 08 .tc-dau) ± 01 px
+LOGO_TAM = 32
 
 
 def gan(a, b, sai=0.5):
@@ -265,14 +268,19 @@ def cham(bai, d):
             kq.append("trang cuộn ngang")
         if g.get("so_vach_trai"):
             kq.append(f"vạch màu mép trái: {g['vach'][:2]}")
-        for n in g.get("nhom") or []:   # QĐ674: icon 16 trước tên nhóm; nhóm TRÒ CHUYỆN không icon (QĐ674, bản vẽ QĐ842 VB_menu_tm)
-            icon_can = None if n.get("ten") == "TRÒ CHUYỆN" else [16, 16]
+        for n in g.get("nhom") or []:   # QĐ674: icon 16 trước tên nhóm; QĐ869 + QĐ870 (13/12/2026) thêm icon nhóm TRÒ CHUYỆN (thay "không icon" QĐ842)
+            icon_can = [16, 16]
             if n.get("co") != "13px" or n.get("icon") != icon_can or (n.get("stroke_icon") and n["stroke_icon"] != n.get("mau_chu")):
                 kq.append(f"nhóm {n.get('ten')}: cỡ {n.get('co')}, icon {n.get('icon')}, nét {n.get('stroke_icon')} / chữ {n.get('mau_chu')}")
     elif bai == "M06":
-        for k in ("dau_man", "tc_hang", "logo"):
+        for k in ("dau_man", "tc_hang"):
             if g.get(k) and not gan(g[k]["tam"], 37):
                 kq.append(f"{k} tâm {g[k]['tam']} (cần 37)")
+        if g.get("logo") and not gan(g["logo"]["tam"], LOGO_TAM):   # QĐ870
+            kq.append(f"logo tâm {g['logo']['tam']} (cần {LOGO_TAM})")
+        moc = g.get("dau_man") or g.get("tc_dau")   # QĐ870: đường kẻ chân logo cùng độ cao đường kẻ khối đầu màn
+        if not g.get("logo_ke") or not moc or not gan(g["logo_ke"]["tam"], moc["hop"][1] + moc["hop"][3] - 0.5, 1):
+            kq.append(f"đường kẻ chân logo {g.get('logo_ke')} ≠ viền dưới khối đầu màn {moc and moc['hop']}")
         for k in ("tc_loc" if g.get("tc_loc") else "tc_tim",):   # 0.11.0 P14 (TC_thumuc): hàng lọc thư mục đứng đầu cột 2 (QĐ678) – giữ nguyên
             if g.get(k) and not (gan(g[k]["hop"][1], 74) and gan(g[k]["hop"][3], 40)):
                 kq.append(f"{k} {g[k]['hop']} (cần 74–114)")
@@ -489,7 +497,7 @@ def cham(bai, d):
             kq.append(f"lệch đáy {g.get('lech_day')}, mục cuối trọn {g.get('muc_cuoi_tron')}, trang trôi {g.get('trang_troi')}")
     elif bai == "M11":
         mo, thu = g.get("mo") or {}, g.get("thu") or {}
-        if not (mo.get("logo") and gan(mo["logo"]["tam"], 37)):
+        if not (mo.get("logo") and gan(mo["logo"]["tam"], LOGO_TAM)):   # QĐ870
             kq.append(f"logo {mo.get('logo')}")
         if not (mo.get("ghim") and gan(mo["ghim"]["hop"][1], GHIM_MO)):
             kq.append(f"ghim {mo.get('ghim')}")
@@ -531,7 +539,7 @@ def cham(bai, d):
         else:
             if not g.get("muc27_on") or g.get("muc27_tron") is False:
                 kq.append(f"mục 27 chọn {g.get('muc27_on')}, trọn trong khối giữa {g.get('muc27_tron')}")
-            if not (g.get("logo") and gan(g["logo"]["tam"], 37)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], GHIM_MO)):
+            if not (g.get("logo") and gan(g["logo"]["tam"], LOGO_TAM)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], GHIM_MO)):   # QĐ870
                 kq.append(f"thanh trái lệch: logo {g.get('logo')}, ghim {g.get('ghim')}")
             ct, ch, kh = g.get("chan_trai"), g.get("chan"), g.get("khoi")
             if not (ct and gan(ct["hop"][3], 52)):
@@ -570,7 +578,7 @@ def cham(bai, d):
             if any(h < 44 for h in g.get("dong_o") or []):
                 kq.append(f"dòng ô chọn thấp hơn 44: {g.get('dong_o')}")
         else:
-            if not (g.get("logo") and gan(g["logo"]["tam"], 37)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], GHIM_MO)):
+            if not (g.get("logo") and gan(g["logo"]["tam"], LOGO_TAM)) or not (g.get("ghim") and gan(g["ghim"]["hop"][1], GHIM_MO)):   # QĐ870
                 kq.append(f"thanh trái lệch: logo {g.get('logo')}, ghim {g.get('ghim')}")
             ct, ch, kh = g.get("chan_trai"), g.get("chan"), g.get("khoi")
             if not (ct and kh and gan(kh[1] + kh[3], ct["hop"][1] + ct["hop"][3])):

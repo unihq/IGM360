@@ -112,6 +112,7 @@ class KiemT12405b(unittest.TestCase):
         import maythu_ci as m
         H = lambda top, cao: {"hop": [8, top, 232, cao], "tam": top + cao / 2}
         gt = {"muc_tc": H(123, 40), "tc_nhom": H(75.5, 37.5), "tc_loc": H(74, 40), "tc_tim": H(123, 40)}
+        gt.update(tc_dau=H(9, 56), logo_ke=H(63, 3))   # QĐ870 (0.12.6 T126-05): đường kẻ chân logo tâm 64,5 = viền dưới khối đầu màn 08
         ca = lambda g: m.cham("M06", {"ten": "M06_p08", "kho": "1440x900", "chedo": "sang", "gt": g})
         self.assertEqual(ca(gt), [])
         self.assertTrue(ca({k: v for k, v in gt.items() if k != "tc_nhom"}))   # thiếu tiêu đề → báo
@@ -185,8 +186,10 @@ class KiemT12405b(unittest.TestCase):
         self.assertIn("i = b.querySelector('svg.nhom-ic');", mjs)
         N = lambda ten, icon: {"ten": ten, "co": "13px", "icon": icon, "mau_chu": "rgb(1, 2, 3)", "stroke_icon": "rgb(1, 2, 3)" if icon else None}
         ca = lambda ds: m.cham("M05", {"ten": "M05_p03", "kho": "1440x900", "chedo": "sang", "gt": {"nhom": ds}})
-        self.assertEqual(ca([N("TRÒ CHUYỆN", None), N("QUẢN TRỊ TMĐT", [16, 16])]), [])
-        self.assertTrue(ca([N("TRÒ CHUYỆN", [14, 14])]))    # có icon (vd. lấy nhầm mũi tên) → báo
+        # QĐ869 + QĐ870 (13/12/2026) thay QĐ842: nhóm TRÒ CHUYỆN có icon 16 như 04 nhóm (CPO đồng ý đổi câu kiểm, Tasklist Lịch sử)
+        self.assertEqual(ca([N("TRÒ CHUYỆN", [16, 16]), N("QUẢN TRỊ TMĐT", [16, 16])]), [])
+        self.assertTrue(ca([N("TRÒ CHUYỆN", None)]))        # thiếu icon → báo
+        self.assertTrue(ca([N("TRÒ CHUYỆN", [14, 14])]))    # icon sai cỡ (vd. lấy nhầm mũi tên) → báo
         self.assertTrue(ca([N("QUẢN TRỊ TMĐT", None)]))    # nhóm khác thiếu icon → báo
 
     # CPO tự quyết theo QĐ678 (CDO soát 72cccfe): dải icon cột 2 – nút Tìm đỉnh 125, tâm 143 thẳng mục Trò chuyện AI;

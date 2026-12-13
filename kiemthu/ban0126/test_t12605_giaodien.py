@@ -59,5 +59,36 @@ class KiemThanhTrai(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr)
 
 
+class KiemBaiDoQD870(unittest.TestCase):
+    """Bài đo máy GitHub (maythu_ci) giữ QĐ869 + QĐ870: logo tâm 32, nhóm TRÒ CHUYỆN có icon 16, đường kẻ trùng viền khối đầu màn."""
+
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(GD.parents[2] / "kiemthu" / "giaodien"))
+        import maythu_ci
+        cls.m = maythu_ci
+
+    def test_logo_tam_32(self):
+        self.assertEqual(self.m.LOGO_TAM, 32)
+
+    def test_nhom_tro_chuyen_phai_co_icon(self):
+        N = lambda ten, icon: {"ten": ten, "co": "13px", "icon": icon, "mau_chu": "rgb(1, 2, 3)", "stroke_icon": "rgb(1, 2, 3)" if icon else None}
+        ca = lambda ds: self.m.cham("M05", {"ten": "M05_p03", "kho": "1440x900", "chedo": "sang", "gt": {"nhom": ds}})
+        self.assertEqual(ca([N("TRÒ CHUYỆN", [16, 16]), N("QUẢN TRỊ TMĐT", [16, 16])]), [])
+        self.assertTrue(ca([N("TRÒ CHUYỆN", None)]))   # thiếu icon → báo
+
+    def test_duong_ke_trung_vien_dau_man(self):
+        H = lambda top, cao: {"hop": [8, top, 232, cao], "tam": top + cao / 2}
+        g = {"dau_man": H(9, 56), "logo": H(7, 50), "logo_ke": H(63, 3)}
+        ca = lambda g: self.m.cham("M06", {"ten": "M06_p03", "kho": "1440x900", "chedo": "sang", "gt": g})
+        self.assertEqual(ca(g), [])
+        self.assertTrue(ca(dict(g, logo_ke=H(66, 3))))                      # lệch 03 px → báo
+        self.assertTrue(ca({k: v for k, v in g.items() if k != "logo_ke"}))   # thiếu số đo → báo
+        self.assertTrue(ca(dict(g, logo=H(12, 50))))                          # khối logo chưa lên 05 px (tâm 37) → báo
+        mjs = (GD.parents[2] / "kiemthu" / "giaodien" / "ca_giaodien.mjs").read_text(encoding="utf-8")
+        self.assertIn("logo_ke: H('nav.menu .logo-ke')", mjs)
+
+
 if __name__ == "__main__":
     unittest.main()
