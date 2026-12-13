@@ -16,12 +16,12 @@ from maychu.dulieu import maso
 # Giá trị khởi tạo theo thiết kế mục 0.6 (danh sách trống: chờ anh duyệt hoặc lấy theo nguồn khi nối).
 KHOITAO = {
     "ds_thitruong": ["VN", "MY"],
-    "ds_tien": ["VND", "MYR"],
+    "ds_tien": ["VND", "MYR", "USD"],
     "ds_loai_kenh": ["tiktokshop", "shopee", "trangbanhang", "tructiep", "khac"],
     "ds_nguon_mangoai": ["tiktokshop", "shopee", "pancake", "file_*", "zalo", "telegram", "whatsapp", "mail"],
     "ds_loai_gia_tygia": ["mua_chuyenkhoan", "ban"],
     "ds_nguon_tygia": ["VCB", "nhaptay"],
-    "ds_nhom_khoanchi": ["banhang", "quanly", "khuyenmai", "tonthat", "khac"],
+    "ds_nhom_khoanchi": ["banhang", "quanly", "khuyenmai", "tonthat", "khac", "nhansu"],
     "ds_nhom_lydo_shopchet": [],
     "ds_nguon_ketnoi": ["pancake", "tiktokshop", "shopee", "tiktok_quangcao"],
     "ds_loai_vanban": ["uyquyen", "vipham", "nhanhieu", "hoadon", "baogia", "khac"],
@@ -57,7 +57,9 @@ KHOITAO = {
 
 # Giá trị thêm vào danh sách SAU khi danh sách đã khởi tạo ở bản trước (khoi_tao chỉ ghi khi chưa có dòng): bo_sung() thêm
 # vào dòng đang dùng của máy chủ cũ. 0.12.4 T124-05 (CDA phiếu 24 mục 6.37.35): T01 `anh_sua_dong` ghi từ màn sổ tri thức.
-BO_SUNG = {"ds_nguon_suviec": ["sotrithuc"]}
+BO_SUNG = {"ds_nguon_suviec": ["sotrithuc"],
+           # 0.12.6 T126-01 (CPO tự áp USD – QĐ122; nhóm khoản chi theo CDA phiếu 25 mục 10.5): 06 giá trị, thêm `nhansu`.
+           "ds_tien": ["USD"], "ds_nhom_khoanchi": ["nhansu"]}
 
 # Cột → thông số cho bảng trong Dulieu_Chinh (lớp 2). Cột chung số liệu (nhóm C có `thitruong`) thêm tự động.
 ANH_XA = {

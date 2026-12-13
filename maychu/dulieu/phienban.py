@@ -10,6 +10,7 @@
 - Mọi lần thêm dòng vào 29 bảng đi qua `them` hoặc `phienban_moi` (bài kiểm quét mã chặn câu ghi thẳng).
 """
 import contextlib
+import json
 import sqlite3
 from datetime import date
 
@@ -147,8 +148,23 @@ def phienban_moi(cn: sqlite3.Connection, bang: str, ma: str, tu_ngay, thaydoi: d
         return them(cn, bang, moi)
 
 
-def sua(cn: sqlite3.Connection, bang: str, ma_dong: str, thaydoi: dict) -> None:
-    """Sửa tại chỗ 01 dòng (cột không mang nghĩa phiên bản, ví dụ trạng thái). Không cho đổi `id`, `ma`, khoảng hiệu lực."""
+def ghi_c20(cn: sqlite3.Connection, bang: str, dong_id: str, truong: str, cu, moi, lydo: str | None = None,
+            nguoi_loai: str | None = None, nguoi_id: str | None = None) -> str:
+    """01 dòng C20 `dieuchinh` (Thietke 0.4; QĐ864 – 0.12.6 T126-01: mỗi thao tác Bộ mã chung đúng 01 dòng). Giá trị không
+    phải chữ thì ghi JSON. Người gọi đang mở giao dịch ghi. Trả `id` dòng C20."""
+    def _chu(v):
+        return v if v is None or isinstance(v, str) else json.dumps(v, ensure_ascii=False, sort_keys=True)
+    ma_id = maso.tao()
+    cn.execute("INSERT INTO dieuchinh (id, bang, dong_id, truong, giatri_cu, giatri_moi, lydo, nguoi_sua_loai, nguoi_sua_id,"
+               " sua_luc, con_hieuluc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+               (ma_id, bang, dong_id, truong, _chu(cu), _chu(moi), lydo, nguoi_loai, nguoi_id, _bay_gio()))
+    return ma_id
+
+
+def sua(cn: sqlite3.Connection, bang: str, ma_dong: str, thaydoi: dict, c20: dict | None = None) -> str | None:
+    """Sửa tại chỗ 01 dòng (cột không mang nghĩa phiên bản, ví dụ trạng thái). Không cho đổi `id`, `ma`, khoảng hiệu lực.
+    `c20` = {truong, lydo, nguoi_loai, nguoi_id} thì ghi thêm 01 dòng C20 (giá trị cũ / mới của các cột đổi) trong cùng
+    giao dịch (0.12.6 T126-01, QĐ864 mục 9.3); trả `id` dòng C20."""
     cot = _kiem_bang(cn, bang)
     cam = sorted(set(thaydoi) & set(KHONG_DOI + KHOA_THEM.get(bang, ()) + ("hieuluc_tu", "hieuluc_den", "phienban")))
     if cam:
@@ -157,12 +173,17 @@ def sua(cn: sqlite3.Connection, bang: str, ma_dong: str, thaydoi: dict) -> None:
     if la:
         raise LoiPhienBan(f"{bang}: không có cột {', '.join(la)}")
     if not thaydoi:
-        return
+        return None
     with giao_dich(cn):
+        cu = cn.execute(f"SELECT {', '.join(thaydoi)} FROM {bang} WHERE id = ?", (ma_dong,)).fetchone()
         so = cn.execute(f"UPDATE {bang} SET {', '.join(f'{c} = ?' for c in thaydoi)} WHERE id = ?",
                         [*thaydoi.values(), ma_dong]).rowcount
         if not so:
             raise LoiPhienBan(f"{bang}: không có dòng cần sửa")
+        if c20 is None:
+            return None
+        return ghi_c20(cn, bang, ma_dong, c20["truong"], dict(zip(thaydoi, cu)), dict(thaydoi), c20.get("lydo"),
+                       c20.get("nguoi_loai"), c20.get("nguoi_id"))
 
 
 def tim_id(cn: sqlite3.Connection, bang: str, giatri: str, ngay=None, cot: str = "ma") -> str | None:

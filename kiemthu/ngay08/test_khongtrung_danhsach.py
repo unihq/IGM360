@@ -67,6 +67,7 @@ class KiemDanhSachMoRong(CoThuMuc):
         self.assertEqual(len(self.lay("Dulieu_Chinh", "SELECT 1 FROM thongso WHERE ten LIKE 'ds\\_%' ESCAPE '\\'")), 23)
 
     def test_trigger_chan_gia_tri_ngoai_danh_sach(self):
+        self.ghi("Dulieu_Chinh", "UPDATE thongso SET giatri = '[\"VND\", \"MYR\"]' WHERE ten = 'ds_tien'")   # chuẩn bị (0.12.6 T126-01: USD vào danh sách – bài giữ USD làm mẫu ngoài danh sách)
         DC = "Dulieu_Chinh"
         self.ghi(DC, "INSERT INTO shop (id, ma, thitruong, tien_ma) VALUES ('s1', 'SHOP01', 'VN', 'VND')")
         for sql in ("INSERT INTO shop (id, ma, thitruong) VALUES ('s2', 'SHOP02', 'TH')",
@@ -99,6 +100,7 @@ class KiemDanhSachMoRong(CoThuMuc):
             cn.close()
 
     def test_lop_1_kiem_trong_ma(self):
+        self.ghi("Dulieu_Chinh", "UPDATE thongso SET giatri = '[\"VND\", \"MYR\"]' WHERE ten = 'ds_tien'")   # chuẩn bị (0.12.6 T126-01: USD vào danh sách – bài giữ USD làm mẫu ngoài danh sách)
         cn = self.mo("Dulieu_Chinh")
         try:
             dsmorong.kiem(cn, "ds_tien", "VND")
@@ -134,6 +136,7 @@ class KiemNangBan2CoTrung(CoThuMuc):
         dung_ban2(self.thumuc)
         khoitao.tao_het(self.thumuc)
         self.assertEqual(len(self.lay("Dulieu_Chinh", "SELECT 1 FROM thongso WHERE ten LIKE 'ds\\_%' ESCAPE '\\'")), 23)
+        self.ghi("Dulieu_Chinh", "UPDATE thongso SET giatri = '[\"VND\", \"MYR\"]' WHERE ten = 'ds_tien'")   # chuẩn bị (0.12.6 T126-01: USD vào danh sách – bài giữ USD làm mẫu ngoài danh sách)
         with self.assertRaises(sqlite3.IntegrityError):  # trigger có cả trên bảng vừa dựng lại
             self.ghi("Dulieu_Chinh", "INSERT INTO donhang (id, tien_ma) VALUES ('d1', 'USD')")
 

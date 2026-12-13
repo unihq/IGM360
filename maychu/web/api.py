@@ -9,12 +9,12 @@ import logging
 import os
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 
 from maychu.dulieu import muigio
-from maychu.dulieu import hoso, ketnoi
+from maychu.dulieu import bomachung, hoso, ketnoi
 from maychu.hethong import capnhat
 from maychu.hethong.caidat import linhvat, menu_linhvat, tenmien, thongso
 from maychu.hethong.giong import doc as giongdoc
@@ -2649,3 +2649,75 @@ def tra_ve_kynang(ma: str, body: TraVeBan, p: dict = Depends(can_dang_nhap)):
     if "loi_git" in kq:
         raise HTTPException(503, kq["loi_git"])
     return kq
+
+
+# ---------- 0.12.6 T126-01: Bộ mã chung – màn 06 (QĐ863, QĐ864; lớp ghi `maychu/dulieu/bomachung.py`) ----------
+# Hợp đồng 02 đầu: lỗi trả {"loi": <khóa>, ...}; giao diện đổi khóa thành chữ. Mọi thao tác ghi: 01 dòng C20 + 01 dòng F04.
+
+def _bmc_quyen(p: dict, thaotac: str) -> None:
+    if not quyen.duoc_phep(p, "man", "06", thaotac):
+        raise HTTPException(403, {"loi": "khong_quyen"})
+
+
+def _bmc_chay(p: dict, viec: str, ham, khoa_gui=None):
+    """Chạy 01 thao tác ghi: lỗi hợp đồng → HTTPException; đạt → ghi F04 (khác lần gửi trùng)."""
+    try:
+        kq = bomachung.chong_gui(khoa_gui, f"{p['nguoidung_id']}:{viec}", ham)
+    except bomachung.LoiBMC as e:
+        raise HTTPException(e.http, {"loi": e.ma, **e.them}) from None
+    if not kq.get("trung"):
+        ghi_f04("bomachung", viec, json.dumps({k: kq[k] for k in ("id", "ma", "kq", "dieuchinh_id") if k in kq},
+                                               ensure_ascii=False), nguoi_id=p["nguoidung_id"])
+    return kq
+
+
+def _bmc_doc(ham):
+    try:
+        return ham()
+    except bomachung.LoiBMC as e:
+        raise HTTPException(e.http, {"loi": e.ma, **e.them}) from None
+
+
+@router.get("/bomachung/{danhmuc}")
+def bmc_danhsach(danhmuc: str, tim: str | None = None, trangthai: str | None = None, p: dict = Depends(can_dang_nhap)):
+    _bmc_quyen(p, "xem")
+    return _bmc_doc(lambda: bomachung.danh_sach(danhmuc, tim, trangthai))
+
+
+@router.post("/bomachung/{danhmuc}")
+def bmc_them(danhmuc: str, body: dict = Body({}), p: dict = Depends(can_dang_nhap)):
+    _bmc_quyen(p, "sua")
+    nguoi = bomachung.nguoi_tu_phien(p)
+    dl = {k: v for k, v in body.items() if k != "khoa_gui"}
+    return _bmc_chay(p, f"{danhmuc}:them", lambda: bomachung.them(danhmuc, dl, nguoi), body.get("khoa_gui"))
+
+
+@router.post("/bomachung/{danhmuc}/hoantac")
+def bmc_hoantac(danhmuc: str, body: dict = Body({}), p: dict = Depends(can_dang_nhap)):
+    _bmc_quyen(p, "sua")
+    nguoi = bomachung.nguoi_tu_phien(p)
+    return _bmc_chay(p, f"{danhmuc}:hoantac", lambda: bomachung.hoan_tac(danhmuc, str(body.get("dieuchinh_id") or ""), nguoi),
+                     body.get("khoa_gui"))
+
+
+@router.get("/bomachung/{danhmuc}/{dong_id}/lichsu")
+def bmc_lichsu(danhmuc: str, dong_id: str, p: dict = Depends(can_dang_nhap)):
+    _bmc_quyen(p, "xem")
+    return _bmc_doc(lambda: bomachung.lich_su(danhmuc, dong_id))
+
+
+@router.post("/bomachung/{danhmuc}/{dong_id}/{thaotac}")
+def bmc_thaotac(danhmuc: str, dong_id: str, thaotac: str, body: dict = Body({}), p: dict = Depends(can_dang_nhap)):
+    """thaotac ∈ sua / xoa / ngung / dunglai / boghep; khác → 404 `thaotac_la`."""
+    _bmc_quyen(p, "sua")
+    nguoi = bomachung.nguoi_tu_phien(p)
+    ham = {
+        "sua": lambda: bomachung.sua(danhmuc, dong_id, body, nguoi),
+        "xoa": lambda: bomachung.xoa(danhmuc, dong_id, nguoi),
+        "ngung": lambda: bomachung.doi_trangthai(danhmuc, dong_id, "ngung", nguoi),
+        "dunglai": lambda: bomachung.doi_trangthai(danhmuc, dong_id, "dung", nguoi),
+        "boghep": lambda: bomachung.bo_ghep(danhmuc, dong_id, body.get("den_ngay"), nguoi),
+    }.get(thaotac)
+    if ham is None:
+        raise HTTPException(404, {"loi": "thaotac_la"})
+    return _bmc_chay(p, f"{danhmuc}:{thaotac}", ham, body.get("khoa_gui"))
