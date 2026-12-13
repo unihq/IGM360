@@ -8457,8 +8457,11 @@ async function napTg() {
     const [bd, ds] = await Promise.all([api('/tygia/ngay?tu=' + tgLui(hn, 13) + '&den=' + hn), api('/tygia/ngay?gioi=20')]);
     TG.d = d; TG.bd = bd.ds || []; TG.ds = ds.ds || []; TG.con = !!ds.con;
     if (TG.tab === 'thang') TG.th = await api('/tygia/thang');
-  } catch (e) { TG.dang = false; bao(tgLoiChu(e), 'loi'); return; }
+  } catch (e) { TG.dang = false; if (e.status === 403) { anMucTg(); return; } bao(tgLoiChu(e), 'loi'); return; }
   TG.dang = false; veTg(); }
+function anMucTg() { $$('[data-trang="07"]').forEach(x => { x.hidden = true; }); if (S.trang === '07') { S.trang = '03'; ve(); } }   // CPO áp QĐ144 cho màn 07: vai trò không có `xem` → ẩn mục, về Bảng điều hành
+function tgDinh() { const k = $('#p07 .tgv-ds'); if (k) k.classList.toggle('dinh', S.xem === 'mb' && k.getBoundingClientRect()['top'] <= 56.5); }   // CPO chọn A (giữ bản vẽ V3): hàng thẻ chỉ dính khi khối danh sách chạm đỉnh 56
+addEventListener('scroll', tgDinh, {passive: true});
 function tgTinh() {   // trạng thái hôm nay của cặp chính: du | thieu (cu = dòng giá cũ) | trong (chưa có giá nào)
   const d = TG.d, hn = d.hom_nay;
   if (!TG.bd.length && !TG.ds.length) return {tt: 'trong'};
@@ -8519,7 +8522,7 @@ function veTg() {
   p.classList.remove('hep'); const hep = !mb && p.clientWidth > 0 && p.clientWidth < 760; p.classList.toggle('hep', hep);
   if (hep && dau) { const n = dau.querySelector('.tgv-nut'); if (n) p.prepend(n); }
   $$('#tg-vach').forEach(v => v.classList.toggle('hep', hep));
-  tgCao(); tgTheoDoi(); }
+  tgCao(); tgTheoDoi(); tgDinh(); }
 function tgCao() {   // Chân khối: trang cao tới đáy vùng cuộn, danh sách giãn và cuộn bên trong (máy tính); điện thoại cuộn cả trang
   const p = $('#p07'); if (!p || p.hidden) return;
   if (S.xem === 'mb') { p.style.height = ''; return; }

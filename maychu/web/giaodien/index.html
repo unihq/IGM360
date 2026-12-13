@@ -419,7 +419,8 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .tgv-nut{width:100%;margin-left:0;flex-wrap:wrap}.mb .tgv-nut .btn{flex:1 1 150px;justify-content:center;white-space:nowrap}   /* 375: 02 nút không đủ 01 hàng thì xuống 02 hàng, mỗi nút rộng hết hàng */
 .mb #p07 .dau-trang{flex-wrap:wrap}
 .mb .tgv-ds{flex:none;min-height:0;overflow:visible}
-.mb .tgv-ds .tabs{position:sticky;top:56px;background:var(--khoi);z-index:3;border-radius:12px 12px 0 0}
+.mb .tgv-ds .tabs{background:var(--khoi);border-radius:12px 12px 0 0}
+.mb .tgv-ds.dinh .tabs{position:sticky;top:56px;z-index:3}   /* CPO chọn A (giữ bản vẽ V3): chỉ dính khi khối danh sách chạm đỉnh 56 – lúc mở không chồng thanh dưới (tgDinh) */
 .mb .tgv-cuon{overflow-x:auto;overflow-y:visible}
 .mb .tgv-bg th,.mb .tgv-bg td{padding:12px 14px}
 .mb #p07 .btn,.mb #p07 .tab,.mb #tg-vach .btn{min-height:44px}   /* điện thoại ô bấm ≥ 44 */

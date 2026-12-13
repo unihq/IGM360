@@ -95,5 +95,36 @@ class KiemSoatCDO(unittest.TestCase):
         self.assertIn("n: tgSoNgay(n)", dong)
 
 
+    def test_3_khong_quyen_xem_an_muc(self):
+        # CPO áp QĐ144 cho màn 07 (như màn 06): GET /tygia 403 → ẩn mục menu, đang ở màn 07 thì về Bảng điều hành; không báo lỗi
+        nap = TG.split("async function napTg(", 1)[1].split("veTg(); }", 1)[0]
+        self.assertIn("if (e.status === 403) { anMucTg(); return; }", nap)
+        an = TG.split("function anMucTg()", 1)[1].split("\n", 1)[0]
+        self.assertIn("$$('[data-trang=\"07\"]').forEach(x => { x.hidden = true; })", an)
+        self.assertIn("if (S.trang === '07') { S.trang = '03'; ve(); }", an)
+
+    def test_3_xem_khong_sua_chi_doc(self):
+        # có `xem` không có `sua`: Nhập tay, Nhập theo tháng, Lấy lại, Khóa tháng đều theo duoc_sua của máy chủ
+        for nut in ("data-tg-nhap>", "data-tg-nhapthang>", "data-tg-lay>", "data-tg-khoa"):
+            ds = TG.splitlines()
+            dong = [ds[i - 1] + ds[i] for i in range(1, len(ds)) if "<button" in ds[i] and nut in ds[i]]   # câu dài: điều kiện ở dòng trước
+            self.assertTrue(dong, nut)
+            for d in dong:
+                self.assertRegex(d, r"duoc_sua", nut + " :: " + d[-160:])
+
+    def test_4_hang_the_chi_dinh_khi_cham_dinh(self):
+        # CPO chọn A (QĐ723, giữ bản vẽ V3): điện thoại, hàng thẻ chỉ dính khi khối danh sách chạm đỉnh 56 – lúc mở không chồng thanh dưới
+        self.assertNotIn(".mb .tgv-ds .tabs{position:sticky", HTML)
+        self.assertIn(".mb .tgv-ds.dinh .tabs{position:sticky;top:56px", HTML)
+        ham = next(d for d in TG.splitlines() if d.startswith("function tgDinh()"))
+        ma = ("const S = {xem: 'mb'}; let tren = 0; const k = {lop: new Set(), classList: {toggle(c, b) { b ? k.lop.add(c) : k.lop.delete(c); }},"
+              " getBoundingClientRect: () => ({top: tren})}; const $ = () => k;\n" + ham +
+              "\nconst ra = []; for (const t of [784, 57, 56, -300]) { tren = t; tgDinh(); ra.push(k.lop.has('dinh')); }"
+              " S.xem = 'dt'; tgDinh(); ra.push(k.lop.has('dinh')); console.log(ra.join(','));")
+        self.assertEqual(_node(ma), "false,false,true,true,false")
+        self.assertIn("addEventListener('scroll', tgDinh, {passive: true})", TG)
+        self.assertIn("tgDinh()", TG.split("function veTg()", 1)[1].split("\nfunction ", 1)[0])
+
+
 if __name__ == "__main__":
     unittest.main()
