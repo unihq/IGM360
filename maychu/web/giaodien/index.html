@@ -423,6 +423,11 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .tgv-bg th,.mb .tgv-bg td{padding:12px 14px}
 .mb #p07 .btn,.mb #p07 .tab,.mb #tg-vach .btn{min-height:44px}   /* điện thoại ô bấm ≥ 44 */
 /* </TG> */
+/* <KE> 0.12.6 T126-05 (QĐ869, QĐ870 "A. Thon trơn"; bản vẽ CDO ve_ke_logo.js): đường kẻ chân khối logo, vị trí dọc do datKeLogo đo */
+.logo-ke{position:absolute;left:50%;transform:translateX(-50%);width:160px;height:3px;background:var(--chu);clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);pointer-events:none}
+#app.thu:not(.mb) .logo-ke{width:40px}
+.mb .logo-ke{display:none}
+/* </KE> */
 
 .dt #tieude-tren{visibility:hidden}
 .giua b{font-size:16px}
@@ -2159,7 +2164,7 @@ body.dien-thoai #app.mb .kh:has(#p08.ds-mb:not([hidden])) #p08 #ds-ht{flex:1 1 a
    Thu gọn 68 px: đệm trên 19, biểu tượng 19–55, chân "0.10.1" trên nút. Icon nhóm bộ A 16 px cùng màu chữ (QĐ674). */
 #app:not(.mb) nav.menu{padding-top:12px}
 #app.thu:not(.mb) nav.menu{padding-top:19px}
-#app:not(.mb) nav.menu .logo{flex:none;height:50px;padding-bottom:0}
+#app:not(.mb) nav.menu .logo{flex:none;height:50px;padding-bottom:0;position:relative;margin-top:-5px;margin-bottom:5px}   /* 0.12.6 T126-05: khối logo lên 05 px – chân chữ phụ cách đường kẻ 08 px, mục dưới giữ chỗ */
 #app.thu:not(.mb) nav.menu .logo{height:36px}
 #app:not(.mb) nav.menu .nhom-ds.rieng{flex:none;margin-top:12px;position:relative;padding-bottom:8px}
 #app:not(.mb) nav.menu .nhom-ds.rieng::after{content:"";position:absolute;left:18px;right:18px;bottom:0;border-top:1px solid var(--ke)}

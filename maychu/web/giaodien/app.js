@@ -94,6 +94,7 @@ function ve() {
   if (S.g === '01') dongTacLv();   // 0.8.9: linh vật màn 01
   datDauMan();   // 0.10.1 (QĐ671 (4)): đầu màn ngoài vùng cuộn
   $$('#tg-vach').forEach(e => e.hidden = S.trang !== '07');   // 0.12.6 T126-03: thanh báo tỷ giá chỉ ở màn 07
+  datKeLogo();   // 0.12.6 T126-05: đo lại sau khi đầu màn, thu gọn menu đổi
   if (S.xem === 'mb') { const t = $('nav.tab-duoi'); if (t) document.documentElement.style.setProperty('--cao-tab', t.getBoundingClientRect().height + 'px'); }   // 0.10.1 PD08 (QĐ677): ô nhập bám trên thanh tab; cao thật, không làm tròn (SOAT-GD-0101 (02))
   doiViTri();   // 0.10.1: cụm chuông · âm thanh · chế độ màu cuối hàng đầu màn
   if (S.trang === '08') { veCot(); if (XT) veXem(XT.muon); }   // 0.10.1 PD10, PD11: độ rộng / thu gọn cột hội thoại đã nhớ; 0.11.0 PD117 khung xem
@@ -118,6 +119,18 @@ function datDauMan() {
   const d = dang && dang.querySelector(':scope > .dau-trang');
   if (d) { d.dataset.cua = dang.id; o.prepend(d); }
   o.hidden = !o.querySelector('.dau-trang');
+}
+// 0.12.6 T126-05 (QĐ869, QĐ870 "A. Thon trơn"; bản vẽ CDO T126-05): đường kẻ chân khối logo – dài 160 (thu gọn 40) giữa thanh trái,
+// dày 3 ở giữa nhọn về 0 ở 02 đầu, màu chữ chính; tâm trùng tâm đường kẻ khối đầu màn (#dau-man, màn 08 .tc-dau). Điện thoại không có.
+function datKeLogo() {
+  const lg = $('nav.menu .logo'); if (!lg) return;
+  let k = lg.querySelector('.logo-ke');
+  if (!k) { lg.insertAdjacentHTML('beforeend', '<div class="logo-ke" aria-hidden="true"></div>'); k = lg.querySelector('.logo-ke'); }
+  if (S.xem === 'mb') { k.hidden = true; return; }
+  const dm = [...document.querySelectorAll('#dau-man, #p08 .tc-dau')].find(e => e.offsetParent && e.getBoundingClientRect().height > 0);
+  if (!dm) { k.hidden = !k.style.top; return; }   // màn không có khối đầu: giữ vị trí lần đo trước
+  const r = dm.getBoundingClientRect(), vien = parseFloat(getComputedStyle(dm).borderBottomWidth) || 0;
+  k.style.top = (r.bottom - vien / 2 - lg.getBoundingClientRect().top - 1.5).toFixed(1) + 'px'; k.hidden = false;
 }
 // KH-090 2.2 (c), CDO P1: 02 bảng thả xuống mở từ cột menu nổi trên cùng (position: fixed), mép trái 08 px, ngay dưới chuông.
 function datTha(e, nut) {   // bảng nổi: canh mép phải nút góc phải khung; menu tài khoản mở sang phải mục "Tài khoản" ở thanh trái
@@ -145,6 +158,10 @@ const nhomCua = tr => NHOM.ds.find(g => g.ds.querySelector('[data-trang="' + tr 
 const NHOM_IC = {'QUẢN TRỊ TMĐT': 'shopping-bag', 'NĂNG LỰC': 'cpu', 'KẾT NỐI': 'link', 'HỆ THỐNG': 'settings-2'};
 const icoNhom = ten => NHOM_IC[ten] && ICON[NHOM_IC[ten]] ? ICON[NHOM_IC[ten]].replace(/color:[^;"]*/, 'color:currentColor').replace(/width="\d+"/, 'width="16"')
   .replace(/height="\d+"/, 'height="16"').replace('class="lucide', 'class="nhom-ic lucide') : '';
+// 0.12.6 T126-05 (QĐ869, QĐ870): nhóm ghim TRÒ CHUYỆN có icon message-square 16 px, cùng màu chữ tên nhóm như 04 nhóm (Từ điển icon dòng 268)
+const NHOM_IC_GHIM = {'TRÒ CHUYỆN': 'message-square'};
+const icoNhomGhim = ten => NHOM_IC_GHIM[ten] && ICON[NHOM_IC_GHIM[ten]] ? ICON[NHOM_IC_GHIM[ten]].replace(/color:[^;"]*/, 'color:currentColor')
+  .replace(/width="\d+"/, 'width="16"').replace(/height="\d+"/, 'height="16"').replace('class="lucide', 'class="nhom-ic lucide') : '';
 function dungNhom() {   // gom mục của mỗi tiêu đề vào 01 khối, tiêu đề thành nút (01 lần)
   const nav = $('nav.menu'); if (!nav || NHOM.ds.length) return;
   [...nav.querySelectorAll('.nhom')].forEach(h => {   // 0.10.1 PD26: 03 nhóm nằm trong khối giữa .menu-giua
@@ -153,6 +170,7 @@ function dungNhom() {   // gom mục của mỗi tiêu đề vào 01 khối, ti�
     while (n && n.classList.contains('muc')) { const x = n.nextElementSibling; ds.appendChild(n); n = x; }
     const b = document.createElement('button'); b.type = 'button'; b.className = 'nhom nhom-nut'; b.dataset.nhomNut = ten;
     b.innerHTML = icoNhom(ten) + '<span class="nhom-ten">' + esc(ten) + '</span><span class="nhom-bao"></span><span class="nhom-mt"></span>';
+    if (!b.querySelector('.nhom-ic')) b.insertAdjacentHTML('afterbegin', icoNhomGhim(ten));   // 0.12.6 T126-05
     h.replaceWith(b); b.after(ds); NHOM.ds.push({ten, b, ds});
   });
   const c = nhomCua(S.trang); NHOM.mo = new Set([NHOM_GIU, ...(c ? [c.ten] : [])]); NHOM.trangCu = S.trang;
@@ -188,6 +206,7 @@ function gdCuon() {
   if (!g.hidden && g.clientHeight < GD_CUON && g.clientHeight < g.scrollHeight) { nav.classList.add('gd-cuon'); g.scrollIntoView({block: 'nearest'}); }
 }
 if (typeof addEventListener === 'function') addEventListener('resize', () => gdCuon());
+if (typeof addEventListener === 'function') addEventListener('resize', () => datKeLogo());   // 0.12.6 T126-05
 function batNhom(ten) { if (NHOM.mo.has(ten)) NHOM.mo.delete(ten); else { const giu = NHOM.mo.has(NHOM_GIU); NHOM.mo.clear(); if (giu) NHOM.mo.add(NHOM_GIU); NHOM.mo.add(ten); } veNhom(); }   // L1 A; S8: mở nhóm khác không gập TRÒ CHUYỆN
 // 0.11.0 PD23 (QĐ635; 1024 × 768): đổi trang mà mục đang chọn của khối giữa thanh trái nằm ngoài vùng nhìn → cuộn mục vào giữa
 // khối; chỉ chạy khi đổi trang (không giành lại cuộn khi anh tự cuộn thanh trái), chỉ khổ máy tính.
