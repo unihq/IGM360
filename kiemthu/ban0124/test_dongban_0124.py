@@ -5,6 +5,8 @@ ngay sau; tệp lấy mã bên thứ ba có dòng nguồn + giấy phép + sổ 
 0 CLI thật, 0 mạng.
 """
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -12,6 +14,9 @@ from maychu.dulieu import khoitao
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
+# 0.12.5 (QĐ862): VERSION lên 0.12.5 – đọc VERSION, THAYDOI ở mốc main 0.12.4 (cùng cách test_dongban_0123); câu kiểm giữ
+# nguyên; bản 0.12.5 kiểm ở kiemthu/ban0125/test_dongban_0125.py
+MOC_0124 = "9070d03"
 TOMTAT = 'Bộ não: cây tệp, thư mục, AI tự học'
 DONG = [
     'Mục "Bộ não" mới trên thanh trái, ngay sau Trò chuyện AI, có 02 thẻ Tệp tin và Tự học.',
@@ -24,12 +29,20 @@ DONG = [
     'Khi trả lời, AI tự mở tệp trong bộ não khi cần. Thay tài liệu bằng bản mới thì mục tri thức dựa vào bản cũ được học lại: giữ, sửa hoặc hết hiệu lực.']
 
 
+def doc_moc(tc, tep):
+    r = subprocess.run(["git", "show", MOC_0124 + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        tc.skipTest("máy chạy không có commit mốc " + MOC_0124)
+    return r.stdout
+
+
+@unittest.skipUnless(shutil.which("git"), "máy không có git")
 class DongBan0124(unittest.TestCase):
     def test_version_0124(self):
-        self.assertEqual((GOC / "VERSION").read_text(encoding="utf-8").strip(), "0.12.4")
+        self.assertEqual(doc_moc(self, "VERSION").strip(), "0.12.4")
 
     def test_thaydoi_khop_version(self):
-        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        ds = capnhat.phan_tich_thaydoi(doc_moc(self, "THAYDOI.md"))
         self.assertEqual([m["ban"] for m in ds[:2]], ["0.12.4", "0.12.3"])   # mục mới nhất đứng đầu
         muc = ds[0]
         self.assertIs(muc["nang_dulieu"], True)

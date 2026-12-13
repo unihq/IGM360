@@ -3,6 +3,15 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.5
+Tóm tắt: Lệnh /memory, lưu tài liệu vào bộ não
+Nâng dữ liệu: không
+- Trò chuyện AI có lệnh /memory: xem mục lục điều AI đã nhớ trong bộ não của cuộc đang mở, nhóm theo 04 loại sổ, mỗi loại tối đa 20 mục, mục Ưu tiên đứng trước. Chỉ tài khoản Chủ thấy lệnh; lệnh chỉ đọc, không gửi AI.
+- Gõ "lưu vào bộ não" trong tin nhắn: tệp đính kèm được nạp vào kho của thư mục rồi AI chưng cất thành tri thức. Không đính kèm thì dùng tài liệu kho mà câu trả lời liền trước đã đọc. Chỉ tài khoản Chủ; cuộc trò chuyện phải nằm trong 01 thư mục.
+- Tài liệu dài cần nhiều mẻ thì phần mềm hỏi trước khi chạy. Xong có bong bóng báo số mục đã ghi, nút Xem (mở Bộ não › Tự học) và Hoàn tác.
+- Gõ "lưu vào bộ não" lúc AI đang trả lời: câu vào hàng chờ, tới lượt câu đó thì tự chạy.
+- Menu chọn thư mục: tên thư mục dài cắt gọn bằng "…" trong khung, di chuột vào thấy tên đầy đủ.
+
 ## 0.12.4
 Tóm tắt: Bộ não: cây tệp, thư mục, AI tự học
 Nâng dữ liệu: có
