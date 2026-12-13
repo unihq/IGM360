@@ -70,7 +70,8 @@ class KiemDocVCB(NenTG):
                                       ("USD/VND", "ban", 26220000000), ("USD/VND", "mua_chuyenkhoan", 25880000000)])
 
     def test_doi_so_lam_tron_va_so_la(self):
-        self.assertEqual(tygia.doi_so("1.0000005"), 1000001)   # ROUND_HALF_UP
+        self.assertIsNone(tygia.doi_so("1.0000005"))   # quá 06 số lẻ (lưu × 1.000.000) → từ chối, không làm tròn (CDA SOAT-T126-03 (a))
+        self.assertEqual(tygia.doi_so("1.000001"), 1000001)
         for chu in ("-", "", "1e5", "abc", "-5", "0", "12,34,5x", "99999999"):
             self.assertIsNone(tygia.doi_so(chu), chu)
 
@@ -175,11 +176,67 @@ class KiemNhapTay(NenTG):
         self.loi("/api/tygia/ngay", {"ngay": hn, "cap": "MYR/VND", "loai": "ban", "gia": 5480.25}, 422, "gia_sai")
         self.loi("/api/tygia/ngay", {"ngay": hn, "cap": "MYR/VND", "loai": "la", "gia": "1"}, 422, "sai_truong")
 
+    def _dung_o_ky(self, tygia_id, congty, ky, bang="donhang"):
+        if not self.sql("SELECT 1 FROM congty WHERE id = ?", congty):
+            self.ghi("INSERT INTO congty (id, ma) VALUES (?, ?)", congty, congty)
+        self.ghi(f"INSERT INTO {bang} (id, congty_id, ky, tygia_id) VALUES (?, ?, ?, ?)", maso.tao(), congty, ky, tygia_id)
+
+    def _chot(self, congty, ky):
+        if not self.sql("SELECT 1 FROM congty WHERE id = ?", congty):
+            self.ghi("INSERT INTO congty (id, ma) VALUES (?, ?)", congty, congty)
+        self.ghi("INSERT INTO ky_chotso (id, congty_id, ky, trangthai) VALUES (?, ?, ?, 'dachot')", maso.tao(), congty, ky)
+
     def test_ky_da_khoa_so_thi_chan(self):
-        """QĐ868 C: kỳ đã khóa sổ (C21 `dachot`) → 409 da_khoaso."""
-        self.ghi("INSERT INTO ky_chotso (id, ky, trangthai) VALUES (?, '2026-11', 'dachot')", maso.tao())
-        self.loi("/api/tygia/ngay", {"ngay": "2026-11-20", "cap": "USD/VND", "loai": "ban", "gia": "26000"}, 409, "da_khoaso")
-        r = self.c.post("/api/tygia/ngay", json={"ngay": "2026-10-20", "cap": "USD/VND", "loai": "ban", "gia": "26000"}, headers=H)
+        """QĐ868 C (CDA SOAT-T126-03): chặn theo dòng đang trỏ tới tỷ giá – (congty_id, ky) của dòng đã khóa sổ → 409 + so_dong."""
+        b = {"ngay": "2026-10-31", "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": "5480.25"}
+        tg = self.c.post("/api/tygia/ngay", json=b, headers=H).json()
+        self.assertEqual(tg["kq"], "them")
+        self._dung_o_ky(tg["id"], "ct1", "2026-11")
+        self._dung_o_ky(tg["id"], "ct1", "2026-11", "chiphi_chung")
+        self._chot("ct2", "2026-11")   # công ty khác chốt kỳ 11 → chưa chặn
+        r = self.c.post("/api/tygia/ngay", json={**b, "gia": "5485", "lydo": "gõ nhầm"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["kq"]), (200, "sua"), r.text)
+        self._chot("ct1", "2026-11")
+        r = self.c.post("/api/tygia/ngay", json={**b, "gia": "5490", "lydo": "gõ nhầm"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, {"loi": "da_khoaso", "so_dong": 2}))
+        self.assertEqual(self.sql("SELECT tygia FROM tygia_ngay WHERE id = ?", tg["id"]), [(5485000000,)])   # giữ nguyên
+        # thêm tỷ giá mới (chưa dòng nào trỏ) ở tháng đã khóa sổ → không chặn
+        self._chot("ct1", "2026-12")
+        r = self.c.post("/api/tygia/ngay", json={**b, "ngay": "2026-12-01"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["kq"]), (200, "them"), r.text)
+
+    def test_vcb_khong_thay_gia_cu_da_dung_o_ky_khoa(self):
+        """QĐ868 C: dòng giá cũ (la_giacu) đã được dòng ở kỳ khóa sổ dùng → Vietcombank không ghi đè, giữ giá cũ."""
+        hn = muigio.hom_nay()
+        self.c.post("/api/tygia/ngay", json={"ngay": "2026-11-01", "cap": "MYR/VND", "loai": "mua_chuyenkhoan", "gia": "5400"},
+                    headers=H)
+        tygia.ghi_giacu(hn, self.dl)
+        cu = self.sql("SELECT id, tygia FROM tygia_ngay WHERE ngay = ? AND cap_tien = 'MYR/VND' AND la_giacu = 1", hn)
+        self.assertEqual(len(cu), 1)
+        self._dung_o_ky(cu[0][0], "ct1", hn[:7], "quangcao_tieu")
+        self._chot("ct1", hn[:7])
+        cn = ketnoi.mo("Dulieu_Chinh", self.dl)
+        try:
+            with phienban.giao_dich(cn):
+                so = tygia.ghi_vcb(cn, hn, [("MYR/VND", "mua_chuyenkhoan", 6000000000)])
+        finally:
+            cn.close()
+        self.assertEqual(so, 0)
+        self.assertEqual(self.sql("SELECT tygia, la_giacu FROM tygia_ngay WHERE id = ?", cu[0][0]), [(cu[0][1], 1)])
+
+    def test_danh_sach_bang_dung_tygia_du_13(self):
+        import re
+        from pathlib import Path
+        sql = (Path(tygia.__file__).resolve().parents[1] / "dulieu" / "luocdo" / "Dulieu_Chinh.sql").read_text(encoding="utf-8")
+        bang = [m.group(1) for m in re.finditer(r"CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\n\);", sql, re.S)
+                if "REFERENCES tygia_ngay" in m.group(2)]
+        self.assertEqual(sql.count("REFERENCES tygia_ngay"), 13)
+        self.assertEqual(sorted(bang), sorted(tygia.BANG_DUNG_TYGIA))
+
+    def test_gia_qua_06_so_le_tu_choi(self):
+        self.loi("/api/tygia/ngay", {"ngay": muigio.hom_nay(), "cap": "USD/VND", "loai": "ban", "gia": "25000.1234567"}, 422, "gia_sai")
+        r = self.c.post("/api/tygia/ngay", json={"ngay": muigio.hom_nay(), "cap": "USD/VND", "loai": "ban", "gia": "25000.123456"},
+                        headers=H)
         self.assertEqual(r.status_code, 200, r.text)
 
     def test_quantri_thang_va_khoa(self):

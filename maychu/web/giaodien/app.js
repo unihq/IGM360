@@ -8401,7 +8401,7 @@ const CHU_TG = {   // chữ bản vẽ đã duyệt (QĐ91 + V3); TẠM = chữ 
   thTrong: 'Chưa có tỷ giá quản trị tháng', cLydo: 'Lý do sửa', lydoGhi: 'Ngày này đã có giá {g}. Sửa thì ghi lý do.',
   daLuu: 'Đã lưu.', daLay: 'Đã lấy tỷ giá ngày {d}.', cho: 'Vietcombank chỉ cho lấy 01 lần / 05 phút. Thử lại sau {n} phút.', daKhoaBao: 'Đã khóa tỷ giá tháng {t}.',
   loi: {gia_sai: 'Tỷ giá chưa đúng.', ngay_sai: 'Ngày chưa đúng: không nhập ngày tới.', thang_sai: 'Tháng chưa đúng.', cap_la: 'Cặp tiền chưa có trong danh sách.',
-    sai_truong: 'Loại giá chưa đúng.', da_khoaso: 'Tháng này đã khóa sổ, không sửa được tỷ giá.', da_khoa: 'Tháng đã khóa, không sửa được.',
+    sai_truong: 'Loại giá chưa đúng.', da_khoaso: 'Tỷ giá này đã dùng cho {n} dòng ở kỳ đã khóa sổ, không sửa được.', da_khoa: 'Tháng đã khóa, không sửa được.',
     thieu_lydo: 'Ghi lý do sửa.', chua_co_gia: 'Chưa có tỷ giá quản trị để khóa.', dang_lay: 'Đang lấy tỷ giá, chờ xong rồi bấm lại.',
     khong_quyen: 'Tài khoản này chỉ được xem.'}};
 const TG_CUM = ['tỷ giá', 'Tỷ giá', 'giá cũ', 'Giá cũ', 'chuyển khoản', 'quản trị', 'khóa sổ', 'không sửa', 'hằng ngày', 'Cài đặt', 'quy đổi', 'Lấy lại',
@@ -8417,7 +8417,7 @@ const tgTh = t => { if (!t) return ''; const [y, m] = t.split('-'); return m + '
 const tgSo = g => g == null || g === '' ? '—' : soVN(Number(g));
 const tgLui = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().split('T')[0]; };   // lùi n ngày trên ngày lịch (UTC, không múi)
 const tgBayGio = () => gio(new Date().toISOString());
-function tgLoiChu(e) { const k = e && e.ct && e.ct.loi; return CHU_TG.loi[k] || (e && e.message) || 'Có lỗi'; }
+function tgLoiChu(e) { const k = e && e.ct && e.ct.loi; return CHU_TG.loi[k] ? bmcChu(CHU_TG.loi[k], {n: soVN((e.ct && e.ct.so_dong) || 0)}) : (e && e.message) || 'Có lỗi'; }   // QĐ868 C: kèm số dòng bị chặn
 async function napTg() {
   if (TG.dang) return; TG.dang = true;
   try {

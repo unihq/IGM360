@@ -30,8 +30,8 @@ NHIP_THONGBAO_GIAY = 600   # ước lượng, chưa đo: gói AI hỏi CLI mỗi
 log = logging.getLogger("igm360.lich")
 
 
-_VIEC_CLI = {"viec": None}
-_VIEC_TYGIA = {"viec": None}   # 0.12.6 T126-03: lấy tỷ giá (gọi mạng ≤ 20 giây) chạy nền, không chạy chồng   # giữ tham chiếu việc nền kiểm công cụ AI (không bị dọn giữa chừng, không chạy chồng)
+_VIEC_CLI = {"viec": None}   # giữ tham chiếu việc nền kiểm công cụ AI (không bị dọn giữa chừng, không chạy chồng)
+_VIEC_TYGIA = {"viec": None}   # 0.12.6 T126-03: lấy tỷ giá (gọi mạng ≤ 20 giây) chạy nền, không chạy chồng
 
 
 def dang_kiem_cli() -> bool:

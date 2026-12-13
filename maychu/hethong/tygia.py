@@ -56,7 +56,7 @@ def doi_so(chu) -> int | None:
     if not isinstance(chu, str):
         return None
     chu = chu.strip().replace(",", "")
-    if not re.fullmatch(r"\d{1,12}(\.\d{1,8})?", chu):
+    if not re.fullmatch(r"\d{1,12}(\.\d{1,6})?", chu):   # lưu × 1.000.000: tối đa 06 số lẻ (CDA SOAT-T126-03 (a))
         return None
     try:
         d = Decimal(chu)
@@ -109,7 +109,23 @@ def _c20(cn, bang, dong_id, truong, cu, moi, lydo=None, nguoi=None):
 
 
 def _khoaso(cn, ngay: str) -> bool:
+    """Tháng của `ngay` đã có kỳ khóa sổ (bất kỳ công ty) – chỉ để hiện ở màn 07, không dùng để chặn sửa."""
     return bool(cn.execute("SELECT 1 FROM ky_chotso WHERE ky = ? AND trangthai = 'dachot' LIMIT 1", (ngay[:7],)).fetchone())
+
+
+# QĐ868 C ("Theo khóa sổ"; CDA SOAT-T126-03): tỷ giá đã dùng để quy đổi ở kỳ đã khóa sổ thì giữ nguyên. Danh sách cố định
+# 13 bảng có cột tygia_id trỏ tygia_ngay (mỗi bảng có congty_id, ky); bài kiểm đếm REFERENCES trong lược đồ = 13.
+BANG_DUNG_TYGIA = ("donhang", "vandon", "chungtukho", "donmua", "chiphimua", "congno_phaitra", "giaodich_tien", "tien_trensan",
+                   "doisoat_cod", "quangcao_tieu", "quangcao_nap", "chiphi_chung", "luong_nhansu")
+
+
+def so_dong_khoaso(cn, tygia_id: str) -> int:
+    """Số dòng đang trỏ tới tỷ giá `tygia_id` mà (congty_id, ky) của dòng đó đã khóa sổ (C21 `dachot`)."""
+    so = 0
+    for b in BANG_DUNG_TYGIA:
+        so += cn.execute(f"SELECT count(*) FROM {b} t JOIN ky_chotso k ON k.congty_id = t.congty_id AND k.ky = t.ky"
+                         " AND k.trangthai = 'dachot' WHERE t.tygia_id = ?", (tygia_id,)).fetchone()[0]
+    return so
 
 
 def ghi_vcb(cn, ngay: str, ds: list, thumuc=None) -> int:
@@ -120,6 +136,8 @@ def ghi_vcb(cn, ngay: str, ds: list, thumuc=None) -> int:
                        (cap, loai, ngay)).fetchone()
         if d and not d[2]:
             continue   # S6: đã có giá thật (VCB hoặc nhập tay) – không ghi lại
+        if d and so_dong_khoaso(cn, d[0]):
+            continue   # QĐ868 C: giá cũ đã dùng ở kỳ đã khóa sổ – giữ giá cũ
         if d:
             cn.execute("UPDATE tygia_ngay SET tygia = ?, nguon = 'VCB', la_giacu = 0, ngay_giagoc = NULL WHERE id = ?", (gia, d[0]))
             _c20(cn, "tygia_ngay", d[0], "tygia", {"tygia": d[1], "la_giacu": 1}, {"tygia": gia, "la_giacu": 0},
@@ -249,7 +267,8 @@ def _gia(chu) -> int:
 
 
 def nhap_ngay(dl: dict, nguoi: dict, thumuc=None) -> dict:
-    """Nhập / sửa tỷ giá 01 ngày. Ngày tương lai → 422 `ngay_sai`; kỳ đã khóa sổ → 409 `da_khoaso`."""
+    """Nhập / sửa tỷ giá 01 ngày → {id, kq: them | sua | trung}. Ngày tương lai → 422 `ngay_sai`; sửa tỷ giá đang được dòng
+    ở kỳ đã khóa sổ dùng → 409 `da_khoaso` + `so_dong` (QĐ868 C); thêm tỷ giá mới không chặn."""
     ngay = _ngay(dl.get("ngay"))
     if ngay > muigio.hom_nay(thumuc):
         raise LoiTyGia("ngay_sai", 422)
@@ -261,26 +280,27 @@ def nhap_ngay(dl: dict, nguoi: dict, thumuc=None) -> dict:
         if loai not in dsmorong.doc(cn, "ds_loai_gia_tygia"):
             raise LoiTyGia("sai_truong", 422, truong="loai")
         with phienban.giao_dich(cn):
-            if _khoaso(cn, ngay):
-                raise LoiTyGia("da_khoaso", 409)
             d = cn.execute("SELECT id, tygia, nguon, la_giacu FROM tygia_ngay WHERE cap_tien = ? AND loai_gia = ? AND ngay = ?",
                            (cap, loai, ngay)).fetchone()
             if d:
                 if d[1] == gia and d[2] == "nhaptay" and not d[3]:
-                    return {"id": d[0], "trung": True}
+                    return {"id": d[0], "trung": True, "kq": "trung"}
+                so = so_dong_khoaso(cn, d[0])
+                if so:
+                    raise LoiTyGia("da_khoaso", 409, so_dong=so)
                 if not d[3] and not lydo:
                     raise LoiTyGia("thieu_lydo", 422)   # QĐ868 C: sửa tỷ giá đã có ghi C20, lý do bắt buộc
                 cn.execute("UPDATE tygia_ngay SET tygia = ?, nguon = 'nhaptay', la_giacu = 0, ngay_giagoc = NULL,"
                            " nguoi_nhap = ? WHERE id = ?", (gia, str(nguoi.get("khai")), d[0]))
                 c20 = _c20(cn, "tygia_ngay", d[0], "tygia", {"tygia": d[1], "nguon": d[2], "la_giacu": d[3]},
                            {"tygia": gia, "nguon": "nhaptay", "la_giacu": 0}, lydo, nguoi)
-                return {"id": d[0], "dieuchinh_id": c20}
+                return {"id": d[0], "dieuchinh_id": c20, "kq": "sua"}
             i = maso.tao()
             cn.execute("INSERT INTO tygia_ngay (id, cap_tien, loai_gia, ngay, tygia, nguon, la_giacu, nguoi_nhap, tao_luc)"
                        " VALUES (?, ?, ?, ?, ?, 'nhaptay', 0, ?, ?)", (i, cap, loai, ngay, gia, str(nguoi.get("khai")),
                                                                       muigio.gio_luu()))
             c20 = _c20(cn, "tygia_ngay", i, "them", None, {"cap": cap, "loai": loai, "ngay": ngay, "tygia": gia}, lydo, nguoi)
-            return {"id": i, "dieuchinh_id": c20}
+            return {"id": i, "dieuchinh_id": c20, "kq": "them"}
     finally:
         cn.close()
 
