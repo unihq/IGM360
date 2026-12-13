@@ -292,6 +292,8 @@ class KiemGiaoDien(unittest.TestCase):
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
         dong = js.split("const hienGt = t =>")[1].split("\n")[0:2]
         self.assertIn("t.donvi === '%'", "".join(dong))
+        # CPO 3027fee: "%" liền số ("2,2%", "7%" – quy chuẩn anh "0,5%, 83%", chữ QĐ877 "20%"); đơn vị chữ giữ cách ("05 ngày")
+        self.assertIn("(t.donvi === '%' ? '' : ' ') + t.donvi", "".join(dong))
 
     def test_ngay_d_khong_tach(self):   # CPO TOM-SOAT-SOLA (Quychuan dòng 121): 375 tiêu đề M7-11 tách "ngày" / "12/12"
         js = (GOC / "maychu/web/giaodien/app.js").read_text(encoding="utf-8")
