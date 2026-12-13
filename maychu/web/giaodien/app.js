@@ -8120,6 +8120,7 @@ const bmcIco = (k, m, c) => icoMau(ICON[(BMC_DM[k] || [])[1]] || ICON['circle-he
 const bmcI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'] || '', m || 'var(--phu)', c || 16);
 const bmcNgay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : ''; };
 const bmcHomNay = () => homNay();   // ngày theo múi giờ đang chọn (hàm chung, không tự cộng giờ)
+const bmcNgaySau = s => new Date(Date.parse(s + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);   // ngày lịch kế tiếp của 'YYYY-MM-DD' (tính theo UTC, không lệch múi)
 const bmcChu = (t, o) => String(t).replace(/\{(\w+)\}/g, (_, k) => o && o[k] != null ? o[k] : '');
 const bmcSo = n => Number(n || 0).toLocaleString('vi-VN');
 // Giữ cụm không tách dòng (Quychuan dòng 121; danh sách cụm bản vẽ V2 + "điều kiện" – CDO SOAT-T126-02 (1)); áp 01 lần cho CHU_BMC, BMC_GT, BMC_DM.
@@ -8383,7 +8384,8 @@ async function bmcLuuGhep() {
 function bmcMoBoGhep(id) {
   const d = BMC.ds.find(x => x.id === id); if (!d) return; BMC.mo = d;
   const ma = d.ma_ngoai || d.barcode || ((d.combo_ma || '') + ' · ' + (d.sku_ma || ''));
-  bmcHop('', bmcI('link-2', 'var(--xanh-chu)', 18), esc(bmcNb(bmcChu(CHU_BMC.boGhepTieu, {ma}))), `<div class="t13 phu">${CHU_BMC.ghiGhep}</div><label>${CHU_BMC.boGhepTu}<input class="o-nhap" type="date" data-o="den_ngay" value="${bmcHomNay()}"></label>`, bmcChan(CHU_BMC.boGhep, 'data-bmc-luuboghep')); }
+  const min = d.hieuluc_tu ? bmcNgaySau(d.hieuluc_tu) : '', hn = bmcHomNay(), dien = min > hn ? min : hn;   // máy chủ: ngày thôi ghép > ngày hiệu lực (BOGHEP-A)
+  bmcHop('', bmcI('link-2', 'var(--xanh-chu)', 18), esc(bmcNb(bmcChu(CHU_BMC.boGhepTieu, {ma}))), `<div class="t13 phu">${CHU_BMC.ghiGhep}</div><label>${CHU_BMC.boGhepTu}<input class="o-nhap" type="date" data-o="den_ngay"${min ? ` min="${min}"` : ''} value="${dien}"></label>`, bmcChan(CHU_BMC.boGhep, 'data-bmc-luuboghep')); }
 async function nutBmc(t, d) {
   if ('bmcDm' in d) { BMC.dm = d.bmcDm; BMC.tim = ''; BMC.loc = 'tat'; dongHop(); await napBmc(); return true; }
   if ('bmcMoghep' in d) { BMC.dm = 'mangoai'; BMC.locGhep = 'chuaghep'; BMC.tim = ''; await napBmc(); return true; }
