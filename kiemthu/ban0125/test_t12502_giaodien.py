@@ -84,7 +84,8 @@ class KiemLuuBoNaoGiaoDien(unittest.TestCase):
     def test_hoi_truoc_nhieu_me(self):
         kq = chay("API_FN = (u, t) => t && !t.dong_y ? {kq: 'hoi', so_me: 3, so_tailieu: 1} : {kq: 'dang', so_me: 3};"
                   "await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html; KQ.goi = GOI.filter(x => x[0].includes('/luubonao')).length;")
-        self.assertIn("<p>Tài liệu dài, cần chưng cất 03 mẻ. Bạn đồng ý chạy không?</p>", kq["html"])
+        # CDO 4 (Quychuan 419): không viết cứng "Bạn" – mẫu {Gọi} qua xh() (khung bài không có xh → giữ nguyên mẫu)
+        self.assertIn("<p>Tài liệu dài, cần chưng cất 03 mẻ. {Gọi} đồng ý chạy không?</p>", kq["html"])
         self.assertIn('data-lb-chay="t9" data-lb-ht="h1">Chạy 03 mẻ</button>', kq["html"])
         self.assertIn("data-lb-huy>Hủy</button>", kq["html"])
         self.assertEqual(kq["goi"], 1)                          # chưa đồng ý: chỉ 01 lời gọi, chưa theo dõi
@@ -94,7 +95,7 @@ class KiemLuuBoNaoGiaoDien(unittest.TestCase):
         self.assertIn("<p>Không có điều gì mới để ghi.</p>", kq["html"])
 
     def test_loi(self):
-        for ma, chu in (("ngoai_thumuc", "Cuộc trò chuyện chưa nằm trong thư mục nào."), ("da_don", "Tệp đính kèm đã được dọn."),
+        for ma, chu in (("ngoai_thumuc", "Cuộc trò chuyện chưa nằm trong thư mục nào."), ("da_don", "Tệp đính kèm không còn trên máy chủ."),
                         ("khong_tailieu", "Chưa có tài liệu để lưu"), ("dang_hoc", "Bộ não đang học."),
                         ("chi_chu", "Chỉ tài khoản Chủ lưu được vào bộ não."), ("la", "Chưa chưng cất được. Thử lại sau.")):
             kq = chay("API_FN = () => { throw " + loi(ma) + "; }; await lbChay('h1', 't9'); await nghi(5); KQ.html = DS.html;")
