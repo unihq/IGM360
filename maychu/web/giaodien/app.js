@@ -2922,7 +2922,8 @@ function p14HtmlCon(x) {   // menu con "Chuyển vào thư mục ▸": ← về 
   const ten = CHU_TC['3'][1].replace(' ▸', ''), muc = (k, ic, chu, them = '') => '<button type="button" class="tha-muc" data-p14="' + k + '" data-p14-ma="' + esc(x.id) + '"'
     + them + ' tabindex="-1">' + icoMau(ICON[ic], 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
   return '<div class="ht-menu-ds" role="menu" aria-label="' + esc(ten) + '">' + muc('veMenu', 'chevron-left', ten, ' role="menuitem"') + '<div class="ht-vach" role="separator"></div>'
-    + (D.nhom || []).map(n => muc('vaoNhom', 'folder', n.ten, ' data-p14-nhom-moi="' + esc(n.id) + '" role="menuitemradio" aria-checked="' + (x.nhom_id === n.id) + '"')).join('')
+    + (D.nhom || []).map(n => muc('vaoNhom', 'folder', n.ten, ' data-p14-nhom-moi="' + esc(n.id) + '" role="menuitemradio" aria-checked="' + (x.nhom_id === n.id) + '"'
+      + ' title="' + esc(n.ten) + '" aria-label="' + esc(n.ten) + '"')).join('')   // T125-00: tên dài cắt "…", tên đủ ở title + aria-label
     + muc('vaoNhom', 'folder', CHU_TC.chua_xep, ' data-p14-nhom-moi="" role="menuitemradio" aria-checked="' + !x.nhom_id + '"')
     + '<div class="ht-vach" role="separator"></div>' + muc('taoNhom', 'plus', CHU_TC['2'][2], ' role="menuitem"') + '</div>'; }
 function p14MenuCon() { const e = $('#tha-ht'), x = p14Dong(P14.menu); if (!e || !x) return;
@@ -2933,7 +2934,8 @@ function p14MoLoc(nut) {   // ô "Tất cả ▾" (QĐ857): Tất cả · từng
   const e = $('#tha-ht') || (() => { $('#khung').insertAdjacentHTML('beforeend', '<div class="tha ht-menu" id="tha-ht" hidden></div>'); return $('#tha-ht'); })();
   const dang = !e.hidden && P14.menu === '#loc'; dongTha(); if (dang) return;
   const muc = (id, ic, chu) => '<button type="button" class="tha-muc" role="menuitemradio" aria-checked="' + ((P14.nhom || '') === id) + '" tabindex="-1" data-p14="loc" data-p14-nhom-moi="'
-    + esc(id) + '">' + icoMau(ICON[ic], 'var(--chu)', 16) + '<span>' + esc(chu) + '</span></button>';
+    + esc(id) + '" title="' + esc(chu) + '" aria-label="' + esc(chu) + '">' + icoMau(ICON[ic], 'var(--chu)', 16)   // T125-00: tên dài cắt "…", tên đủ ở title + aria-label
+    + '<span>' + esc(chu) + '</span></button>';
   e.innerHTML = '<div class="ht-menu-ds" role="menu" aria-label="' + esc(CHU_TC['2'][0]) + '">' + muc('', 'messages-square', CHU_TC['2'][0])
     + (D.nhom || []).map(n => muc(n.id, 'folder', n.ten)).join('') + '</div>';
   e.hidden = false; P14.menu = '#loc'; P14.nut = nut; delete e.dataset.con;

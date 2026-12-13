@@ -371,6 +371,7 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .ht-menu{width:210px;padding:6px}   /* TC_menu_1440: ~210, mép phải canh nút ⋯ (p14ViTri) – lùi trong cột */
 .ht-menu-ds{display:flex;flex-direction:column}
 .ht-menu .tha-muc{font-size:13px;padding:8px 10px;white-space:nowrap}   /* rộng 210: "Chuyển vào thư mục" giữ 01 dòng như TC_menu */
+.ht-menu .tha-muc>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.ht-menu .tha-muc>svg{flex:none}   /* T125-00 (QĐ448 TC_thumuc, Quychuan điểm 23): tên thư mục dài cắt "…" trong khung menu, tên đủ ở title + aria-label; không sửa .tha-muc dùng chung */
 .ht-menu .ht-xoa{color:var(--canh)}
 .ht-vach{height:1px;background:var(--ke);margin:4px 6px}
 .ht-con{margin-left:auto;display:flex;font-style:normal}
