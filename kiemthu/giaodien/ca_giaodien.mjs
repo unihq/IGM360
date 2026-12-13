@@ -900,6 +900,14 @@ const VAO_M01H = co => `(async () => { const ngu = ms => new Promise(r => setTim
   try { localStorage.removeItem('igm360_lv_tat'); localStorage.removeItem('igm360_lv_y'); localStorage.setItem('igm360_lv_co', '${co}'); } catch (e) {}
   if (typeof lvnVe === 'function') lvnVe(); await ngu(300); })()`;
 const DO_M01H = `(() => { const kq = ${DO_M01}; try { localStorage.removeItem('igm360_lv_co'); } catch (e) {} return kq; })()`;
+// 0.12.6 T126-03b (CDO SOAT-T126-03b, CPO; QĐ681 (4)): màn 07 khi bảng tỷ giá ĐỦ GIÁ – máy thử chưa có giá nên bảng trống, #428 xanh
+// mà đầu cột bảng (sticky) đè thanh dưới ở 414. Vẽ lại màn bằng SỐ MẪU 14 ngày × 02 cặp (không ghi máy chủ), về đầu trang rồi đo như M01H.
+const VAO_TGDU = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 40 && !(typeof TG !== 'undefined' && TG.d); i++) await ngu(150);
+  if (typeof TG === 'undefined' || !TG.d) return; const hn = TG.d.hom_nay, ds = [];
+  for (let n = 0; n < 14; n++) for (const cap of ['MYR/VND', 'USD/VND']) ds.push({id: 'mau' + n + cap, ngay: tgLui(hn, n), cap, loai: TG.d.loai_chinh,
+    gia: cap === 'MYR/VND' ? '5810' : '25300', nguon: 'VCB', la_giacu: false, ngay_giagoc: null});
+  TG.ds = ds; TG.bd = ds; TG.con = false; TG.tab = 'ngay'; veTg(); scrollTo(0, 0); await ngu(400); })()`;
 // M01L (SUA-T1006-H13, CPO áp A; QĐ424 "không che nút", QĐ681 (4); CDO 130 mục 7): máy tính 1440 / 1024, cỡ linh vật 124 / 150 (nép lộ
 // cỡ × 0,52), ngăn Cài đặt › Linh vật trước và sau khi có ảnh riêng (nút "Tải ảnh lên", "Về linh vật gốc" sát mép phải) → đo như M01.
 // Ca "sau": đặt tên ảnh hợp lệ (máy thử không có tệp – giữ ảnh, không về gốc) rồi vẽ lại ngăn. Đo xong trả khóa cỡ, tên ảnh
@@ -1189,6 +1197,7 @@ for (const kho of KHO) {
     if (BAI.includes('M01L') && !kho[2] && t === '09') for (const co of CO_M01L) for (const anh of [0, 1])   // SUA-T1006-H13
       CA.push({ten: 'M01L_p09_' + co + (anh ? '_anh' : ''), kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), VAO_M01L(co, anh)), cho_sau: 500, do: DO_M01L, anh: false});
     if (BAI.includes('M01H') && kho[2]) for (const co of CO_M01H) CA.push({ten: 'M01H_p' + t + '_' + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01H(co)), cho_sau: 500, do: DO_M01H, anh: false});   // QĐ767
+    if (BAI.includes('M01H') && kho[2] && t === '07') for (const co of CO_M01H) CA.push({ten: 'M01H_p07du_' + co, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('07'), VAO_M01H(co), VAO_TGDU), cho_sau: 500, do: DO_M01H, anh: false});   // T126-03b
     if (BAI.includes('M01T')) CA.push({ten: 'M01T_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01T), cho_sau: 300, do: DO_M01T, anh: false});   // DUNG-P13 B
     if (BAI.includes('M01U')) CA.push({ten: 'M01U_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO(t), VAO_M01U), cho_sau: 300, do: DO_M01U, anh: false});   // SUA-M01-CUON
     if (BAI.includes('M01C')) CA.push({ten: 'M01C_p' + t, kho, chedo: CHEDO, cho: 2200, truoc: MO(t), cho_sau: 500, do: DO_M01C, anh: false});
