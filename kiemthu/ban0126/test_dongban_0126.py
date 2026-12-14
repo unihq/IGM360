@@ -3,6 +3,8 @@
 (ngưỡng lệch tỷ giá, 02 danh sách mở rộng). Tóm tắt dưới 50 ký tự; cụm từ giữ liền (U+00A0); mục 0.12.5 đọc được ngay sau;
 lượt 0.12.5 → 0.12.6 tính là có nâng dữ liệu. 0 CLI thật, 0 mạng.
 """
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -10,6 +12,9 @@ from maychu.dulieu import khoitao
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
+# 0.12.7 (QĐ886): VERSION lên 0.12.7 – đọc VERSION, THAYDOI ở mốc main 0.12.6 (cùng cách test_dongban_0125); câu kiểm giữ
+# nguyên; bản 0.12.7 kiểm ở kiemthu/ban0127/test_dongban_0127.py
+MOC_0126 = "80df5c8"
 TOMTAT = 'Bộ mã chung, tỷ giá Vietcombank'
 DONG = [
     'Màn Bộ mã chung (máy tính và điện thoại): danh mục Kho, SKU, Barcode, Combo, Ghép mã ngoài, Tài khoản, Nhà cung cấp, Khoản chi, Giá vốn tạm tính… Thêm, sửa (Sửa lỗi gõ hoặc Thay đổi từ ngày), ngừng, dùng lại, xóa, bỏ ghép, xem lịch sử 01 mã; mọi thao tác hoàn tác được. Mã hiện bằng số tăng dần, không cấp lại số đã xóa.',
@@ -22,12 +27,20 @@ DONG = [
     'Số phần trăm viết liền ký hiệu: "70 %" thành "70%", "80 %" thành "80%".']
 
 
+def doc_moc(tc, tep):
+    r = subprocess.run(["git", "show", MOC_0126 + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        tc.skipTest("máy chạy không có commit mốc " + MOC_0126)
+    return r.stdout
+
+
+@unittest.skipUnless(shutil.which("git"), "máy không có git")
 class DongBan0126(unittest.TestCase):
     def test_version_0126(self):
-        self.assertEqual((GOC / "VERSION").read_text(encoding="utf-8").strip(), "0.12.6")
+        self.assertEqual(doc_moc(self, "VERSION").strip(), "0.12.6")
 
     def test_thaydoi_khop_version(self):
-        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        ds = capnhat.phan_tich_thaydoi(doc_moc(self, "THAYDOI.md"))
         self.assertEqual([m["ban"] for m in ds[:2]], ["0.12.6", "0.12.5"])   # mục mới nhất đứng đầu
         muc = ds[0]
         self.assertIs(muc["nang_dulieu"], True)

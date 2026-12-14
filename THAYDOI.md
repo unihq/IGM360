@@ -3,6 +3,12 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.7
+Tóm tắt: Bộ mã chung gọn nhóm danh mục
+Nâng dữ liệu: không
+- Màn Bộ mã chung (máy tính và điện thoại): bấm tên nhóm danh mục để mở hoặc thu; mở 01 nhóm thì nhóm khác thu, nhóm chứa danh mục đang chọn tự mở.
+- Bỏ nhóm Tỷ giá khỏi Bộ mã chung (vào Tỷ giá từ thanh trái); các nhóm đánh số lại 01–07.
+
 ## 0.12.6
 Tóm tắt: Bộ mã chung, tỷ giá Vietcombank
 Nâng dữ liệu: có
