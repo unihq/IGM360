@@ -105,6 +105,8 @@ class KiemNhomTrai(unittest.TestCase):
         self.assertIn("margin:0 8px", dm)
         self.assertIn("padding:0 12px", dm)
         self.assertRegex(nh, r"padding:\d+px 12px \d+px \d+px")   # mép phải mũi tên = mép phải số đếm (12 + 8)
+        # CDO SOAT-T127-00 (bản vẽ 561, QĐ678): chữ tiêu đề thẳng cột icon danh mục (lề trái 8 + 12 như .bmv-dm), cao 36
+        self.assertIn("padding:14px 12px 4px 12px", nh)
         self.assertNotIn("uppercase", nh)
         self.assertNotIn("border-left", nh)
         self.assertIn(".bmv-nh:hover{color:var(--chu)}", HTML)
