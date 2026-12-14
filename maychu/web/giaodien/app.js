@@ -8077,8 +8077,9 @@ const CHU_BMC = {
   nguoi: {chu: 'Chủ tài khoản', nhanvien: 'Nhân viên', ai: 'AI'},   // chu: bản vẽ; nhanvien, ai QĐ876 (C20 nguoi_sua_loai của Chủ → chu)
   viec: {them: 'Thêm mã · Bản 01', loigo: 'Sửa lỗi gõ', tungay: 'Bản {pb} từ {ngay}', ngung: 'Ngừng dùng', dunglai: 'Dùng lại', xoa: 'Xóa', boghep: 'Bỏ ghép', giavon: 'Giá mới', hoantac: 'Hoàn tác'}};   // viec.* trừ them QĐ876
 // 13 danh mục (CDA phiếu 25 mục 12.1) + A15 Nhân viên (qua Sổ người A18, CDA L3) + C19 giá vốn tạm tính (CDA L2, Từ điển dòng 13; chữ hiện có dấu cách không ngắt sau "vốn") – nhóm theo bản vẽ GĐ 1.
+// QĐ882: bỏ nhóm Tỷ giá (vào từ thanh trái), đánh số lại 01–07
 const BMC_NHOM = [['01 · Công ty, kênh, shop', ['congty', 'kenh', 'shop', 'lydo_shopchet']], ['02 · Kho', ['kho']], ['03 · SKU', ['sku', 'barcode', 'giavon_tam']],
-  ['04 · Combo', ['combo']], ['05 · Ghép mã ngoài, tài khoản', ['mangoai', 'taikhoan']], ['06 · Tỷ giá', ['_tygia']], ['07 · Danh mục khác', ['nhacungcap', 'nhanvien', 'khoanchi']], ['08 · Khu vực', ['khuvuc']]];
+  ['04 · Combo', ['combo']], ['05 · Ghép mã ngoài, tài khoản', ['mangoai', 'taikhoan']], ['06 · Danh mục khác', ['nhacungcap', 'nhanvien', 'khoanchi']], ['07 · Khu vực', ['khuvuc']]];
 // [tên, icon]; icon lydo_shopchet, giavon_tam QĐ876 (L1, L2). Tên "Lý do shop chết", "Ghép mã ngoài" QĐ876 (L1, L4).
 const BMC_DM = {congty: ['Công ty', 'building-2'], kenh: ['Kênh', 'network'], shop: ['Shop', 'store'], lydo_shopchet: ['Lý do shop chết', 'circle-x'], kho: ['Kho', 'warehouse'],
   sku: ['SKU', 'package'], barcode: ['Barcode', 'barcode'], giavon_tam: ['Giá vốn tạm tính', 'circle-dollar-sign'], combo: ['Combo', 'boxes'], mangoai: ['Ghép mã ngoài', 'link-2'],
@@ -8113,10 +8114,25 @@ const BMC_COT3 = {sku: 'loai', kenh: 'loai', taikhoan: 'loai', khoanchi: 'nhom',
 // Cột "sửa lỗi gõ" của từng danh mục – khớp `DM[...][2]` máy chủ; cột khác đổi theo "Thay đổi từ ngày".
 const BMC_LOIGO = {congty: ['ten'], kenh: ['ten'], shop: ['ten', 'ma_trensan'], lydo_shopchet: ['ten'], kho: ['ten', 'ma_kho_pancake'], sku: ['ten', 'nganhhang'],
   taikhoan: ['ten', 'sotk_4socuoi'], nhacungcap: ['ten'], khoanchi: ['ten'], khuvuc: ['ten'], nhanvien: ['ten', 'tinhtrang', 'ngay_nghiviec']};
-const BMC = {dm: 'sku', loc: 'tat', locGhep: 'chuaghep', tim: '', th: null, ds: [], hien: 100, duoc: false, chon: {}, mo: null, dang: false};
+const BMC = {dm: 'sku', loc: 'tat', locGhep: 'chuaghep', tim: '', th: null, ds: [], hien: 100, duoc: false, chon: {}, mo: null, dang: false, moNhom: -1, nhomDm: null};
 const bmcNb = s => String(s).replace(/ /g, ' ');   // cụm mã + số liền (V2 gửi CTO (2))
 const bmcTen = k => (BMC_DM[k] || [k])[0];
 const bmcIco = (k, m, c) => icoMau(ICON[(BMC_DM[k] || [])[1]] || ICON['circle-help'] || '', m || 'var(--phu)', c || 16);
+// 0.12.7 T127-00 (QĐ881, QĐ882, QĐ883 bản vẽ 561): tiêu đề nhóm cột trái là nút mở / thu như nhóm thanh trái – mũi tên QĐ331,
+// mở 01 nhóm thì nhóm khác thu (L1 A), nhóm chứa danh mục đang chọn tự mở; dùng chung cột trái máy tính và hộp Danh mục điện thoại
+const bmcNhomCua = k => BMC_NHOM.findIndex(([, ks]) => ks.includes(k));
+function bmcDsNhom() {
+  if (BMC.nhomDm !== BMC.dm) { BMC.nhomDm = BMC.dm; BMC.moNhom = bmcNhomCua(BMC.dm); }   // vào màn, đổi danh mục: mở nhóm chứa danh mục
+  const so = (BMC.th && BMC.th.so) || {}, dm = BMC.dm;
+  return BMC_NHOM.map(([n, ks], i) => { const mo = BMC.moNhom === i;
+    return `<button type="button" class="bmv-nh" data-bmc-nhom="${i}" aria-expanded="${mo}"><span>${esc(n)}</span>${muiTen(mo)}</button>` + (mo ? ks.map(k =>
+      `<button class="bmv-dm${k === dm ? ' on' : ''}" data-bmc-dm="${k}"${k === dm ? ' aria-current="true"' : ''}>${bmcIco(k, k === dm ? 'var(--xanh-chu)' : 'var(--phu)')}<span>${esc(bmcTen(k))}</span><em>${esc(hai(so[k] || 0))}</em></button>`).join('') : ''); }).join(''); }
+function bmcBatNhom(i, nut) {   // bấm lại nhóm đang mở thì thu; Tab / Enter: vẽ lại xong con trỏ phím ở lại tiêu đề vừa bấm
+  const g = nut && document.activeElement === nut ? nut.closest('[data-bmc-dsnhom]') : null;
+  BMC.moNhom = BMC.moNhom === i ? -1 : i;
+  $$('[data-bmc-dsnhom]').forEach(x => { x.innerHTML = bmcDsNhom(); });
+  const b = g && g.querySelector('[data-bmc-nhom="' + i + '"]'); if (b) b.focus();
+  bmcCao(); }
 const bmcI = (n, m, c) => icoMau(ICON[n] || ICON['circle-help'] || '', m || 'var(--phu)', c || 16);
 const bmcNgay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : ''; };
 const bmcHomNay = () => homNay();   // ngày theo múi giờ đang chọn (hàm chung, không tự cộng giờ)
@@ -8145,7 +8161,7 @@ function bmcLoiChu(e) {
 async function napBmc(giu) {
   if (BMC.dang) return; BMC.dang = true;
   try {
-    const [th, ds] = await Promise.all([api('/bomachung'), BMC.dm === '_tygia' ? {ds: []} : api('/bomachung/' + BMC.dm)]);
+    const [th, ds] = await Promise.all([api('/bomachung'), api('/bomachung/' + BMC.dm)]);
     BMC.th = th; BMC.duoc = !!th.duoc_sua; BMC.ds = ds.ds || []; if (!giu) BMC.hien = 100;
   } catch (e) { BMC.dang = false; if (e.status === 403) { anMucBmc(); return; } bao(bmcLoiChu(e), 'loi'); return; }
   BMC.dang = false; veBmc(); }
@@ -8197,9 +8213,6 @@ function veBmc() {
   const pw = Math.round(p.getBoundingClientRect().width), hep = !mb && pw > 0 && pw < 900, the1 = mb || hep; p.classList.toggle('hep', hep);
   const so = BMC.th.so || {}, dm = BMC.dm, nutThem = $('[data-bmc-them]');
   if (nutThem) nutThem.hidden = !BMC.duoc;
-  const dmHtml = BMC_NHOM.map(([n, ks]) => `<div class="bmv-nh">${esc(n)}</div>` + ks.map(k => k === '_tygia'
-    ? `<button class="bmv-dm" data-trang="07">${(ICO['07'] || '').replace(/width="\d+"/, 'width="16"').replace(/height="\d+"/, 'height="16"')}<span>${esc(TEN['07'] || '')}</span>${bmcI('chevron-right', 'var(--phu)', 14)}</button>`
-    : `<button class="bmv-dm${k === dm ? ' on' : ''}" data-bmc-dm="${k}"${k === dm ? ' aria-current="true"' : ''}>${bmcIco(k, k === dm ? 'var(--xanh-chu)' : 'var(--phu)')}<span>${esc(bmcTen(k))}</span><em>${esc(hai(so[k] || 0))}</em></button>`).join('')).join('');
   const ct = BMC.th.combo_thieu || [];
   const o3 = `<div class="bmv-o3wrap"><div class="bmv-o3">
     <div class="the bmv-o"><div class="bmv-oc">${bmcI('package', 'var(--xanh-chu)')}<span>${CHU_BMC.o1}</span></div><div class="bmv-os">${esc(bmcSo(BMC.th.sku_dung))} / ${esc(bmcSo(BMC.th.sku_tong))}</div></div>
@@ -8235,7 +8248,7 @@ function veBmc() {
   const ghi = the1 || dm === 'giavon_tam' ? '' : `<div class="bmv-ghi">${ghep ? CHU_BMC.ghiGhep : CHU_BMC.ghi}</div>`;
   const danh = !coDs ? `<div class="the bmv-ds">${rong}</div>` : `<div class="the bmv-ds">${cc}<div class="bmv-cuon" data-bmc-cuon>${the1 ? the : bang}</div>${ghi}</div>`;
   const cuonCu = $('[data-bmc-cuon]', g), giuCuon = cuonCu ? cuonCu.scrollTop : 0, coTim = document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-bmc-tim]');
-  g.innerHTML = `<div class="the bmv-trai">${dmHtml}</div><div class="bmv-phai">${the1 ? chonDm : ''}${!coDs && dm !== 'sku' ? '' : o3}${danh}</div>`;
+  g.innerHTML = `<div class="the bmv-trai" data-bmc-dsnhom>${bmcDsNhom()}</div><div class="bmv-phai">${the1 ? chonDm : ''}${!coDs && dm !== 'sku' ? '' : o3}${danh}</div>`;
   const cuon = $('[data-bmc-cuon]', g); if (cuon) cuon.scrollTop = giuCuon;
   if (coTim) { const i = $('[data-bmc-tim]', g); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   bmcCao(); }
@@ -8394,9 +8407,8 @@ async function nutBmc(t, d) {
   if ('bmcMoghep' in d) { BMC.dm = 'mangoai'; BMC.locGhep = 'chuaghep'; BMC.tim = ''; await napBmc(); return true; }
   if ('bmcLoc' in d) { BMC.loc = d.bmcLoc; BMC.hien = 100; veBmc(); return true; }
   if ('bmcLocghep' in d) { BMC.locGhep = d.bmcLocghep; BMC.hien = 100; veBmc(); return true; }
-  if ('bmcChondm' in d) { const h = BMC_NHOM.map(([n, ks]) => `<div class="bmv-nh">${esc(n)}</div>` + ks.map(k => k === '_tygia' ? `<button class="bmv-dm" data-trang="07">${(ICO['07'] || '').replace(/width="\d+"/, 'width="16"').replace(/height="\d+"/, 'height="16"')}<span>${esc(TEN['07'] || '')}</span></button>`
-      : `<button class="bmv-dm${k === BMC.dm ? ' on' : ''}" data-bmc-dm="${k}">${bmcIco(k, k === BMC.dm ? 'var(--xanh-chu)' : 'var(--phu)')}<span>${esc(bmcTen(k))}</span><em>${esc(hai((BMC.th.so || {})[k] || 0))}</em></button>`).join('')).join('');
-    bmcHop('toan bmv-sheet', bmcI('layers', 'var(--xanh-chu)', 18), CHU_BMC.dmChon, `<div style="margin:0 -16px">${h}</div>`, ''); return true; }
+  if ('bmcChondm' in d) { bmcHop('toan bmv-sheet', bmcI('layers', 'var(--xanh-chu)', 18), CHU_BMC.dmChon, `<div style="margin:0 -16px" data-bmc-dsnhom>${bmcDsNhom()}</div>`, ''); return true; }
+  if ('bmcNhom' in d) { bmcBatNhom(+d.bmcNhom, t); return true; }
   if ('bmcThem' in d) { await bmcMoThem(false); return true; }
   if ('bmcSinhbc' in d) { BMC.dm = 'barcode'; await napBmc(); await bmcMoThem(true); return true; }
   if ('bmcLuuthem' in d) { await bmcLuuThem('tusinh' in d); return true; }
