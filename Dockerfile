@@ -13,7 +13,7 @@ FROM ${ANH_TRUOC} AS anh_truoc
 # Dependabot (.github/dependabot.yml, mục docker, thứ Hai hằng tuần) đề xuất đổi mã sha256, anh duyệt gộp.
 
 # Nguồn Node.js 22: lấy từ image chính thức, ghim bản vá bảo mật (22.23.4, phát hành 21/10/2026).
-FROM node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d AS nguon_node
+FROM node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS nguon_node
 
 # 0.8.0 (QĐ229): ghim nhãn Debian trixie để giữ SQLite ≥ 3.43 (cụm tìm chữ H08 dùng `contentless_delete`).
 FROM python:3.12-slim-trixie@sha256:37fc60d303cb9294d3718b5b48998a0210bb1c73611c1399ef5eb7964c0536e5
