@@ -748,6 +748,8 @@ if (typeof document === 'object' && document.addEventListener) {   // bấm ra n
 const DAU_SAU_CN = '#sau-capnhat';   // dấu trên địa chỉ trang khi tự tải lại sau cập nhật (CDO U21 G1)
 async function vaoPhanMem() {
   const toi = await api('/toi');
+  if (D.nguoi && D.nguoi !== toi.ten_dangnhap) { location.reload(); return; }   // 0.12.8: tài khoản khác đăng nhập trên cùng trang → tải lại, không để lại gì của người trước
+  D.nguoi = toi.ten_dangnhap;
   const chu = (toi.ten || toi.ten_dangnhap || '').trim();
   $('#tk-chu').textContent = chu.slice(0, 1).toUpperCase(); $('#tk-ten').textContent = chu;
   D.hetLuc = toi.het_luc; S.g = '02'; S.dn = 'matkhau'; if (toi.muigio) MUI = toi.muigio;   // QĐ636
@@ -4347,6 +4349,10 @@ function tkMkHtml(t) {   // 0.12.8 T128-09: tệp .zip có khóa – nút mở �
 function tkMkNut(b) {   // nút "Tệp có mật khẩu", nút con mắt
   const so = +(b.dataset.tkMk || b.dataset.tkMkmat), t = TK.ds.find(x => x.so === so); if (!t) return;
   if (b.dataset.tkMk) t.mkMo = true; else t.mkHien = !t.mkHien; tkVe(); const o = $('#tk-mk-' + so); if (o) { o.focus(); o.setSelectionRange(o.value.length, o.value.length); } }
+function tkQuenNhap() {   // đăng xuất: bỏ tệp đính kèm, chữ đang gõ, câu trích; hết phiên thì giữ cho chính người đó đăng nhập lại
+  if (typeof MIC === 'object' && MIC.R) { MIC.goc = ''; micHuy(); }
+  TK.ds.forEach(t => { const x = t.xhr; t.xhr = null; if (x) x.abort(); }); TK.ds = []; TK.gui = TK.mk = null; TK.cho = false;
+  tkDongDan(); if (typeof ttBoTrich === 'function') ttBoTrich(); if (typeof gyBo === 'function') gyBo(); const o = $('#tc-o'); if (o) o.value = ''; tkVe(); }
 function tkQuenMk() {   // về màn đăng nhập: trang không tải lại nên tự bỏ mật khẩu đã gõ
   const co = TK.mk || TK.ds.some(t => t.mk || t.mkMo || t.mkHien); TK.mk = null; if (!co) return;
   TK.ds.forEach(t => { if (t.can_mk) { t.mk = ''; t.mkMo = t.mkHien = false; } }); tkVe(); }
@@ -6753,7 +6759,7 @@ document.addEventListener('click', async ev => {
   else if ('dangnhap' in d) { await dangNhap(); return; }
   else if ('xacnhan' in d) { await xacNhanMa(t); return; }
   else if ('dangxuat' in d) { dongHop(); try { await api('/dangxuat', {}); } catch (e) { /* vẫn ra màn đăng nhập */ }
-    S.g = '01'; S.dn = 'matkhau'; bao('Đã đăng xuất. Phiên trên máy này đã được thu hồi.', 'xong'); }
+    tkQuenNhap(); S.g = '01'; S.dn = 'matkhau'; bao('Đã đăng xuất. Phiên trên máy này đã được thu hồi.', 'xong'); }
   else if ('chuong' in d) { const e = $('#tha-chuong'), v = e.hidden; dongTha(); D.tbHienDoc = false; if (D.tbCuoi) veChuong(D.tbCuoi); e.hidden = !v; datTha(e, t); if (v) demSo(true); }
   else if ('tamtat' in d) { try { await api('/thongso/chuong_tamtat/gat', {bat: !D.tbTamTat}); } catch (er) { if (er.status) bao(er.message + '.', 'loi'); } await demSo();   // QĐ551
     if (S.tab === 'thongbao' && S.trang === '09') await napThongBaoCd(); }

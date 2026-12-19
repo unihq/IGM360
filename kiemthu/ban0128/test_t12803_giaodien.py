@@ -172,6 +172,29 @@ class KiemHoiAi(unittest.TestCase):
         self.assertLess(ham.index("[data-tc-moi]"), ham.index("TK.ds ="))
 
 
+class KiemDoiTaiKhoan(unittest.TestCase):
+    """Phần đang soạn của người này không để lại cho người đăng nhập sau trên cùng trang (QĐ888)."""
+
+    def test_dang_xuat_bo_tep_va_chu_dang_go(self):
+        ham = re.search(r"function tkQuenNhap\(.*?\n(?=function |const )", TK, re.S).group(0)
+        kq = node("""let huy = 0, trich = 0, dan = 0, goi = 0, ve_ = 0; const o = {value: 'dang go'}, $ = () => o, MIC = {R: 1, goc: 'cu'}, micHuy = () => { huy++; }, ttBoTrich = () => { trich++; },
+            tkDongDan = () => { dan++; }, gyBo = () => { goi++; }, tkVe = () => { ve_++; };
+            const x = {abort() { this.bo = 1; }}, t = {so: 1, ten: 'a', xhr: x}; const TK = {ds: [t], gui: ['m'], mk: {m: 1}, cho: true};\n"""
+                  + ham + "\ntkQuenNhap(); console.log(JSON.stringify({TK, o: o.value, goc: MIC.goc, bo: x.bo, xhr: t.xhr, dem: [huy, trich, dan, goi, ve_]}))")
+        self.assertEqual(kq, {"TK": {"ds": [], "gui": None, "mk": None, "cho": False}, "o": "", "goc": "", "bo": 1, "xhr": None, "dem": [1, 1, 1, 1, 1]})
+        nhanh = APP.split("else if ('dangxuat' in d)", 1)[1].split("else if ('chuong' in d)", 1)[0]
+        self.assertIn("tkQuenNhap()", nhanh)
+        ve = APP.split("\nfunction ve() {", 1)[1].split("\n}", 1)[0]
+        self.assertNotIn("tkQuenNhap", ve, "hết phiên thì giữ chữ và tệp cho chính người đó đăng nhập lại")
+
+    def test_tai_khoan_khac_thi_tai_lai_trang(self):
+        dau = APP.split("async function vaoPhanMem() {\n", 1)[1].split("  const chu = ", 1)[0]
+        kq = node("""let lai = 0; const location = {reload: () => { lai++; }}, D = {}; let ten = 'a'; const api = async () => ({ten_dangnhap: ten});
+            const vao = async () => {\n""" + dau + """ return 1; };
+            (async () => { const ra = []; for (const t of ['a', 'a', 'b']) { ten = t; ra.push([await vao() || 0, lai]); } console.log(JSON.stringify(ra)); })()""")
+        self.assertEqual(kq, [[1, 0], [1, 0], [0, 1]])
+
+
 class KiemMatKhau(unittest.TestCase):
     def _tk(self, them: str):
         ham = "\n".join(re.search(r"function " + t + r"\(.*?\n(?=function |const )", TK, re.S).group(0) for t in ("tkGom", "tkThan", "tkXong"))
