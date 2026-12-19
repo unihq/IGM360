@@ -159,7 +159,7 @@ def nhan_dien(duong: Path, ten: str = "") -> str | None:
             return _loai_zip(f)
         if dau[:8] == DAU_OLE:
             return _loai_ole(f, dau)
-    if b"%PDF-" in dau[:1024]:
+    if dau.startswith(b"%PDF-") or b"%PDF-" in dau[:1024] and (b" obj" in dau or giai_chu(dau) is None):   # tệp chữ nhắc tới dấu này: vẫn là chữ
         from maychu.hethong.mohinh import docchu
         return "pdfkhoa" if docchu.pdf_co_khoa(duong) else "pdf"
     for byte, loai in _DAU:

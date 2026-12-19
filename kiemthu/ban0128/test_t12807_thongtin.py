@@ -10,7 +10,7 @@ from unittest import mock
 from kiemthu.ban0110.test_p6_thumuc_luot import docx_mau
 from kiemthu.ban0128.test_t12802_congnap import H, NenNap
 from maychu.dulieu import ketnoi, muigio, songuoi
-from maychu.hethong import congnap
+from maychu.hethong import congnap, loaitep
 from maychu.hethong.mohinh import docchu, trochuyen
 
 W = "http://schemas." + "openxmlformats" + ".org/wordprocessingml/2006/main"
@@ -58,6 +58,41 @@ class KiemThongTin(NenTep):
         self.assertNotIn("\0", kq["chen"])
         self.assertIn(EXE[:256].hex(" "), ban.replace("\n", " "))
         self.assertNotIn(EXE[:260].hex(" "), ban.replace("\n", " "), "chỉ 256 byte đầu")
+
+    def test_doan_chu_rat_dai(self):
+        """CDA 13:29: 01 đoạn chữ liền dài không được phình bộ nhớ, không được mất cả đoạn."""
+        import tracemalloc
+        for than in (b"\0" + b"a" * (3 * docchu.MB), b"\0\1" + "bán 5 ".encode("utf-16-le") * (docchu.MB // 2) + b"\0\0"):
+            t = self.tep("dai.dat", than)
+            tracemalloc.start()
+            chu, con = docchu.chuoi_trong_tep(self.d / t["tep"], docchu.CHUOI_KYTU_TOIDA)
+            dinh = tracemalloc.get_traced_memory()[1]
+            tracemalloc.stop()
+            self.assertLess(dinh, docchu.CHUOI_QUET + 4 * docchu.MB)
+            self.assertLessEqual(len(chu), docchu.CHUOI_KYTU_TOIDA)
+            self.assertTrue(con)
+        self.chuan(self.tep("a.dat", b"\0" + b"b" * 19_000))
+        chu, con = docchu.chuoi_trong_tep(self.d / self.tep("a.dat", b"\0" + b"b" * 19_000)["tep"], docchu.CHUOI_KYTU_TOIDA)
+        self.assertEqual((chu, con), ("b" * docchu.CHUOI_KYTU_TOIDA, True))
+        dai = "Đoạn dài giả " * 800   # dài hơn 01 lần khớp: nối lại đủ, không ngắt giữa từ
+        self.assertEqual(docchu.chuoi_trong_tep(self.d / self.tep("b.dat", b"\0" + dai.encode() + b"\0")["tep"], 18_000), (dai.strip(), False))
+
+    def test_chu_utf16_co_phan_rieng(self):
+        viet = "Bảng kê bán hàng giả"
+        rac = b"".join(b"rac anh %06d\0\1" % i for i in range(5_000))
+        kq = self.chuan(self.tep("cu.doc", bytes.fromhex("d0cf11e0a1b11ae1") + rac + viet.encode("utf-16-le") + b"\0\0"))
+        self.assertIn(viet, kq["chen"])
+        self.assertIn("rac anh 000000", kq["chen"])
+
+    def test_tep_chu_co_dau_pdf(self):
+        """Tệp chữ nhắc tới "%PDF-" vẫn đọc là chữ, kể cả nằm ngay đầu tệp."""
+        for ten, chu, loai in (("a.csv", "Mã,Ghi chú\nA1,đầu tệp là %PDF-1.7\n", "csv"), ("b.txt", "%PDF-1.7 là dấu đầu tệp\nDòng hai", "pdf")):
+            with self.subTest(ten):
+                t = self.tep(ten, chu.encode())
+                kq = self.chuan(t)
+                self.assertEqual(loaitep.nhan_dien(self.d / t["tep"], ten), loai)
+                self.assertIn(chu, kq["chen"])
+                self.assertNotIn(docchu.CHU_DINHKEM["loi_doc"].format(ten=ten), kq["ds"])
 
     def test_loai_chua_co_bo_doc(self):
         ole = bytes.fromhex("d0cf11e0a1b11ae1") + b"\0" * 600 + "Bảng kê bán hàng giả".encode("utf-16-le") + b"\0\0"

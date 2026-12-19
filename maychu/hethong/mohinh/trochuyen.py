@@ -241,11 +241,13 @@ NEN_DONG_TOIDA = 150   # số dòng danh sách tệp trong câu gửi AI; mục 
 ANH_XEM = frozenset(("png", "jpg", "webp", "gif"))   # ảnh Claude tự mở bằng Read
 
 
-def _doc_chu_kem(p: Path, ban: Path) -> tuple[str | None, bool]:
+def _doc_chu_kem(p: Path, ban: Path, do_truoc: bool = False) -> tuple[str | None, bool]:
     """Tệp chữ → (phần đầu, đã ghi bản UTF-8 đủ cả tệp vào `ban`). UTF-8 thì AI mở thẳng tệp gốc; UTF-16, bảng mã Windows → ghi
-    bản UTF-8. Đoạn đầu là UTF-8 mà phía sau không phải → đọc lại theo bảng mã Windows."""
+    bản UTF-8. Đoạn đầu là UTF-8 mà phía sau không phải → đọc lại theo bảng mã Windows. `do_truoc`: đầu tệp không phải chữ → None."""
     with open(p, "rb") as f:
         ma = loaitep.bang_ma(f.read(loaitep.DAU_DOC))
+    if do_truoc and ma is None:
+        return None, False
     if ma in (None, "utf-8-sig"):
         chu = docchu.doc_chu_thuong(p, CAT_CODEX + 1)
         if chu is not None:
@@ -294,6 +296,10 @@ def _doc_mot(t: dict, loai: str | None, thu_muc_luot: Path) -> dict:
             chu, bao, can_ban = _doc_tep_kem(p, t["ten"], None)
     else:
         chu, bao, can_ban = _doc_tep_kem(p, t["ten"], loai)
+        if loai == "pdf" and chu is None:   # không phải PDF thật, chỉ là tệp chữ mở đầu bằng dấu của PDF
+            c, da_chep = _doc_chu_kem(p, thu_muc_luot / ban_chu, True)
+            if c is not None:
+                chu, bao, can_ban = c, [], da_chep
     return _ghi_ban(thu_muc_luot, ban_chu if can_ban and chu else None, chu, bao, da_chep, None if can_ban else t["tep"])
 
 

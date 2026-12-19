@@ -118,8 +118,9 @@ LOAI_HOI = {**LOAI, ".pptx": "ppt", ".odt": "odt", ".ods": "ods"}   # 0.12.8 T12
 CHUOI_QUET = 20 * MB
 CHUOI_KYTU_TOIDA = 18_000
 BYTE_DAU = 256
-_CHUOI_8 = re.compile(rb"(?:[\x20-\x7e\t]|[\xc3-\xc6\xcc\xcd][\x80-\xbf]|\xe1[\xba\xbb][\x80-\xbf]){6,}")
-_CHUOI_16 = re.compile(rb"(?:[\x20-\x7e\xa0-\xff]\x00|[\x00-\xff][\x01\x03\x1e]){6,}")
+# Mỗi lần khớp có trần độ dài: nhóm lặp không trần trên đoạn chữ hàng MB làm bộ khớp mẫu chiếm hàng GB bộ nhớ
+_CHUOI_8 = re.compile(rb"(?:[\x20-\x7e\t]|[\xc3-\xc6\xcc\xcd][\x80-\xbf]|\xe1[\xba\xbb][\x80-\xbf]){6,4096}")
+_CHUOI_16 = re.compile(rb"(?:[\x20-\x7e\xa0-\xff]\x00|[\x00-\xff][\x01\x03\x1e]){6,4096}")
 
 
 class _QuaLon(Exception):
@@ -689,6 +690,30 @@ def chep_utf8(duong: Path, ma: str, dich: Path) -> None:
         g.write(unicodedata.normalize("NFC", giu))
 
 
+def _gom_chuoi(b: bytes, mau, ma: str, toi_da: int) -> tuple[list[str], bool]:
+    """Các đoạn chữ khớp `mau`, tổng ≤ `toi_da` ký tự kể cả xuống dòng → (đoạn, còn nữa). Đoạn dài hơn 01 lần khớp được nối lại."""
+    ra, co, dai, cuoi = [], set(), 0, -1
+    for m in mau.finditer(b):
+        noi, cuoi = m.start() == cuoi, -1
+        s = m[0].decode(ma, "ignore")
+        if not noi:
+            s = s.lstrip()
+            if len(s.strip()) < 6 or s in co or (ma == "utf-16-le" and sum(c.isascii() for c in s) * 2 < len(s)):
+                continue
+            co.add(s)
+            dai += bool(ra)
+        s2 = s[:max(0, toi_da - dai)]
+        if noi:
+            ra[-1] += s2
+        elif s2:
+            ra.append(s2)
+        dai += len(s2)
+        if len(s2) < len(s):
+            return [x.rstrip() for x in ra], True
+        cuoi = m.end()
+    return [x.rstrip() for x in ra], False
+
+
 def chuoi_trong_tep(duong: Path, toi_da: int) -> tuple[str, bool]:
     """T128-07: các đoạn chữ từ 06 ký tự trong tệp nhị phân (ASCII, UTF-8 và UTF-16 tiếng Việt), mỗi đoạn 01 dòng, bỏ đoạn
     trùng → (chữ, còn nữa). Chỉ đọc byte, không chạy tệp."""
@@ -698,17 +723,12 @@ def chuoi_trong_tep(duong: Path, toi_da: int) -> tuple[str, bool]:
             con = bool(f.read(1))
     except OSError:
         return "", False
-    ra, dai = {}, 0
-    for mau, ma in ((_CHUOI_8, "utf-8"), (_CHUOI_16, "utf-16-le")):
-        for m in mau.finditer(b):
-            s = m[0].decode(ma, "ignore").strip()
-            if len(s) < 6 or s in ra or (ma == "utf-16-le" and sum(c.isascii() for c in s) * 2 < len(s)):
-                continue
-            if dai + len(s) > toi_da:
-                return "\n".join(ra), True
-            ra[s] = None
-            dai += len(s) + 1
-    return "\n".join(ra), con
+    # Chữ UTF-16 (Office đời cũ) có phần riêng, không bị rác 8 bit của ảnh, phông lấy hết chỗ
+    r16, con16 = _gom_chuoi(b, _CHUOI_16, "utf-16-le", toi_da // 2)
+    r8, con8 = _gom_chuoi(b, _CHUOI_8, "utf-8", toi_da - sum(len(x) + 1 for x in r16))
+    if con16:
+        r16, con16 = _gom_chuoi(b, _CHUOI_16, "utf-16-le", max(toi_da // 2, toi_da - sum(len(x) + 1 for x in r8)))
+    return "\n".join([*r8, *r16])[:toi_da], con or con8 or con16
 
 
 def chu_tep_la(duong: Path) -> str:
