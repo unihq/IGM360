@@ -19,7 +19,7 @@ KIEU_NEN = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 NHOM_A = frozenset(("xlsx", "xlsm", "csv"))
 DUOI_CHU = frozenset(("csv", "md", "html", "svg", "json", "xml"))   # tệp chữ: đuôi chỉ dùng để ghi rõ loại chữ; đuôi khác → txt
 NHOM_B = frozenset(("docx", "docm", "pdf", "txt", "png", "jpg", "webp", "gif")) | (DUOI_CHU - NHOM_A)
-# Tên loại hiện cho người dùng (dòng Loại ở hộp Xem trước) – TẠM theo CDO, chờ duyệt
+# Tên loại hiện cho người dùng (dòng Loại ở hộp Xem trước) – QĐ901
 TEN = {
     "xlsx": "Excel", "xlsm": "Excel", "csv": "CSV", "docx": "Word", "docm": "Word", "pdf": "PDF", "md": "Văn bản MD", "txt": "Văn bản",
     "html": "Trang web HTML", "svg": "Ảnh SVG", "json": "Dữ liệu JSON", "xml": "Dữ liệu XML", "png": "Ảnh PNG", "jpg": "Ảnh JPG", "webp": "Ảnh WebP", "gif": "Ảnh GIF",

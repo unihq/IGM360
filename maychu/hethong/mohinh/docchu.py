@@ -64,7 +64,7 @@ CHU_DINHKEM = {
     "ds_ban_chu": " (bản chữ: {tep})",
     "chen_dau": "Tệp đính kèm {ten}:",
     "chen_khong_chu": "(Tệp này không có chữ để gửi.)",
-    # 0.12.8 T128-10: nguồn trả lời không mở được ảnh – câu gửi AI, dòng máy chủ ghi cuối câu trả lời. TẠM, chờ CDO
+    # 0.12.8 T128-10: nguồn trả lời không mở được ảnh – `chen_anh` gửi AI; `anh_bo`, `anh_con` ghi cuối câu trả lời (QĐ901)
     "chen_anh": "(Đây là ảnh, mô hình này không xem được. Không đoán nội dung ảnh.)",
     "anh_bo": "Chưa xem được ảnh {ten}. Chọn mô hình ở nhóm Claude\u00a0·\u00a0Code rồi đính kèm lại tệp.",
     "anh_con": "và {n} ảnh khác",
