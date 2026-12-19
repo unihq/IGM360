@@ -426,6 +426,69 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 .mb .tgv-bg th,.mb .tgv-bg td{padding:12px 14px}
 .mb #p07 .btn,.mb #p07 .tab,.mb #tg-vach .btn{min-height:44px}   /* điện thoại ô bấm ≥ 44 */
 /* </TG> */
+/* <CGN> 0.12.8 T128-03 màn 04 Cổng nạp – CSS bản vẽ đã duyệt của CDO (QĐ898, QĐ899, QĐ900), lớp cgn-*; bảng dùng chung lớp bmv-* */
+#p04{gap:16px;box-sizing:border-box}
+#dau-man > .dau-trang[data-cua="p04"] .t20{white-space:nowrap}
+.cgn-g{display:grid;grid-template-columns:328px minmax(0,1fr);gap:16px;flex:1 1 0;min-height:0}
+.cgn-nap{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.cgn-dau{display:flex;align-items:center;gap:8px;padding:0 16px;height:52px;flex:none;border-bottom:1px solid var(--ke);font-size:16px;font-weight:600}
+.cgn-dau .phu{font-size:13px;font-weight:400;margin-left:auto;white-space:nowrap}
+.cgn-tha{margin:16px;border:1px dashed var(--vien);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px 16px;text-align:center;flex:none;color:var(--chu)}
+.cgn-tha.chon{cursor:pointer}.cgn-tha.keo{border-color:var(--xanh-chu);background:rgba(var(--xanh-rgb),.08)}
+.cgn-tha b{font-size:14px}.cgn-tha>span{font-size:12px;color:var(--phu)}.cgn-tha .btn{margin-top:4px}
+.cgn-td{flex:1 1 0;min-height:0;overflow:auto;border-top:1px solid var(--ke)}.cgn-td.trong{border-top:0}
+.cgn-t{display:flex;gap:10px;padding:10px 16px;border-bottom:1px solid var(--ke);align-items:flex-start}.cgn-t:last-child{border-bottom:0}.cgn-t>svg{flex:none;margin-top:2px}
+.cgn-t .n{flex:1;min-width:0}.cgn-t .ten,.cgn-l .ten{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.cgn-t .s{font-size:12px;color:var(--phu);display:flex;align-items:flex-start;gap:6px;margin-top:2px;line-height:1.45}.cgn-t .s svg{flex:none;margin-top:1px}.cgn-t .s span{min-width:0;overflow-wrap:anywhere}
+.cgn-t .s.ok{color:var(--dat)}.cgn-t .s.loi{color:var(--canh)}
+.cgn-thanh{height:4px;border-radius:2px;background:var(--xam);margin-top:6px;overflow:hidden}.cgn-thanh i{display:block;height:4px;background:var(--xanh)}
+.cgn-t .btn-chu{margin:0 -6px 0 0;height:28px;flex:none}
+.cgn-sap{font-size:12px;color:var(--phu);padding:10px 16px;border-top:1px solid var(--ke);flex:none}
+.cgn-phai{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+.cgn-than{flex:1;min-height:0;display:flex;flex-direction:column}
+.cgn-o4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;flex:none}
+.cgn-o{padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;font:inherit;cursor:pointer;background:var(--khoi);border:1px solid var(--ke);border-radius:12px;color:var(--chu)}
+.cgn-o.on{border-color:var(--xanh-chu);box-shadow:inset 0 0 0 1px var(--xanh-chu)}
+.cgn-o:focus-visible,.cgn-xb:focus-visible,.cgn-loi:focus-visible{outline:2px solid var(--xanh-chu);outline-offset:-2px}
+.cgn-o .c{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--phu);white-space:nowrap}.cgn-o.on .c{color:var(--xanh-chu)}
+.cgn-o .s{font-size:28px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}.cgn-o .p{font-size:12px;color:var(--phu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cgn-ten{display:flex;align-items:center;gap:10px;min-width:0}.cgn-ten svg{flex:none}.cgn-ten>div{min-width:0;line-height:1.35}.cgn-ten span,.cgn-ten em{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cgn-ten span{font-weight:600}.cgn-ten em{font-style:normal;font-size:12px;color:var(--phu)}
+#p04 .bmv-bg{table-layout:fixed}#p04 .bmv-bg td,#p04 .bmv-bg td.hai{height:52px;overflow:hidden;text-overflow:ellipsis}#p04 .bmv-bg td.hai span{overflow:hidden;text-overflow:ellipsis}
+#p04 .bmv-bg td.tac .nut-ico{width:32px;height:32px}#p04 .bmv-bg td.tai{height:40px}
+#p04 .nut-ico[disabled],.cgn-menu .tha-muc[disabled]{opacity:.4;cursor:not-allowed}
+.cgn-l{border-bottom:1px solid var(--ke);padding:12px 14px;min-width:0}
+.cgn-l .d{display:flex;gap:10px;align-items:flex-start;min-width:0}.cgn-l .d>svg{flex:none;margin-top:2px}.cgn-l .d>div{flex:1;min-width:0}
+.cgn-l .m{font-size:12px;color:var(--phu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.cgn-l .m.dr{margin-top:6px}
+.cgn-l .nut-ico{width:32px;height:32px}.cgn-them{padding:12px;text-align:center;font-size:13px;color:var(--phu)}
+.cgn-hop{width:min(480px,calc(100vw - 32px))}.cgn-hop .hop-dau b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.cgn-hop .hop-dau svg{flex:none}
+.cgn-hop.rong{width:min(1080px,calc(100vw - 48px));height:min(720px,calc(100vh - 48px))}.cgn-hop.rong .hop-than{flex:1;min-height:0;overflow:hidden;padding:0;gap:0}
+.cgn-xem{flex:1;min-height:0;display:flex;flex-direction:column}
+.cgn-cho{flex:1;min-height:160px;display:flex;align-items:center;justify-content:center}.cgn-cho svg{animation:ar-quay 1s linear infinite}
+@media (prefers-reduced-motion:reduce){.cgn-cho svg{animation:none}}
+.cgn-sh{display:flex;gap:8px;padding:12px 20px;flex:none;align-items:center}.cgn-tab{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}.cgn-tab.nh{padding-bottom:8px}
+.cgn-sh .chip{flex:none;width:auto}.cgn-sh .phu{margin-left:auto;white-space:nowrap;font-size:13px}.cgn-sh .phu.nh{align-self:flex-start;line-height:30px}.mb .cgn-sh .phu.nh{line-height:44px}
+.cgn-cat{display:flex;gap:8px;align-items:flex-start;padding:0 20px 12px;font-size:13px;line-height:1.5;flex:none}.cgn-cat svg{margin-top:2px;flex:none}.cgn-cat.duoi{padding:12px 20px}
+.cgn-xb{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--ke);border-bottom:1px solid var(--ke);display:flex;flex-direction:column}.cgn-xb>table{flex:none}
+.cgn-xb td.loi{color:var(--canh);font-weight:600;box-shadow:inset 0 0 0 1px var(--canh)}.cgn-xb td.stt,.cgn-xb th.stt{color:var(--phu);text-align:right;width:44px}
+.cgn-xb .bmv-bg td{height:36px;font-variant-numeric:tabular-nums;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+.cgn-loi{flex:none;max-height:172px;overflow:auto}.cgn-loi .bmv-bg td{height:36px}.cgn-loi .bmv-bg td.ly{white-space:normal}.cgn-loi .bmv-bg th:first-child,.cgn-loi .bmv-bg td:first-child{padding-left:20px}
+.cgn-ldau{display:flex;align-items:center;gap:8px;padding:10px 20px;font-size:14px;font-weight:600;flex:none}
+@media (max-height:600px){.cgn-hop.rong .hop-than{overflow:auto}.cgn-xem{flex:none}.cgn-hop.rong .cgn-xb{flex:none;height:184px}.cgn-hop.rong .cgn-loi{max-height:none}}
+.cgn-tt{display:grid;grid-template-columns:112px 1fr;font-size:14px;margin:0}.cgn-tt>*{padding:10px 0;border-bottom:1px solid var(--ke)}.cgn-tt>:nth-last-child(-n+2){border-bottom:0}.cgn-tt dt{color:var(--phu)}.cgn-tt dd{margin:0;overflow-wrap:anywhere}
+.cgn-chualuu{color:var(--xem);font-weight:600}.cgn-hong{display:flex;gap:8px;align-items:flex-start;font-size:14px}.cgn-hong svg{flex:none;margin-top:2px}.cgn-hong span{min-width:0;overflow-wrap:anywhere}
+.cgn-hop .hop-chan .btn{white-space:nowrap}
+.ht-menu.cgn-menu{width:232px}.cgn-menu .tha-muc{min-height:44px;font-size:14px;width:100%}
+.cgn-mk{display:flex;flex-direction:column;gap:6px;border:1px solid var(--ke);border-radius:10px;padding:10px 12px;max-width:440px;font-size:13px;background:var(--khoi)}.cgn-mk label{font-size:12px;font-weight:600;color:var(--phu);overflow-wrap:anywhere}
+.cgn-mk .o-nhap{height:40px;padding-right:4px}.cgn-mk .nut-ico{width:32px;height:32px}.cgn-mk .g{font-size:12px;color:var(--phu)}
+#p04.hep .cgn-g{grid-template-columns:280px minmax(0,1fr)}#p04.hep .cgn-o .p{display:none}#p04.hep .cgn-o{padding:10px 12px}#p04.hep .cgn-o .c svg{display:none}#p04.hep .cgn-o .s{font-size:20px}
+#p04.mot .cgn-g{display:flex;flex-direction:column}#p04.mot .cgn-nap{flex:none;overflow:visible}#p04.mot .cgn-td{flex:none;overflow:visible}
+#p04.mot .cgn-phai{flex:1 1 0;min-height:420px}.mb #p04.mot .cgn-phai{flex:none;min-height:0}
+.mb .cgn-o4{grid-template-columns:1fr 1fr;gap:8px}.mb .cgn-o{padding:10px 12px}.mb .cgn-o .s{font-size:20px}
+.mb .cgn-tha .btn{width:100%;height:44px}.mb .cgn-tha{margin:14px;padding:16px}
+.mb .cgn-t .btn-chu{min-height:44px}.mb .cgn-l .nut-ico,.mb .cgn-hop .nut-ico,.mb .cgn-mk .nut-ico{width:44px;height:44px}.mb .cgn-sh .chip{height:44px}
+.mb .cgn-hop{width:100vw;max-width:none}.mb .cgn-hop.rong{width:100vw;height:100%;max-height:none;border-radius:0}.mb .cgn-hop .hop-chan .btn{min-height:44px;padding:0 10px}.mb .cgn-hop .hop-chan{padding:12px 14px}.mb .cgn-mk{max-width:none}.mb .cgn-mk .o-nhap{height:44px;padding-right:0}.mb .tk-mk0 .btn-chu{min-height:44px}
+.mb #p04 .bmv-ds{flex:none;overflow:visible;min-height:0}.mb #p04 .bmv-cuon{overflow:visible}.mb #tha-cgn{left:auto;right:auto;width:240px}
+/* </CGN> */
 /* <KE> 0.12.6 T126-05 (QĐ869, QĐ870 "A. Thon trơn"; bản vẽ CDO ve_ke_logo.js): đường kẻ chân khối logo, vị trí dọc do datKeLogo đo */
 .logo-ke{position:absolute;left:50%;transform:translateX(-50%);width:160px;height:3px;background:var(--chu);clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);pointer-events:none}
 #app.thu:not(.mb) .logo-ke{width:40px}
@@ -3122,7 +3185,7 @@ button.khn-ct{cursor:pointer}
   <path d="M12 3v12" />
   <path d="m17 8-5-5-5 5" />
   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-</svg></div><div class="f1"><div class="t20 b7">Cổng nạp</div><div class="phu t13">Đưa số vào IGM360 theo 04&nbsp;đường · máy tự nhận khuôn, dòng lỗi chuyển vào mục Chờ duyệt</div></div></div><div class="the cho-dung"><div class="phu">Màn này có từ ngày 09&nbsp;của giai đoạn 1.</div></div></div><div class="trang" id="p05" hidden><div class="dau-trang"><div class="ico-tron"><svg
+</svg></div><div class="f1"><div class="t20 b7">Cổng nạp</div><div class="phu t13">Nạp mọi loại tệp, bản gốc lưu trên Google Drive</div></div></div></div><div class="trang" id="p05" hidden><div class="dau-trang"><div class="ico-tron"><svg
   style="flex:none;vertical-align:middle;color:var(--xanh-chu)" class="lucide lucide-inbox"
   xmlns="http://www.w3.org/2000/svg"
   width="22"

@@ -151,7 +151,7 @@ class KiemNhan(NenNap):
             self.assertEqual((r.status_code, r.json()["detail"]), (403, {"loi": "khong_quyen"}))
         # D9, Q2: khi vai trò khác được cấp quyền (GĐ 2) – không phải Chủ thì chỉ thấy lô của mình
         with mock.patch("maychu.hethong.taikhoan.quyen.duoc_phep", return_value=True):
-            self.assertEqual(c.get("/api/congnap/lo").json(), {"ds": [], "tong": 0, "dem": {"a": 0, "b": 0, "c": 0}})
+            self.assertEqual(c.get("/api/congnap/lo").json(), {"ds": [], "tong": 0, "dem": {"a": 0, "b": 0, "c": 0}, "drive": True})
             for duong in ("xemtruoc", "tai"):
                 r = c.get(f"/api/congnap/lo/{ma}/{duong}")
                 self.assertEqual((r.status_code, r.json()["detail"]), (404, {"loi": "khong_co"}))

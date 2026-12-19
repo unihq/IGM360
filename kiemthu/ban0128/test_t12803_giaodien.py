@@ -1,0 +1,182 @@
+"""0.12.8 T128-03, T128-06, T128-09 (phần màn) – màn 04 Cổng nạp, nút Hỏi AI về tệp này, ô mật khẩu tệp nén (QĐ898, QĐ899, QĐ900).
+
+Bài đọc mã nguồn và chạy hàm thuần bằng node: 0 mạng, 0 trình duyệt, 0 dữ liệu thật. Chữ đối chiếu nguyên văn bảng chữ đã duyệt.
+"""
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import unittest
+
+from maychu.dulieu import kho
+from maychu.hethong import congnap
+from maychu.hethong.mohinh import docchu
+
+GOC = pathlib.Path(__file__).resolve().parents[2]
+
+
+def doc(ten: str) -> str:
+    return (GOC / ten).read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+APP, HTML, API = doc("maychu/web/giaodien/app.js"), doc("maychu/web/giaodien/index.html"), doc("maychu/web/api.py")
+
+
+def khoi(ten: str) -> str:
+    return APP.split(f"// <{ten}>", 1)[1].split(f"// </{ten}>", 1)[0] if f"// <{ten}>" in APP else ""
+
+
+CGN, TK = khoi("CGN"), khoi("TEPDK")
+P04 = HTML.split('id="p04"', 1)[1].split('id="p05"', 1)[0]
+
+
+def node(ma: str):
+    nd = shutil.which("node")
+    if not nd:
+        raise unittest.SkipTest("máy không có node")
+    r = subprocess.run([nd, "-"], input=ma, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def dong(dau: str, nguon: str = "") -> str:
+    return next(d for d in (nguon or CGN).splitlines() if d.startswith(dau))
+
+
+class KiemManCongnap(unittest.TestCase):
+    def test_man_het_khoi_cho(self):
+        self.assertNotIn("cho-dung", P04)
+        self.assertIn("Nạp mọi loại tệp, bản gốc lưu trên Google Drive", P04)
+        self.assertNotIn("04&nbsp;đường", P04)
+
+    def test_moc_noi_vao_man(self):
+        self.assertIn("else if (S.trang === '04' && await nutCgn(t, d))", APP)
+        ve = APP.split("\nfunction ve() {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("cgnVao()", ve)
+        self.assertLess(ve.index("cgnVao()"), ve.index("veNhom();"), "veNhom giữ cuối ve()")
+        self.assertIn("!('cgnBa' in d)", APP)   # bấm ⋯ lần 02 đóng menu
+
+    def test_duong_goi_co_o_may_chu(self):
+        for duong in ('@router.post("/congnap/tep")', '@router.get("/congnap/lo")', '@router.get("/congnap/lo/{lonap_id}/xemtruoc")',
+                      '@router.get("/congnap/lo/{lonap_id}/tai")', '@router.post("/congnap/lo/{lonap_id}/hoi_ai")'):
+            self.assertIn(re.sub(r"\{\w+\}", "{}", duong), re.sub(r"\{\w+\}", "{}", API))
+        for goi in ("'/api/congnap/tep'", "'/congnap/lo?trang='", "'/xemtruoc'", "'/tai'", "'/hoi_ai'"):
+            self.assertIn(goi, CGN)
+
+    def test_chu_dung_bang_da_duyet(self):
+        for c in ("Kéo tệp vào đây hoặc bấm để chọn", "Chọn tệp hoặc ảnh trên máy", "Mọi loại tệp · mỗi tệp tối đa 300 MB", "Thả tệp vào đây để nạp",
+                  "Đã nhận, đang đẩy lên Drive", "Đã nạp lúc {gio} ngày {ngay}, không nạp lại.", "Tệp này đã có trong Cổng nạp.", "Xem lô cũ",
+                  "Lịch sử lô nạp", "Lô cũ không xóa", "Cả 03 nhóm", "Excel, CSV", "Word, PDF, ảnh, ghi chú", "Tệp nén, video, khác",
+                  "Bảng số liệu", "Văn bản, ảnh", "Tệp khác", "Chưa đẩy được", "Google Drive chưa nhận tệp này, chưa có bản gốc. Nạp lại tệp.",
+                  "Chưa có lô nào", "Kéo tệp vào khung Nạp tệp để bắt đầu.", "Bấm Chọn tệp để bắt đầu.", "Kết nối Google Drive trước khi nạp tệp.",
+                  "Bản gốc lưu trên Drive nên Cổng nạp chỉ nhận tệp khi đã kết nối.", "Cổng nạp chưa dùng được: tài khoản Chủ cần kết nối Google Drive.",
+                  "Hỏi AI về tệp này", "Xem trước", "Tải bản gốc", "Bản gốc vẫn lưu đủ.", "Xem trang tính này ở bản gốc.",
+                  "Tệp lớn nên chỉ xem trước một phần{so}. Bản gốc vẫn đủ, bấm Tải bản gốc để xem hết.",
+                  "Sắp có: tự nhận khuôn, mục Chờ duyệt, AI trích số từ văn bản.", "Công thức trong ô bị lỗi", "Công thức chưa có kết quả",
+                  "Số không hợp lệ", "Ngày không hợp lệ", "Số dài hơn 15 chữ số, các số cuối có thể sai", "Ô nằm ngoài bảng tính"):
+            self.assertIn("'" + c + "'", CGN, c)
+        self.assertEqual(CGN.count("TẠM"), 0)
+
+    def test_cau_may_chu_theo_bang_da_duyet(self):
+        self.assertEqual(docchu.CHU_DINHKEM["loi_doc"], "{ten}: không mở được nội dung.")
+        self.assertEqual(docchu.CHU_DINHKEM["o_sai"], "{ten}: có ô nằm ngoài bảng tính, đã bỏ qua ô đó.")
+
+    def test_ly_do_o_loi_du_ma_may_chu(self):
+        ma = set(re.findall(r"(\w+): '", re.search(r"lydo: \{(.*?)\}", CGN, re.S).group(1)))
+        ma_mc = set(re.findall(r'"(loi_congthuc|chua_tinh|so_sai|ngay_sai|so_dai|cot_sai)"', doc("maychu/hethong/mohinh/docchu.py")))
+        self.assertEqual(ma, ma_mc)
+
+    def test_cau_dung_chung_kho_trung_nguyen_van(self):
+        for khoa, ten in (("quaLon", "qua_lon"), ("hetCho", "o_day"), ("loiDrive", "loi_drive")):
+            self.assertIn(f"{khoa}: '{kho.CHU[ten]}'".replace("\u00a0", " "), CGN)
+        self.assertEqual(kho.TRAN_TEP, 300 * 1048576)
+        self.assertIn("const CGN_TOIDA = 300 * 1048576", CGN)
+
+    def test_nhan_moi_loai_tep(self):
+        # QĐ887: ô chọn không lọc loại tệp, không chặn theo đuôi
+        self.assertNotIn(".accept", CGN)
+        self.assertNotIn("accept=", P04)
+        self.assertIn("n.multiple = true", CGN)
+
+    def test_khong_hien_noi_dung_tep(self):
+        # không mở nội dung tệp (kể cả ảnh, svg) trong trình duyệt; bản gốc chỉ tải xuống
+        for cam in ("<img", "<iframe", "<embed", "<object", "<video", "window.open"):
+            self.assertNotIn(cam, CGN)
+        self.assertIn("a.download = r.ten_hienthi", CGN)
+
+    def test_chua_co_ban_goc_thi_khoa_nut(self):
+        kq = node("const CGN = {d: {drive: true}};\n" + dong("const cgnDuocGoc") + "\nconst a = ['da_day', 'cho_day', 'loi'].map(k => cgnDuocGoc({trangthai_day: k}));"
+                  "CGN.d.drive = false; a.push(cgnDuocGoc({trangthai_day: 'da_day'})); console.log(JSON.stringify(a))")
+        self.assertEqual(kq, [True, False, False, False])
+
+    def test_cot_va_ngay(self):
+        kq = node(dong("const cgnTenCot") + "\n" + dong("const cgnChuO")
+                  + "\nconsole.log(JSON.stringify([0, 25, 26, 51, 701, 702].map(cgnTenCot).concat(['2026-12-01', '2026-12-01 08:05:00', '2026-12', 'A-1'].map(cgnChuO))))")
+        self.assertEqual(kq, ["A", "Z", "AA", "AZ", "ZZ", "AAA", "01/12/2026", "01/12/2026 08:05:00", "2026-12", "A-1"])
+
+    def test_loi_rieng_tung_trang_tinh(self):
+        # lỗi cả tệp (loi_tep) và lỗi riêng 01 trang tính (loi_trang) đều hiện; trang 0 hàng luôn có câu nhắc xem bản gốc
+        self.assertIn("kq.loi_tep", CGN)
+        self.assertIn("s.loi_trang && n", CGN)
+
+    def test_khong_thanh_mau_mep_trai_khong_nen_do(self):
+        css = HTML.split("/* <CGN> ", 1)[1].split("/* </CGN> */", 1)[0]
+        self.assertNotRegex(css, r"border-left:\s*[2-9]")
+        self.assertNotRegex(css, r"background:[^;}]*(--canh|--do|red|pink)")
+
+    def test_hop_xem_truoc_va_menu_cho_ban_phim(self):
+        for c in ('role="dialog"', 'aria-modal="true"', 'role="menu"', 'role="menuitem"', 'role="tablist"', 'aria-haspopup="menu"', 'role="progressbar"', "data-dong"):
+            self.assertIn(c, CGN)
+
+
+class KiemTrangThaiDrive(unittest.TestCase):
+    def test_ds_lo_bao_drive(self):
+        self.assertIn('"drive":', doc("maychu/hethong/congnap.py").split("def ds_lo", 1)[1].split("\ndef ", 1)[0])
+        self.assertTrue(callable(congnap.ds_lo))
+
+
+class KiemHoiAi(unittest.TestCase):
+    def test_mo_cuoc_moi_kem_tep_khong_tu_gui(self):
+        ham = CGN.split("async function cgnHoi(", 1)[1].split("async function nutCgn(", 1)[0]
+        self.assertIn("$('[data-tc-moi]')", ham)
+        self.assertIn("can_mk: !!t.can_mk", ham)
+        self.assertNotIn("guiTin", ham)   # QĐ891: người dùng tự gõ câu hỏi
+        self.assertLess(ham.index("[data-tc-moi]"), ham.index("TK.ds ="))
+
+
+class KiemMatKhau(unittest.TestCase):
+    def _tk(self, them: str):
+        ham = "\n".join(re.search(r"function " + t + r"\(.*?\n(?=function |const )", TK, re.S).group(0) for t in ("tkGom", "tkThan", "tkXong"))
+        return node("const TK = {ds: [], gui: null, mk: null}; const tkVe = () => {};\n" + ham + "\n" + them)
+
+    def test_chi_gui_kem_tin_va_01_lan(self):
+        kq = self._tk("""TK.ds = [{ma: 'm1', ten: 'a.zip', co: 1, can_mk: true, mk: 'x' + 'y'}, {ma: 'm2', ten: 'b.zip', co: 1, can_mk: true, mk: ''}, {ma: 'm3', ten: 'c', co: 1}];
+            const the = tkGom(), khac = tkThan('/caidat', {a: 1}), mot = tkThan('/trochuyen', {noidung: 'q'}), hai = tkThan('/trochuyen', {noidung: 'q'});
+            tkGom(); const cho = tkThan('/trochuyen/h1/cho', {noidung: 'q'}), sau = TK.mk;
+            console.log(JSON.stringify({the, khac, mot, hai, cho, sau: sau ?? null}))""")
+        self.assertEqual(kq["mot"], {"noidung": "q", "tep": ["m1", "m2", "m3"], "mk_nen": {"m1": "xy"}})
+        self.assertEqual((kq["khac"], kq["hai"], kq["sau"]), ({"a": 1}, {"noidung": "q"}, None))
+        self.assertEqual(kq["cho"], {"noidung": "q", "tep_ids": ["m1", "m2", "m3"]})
+        self.assertNotIn("xy", json.dumps(kq["the"]), "thẻ của tin vừa gửi không mang mật khẩu")
+
+    def test_gui_xong_thi_bo_mat_khau(self):
+        self.assertEqual(self._tk("TK.ds = [{ma: 'm1', mk: 'x'}]; tkGom(); tkXong(); console.log(JSON.stringify([TK.ds, TK.gui, TK.mk]))"), [[], None, None])
+
+    def test_khong_luu_khong_vao_hang_cho(self):
+        self.assertNotIn("localStorage", TK)
+        self.assertNotIn("sessionStorage", TK)
+        xep = APP.split("async function hcXep(", 1)[1].split("\n}", 1)[0]
+        self.assertLess(xep.index("tkMkCho("), xep.index("tkGom()"), "câu chờ không mang mật khẩu: giữ câu và tệp ở ô nhập")
+
+    def test_chu_va_o_nhap(self):
+        for c in ("Tệp có mật khẩu", "Mật khẩu tệp nén", "Chỉ dùng để mở tệp trong lượt này, không lưu, không gửi cho AI."):
+            self.assertIn("'" + c + "'", TK)
+        o = TK.split("function tkMkHtml(", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn('autocomplete="off"', o)
+        self.assertIn("t.mkHien ? 'text' : 'password'", o)
+        self.assertNotIn("value=", o)   # mật khẩu không nằm trong HTML
+
+
+if __name__ == "__main__":
+    unittest.main()

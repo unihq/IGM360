@@ -53,9 +53,9 @@ CHU_DINHKEM = {
     "khong_an_toan": "{ten} có khai báo không an toàn, không đọc.",             # F05-6 – QĐ699
     "cat_trang": "{ten}: chỉ đọc 300 trang đầu.",                               # TẠM – chưa có ở F05, chờ CDO
     "cat_kytu": "{ten}: chỉ đọc 400.000 ký tự đầu.",                            # TẠM – chưa có ở F05, chờ CDO
-    "loi_doc": "{ten}: chưa đọc được chữ của tệp này.",                         # TẠM – chưa có ở F05, chờ CDO
+    "loi_doc": "{ten}: không mở được nội dung.",                                # QĐ900
     "cat_giainen": "{ten}: chỉ đọc {n} MB đầu sau khi giải nén.",               # TẠM – 0.12.8 T128-02, chờ CDO
-    "o_sai": "{ten}: bỏ qua ô có địa chỉ cột sai.",                             # TẠM – 0.12.8 T128-01, chờ CDO
+    "o_sai": "{ten}: có ô nằm ngoài bảng tính, đã bỏ qua ô đó.",                # QĐ900
     # Câu báo cắt khi chèn chữ tệp cho Codex (PD19, ghép vào câu gửi AI)
     "cat_codex": "[Tệp {ten} dài hơn 100.000 ký tự, chỉ gửi 100.000 ký tự đầu.]",   # F05-5 – QĐ699
     # Chữ gửi AI (không hiện trên màn) – TẠM, chưa có ở F05, chờ CDO
@@ -66,7 +66,7 @@ CHU_DINHKEM = {
     "chen_khong_chu": "(Tệp này không có chữ để gửi.)",
     # 0.12.8 T128-10: nguồn trả lời không mở được ảnh – câu gửi AI, dòng máy chủ ghi cuối câu trả lời. TẠM, chờ CDO
     "chen_anh": "(Đây là ảnh, mô hình này không xem được. Không đoán nội dung ảnh.)",
-    "anh_bo": "Chưa xem được ảnh {ten}: mô hình đang dùng không đọc ảnh. Chọn mô hình của gói Claude để hỏi về ảnh.",
+    "anh_bo": "Chưa xem được ảnh {ten}. Chọn mô hình ở nhóm Claude\u00a0·\u00a0Code rồi đính kèm lại tệp.",
     "anh_con": "và {n} ảnh khác",
     # 0.12.8 T128-07 (QĐ888): thông tin tệp, loại máy chủ chưa có bộ đọc – chữ gửi AI, TẠM
     "tt_dau": "Thông tin các tệp trên (máy chủ đo, không lấy từ nội dung tệp):",
@@ -86,20 +86,20 @@ CHU_DINHKEM = {
     "nen_con": "Còn {n} mục của {ten} chưa chèn chữ ở đây; tên lưu của từng mục nằm trong danh sách mục.",
     "nen_mat_khau": "cần mật khẩu",
     "nen_mk_sai": "mật khẩu không đúng",
-    "nen_mk_khac": "cần mật khẩu kiểu khác, máy chủ chưa mở được",
-    "nen_nen_long": "là tệp nén bên trong, chưa mở",
+    "nen_mk_khac": "có mật khẩu kiểu chưa mở được",
+    "nen_nen_long": "là tệp nén nằm bên trong, chưa mở",
     "nen_kieu_nen": "kiểu nén chưa đọc được",
     "nen_hong": "hỏng, chưa mở được",
-    "nen_het_gio": "chưa mở vì quá thời gian",
-    "nen_bao_mat_khau": "{ten} có {n} mục cần mật khẩu, chưa mở được.",
+    "nen_het_gio": "chưa mở vì hết thời gian",
+    "nen_bao_mat_khau": "{ten} có {n} tệp bên trong cần mật khẩu, chưa mở được.",
     "nen_bao_mk_sai": "{ten}: mật khẩu không đúng.",
-    "nen_bao_mk_khac": "{ten} có {n} mục cần mật khẩu kiểu khác, chưa mở được.",
-    "nen_bao_het_gio": "{ten}: mở quá lâu, còn {n} mục chưa mở.",
-    "nen_loi_nhieu_muc": "{ten} có hơn 1.000 mục, không mở.",
+    "nen_bao_mk_khac": "{ten} có {n} tệp bên trong đặt mật khẩu kiểu chưa mở được.",
+    "nen_bao_het_gio": "{ten}: mở quá lâu, còn {n} tệp bên trong chưa mở.",
+    "nen_loi_nhieu_muc": "{ten} có hơn 1.000 tệp bên trong, không mở.",
     "nen_loi_qua_lon": "{ten} lớn hơn 300 MB sau khi giải nén, không mở.",
     "nen_loi_het_gio": "{ten}: mở quá lâu, chưa mở xong.",
     "nen_loi_het_cho": "{ten}: máy chủ không đủ chỗ trống để giải nén.",
-    "nen_loi_duong_sai": "{ten} có mục mang đường dẫn không an toàn, không mở.",
+    "nen_loi_duong_sai": "{ten} có tệp bên trong không an toàn, không mở.",
     "nen_loi_hong": "{ten}: tệp nén hỏng, chưa mở được.",
     # Câu lỗi đường tải tệp lên (API A04, A31) – TẠM, chưa có ở F05, chờ CDO; mẫu xưng hô QĐ598
     "thieu_ten": "Chưa có tên tệp",

@@ -331,7 +331,7 @@ def _ghi_ban(thu_muc_luot: Path, ban_chu: str | None, chu, bao: list[str], da_ch
 def _cau_anh_bo(anh: list[str]) -> str:
     """T128-10: dòng máy chủ ghi cuối câu trả lời khi nguồn trả lời không mở được ảnh đính kèm."""
     C = docchu.CHU_DINHKEM
-    ten = ", ".join(anh[:3]) + (" " + C["anh_con"].format(n=docchu._so(len(anh) - 3)) if len(anh) > 3 else "")
+    ten = ", ".join(anh[:3]) + (" " + C["anh_con"].format(n=f"{len(anh) - 3:02d}") if len(anh) > 3 else "")
     return C["anh_bo"].format(ten=ten)
 
 

@@ -281,7 +281,10 @@ def ds_lo(p: dict, trang: int = 1, nhom: str | None = None, thumuc: Path | None 
         ra.append({"lonap_id": ma, "ten_hienthi": fg.get("ten"), "co_byte": fg.get("co"), "trangthai": tt,
                    "nhom": loaitep.nhom(fg.get("dinhdang")), "dinhdang": fg.get("dinhdang"), "loai_byte": loaitep.ten_loai(fg.get("dinhdang")),
                    "tao_luc": luc, "nguoi": nguoi, "trangthai_day": fg.get("day") or "loi"})
-    return {"ds": ra, "tong": len(chon), "dem": dem}
+    from maychu.hethong.caidat import thongso
+    from maychu.ketnoi import drive
+    noi = bool(thongso.drive_bat(thumuc) and drive.dang_noi(thumuc))   # QĐ812: màn chỉ mở chỗ nạp, hỏi AI, tải khi Drive đã nối
+    return {"ds": ra, "tong": len(chon), "dem": dem, "drive": noi}
 
 
 def _tep_cua_lo(lo: str, p: dict, thumuc) -> dict:

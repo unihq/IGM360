@@ -43,7 +43,7 @@ class KiemAnh(NenNap):
     def test_anh_trong_tep_nen_va_nhieu_anh(self):
         chu = self.gui("goi_chatgpt_01", ("a.zip", zip_({f"{i}.png": PNG for i in range(1, 9)})))
         self.assertIn("a.zip › 1.png, a.zip › 2.png, a.zip › 3.png", chu)
-        self.assertIn(C["anh_con"].format(n="5"), chu)
+        self.assertIn(C["anh_con"].format(n="05"), chu)
         self.assertNotIn("8.png", chu)
 
 

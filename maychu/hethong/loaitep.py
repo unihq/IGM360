@@ -19,17 +19,17 @@ KIEU_NEN = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 NHOM_A = frozenset(("xlsx", "xlsm", "csv"))
 DUOI_CHU = frozenset(("csv", "md", "html", "svg", "json", "xml"))   # tệp chữ: đuôi chỉ dùng để ghi rõ loại chữ; đuôi khác → txt
 NHOM_B = frozenset(("docx", "docm", "pdf", "txt", "png", "jpg", "webp", "gif")) | (DUOI_CHU - NHOM_A)
-# Tên loại hiện cho người dùng – TẠM T128-03, chờ CDO
+# Tên loại hiện cho người dùng (dòng Loại ở hộp Xem trước) – TẠM theo CDO, chờ duyệt
 TEN = {
-    "xlsx": "Excel", "xlsm": "Excel", "csv": "CSV", "docx": "Word", "docm": "Word", "pdf": "PDF", "md": "Markdown", "txt": "Văn bản",
-    "html": "HTML", "svg": "SVG", "json": "JSON", "xml": "XML", "png": "Ảnh PNG", "jpg": "Ảnh JPG", "webp": "Ảnh WebP", "gif": "Ảnh GIF",
-    "heic": "Ảnh HEIC", "avif": "Ảnh AVIF", "bmp": "Ảnh BMP", "tiff": "Ảnh TIFF", "ico": "Ảnh ICO", "psd": "Photoshop",
-    "pptx": "PowerPoint", "xlsb": "Excel nhị phân", "odt": "OpenDocument văn bản", "ods": "OpenDocument bảng tính",
-    "odp": "OpenDocument trình chiếu", "epub": "Sách EPUB", "jar": "Java JAR", "apk": "Android APK", "zip": "Tệp nén ZIP",
-    "rar": "Tệp nén RAR", "7z": "Tệp nén 7-Zip", "gz": "Tệp nén GZIP", "bz2": "Tệp nén BZIP2", "xz": "Tệp nén XZ", "zst": "Tệp nén ZSTD",
-    "tar": "Tệp gộp TAR", "xls": "Excel 97–2003", "doc": "Word 97–2003", "ppt": "PowerPoint 97–2003", "msg": "Thư Outlook",
-    "ofkhoa": "Office có mật khẩu", "pdfkhoa": "PDF có mật khẩu", "ole": "Tệp Microsoft", "rtf": "RTF", "exe": "Tệp chạy Windows",
-    "elf": "Tệp chạy Linux", "sqlite": "Cơ sở dữ liệu SQLite", "mp4": "Video MP4", "mov": "Video MOV", "mkv": "Video MKV", "avi": "Video AVI",
+    "xlsx": "Excel", "xlsm": "Excel", "csv": "CSV", "docx": "Word", "docm": "Word", "pdf": "PDF", "md": "Văn bản MD", "txt": "Văn bản",
+    "html": "Trang web HTML", "svg": "Ảnh SVG", "json": "Dữ liệu JSON", "xml": "Dữ liệu XML", "png": "Ảnh PNG", "jpg": "Ảnh JPG", "webp": "Ảnh WebP", "gif": "Ảnh GIF",
+    "heic": "Ảnh HEIC", "avif": "Ảnh AVIF", "bmp": "Ảnh BMP", "tiff": "Ảnh TIFF", "ico": "Ảnh ICO", "psd": "Ảnh Photoshop",
+    "pptx": "PowerPoint", "xlsb": "Excel .xlsb", "odt": "Văn bản ODT", "ods": "Bảng tính ODS",
+    "odp": "Trình chiếu ODP", "epub": "Sách EPUB", "jar": "Ứng dụng Java", "apk": "Ứng dụng Android", "zip": "Tệp nén ZIP",
+    "rar": "Tệp nén RAR", "7z": "Tệp nén 7-Zip", "gz": "Tệp nén GZ", "bz2": "Tệp nén BZ2", "xz": "Tệp nén XZ", "zst": "Tệp nén ZST",
+    "tar": "Tệp nén TAR", "xls": "Excel .xls", "doc": "Word .doc", "ppt": "PowerPoint .ppt", "msg": "Thư Outlook",
+    "ofkhoa": "Office có mật khẩu", "pdfkhoa": "PDF có mật khẩu", "ole": "Loại khác", "rtf": "Văn bản RTF", "exe": "Ứng dụng Windows",
+    "elf": "Ứng dụng Linux", "sqlite": "Cơ sở dữ liệu SQLite", "mp4": "Video MP4", "mov": "Video MOV", "mkv": "Video MKV, WebM", "avi": "Video AVI",
     "m4a": "Âm thanh M4A", "mp3": "Âm thanh MP3", "wav": "Âm thanh WAV", "ogg": "Âm thanh OGG", "flac": "Âm thanh FLAC",
 }
 TEN_LA = "Loại khác"
