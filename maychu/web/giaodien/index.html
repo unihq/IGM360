@@ -430,6 +430,7 @@ nav.menu{width:248px;flex:none;background:var(--xam);border-right:1px solid var(
 #p04{gap:16px;box-sizing:border-box}
 #dau-man > .dau-trang[data-cua="p04"] .t20{white-space:nowrap}
 .cgn-g{display:grid;grid-template-columns:328px minmax(0,1fr);gap:16px;flex:1 1 0;min-height:0}
+#p04:not(.mot) .cgn-g{min-height:380px}   /* màn thấp hoặc nội dung dài: khung nạp tệp không bị ép mất dòng cuối */
 .cgn-nap{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .cgn-dau{display:flex;align-items:center;gap:8px;padding:0 16px;height:52px;flex:none;border-bottom:1px solid var(--ke);font-size:16px;font-weight:600}
 .cgn-dau .phu{font-size:13px;font-weight:400;margin-left:auto;white-space:nowrap}

@@ -195,6 +195,16 @@ class KiemDoiTaiKhoan(unittest.TestCase):
         self.assertEqual(kq, [[1, 0], [1, 0], [0, 1]])
 
 
+class KiemKhungKhongBiEp(unittest.TestCase):
+    """M05D máy GitHub (58b70d4): nội dung dài chèn vào màn thì khung nạp tệp bị ép còn 02 px, dòng cuối tràn 348 px."""
+
+    def test_khung_co_chieu_cao_toi_thieu(self):
+        html = (GOC / "maychu/web/giaodien/index.html").read_text(encoding="utf-8")
+        cao = int(re.search(r"#p04:not\(\.mot\) \.cgn-g\{min-height:(\d+)px\}", html).group(1))
+        self.assertGreaterEqual(cao, 362, "đủ chỗ: đầu khung, vùng thả tệp, dòng cuối (đo thật 362 px lúc chưa nối Drive)")
+        self.assertLessEqual(cao, 460, "không cao hơn phần màn thật (tối thiểu 480 px trừ đầu màn) để không sinh thanh cuộn thừa")
+
+
 class KiemDoiNguoiTheKhac(unittest.TestCase):
     """Thẻ / cửa sổ khác của cùng trình duyệt đổi tài khoản: quay lại thì trang tự tải lại, câu đang gửi không vào tài khoản người sau (QĐ888)."""
 
