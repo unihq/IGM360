@@ -16,6 +16,7 @@ import csv
 import itertools
 import logging
 import re
+import threading
 import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
@@ -124,6 +125,9 @@ LOAI_HOI = {**LOAI, ".pptx": "ppt", ".odt": "odt", ".ods": "ods"}   # 0.12.8 T12
 
 # 0.12.8 T128-07: dò chữ trong tệp chưa có bộ đọc. Số CTO đặt; cộng phần byte đầu vẫn dưới NGUONG_CONGCU nên chèn thẳng.
 CHUOI_QUET = 20 * MB
+CHUOI_KHOI = 128 * 1024   # mỗi lần dò giữ khóa luồng của Python tới khi xong: chia khối để người khác không phải chờ
+CHUOI_MEP = 16 * 1024     # dài hơn 01 lần khớp dài nhất (4.096 ký tự × 03 byte)
+_KHOA_DO = threading.Lock()
 CHUOI_KYTU_TOIDA = 18_000
 BYTE_DAU = 256
 # Mỗi lần khớp có trần độ dài: nhóm lặp không trần trên đoạn chữ hàng MB làm bộ khớp mẫu chiếm hàng GB bộ nhớ
@@ -320,13 +324,14 @@ def _boc_excel(duong: Path, ten: str) -> dict:
                 if e.tag == _S + "si":
                     chung.append(_chu_trong(e))
                     e.clear()
+        ngay, goc1904 = _ngay_cua_tep(zf)
         het = False
         for ten_tt, phan in _ds_trang_tinh(zf):
             if het:
                 break
             dong = [f"[{ten_tt}]"]
             with contextlib.suppress(_HetTran), contextlib.closing(_su_kien(zf, phan, EXCEL_PHAN_TOIDA, (_S + "c", _S + "row"), nen)) as sk:
-                _doc_trang_tinh(sk, chung, dong, bao, ten, EXCEL_KYTU_TOIDA - tong)
+                _doc_trang_tinh(sk, chung, dong, bao, ten, EXCEL_KYTU_TOIDA - tong, ngay, goc1904)
             khoi = "\n".join(dong)
             if tong + len(khoi) + 2 > EXCEL_KYTU_TOIDA:
                 khoi = khoi[:max(0, EXCEL_KYTU_TOIDA - tong)]
@@ -352,7 +357,7 @@ def _ghep_hang(o: dict[int, str], con: int) -> str:
     return "\t".join(ra).rstrip("\t")
 
 
-def _doc_trang_tinh(sk, chung: list[str], dong: list[str], bao: list[str], ten: str, con: int) -> None:
+def _doc_trang_tinh(sk, chung: list[str], dong: list[str], bao: list[str], ten: str, con: int, ngay: set[int], goc1904: bool) -> None:
     """01 trang tính: mỗi hàng 01 dòng (ô cách nhau bằng dấu tab, giữ đúng cột theo địa chỉ ô); dừng sau 5.000 hàng hoặc
     khi đã quá `con` ký tự (đếm trong lúc đọc – tệp vài KB lặp 01 chuỗi dài không làm đầy bộ nhớ; nơi gọi cắt và báo)."""
     hang, o, dai = 0, {}, len(dong[0])
@@ -368,6 +373,8 @@ def _doc_trang_tinh(sk, chung: list[str], dong: list[str], bao: list[str], ten: 
                 gt = _chu_trong(e)
             else:
                 gt = (v.text or "") if v is not None else ""
+                if gt and t in (None, "n") and _so_nguyen(e.get("s")) in ngay:
+                    gt = _so_ra_ngay(gt, goc1904) or gt   # QĐ888: ô ngày hiện ngày, không hiện số thứ tự ngày của Excel
             c = _so_cot(e.get("r"))
             c = len(o) if c is None else c
             if c < EXCEL_COT_TOIDA:
@@ -703,10 +710,23 @@ def chep_utf8(duong: Path, ma: str, dich: Path, loi: str = "strict") -> None:
         g.write(unicodedata.normalize("NFC", giu))
 
 
+def _khop_tung_khoi(mau, b: bytes):
+    """Như `mau.finditer(b)` nhưng dò từng khối nhỏ. Lần khớp bắt đầu sau mép khối để khối sau dò lại, nên kết quả giống dò cả tệp."""
+    tu = 0
+    while tu < len(b):
+        mep = tu + CHUOI_KHOI
+        for m in mau.finditer(b, tu, min(len(b), mep + CHUOI_MEP)):
+            if m.start() >= mep:
+                break
+            yield m
+            tu = m.end()
+        tu = max(tu, mep)
+
+
 def _gom_chuoi(b: bytes, mau, ma: str, toi_da: int) -> tuple[list[str], bool]:
     """Các đoạn chữ khớp `mau`, tổng ≤ `toi_da` ký tự kể cả xuống dòng → (đoạn, còn nữa). Đoạn dài hơn 01 lần khớp được nối lại."""
     ra, co, dai, cuoi = [], set(), 0, -1
-    for m in mau.finditer(b):
+    for m in _khop_tung_khoi(mau, b):
         noi, cuoi = m.start() == cuoi, -1
         s = m[0].decode(ma, "ignore")
         if not noi:
@@ -737,10 +757,11 @@ def chuoi_trong_tep(duong: Path, toi_da: int) -> tuple[str, bool]:
     except OSError:
         return "", False
     # Chữ UTF-16 (Office đời cũ) có phần riêng, không bị rác 8 bit của ảnh, phông lấy hết chỗ
-    r16, con16 = _gom_chuoi(b, _CHUOI_16, "utf-16-le", toi_da // 2)
-    r8, con8 = _gom_chuoi(b, _CHUOI_8, "utf-8", toi_da - sum(len(x) + 1 for x in r16))
-    if con16:
-        r16, con16 = _gom_chuoi(b, _CHUOI_16, "utf-16-le", max(toi_da // 2, toi_da - sum(len(x) + 1 for x in r8)))
+    with _KHOA_DO:   # nhiều tệp dò cùng lúc chỉ tranh nhau 01 luồng tính: dò lần lượt, màn khác không phải chờ
+        r16, con16 = _gom_chuoi(b, _CHUOI_16, "utf-16-le", toi_da // 2)
+        r8, con8 = _gom_chuoi(b, _CHUOI_8, "utf-8", toi_da - sum(len(x) + 1 for x in r16))
+        if con16:
+            r16, con16 = _gom_chuoi(b, _CHUOI_16, "utf-16-le", max(toi_da // 2, toi_da - sum(len(x) + 1 for x in r8)))
     return "\n".join([*r8, *r16])[:toi_da], con or con8 or con16
 
 
@@ -893,6 +914,20 @@ def _la_khuon_ngay(ma: str) -> bool:
     return "#" not in tran and "general" not in tran and bool(re.search(r"[dmyhs]", tran))
 
 
+def _la_1904(e) -> bool:
+    return (e.get("date1904") or "").lower() in ("1", "true")
+
+
+def _ngay_cua_tep(zf: zipfile.ZipFile) -> tuple[set[int], bool]:
+    """(kiểu ô ngày, gốc ngày 1904) cho đường bóc chữ; phần kiểu hỏng → không đổi ngày, chữ trong tệp vẫn đọc đủ."""
+    try:
+        ngay = _kieu_ngay(zf)
+        return ngay, bool(ngay) and any(_la_1904(e) for _, e in _su_kien(zf, "xl/workbook.xml", EXCEL_PHAN_TOIDA) if e.tag == _S + "workbookPr")
+    except Exception:  # noqa: BLE001 - chỉ mất phần đổi ngày
+        log.warning("Chưa đọc được kiểu ô của tệp Excel", exc_info=True)
+        return set(), False
+
+
 def _kieu_ngay(zf: zipfile.ZipFile) -> set[int]:
     """Số thứ tự kiểu ô (thuộc tính `s`) hiện ngày / giờ."""
     if "xl/styles.xml" not in zf.namelist():
@@ -1040,7 +1075,7 @@ def _bang_excel(duong: Path, hang_toida: int) -> dict:
         an, goc1904 = set(), False
         for _, e in _su_kien(zf, "xl/workbook.xml", EXCEL_PHAN_TOIDA):
             if e.tag == _S + "workbookPr":
-                goc1904 = (e.get("date1904") or "").lower() in ("1", "true")
+                goc1904 = _la_1904(e)
             elif e.tag == _S + "sheet" and (e.get("state") or "visible") != "visible":
                 an.add(e.get("name") or "")
         chung: list[str] = []

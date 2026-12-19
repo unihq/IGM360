@@ -277,5 +277,22 @@ class KiemNhanDien(unittest.TestCase):
                          ["utf-8-sig", "utf-8-sig", "utf-16", "cp1258", None, None])
 
 
+class KiemNgayExcel(NenTep):
+    def test_hoi_ai_o_ngay_hien_dung_ngay(self):
+        """QĐ888: hỏi AI về .xlsx, ô ngày hiện đúng ngày như xem trước, không hiện số thứ tự ngày của Excel."""
+        h = ('<row r="1"><c r="A1" s="1"><v>46027</v></c><c r="B1" s="2"><v>45000.520833333336</v></c><c r="C1"><v>46027</v></c>'
+             '<c r="D1" s="3"><v>12</v></c><c r="E1" s="1"><v>-5</v></c><c r="F1" s="1" t="str"><v>46027</v></c></row>')
+        self.assertEqual(docchu.boc(xlsx(self.d / "a.xlsx", [("T", h)]), "a.xlsx")["chu"],
+                         "[T]\n2026-01-05\t2023-03-15 12:30:00\t46027\t12\t-5\t46027")
+        h4 = '<row r="1"><c r="A1" s="1"><v>43538</v></c></row>'
+        self.assertEqual(docchu.boc(xlsx(self.d / "b.xlsx", [("T", h4)], dau='<workbookPr date1904="1"/>'), "b.xlsx")["chu"], "[T]\n2023-03-15")
+
+    def test_phan_kieu_hong_van_doc_du_chu(self):
+        h = '<row r="1"><c r="A1" s="1"><v>46027</v></c><c r="B1" t="inlineStr"><is><t>kho Huế</t></is></c></row>'
+        for kieu in ("<styleSheet", "", "<!DOCTYPE x [<!ENTITY a 'b'>]><x>&a;</x>"):
+            kq = docchu.boc(xlsx(self.d / "c.xlsx", [("T", h)], kieu=kieu), "c.xlsx")
+            self.assertEqual(kq["chu"], "[T]\n46027\tkho Huế", kieu)
+
+
 if __name__ == "__main__":
     unittest.main()

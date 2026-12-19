@@ -1,6 +1,7 @@
 """Bài kiểm 0.12.8 T128-07 – thông tin tệp cho AI, loại lạ (QĐ888, QĐ889): mọi tệp kèm có khối thông tin; tệp nhị phân thêm chuỗi
 chữ đọc được + 256 byte đầu. Không chạy tệp, không đưa byte thô cho AI. Số giả, tên giả."""
 import hashlib
+import random
 import subprocess
 import tempfile
 import unittest
@@ -76,6 +77,37 @@ class KiemThongTin(NenTep):
         self.assertEqual((chu, con), ("b" * docchu.CHUOI_KYTU_TOIDA, True))
         dai = "Đoạn dài giả " * 800   # dài hơn 01 lần khớp: nối lại đủ, không ngắt giữa từ
         self.assertEqual(docchu.chuoi_trong_tep(self.d / self.tep("b.dat", b"\0" + dai.encode() + b"\0")["tep"], 18_000), (dai.strip(), False))
+
+    def test_do_tung_khoi_nho_ket_qua_nhu_do_ca_tep(self):
+        """QA LOI-0128-QA-2: 01 lần dò giữ khóa luồng của Python tới khi xong; dò cả 20 MB làm máy chủ đứng. Mỗi lần dò chỉ xét 01
+        khối nhỏ, kết quả giống hệt dò cả tệp, kể cả đoạn chữ nằm vắt qua mép khối."""
+        K = docchu.CHUOI_KHOI
+        self.assertLessEqual(K, 256 * 1024)
+        nen = random.Random(128)
+        for mau, ma, chu in ((docchu._CHUOI_8, "utf-8", "Đơn hàng giả số 4, kho Bắc Ninh " * 9), (docchu._CHUOI_16, "utf-16-le", "Phiếu nhập giả số 7 kho Huế " * 9)):
+            b = bytearray(nen.randbytes(3 * K + 999))
+            doan = chu.encode(ma)
+            for moc in (K, 2 * K):
+                for lech in (0, 1, 5, 8, len(doan) // 2, len(doan)):
+                    dau = moc - lech
+                    b[dau:dau + len(doan)] = doan
+                    self.assertEqual([m.span() for m in docchu._khop_tung_khoi(mau, bytes(b))], [m.span() for m in mau.finditer(bytes(b))], (ma, moc, lech))
+            b[K - 100:K - 100 + 5 * 4096] = (b"a\0" if ma == "utf-16-le" else b"ab") * (5 * 2048)   # đoạn dài hơn 01 lần khớp, vắt qua mép
+            self.assertEqual([m.span() for m in docchu._khop_tung_khoi(mau, bytes(b))], [m.span() for m in mau.finditer(bytes(b))])
+
+        class Ghi:   # mọi lần dò thật đều qua khối nhỏ
+            def __init__(self, mau):
+                self.mau, self.rong = mau, []
+
+            def finditer(self, b, tu=0, den=None):
+                self.rong.append((len(b) if den is None else min(den, len(b))) - tu)
+                return self.mau.finditer(b, tu, *([] if den is None else [den]))
+        m8, m16 = Ghi(docchu._CHUOI_8), Ghi(docchu._CHUOI_16)
+        with mock.patch.object(docchu, "_CHUOI_8", m8), mock.patch.object(docchu, "_CHUOI_16", m16):
+            docchu.chuoi_trong_tep(self.d / self.tep("phim.mp4", b"\0\0\0\x18ftyp" + nen.randbytes(2 * docchu.MB))["tep"], docchu.CHUOI_KYTU_TOIDA)
+        for m in (m8, m16):
+            self.assertTrue(m.rong)
+            self.assertLessEqual(max(m.rong), K + docchu.CHUOI_MEP)
 
     def test_chu_utf16_co_phan_rieng(self):
         viet = "Bảng kê bán hàng giả"
