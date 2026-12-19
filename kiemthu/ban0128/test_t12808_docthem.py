@@ -11,7 +11,7 @@ from maychu.hethong import loaitep
 from maychu.hethong.mohinh import docchu
 
 OX = "http://schemas." + "openxmlformats" + ".org/"
-NGHIEM = "http://purl." + "oclc.org/ooxml/"
+NGHIEM = "http://purl." + "oclc" + ".org/ooxml/"
 OD = "urn:oasis:names:tc:opendocument:xmlns:"
 KHAI = " ".join(f'xmlns:{t}="{OD}{x}:1.0"' for t, x in (("office", "office"), ("text", "text"), ("table", "table"), ("draw", "drawing")))
 MIME = {"odt": "text", "ods": "spreadsheet"}
