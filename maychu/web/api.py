@@ -12,7 +12,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
+from pydantic import BaseModel, ConfigDict, SecretStr, StrictBool, model_validator
 
 from maychu.dulieu import muigio
 from maychu.dulieu import bomachung, hoso, ketnoi
@@ -971,6 +971,7 @@ class TinMoi(BaseModel):
     tep: list[str] = []   # 0.11.0 PD17 (A31): mã tệp đã tải lên qua A04, chuyển vào thư mục lượt
     muc: str | None = None   # 0.11.0 T8-03: mức suy nghĩ chọn trước tin đầu – chỉ cuộc mới (cuộc đã có đổi qua A27)
     nhanh: StrictBool = False   # 0.11.0 T8-06: Trả lời nhanh chọn trước tin đầu – chỉ cuộc mới; chỉ nhận true / false
+    mk_nen: dict[str, SecretStr] | None = None   # 0.12.8 T128-09: {mã tệp: mật khẩu tệp nén} – chỉ dùng trong lượt, không ghi đâu
     hoc_boqua: dict | None = None   # 0.12.4 T124-13: {bonao, tep: [tên tệp mẻ]} – nút Nhờ AI xử lý, chỉ Chủ, chỉ `nen`
 
 
@@ -2286,16 +2287,17 @@ def gui_tin(body: TinMoi, p: dict = Depends(can_dang_nhap)):
     """N0: `nen` = true → mở 01 lượt chạy nền, trả ngay {hoithoai_id, hoi, luot_id}, trang theo dõi qua luồng sự kiện.
     Không có `nen` → đường đồng bộ cũ, trả {hoithoai_id, hoi, tra_loi} như trước N0 (giữ người gọi cũ)."""
     from maychu.hethong.mohinh import hoc
+    mk_nen = {k: v.get_secret_value() for k, v in (body.mk_nen or {}).items() if k in body.tep} or None
     try:
         if body.hoc_boqua is not None and not body.nen:
             raise HTTPException(400, {"ma": "hoc_boqua_sai"})
         if body.nen:
             kq = trochuyen.bat_luot(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id,
                                     tep=body.tep, muc=body.muc, nhanh=body.nhanh, hoc_boqua=body.hoc_boqua,
-                                    vaitro=p.get("vaitro"))
+                                    vaitro=p.get("vaitro"), mk_nen=mk_nen)
         else:
             kq = trochuyen.gui(body.hoithoai_id, p["nguoidung_id"], body.noidung, mohinh_id=body.mohinh_id, tep=body.tep,
-                               muc=body.muc, nhanh=body.nhanh)
+                               muc=body.muc, nhanh=body.nhanh, mk_nen=mk_nen)
         if body.nhanh and body.hoithoai_id is None and not kq.get("trung"):   # T8-06: bảng 12 – như A27 bật Trả lời nhanh
             ghi_f04(luot.LOAI, "tra_loi_nhanh", f"bật trả lời nhanh@{kq['hoithoai_id']}", nguoi_id=p["nguoidung_id"])
         return kq

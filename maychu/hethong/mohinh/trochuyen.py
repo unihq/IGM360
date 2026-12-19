@@ -29,7 +29,7 @@ from urllib.parse import unquote
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, suviec, timchu
 from maychu.hethong import loaitep
-from maychu.hethong.mohinh import bonao_chen, bonao_tep, congai, khungthumuc, docchu, hangcho, kho_chen, kho_congcu, kynang, lichsu, loidan, luot
+from maychu.hethong.mohinh import bonao_chen, bonao_tep, congai, khungthumuc, docchu, giainen, hangcho, kho_chen, kho_congcu, kynang, lichsu, loidan, luot
 
 log = logging.getLogger("igm360.trochuyen")
 
@@ -192,7 +192,8 @@ def dat_tep_cho(cho: Path, tep: Path, ma: str, ten: str, co: int) -> dict:
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"ten": ten, "co": co}, f, ensure_ascii=False)
     os.replace(tam, cho / f"{ma}.json")
-    return {"ma_tep": ma, "ten": ten, "co": co}
+    # T128-09: `can_mk` chỉ có khi tệp .zip cần mật khẩu mở được ở đây – màn hiện ô mật khẩu đúng lúc
+    return {"ma_tep": ma, "ten": ten, "co": co, **({"can_mk": True} if giainen.can_mat_khau(cho / ma) else {})}
 
 
 def thumuc_cho_cua(nguoidung_id: str, thumuc=None) -> Path:
@@ -235,6 +236,8 @@ def _chuyen_tep(ds: list[dict], thu_muc_luot: Path) -> None:
             pass
 
 
+NEN_DOC_TOIDA = 30     # T128-09 (CTO đặt, QĐ723): số mục Word / Excel / PDF… của 01 tệp nén bóc chữ sẵn mỗi lượt
+NEN_DONG_TOIDA = 150   # số dòng danh sách tệp trong câu gửi AI; mục còn lại xem bản chữ của tệp nén
 ANH_XEM = frozenset(("png", "jpg", "webp", "gif"))   # ảnh Claude tự mở bằng Read
 
 
@@ -280,78 +283,163 @@ def _thong_tin_tep(t: dict, loai: str | None, nap: dict | None) -> str:
     return s + (C["tt_nap"].format(luc=nap["luc"], nguoi=nap["nguoi"] or C["tt_chuaro"]) if nap else "")
 
 
-def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None) -> dict | None:
+def _doc_mot(t: dict, loai: str | None, thu_muc_luot: Path) -> dict:
+    """Đọc chữ 01 tệp trong thư mục lượt → {chu, bao, ban_chu (bản chữ cạnh tệp), nguon (tệp công cụ đọc theo đoạn)}."""
+    p = thu_muc_luot / t["tep"]
+    ban_chu, da_chep = t["ma_tep"] + ".chu.txt", False
+    if loaitep.la_chu(loai):
+        (chu, da_chep), bao = _doc_chu_kem(p, thu_muc_luot / ban_chu), []
+        can_ban = da_chep
+        if chu is None:
+            chu, bao, can_ban = _doc_tep_kem(p, t["ten"], None)
+    else:
+        chu, bao, can_ban = _doc_tep_kem(p, t["ten"], loai)
+    return _ghi_ban(thu_muc_luot, ban_chu if can_ban and chu else None, chu, bao, da_chep, None if can_ban else t["tep"])
+
+
+def _ghi_ban(thu_muc_luot: Path, ban_chu: str | None, chu, bao: list[str], da_chep: bool, goc: str | None) -> dict:
+    if ban_chu and not da_chep:
+        try:
+            (thu_muc_luot / ban_chu).write_text(chu, encoding="utf-8")
+        except OSError:
+            ban_chu = None
+    return {"chu": chu, "bao": bao, "ban_chu": ban_chu, "nguon": ban_chu or (goc if chu else None)}
+
+
+def _khoi_chen(t: dict, d: dict) -> str:
+    """Khối chữ 01 tệp chèn vào câu cho nguồn không tự mở tệp: cắt đúng 100.000 ký tự + câu báo cắt (PD19)."""
+    C = docchu.CHU_DINHKEM
+    khoi, chu = [C["chen_dau"].format(ten=t["ten"])], d["chu"]
+    if chu:
+        khoi.append(chu[:CAT_CODEX])
+        if len(chu) > CAT_CODEX:
+            khoi.append(C["cat_codex"].format(ten=t["ten"]))
+    elif not d["bao"]:
+        khoi.append(C["chen_khong_chu"])
+    return "\n".join(khoi + d["bao"])
+
+
+def _dong_cc(t: dict, d: dict, thu_muc_luot: Path) -> dict | None:
+    """Dòng bảng tệp cho công cụ `igm360_doc_tep`; không đọc được bản chữ → None (vẫn chèn)."""
+    try:
+        return {"tep": t["tep"], "ten": t["ten"], "nguon": d["nguon"], "n": len(docchu.doc_het(thu_muc_luot / d["nguon"]))} if d["nguon"] else None
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+
+
+def _giai_nen(t: dict, loai: str, thu_muc_luot: Path, mk: str | None) -> tuple[dict, list[tuple[dict, str | None]]]:
+    """T128-09: tệp nén kèm câu hỏi → (chữ của chính tệp nén = danh sách mục, các mục đã giải dạng tệp kèm). Mật khẩu `mk` chỉ đi
+    vào `giainen.giai`, không vào chữ, câu báo, nhật ký."""
+    C, ten = docchu.CHU_DINHKEM, t["ten"]
+    kq = giainen.giai(thu_muc_luot / t["tep"], ten, loai, thu_muc_luot, t["ma_tep"], mk)
+    muc, mo = kq["muc"], [m for m in kq["muc"] if m["tep"]]
+    bao = [C["nen_loi_" + kq["loi"]].format(ten=ten)] if kq["loi"] else []
+    for ma in ("mat_khau", "mk_sai", "mk_khac", "het_gio"):
+        n = sum(m["ghi"] == ma for m in muc)
+        if n:
+            bao.append(C["nen_bao_" + ma].format(ten=ten, n=docchu._so(n)))
+    dong = [C["nen_dau" if mo else "nen_dau_0"].format(ten=ten, n=docchu._so(len(muc)), k=docchu._so(len(mo)))]
+    for m in muc:
+        co = docchu._so(m["co"])
+        if m["tep"]:
+            dong.append(C["nen_dong"].format(ten=m["ten"], loai=loaitep.ten_loai(m["loai"]), co=co, tep=m["tep"]))
+        elif m["ghi"]:
+            dong.append(C["nen_dong_0"].format(ten=m["ten"], co=co, ghi=C["nen_" + m["ghi"]]))
+        else:
+            dong.append(f"- {m['ten']} ({co} byte)")
+    d = _ghi_ban(thu_muc_luot, t["ma_tep"] + ".chu.txt", "\n".join(dong), bao, False, None)
+    return d, [({"ma_tep": ".".join(m["tep"].split(".")[:2]), "ten": f"{ten} › {m['ten']}", "co": m["co"], "tep": m["tep"]}, m["loai"]) for m in mo]
+
+
+def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, mk: dict | None = None, cau: str = "") -> dict | None:
     """PD18–PD20: bóc chữ Word / Excel / PDF (bản chữ `<băm>.chu.txt` đặt cạnh tệp gốc), ghép {ds, chen}:
     `ds` – danh sách tệp cho Claude (tự mở trong thư mục lượt); `chen` – chữ tệp chèn vào câu cho Codex, mỗi tệp cắt đúng
     100.000 ký tự + câu báo cắt. Lỗi 01 tệp không làm hỏng lượt (docchu luôn trả câu báo).
     P13 T3-05: `chen_cc` – chữ chèn cho Codex app-server có công cụ (tệp > 20.000 ký tự thay bằng câu N26); `cc` – bảng tệp
     công cụ `igm360_doc_tep` đọc được (chỉ tệp của lượt này).
-    T128-07: cuối cả 03 phần có khối thông tin mọi tệp; `nap` {mã băm: {luc, nguoi}} – tệp từng nạp ở Cổng nạp."""
+    T128-07: cuối cả 03 phần có khối thông tin mọi tệp; `nap` {mã băm: {luc, nguoi}} – tệp từng nạp ở Cổng nạp.
+    T128-09: tệp nén được giải 01 tầng, mỗi mục đọc như 01 tệp kèm; chữ các mục của 01 tệp nén cộng lại chèn tối đa 100.000 ký tự,
+    đọc sẵn tối đa `NEN_DOC_TOIDA` mục (mục có tên trong câu hỏi `cau` trước). `mk` {mã băm: mật khẩu}."""
     if not ds:
         return None
     C = docchu.CHU_DINHKEM
     dong, chen, chen_cc, cc, tt = [C["ds_dau"]], [], [], [], [C["tt_dau"]]
+
+    def dong_ds(t, d):
+        dong.append(C["ds_dong"].format(ten=t["ten"], tep=t["tep"]) + (C["ds_ban_chu"].format(tep=d["ban_chu"]) if d["ban_chu"] else ""))
+        dong.extend("  " + b for b in d["bao"])
+
+    def ghep_cc(t, d, khoi):
+        """P13 T3-05 cách (6) (QĐ725 (5); CPO P13-C6): Codex app-server có công cụ – tệp > 20.000 ký tự không chèn, câu N26 thay chỗ
+        chèn (câu báo bóc chữ giữ), AI đọc theo đoạn từ bản chữ / tệp chữ. Không đọc được bản chữ → vẫn chèn."""
+        x = _dong_cc(t, d, thu_muc_luot) if d["chu"] and len(d["chu"]) > docchu.NGUONG_CONGCU else None
+        if x:
+            cc.append(x)
+        return "\n".join([docchu.cau_thay_chen(x), *d["bao"]]) if x else khoi
+
     for t in ds:
-        p = thu_muc_luot / t["tep"]
         try:
-            loai = loaitep.nhan_dien(p, t["ten"])
+            loai = loaitep.nhan_dien(thu_muc_luot / t["tep"], t["ten"])
         except Exception:  # noqa: BLE001 - không nhận diện được thì theo đuôi tên tệp như trước
             log.warning("Chưa nhận diện được loại tệp đính kèm", exc_info=True)
             loai = None
         tt.append(_thong_tin_tep(t, loai, (nap or {}).get(t["ma_tep"])))
-        ban_chu, da_chep = t["ma_tep"] + ".chu.txt", False
-        if loaitep.la_chu(loai):
-            (chu, da_chep), bao = _doc_chu_kem(p, thu_muc_luot / ban_chu), []
-            can_ban = da_chep
-            if chu is None:
-                chu, bao, can_ban = _doc_tep_kem(p, t["ten"], None)
+        muc = []
+        if loai in giainen.LOAI:
+            d, muc = _giai_nen(t, loai, thu_muc_luot, (mk or {}).get(t["ma_tep"]))
         else:
-            chu, bao, can_ban = _doc_tep_kem(p, t["ten"], loai)
-        if not (can_ban and chu):
-            ban_chu = None
-        elif not da_chep:
-            try:
-                (thu_muc_luot / ban_chu).write_text(chu, encoding="utf-8")
-            except OSError:
-                ban_chu = None
-        dong.append(C["ds_dong"].format(ten=t["ten"], tep=t["tep"]) + (C["ds_ban_chu"].format(tep=ban_chu) if ban_chu else ""))
-        dong += ["  " + b for b in bao]
-        khoi = [C["chen_dau"].format(ten=t["ten"])]
-        if chu:
-            khoi.append(chu[:CAT_CODEX])
-            if len(chu) > CAT_CODEX:
-                khoi.append(C["cat_codex"].format(ten=t["ten"]))
-        elif not bao:
-            khoi.append(C["chen_khong_chu"])
-        khoi += bao
-        chen.append("\n".join(khoi))
-        # P13 T3-05 cách (6) (QĐ725 (5); CPO P13-C6): Codex app-server có công cụ – tệp > 20.000 ký tự không chèn, câu N26
-        # thay chỗ chèn (câu báo bóc chữ giữ), AI đọc theo đoạn từ bản chữ / tệp chữ. Không đọc được bản chữ → vẫn chèn.
-        nguon = ban_chu if can_ban else (t["tep"] if chu else None)
-        n = None
-        if chu and len(chu) > docchu.NGUONG_CONGCU and nguon:
-            try:
-                n = len(docchu.doc_het(thu_muc_luot / nguon))
-            except (OSError, UnicodeDecodeError, ValueError):
-                n = None
-        if n:
-            d = {"tep": t["tep"], "ten": t["ten"], "nguon": nguon, "n": n}
-            cc.append(d)
-            chen_cc.append("\n".join([docchu.cau_thay_chen(d), *bao]))
-        else:
-            chen_cc.append(chen[-1])
+            d = _doc_mot(t, loai, thu_muc_luot)
+        dong_ds(t, d)
+        chen.append(_khoi_chen(t, d))
+        chen_cc.append(ghep_cc(t, d, chen[-1]))
+        if not muc:
+            continue
+        hoi = cau.lower()
+        muc.sort(key=lambda m: m[0]["ten"].rsplit("/", 1)[-1].rsplit("› ", 1)[-1].lower() not in hoi)
+        da_doc, con, con_cc, bo, bo_cc = 0, CAT_CODEX, CAT_CODEX, 0, 0
+        for m, lm in muc:
+            la_chu = loaitep.la_chu(lm)
+            if not la_chu and f".{lm}" not in docchu.LOAI_HOI:
+                if lm in ANH_XEM and len(dong) < NEN_DONG_TOIDA:
+                    dong_ds(m, {"ban_chu": None, "bao": []})
+                continue
+            if not la_chu and da_doc >= NEN_DOC_TOIDA:
+                bo, bo_cc = bo + 1, bo_cc + 1
+                continue
+            da_doc += not la_chu
+            d = _doc_mot(m, lm, thu_muc_luot)
+            if len(dong) < NEN_DONG_TOIDA:
+                dong_ds(m, d)
+            khoi = _khoi_chen(m, d)
+            if len(khoi) <= con:
+                con -= len(khoi)
+                chen.append(khoi)
+            else:
+                bo += 1
+            k_cc = ghep_cc(m, d, khoi)
+            if len(k_cc) <= con_cc:
+                con_cc -= len(k_cc)
+                chen_cc.append(k_cc)
+            else:
+                bo_cc += 1
+                if k_cc is khoi and (x := _dong_cc(m, d, thu_muc_luot)):
+                    cc.append(x)
+        for n, ra in ((bo, chen), (bo_cc, chen_cc)):
+            if n:
+                ra.append(C["nen_con"].format(ten=t["ten"], n=docchu._so(n)))
     khoi_tt = "\n".join(tt)
     return {"ds": "\n".join([*dong, khoi_tt]), "chen": "\n\n".join([*chen, khoi_tt]), "chen_cc": "\n\n".join([*chen_cc, khoi_tt]), "cc": cc}
 
 
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
              nghe: bool = True, tep: list | None = None, muc: str | None = None, nhanh: bool = False,
-             hoc_boqua: dict | None = None, vaitro: str | None = None) -> dict:
+             hoc_boqua: dict | None = None, vaitro: str | None = None, mk_nen: dict | None = None) -> dict:
     """Mở 01 lượt: ghi G02 `dangchay` → tin hỏi (thứ tự CDA (4)) rồi chạy nền, trả ngay {hoithoai_id, hoi, luot_id}.
     0.12.4 T124-13: `hoc_boqua` {bonao, tep} (nút Nhờ AI xử lý) → khối ẩn 01 lượt ghép vào khung bộ não, không lưu vào tin;
     kiểm trước mọi ghi (`hoc.kiem_nho_ai` – lỗi `hoc.LoiHoc`).
     `nghe`: lượt có người nghe (trang mở luồng sự kiện) thì đọc dần đầu ra CLI. Cuộc đang có lượt chạy thì trả lượt đó.
-    0.11.0 PD16, PD17: `tep` = mã tệp đã tải lên (A04) → tạo thư mục lượt, chuyển tệp vào, ghi `tep_json` của tin hỏi."""
+    0.11.0 PD16, PD17: `tep` = mã tệp đã tải lên (A04) → tạo thư mục lượt, chuyển tệp vào, ghi `tep_json` của tin hỏi.
+    T128-09: `mk_nen` {mã tệp: mật khẩu tệp nén} chỉ truyền thẳng cho luồng của lượt này, không ghi ở đâu."""
     from maychu.hethong import capnhat
     noidung = (noidung or "").strip()
     if not noidung:
@@ -433,7 +521,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         lt.nghe = congai.Nghe(lt.phat)
     lt.phat("bat_dau", luot_id=lt.id, hoithoai_id=hoithoai_id)
     lt.luong = threading.Thread(target=_chay_luot, args=(lt, hoi, cau, mohinh_id, thumuc, ds_tep),
-                                kwargs={"ls": goi_ls, "kem_bonao": kem}, daemon=True, name="igm360-luot-" + lt.id)
+                                kwargs={"ls": goi_ls, "kem_bonao": kem, "mk_nen": mk_nen}, daemon=True, name="igm360-luot-" + lt.id)
     lt.luong.start()
     try:   # 0.12.4 T124-04 (QĐ804): xét 03 điểm kích hoạt mẻ học – lỗi không làm hỏng lượt
         from maychu.hethong.mohinh import hoc
@@ -862,7 +950,7 @@ def _truoc_luot(lt, hoi: dict, cau: str, ls: dict, mohinh_id, thumuc) -> tuple[s
 
 
 def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None = None, tiep: dict | None = None,
-               ls: dict | None = None, kem_bonao: str | None = None) -> None:
+               ls: dict | None = None, kem_bonao: str | None = None, mk_nen: dict | None = None) -> None:
     """Luồng nền của 01 lượt. Ghi tin đúng 01 lần (CDA (3)), rồi mới đóng G02 (CDA (4)), rồi rời sổ (S1).
     `tiep` (P19 PD81): lượt chạy tiếp sau khi bấm duyệt {luot_goc, nguon_id, ma_phien, nguon_cu}.
     `ls` (P13 T3-01): gói lịch sử thuần – `truoc_luot` → gọi `congai.goi` kèm `lichsu` → `sau_luot` (lượt chạy tiếp: không mang)."""
@@ -874,7 +962,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             if ds_tep:   # PD18–PD20; T128-07: giờ nạp, người nạp của tệp từng nạp ở Cổng nạp
                 from maychu.hethong import congnap
                 nap = congnap.thong_tin_nap([t["ma_tep"] for t in ds_tep], lt.nguoidung_id, thumuc)
-                tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc), nap)
+                tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc), nap, mk_nen, hoi.get("noidung") or "")
             them = {"luot_goc": tiep["luot_goc"], "nguon_tiep": tiep["nguon_id"], "ma_phien": tiep["ma_phien"],
                     "mohinh_tiep": tiep.get("mohinh")} if tiep else {}
             if ls is not None and not tiep:
@@ -1028,10 +1116,10 @@ def _mo_cau_cho(hoithoai_id: str, thumuc=None) -> dict | None:
 
 
 def gui(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
-        tep: list | None = None, muc: str | None = None, nhanh: bool = False) -> dict:
+        tep: list | None = None, muc: str | None = None, nhanh: bool = False, mk_nen: dict | None = None) -> dict:
     """Đường đồng bộ (không người nghe): mở lượt rồi chờ xong, trả {hoithoai_id, hoi, tra_loi} như trước N0.
     `mohinh_id`: mô hình anh ghim cho cuộc này (GĐ 1 trình duyệt nhớ, gửi kèm mỗi tin; QĐ180). `tep`: PD17."""
-    kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False, tep=tep, muc=muc, nhanh=nhanh)
+    kq = bat_luot(hoithoai_id, nguoidung_id, noidung, thumuc, mohinh_id, nghe=False, tep=tep, muc=muc, nhanh=nhanh, mk_nen=mk_nen)
     lt = luot.lay(kq["luot_id"], nguoidung_id)
     if lt is None or kq.get("trung"):
         raise DangTraLoi(hoso.ghep_xungho("AI đang trả lời câu hỏi trước. {Gọi} gửi câu mới khi câu trả lời xong",   # QĐ358 (N2 câu 1)
