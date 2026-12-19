@@ -8870,10 +8870,10 @@ function cgnTheoDoi() {
   if (CGN.quan) CGN.quan.disconnect(); const t = $('#cgn-ds [data-cgn-tai]'); if (!t || typeof IntersectionObserver === 'undefined') return;
   CGN.quan = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) cgnThemTrang(); }, {root: S.xem === 'mb' ? null : $('#cgn-ds .bmv-cuon')}); CGN.quan.observe(t); }
 function cgnCaoMan() {   // trang cao tới đáy vùng cuộn, danh sách cuộn bên trong (máy tính); điện thoại cuộn cả trang – như bmcCao
-  const p = $('#p04'); if (!p || p.hidden) return; p.style.height = ''; if (S.xem === 'mb') return;
+  const p = $('#p04'); if (!p || p.hidden) return; p.style.height = p.style.minHeight = ''; if (S.xem === 'mb') return;
   let vc = p.parentElement; while (vc && vc !== document.body) { const o = getComputedStyle(vc).overflowY; if (o === 'auto' || o === 'scroll') break; vc = vc.parentElement; }
   const r = vc && vc !== document.body ? vc.getBoundingClientRect() : null, day = r ? r['top'] + vc.clientTop + vc.clientHeight - parseFloat(getComputedStyle(vc).paddingBottom) : innerHeight;
-  p.style.height = Math.max(day - p.getBoundingClientRect()['top'], CGN.mot ? 760 : 480) + 'px'; const c = $('#cgn-ds .bmv-cuon'); if (c && c.onscroll) c.onscroll(); }
+  p.style[CGN.mot ? 'minHeight' : 'height'] = Math.max(day - p.getBoundingClientRect()['top'], CGN.mot ? 760 : 480) + 'px'; const c = $('#cgn-ds .bmv-cuon'); if (c && c.onscroll) c.onscroll(); }
 // ---- nạp tệp: thân yêu cầu = byte tệp, đầu báo x-ten-tep, 02 tệp cùng lúc
 function cgnNhan(ds) {
   if (!ds.length || !cgnDaNoi()) return;

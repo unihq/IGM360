@@ -207,7 +207,8 @@ def cham_m36(g):
 
 
 def cham_m37(g):
-    """Màn Cổng nạp: 04 ô đếm cùng cỡ, thẳng hàng; 24 lô; không tràn; nút điện thoại cao từ 44 px; hộp Xem trước nằm trọn màn, đủ 20 hàng."""
+    """Màn Cổng nạp: 04 ô đếm cùng cỡ, thẳng hàng; 24 lô; không tràn; nút điện thoại cao từ 44 px; hộp Xem trước nằm trọn màn, đủ 20 hàng;
+    điện thoại cuộn hết trang: dòng cuối nằm trên thanh tab, đầu màn đứng yên (QĐ681)."""
     if g.get("loi_man"):
         return [g["loi_man"]]
     kq, o4 = [], g.get("o4") or []
@@ -222,6 +223,13 @@ def cham_m37(g):
         kq.append(f"tràn ngang: trang {g.get('tran')}, khối {g.get('tran_o')}")
     if g.get("mb"):
         kq += [f"nút {n[0]} cao {n[2]} px (cần từ 44)" for n in g.get("nut") or [] if n[2] < 44]
+        d = g.get("day") or {}
+        if not d.get("cuon"):
+            kq.append("ca rỗng: 24 lô mà trang không cuộn được")
+        elif d["cuoi"] > d["tab"]:
+            kq.append(f"cuộn hết trang: dòng cuối {d['cuoi']} khuất dưới thanh tab {d['tab']}")
+        if d.get("cuon") and abs(d["dau"][0] - d["dau"][1]) > 1:
+            kq.append(f"cuộn hết trang: đầu màn trôi {d['dau'][0]} → {d['dau'][1]}")
     h = g.get("hop")
     if not h or h[0] < 0 or h[1] < 0 or h[0] + h[2] > g["W"] + 1 or h[1] + h[3] > g["cao"] + 1 or g.get("bang") != 20:
         kq.append(f"hộp Xem trước {h} (màn {g['W']} × {g['cao']}), {g.get('bang')} hàng (cần 20)")

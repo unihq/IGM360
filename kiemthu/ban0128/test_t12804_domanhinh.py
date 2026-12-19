@@ -9,7 +9,7 @@ from kiemthu.giaodien import maythu_ci
 
 def so_do(**doi):
     g = {"W": 390, "cao": 844, "mb": True, "hang": 24, "bang": 20, "tran": False, "tran_o": [], "hop": [0, 0, 390, 844],
-         "o4": [[14, 388, 165, 87], [187, 388, 165, 87], [14, 483, 165, 87], [187, 483, 165, 87]], "nut": [["Chọn tệp", 120, 44]]}
+         "o4": [[14, 388, 165, 87], [187, 388, 165, 87], [14, 483, 165, 87], [187, 483, 165, 87]], "nut": [["Chọn tệp", 120, 44]], "day": {"cuon": 900, "cuoi": 759, "tab": 784, "dau": [0, 0]}}
     return {"ten": "M37_congnap", "kho": "390x844", "chedo": "sang", "gt": {**g, **doi}}
 
 
@@ -36,7 +36,10 @@ class KiemChamM37(unittest.TestCase):
                               ("ô khác cỡ", {"o4": o4[:3] + [[187, 483, 150, 87]]}, "khác cỡ"),
                               ("ô lệch hàng", {"o4": o4[:3] + [[187, 490, 165, 87]]}, "lệch hàng"),
                               ("tràn", {"tran": True}, "tràn ngang"), ("nút thấp", {"nut": [["Chọn tệp", 120, 27.5]]}, "cần từ 44"),
-                              ("hộp ra ngoài màn", {"hop": [0, 0, 420, 844]}, "hộp Xem trước"), ("hộp thiếu hàng", {"bang": 3}, "hộp Xem trước")):
+                              ("hộp ra ngoài màn", {"hop": [0, 0, 420, 844]}, "hộp Xem trước"), ("hộp thiếu hàng", {"bang": 3}, "hộp Xem trước"),
+                              ("đáy trang khuất", {"day": {"cuon": 900, "cuoi": 843, "tab": 784, "dau": [0, 0]}}, "khuất dưới thanh tab"),
+                              ("đầu màn trôi", {"day": {"cuon": 900, "cuoi": 759, "tab": 784, "dau": [0, -59]}}, "đầu màn trôi"),
+                              ("trang không cuộn", {"day": None}, "không cuộn được")):
             with self.subTest(ten):
                 loi = maythu_ci.cham("M32", so_do(**doi))
                 self.assertEqual(len(loi), 1, loi)

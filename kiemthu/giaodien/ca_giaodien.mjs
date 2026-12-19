@@ -1195,7 +1195,7 @@ const DO_M36 = `(() => { const k = document.querySelector('#p08 .tc-rong'); if (
   return {khe: c.slice(1).map((r, i) => Math.round((r['top'] - c[i].bottom) * 10) / 10), mau: Math.round(m.width), mau_tran: m.left < b.left - 1 || m.right > b.right + 1 || document.documentElement.scrollWidth > innerWidth + 1, cao: Math.round(b.height), W: innerWidth, khoi: giua(k), than: giua(t), con: [...k.children].map(e => [e.className || e.tagName, giua(e)]), tran: k.scrollWidth > k.clientWidth + 1}; })()`;
 
 // M37 (0.12.8 T128-04; QĐ898, QĐ899, QĐ678): màn Cổng nạp – 24 lô giả đặt ngay trên trang, không gọi Drive: 04 ô đếm thẳng hàng cùng cỡ, không tràn,
-// nút đủ lớn để bấm, hộp Xem trước nằm trọn màn
+// nút đủ lớn để bấm, hộp Xem trước nằm trọn màn; điện thoại cuộn hết trang: dòng cuối nằm trên thanh tab, đầu màn đứng yên (QĐ681)
 const VAO_M37 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); await ngu(500); CGN.lan++;
   const N = ['a', 'b', 'c'], T = ['xlsx', 'pdf', 'zip'], ds = Array.from({length: 24}, (_, i) => ({lonap_id: 'GIA' + i, ten_hienthi: 'Bangke_Doisoat_Donvi_Vanchuyen_Quy' + i + '.' + T[i % 3], nhom: N[i % 3], dinhdang: T[i % 3], co_byte: 4096 * (i + 1), tao_luc: Date.now() - i * 60000, trangthai_day: i % 8 === 7 ? 'loi' : 'da_day', nguoi: 'nguoi_gia'}));
   CGN.d = {ds, tong: 24, dem: {a: 8, b: 8, c: 8}, drive: true}; CGN.ds = ds; CGN.het = true; veCgn(); await ngu(400); })()`;
@@ -1203,6 +1203,12 @@ const DO_M37 = `(async () => { const p = document.querySelector('#p04'); if (!p 
   const o = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r['top']), Math.round(r.width), Math.round(r.height)]; }, thay = e => e.getClientRects().length > 0;
   const kq = {W: innerWidth, mb: S.xem === 'mb', o4: [...p.querySelectorAll('#cgn-o4 .cgn-o')].map(o), hang: p.querySelectorAll('[data-cgn-hang]').length, tran: document.documentElement.scrollWidth > innerWidth + 1,
     tran_o: [...p.querySelectorAll('.the, .cgn-o')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className), nut: [...p.querySelectorAll('button')].filter(thay).map(e => [e.getAttribute('aria-label') || e.innerText.trim().slice(0, 30), ...o(e).slice(2)])};
+  if (kq.mb) { const dm = document.querySelector('.thanh-tren'), tab = document.querySelector('nav.tab-duoi'), truoc = dm.getBoundingClientRect()['top'];
+    const cuon = [document.scrollingElement, ...document.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 2 && (e === document.scrollingElement || /(auto|scroll)/.test(getComputedStyle(e).overflowY)) && e.contains(p));
+    cuon.forEach(e => { e.scrollTop = e.scrollHeight; }); await new Promise(r => setTimeout(r, 400));
+    const la = [...p.querySelectorAll('*')].filter(e => thay(e) && !e.children.length).map(e => e.getBoundingClientRect().bottom);
+    kq.day = {cuon: Math.round(cuon.reduce((a, e) => Math.max(a, e.scrollTop), 0)), cuoi: Math.round(Math.max(...la)), tab: Math.round(tab.getBoundingClientRect()['top']), dau: [Math.round(truoc), Math.round(dm.getBoundingClientRect()['top'])]};
+    cuon.forEach(e => { e.scrollTop = 0; }); await new Promise(r => setTimeout(r, 200)); }
   CGN.xem = {r: CGN.ds[0], i: 0, kq: {nhom: 'a', loi_tep: null, cat_xem: false, tong_sheet: 1, sheet: [{ten: 'Trang 1', hang: Array.from({length: 20}, (_, i) => Array.from({length: 12}, (_, c) => i ? String(i * c) : 'Cột ' + c)), so_hang: Array.from({length: 20}, (_, i) => i + 1), loi: [], so_loi: 0, loi_trang: null, cat_xem: false}]}};
   cgnHop(CGN.ds[0], true, '<div class="cgn-xem" id="cgn-xem"></div>'); cgnVeXem(); await new Promise(r => setTimeout(r, 400));
   const h = document.querySelector('#cgn-lop .cgn-hop'); kq.hop = h && thay(h) ? o(h) : null; kq.cao = innerHeight; kq.bang = p.ownerDocument.querySelectorAll('#cgn-xem tbody tr').length; dongHop(); return kq; })()`;
