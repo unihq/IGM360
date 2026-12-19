@@ -312,7 +312,14 @@ def _ghi_ban(thu_muc_luot: Path, ban_chu: str | None, chu, bao: list[str], da_ch
     return {"chu": chu, "bao": bao, "ban_chu": ban_chu, "nguon": ban_chu or (goc if chu else None)}
 
 
-def _khoi_chen(t: dict, d: dict) -> str:
+def _cau_anh_bo(anh: list[str]) -> str:
+    """T128-10: dòng máy chủ ghi cuối câu trả lời khi nguồn trả lời không mở được ảnh đính kèm."""
+    C = docchu.CHU_DINHKEM
+    ten = ", ".join(anh[:3]) + (" " + C["anh_con"].format(n=docchu._so(len(anh) - 3)) if len(anh) > 3 else "")
+    return C["anh_bo"].format(ten=ten)
+
+
+def _khoi_chen(t: dict, d: dict, anh: bool = False) -> str:
     """Khối chữ 01 tệp chèn vào câu cho nguồn không tự mở tệp: cắt đúng 100.000 ký tự + câu báo cắt (PD19)."""
     C = docchu.CHU_DINHKEM
     khoi, chu = [C["chen_dau"].format(ten=t["ten"])], d["chu"]
@@ -321,7 +328,7 @@ def _khoi_chen(t: dict, d: dict) -> str:
         if len(chu) > CAT_CODEX:
             khoi.append(C["cat_codex"].format(ten=t["ten"]))
     elif not d["bao"]:
-        khoi.append(C["chen_khong_chu"])
+        khoi.append(C["chen_anh" if anh else "chen_khong_chu"])
     return "\n".join(khoi + d["bao"])
 
 
@@ -369,7 +376,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
     if not ds:
         return None
     C = docchu.CHU_DINHKEM
-    dong, chen, chen_cc, cc, tt = [C["ds_dau"]], [], [], [], [C["tt_dau"]]
+    dong, chen, chen_cc, cc, tt, anh = [C["ds_dau"]], [], [], [], [C["tt_dau"]], []
 
     def dong_ds(t, d):
         dong.append(C["ds_dong"].format(ten=t["ten"], tep=t["tep"]) + (C["ds_ban_chu"].format(tep=d["ban_chu"]) if d["ban_chu"] else ""))
@@ -396,7 +403,9 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
         else:
             d = _doc_mot(t, loai, thu_muc_luot)
         dong_ds(t, d)
-        chen.append(_khoi_chen(t, d))
+        if loai in ANH_XEM:
+            anh.append(t["ten"])
+        chen.append(_khoi_chen(t, d, loai in ANH_XEM))
         chen_cc.append(ghep_cc(t, d, chen[-1]))
         if not muc:
             continue
@@ -406,8 +415,10 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
         for m, lm in muc:
             la_chu = loaitep.la_chu(lm)
             if not la_chu and f".{lm}" not in docchu.LOAI_HOI:
-                if lm in ANH_XEM and len(dong) < NEN_DONG_TOIDA:
-                    dong_ds(m, {"ban_chu": None, "bao": []})
+                if lm in ANH_XEM:
+                    anh.append(m["ten"])
+                    if len(dong) < NEN_DONG_TOIDA:
+                        dong_ds(m, {"ban_chu": None, "bao": []})
                 continue
             if not la_chu and da_doc >= NEN_DOC_TOIDA:
                 bo, bo_cc = bo + 1, bo_cc + 1
@@ -434,7 +445,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
             if n:
                 ra.append(C["nen_con"].format(ten=t["ten"], n=docchu._so(n)))
     khoi_tt = "\n".join(tt)
-    return {"ds": "\n".join([*dong, khoi_tt]), "chen": "\n\n".join([*chen, khoi_tt]), "chen_cc": "\n\n".join([*chen_cc, khoi_tt]), "cc": cc}
+    return {"ds": "\n".join([*dong, khoi_tt]), "chen": "\n\n".join([*chen, khoi_tt]), "chen_cc": "\n\n".join([*chen_cc, khoi_tt]), "cc": cc, "anh": anh}
 
 
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
@@ -885,6 +896,8 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
         chu, xungho = _hoc_xungho(kq["chu"], nguoidung_id, thumuc)   # PD08: bỏ khối ẩn TRƯỚC khi lưu tin
         boc = _boc_kynang(chu, kq.get("chu_du"))   # P21 PD100: cắt khối kỹ năng TRƯỚC khi ghi H08 + chỉ mục tìm chữ
         chu, chon = _tach_chon_nhanh(boc[0])   # T7-03 PD58: khối nút chọn nhanh không vào H08 / chỉ mục / lịch sử gửi AI
+        if kq.get("anh_bo"):
+            chu = chu.rstrip() + "\n\n" + kq["anh_bo"]
         phu = {"luot_goc": luot_goc} if tep_ai else {}
         if chon:
             phu["chon_nhanh"] = chon   # CDA 38.4 điểm 2: lựa chọn ở `phu_json` của chính tin AI – tải lại cuộc vẫn có
@@ -1011,6 +1024,8 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
             hangcho.dung_het(lt.hoithoai_id, hangcho.BAO_LOI if chan else hangcho.BAO_DUNG)   # T8-04 (CDA 50 (5)): giữ, không tự chạy
             lt.phat("dung", tra_loi=tl, **({"ly_do": str(e)} if chan else {}))
             return
+        if tep_goi and tep_goi["anh"] and kq.get("loai_nguon") not in (None, "goi_claude"):   # T128-10: không im lặng bỏ ảnh
+            kq["anh_bo"] = _cau_anh_bo(tep_goi["anh"])
         luot_goc = (tiep or {}).get("luot_goc")
         co_tep = bool(ds_tep) or (tiep or {}).get("co_tep") is True   # P21 N-C4a-2: có tệp đính kèm trong chuỗi lượt
         web_cu = (tiep or {}).get("tra_web") is True                   # P21 N-C4a-2: lượt trước của chuỗi đã tra web

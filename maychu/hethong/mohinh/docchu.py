@@ -60,6 +60,10 @@ CHU_DINHKEM = {
     "ds_ban_chu": " (bản chữ: {tep})",
     "chen_dau": "Tệp đính kèm {ten}:",
     "chen_khong_chu": "(Tệp này không có chữ để gửi.)",
+    # 0.12.8 T128-10: nguồn trả lời không mở được ảnh – câu gửi AI, dòng máy chủ ghi cuối câu trả lời. TẠM, chờ CDO
+    "chen_anh": "(Đây là ảnh, mô hình này không xem được. Không đoán nội dung ảnh.)",
+    "anh_bo": "Chưa xem được ảnh {ten}: mô hình đang dùng không đọc ảnh. Chọn mô hình của gói Claude để hỏi về ảnh.",
+    "anh_con": "và {n} ảnh khác",
     # 0.12.8 T128-07 (QĐ888): thông tin tệp, loại máy chủ chưa có bộ đọc – chữ gửi AI, TẠM
     "tt_dau": "Thông tin các tệp trên (máy chủ đo, không lấy từ nội dung tệp):",
     "tt_dong": "- {ten}: {loai}, {co} byte, mã băm SHA-256 {bam}",

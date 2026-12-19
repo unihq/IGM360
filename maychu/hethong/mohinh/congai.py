@@ -2962,6 +2962,11 @@ def _den_luc(nguon_id: str, thumuc=None) -> str | None:
 
 
 def _chay_bang(d: dict, ds: list, nghi: dict, thumuc=None, nghi_mh: dict | None = None) -> dict:
+    """QĐ189 (`_chay_tk`) + `loai_nguon`: mã loại nguồn đã trả lời (T128-10: chỉ gói Claude tự mở được ảnh đính kèm)."""
+    return {"loai_nguon": dangnhap_goi.loai_nguon(d), **_chay_tk(d, ds, nghi, thumuc, nghi_mh)}
+
+
+def _chay_tk(d: dict, ds: list, nghi: dict, thumuc=None, nghi_mh: dict | None = None) -> dict:
     """QĐ189: tài khoản thực chạy; chạy dự phòng (tài khoản cùng loại đứng trước đang hết hạn mức) thì kèm tài khoản đó và
     giờ dùng lại được. Chỉ để giao diện hiện khi rê chuột."""
     tk = _tk(d)
