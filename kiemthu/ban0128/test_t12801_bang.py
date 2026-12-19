@@ -163,6 +163,51 @@ class KiemExcel(NenTep):
                 self.assertEqual(kq["bao"], [docchu.CHU_DINHKEM["cat_kytu"].format(ten=ten)])
                 self.assertLessEqual(len(kq["chu"]), docchu.EXCEL_KYTU_TOIDA)
 
+    def test_so_ngoai_tam(self):
+        """CDA: số mũ rất lớn chỉ làm lỗi đúng ô đó, không làm hỏng cả tệp."""
+        h = ('<row r="1"><c r="A1"><v>1E+1000000</v></c><c r="B1"><v>-1E+400</v></c><c r="C1" s="1"><v>1E+1000000</v></c>'
+             '<c r="D1"><v>0E+99</v></c><c r="E1"><v>7</v></c></row>')
+        kq = docchu.doc_bang(xlsx(self.d / "m.xlsx", [("T", h)]))
+        self.assertEqual({k: v[1] for k, v in self.o(kq).items()}, {"A1": "loi", "B1": "loi", "C1": "loi", "D1": "so", "E1": "so"})
+        self.assertEqual([(x["cot"], x["lydo"]) for x in kq["sheet"][0]["o_loi"]], [("A", "so_sai"), ("B", "so_sai"), ("C", "so_sai")])
+
+    def chung_phan(self, ten, hang, so_trang):
+        """Nhiều trang tính cùng trỏ 01 phần XML (tệp vài KB, đọc ra rất lớn)."""
+        p = xlsx(self.d / ten, [(f"T{i}", hang if i == 0 else "") for i in range(so_trang)])
+        with zipfile.ZipFile(p) as z:
+            phan = {n: z.read(n) for n in z.namelist()}
+        for i in range(2, so_trang + 1):
+            phan["xl/_rels/workbook.xml.rels"] = phan["xl/_rels/workbook.xml.rels"].replace(f"sheet{i}.xml".encode(), b"sheet1.xml")
+        with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, v in phan.items():
+                z.writestr(n, v)
+        return p
+
+    def test_tran_ky_tu_ca_tep(self):
+        """CDA: 01 ô 5 triệu ký tự, 60 trang trỏ chung 01 phần – trần tổng ký tự mỗi lần đọc, đếm cả khi chỉ xem 20 hàng."""
+        p = self.chung_phan("n.xlsx", '<row r="1"><c r="A1" t="inlineStr"><is><t>' + "a" * 5_000_000 + "</t></is></c></row>", 60)
+        self.assertLess(p.stat().st_size, 20_000)
+        for hang in (5_000, 20):
+            tracemalloc.start()
+            try:
+                kq, dinh = docchu.doc_bang(p, hang_toida=hang), tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+            self.assertLess(dinh, 60 * docchu.MB)
+            self.assertEqual([t["cat"] for t in kq["sheet"]], [None] * 4 + ["o"] * 56)
+        with mock.patch.object(docchu, "BANG_KYTU_TOIDA", 10):   # chuỗi dùng chung không tính: nhiều ô trỏ 01 bản
+            h = '<row r="1">' + '<c t="s"><v>0</v></c>' * 20 + "</row>"
+            self.assertIsNone(docchu.doc_bang(xlsx(self.d / "o.xlsx", [("T", h)], chung=["<t>abcdef</t>"]))["sheet"][0]["cat"])
+
+    def test_tran_the_xml_ca_tep(self):
+        """CDA: hàng rỗng, ô rỗng cũng tính công đọc. Trang thật kẻ khung hết 1.048.576 hàng vẫn đọc trọn."""
+        with mock.patch.object(docchu, "BANG_THE_TOIDA", 1_000):
+            for ten, h in (("p.xlsx", "<row/>" * 600), ("q.xlsx", "<row>" + "<c/>" * 599 + "</row>")):
+                with self.subTest(ten):
+                    kq = docchu.doc_bang(self.chung_phan(ten, h, 5))
+                    self.assertEqual([t["cat"] for t in kq["sheet"]], [None] + ["o"] * 4)
+        self.assertGreaterEqual(docchu.BANG_THE_TOIDA, 3 * 1_048_576)
+
     def do_bo_nho(self, p):
         tracemalloc.start()
         try:
@@ -222,6 +267,14 @@ class KiemCsv(NenTep):
         with mock.patch.object(docchu, "CSV_DONG_TOIDA", 1_000):
             self.assertEqual(self.csv("a" * 2_000)["loi"], "loi_doc", "01 dòng dài bất thường không nạp hết vào bộ nhớ")
         self.assertEqual(self.csv("")["sheet"][0]["hang"], [])
+
+    def test_csv_rong_ngang(self):
+        """CDA: dòng dài hơn 131.072 ký tự nhưng nhiều cột vẫn đọc; cột ngoài XFD bỏ và báo."""
+        dong = ",".join(["x" * 70] * 2_000) + "\n"
+        t = self.csv(dong * 3)["sheet"][0]
+        self.assertEqual((len(t["hang"]), t["so_cot"], t["o_loi"]), (3, 2_000, []))
+        t = self.csv(",".join(["1"] * 20_000) + "\n")["sheet"][0]
+        self.assertEqual((t["so_cot"], t["o_loi"]), (16_384, [{"hang": 1, "cot": "", "lydo": "cot_sai"}]))
 
 
 if __name__ == "__main__":
