@@ -28,6 +28,7 @@ from urllib.parse import unquote
 
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, suviec, timchu
+from maychu.hethong import loaitep
 from maychu.hethong.mohinh import bonao_chen, bonao_tep, congai, khungthumuc, docchu, hangcho, kho_chen, kho_congcu, kynang, lichsu, loidan, luot
 
 log = logging.getLogger("igm360.trochuyen")
@@ -234,30 +235,59 @@ def _chuyen_tep(ds: list[dict], thu_muc_luot: Path) -> None:
             pass
 
 
-def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
+ANH_XEM = frozenset(("png", "jpg", "webp", "gif"))   # ảnh Claude tự mở bằng Read
+
+
+def _doc_tep_kem(p: Path, ten: str, loai: str | None) -> tuple[str | None, list[str], bool]:
+    """01 tệp kèm → (chữ, câu báo, cần bản chữ cạnh tệp). Theo loại thật của nội dung trước, đuôi tên tệp sau (T128-07); loại
+    chưa có bộ đọc → đoạn chữ dò được + byte đầu. Không chạy tệp, không đưa byte thô cho AI."""
+    if loai in ("pdfkhoa", "ofkhoa"):
+        return None, [docchu.CHU_DINHKEM["mat_khau"].format(ten=ten)], True
+    kq = None
+    if not loaitep.la_chu(loai):
+        kq = docchu.boc(p, ten, duoi=f".{loai}" if f".{loai}" in docchu.LOAI else None)
+    if kq is None:
+        chu, bao = docchu.doc_chu_thuong(p, CAT_CODEX + 1), []
+    else:
+        chu, bao = kq["chu"], kq["bao"]
+    if not chu and f".{loai}" not in docchu.LOAI and loai not in ANH_XEM and p.stat().st_size:
+        return docchu.chu_tep_la(p), bao, True
+    return chu, bao, kq is not None
+
+
+def _thong_tin_tep(t: dict, loai: str | None, nap: dict | None) -> str:
+    C = docchu.CHU_DINHKEM
+    s = C["tt_dong"].format(ten=t["ten"], loai=loaitep.ten_loai(loai), co=docchu._so(t["co"]), bam=t["ma_tep"])
+    return s + (C["tt_nap"].format(luc=nap["luc"], nguoi=nap["nguoi"] or C["tt_chuaro"]) if nap else "")
+
+
+def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None) -> dict | None:
     """PD18–PD20: bóc chữ Word / Excel / PDF (bản chữ `<băm>.chu.txt` đặt cạnh tệp gốc), ghép {ds, chen}:
     `ds` – danh sách tệp cho Claude (tự mở trong thư mục lượt); `chen` – chữ tệp chèn vào câu cho Codex, mỗi tệp cắt đúng
     100.000 ký tự + câu báo cắt. Lỗi 01 tệp không làm hỏng lượt (docchu luôn trả câu báo).
     P13 T3-05: `chen_cc` – chữ chèn cho Codex app-server có công cụ (tệp > 20.000 ký tự thay bằng câu N26); `cc` – bảng tệp
-    công cụ `igm360_doc_tep` đọc được (chỉ tệp của lượt này)."""
+    công cụ `igm360_doc_tep` đọc được (chỉ tệp của lượt này).
+    T128-07: cuối cả 03 phần có khối thông tin mọi tệp; `nap` {mã băm: {luc, nguoi}} – tệp từng nạp ở Cổng nạp."""
     if not ds:
         return None
     C = docchu.CHU_DINHKEM
-    dong, chen, chen_cc, cc = [C["ds_dau"]], [], [], []
+    dong, chen, chen_cc, cc, tt = [C["ds_dau"]], [], [], [], [C["tt_dau"]]
     for t in ds:
         p = thu_muc_luot / t["tep"]
-        kq = docchu.boc(p, t["ten"]) if docchu.la_tep_boc(p) else None
+        try:
+            loai = loaitep.nhan_dien(p, t["ten"])
+        except Exception:  # noqa: BLE001 - không nhận diện được thì theo đuôi tên tệp như trước
+            log.warning("Chưa nhận diện được loại tệp đính kèm", exc_info=True)
+            loai = None
+        tt.append(_thong_tin_tep(t, loai, (nap or {}).get(t["ma_tep"])))
+        chu, bao, can_ban = _doc_tep_kem(p, t["ten"], loai)
         ban_chu = None
-        if kq is not None:
-            chu, bao = kq["chu"], kq["bao"]
-            if chu:
-                ban_chu = t["ma_tep"] + ".chu.txt"
-                try:
-                    (thu_muc_luot / ban_chu).write_text(chu, encoding="utf-8")
-                except OSError:
-                    ban_chu = None
-        else:
-            chu, bao = docchu.doc_chu_thuong(p, CAT_CODEX + 1), []
+        if can_ban and chu:
+            ban_chu = t["ma_tep"] + ".chu.txt"
+            try:
+                (thu_muc_luot / ban_chu).write_text(chu, encoding="utf-8")
+            except OSError:
+                ban_chu = None
         dong.append(C["ds_dong"].format(ten=t["ten"], tep=t["tep"]) + (C["ds_ban_chu"].format(tep=ban_chu) if ban_chu else ""))
         dong += ["  " + b for b in bao]
         khoi = [C["chen_dau"].format(ten=t["ten"])]
@@ -271,7 +301,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
         chen.append("\n".join(khoi))
         # P13 T3-05 cách (6) (QĐ725 (5); CPO P13-C6): Codex app-server có công cụ – tệp > 20.000 ký tự không chèn, câu N26
         # thay chỗ chèn (câu báo bóc chữ giữ), AI đọc theo đoạn từ bản chữ / tệp chữ. Không đọc được bản chữ → vẫn chèn.
-        nguon = ban_chu if kq is not None else (t["tep"] if chu else None)
+        nguon = ban_chu if can_ban else (t["tep"] if chu else None)
         n = None
         if chu and len(chu) > docchu.NGUONG_CONGCU and nguon:
             try:
@@ -284,7 +314,8 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path) -> dict | None:
             chen_cc.append("\n".join([docchu.cau_thay_chen(d), *bao]))
         else:
             chen_cc.append(chen[-1])
-    return {"ds": "\n".join(dong), "chen": "\n\n".join(chen), "chen_cc": "\n\n".join(chen_cc), "cc": cc}
+    khoi_tt = "\n".join(tt)
+    return {"ds": "\n".join([*dong, khoi_tt]), "chen": "\n\n".join([*chen, khoi_tt]), "chen_cc": "\n\n".join([*chen_cc, khoi_tt]), "cc": cc}
 
 
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
@@ -813,7 +844,11 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
     nk: list = []   # M11 (C1): {id, vitri} của đoạn kho gửi kèm lượt này
     try:
         try:
-            tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc)) if ds_tep else None   # PD18–PD20
+            tep_goi = None
+            if ds_tep:   # PD18–PD20; T128-07: giờ nạp, người nạp của tệp từng nạp ở Cổng nạp
+                from maychu.hethong import congnap
+                nap = congnap.thong_tin_nap([t["ma_tep"] for t in ds_tep], lt.nguoidung_id, thumuc)
+                tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc), nap)
             them = {"luot_goc": tiep["luot_goc"], "nguon_tiep": tiep["nguon_id"], "ma_phien": tiep["ma_phien"],
                     "mohinh_tiep": tiep.get("mohinh")} if tiep else {}
             if ls is not None and not tiep:

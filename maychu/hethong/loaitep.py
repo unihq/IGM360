@@ -60,6 +60,11 @@ def nhom(loai: str | None) -> str:
     return "a" if loai in NHOM_A else "b" if loai in NHOM_B else "c"
 
 
+def la_chu(loai: str | None) -> bool:
+    """Tệp chữ đọc thẳng (txt, csv, md…)."""
+    return loai == "txt" or loai in DUOI_CHU
+
+
 def ten_loai(loai: str | None) -> str:
     return TEN.get(loai or "", TEN_LA)
 

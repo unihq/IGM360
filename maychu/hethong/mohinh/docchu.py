@@ -60,6 +60,16 @@ CHU_DINHKEM = {
     "ds_ban_chu": " (bản chữ: {tep})",
     "chen_dau": "Tệp đính kèm {ten}:",
     "chen_khong_chu": "(Tệp này không có chữ để gửi.)",
+    # 0.12.8 T128-07 (QĐ888): thông tin tệp, loại máy chủ chưa có bộ đọc – chữ gửi AI, TẠM
+    "tt_dau": "Thông tin các tệp trên (máy chủ đo, không lấy từ nội dung tệp):",
+    "tt_dong": "- {ten}: {loai}, {co} byte, mã băm SHA-256 {bam}",
+    "tt_nap": ", nạp vào Cổng nạp lúc {luc}, người nạp: {nguoi}",
+    "tt_chuaro": "chưa rõ",
+    "chuoi_dau": ("Máy chủ chưa có bộ đọc cho loại tệp này. Dưới đây là các đoạn chữ dò được trong tệp, có thể thiếu hoặc lẫn ký tự"
+                  " thừa; không coi là toàn bộ nội dung:"),
+    "chuoi_khong": "Máy chủ chưa có bộ đọc cho loại tệp này và không dò được đoạn chữ nào trong tệp.",
+    "chuoi_cat": "[Còn đoạn chữ khác, chỉ gửi phần đầu.]",
+    "byte_dau": "{n} byte đầu của tệp (hệ 16):",
     # Câu lỗi đường tải tệp lên (API A04, A31) – TẠM, chưa có ở F05, chờ CDO; mẫu xưng hô QĐ598
     "thieu_ten": "Chưa có tên tệp",
     "mat_tep": "Tệp đính kèm không còn trên máy chủ, {gọi} tải lại tệp",
@@ -74,6 +84,14 @@ _R = "{" + _OOXML + "officeDocument/2006/relationships}"
 _REL = "{" + _OOXML + "package/2006/relationships}"
 _COT = re.compile(r"([A-Z]+)")
 LOAI = {".docx": "word", ".docm": "word", ".xlsx": "excel", ".xlsm": "excel", ".pdf": "pdf"}
+
+
+# 0.12.8 T128-07: dò chữ trong tệp chưa có bộ đọc. Số CTO đặt; cộng phần byte đầu vẫn dưới NGUONG_CONGCU nên chèn thẳng.
+CHUOI_QUET = 20 * MB
+CHUOI_KYTU_TOIDA = 18_000
+BYTE_DAU = 256
+_CHUOI_8 = re.compile(rb"(?:[\x20-\x7e\t]|[\xc3-\xc6\xcc\xcd][\x80-\xbf]|\xe1[\xba\xbb][\x80-\xbf]){6,}")
+_CHUOI_16 = re.compile(rb"(?:[\x20-\x7e\xa0-\xff]\x00|[\x00-\xff][\x01\x03\x1e]){6,}")
 
 
 class _QuaLon(Exception):
@@ -386,12 +404,13 @@ def pdf_so_trang(duong: Path) -> int | None:
         return None
 
 
-def boc(duong: Path, ten: str | None = None, tran_kytu: int | None = None) -> dict | None:
+def boc(duong: Path, ten: str | None = None, tran_kytu: int | None = None, duoi: str | None = None) -> dict | None:
     """Bóc chữ 01 tệp Word / Excel / PDF → {chu, bao}: `chu` = chữ đã bóc (None khi không đọc được), `bao` = các câu báo
-    người đọc hiểu (F05 TẠM). Tệp loại khác → None (nơi gọi tự xử lý). Không bao giờ ném lỗi ra ngoài."""
+    người đọc hiểu (F05 TẠM). Tệp loại khác → None (nơi gọi tự xử lý). Không bao giờ ném lỗi ra ngoài.
+    `duoi`: loại thật theo nội dung (T128-07), khi khác đuôi tên tệp."""
     duong = Path(duong)
     ten = ten or duong.name
-    loai = LOAI.get(duong.suffix.lower())
+    loai = LOAI.get(duoi or duong.suffix.lower())
     if loai is None:
         return None
     try:
@@ -419,6 +438,43 @@ def doc_chu_thuong(duong: Path, toi_da: int) -> str | None:
     except (OSError, UnicodeDecodeError, ValueError):
         return None
     return None if "\x00" in s else s
+
+
+def chuoi_trong_tep(duong: Path, toi_da: int) -> tuple[str, bool]:
+    """T128-07: các đoạn chữ từ 06 ký tự trong tệp nhị phân (ASCII, UTF-8 và UTF-16 tiếng Việt), mỗi đoạn 01 dòng, bỏ đoạn
+    trùng → (chữ, còn nữa). Chỉ đọc byte, không chạy tệp."""
+    try:
+        with open(duong, "rb") as f:
+            b = f.read(CHUOI_QUET)
+            con = bool(f.read(1))
+    except OSError:
+        return "", False
+    ra, dai = {}, 0
+    for mau, ma in ((_CHUOI_8, "utf-8"), (_CHUOI_16, "utf-16-le")):
+        for m in mau.finditer(b):
+            s = m[0].decode(ma, "ignore").strip()
+            if len(s) < 6 or s in ra or (ma == "utf-16-le" and sum(c.isascii() for c in s) * 2 < len(s)):
+                continue
+            if dai + len(s) > toi_da:
+                return "\n".join(ra), True
+            ra[s] = None
+            dai += len(s) + 1
+    return "\n".join(ra), con
+
+
+def chu_tep_la(duong: Path) -> str:
+    """T128-07 (QĐ888, QĐ889): chữ gửi AI cho tệp chưa có bộ đọc – đoạn chữ dò được + 256 byte đầu dạng số."""
+    C = CHU_DINHKEM
+    chu, con = chuoi_trong_tep(duong, CHUOI_KYTU_TOIDA)
+    ra = [C["chuoi_dau"], chu] if chu else [C["chuoi_khong"]]
+    if chu and con:
+        ra.append(C["chuoi_cat"])
+    with open(duong, "rb") as f:
+        dau = f.read(BYTE_DAU)
+    if dau:
+        ra.append(C["byte_dau"].format(n=len(dau)))
+        ra += [dau[i:i + 16].hex(" ") for i in range(0, len(dau), 16)]
+    return "\n".join(ra)
 
 
 # ================= 0.11.0 P13 T3-05 cách (6) – Codex app-server đọc tệp lớn theo đoạn (QĐ725 (5); CPO P13-C6) =================

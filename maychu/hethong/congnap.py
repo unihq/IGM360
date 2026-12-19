@@ -346,6 +346,30 @@ def hoi_ai(lo: str, p: dict, thumuc: Path | None = None) -> dict:
     return kq
 
 
+def thong_tin_nap(ds_bam: list[str], nguoidung_id: str, thumuc: Path | None = None) -> dict[str, dict]:
+    """T128-07: {mã băm: {luc, nguoi}} của các tệp từng nạp ở Cổng nạp mà người này được xem. Lỗi đọc sổ → {} (lượt vẫn chạy)."""
+    ra = {}
+    try:
+        cn = ketnoi.mo("Baomat", thumuc)
+        try:
+            r = cn.execute("SELECT vaitro FROM nguoidung WHERE id = ?", (nguoidung_id,)).fetchone()
+        finally:
+            cn.close()
+        dk, ts = _loc({"nguoidung_id": nguoidung_id, "vaitro": r[0] if r else None}, thumuc)
+        cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+        try:
+            for bam in ds_bam:
+                r = cn.execute("SELECT l.tao_luc, n.ten FROM lonap l LEFT JOIN nguoi n ON n.id = l.nguoi_id WHERE l.khoa_chongtrung = ?"
+                               f" AND {dk} ORDER BY l.tao_luc LIMIT 1", [bam, *ts]).fetchone()
+                if r:
+                    ra[bam] = {"luc": muigio.gio_hien(r[0], thumuc).strftime("%H:%M %d/%m/%Y"), "nguoi": r[1]}
+        finally:
+            cn.close()
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa đọc được giờ nạp của tệp kèm", exc_info=True)
+    return ra
+
+
 def xem_truoc(lo: str, p: dict, thumuc: Path | None = None) -> dict:
     """(a) 20 hàng đầu mỗi trang tính + danh sách ô lỗi của cả trang; đọc lỗi → `sheet` rỗng + `loi_tep`, không đổi nhóm.
     (b), (c) thông tin tệp; PDF thêm số trang."""
