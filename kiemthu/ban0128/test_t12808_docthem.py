@@ -47,6 +47,14 @@ def doan(*x) -> str:
 
 
 class KiemPptx(NenTep):
+    def test_tran_giai_nen_rieng(self):
+        """CDA 13:36: nhiều trang trỏ cùng 01 phần lớn – dừng theo trần riêng của PowerPoint."""
+        with mock.patch.object(docchu, "PPT_TONG_TOIDA", 300_000):
+            t = self.tep("a.pptx", pptx([" " * 200_000 + doan("có chữ")], thu_tu=(1, 1, 1, 1, 1)))
+            kq = docchu.boc(self.d / t["tep"], "a.pptx", duoi=".pptx")
+        self.assertEqual(kq["chu"].count("có chữ"), 1)
+        self.assertEqual(len(kq["bao"]), 1)
+
     def test_dung_thu_tu_du_dau(self):
         o = lambda x: f"<a:tc><a:txBody>{doan(x)}</a:txBody></a:tc>"   # noqa: E731
         bang = f"<a:tbl><a:tr>{o('Kênh')}{o('Doanh thu')}</a:tr><a:tr>{o('Shopee')}{o('')}{o('5')}</a:tr></a:tbl>"
@@ -59,7 +67,7 @@ class KiemPptx(NenTep):
     def test_tran(self):
         kq = self.chuan(self.tep("a.pptx", pptx([doan("x" * 1_000)] * 500)))
         self.assertIn(docchu.CHU_DINHKEM["cat_kytu"].format(ten="a.pptx"), kq["ds"])
-        with mock.patch.object(docchu, "EXCEL_TONG_TOIDA", 100_000):
+        with mock.patch.object(docchu, "PPT_TONG_TOIDA", 100_000):
             kq = self.chuan(self.tep("b.pptx", pptx([doan("y" * 1_000)] * 300)))
         self.assertIn("b.pptx: chỉ đọc", kq["ds"])
         self.assertIn("[Trang 1]", kq["chen"])
@@ -100,6 +108,39 @@ class KiemOdf(NenTep):
         mot = '<table:table-row table:number-rows-repeated="6000"><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row>'
         kq = docchu.boc(self.d / self.tep("b.ods", odf("ods", f"<office:spreadsheet><table:table table:name='T'>{mot}</table:table></office:spreadsheet>"))["tep"], "b.ods", duoi=".ods")
         self.assertEqual((kq["chu"].count("\na"), kq["bao"]), (docchu.EXCEL_HANG_TOIDA, [ma[1].format(ten="b.ods")]))
+
+    def test_ods_nhieu_trang_tinh_trong(self):
+        """CDA 13:36: trang tính trống, tên dài cũng tính vào trần ký tự."""
+        trang = "".join(f'<table:table table:name="{i:06d}{"t" * 290}"/>' for i in range(3_000))
+        kq = docchu.boc(self.d / self.tep("a.ods", odf("ods", trang))["tep"], "a.ods", duoi=".ods")
+        self.assertLessEqual(len(kq["chu"]), docchu.EXCEL_KYTU_TOIDA)
+        self.assertEqual(kq["bao"], [docchu.CHU_DINHKEM["cat_kytu"].format(ten="a.ods")])
+
+    def test_odt_long_rat_sau(self):
+        kq = self.chuan(self.tep("a.odt", odf("odt", "<text:p>Đoạn đầu</text:p><text:p>" + "<text:span>" * 3_000 + "Chữ sâu" + "</text:span>" * 3_000 + "</text:p>")))
+        self.assertIn("Đoạn đầu\nChữ sâu", kq["chen"])
+
+    def test_phan_nen_kieu_khac(self):
+        """CDA 13:44: thư viện chuẩn giải BZIP2 / LZMA trong .zip không có trần mỗi lần đọc – không mở các phần này."""
+        import io
+        import tracemalloc
+        for kieu in (zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA):
+            for ten, phan, goc in (("a.docx", "word/document.xml", docx_mau(self.d / "goc.docx", DOCX).read_bytes()), ("a.odt", "META-INF/manifest.xml", odf("odt", "<text:p>chữ</text:p>")),
+                                   ("b.odt", "mimetype", odf("odt", "<text:p>chữ</text:p>"))):
+                b = io.BytesIO()
+                with zipfile.ZipFile(io.BytesIO(goc)) as cu, zipfile.ZipFile(b, "w") as z:
+                    for x in cu.namelist():
+                        z.writestr(x, b" " * 15 * docchu.MB if x == phan else cu.read(x), kieu if x == phan else zipfile.ZIP_DEFLATED)
+                with self.subTest((kieu, ten)):
+                    t = self.tep(ten, b.getvalue())
+                    tracemalloc.start()
+                    loaitep.nhan_dien(self.d / t["tep"], ten)
+                    kq = docchu.boc(self.d / t["tep"], ten, duoi="." + ten[2:])
+                    dinh = tracemalloc.get_traced_memory()[1]
+                    tracemalloc.stop()
+                    self.assertLess(dinh, 8 * docchu.MB)
+                    if ten != "b.odt":
+                        self.assertEqual(kq, {"chu": None, "bao": [docchu.CHU_DINHKEM["loi_doc"].format(ten=ten)]})
 
     def test_khoa_va_khong_an_toan(self):
         for loai in ("odt", "ods"):
@@ -194,6 +235,30 @@ class KiemBangMa(NenTep):
             docchu.chep_utf8(p, "cp1258", self.d / "ra.txt")
         self.assertLessEqual(max(dai), docchu.KHOI_DOC * 2)
         self.assertEqual(len((self.d / "ra.txt").read_text(encoding="utf-8").lstrip("\u00e0a")), docchu.KHOI_DOC * 6 - ((self.d / "ra.txt").read_text(encoding="utf-8")[0] == "\u00e0"))
+
+    def test_utf8_co_byte_hong(self):
+        """CDA 13:36: UTF-8 tiếng Việt có 01 byte hỏng vẫn đọc UTF-8 (ở đầu hay ở xa), không đọc nhầm bảng mã Windows."""
+        than = "Giá bán,Ghi chú\nSố 5,ờ được\n".encode()
+        for ten, b in (("dau", than + b"\xff" + than), ("xa", than * 3_000 + b"\xff" + than)):
+            with self.subTest(ten):
+                kq = self.chuan(self.tep(ten + ".csv", b))
+                self.assertIn("Giá bán,Ghi chú\nSố 5,ờ được", kq["chen"])
+                self.assertNotIn("GiĂ", kq["chen"])
+                t = self.tep(ten + "b.csv", b)
+                bang = docchu.doc_bang(self.d / t["tep"], ".csv")
+                self.assertEqual((bang["mahoa"], bang["sheet"][0]["hang"][0][1][0][0]), ("utf-8", "Giá bán"))
+
+    def test_mat_tep(self):
+        """01 tệp kèm không còn trên đĩa: câu báo, tệp khác vẫn đọc."""
+        from maychu.hethong.mohinh import trochuyen
+        con = self.tep("con.txt", "còn đây".encode())
+        for ten in ("a.csv", "a.bin", "a.docx", "a.png", "a.zip", "a.pdf"):
+            with self.subTest(ten):
+                mat = self.tep(ten, b"se mat " + ten.encode())
+                (self.d / mat["tep"]).unlink()
+                kq = trochuyen._chuan_bi_tep([mat, con], self.d)
+                self.assertIn(docchu.CHU_DINHKEM["loi_doc"].format(ten=ten), kq["ds"])
+                self.assertIn("còn đây", kq["chen"])
 
     def test_svg_html_chi_la_chu(self):
         svg = '<svg xmlns="x"><script>alert(1)</script><text>Doanh thu</text></svg>'

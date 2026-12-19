@@ -23,12 +23,15 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from maychu.hethong import loaitep
+
 log = logging.getLogger("igm360.docchu")
 
 MB = 1024 * 1024
 WORD_XML_TOIDA = 20 * MB        # QĐ460
 EXCEL_PHAN_TOIDA = 40 * MB      # QĐ460
 EXCEL_TONG_TOIDA = 300 * MB     # 0.12.8 (QĐ813, QĐ888): tổng byte giải nén thật / tệp Excel, cộng mọi lần mở phần – vượt thì báo cắt
+PPT_TONG_TOIDA = 40 * MB         # CTO đặt (QĐ723): tổng byte giải nén mọi trang của 01 tệp PowerPoint (trang chỉ chứa chữ, ảnh nằm riêng)
 EXCEL_HANG_TOIDA = 5_000        # QĐ460 – mỗi trang tính
 EXCEL_KYTU_TOIDA = 400_000      # QĐ460 – tổng
 EXCEL_COT_TOIDA = 16_384        # cột XFD – mức tối đa của Excel; địa chỉ lớn hơn là khai sai, bỏ ô và báo (S2)
@@ -93,6 +96,7 @@ CHU_DINHKEM = {
     "nen_bao_het_gio": "{ten}: mở quá lâu, còn {n} mục chưa mở.",
     "nen_loi_nhieu_muc": "{ten} có hơn 1.000 mục, không mở.",
     "nen_loi_qua_lon": "{ten} lớn hơn 300 MB sau khi giải nén, không mở.",
+    "nen_loi_het_gio": "{ten}: mở quá lâu, chưa mở xong.",
     "nen_loi_het_cho": "{ten}: máy chủ không đủ chỗ trống để giải nén.",
     "nen_loi_duong_sai": "{ten} có mục mang đường dẫn không an toàn, không mở.",
     "nen_loi_hong": "{ten}: tệp nén hỏng, chưa mở được.",
@@ -215,7 +219,7 @@ def _su_kien(zf: zipfile.ZipFile, ten_phan: str, tran: int, bo: tuple[str, ...] 
                 if e.tag in bo and cha:
                     del cha[-1][:]   # chỉ gỡ thẻ con, giữ thuộc tính của thẻ cha
     da, dau, duoi = 0, b"", b""
-    with zf.open(info) as f:
+    with loaitep.mo_phan(zf, info) as f:
         while True:
             k = f.read(KHOI_DOC)
             if not k:
@@ -399,7 +403,7 @@ def _dich_phan(zf: zipfile.ZipFile, phan: str, goc: str) -> dict[str, str]:
 
 def _boc_ppt(duong: Path, ten: str) -> dict:
     """PowerPoint: chữ từng trang theo đúng thứ tự trình chiếu (không gồm ghi chú diễn giả). Mỗi trang ≤ 20 MB, tổng ≤ 400.000 ký tự."""
-    bao, ra, tong, nen = [], [], 0, [0]
+    bao, ra, tong, nen = [], [], 0, [EXCEL_TONG_TOIDA - PPT_TONG_TOIDA]   # `_su_kien` dừng khi bộ đếm tới EXCEL_TONG_TOIDA
     with zipfile.ZipFile(duong) as zf:
         dich = _dich_phan(zf, "ppt/_rels/presentation.xml.rels", "ppt/")
         ds = [dich.get(e.get(_R + "id")) for _, e in _su_kien(zf, "ppt/presentation.xml", WORD_XML_TOIDA, dem=nen) if e.tag == _P + "sldId"]
@@ -429,7 +433,7 @@ def _boc_ppt(duong: Path, ten: str) -> dict:
                 bao.append(_bao("cat_kytu", ten))
                 break
             if nen[0] > EXCEL_TONG_TOIDA:
-                bao.append(_bao("cat_giainen", ten, n=_so_mb(EXCEL_TONG_TOIDA)))
+                bao.append(_bao("cat_giainen", ten, n=_so_mb(PPT_TONG_TOIDA)))
                 break
     return {"chu": "\n\n".join(ra)[:EXCEL_KYTU_TOIDA], "bao": bao}
 
@@ -453,7 +457,7 @@ def _odf_khoa(zf: zipfile.ZipFile) -> bool:
     """OpenDocument đặt mật khẩu: bảng kê của gói có mục `encryption-data`."""
     if "META-INF/manifest.xml" not in zf.namelist():
         return False
-    with zf.open("META-INF/manifest.xml") as f:
+    with loaitep.mo_phan(zf, "META-INF/manifest.xml") as f:
         return b"encryption-data" in f.read(4 * MB)
 
 
@@ -461,9 +465,11 @@ _ODF_BO = frozenset((_OT + "p", _OT + "h", _OO + "annotation", _OT + "tracked-ch
 _TRANG_DAI = re.compile(r"[ \t\r\n]+")
 
 
-def _chu_odf(e) -> str:
+def _chu_odf(e, sau: int = 0) -> str:
     """Chữ 01 đoạn OpenDocument: khoảng trắng trong XML gộp làm 01 (chuẩn ODF), `s` là các dấu cách, `tab`, `line-break`. Đoạn
-    lồng bên trong đã lấy riêng; ghi chú soát bài bỏ."""
+    lồng bên trong đã lấy riêng; ghi chú soát bài bỏ. Lồng quá 200 tầng (không có ở tệp thường) → lấy chữ liền."""
+    if sau > 200:
+        return "".join(e.itertext())
     ra = [_TRANG_DAI.sub(" ", e.text or "")]
     for x in e:
         if x.tag == _OT + "s":
@@ -473,7 +479,7 @@ def _chu_odf(e) -> str:
         elif x.tag == _OT + "line-break":
             ra.append("\n")
         elif x.tag not in _ODF_BO:
-            ra.append(_chu_odf(x))
+            ra.append(_chu_odf(x, sau + 1))
         ra.append(_TRANG_DAI.sub(" ", x.tail or ""))
     return "".join(ra)
 
@@ -542,6 +548,9 @@ def _boc_ods(duong: Path, ten: str) -> dict:
                         ra.append("\n".join(dong))
                         tong += dai + 2
                         dong = []
+                        if tong > EXCEL_KYTU_TOIDA:   # trang tính trống vẫn có tên
+                            bao_mot("cat_kytu")
+                            break
                 elif e.tag in O_O:
                     lap = _so_nguyen(e.get(_OB + "number-columns-repeated"))
                     lap = EXCEL_COT_TOIDA + 1 if lap < 0 else max(lap, 1)
@@ -569,7 +578,7 @@ def _boc_ods(duong: Path, ten: str) -> dict:
                         if tong + dai > EXCEL_KYTU_TOIDA:
                             bao_mot("cat_kytu")
                             return {"chu": "\n\n".join([*ra, "\n".join(dong)])[:EXCEL_KYTU_TOIDA].strip(), "bao": bao}
-    return {"chu": "\n\n".join(ra).strip(), "bao": bao}
+    return {"chu": "\n\n".join(ra)[:EXCEL_KYTU_TOIDA].strip(), "bao": bao}
 
 
 def _boc_pdf(duong: Path, ten: str, tran_kytu: int | None = None) -> dict:
@@ -677,10 +686,10 @@ def doc_chu_thuong(duong: Path, toi_da: int) -> str | None:
     return None if "\x00" in s else s
 
 
-def chep_utf8(duong: Path, ma: str, dich: Path) -> None:
+def chep_utf8(duong: Path, ma: str, dich: Path, loi: str = "strict") -> None:
     """T128-08: chép cả tệp chữ bảng mã `ma` thành tệp UTF-8 `dich` theo từng khối. Dấu rời của bảng mã Windows ghép vào chữ; chữ cuối khối
-    giữ lại để không tách chữ khỏi dấu của nó."""
-    with open(duong, encoding=ma, errors="strict", newline="") as f, open(dich, "w", encoding="utf-8", newline="") as g:
+    giữ lại để không tách chữ khỏi dấu của nó. `loi` = "replace": byte hỏng thành dấu thay thế."""
+    with open(duong, encoding=ma, errors=loi, newline="") as f, open(dich, "w", encoding="utf-8", newline="") as g:
         giu = ""
         while k := f.read(KHOI_DOC):
             k = giu + k
@@ -843,6 +852,7 @@ BANG_O_TOIDA = 1_000_000      # CTO đặt (QĐ723): tổng số ô có chữ gi
 BANG_KYTU_TOIDA = 20_000_000   # CTO đặt: tổng ký tự mỗi lần đọc, không tính chuỗi dùng chung (nhiều ô trỏ 01 bản, đã có trần 40 MB)
 BANG_THE_TOIDA = 4_000_000    # CTO đặt: tổng thẻ XML duyệt qua mọi trang tính, kể cả hàng / ô rỗng (trang thật tối đa 1.048.576 hàng)
 BANG_O_LOI_TOIDA = 100        # số ô lỗi liệt kê mỗi trang tính (tổng số ở `so_o_loi`)
+MAU_MA = 4 * MB               # CTO đặt: phần đầu tệp chữ dùng để phân biệt UTF-8 có byte hỏng với bảng mã Windows
 CSV_DONG_TOIDA = 4 * MB       # 01 dòng dài hơn → coi là tệp hỏng, không nạp hết vào bộ nhớ
 KHUON_SO_TOIDA = 1_000        # CTO đặt: khuôn số dài hơn (Excel cho tối đa 255 ký tự) là khai sai, coi là khuôn số thường
 LOAI_BANG = (".xlsx", ".xlsm", ".csv")
@@ -1107,11 +1117,14 @@ def _dau_ngan(mau: list[str]) -> str:
 def _bang_csv(duong: Path, hang_toida: int) -> dict:
     with open(duong, "rb") as f:
         dau = f.read(4)
-    ds_ma = ["utf-16"] if dau[:2] in (b"\xff\xfe", b"\xfe\xff") else ["utf-8-sig", "cp1258"]   # cp1258: CSV Excel Windows tiếng Việt
-    for ma in ds_ma:
+        if dau[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            ds_ma = [("utf-16", "strict")]
+        else:   # chữ UTF-8 có vài byte hỏng vẫn là UTF-8; còn lại cp1258: CSV Excel Windows tiếng Việt
+            ds_ma = [("utf-8-sig", "strict"), ("utf-8-sig" if loaitep.utf8_hong(dau + f.read(MAU_MA)) else "cp1258", "replace")]
+    for ma, loi in ds_ma:
         t = _Trang("", False, hang_toida, [0, 0, 0])
         try:
-            with open(duong, encoding=ma, errors="replace" if ma == "cp1258" else "strict", newline="") as f:
+            with open(duong, encoding=ma, errors=loi, newline="") as f:
                 mau = list(itertools.islice(_dong_csv(f), 30))
                 if m := re.fullmatch(r"sep=(.)\r?\n?", mau[0] if mau else "", re.I):
                     ngan, bo = m.group(1), 1

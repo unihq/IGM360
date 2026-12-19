@@ -1,6 +1,6 @@
 """Giải nén tệp kèm để AI đọc (0.12.8 T128-09; QĐ888, QĐ889, QĐ813) – chỉ chạy khi người dùng hỏi về tệp, không chạy lúc nạp.
 
-- Chỉ thư viện chuẩn: .zip, .tar, .gz, .bz2, .xz (cả tar nén). Giải 01 tầng; mục bên trong là tệp nén thì chỉ liệt kê.
+- Chỉ thư viện chuẩn: .zip (mục không nén hoặc nén DEFLATE), .tar, .gz, .bz2, .xz (cả tar nén). Giải 01 tầng; mục bên trong là tệp nén thì chỉ liệt kê.
 - Kiểm HẾT danh sách mục trước khi ghi: 01 mục có đường ra ngoài, liên kết, tệp thiết bị → không ghi mục nào.
 - Tên lưu do máy chủ đặt (`<đầu>.n0001.xlsx`), không dùng tên trong tệp nén để dựng đường.
 - Trần: 1.000 mục, 300 MB đếm theo byte thật lúc giải, ổ luôn còn ≥ 5 GB; vượt → dừng, xóa phần đã giải.
@@ -37,14 +37,13 @@ XZ_BONHO = 128 * 1024 * 1024           # từ điển .xz khai lớn hơn → kh
 DAU_TAR_TOIDA = 4 * 1024 * 1024        # 01 lần đọc phần đầu mục .tar
 KHOI = 256 * 1024
 KIEM_O = 16 * 1024 * 1024
-_KIEU_ZIP = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2)
 _AES = 99
 _DUOI = re.compile(r"\.[0-9a-z]{1,10}")
 _HONG = (zipfile.BadZipFile, tarfile.TarError, zlib.error, lzma.LZMAError, EOFError, NotImplementedError, ValueError, OSError, RuntimeError)
 
 
 class _Loi(Exception):
-    """Cả tệp nén không giải được; `ma`: nhieu_muc | qua_lon | het_cho | duong_sai | hong."""
+    """Cả tệp nén không giải được; `ma`: nhieu_muc | qua_lon | het_gio | het_cho | duong_sai | hong."""
 
     def __init__(self, ma: str):
         super().__init__(ma)
@@ -168,7 +167,7 @@ def _zip(tep: Path, dich: Path, dau: str, dem: _Dem, muc: list, mk: str | None) 
     def mo(x):
         if x.compress_type == _AES or x.flag_bits & 0x40:
             return "mk_khac"
-        if x.compress_type not in _KIEU_ZIP:
+        if x.compress_type not in loaitep.KIEU_NEN:
             return "kieu_nen"
         if not x.flag_bits & 1:
             return z.open(x)
@@ -270,7 +269,7 @@ def _don_tep(tep: Path, loai: str, dich: Path, dau: str, dem: _Dem, muc: list, t
         try:
             co = dem.chep(doc.read, tam)
         except _HetGio:
-            raise _Loi("qua_lon") from None
+            raise _Loi("het_gio") from None
     try:
         if loaitep.nhan_dien(tam) == "tar":
             dem.tong = dem._kiem = 0   # tệp .tar đã bung là bản trung gian, xóa ngay sau khi giải

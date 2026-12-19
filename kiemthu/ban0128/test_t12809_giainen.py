@@ -200,6 +200,33 @@ class KiemAnToan(NenNen):
             self.chuan(t)
             self.assertLess(sum((self.d / x).stat().st_size for x in self.tren_dia(t)), 1_000_000)
 
+    def test_zip_kieu_nen_khac(self):
+        """CDA 13:44: mục .zip nén BZIP2 / LZMA chỉ liệt kê; khai cỡ nhỏ không lừa được, bộ nhớ không phình."""
+        import tracemalloc
+        for kieu in (zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w", kieu) as z:
+                z.writestr("bom.txt", b"0" * 60 * docchu.MB)
+                z.writestr("thuong.txt", "chữ thường", zipfile.ZIP_DEFLATED)
+            t = self.tep("a.zip", b.getvalue())
+            tracemalloc.start()
+            kq = giainen.giai(self.d / t["tep"], "a.zip", "zip", self.d, t["ma_tep"])
+            dinh = tracemalloc.get_traced_memory()[1]
+            tracemalloc.stop()
+            self.assertLess(dinh, 8 * docchu.MB)
+            self.assertEqual([m["ghi"] for m in kq["muc"]], ["kieu_nen", None])
+
+    def test_don_tep_qua_gio(self):
+        with mock.patch.object(giainen, "GIAY_TOIDA", -1):
+            kq = self.chuan(self.tep("a.txt.gz", gzip.compress(b"chu")))
+        self.assertIn(C["nen_loi_het_gio"].format(ten="a.txt.gz"), kq["ds"])
+
+    def test_tran_gio_doc_muc(self):
+        with mock.patch.object(trochuyen, "NEN_GIAY_TOIDA", -1):
+            kq = self.chuan(self.tep("a.zip", zip_({"a.txt": "chữ a", "b.txt": "chữ b"})))
+        self.assertNotIn("chữ a", kq["chen"])
+        self.assertIn(C["nen_con"].format(ten="a.zip", n="2"), kq["chen"])
+
     def test_z2_so_muc_va_o_trong(self):
         for ten, than in (("a.zip", zip_({f"{i}": b"" for i in range(1_001)})), ("b.tar", tar_({f"{i}": b"" for i in range(1_001)}))):
             t = self.tep(ten, than)
@@ -315,6 +342,13 @@ class KiemDuongGui(NenNap):
         self.assertGreater(len(so), 5)
         for x in so:
             self.assertNotIn(MK.encode(), x.read_bytes(), x.name)
+
+    def test_loi_422_khong_tra_lai_mat_khau(self):
+        for than in ({"noidung": 5, "mk_nen": {"a": MK}}, {"noidung": "x", "mk_nen": MK}, {"noidung": "x", "mk_nen": {"a": [MK]}}):
+            r = self.c.post("/api/trochuyen", json=than, headers=H)
+            self.assertEqual(r.status_code, 422)
+            self.assertNotIn(MK, r.text)
+            self.assertIn("loc", r.json()["detail"][0])
 
     def test_tep_thuong_khong_co_can_mk(self):
         self.assertNotIn("can_mk", self.tai(zip_({"a": b"1"})))

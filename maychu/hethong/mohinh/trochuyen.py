@@ -22,6 +22,7 @@ import shutil
 import sqlite3
 import tempfile
 import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote
@@ -236,6 +237,7 @@ def _chuyen_tep(ds: list[dict], thu_muc_luot: Path) -> None:
             pass
 
 
+NEN_GIAY_TOIDA = 180   # CTO đặt: giờ giải nén + bóc chữ các mục của 01 tệp nén; quá thì mục còn lại chỉ có tên lưu
 NEN_DOC_TOIDA = 30     # T128-09 (CTO đặt, QĐ723): số mục Word / Excel / PDF… của 01 tệp nén bóc chữ sẵn mỗi lượt
 NEN_DONG_TOIDA = 150   # số dòng danh sách tệp trong câu gửi AI; mục còn lại xem bản chữ của tệp nén
 ANH_XEM = frozenset(("png", "jpg", "webp", "gif"))   # ảnh Claude tự mở bằng Read
@@ -243,18 +245,19 @@ ANH_XEM = frozenset(("png", "jpg", "webp", "gif"))   # ảnh Claude tự mở b�
 
 def _doc_chu_kem(p: Path, ban: Path, do_truoc: bool = False) -> tuple[str | None, bool]:
     """Tệp chữ → (phần đầu, đã ghi bản UTF-8 đủ cả tệp vào `ban`). UTF-8 thì AI mở thẳng tệp gốc; UTF-16, bảng mã Windows → ghi
-    bản UTF-8. Đoạn đầu là UTF-8 mà phía sau không phải → đọc lại theo bảng mã Windows. `do_truoc`: đầu tệp không phải chữ → None."""
+    bản UTF-8. Đoạn đầu là UTF-8 mà phía sau không phải → vài byte hỏng thì vẫn UTF-8, còn lại theo bảng mã Windows. `do_truoc`: đầu tệp không phải chữ → None."""
     with open(p, "rb") as f:
-        ma = loaitep.bang_ma(f.read(loaitep.DAU_DOC))
+        ma, loi = loaitep.bang_ma(f.read(loaitep.DAU_DOC)), "strict"
     if do_truoc and ma is None:
         return None, False
     if ma in (None, "utf-8-sig"):
         chu = docchu.doc_chu_thuong(p, CAT_CODEX + 1)
         if chu is not None:
             return chu.removeprefix("\ufeff"), False
-        ma = "cp1258"
+        with open(p, "rb") as f:
+            ma, loi = ("utf-8-sig", "replace") if loaitep.utf8_hong(f.read(docchu.MAU_MA)) else ("cp1258", "strict")
     try:
-        docchu.chep_utf8(p, ma, ban)
+        docchu.chep_utf8(p, ma, ban, loi)
         return docchu.doc_chu_thuong(ban, CAT_CODEX + 1), True
     except (OSError, UnicodeError):
         log.warning("Chưa đổi được tệp chữ sang UTF-8", exc_info=True)
@@ -286,6 +289,19 @@ def _thong_tin_tep(t: dict, loai: str | None, nap: dict | None) -> str:
 
 
 def _doc_mot(t: dict, loai: str | None, thu_muc_luot: Path) -> dict:
+    """`_doc_tep_luot`, lỗi bất kỳ (tệp không còn trên đĩa…) → câu báo, không hỏng lượt."""
+    try:
+        return _doc_tep_luot(t, loai, thu_muc_luot)
+    except Exception:  # noqa: BLE001
+        return _chua_doc(t)
+
+
+def _chua_doc(t: dict) -> dict:
+    log.warning("Chưa đọc được tệp đính kèm", exc_info=True)
+    return {"chu": None, "bao": [docchu.CHU_DINHKEM["loi_doc"].format(ten=t["ten"])], "ban_chu": None, "nguon": None}
+
+
+def _doc_tep_luot(t: dict, loai: str | None, thu_muc_luot: Path) -> dict:
     """Đọc chữ 01 tệp trong thư mục lượt → {chu, bao, ban_chu (bản chữ cạnh tệp), nguon (tệp công cụ đọc theo đoạn)}."""
     p = thu_muc_luot / t["tep"]
     ban_chu, da_chep = t["ma_tep"] + ".chu.txt", False
@@ -397,9 +413,12 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
             log.warning("Chưa nhận diện được loại tệp đính kèm", exc_info=True)
             loai = None
         tt.append(_thong_tin_tep(t, loai, (nap or {}).get(t["ma_tep"])))
-        muc = []
+        muc, han = [], time.monotonic() + NEN_GIAY_TOIDA
         if loai in giainen.LOAI:
-            d, muc = _giai_nen(t, loai, thu_muc_luot, (mk or {}).get(t["ma_tep"]))
+            try:
+                d, muc = _giai_nen(t, loai, thu_muc_luot, (mk or {}).get(t["ma_tep"]))
+            except Exception:  # noqa: BLE001
+                d = _chua_doc(t)
         else:
             d = _doc_mot(t, loai, thu_muc_luot)
         dong_ds(t, d)
@@ -420,7 +439,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
                     if len(dong) < NEN_DONG_TOIDA:
                         dong_ds(m, {"ban_chu": None, "bao": []})
                 continue
-            if not la_chu and da_doc >= NEN_DOC_TOIDA:
+            if not la_chu and da_doc >= NEN_DOC_TOIDA or time.monotonic() > han:
                 bo, bo_cc = bo + 1, bo_cc + 1
                 continue
             da_doc += not la_chu

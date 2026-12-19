@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -135,6 +136,12 @@ async def vongdoi(_app: FastAPI):
 
 
 app = FastAPI(title="IGM360", version=PHIENBAN, docs_url=None, redoc_url=None, openapi_url=None, lifespan=vongdoi)
+
+
+@app.exception_handler(RequestValidationError)
+async def _loi_khuon(_, e: RequestValidationError) -> JSONResponse:
+    """422: như mặc định của FastAPI nhưng bỏ `input`, `ctx` – không gửi trả lại phần người dùng vừa gửi (có thể có mật khẩu)."""
+    return JSONResponse({"detail": [{k: x[k] for k in ("type", "loc", "msg") if k in x} for x in e.errors()]}, status_code=422)
 
 
 @app.get("/suckhoe")

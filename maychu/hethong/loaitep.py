@@ -14,6 +14,7 @@ from pathlib import Path
 DAU_DOC = 64 * 1024
 MUCLUC_TOIDA = 4 * 1024 * 1024    # mục lục zip lớn hơn → coi là tệp nén thường, không dựng danh sách mục trong bộ nhớ
 DAU_OLE = bytes.fromhex("d0cf11e0a1b11ae1")
+KIEU_NEN = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 
 NHOM_A = frozenset(("xlsx", "xlsm", "csv"))
 DUOI_CHU = frozenset(("csv", "md", "html", "svg", "json", "xml"))   # tệp chữ: đuôi chỉ dùng để ghi rõ loại chữ; đuôi khác → txt
@@ -69,6 +70,15 @@ def ten_loai(loai: str | None) -> str:
     return TEN.get(loai or "", TEN_LA)
 
 
+def mo_phan(z: zipfile.ZipFile, ten: str | zipfile.ZipInfo):
+    """Mở 01 phần của tệp Office / .zip để đọc dần. Chỉ kiểu không nén và DEFLATE: thư viện chuẩn giải BZIP2, LZMA không có trần mỗi lần
+    đọc, vài trăm byte có thể bung ra hàng GB bộ nhớ."""
+    x = ten if isinstance(ten, zipfile.ZipInfo) else z.getinfo(ten)
+    if x.compress_type not in KIEU_NEN:
+        raise NotImplementedError("kiểu nén chưa nhận")
+    return z.open(x)
+
+
 def _loai_zip(f) -> str:
     """Phân biệt Office / OpenDocument / tệp nén thường bằng mục lục. Đọc cuối tệp trước để biết cỡ mục lục."""
     co = f.seek(0, 2)
@@ -84,7 +94,7 @@ def _loai_zip(f) -> str:
                 if muc in co_muc and kem in co_muc:
                     return loai
             if "mimetype" in co_muc:
-                with z.open("mimetype") as m:
+                with mo_phan(z, "mimetype") as m:
                     loai = _MIME_ZIP.get(m.read(200).decode("ascii", "replace").strip())
                 if loai:
                     return loai
@@ -122,13 +132,23 @@ def _loai_ole(f, dau: bytes) -> str:
 _DIEU_KHIEN = re.compile(r"[\x00-\x08\x0b\x0e-\x1a\x1c-\x1f]")
 
 
+def utf8_hong(b: bytes) -> bool:
+    """`b` là chữ UTF-8 có vài byte hỏng: số chữ nhiều byte đọc đúng không ít hơn số chỗ hỏng. Chữ bảng mã Windows gần như chỗ nào
+    có dấu cũng hỏng nên không nhận nhầm."""
+    chu = codecs.getincrementaldecoder("utf-8")("replace").decode(b)
+    hong = chu.count("\ufffd")
+    return 0 < sum(c > "\x7f" for c in chu) - hong >= hong
+
+
 def _giai(dau: bytes) -> tuple[str | None, str | None]:
     if dau:
         for ma in ("utf-16",) if dau[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig", "cp1258"):
             try:
                 chu = codecs.getincrementaldecoder(ma)("strict").decode(dau)
             except UnicodeError:
-                continue
+                if ma != "utf-8-sig" or not utf8_hong(dau):
+                    continue
+                chu = codecs.getincrementaldecoder(ma)("replace").decode(dau)
             return (None, None) if _DIEU_KHIEN.search(chu) else (ma, chu)
     return None, None
 
