@@ -238,6 +238,25 @@ def _chuyen_tep(ds: list[dict], thu_muc_luot: Path) -> None:
 ANH_XEM = frozenset(("png", "jpg", "webp", "gif"))   # ảnh Claude tự mở bằng Read
 
 
+def _doc_chu_kem(p: Path, ban: Path) -> tuple[str | None, bool]:
+    """Tệp chữ → (phần đầu, đã ghi bản UTF-8 đủ cả tệp vào `ban`). UTF-8 thì AI mở thẳng tệp gốc; UTF-16, bảng mã Windows → ghi
+    bản UTF-8. Đoạn đầu là UTF-8 mà phía sau không phải → đọc lại theo bảng mã Windows."""
+    with open(p, "rb") as f:
+        ma = loaitep.bang_ma(f.read(loaitep.DAU_DOC))
+    if ma in (None, "utf-8-sig"):
+        chu = docchu.doc_chu_thuong(p, CAT_CODEX + 1)
+        if chu is not None:
+            return chu.removeprefix("\ufeff"), False
+        ma = "cp1258"
+    try:
+        docchu.chep_utf8(p, ma, ban)
+        return docchu.doc_chu_thuong(ban, CAT_CODEX + 1), True
+    except (OSError, UnicodeError):
+        log.warning("Chưa đổi được tệp chữ sang UTF-8", exc_info=True)
+        ban.unlink(missing_ok=True)
+        return None, False
+
+
 def _doc_tep_kem(p: Path, ten: str, loai: str | None) -> tuple[str | None, list[str], bool]:
     """01 tệp kèm → (chữ, câu báo, cần bản chữ cạnh tệp). Theo loại thật của nội dung trước, đuôi tên tệp sau (T128-07); loại
     chưa có bộ đọc → đoạn chữ dò được + byte đầu. Không chạy tệp, không đưa byte thô cho AI."""
@@ -245,12 +264,12 @@ def _doc_tep_kem(p: Path, ten: str, loai: str | None) -> tuple[str | None, list[
         return None, [docchu.CHU_DINHKEM["mat_khau"].format(ten=ten)], True
     kq = None
     if not loaitep.la_chu(loai):
-        kq = docchu.boc(p, ten, duoi=f".{loai}" if f".{loai}" in docchu.LOAI else None)
+        kq = docchu.boc(p, ten, duoi=f".{loai}" if f".{loai}" in docchu.LOAI_HOI else None)
     if kq is None:
         chu, bao = docchu.doc_chu_thuong(p, CAT_CODEX + 1), []
     else:
         chu, bao = kq["chu"], kq["bao"]
-    if not chu and f".{loai}" not in docchu.LOAI and loai not in ANH_XEM and p.stat().st_size:
+    if not chu and f".{loai}" not in docchu.LOAI_HOI and loai not in ANH_XEM and p.stat().st_size:
         return docchu.chu_tep_la(p), bao, True
     return chu, bao, kq is not None
 
@@ -280,10 +299,17 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None) -
             log.warning("Chưa nhận diện được loại tệp đính kèm", exc_info=True)
             loai = None
         tt.append(_thong_tin_tep(t, loai, (nap or {}).get(t["ma_tep"])))
-        chu, bao, can_ban = _doc_tep_kem(p, t["ten"], loai)
-        ban_chu = None
-        if can_ban and chu:
-            ban_chu = t["ma_tep"] + ".chu.txt"
+        ban_chu, da_chep = t["ma_tep"] + ".chu.txt", False
+        if loaitep.la_chu(loai):
+            (chu, da_chep), bao = _doc_chu_kem(p, thu_muc_luot / ban_chu), []
+            can_ban = da_chep
+            if chu is None:
+                chu, bao, can_ban = _doc_tep_kem(p, t["ten"], None)
+        else:
+            chu, bao, can_ban = _doc_tep_kem(p, t["ten"], loai)
+        if not (can_ban and chu):
+            ban_chu = None
+        elif not da_chep:
             try:
                 (thu_muc_luot / ban_chu).write_text(chu, encoding="utf-8")
             except OSError:

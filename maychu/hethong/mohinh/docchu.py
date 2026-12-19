@@ -82,8 +82,14 @@ _W = "{" + _OOXML + "wordprocessingml/2006/main}"
 _S = "{" + _OOXML + "spreadsheetml/2006/main}"
 _R = "{" + _OOXML + "officeDocument/2006/relationships}"
 _REL = "{" + _OOXML + "package/2006/relationships}"
+_A = "{" + _OOXML + "drawingml/2006/main}"
+_P = "{" + _OOXML + "presentationml/2006/main}"
+_NGHIEM = "{http://purl." + "oclc.org/ooxml/"   # Office lưu kiểu "Strict Open XML": cùng thẻ, khác tên khai
+_ODF = "{urn:oasis:names:tc:opendocument:xmlns:"
+_OT, _OB, _OO = _ODF + "text:1.0}", _ODF + "table:1.0}", _ODF + "office:1.0}"
 _COT = re.compile(r"([A-Z]+)")
 LOAI = {".docx": "word", ".docm": "word", ".xlsx": "excel", ".xlsm": "excel", ".pdf": "pdf"}
+LOAI_HOI = {**LOAI, ".pptx": "ppt", ".odt": "odt", ".ods": "ods"}   # 0.12.8 T128-08: hỏi AI đọc thêm; kho tài liệu giữ `LOAI`
 
 
 # 0.12.8 T128-07: dò chữ trong tệp chưa có bộ đọc. Số CTO đặt; cộng phần byte đầu vẫn dưới NGUONG_CONGCU nên chèn thẳng.
@@ -141,21 +147,40 @@ def la_tep_boc(duong: Path) -> bool:
     return Path(duong).suffix.lower() in LOAI
 
 
-def _su_kien(zf: zipfile.ZipFile, ten_phan: str, tran: int, bo: tuple[str, ...] = (), dem: list[int] | None = None):
+def _ten_chuan(x: str) -> str:
+    """{…/ooxml/spreadsheetml/main}c → {…/spreadsheetml/2006/main}c."""
+    khai, _, the = x[len(_NGHIEM):].partition("}")
+    dau, _, cuoi = khai.partition("/")
+    return "{" + _OOXML + dau + "/2006/" + cuoi + "}" + the
+
+
+def _doi_strict(e) -> None:
+    e.tag = _ten_chuan(e.tag)
+    for k in [k for k in e.keys() if k.startswith(_NGHIEM)]:
+        e.set(_ten_chuan(k), e.attrib.pop(k))
+
+
+def _su_kien(zf: zipfile.ZipFile, ten_phan: str, tran: int, bo: tuple[str, ...] = (), dem: list[int] | None = None, mo: tuple[str, ...] = ()):
     """Đọc dần 01 phần XML trong tệp nén, trả các sự kiện `end`. Vượt `tran` byte (theo đầu tệp nén hoặc theo số byte
     đọc thật – đề phòng đầu tệp khai sai) → `_QuaLon`; `<!DOCTYPE` trong 4.096 byte đầu hoặc `<!ENTITY` → `_KhongAnToan`.
     `bo`: thẻ dùng xong thì gỡ khỏi thẻ cha (hàng triệu hàng / ô rỗng không nằm lại trong bộ nhớ). `dem`: [số byte đã giải nén
-    của cả tệp], quá `EXCEL_TONG_TOIDA` → `_HetTran`."""
+    của cả tệp], quá `EXCEL_TONG_TOIDA` → `_HetTran`. `mo`: thẻ cần báo cả lúc mở (sự kiện `start`, chỉ có thuộc tính). Tên khai
+    kiểu Strict của Office đổi về tên thường ngay tại đây, nơi gọi không phải phân biệt."""
     info = zf.getinfo(ten_phan)
     if info.file_size > tran:
         raise _QuaLon(info.file_size)
-    p = ET.XMLPullParser(events=("start", "end") if bo else ("end",))
+    p = ET.XMLPullParser(events=("start", "end") if bo or mo else ("end",))
     cha: list = []
 
     def doc():
         for sk, e in p.read_events():
+            if e.tag.startswith(_NGHIEM):
+                _doi_strict(e)
             if sk == "start":
-                cha.append(e)
+                if bo:
+                    cha.append(e)
+                if e.tag in mo:
+                    yield sk, e
                 continue
             yield sk, e
             if bo:
@@ -177,11 +202,11 @@ def _su_kien(zf: zipfile.ZipFile, ten_phan: str, tran: int, bo: tuple[str, ...] 
                     raise _HetTran()
             if len(dau) < DAU_XML:
                 dau = (dau + k)[:DAU_XML]
-                if b"<!DOCTYPE" in dau.upper():
+                if b"<!DOCTYPE" in dau.replace(b"\0", b"").upper():   # XML viết bằng UTF-16: bỏ byte 0 rồi mới dò
                     raise _KhongAnToan()
-            if b"<!ENTITY" in (duoi + k).upper():
+            if b"<!ENTITY" in (duoi + k).replace(b"\0", b"").upper():
                 raise _KhongAnToan()
-            duoi = k[-16:]
+            duoi = k[-32:]
             p.feed(k)
             yield from doc()
     p.close()
@@ -335,6 +360,191 @@ def _doc_trang_tinh(sk, chung: list[str], dong: list[str], bao: list[str], ten: 
             o = {}
 
 
+def _dich_phan(zf: zipfile.ZipFile, phan: str, goc: str) -> dict[str, str]:
+    """{mã nối: đường phần trong tệp nén} của 01 tệp `.rels`; đường tính từ thư mục `goc`."""
+    ra = {}
+    for _, e in _su_kien(zf, phan, EXCEL_PHAN_TOIDA):
+        if e.tag == _REL + "Relationship":
+            d = e.get("Target") or ""
+            ra[e.get("Id")] = d.lstrip("/") if d.startswith("/") else goc + d
+    return ra
+
+
+def _boc_ppt(duong: Path, ten: str) -> dict:
+    """PowerPoint: chữ từng trang theo đúng thứ tự trình chiếu (không gồm ghi chú diễn giả). Mỗi trang ≤ 20 MB, tổng ≤ 400.000 ký tự."""
+    bao, ra, tong, nen = [], [], 0, [0]
+    with zipfile.ZipFile(duong) as zf:
+        dich = _dich_phan(zf, "ppt/_rels/presentation.xml.rels", "ppt/")
+        ds = [dich.get(e.get(_R + "id")) for _, e in _su_kien(zf, "ppt/presentation.xml", WORD_XML_TOIDA, dem=nen) if e.tag == _P + "sldId"]
+        for i, phan in enumerate(ds, 1):
+            chu: list[str] = [f"[Trang {i}]\n"]
+            dai, o = 0, []
+            with contextlib.suppress(_HetTran, KeyError), contextlib.closing(
+                    _su_kien(zf, phan or "", WORD_XML_TOIDA, dem=nen, mo=(_A + "tc",))) as ds_sk:
+                for sk, e in ds_sk:
+                    if e.tag == _A + "tc":
+                        _ket_o(chu, o, sk)
+                    elif e.tag == _A + "t":
+                        chu.append(e.text or "")
+                        dai += len(chu[-1])
+                        if tong + dai > EXCEL_KYTU_TOIDA:
+                            break
+                    elif e.tag in (_A + "br", _A + "p"):
+                        chu.append("\n")
+                    elif e.tag == _A + "tr":
+                        _ket_hang(chu)
+                    if e.tag in (_A + "p", _A + "tr"):
+                        e.clear()
+            khoi = "".join(chu).strip()
+            ra.append(khoi)
+            tong += len(khoi) + 2
+            if tong > EXCEL_KYTU_TOIDA:
+                bao.append(_bao("cat_kytu", ten))
+                break
+            if nen[0] > EXCEL_TONG_TOIDA:
+                bao.append(_bao("cat_giainen", ten, n=_so_mb(EXCEL_TONG_TOIDA)))
+                break
+    return {"chu": "\n\n".join(ra)[:EXCEL_KYTU_TOIDA], "bao": bao}
+
+
+def _ket_o(chu: list[str], o: list[int], sk: str) -> None:
+    """Bảng trong Word / PowerPoint đời mở: mở ô thì nhớ chỗ bắt đầu, hết ô thì gộp các đoạn trong ô thành 01 dòng + dấu tab."""
+    if sk == "start":
+        o.append(len(chu))
+        return
+    dau = o.pop()
+    chu[dau:] = ["".join(chu[dau:]).strip("\n").replace("\n", " "), "\t"]
+
+
+def _ket_hang(chu: list[str]) -> None:
+    if chu and chu[-1] == "\t":
+        chu.pop()
+    chu.append("\n")
+
+
+def _odf_khoa(zf: zipfile.ZipFile) -> bool:
+    """OpenDocument đặt mật khẩu: bảng kê của gói có mục `encryption-data`."""
+    if "META-INF/manifest.xml" not in zf.namelist():
+        return False
+    with zf.open("META-INF/manifest.xml") as f:
+        return b"encryption-data" in f.read(4 * MB)
+
+
+_ODF_BO = frozenset((_OT + "p", _OT + "h", _OO + "annotation", _OT + "tracked-changes"))
+_TRANG_DAI = re.compile(r"[ \t\r\n]+")
+
+
+def _chu_odf(e) -> str:
+    """Chữ 01 đoạn OpenDocument: khoảng trắng trong XML gộp làm 01 (chuẩn ODF), `s` là các dấu cách, `tab`, `line-break`. Đoạn
+    lồng bên trong đã lấy riêng; ghi chú soát bài bỏ."""
+    ra = [_TRANG_DAI.sub(" ", e.text or "")]
+    for x in e:
+        if x.tag == _OT + "s":
+            ra.append(" " * min(max(_so_nguyen(x.get(_OT + "c")), 1), 100))
+        elif x.tag == _OT + "tab":
+            ra.append("\t")
+        elif x.tag == _OT + "line-break":
+            ra.append("\n")
+        elif x.tag not in _ODF_BO:
+            ra.append(_chu_odf(x))
+        ra.append(_TRANG_DAI.sub(" ", x.tail or ""))
+    return "".join(ra)
+
+
+def _boc_odt(duong: Path, ten: str) -> dict:
+    """Văn bản OpenDocument: cùng mức với Word (phần `content.xml` ≤ 20 MB). Bỏ chữ đã xóa (theo dõi thay đổi), ghi chú soát bài."""
+    chu: list[str] = []
+    tong, bo, o = 0, 0, []
+    boqua = (_OT + "tracked-changes", _OO + "annotation")
+    with zipfile.ZipFile(duong) as zf:
+        if _odf_khoa(zf):
+            return {"chu": None, "bao": [_bao("mat_khau", ten)]}
+        for sk, e in _su_kien(zf, "content.xml", WORD_XML_TOIDA, mo=(*boqua, _OB + "table-cell")):
+            if e.tag in boqua:
+                bo += 1 if sk == "start" else -1
+            elif bo:
+                continue
+            elif e.tag in (_OT + "p", _OT + "h"):
+                chu += (_chu_odf(e), "\n")
+                tong += len(chu[-2])
+                if tong > WORD_XML_TOIDA:
+                    raise _QuaLon(tong)
+                tail = e.tail
+                e.clear()
+                e.tail = tail
+            elif e.tag == _OB + "table-cell":
+                _ket_o(chu, o, sk)
+            elif e.tag == _OB + "table-row":
+                _ket_hang(chu)
+    return {"chu": "".join(chu).strip(), "bao": []}
+
+
+def _gia_tri_ods(e) -> str:
+    """Số, ngày lấy giá trị gốc (như Excel); còn lại lấy chữ hiện trong ô."""
+    for k in ("value", "date-value", "time-value"):
+        v = e.get(_OO + k)
+        if v is not None:
+            return v
+    return "\n".join(_chu_odf(x) for x in e.findall(_OT + "p")) or e.get(_OO + "string-value") or ""
+
+
+def _boc_ods(duong: Path, ten: str) -> dict:
+    """Bảng tính OpenDocument: cùng mức với Excel (phần ≤ 40 MB, 5.000 hàng có chữ / trang tính, 400.000 ký tự). Ô lặp, hàng lặp
+    ghi bằng số lần nên luôn chặn theo trần trước khi nhân ra."""
+    bao: list[str] = []
+    ra: list[str] = []
+    dong: list[str] = []
+    o: dict[int, str] = {}
+    tong, dai, hang, cot = 0, 0, 0, 0
+
+    def bao_mot(khoa: str) -> None:
+        if _bao(khoa, ten) not in bao:
+            bao.append(_bao(khoa, ten))
+
+    O_O = (_OB + "table-cell", _OB + "covered-table-cell")
+    with zipfile.ZipFile(duong) as zf:
+        if _odf_khoa(zf):
+            return {"chu": None, "bao": [_bao("mat_khau", ten)]}
+        with contextlib.closing(_su_kien(zf, "content.xml", EXCEL_PHAN_TOIDA, (*O_O, _OB + "table-row"), mo=(_OB + "table",))) as sk_ds:
+            for sk, e in sk_ds:
+                if e.tag == _OB + "table":
+                    if sk == "start":
+                        dong = [f"[{(e.get(_OB + 'name') or '')[:300]}]"]
+                        dai, hang, o, cot = len(dong[0]), 0, {}, 0
+                    else:
+                        ra.append("\n".join(dong))
+                        tong += dai + 2
+                        dong = []
+                elif e.tag in O_O:
+                    lap = _so_nguyen(e.get(_OB + "number-columns-repeated"))
+                    lap = EXCEL_COT_TOIDA + 1 if lap < 0 else max(lap, 1)
+                    gt = _gia_tri_ods(e)
+                    if gt:
+                        if cot + lap > EXCEL_COT_TOIDA:
+                            bao_mot("o_sai")
+                        for c in range(cot, min(cot + lap, EXCEL_COT_TOIDA)):
+                            o[c] = gt
+                    cot = min(cot + lap, EXCEL_COT_TOIDA)
+                elif e.tag == _OB + "table-row":
+                    s = _ghep_hang(o, EXCEL_KYTU_TOIDA - tong - dai) if o else ""
+                    lap = _so_nguyen(e.get(_OB + "number-rows-repeated"))
+                    lap = EXCEL_HANG_TOIDA + 1 if lap < 0 else max(lap, 1)
+                    o, cot = {}, 0
+                    if not s:
+                        continue
+                    for _ in range(min(lap, EXCEL_HANG_TOIDA + 1)):
+                        if hang >= EXCEL_HANG_TOIDA:
+                            bao_mot("cat_hang")
+                            break
+                        hang += 1
+                        dong.append(s)
+                        dai += len(s) + 1
+                        if tong + dai > EXCEL_KYTU_TOIDA:
+                            bao_mot("cat_kytu")
+                            return {"chu": "\n\n".join([*ra, "\n".join(dong)])[:EXCEL_KYTU_TOIDA].strip(), "bao": bao}
+    return {"chu": "\n\n".join(ra).strip(), "bao": bao}
+
+
 def _boc_pdf(duong: Path, ten: str, tran_kytu: int | None = None) -> dict:
     from pypdf import PdfReader
     from pypdf.errors import PyPdfError
@@ -407,15 +617,15 @@ def pdf_so_trang(duong: Path) -> int | None:
 def boc(duong: Path, ten: str | None = None, tran_kytu: int | None = None, duoi: str | None = None) -> dict | None:
     """Bóc chữ 01 tệp Word / Excel / PDF → {chu, bao}: `chu` = chữ đã bóc (None khi không đọc được), `bao` = các câu báo
     người đọc hiểu (F05 TẠM). Tệp loại khác → None (nơi gọi tự xử lý). Không bao giờ ném lỗi ra ngoài.
-    `duoi`: loại thật theo nội dung (T128-07), khi khác đuôi tên tệp."""
+    `duoi`: loại thật theo nội dung khi hỏi AI (T128-07), gồm cả các loại chỉ đường hỏi AI đọc (`LOAI_HOI`)."""
     duong = Path(duong)
     ten = ten or duong.name
-    loai = LOAI.get(duoi or duong.suffix.lower())
+    loai = LOAI_HOI.get(duoi) if duoi else LOAI.get(duong.suffix.lower())
     if loai is None:
         return None
     try:
         if tran_kytu is None:
-            return {"word": _boc_word, "excel": _boc_excel, "pdf": _boc_pdf}[loai](duong, ten)
+            return {"word": _boc_word, "excel": _boc_excel, "pdf": _boc_pdf, "ppt": _boc_ppt, "odt": _boc_odt, "ods": _boc_ods}[loai](duong, ten)
         # 0.12.1a T121a-06 (kho): trần ký tự / tệp – PDF, Word dừng đọc khi đủ trần; chữ dài hơn trần cắt, đánh dấu `cat_tran`
         kq = (_boc_pdf if loai == "pdf" else _boc_word)(duong, ten, tran_kytu) if loai != "excel" else _boc_excel(duong, ten)   # Excel ≤ 400.000 (QĐ460)
         if kq.get("chu") is not None and len(kq["chu"]) > tran_kytu:
@@ -438,6 +648,23 @@ def doc_chu_thuong(duong: Path, toi_da: int) -> str | None:
     except (OSError, UnicodeDecodeError, ValueError):
         return None
     return None if "\x00" in s else s
+
+
+def chep_utf8(duong: Path, ma: str, dich: Path) -> None:
+    """T128-08: chép cả tệp chữ bảng mã `ma` thành tệp UTF-8 `dich` theo từng khối. Dấu rời của bảng mã Windows ghép vào chữ; chữ cuối khối
+    giữ lại để không tách chữ khỏi dấu của nó."""
+    with open(duong, encoding=ma, errors="strict", newline="") as f, open(dich, "w", encoding="utf-8", newline="") as g:
+        giu = ""
+        while k := f.read(KHOI_DOC):
+            k = giu + k
+            i = len(k) - 1
+            while i > 0 and unicodedata.combining(k[i]):
+                i -= 1
+            if len(k) - i > 1_000:   # chuỗi dấu rời bất thường: ghi luôn, không giữ lại
+                i = len(k)
+            g.write(unicodedata.normalize("NFC", k[:i]))
+            giu = k[i:]
+        g.write(unicodedata.normalize("NFC", giu))
 
 
 def chuoi_trong_tep(duong: Path, toi_da: int) -> tuple[str, bool]:

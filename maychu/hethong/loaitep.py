@@ -122,17 +122,25 @@ def _loai_ole(f, dau: bytes) -> str:
 _DIEU_KHIEN = re.compile(r"[\x00-\x08\x0b\x0e-\x1a\x1c-\x1f]")
 
 
+def _giai(dau: bytes) -> tuple[str | None, str | None]:
+    if dau:
+        for ma in ("utf-16",) if dau[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig", "cp1258"):
+            try:
+                chu = codecs.getincrementaldecoder(ma)("strict").decode(dau)
+            except UnicodeError:
+                continue
+            return (None, None) if _DIEU_KHIEN.search(chu) else (ma, chu)
+    return None, None
+
+
 def giai_chu(dau: bytes) -> str | None:
     """Đoạn đầu tệp là chữ thì trả chữ (UTF-8, UTF-16 có dấu đầu, bảng mã Windows tiếng Việt), không phải chữ → None."""
-    if not dau:
-        return None
-    for ma in ("utf-16",) if dau[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig", "cp1258"):
-        try:
-            chu = codecs.getincrementaldecoder(ma)("strict").decode(dau)
-        except UnicodeError:
-            continue
-        return None if _DIEU_KHIEN.search(chu) else chu
-    return None
+    return _giai(dau)[1]
+
+
+def bang_ma(dau: bytes) -> str | None:
+    """Bảng mã của đoạn đầu tệp chữ: utf-8-sig, utf-16, cp1258; không phải chữ → None."""
+    return _giai(dau)[0]
 
 
 def _loai_chu(chu: str, ten: str) -> str:
