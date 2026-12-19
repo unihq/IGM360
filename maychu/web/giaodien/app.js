@@ -98,7 +98,7 @@ function ve() {
   datKeLogo();   // 0.12.6 T126-05: đo lại sau khi đầu màn, thu gọn menu đổi
   if (S.xem === 'mb') { const t = $('nav.tab-duoi'); if (t) document.documentElement.style.setProperty('--cao-tab', t.getBoundingClientRect().height + 'px'); }   // 0.10.1 PD08 (QĐ677): ô nhập bám trên thanh tab; cao thật, không làm tròn (SOAT-GD-0101 (02))
   doiViTri();   // 0.10.1: cụm chuông · âm thanh · chế độ màu cuối hàng đầu màn
-  if (S.trang === '08') { veCot(); if (XT) veXem(XT.muon); }   // 0.10.1 PD10, PD11: độ rộng / thu gọn cột hội thoại đã nhớ; 0.11.0 PD117 khung xem
+  if (S.trang === '08') { veCot(); if (XT) veXem(XT.muon); onCaoLai(); }   // 0.10.1 PD10, PD11: độ rộng / thu gọn cột hội thoại đã nhớ; 0.11.0 PD117 khung xem
   const nt = $('.chan-menu [data-thu]'); if (nt) { const c = S.thu ? 'Mở rộng menu' : 'Thu gọn menu'; nt.setAttribute('aria-label', c); nt.title = c; }   // QĐ676, chữ đã duyệt
   datChanCd();   // 0.10.1 PD27: dải chân màn Cài đặt
   if (S.g === '01' && typeof cgnQuen === 'function') { tkQuenMk(); cgnQuen(); }   // 0.12.8: về màn đăng nhập (đăng xuất, hết phiên) thì bỏ mật khẩu tệp nén, lô của người trước
@@ -3054,6 +3054,7 @@ const p14HtmlTim = kq => !(kq.ketqua || []).length ? '<div class="t12 phu ht-ron
 // AI = màn danh sách (ô lọc, ô tìm, thư mục, nhóm ngày, hàng chân); bấm 01 cuộc / Trò chuyện mới → màn cuộc; nút `message-square` trái tên
 // cuộc (nhãn đọc "Danh sách cuộc trò chuyện" – CHU_TC '20'[5], QĐ455) → về danh sách; vùng bấm ≥ 44 (Quychuan 5.19). Máy tính không đổi.
 function p14MbDs(bat) { P14.mbDs = !!bat; const p = $('#p08'); if (p) p.classList.toggle('ds-mb', P14.mbDs);
+  if (!P14.mbDs && typeof onCaoLai === 'function') onCaoLai();
   if (P14.mbDs && $('#app.mb')) window.scrollTo({top: 0, behavior: 'instant'});   // 0.11.0 sửa 390 (CPO QD747-T707 b): từ màn cuộc đã cuộn về danh sách → trang về đầu ngay (cuộn mượt bị ngắt khi vẽ lại danh sách, kẹt 60), nút Trò chuyện mới không nằm dưới thanh trên
   const td = $('#tc-tieude'); if (!$('#tc-vds') && td) td.insertAdjacentHTML('beforebegin', '<button type="button" class="nut-ico tc-vds" id="tc-vds" data-p14-vds aria-label="'
     + esc(CHU_TC['20'][5]) + '" title="' + esc(CHU_TC['20'][5]) + '">' + icoMau(ICON['message-square'], 'var(--chu)', 20) + '</button>'); }
@@ -4131,10 +4132,12 @@ function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
   if (ev.key !== 'Enter' || ev.shiftKey) return false;
   return !onCham(w); }
 const onTran = h => Math.round(h * 0.4);   // trần 40% cửa sổ – QĐ757 (anh chọn B, 05/12/2026)
+function onCaoLai() { const o = $('#tc-o'); if (o && o.value && !o.style.height) onCao(o); }   // ô hiện lại sau lúc ẩn (onCao bỏ qua khi ẩn) → đo lại
 function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộn trong ô
   if (!o || !o.style) return; const gy = typeof gyCan === 'function' ? gyCan(o) : 0;   // T8-07 PD63: đang hiện gợi ý câu tiếp → cao theo phần xám
   if (o.dataset && o.dataset.gyPb !== undefined) { o.style.paddingBottom = ''; delete o.dataset.gyPb; }   // L-T807-TRANCUON: bỏ đệm cũ trước khi đo
   if (!o.value && !gy) { o.style.height = ''; o.style.overflowY = ''; return; }   // ô trống: 01 dòng (CSS) – chữ gợi ý dài không kéo ô cao (đo 390: 40)
+  if (o.offsetParent === null) { o.style.height = ''; o.style.overflowY = ''; return; }   // 0.12.8 LOI-0128-QA-4: màn đang ẩn đo ra 0 → để trống, ve() đo lại khi hiện
   const tran = onTran(innerHeight);
   o.style.height = 'auto'; const chu = o.value ? o.scrollHeight : 0, can = Math.max(chu, gy);
   o.style.height = Math.min(can, tran) + 'px'; o.style.overflowY = can > tran ? 'auto' : 'hidden';

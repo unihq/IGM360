@@ -195,6 +195,30 @@ class KiemDoiTaiKhoan(unittest.TestCase):
         self.assertEqual(kq, [[1, 0], [1, 0], [0, 1]])
 
 
+class KiemCaoONhap(unittest.TestCase):
+    def test_o_dang_an_thi_khong_do(self):
+        # màn 08 đang ẩn thì scrollHeight = 0: không được đặt cao 0 (chữ giữ lại sau khi đăng nhập lại vẫn phải thấy)
+        ham = re.search(r"function onCao\(.*?\n(?=// )", APP, re.S).group(0)
+        kq = node("const innerHeight = 900, onTran = h => Math.round(h * 0.4);\n" + ham + """
+            const an = {value: 'x', style: {height: '72px', overflowY: 'hidden'}, scrollHeight: 0, offsetParent: null}; onCao(an);
+            const hien = {value: 'x', style: {}, scrollHeight: 72, offsetParent: {}}; onCao(hien); console.log(JSON.stringify([an.style, hien.style.height]))""")
+        self.assertEqual(kq, [{"height": "", "overflowY": ""}, "72px"])
+
+    def test_vao_lai_man_08_thi_do_lai(self):
+        ve = APP.split("\nfunction ve() {", 1)[1].split("\n}", 1)[0]
+        dong_ = next(d for d in ve.splitlines() if "if (S.trang === '08') {" in d)
+        self.assertIn("onCaoLai();", dong_)
+
+    def test_dien_thoai_mo_cuoc_tu_danh_sach_thi_do_lai(self):
+        ham = re.search(r"function onCaoLai\(.*?\n", APP).group(0) + re.search(r"function p14MbDs\(.*?\n(?=const )", APP, re.S).group(0)
+        kq = node("""const P14 = {}, GOI = [], o = {value: 'x', style: {height: ''}}, p = {classList: {toggle() {}}};
+            const $ = q => q === '#p08' ? p : q === '#tc-o' ? o : q === '#tc-vds' ? {} : null, onCao = x => GOI.push(x === o);\n""" + ham + """
+            p14MbDs(true); const an = GOI.length; p14MbDs(false); const mo = GOI.length;
+            o.style.height = '60px'; p14MbDs(false); const du = GOI.length; o.style.height = ''; o.value = ''; p14MbDs(false);
+            console.log(JSON.stringify([an, mo, du, GOI.length]))""")
+        self.assertEqual(kq, [0, 1, 1, 1])
+
+
 class KiemMatKhau(unittest.TestCase):
     def _tk(self, them: str):
         ham = "\n".join(re.search(r"function " + t + r"\(.*?\n(?=function |const )", TK, re.S).group(0) for t in ("tkGom", "tkThan", "tkXong"))
