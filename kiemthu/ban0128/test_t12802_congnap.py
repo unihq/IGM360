@@ -1,5 +1,6 @@
 """Bài kiểm 0.12.8 T128-02 – Cổng nạp, phần máy chủ: nhận mọi loại tệp, Hồ thô, lô nạp (QĐ812, QĐ813, QĐ887, QĐ897; phiếu tác động
 D2–D4, D9, D10, S1, S5, S6, S8, K1–K4, 15d.2). Drive giả, 0 mạng, 0 CLI; đường gọi thật qua TestClient; số giả, tên giả."""
+import contextlib
 import hashlib
 import threading
 import unittest
@@ -286,6 +287,26 @@ class KiemSoatCDA(NenNap):
         self.assertNotIn(bam, congnap._DANG_DAY)
         b = self.nap("a.txt", b"x").json()
         self.assertEqual((b["lonap_id"], b["trung"], self.b02()[0][6]), (a["lonap_id"], False, "da_day"))
+
+    def test_tai_ve_luon_xoa_tep_tam(self):
+        """Đầu Range sai dạng, quá cỡ, hoặc người dùng ngắt lúc đang tải về: 0 tệp tạm còn lại."""
+        import asyncio
+        from maychu.web import api
+        than = b"0123456789" * 30_000
+        lo = self.nap("a.bin", than).json()["lonap_id"]
+        for dau, ma in (("bytes=abc", 400), ("bytes=9999999-", 416), ("bytes=0-9", 206)):
+            with self.subTest(dau):
+                r = self.c.get(f"/api/congnap/lo/{lo}/tai", headers={"Range": dau})
+                self.assertEqual((r.status_code, self.tep_tam()), (ma, []))
+
+        async def ngat(tin):
+            if tin["type"] == "http.response.body":
+                raise OSError("khách ngắt")
+        tl = api.nap_tai(lo, {"nguoidung_id": self.ng, "vaitro": "chu"})
+        self.assertEqual(len(self.tep_tam()), 1)
+        with contextlib.suppress(Exception):
+            asyncio.run(tl({"type": "http", "method": "GET", "headers": []}, None, ngat))
+        self.assertEqual(self.tep_tam(), [])
 
     def test_ngat_tai_giua_chung(self):
         import asyncio

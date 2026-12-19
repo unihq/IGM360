@@ -337,6 +337,9 @@ def hoi_ai(lo: str, p: dict, thumuc: Path | None = None) -> dict:
     tep, ten = _tai(fg, lo, p, thumuc)
     try:
         kq = trochuyen.dat_tep_cho(trochuyen.thumuc_cho_cua(p["nguoidung_id"], thumuc), tep, fg["bam"], ten, tep.stat().st_size)
+    except OSError:
+        log.exception("Cổng nạp chưa đặt được tệp vào chỗ chờ của Trò chuyện")
+        raise LoiNap(400, "loi_luu") from None
     finally:
         tep.unlink(missing_ok=True)
     _f04("hoi_ai", f"lô {lo}: đưa tệp vào Trò chuyện ({kq['co']} byte)", p, thumuc=thumuc)

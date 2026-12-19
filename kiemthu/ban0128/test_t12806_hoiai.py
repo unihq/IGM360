@@ -58,6 +58,11 @@ class KiemHoiAI(NenNap):
         (ma,) = self.gia.tep
         self.gia.tep[ma] = b"da bi sua"
         self.assertEqual(self.hoi(lo).json()["detail"], {"loi": "lech_bam"})
+        self.assertEqual(self.hoi(lo).json()["detail"], {"loi": "chua_co_bangoc"}, "bản gốc hỏng: chờ nạp lại")
+        self.nap("a.txt", b"x")
+        with mock.patch.object(trochuyen, "dat_tep_cho", side_effect=OSError("đĩa đầy giả")):
+            r = self.hoi(lo)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, {"loi": "loi_luu"}))
         self.noi.return_value = False
         self.assertEqual((self.hoi(lo).status_code, self.hoi(lo).json()["detail"]), (409, {"loi": "chua_noi_drive"}))
         self.noi.return_value = True

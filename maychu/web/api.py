@@ -7,10 +7,11 @@ import asyncio
 import json
 import logging
 import os
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 
 from maychu.dulieu import muigio
@@ -1454,18 +1455,23 @@ def cay_luu_ghim(ma: str, body: CayGhim, p: dict = Depends(can_dang_nhap)):
     return _cay(p, lambda c: c.luu_ghim(ma, {"ghim": body.ghim, "mo": body.mo}))
 
 
+class _TepTam(FileResponse):
+    """Gửi 01 tệp tạm rồi xóa, kể cả khi đầu Range sai (thư viện trả 400 / 416 sớm, bỏ qua `background`) hoặc người dùng ngắt."""
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            Path(self.path).unlink(missing_ok=True)
+
+
 @router.get("/bonao/{ma}/tep/nen")
 def cay_nen(ma: str, duong: str = "", do: int = 0, p: dict = Depends(can_dang_nhap)):
     """do=1: {so_tep, co, ten} đo trước; không: tệp .zip (bỏ tên bắt đầu "."), tệp tạm xóa sau khi gửi · 413 quá trần."""
-    from pathlib import Path
-
-    from fastapi.responses import FileResponse
-    from starlette.background import BackgroundTask
     kq = _cay(p, lambda c: c.nen(ma, duong, do=bool(do)))
     if do:
         return kq
-    return FileResponse(kq["tep"], media_type="application/zip", filename=kq["ten"],
-                        background=BackgroundTask(lambda: Path(kq["tep"]).unlink(missing_ok=True)))
+    return _TepTam(kq["tep"], media_type="application/zip", filename=kq["ten"])
 
 
 # ---- 0.12.4 T124-05 (QĐ469, QĐ473, QĐ476, QĐ483, QĐ839): màn sổ tri thức – chỉ Chủ. Lỗi {ma}: chi_chu 403 · khong_co 404 ·
@@ -2716,12 +2722,10 @@ def nap_xem_truoc(lo: str, p: dict = Depends(can_dang_nhap)):
 @router.get("/congnap/lo/{lo}/tai")
 def nap_tai(lo: str, p: dict = Depends(can_dang_nhap)):
     """Tải bản gốc từ Google Drive, đúng mã băm đã nạp. Luôn tải xuống, không mở trong trình duyệt."""
-    from fastapi.responses import FileResponse
-    from starlette.background import BackgroundTask
     _nap_chay(congnap.kiem_quyen, p, "xuat")
     tep, ten = _nap_chay(congnap.lay_tep, lo, p)
     ghi_f04(congnap.LOAI, "tai", f"lô {lo}", nguoi_id=p["nguoidung_id"])
-    return FileResponse(tep, media_type="application/octet-stream", background=BackgroundTask(tep.unlink, missing_ok=True), headers={
+    return _TepTam(tep, media_type="application/octet-stream", headers={
         "Content-Disposition": ten_tai_ve(ten), "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "sandbox", "Cache-Control": "no-store"})
 
@@ -2729,7 +2733,7 @@ def nap_tai(lo: str, p: dict = Depends(can_dang_nhap)):
 @router.post("/congnap/lo/{lo}/hoi_ai")
 def nap_hoi_ai(lo: str, p: dict = Depends(can_dang_nhap)):
     """0.12.8 T128-06: {ma_tep, ten, co} – tệp của lô đã nằm ở chỗ chờ, giao diện gửi tin với `tep: [ma_tep]` như tệp tải lên.
-    403 khong_quyen · 404 khong_co · 409 chua_noi_drive, chua_co_bangoc, mat_tep_drive, lech_bam · 502 drive_loi · 507 het_cho."""
+    400 loi_luu · 403 khong_quyen · 404 khong_co · 409 chua_noi_drive, chua_co_bangoc, mat_tep_drive, lech_bam · 502 drive_loi · 507 het_cho."""
     _nap_chay(congnap.kiem_quyen, p, "xem")
     return _nap_chay(congnap.hoi_ai, lo, p)
 
