@@ -468,6 +468,7 @@ BANG_KYTU_TOIDA = 20_000_000   # CTO đặt: tổng ký tự mỗi lần đọc,
 BANG_THE_TOIDA = 4_000_000    # CTO đặt: tổng thẻ XML duyệt qua mọi trang tính, kể cả hàng / ô rỗng (trang thật tối đa 1.048.576 hàng)
 BANG_O_LOI_TOIDA = 100        # số ô lỗi liệt kê mỗi trang tính (tổng số ở `so_o_loi`)
 CSV_DONG_TOIDA = 4 * MB       # 01 dòng dài hơn → coi là tệp hỏng, không nạp hết vào bộ nhớ
+KHUON_SO_TOIDA = 1_000        # CTO đặt: khuôn số dài hơn (Excel cho tối đa 255 ký tự) là khai sai, coi là khuôn số thường
 LOAI_BANG = (".xlsx", ".xlsm", ".csv")
 DAU_OLE = bytes.fromhex("d0cf11e0a1b11ae1")   # tệp Office đời cũ, hoặc Office có mật khẩu (gói mã hóa nằm trong vỏ OLE)
 _NGAY_SAN = frozenset(range(14, 23)) | {27, 30, 36, 45, 47, 50, 57}   # khuôn ngày giờ có sẵn (ECMA-376 18.8.30); 46 = [h]:mm:ss
@@ -497,10 +498,12 @@ def _so_nguyen(x: str | None) -> int:
 def _la_khuon_ngay(ma: str) -> bool:
     """Khuôn số `ma` có hiện ngày / giờ không. Bỏ chữ trong ngoặc kép, trong ngoặc vuông, ký tự thoát; có `#` là khuôn số;
     có [h], [m], [s] là khoảng thời gian (không phải ngày)."""
+    if len(ma or "") > KHUON_SO_TOIDA:
+        return False
     ma = (ma or "").split(";")[0]
     if re.search(r"\[[hms]+\]", ma, re.I):
         return False
-    tran = re.sub(r'"[^"]*"|\[[^\]]*\]|\\.|_.|\*.', "", ma).lower()
+    tran = re.sub(r'"[^"]*"|\[[^\[\]]*\]|\\.|_.|\*.', "", ma).lower()
     return "#" not in tran and "general" not in tran and bool(re.search(r"[dmyhs]", tran))
 
 

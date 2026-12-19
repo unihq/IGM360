@@ -199,6 +199,22 @@ class KiemExcel(NenTep):
             h = '<row r="1">' + '<c t="s"><v>0</v></c>' * 20 + "</row>"
             self.assertIsNone(docchu.doc_bang(xlsx(self.d / "o.xlsx", [("T", h)], chung=["<t>abcdef</t>"]))["sheet"][0]["cat"])
 
+    def test_khuon_so_dai(self):
+        """QA LOI-0128-QA-1: khuôn số rất dài không làm đứng phần mềm (biểu thức tìm chậm theo bình phương)."""
+        import time
+        for x in ("[", "[h", '"', "\\", "[a"):
+            kieu = KIEU.replace('formatCode="[h]:mm"', 'formatCode="' + (x * (1_000_000 // len(x))).replace('"', "&quot;") + '"')
+            p = xlsx(self.d / "s.xlsx", [("T", '<row r="1"><c r="A1" s="4"><v>45000</v></c><c r="B1" s="1"><v>45000</v></c></row>')], kieu=kieu)
+            t = time.perf_counter()
+            o = self.o(docchu.doc_bang(p))
+            self.assertLess(time.perf_counter() - t, 2, x)
+            self.assertEqual((o["A1"], o["B1"]), (("45000", "so"), ("2023-03-15", "ngay")))
+        nhieu = "".join(f'<numFmt numFmtId="{i}" formatCode="{"[" * 1_000}"/>' for i in range(200, 5_200))
+        t = time.perf_counter()
+        docchu.doc_bang(xlsx(self.d / "t.xlsx", [("T", "")], kieu=KIEU.replace("</numFmts>", nhieu + "</numFmts>")))
+        self.assertLess(time.perf_counter() - t, 2, "nhiều khuôn vừa")
+        self.assertTrue(docchu._la_khuon_ngay("[$-42A]dd/mm/yyyy;@"), "mã vùng ngày tiếng Việt của Excel")
+
     def test_tran_the_xml_ca_tep(self):
         """CDA: hàng rỗng, ô rỗng cũng tính công đọc. Trang thật kẻ khung hết 1.048.576 hàng vẫn đọc trọn."""
         with mock.patch.object(docchu, "BANG_THE_TOIDA", 1_000):
