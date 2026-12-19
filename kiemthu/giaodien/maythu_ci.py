@@ -194,10 +194,15 @@ def cham_m35(g):
 
 
 def cham_m36(g):
-    """Trò chuyện mới, khối trống: mọi dòng con cùng trục giữa với khung, lệch tối đa 01 px; không tràn ngang."""
+    """Trò chuyện mới, khối trống: mọi dòng con cùng trục giữa với khung, lệch tối đa 01 px; khe giữa các dòng 10 px; không tràn ngang."""
     if g.get("loi_man") or not g.get("con"):
         return [g.get("loi_man") or "ca rỗng: khối trống không có dòng con"]
     kq = [f"{ten}: giữa {x} lệch giữa khung {g['than']}" for ten, x in g["con"] if abs(x - g["than"]) > 1]
+    khe = g.get("khe") or []
+    if len(khe) != len(g["con"]) - 1 or any(abs(x - 10) > 1 for x in khe):   # QĐ448, QĐ678
+        kq.append(f"khe giữa các dòng {khe} (cần 10 px)")
+    if g.get("mau_tran"):
+        kq.append("hàng câu hỏi mẫu tràn khung")
     return kq + (["khối trống tràn ngang"] if g.get("tran") else [])
 
 

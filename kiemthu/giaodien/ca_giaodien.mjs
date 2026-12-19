@@ -1186,12 +1186,13 @@ const DO_M35 = `(() => { const ls = document.getElementById('ls-capnhat'); if (!
   return {W: innerWidth, bang: [Math.round(br.left), Math.round(br.width)], td_hien: !!(td && td.getClientRects().length), hang,
     cuon_ngang: document.documentElement.scrollWidth > innerWidth + 1}; })()`;
 
-// M36 (0.12.8; QĐ678 bố cục cân đối; CDO đo lệch trái 364 px ở 1440): Trò chuyện mới, khối trống – vòng biểu tượng và mọi dòng cùng trục giữa khối
+// M36 (0.12.8; QĐ678 bố cục cân đối; CDO đo lệch trái 364 px ở 1440): Trò chuyện mới, khối trống – vòng biểu tượng và mọi dòng cùng trục giữa khối, khe giữa các dòng 10 px (QĐ448)
 const VAO_M36 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
   const n = [...document.querySelectorAll('#p08 [data-tc-moi]')].find(e => e.offsetParent !== null); if (n) { n.click(); await ngu(700); } })()`;
 const DO_M36 = `(() => { const k = document.querySelector('#p08 .tc-rong'); if (!k || !k.offsetParent) return {loi_man: 'không thấy khối trống Trò chuyện mới'};
   const giua = e => { const r = e.getBoundingClientRect(); return Math.round((r.left + r.width / 2) * 10) / 10; };
-  const t = k.closest('.tc-than'); return {W: innerWidth, khoi: giua(k), than: giua(t), con: [...k.children].map(e => [e.className || e.tagName, giua(e)]), tran: k.scrollWidth > k.clientWidth + 1}; })()`;
+  const t = k.closest('.tc-than'), c = [...k.children].map(e => e.getBoundingClientRect()), m = k.querySelector('.mau').getBoundingClientRect(), b = k.getBoundingClientRect();
+  return {khe: c.slice(1).map((r, i) => Math.round((r['top'] - c[i].bottom) * 10) / 10), mau: Math.round(m.width), mau_tran: m.left < b.left - 1 || m.right > b.right + 1 || document.documentElement.scrollWidth > innerWidth + 1, cao: Math.round(b.height), W: innerWidth, khoi: giua(k), than: giua(t), con: [...k.children].map(e => [e.className || e.tagName, giua(e)]), tran: k.scrollWidth > k.clientWidth + 1}; })()`;
 
 // M37 (0.12.8 T128-04; QĐ898, QĐ899, QĐ678): màn Cổng nạp – 24 lô giả đặt ngay trên trang, không gọi Drive: 04 ô đếm thẳng hàng cùng cỡ, không tràn,
 // nút đủ lớn để bấm, hộp Xem trước nằm trọn màn

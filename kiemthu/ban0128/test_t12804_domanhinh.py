@@ -13,6 +13,19 @@ def so_do(**doi):
     return {"ten": "M37_congnap", "kho": "390x844", "chedo": "sang", "gt": {**g, **doi}}
 
 
+class KiemChamM36(unittest.TestCase):
+    def test_khe_giua_cac_dong(self):
+        g = {"W": 390, "khoi": 195, "than": 195, "tran": False, "con": [["vong-rong", 195], ["t20", 195], ["phu", 195], ["mau", 195]]}
+        ca = lambda **doi: {"ten": "M36_tcrong", "kho": "390x844", "chedo": "sang", "gt": {**g, "khe": [10, 10, 10], "mau_tran": False, **doi}}
+        self.assertEqual(maythu_ci.cham("M32", ca()), [])
+        for ten, doi, cau in (("dòng dính nhau", {"khe": [0, 10, 0]}, "khe giữa các dòng"), ("thiếu số đo khe", {"khe": []}, "khe giữa các dòng"),
+                              ("câu hỏi mẫu tràn khung", {"mau_tran": True}, "câu hỏi mẫu")):
+            with self.subTest(ten):
+                loi = maythu_ci.cham("M32", ca(**doi))
+                self.assertEqual(len(loi), 1, loi)
+                self.assertIn(cau, loi[0])
+
+
 class KiemChamM37(unittest.TestCase):
     def test_dat(self):
         self.assertEqual(maythu_ci.cham("M32", so_do()), [])
