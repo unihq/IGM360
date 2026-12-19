@@ -160,7 +160,7 @@ class TepCho:
     `tam_luot/_cho/<mã A18>/` (theo người – 02 lượt cùng tệp không giành nhau) + tệp `<băm>.json` giữ tên gốc, cỡ."""
 
     def __init__(self, nguoidung_id: str, thumuc=None):
-        self.thumuc = loidan.tao_thumuc(loidan.thumuc_cho(_ma_cho(nguoidung_id, thumuc), thumuc))
+        self.thumuc = thumuc_cho_cua(nguoidung_id, thumuc)
         fd, ten = tempfile.mkstemp(prefix=".tai_", dir=self.thumuc)
         self.f, self.tam, self.bam, self.co = os.fdopen(fd, "wb"), Path(ten), hashlib.sha256(), 0
 
@@ -172,13 +172,7 @@ class TepCho:
 
     def xong(self, ten: str) -> dict:
         self.f.close()
-        ma = self.bam.hexdigest()
-        os.replace(self.tam, self.thumuc / ma)
-        fd, tam = tempfile.mkstemp(prefix=".tai_", dir=self.thumuc)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"ten": ten, "co": self.co}, f, ensure_ascii=False)
-        os.replace(tam, self.thumuc / f"{ma}.json")
-        return {"ma_tep": ma, "ten": ten, "co": self.co}
+        return dat_tep_cho(self.thumuc, self.tam, self.bam.hexdigest(), ten, self.co)
 
     def huy(self) -> None:
         try:
@@ -188,6 +182,21 @@ class TepCho:
                 self.tam.unlink()
             except OSError:
                 pass   # tệp bị giữ (Windows): `loidan.don_tam_luot` dọn sau 03 ngày (G03)
+
+
+def dat_tep_cho(cho: Path, tep: Path, ma: str, ten: str, co: int) -> dict:
+    """Đặt 01 tệp đã băm vào chỗ chờ `cho` (cùng ổ) → {ma_tep, ten, co}: tệp tải lên (`TepCho`), tệp lấy từ Cổng nạp (T128-06)."""
+    os.replace(tep, cho / ma)
+    fd, tam = tempfile.mkstemp(prefix=".tai_", dir=cho)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump({"ten": ten, "co": co}, f, ensure_ascii=False)
+    os.replace(tam, cho / f"{ma}.json")
+    return {"ma_tep": ma, "ten": ten, "co": co}
+
+
+def thumuc_cho_cua(nguoidung_id: str, thumuc=None) -> Path:
+    """Chỗ chờ tệp đính kèm của 01 người (tạo nếu chưa có)."""
+    return loidan.tao_thumuc(loidan.thumuc_cho(_ma_cho(nguoidung_id, thumuc), thumuc))
 
 
 def _tep_cho(nguoidung_id: str, ds: list | None, thumuc=None) -> list[dict]:

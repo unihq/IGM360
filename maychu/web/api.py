@@ -2726,6 +2726,14 @@ def nap_tai(lo: str, p: dict = Depends(can_dang_nhap)):
         "Content-Security-Policy": "sandbox", "Cache-Control": "no-store"})
 
 
+@router.post("/congnap/lo/{lo}/hoi_ai")
+def nap_hoi_ai(lo: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.8 T128-06: {ma_tep, ten, co} – tệp của lô đã nằm ở chỗ chờ, giao diện gửi tin với `tep: [ma_tep]` như tệp tải lên.
+    403 khong_quyen · 404 khong_co · 409 chua_noi_drive, chua_co_bangoc, mat_tep_drive, lech_bam · 502 drive_loi · 507 het_cho."""
+    _nap_chay(congnap.kiem_quyen, p, "xem")
+    return _nap_chay(congnap.hoi_ai, lo, p)
+
+
 # ---------- 0.12.6 T126-01: Bộ mã chung – màn 06 (QĐ863, QĐ864; lớp ghi `maychu/dulieu/bomachung.py`) ----------
 # Hợp đồng 02 đầu: lỗi trả {"loi": <khóa>, ...}; giao diện đổi khóa thành chữ. Mọi thao tác ghi: 01 dòng C20 + 01 dòng F04.
 

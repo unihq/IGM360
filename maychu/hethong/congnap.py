@@ -329,6 +329,20 @@ def _tai(fg: dict, lo: str, p: dict, thumuc, lai: bool = True) -> tuple[Path, st
     return tep, fg["ten"] or ""
 
 
+def hoi_ai(lo: str, p: dict, thumuc: Path | None = None) -> dict:
+    """T128-06 (QĐ888, QĐ891): đưa bản gốc của lô vào chỗ chờ tệp đính kèm của người hỏi → {ma_tep, ten, co}, cùng dạng đường tải
+    tệp của Trò chuyện. Không tự gửi câu hỏi, không đổi B01, B02; tệp dọn theo vòng đời tệp đính kèm."""
+    from maychu.hethong.mohinh import trochuyen
+    fg = _tep_cua_lo(lo, p, thumuc)
+    tep, ten = _tai(fg, lo, p, thumuc)
+    try:
+        kq = trochuyen.dat_tep_cho(trochuyen.thumuc_cho_cua(p["nguoidung_id"], thumuc), tep, fg["bam"], ten, tep.stat().st_size)
+    finally:
+        tep.unlink(missing_ok=True)
+    _f04("hoi_ai", f"lô {lo}: đưa tệp vào Trò chuyện ({kq['co']} byte)", p, thumuc=thumuc)
+    return kq
+
+
 def xem_truoc(lo: str, p: dict, thumuc: Path | None = None) -> dict:
     """(a) 20 hàng đầu mỗi trang tính + danh sách ô lỗi của cả trang; đọc lỗi → `sheet` rỗng + `loi_tep`, không đổi nhóm.
     (b), (c) thông tin tệp; PDF thêm số trang."""
