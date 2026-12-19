@@ -136,6 +136,21 @@ class KiemTrangThaiDrive(unittest.TestCase):
         self.assertTrue(callable(congnap.ds_lo))
 
 
+class KiemTaiLai(unittest.TestCase):
+    def test_drive_tu_choi_roi_tai_lai(self):
+        # máy chủ nhận → đẩy Drive lỗi → Tải lại: gửi lại đúng tệp, đã lưu thì mới bỏ tệp khỏi bộ nhớ trang (QĐ812)
+        ham = "\n".join(re.search(r"function " + t + r"\(.*?\n(?=function |const |// ----)", CGN, re.S).group(0) for t in ("cgnTaiLen", "cgnKhop", "cgnChay"))
+        lai = re.search(r"\n  (if \(d\.cgnLai\).*)\n", CGN).group(1)
+        kq = node("""const gui = [], CGN = {nap: [], cho: 0}, CGN_SONG = 2, S = {g: '02'}, cgnVeNap = () => {}, cgnVeDong = cgnVeNap, napCgn = cgnVeNap, ve = cgnVeNap, veCgn = cgnVeNap;
+            class XMLHttpRequest { open() {} setRequestHeader() {} send(f) { gui.push(f); this.status = 200; this.responseText = JSON.stringify({lonap_id: 'L1', nhom: 'b', trung: false, trangthai_day: 'cho_day'}); this.onload(); } }\n"""
+                  + ham + "\nconst bam = d => { " + lai + """ };
+            const t = {so: 1, f: 'tep', ten: 'a.pdf', tt: 'cho', nn: 0}, sau = []; CGN.nap.push(t); cgnChay(); sau.push([t.tt, t.f]);
+            cgnKhop([{lonap_id: 'L1', trangthai_day: 'loi'}]); sau.push([t.tt, t.f]);
+            bam({cgnLai: '1'}); sau.push([t.tt, t.f]); cgnKhop([{lonap_id: 'L1', trangthai_day: 'da_day'}]); sau.push([t.tt, t.f]);
+            console.log(JSON.stringify({gui, sau}))""")
+        self.assertEqual(kq, {"gui": ["tep", "tep"], "sau": [["day", "tep"], ["loiday", "tep"], ["day", "tep"], ["luu", None]]})
+
+
 class KiemHoiAi(unittest.TestCase):
     def test_mo_cuoc_moi_kem_tep_khong_tu_gui(self):
         ham = CGN.split("async function cgnHoi(", 1)[1].split("async function nutCgn(", 1)[0]
@@ -169,11 +184,31 @@ class KiemMatKhau(unittest.TestCase):
         xep = APP.split("async function hcXep(", 1)[1].split("\n}", 1)[0]
         self.assertLess(xep.index("tkMkCho("), xep.index("tkGom()"), "câu chờ không mang mật khẩu: giữ câu và tệp ở ô nhập")
 
+    def test_ve_man_dang_nhap_thi_quen_mat_khau(self):
+        # đăng xuất, hết phiên: trang không tải lại, người đăng nhập sau không được thấy hay gửi kèm mật khẩu của người trước (QĐ888)
+        ham = re.search(r"function tkQuenMk\(.*?\n(?=function |const )", TK, re.S).group(0)
+        kq = node("let ve_ = 0; const TK = {ds: [{ma: 'm1', ten: 'a.zip', can_mk: true, mk: 'x', mkMo: true, mkHien: true}, {ma: 'm2', ten: 'b'}], gui: null, mk: {m1: 'x'}}; const tkVe = () => { ve_++; };\n"
+                  + ham + "\ntkQuenMk(); tkQuenMk(); console.log(JSON.stringify({ds: TK.ds, mk: TK.mk, ve: ve_}))")
+        self.assertEqual(kq, {"ds": [{"ma": "m1", "ten": "a.zip", "can_mk": True, "mk": "", "mkMo": False, "mkHien": False},
+                                     {"ma": "m2", "ten": "b"}], "mk": None, "ve": 1})
+        ve = APP.split("\nfunction ve() {", 1)[1].split("\n}", 1)[0]   # mọi đường về màn đăng nhập đều đặt S.g = '01' rồi gọi ve()
+        self.assertRegex(ve, r"if \(S\.g === '01'[^\n]*tkQuenMk\(\)")
+        self.assertRegex(ve, r"if \(S\.g === '01'[^\n]*cgnQuen\(\)")
+
+    def test_ve_man_dang_nhap_thi_quen_lo_cua_nguoi_truoc(self):
+        ham = re.search(r"function cgnQuen\(.*?\n(?=function |const )", CGN, re.S).group(0)
+        kq = node("""const muc = [{hidden: true}], lop = {hidden: false, innerHTML: 'ten tep'}, con = [{classList: {contains: c => c === 'dau-trang'}, remove() { this.bo = 1; }}, {classList: {contains: () => false}, remove() { this.bo = 1; }}];
+            const $ = s => s === '#cgn-lop' ? lop : {children: con}, $$ = () => muc;
+            const CGN = {d: {tong: 1}, ds: [{ten_hienthi: 'x'}], nap: [{f: 1}], xem: {}, nhom: 'a', trang: 3, het: false, an: true, lan: 4};\n"""
+                  + ham + "\ncgnQuen(); console.log(JSON.stringify({CGN, muc, lop, con: con.map(c => c.bo || 0)}))")
+        self.assertEqual(kq["CGN"], {"d": None, "ds": [], "nap": [], "xem": None, "nhom": "", "trang": 1, "het": True, "an": False, "lan": 5})
+        self.assertEqual((kq["muc"], kq["lop"], kq["con"]), ([{"hidden": False}], {"hidden": True, "innerHTML": ""}, [0, 1]))
+
     def test_chu_va_o_nhap(self):
         for c in ("Tệp có mật khẩu", "Mật khẩu tệp nén", "Chỉ dùng để mở tệp trong lượt này, không lưu, không gửi cho AI."):
             self.assertIn("'" + c + "'", TK)
         o = TK.split("function tkMkHtml(", 1)[1].split("\nfunction ", 1)[0]
-        self.assertIn('autocomplete="off"', o)
+        self.assertIn('autocomplete="new-password"', o)   # "off" có thể bị bỏ qua: trình duyệt tự điền mật khẩu đăng nhập
         self.assertIn("t.mkHien ? 'text' : 'password'", o)
         self.assertNotIn("value=", o)   # mật khẩu không nằm trong HTML
 

@@ -101,6 +101,7 @@ function ve() {
   if (S.trang === '08') { veCot(); if (XT) veXem(XT.muon); }   // 0.10.1 PD10, PD11: độ rộng / thu gọn cột hội thoại đã nhớ; 0.11.0 PD117 khung xem
   const nt = $('.chan-menu [data-thu]'); if (nt) { const c = S.thu ? 'Mở rộng menu' : 'Thu gọn menu'; nt.setAttribute('aria-label', c); nt.title = c; }   // QĐ676, chữ đã duyệt
   datChanCd();   // 0.10.1 PD27: dải chân màn Cài đặt
+  if (S.g === '01' && typeof cgnQuen === 'function') { tkQuenMk(); cgnQuen(); }   // 0.12.8: về màn đăng nhập (đăng xuất, hết phiên) thì bỏ mật khẩu tệp nén, lô của người trước
   if (typeof cgnVao === 'function') cgnVao();   // 0.12.8 T128-03: mở màn 04 → tải danh sách lô; rời màn → thôi hỏi lại
   lvnVe();   // 0.11.0 T10-01: linh vật nổi (màn 01, đang tắt → 0); đặt trước veNhom – bài ban086 test_y52 giữ veNhom cuối ve()
   veNhom();   // Y52: thu gọn nhóm thanh trái
@@ -4341,11 +4342,14 @@ function tkMkHtml(t) {   // 0.12.8 T128-09: tệp .zip có khóa – nút mở �
   if (!t.mkMo) return '<div class="tk-mk0"><button type="button" class="btn-chu" data-tk-mk="' + t.so + '" title="' + esc(t.ten) + '">' + tkIc('lock-keyhole', 'var(--xanh-chu)', 16) + esc(CHU_TK.mk) + '</button></div>';
   const nhan = t.mkHien ? CHU_DN.an : CHU_DN.hien, ten = TK.ds.filter(x => x.can_mk).length > 1 ? ' · ' + t.ten : '';   // nhiều tệp có khóa: nhãn kèm tên tệp
   return '<div class="cgn-mk"><label for="tk-mk-' + t.so + '">' + esc(CHU_TK.mkNhan + ten) + '</label><div class="o-nhap"><input id="tk-mk-' + t.so + '" data-tk-mko="' + t.so
-    + '" type="' + (t.mkHien ? 'text' : 'password') + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="tk-mkg-' + t.so + '"><button type="button" class="nut-ico" data-tk-mkmat="' + t.so
+    + '" type="' + (t.mkHien ? 'text' : 'password') + '" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-describedby="tk-mkg-' + t.so + '"><button type="button" class="nut-ico" data-tk-mkmat="' + t.so
     + '" aria-label="' + esc(nhan) + '" title="' + esc(nhan) + '">' + tkIc(t.mkHien ? 'eye' : 'eye-off', 'var(--phu)', 18) + '</button></div><div class="g" id="tk-mkg-' + t.so + '">' + esc(CHU_TK.mkGhi) + '</div></div>'; }
 function tkMkNut(b) {   // nút "Tệp có mật khẩu", nút con mắt
   const so = +(b.dataset.tkMk || b.dataset.tkMkmat), t = TK.ds.find(x => x.so === so); if (!t) return;
   if (b.dataset.tkMk) t.mkMo = true; else t.mkHien = !t.mkHien; tkVe(); const o = $('#tk-mk-' + so); if (o) { o.focus(); o.setSelectionRange(o.value.length, o.value.length); } }
+function tkQuenMk() {   // về màn đăng nhập: trang không tải lại nên tự bỏ mật khẩu đã gõ
+  const co = TK.mk || TK.ds.some(t => t.mk || t.mkMo || t.mkHien); TK.mk = null; if (!co) return;
+  TK.ds.forEach(t => { if (t.can_mk) { t.mk = ''; t.mkMo = t.mkHien = false; } }); tkVe(); }
 function tkMkCho() {   // hàng chờ không mang mật khẩu (không lưu ở đâu): giữ câu và tệp ở ô nhập tới khi lượt trước xong
   if (!TK.ds.some(t => t.mk)) return false; bao(CHU_TK.mkCho, 'loi'); return true; }
 function tkVe() { const e = $('#tk-ds'); if (!e) return; e.hidden = !TK.ds.length;
@@ -8737,6 +8741,10 @@ const cgnLoi = e => { if (e.status !== 401) bao(cau(String(e.message)), 'loi'); 
 const cgnDaNoi = () => !CGN.d || CGN.d.drive !== false;
 function cgnVao() {   // ve() gọi: vừa mở màn 04 → tải danh sách lô; rời màn → thôi hỏi lại máy chủ
   const o = S.trang === '04' && S.g !== '01'; if (o && !CGN.vao) { CGN.vao = true; CGN.cho = 3000; veCgn(); napCgn(); } else if (!o) { CGN.vao = false; clearTimeout(CGN.hen); } }
+function cgnQuen() {   // về màn đăng nhập: bỏ danh sách lô, tệp chờ tải lên, hộp Xem trước của người vừa dùng
+  if (!CGN.d && !CGN.nap.length && !CGN.xem && !CGN.an) return; if (CGN.an) $$('[data-trang="04"]').forEach(x => { x.hidden = false; });
+  Object.assign(CGN, {d: null, ds: [], nap: [], xem: null, nhom: '', trang: 1, het: true, an: false, lan: CGN.lan + 1});
+  const l = $('#cgn-lop'), p = $('#p04'); if (l) { l.hidden = true; l.innerHTML = ''; } if (p) [...p.children].forEach(c => { if (!c.classList.contains('dau-trang')) c.remove(); }); }
 const cgnDuong = (trang, nhom) => '/congnap/lo?trang=' + trang + (nhom ? '&nhom=' + nhom : '');
 async function napCgn() {
   const lan = ++CGN.lan; let d;
@@ -8746,7 +8754,7 @@ async function napCgn() {
   const noi = cgnDaNoi(), dau = !CGN.d; CGN.d = d; CGN.ds = d.ds || []; CGN.trang = 1; CGN.het = CGN.ds.length >= d.tong || !CGN.ds.length;
   if (dau || noi !== cgnDaNoi()) veCgn(); else { cgnVeO(); cgnVeDs(); }
   cgnKhop(CGN.ds); cgnHen(); }
-function anMucCgn() { $$('[data-trang="04"]').forEach(x => { x.hidden = true; }); if (S.trang === '04') { S.trang = '03'; ve(); } }   // QĐ144: vai trò không có quyền xem thì ẩn mục
+function anMucCgn() { CGN.an = true; $$('[data-trang="04"]').forEach(x => { x.hidden = true; }); if (S.trang === '04') { S.trang = '03'; ve(); } }   // QĐ144: vai trò không có quyền xem thì ẩn mục
 // ---- lô đang đẩy lên Drive: hỏi lại máy chủ, chỉ đổi dòng có thay đổi, giữ chỗ đang cuộn
 function cgnHen() { clearTimeout(CGN.hen); if (S.trang !== '04') return;
   if (CGN.ds.some(r => r.trangthai_day === 'cho_day') || CGN.nap.some(t => t.tt === 'day')) CGN.hen = setTimeout(cgnHoiLai, CGN.cho); }
@@ -8766,7 +8774,7 @@ async function cgnHoiLai() {
   } catch (e) { /* mất kết nối: lần sau hỏi lại */ }
   cgnHen(); }
 function cgnKhop(ds) {   // dòng tiến độ "đang đẩy" → đã lưu / chưa đẩy được theo trạng thái thật của lô
-  let doi = false; CGN.nap.forEach(t => { if (t.tt !== 'day') return; const r = ds.find(x => x.lonap_id === t.lo); if (r && r.trangthai_day !== 'cho_day') { t.tt = r.trangthai_day === 'da_day' ? 'luu' : 'loiday'; doi = true; } });
+  let doi = false; CGN.nap.forEach(t => { if (t.tt !== 'day') return; const r = ds.find(x => x.lonap_id === t.lo); if (r && r.trangthai_day !== 'cho_day') { t.tt = r.trangthai_day === 'da_day' ? 'luu' : 'loiday'; if (t.tt === 'luu') t.f = null; doi = true; } });
   if (doi) cgnVeNap(); }
 async function cgnThemTrang() {   // cuộn tới cuối: thêm 20 lô (QĐ685); lô mới nạp đẩy trang lệch thì bỏ dòng đã có
   if (CGN.them || CGN.het) return; CGN.them = true; const lan = CGN.lan;
@@ -8851,7 +8859,7 @@ function cgnTaiLen(t) {
   t.tt = 'tai'; t.nn = 0; t.cau = null; cgnVeNap(); const x = new XMLHttpRequest(); let lan = 0;
   x.open('POST', '/api/congnap/tep'); x.setRequestHeader('X-IGM360', '1'); x.setRequestHeader('x-ten-tep', encodeURIComponent(t.ten));
   if (x.upload) x.upload.onprogress = e => { if (!e.lengthComputable) return; const b = Date.now(); if (b - lan < 250) return; lan = b; t.nn = Math.min(99, Math.floor(e.loaded * 100 / Math.max(1, e.total))); cgnVeDong(t); };
-  const xong = (tt, cau) => { t.tt = tt; t.cau = cau || null; if (tt !== 'loi' && tt !== 'loiday') t.f = null; cgnVeNap(); cgnChay(); };
+  const xong = (tt, cau) => { t.tt = tt; t.cau = cau || null; if (tt === 'luu' || tt === 'trung') t.f = null; cgnVeNap(); cgnChay(); };
   x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch (e) { d = null; }
     if (x.status === 200 && d && d.lonap_id) { t.lo = d.lonap_id; t.nhom = d.nhom; t.luc = d.tao_luc || null; CGN.cho = 3000;
       xong(d.trung && d.trangthai_day === 'da_day' ? 'trung' : d.trangthai_day === 'cho_day' ? 'day' : d.trangthai_day === 'loi' ? 'loiday' : 'luu'); napCgn(); return; }
