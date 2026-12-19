@@ -12,7 +12,7 @@ from kiemthu.ban0110.test_p6_thumuc_luot import pdf_mau
 from kiemthu.ban0128.test_t12801_bang import KIEU, xlsx
 from kiemthu.ban0128.test_t12802_loaitep import pdf_khoa
 from maychu.dulieu import ketnoi, khoitao, kho, muigio
-from maychu.hethong import congnap
+from maychu.hethong import capnhat, congnap
 from maychu.ketnoi import drive
 
 H = {"X-IGM360": "1"}
@@ -49,6 +49,7 @@ class NenNap(NenP7):
         self.enterContext(mock.patch.object(drive, "day_tep_kho", side_effect=lambda *a, **k: self.gia.day(*a, **k)))
         self.enterContext(mock.patch.object(drive, "tai_tep", side_effect=lambda *a, **k: self.gia.tai(*a, **k)))
         self.enterContext(mock.patch.object(kho, "_o_trong", return_value=50 * kho.GB))
+        self.enterContext(mock.patch.object(capnhat, "dang_cho", return_value=False))   # cờ còn sót của bài khác
         self.addCleanup(congnap.cho_nen, 30)
         self.c = self.khach("chu")
 
@@ -226,6 +227,80 @@ class KiemDriveLoi(NenNap):
         self.assertEqual(congnap.don_khoi_dong(self.dl), {"lo": 0, "tep": 0})
 
 
+class KiemSoatCDA(NenNap):
+    """CDA soát ec06a3b (19/12)."""
+
+    def test_xem_truoc_co_tran_ca_tep(self):
+        """Nhiều trang tính cùng trỏ 01 chuỗi dài: số trang, tổng ký tự trả về có trần, phần bị cắt được báo."""
+        import json
+        hang = "".join(f'<row r="{i}">' + "".join(f'<c r="{c}{i}" t="s"><v>0</v></c>' for c in ("A", "B", "C", "D")) + "</row>" for i in range(1, 21))
+        p = xlsx(self.dl / "m.xlsx", [(f"T{i}", hang) for i in range(120)], ["<t>" + "y" * 5_000 + "</t>"])
+        ma = self.nap("m.xlsx", p.read_bytes()).json()["lonap_id"]
+        with mock.patch.object(congnap, "XEM_KYTU_TOIDA", 60_000):
+            kq = self.c.get(f"/api/congnap/lo/{ma}/xemtruoc").json()
+        self.assertEqual((len(kq["sheet"]), kq["tong_sheet"], kq["cat_xem"]), (congnap.XEM_SHEET_TOIDA, 120, True))
+        self.assertLess(len(json.dumps(kq)), 60_000 + 100 * 300)
+        self.assertEqual([(len(t["hang"]), t["cat_xem"]) for t in kq["sheet"][:4]], [(20, False), (20, False), (10, True), (0, True)])
+        kq = self.c.get(f"/api/congnap/lo/{self.nap('n.csv', b'a,1').json()['lonap_id']}/xemtruoc").json()
+        self.assertEqual((kq["tong_sheet"], kq["cat_xem"], kq["sheet"][0]["cat_xem"]), (1, False, False))
+
+    def test_mat_ban_goc_nap_lai_thi_chua(self):
+        for ten, hong, loi in (("a.txt", lambda ma: self.gia.tep.pop(ma), "mat_tep_drive"),
+                               ("b.txt", lambda ma: self.gia.tep.update({ma: b"khac"}), "lech_bam")):
+            with self.subTest(loi):
+                than = ten.encode()
+                lo = self.nap(ten, than).json()["lonap_id"]
+                hong(self.b02()[-1][5])
+                r = self.c.get(f"/api/congnap/lo/{lo}/tai")
+                self.assertEqual((r.status_code, r.json()["detail"]), (409, {"loi": loi}))
+                self.assertEqual(self.b02()[-1][6], "loi")
+                b = self.nap(ten, than).json()
+                self.assertEqual((b["lonap_id"], b["trung"]), (lo, False))
+                self.assertEqual(self.c.get(f"/api/congnap/lo/{lo}/tai").content, than)
+
+    def test_lech_bam_01_lan_thi_tai_lai(self):
+        """Tải bị đứt giữa chừng 01 lần không được coi là bản gốc hỏng."""
+        lo = self.nap("a.txt", b"du noi dung").json()["lonap_id"]
+        dut = [b"du noi"]
+        with mock.patch.object(drive, "tai_tep", side_effect=lambda ma, ghi, *a, **k: ghi(dut.pop() if dut else self.gia.tep[ma])):
+            self.assertEqual(self.c.get(f"/api/congnap/lo/{lo}/tai").content, b"du noi dung")
+        self.assertEqual((self.b02()[0][6], self.tep_tam()), ("da_day", []))
+
+    def test_dung_giua_chung_truoc_khi_noi_lo(self):
+        lo = self.nap("a.txt", b"x").json()["lonap_id"]
+        cn = ketnoi.mo("Hotho", self.dl)
+        cn.execute("UPDATE filegoc SET lonap_id = NULL")
+        cn.close()
+        self.assertEqual(self.lo()["dem"], {"a": 0, "b": 1, "c": 0}, "lô chưa nối Hồ thô vẫn đúng nhóm")
+        b = self.nap("a.txt", b"x").json()
+        self.assertEqual((b["lonap_id"], b["trung"], self.b02()[0][1], len(self.gia.goi)), (lo, True, lo, 1))
+
+    def test_khong_mo_duoc_luong(self):
+        w = congnap.tep_nhan(self.dl)
+        w.ghi(b"x")
+        tep, bam, co = w.xong()
+        p = {"nguoidung_id": self.ng, "vaitro": "chu"}
+        with mock.patch.object(threading.Thread, "start", side_effect=RuntimeError("hết luồng")):
+            a = congnap.bat_dau(p, "a.txt", tep, bam, co, self.dl)
+        self.assertEqual((a["trung"], a["trangthai_day"], self.b02()[0][6], self.tep_tam()), (False, "loi", "loi", []))
+        self.assertNotIn(bam, congnap._DANG_DAY)
+        b = self.nap("a.txt", b"x").json()
+        self.assertEqual((b["lonap_id"], b["trung"], self.b02()[0][6]), (a["lonap_id"], False, "da_day"))
+
+    def test_ngat_tai_giua_chung(self):
+        import asyncio
+        from types import SimpleNamespace
+        from maychu.web import api
+
+        async def luong():
+            yield b"nua dau"
+            raise RuntimeError("khách ngắt")
+        yc = SimpleNamespace(headers={"x-ten-tep": "a.bin"}, stream=luong)
+        with self.assertRaises(RuntimeError):
+            asyncio.run(api.nap_tep(yc, {"nguoidung_id": self.ng, "vaitro": "chu"}))
+        self.assertEqual((self.tep_tam(), self.b01(), kho.dang_nhan()), ([], [], 0))
+
+
 class KiemKhoChung(NenNap):
     def nap_kho(self, than):
         from maychu.dulieu import maso
@@ -247,6 +322,7 @@ class KiemKhoChung(NenNap):
         a = self.nap("ban-sao.pdf", than).json()
         self.assertEqual((a["trung"], a["trangthai_day"], len(self.gia.goi)), (False, "da_day", 1), "không đẩy Drive lần 2")
         self.assertEqual(self.b02()[0][:2], (fg, a["lonap_id"]))
+        self.assertEqual(self.lo()["ds"][0]["ten_hienthi"], "ban-sao.pdf", "tên vừa nạp, không phải tên trong kho")
         self.assertEqual(self.c.delete(f"/api/nhomtc/{h15}/kho/{h16}", headers=H).status_code, 200)
         self.assertEqual(self.b02()[0][:2], (fg, a["lonap_id"]))
         self.assertEqual(self.c.get(f"/api/congnap/lo/{a['lonap_id']}/tai").content, than)
@@ -324,9 +400,11 @@ class KiemDoc(NenNap):
         for duong in ("tai",):
             r = self.c.get(f"/api/congnap/lo/{ma}/{duong}")
             self.assertEqual((r.status_code, r.json()["detail"]["loi"]), (409, "lech_bam"))
+        self.nap("x.html", than)   # bản gốc hỏng: nạp lại thì đẩy lại (CDA 19/12)
         self.gia.tep.clear()
         r = self.c.get(f"/api/congnap/lo/{ma}/tai")
         self.assertEqual((r.status_code, r.json()["detail"]["loi"]), (409, "mat_tep_drive"))
+        self.nap("x.html", than)
         with mock.patch.object(drive, "tai_tep", side_effect=OSError("mạng giả lỗi")):
             r = self.c.get(f"/api/congnap/lo/{ma}/tai")
         self.assertEqual((r.status_code, r.json()["detail"]["loi"], self.tep_tam()), (502, "drive_loi", []))

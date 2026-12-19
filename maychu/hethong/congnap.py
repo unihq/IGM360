@@ -25,6 +25,8 @@ TRANG = 20                   # QĐ685
 HANG_XEM = 20                # số hàng xem trước mỗi trang tính
 COT_XEM = 100                # CTO đặt: cột xem trước tối đa (báo `cat_cot`)
 CHU_XEM = 300                # CTO đặt: ký tự mỗi ô ở xem trước
+XEM_SHEET_TOIDA = 100        # CTO đặt: số trang tính trả về
+XEM_KYTU_TOIDA = 400_000     # QĐ460: tổng ký tự trả về của cả tệp
 _MA_KHO = {"can_drive": "chua_noi_drive", "o_day": "het_cho"}
 
 _KHOA = threading.Lock()
@@ -92,11 +94,11 @@ def _lo_theo_bam(cn, bam: str) -> str | None:
 def _b02(bam: str, thumuc) -> dict | None:
     cn = ketnoi.mo("Hotho", thumuc)
     try:
-        r = cn.execute("SELECT id, drive_file_id, trangthai_day, dinhdang, ten_file, dungluong_byte FROM filegoc"
+        r = cn.execute("SELECT id, drive_file_id, trangthai_day, dinhdang, ten_file, dungluong_byte, lonap_id FROM filegoc"
                        " WHERE mabam_sha256 = ?", (bam,)).fetchone()
     finally:
         cn.close()
-    return dict(zip(("id", "drive_id", "day", "dinhdang", "ten", "co"), r)) if r else None
+    return dict(zip(("id", "drive_id", "day", "dinhdang", "ten", "co", "lo"), r)) if r else None
 
 
 def _da_day(fg: dict | None) -> bool:
@@ -132,7 +134,8 @@ def _nhan_b01(cn, bam: str, p: dict, nguoi18: str | None) -> tuple[str, bool]:
 
 
 def _trung(bam: str, thumuc) -> tuple[str, bool] | None:
-    """(mã lô, đang đẩy) khi cùng tệp đã có lô và đã có, hoặc đang đẩy, bản gốc lên Drive."""
+    """(mã lô, đang đẩy) khi cùng tệp đã có lô và đã có, hoặc đang đẩy, bản gốc lên Drive. Dòng B02 chưa nối với lô (máy dừng giữa
+    chừng) → không tính trùng, để lượt nạp này nối lại."""
     cn = ketnoi.mo("Dulieu_Chinh", thumuc)
     try:
         lo = _lo_theo_bam(cn, bam)
@@ -142,13 +145,14 @@ def _trung(bam: str, thumuc) -> tuple[str, bool] | None:
         return None
     with _KHOA:
         dang = bam in _DANG_DAY
-    return (lo, dang) if dang or _da_day(_b02(bam, thumuc)) else None
+    fg = _b02(bam, thumuc)
+    return (lo, dang) if dang or (_da_day(fg) and fg["lo"] == lo) else None
 
 
 def bat_dau(p: dict, ten: str, tep: Path, bam: str, co: int, thumuc: Path | None = None) -> dict:
     """Sau khi nhận đủ thân tệp → {lonap_id, trung, trangthai, nhom, trangthai_day[, tao_luc]}. `trung`: cùng tệp đã có lô và đã có (hoặc đang đẩy)
     bản gốc trên Drive. Phần đẩy Drive chạy nền."""
-    tep, giu, khoa, co_khoa = Path(tep), False, kho._khoa_bam(bam), False
+    tep, giu, khoa, co_khoa, hong = Path(tep), False, kho._khoa_bam(bam), False, False
     try:
         loai = loaitep.nhan_dien(tep, ten)
         # Khóa băm giữ suốt lúc đẩy Drive (kho, Cổng nạp): vừa chờ khóa vừa xét trùng để không giữ người dùng chờ; lấy được
@@ -160,15 +164,25 @@ def bat_dau(p: dict, ten: str, tep: Path, bam: str, co: int, thumuc: Path | None
         else:
             fg, can_day = _giao_dich("Hotho", thumuc, lambda c: _nhan_b02(c, bam, ten, co, loai, p["nguoidung_id"]))
             lo, moi = _giao_dich("Dulieu_Chinh", thumuc, lambda c: _nhan_b01(c, bam, p, hoso.ma_a18(p["nguoidung_id"], thumuc)))
-            _giao_dich("Hotho", thumuc, lambda c: c.execute("UPDATE filegoc SET lonap_id = ? WHERE id = ?", (lo, fg)))
+            # Lô mới: ghi tên vừa nạp (dòng của kho có thể mang tên khác; kho không đọc cột này)
+            _giao_dich("Hotho", thumuc, lambda c: c.execute("UPDATE filegoc SET lonap_id = ?, ten_file = iif(?, ?, ten_file) WHERE id = ?",
+                                                            (lo, moi, ten, fg)))
             dang = can_day
             if can_day:
                 t = threading.Thread(target=_day, args=(bam, tep, ten, co, lo, p, thumuc), name=f"congnap-{lo}", daemon=True)
                 with _KHOA:
                     _DANG_DAY.add(bam)
                     _LUONG.add(t)
-                giu = True
-                t.start()
+                try:
+                    giu = True
+                    t.start()
+                except RuntimeError:                          # máy hết luồng: giữ lô, nạp lại thì đẩy lại
+                    log.exception("Cổng nạp chưa mở được luồng đẩy Drive")
+                    giu, dang, hong = False, False, True
+                    with _KHOA:
+                        _DANG_DAY.discard(bam)
+                        _LUONG.discard(t)
+                    _dat_loi(bam, None, thumuc)
     finally:
         if co_khoa:
             khoa.release()
@@ -176,10 +190,16 @@ def bat_dau(p: dict, ten: str, tep: Path, bam: str, co: int, thumuc: Path | None
             tep.unlink(missing_ok=True)
     _f04("nap", f"lô {lo}: {'nhận' if moi else 'đẩy lại' if can_day else 'trùng lô đã có'} ({co} byte)", p, thumuc=thumuc)
     kq = {"lonap_id": lo, "trung": not moi and not can_day, "trangthai": "moi", "nhom": loaitep.nhom(loai),
-          "trangthai_day": "cho_day" if dang else "da_day"}
+          "trangthai_day": "loi" if hong else "cho_day" if dang else "da_day"}
     if kq["trung"] and (luc := _gio_nap(lo, p, thumuc)):
         kq["tao_luc"] = luc
     return kq
+
+
+def _dat_loi(bam: str, drive_id: str | None, thumuc) -> None:
+    """B02 → `loi`: nạp lại cùng tệp sẽ đẩy lại. `drive_id`: chỉ khi dòng còn trỏ đúng bản gốc hỏng đó (lượt khác có thể vừa chữa)."""
+    _giao_dich("Hotho", thumuc, lambda c: c.execute("UPDATE filegoc SET trangthai_day = 'loi' WHERE mabam_sha256 = ?"
+                                                    " AND (? IS NULL OR drive_file_id = ?)", (bam, drive_id, drive_id)))
 
 
 def _day(bam: str, tep: Path, ten: str, co: int, lo: str, p: dict, thumuc) -> None:
@@ -193,7 +213,7 @@ def _day(bam: str, tep: Path, ten: str, co: int, lo: str, p: dict, thumuc) -> No
                 if not drive_id:
                     raise RuntimeError("Drive không trả mã tệp")
             except Exception as e:  # noqa: BLE001
-                _giao_dich("Hotho", thumuc, lambda c: c.execute("UPDATE filegoc SET trangthai_day = 'loi' WHERE mabam_sha256 = ?", (bam,)))
+                _dat_loi(bam, None, thumuc)
                 _f04("day", f"lô {lo}: chưa đẩy được Drive ({type(e).__name__})", p, ketqua="loi", thumuc=thumuc)
                 return
             _giao_dich("Hotho", thumuc, lambda c: kho.ghi_da_day(c, bam, drive_id))
@@ -239,7 +259,7 @@ def ds_lo(p: dict, trang: int = 1, nhom: str | None = None, thumuc: Path | None 
     dk, ts = _loc(p, thumuc)
     cn = ketnoi.mo("Hotho", thumuc)
     try:
-        loai = dict(cn.execute("SELECT mabam_sha256, dinhdang FROM filegoc WHERE lonap_id IS NOT NULL").fetchall())
+        loai = dict(cn.execute("SELECT mabam_sha256, dinhdang FROM filegoc").fetchall())
     finally:
         cn.close()
     cn = ketnoi.mo("Dulieu_Chinh", thumuc)
@@ -284,7 +304,8 @@ def lay_tep(lo: str, p: dict, thumuc: Path | None = None) -> tuple[Path, str]:
     return _tai(_tep_cua_lo(lo, p, thumuc), lo, p, thumuc)
 
 
-def _tai(fg: dict, lo: str, p: dict, thumuc) -> tuple[Path, str]:
+def _tai(fg: dict, lo: str, p: dict, thumuc, lai: bool = True) -> tuple[Path, str]:
+    """Bản gốc không còn trên Drive, hoặc 02 lần tải đều lệch mã băm → B02 `loi` để nạp lại là chữa được."""
     from maychu.ketnoi import drive
     kiem_truoc(p, fg["ten"] or "", thumuc)
     w = tep_nhan(thumuc)
@@ -295,9 +316,14 @@ def _tai(fg: dict, lo: str, p: dict, thumuc) -> tuple[Path, str]:
         w.huy()
         mat = isinstance(e, FileNotFoundError)
         _f04("lay", f"lô {lo}: {'bản gốc không còn trên Drive' if mat else f'tải Drive lỗi ({type(e).__name__})'}", p, ketqua="loi", thumuc=thumuc)
+        if mat:
+            _dat_loi(fg["bam"], fg["drive_id"], thumuc)
         raise (LoiNap(409, "mat_tep_drive") if mat else LoiNap(502, "drive_loi")) from None
     if bam != fg["bam"]:
         tep.unlink(missing_ok=True)
+        if lai:
+            return _tai(fg, lo, p, thumuc, lai=False)
+        _dat_loi(fg["bam"], fg["drive_id"], thumuc)
         _f04("lay", f"lô {lo}: bản gốc trên Drive khác mã băm đã nạp", p, ketqua="loi", thumuc=thumuc)
         raise LoiNap(409, "lech_bam")
     return tep, fg["ten"] or ""
@@ -318,17 +344,30 @@ def xem_truoc(lo: str, p: dict, thumuc: Path | None = None) -> dict:
             kq = docchu.doc_bang(tep, "." + fg["dinhdang"])
             if kq["loi"]:
                 return {"nhom": nhom, "sheet": [], "loi_tep": docchu.cau_loi_bang(kq, ten)}
-            return {"nhom": nhom, "sheet": [_xem_trang(t) for t in kq["sheet"]]}
+            con = [XEM_KYTU_TOIDA]
+            ds = [_xem_trang(t, con) for t in kq["sheet"][:XEM_SHEET_TOIDA]]
+            tong = len(kq["sheet"])
+            return {"nhom": nhom, "sheet": ds, "tong_sheet": tong, "cat_xem": tong > len(ds) or any(t["cat_xem"] for t in ds)}
     finally:
         tep.unlink(missing_ok=True)
 
 
-def _xem_trang(t: dict) -> dict:
+def _xem_trang(t: dict, con: list[int]) -> dict:
+    """`con` = [số ký tự còn được trả của cả tệp]; hết thì thôi lấy hàng, `cat_xem` = True. Ô trống tính 01 ký tự."""
     cot = min(t["so_cot"], COT_XEM)
-    dau = t["hang"][:HANG_XEM]
-    return {"ten": t["ten"], "hang": [[(o[c][0][:CHU_XEM] if c in o else "") for c in range(cot)] for _, o in dau],
-            "so_hang": [so for so, _ in dau], "loi": t["o_loi"], "so_loi": t["so_o_loi"], "tong_hang": len(t["hang"]),
-            "so_cot": t["so_cot"], "cat_cot": t["so_cot"] > COT_XEM, "cat": t["cat"], "an": t["an"], "loi_trang": t["loi"]}
+    dau, hang, so_hang = t["hang"][:HANG_XEM], [], []
+    for so, o in dau:
+        h = [(o[c][0][:CHU_XEM] if c in o else "") for c in range(cot)]
+        dai = sum(len(x) or 1 for x in h)
+        if dai > con[0]:
+            con[0] = 0
+            break
+        con[0] -= dai
+        hang.append(h)
+        so_hang.append(so)
+    return {"ten": t["ten"][:CHU_XEM], "hang": hang, "so_hang": so_hang, "loi": t["o_loi"], "so_loi": t["so_o_loi"],
+            "tong_hang": len(t["hang"]), "so_cot": t["so_cot"], "cat_cot": t["so_cot"] > COT_XEM, "cat": t["cat"], "an": t["an"],
+            "loi_trang": t["loi"], "cat_xem": len(hang) < len(dau)}
 
 
 def _so_trang(fg: dict, lo: str, p: dict, thumuc) -> int | None:
