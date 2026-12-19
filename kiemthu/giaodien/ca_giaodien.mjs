@@ -1193,6 +1193,19 @@ const DO_M36 = `(() => { const k = document.querySelector('#p08 .tc-rong'); if (
   const giua = e => { const r = e.getBoundingClientRect(); return Math.round((r.left + r.width / 2) * 10) / 10; };
   const t = k.closest('.tc-than'); return {W: innerWidth, khoi: giua(k), than: giua(t), con: [...k.children].map(e => [e.className || e.tagName, giua(e)]), tran: k.scrollWidth > k.clientWidth + 1}; })()`;
 
+// M37 (0.12.8 T128-04; QĐ898, QĐ899, QĐ678): màn Cổng nạp – 24 lô giả đặt ngay trên trang, không gọi Drive: 04 ô đếm thẳng hàng cùng cỡ, không tràn,
+// nút đủ lớn để bấm, hộp Xem trước nằm trọn màn
+const VAO_M37 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); await ngu(500); CGN.lan++;
+  const N = ['a', 'b', 'c'], T = ['xlsx', 'pdf', 'zip'], ds = Array.from({length: 24}, (_, i) => ({lonap_id: 'GIA' + i, ten_hienthi: 'Bangke_Doisoat_Donvi_Vanchuyen_Quy' + i + '.' + T[i % 3], nhom: N[i % 3], dinhdang: T[i % 3], co_byte: 4096 * (i + 1), tao_luc: Date.now() - i * 60000, trangthai_day: i % 8 === 7 ? 'loi' : 'da_day', nguoi: 'nguoi_gia'}));
+  CGN.d = {ds, tong: 24, dem: {a: 8, b: 8, c: 8}, drive: true}; CGN.ds = ds; CGN.het = true; veCgn(); await ngu(400); })()`;
+const DO_M37 = `(async () => { const p = document.querySelector('#p04'); if (!p || !p.offsetParent || !p.querySelector('#cgn-o4')) return {loi_man: 'không thấy màn Cổng nạp'};
+  const o = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }, thay = e => e.getClientRects().length > 0;
+  const kq = {W: innerWidth, mb: S.xem === 'mb', o4: [...p.querySelectorAll('#cgn-o4 .cgn-o')].map(o), hang: p.querySelectorAll('[data-cgn-hang]').length, tran: document.documentElement.scrollWidth > innerWidth + 1,
+    tran_o: [...p.querySelectorAll('.the, .cgn-o')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className), nut: [...p.querySelectorAll('button')].filter(thay).map(e => [e.getAttribute('aria-label') || e.innerText.trim().slice(0, 30), ...o(e).slice(2)])};
+  CGN.xem = {r: CGN.ds[0], i: 0, kq: {nhom: 'a', loi_tep: null, cat_xem: false, tong_sheet: 1, sheet: [{ten: 'Trang 1', hang: Array.from({length: 20}, (_, i) => Array.from({length: 12}, (_, c) => i ? String(i * c) : 'Cột ' + c)), so_hang: Array.from({length: 20}, (_, i) => i + 1), loi: [], so_loi: 0, loi_trang: null, cat_xem: false}]}};
+  cgnHop(CGN.ds[0], true, '<div class="cgn-xem" id="cgn-xem"></div>'); cgnVeXem(); await new Promise(r => setTimeout(r, 400));
+  const h = document.querySelector('#cgn-lop .cgn-hop'); kq.hop = h && thay(h) ? o(h) : null; kq.cao = innerHeight; kq.bang = p.ownerDocument.querySelectorAll('#cgn-xem tbody tr').length; dongHop(); return kq; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 if (BAI.includes('M35')) for (const k of KHO_M35)   // T11-07: khổ riêng của M35, không theo KHO của lượt
@@ -1246,6 +1259,7 @@ for (const kho of KHO) {
     CA.push({ten: 'M34_chung_' + (tat ? 'tat' : 'bat'), kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), VAO_M34(tat)), cho_sau: 500, do: DO_M34, anh: false});
   if (BAI.includes('M33')) CA.push({ten: 'M33_giongnoi', kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 300, do: DO_M33, anh: false});   // T10-10b
   if (BAI.includes('M36')) CA.push({ten: 'M36_tcrong', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M36), cho_sau: 300, do: DO_M36, anh: false});   // 0.12.8
+  if (BAI.includes('M37')) CA.push({ten: 'M37_congnap', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('04'), VAO_M37), cho_sau: 300, do: DO_M37, anh: false});   // 0.12.8 T128-04
   if (BAI.includes('M32')) CA.push({ten: 'M32_nhan', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M32, anh: false});   // SUA-C907-NHAN
   if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907
   if (BAI.includes('M30')) CA.push({ten: 'M30_bang', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 400, do: DO_M30, anh: false});   // SUA-C905

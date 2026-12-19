@@ -1,0 +1,40 @@
+"""0.12.8 T128-04: phần chấm của ca đo M37 (màn Cổng nạp trên máy GitHub) phải bắt được từng kiểu lệch, không chỉ báo đạt.
+
+Căn cứ: QĐ678 (bố cục cân đối), QĐ898, QĐ899. 0 mạng, 0 trình duyệt: số đo giả đưa thẳng vào hàm chấm.
+"""
+import unittest
+
+from kiemthu.giaodien import maythu_ci
+
+
+def so_do(**doi):
+    g = {"W": 390, "cao": 844, "mb": True, "hang": 24, "bang": 20, "tran": False, "tran_o": [], "hop": [0, 0, 390, 844],
+         "o4": [[14, 388, 165, 87], [187, 388, 165, 87], [14, 483, 165, 87], [187, 483, 165, 87]], "nut": [["Chọn tệp", 120, 44]]}
+    return {"ten": "M37_congnap", "kho": "390x844", "chedo": "sang", "gt": {**g, **doi}}
+
+
+class KiemChamM37(unittest.TestCase):
+    def test_dat(self):
+        self.assertEqual(maythu_ci.cham("M32", so_do()), [])
+
+    def test_bat_tung_kieu_lech(self):
+        o4 = so_do()["gt"]["o4"]
+        for ten, doi, cau in (("không thấy màn", {"loi_man": "không thấy màn Cổng nạp"}, "không thấy màn"), ("thiếu lô", {"hang": 0}, "ca rỗng"),
+                              ("ô khác cỡ", {"o4": o4[:3] + [[187, 483, 150, 87]]}, "khác cỡ"),
+                              ("ô lệch hàng", {"o4": o4[:3] + [[187, 490, 165, 87]]}, "lệch hàng"),
+                              ("tràn", {"tran": True}, "tràn ngang"), ("nút thấp", {"nut": [["Chọn tệp", 120, 27.5]]}, "cần từ 44"),
+                              ("hộp ra ngoài màn", {"hop": [0, 0, 420, 844]}, "hộp Xem trước"), ("hộp thiếu hàng", {"bang": 3}, "hộp Xem trước")):
+            with self.subTest(ten):
+                loi = maythu_ci.cham("M32", so_do(**doi))
+                self.assertEqual(len(loi), 1, loi)
+                self.assertIn(cau, loi[0])
+
+    def test_ca_nam_trong_luot_chay(self):
+        luot = [bien for ma, bien in maythu_ci.LUOT if ma == "M32"]
+        self.assertEqual(len(luot), 2)
+        for bien in luot:
+            self.assertIn("M37", bien["BAI"].split(","))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -51,8 +51,8 @@ LUOT = [
     ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360", "CHEDO": "toi"}),   # SUA-C905 – Tối
     ("M31", {"BAI": "M31", "KHO": "414,390,360"}),   # SUA-C907 (QĐ763, QA c907): hộp báo sau khi chạm tin AI nhãn dài – Sáng
     ("M31", {"BAI": "M31", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-C907 – Tối
-    ("M32", {"BAI": "M32,M33,M36", "KHO": "1440,414,390,360"}),   # SUA-C907-NHAN (Quychuan 121, QĐ772): 27 nhãn nguồn · mô hình thật – Sáng
-    ("M32", {"BAI": "M32,M33,M36", "KHO": "1440,414,390,360", "CHEDO": "toi"}),   # SUA-C907-NHAN – Tối
+    ("M32", {"BAI": "M32,M33,M36,M37", "KHO": "1440,414,390,360"}),   # SUA-C907-NHAN (Quychuan 121, QĐ772): 27 nhãn nguồn · mô hình thật – Sáng
+    ("M32", {"BAI": "M32,M33,M36,M37", "KHO": "1440,414,390,360", "CHEDO": "toi"}),   # SUA-C907-NHAN – Tối
     ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
@@ -201,6 +201,28 @@ def cham_m36(g):
     return kq + (["khối trống tràn ngang"] if g.get("tran") else [])
 
 
+def cham_m37(g):
+    """Màn Cổng nạp: 04 ô đếm cùng cỡ, thẳng hàng; 24 lô; không tràn; nút điện thoại cao từ 44 px; hộp Xem trước nằm trọn màn, đủ 20 hàng."""
+    if g.get("loi_man"):
+        return [g["loi_man"]]
+    kq, o4 = [], g.get("o4") or []
+    if len(o4) != 4 or g.get("hang") != 24:
+        return [f"ca rỗng: {len(o4)} ô đếm (cần 04), {g.get('hang')} lô (cần 24)"]
+    if max(o[2] for o in o4) - min(o[2] for o in o4) > 1 or max(o[3] for o in o4) - min(o[3] for o in o4) > 1:
+        kq.append(f"04 ô đếm khác cỡ: {[o[2:] for o in o4]}")
+    hang = sorted({o[1] for o in o4})
+    if len(hang) != (2 if g.get("mb") else 1):
+        kq.append(f"04 ô đếm lệch hàng: {hang}")
+    if g.get("tran") or g.get("tran_o"):
+        kq.append(f"tràn ngang: trang {g.get('tran')}, khối {g.get('tran_o')}")
+    if g.get("mb"):
+        kq += [f"nút {n[0]} cao {n[2]} px (cần từ 44)" for n in g.get("nut") or [] if n[2] < 44]
+    h = g.get("hop")
+    if not h or h[0] < 0 or h[1] < 0 or h[0] + h[2] > g["W"] + 1 or h[1] + h[3] > g["cao"] + 1 or g.get("bang") != 20:
+        kq.append(f"hộp Xem trước {h} (màn {g['W']} × {g['cao']}), {g.get('bang')} hàng (cần 20)")
+    return kq
+
+
 def cham(bai, d):
     """Trả danh sách lỗi (rỗng = đạt) của 01 ca theo ngưỡng của phiếu dựng mục 5.2."""
     g, kq = d.get("gt") or {}, []
@@ -213,6 +235,8 @@ def cham(bai, d):
         return cham_m35(g)
     if bai == "M32" and d.get("ten") == "M36_tcrong":   # 0.12.8 (QĐ678): ca M36 đi chung lượt M32 (giữ số lượt)
         return cham_m36(g)
+    if bai == "M32" and d.get("ten") == "M37_congnap":   # 0.12.8 T128-04: ca M37 đi chung lượt M32 (giữ số lượt)
+        return cham_m37(g)
     if bai in ("M01", "M01K", "M01H", "M01D", "M01L"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
         if bai == "M01L" and g.get("so_nut", 0) < (2 if str(d.get("ten", "")).endswith("_anh") else 1):   # SUA-T1006-H13: ca phải có nút sát mép
             kq.append(f"ca rỗng: {g.get('so_nut')} nút ở dòng Hình ngăn Linh vật (trước ảnh cần 01, sau ảnh cần 02)")
