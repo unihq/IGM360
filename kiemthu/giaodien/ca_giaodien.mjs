@@ -1186,6 +1186,13 @@ const DO_M35 = `(() => { const ls = document.getElementById('ls-capnhat'); if (!
   return {W: innerWidth, bang: [Math.round(br.left), Math.round(br.width)], td_hien: !!(td && td.getClientRects().length), hang,
     cuon_ngang: document.documentElement.scrollWidth > innerWidth + 1}; })()`;
 
+// M36 (0.12.8; QĐ678 bố cục cân đối; CDO đo lệch trái 364 px ở 1440): Trò chuyện mới, khối trống – vòng biểu tượng và mọi dòng cùng trục giữa khối
+const VAO_M36 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms));
+  const n = [...document.querySelectorAll('#p08 [data-tc-moi]')].find(e => e.offsetParent !== null); if (n) { n.click(); await ngu(700); } })()`;
+const DO_M36 = `(() => { const k = document.querySelector('#p08 .tc-rong'); if (!k || !k.offsetParent) return {loi_man: 'không thấy khối trống Trò chuyện mới'};
+  const giua = e => { const r = e.getBoundingClientRect(); return Math.round((r.left + r.width / 2) * 10) / 10; };
+  const t = k.closest('.tc-than'); return {W: innerWidth, khoi: giua(k), than: giua(t), con: [...k.children].map(e => [e.className || e.tagName, giua(e)]), tran: k.scrollWidth > k.clientWidth + 1}; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 if (BAI.includes('M35')) for (const k of KHO_M35)   // T11-07: khổ riêng của M35, không theo KHO của lượt
@@ -1238,6 +1245,7 @@ for (const kho of KHO) {
   if (BAI.includes('M34') && kho[2]) for (const tat of [false, true])   // SUA-CHUNG-360 (QĐ779)
     CA.push({ten: 'M34_chung_' + (tat ? 'tat' : 'bat'), kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), VAO_M34(tat)), cho_sau: 500, do: DO_M34, anh: false});
   if (BAI.includes('M33')) CA.push({ten: 'M33_giongnoi', kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 300, do: DO_M33, anh: false});   // T10-10b
+  if (BAI.includes('M36')) CA.push({ten: 'M36_tcrong', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M36), cho_sau: 300, do: DO_M36, anh: false});   // 0.12.8
   if (BAI.includes('M32')) CA.push({ten: 'M32_nhan', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M32, anh: false});   // SUA-C907-NHAN
   if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907
   if (BAI.includes('M30')) CA.push({ten: 'M30_bang', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 400, do: DO_M30, anh: false});   // SUA-C905

@@ -51,8 +51,8 @@ LUOT = [
     ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360", "CHEDO": "toi"}),   # SUA-C905 – Tối
     ("M31", {"BAI": "M31", "KHO": "414,390,360"}),   # SUA-C907 (QĐ763, QA c907): hộp báo sau khi chạm tin AI nhãn dài – Sáng
     ("M31", {"BAI": "M31", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-C907 – Tối
-    ("M32", {"BAI": "M32,M33", "KHO": "1440,414,390,360"}),   # SUA-C907-NHAN (Quychuan 121, QĐ772): 27 nhãn nguồn · mô hình thật – Sáng
-    ("M32", {"BAI": "M32,M33", "KHO": "1440,414,390,360", "CHEDO": "toi"}),   # SUA-C907-NHAN – Tối
+    ("M32", {"BAI": "M32,M33,M36", "KHO": "1440,414,390,360"}),   # SUA-C907-NHAN (Quychuan 121, QĐ772): 27 nhãn nguồn · mô hình thật – Sáng
+    ("M32", {"BAI": "M32,M33,M36", "KHO": "1440,414,390,360", "CHEDO": "toi"}),   # SUA-C907-NHAN – Tối
     ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
@@ -193,6 +193,14 @@ def cham_m35(g):
     return kq
 
 
+def cham_m36(g):
+    """Trò chuyện mới, khối trống: mọi dòng con cùng trục giữa với khung, lệch tối đa 01 px; không tràn ngang."""
+    if g.get("loi_man") or not g.get("con"):
+        return [g.get("loi_man") or "ca rỗng: khối trống không có dòng con"]
+    kq = [f"{ten}: giữa {x} lệch giữa khung {g['than']}" for ten, x in g["con"] if abs(x - g["than"]) > 1]
+    return kq + (["khối trống tràn ngang"] if g.get("tran") else [])
+
+
 def cham(bai, d):
     """Trả danh sách lỗi (rỗng = đạt) của 01 ca theo ngưỡng của phiếu dựng mục 5.2."""
     g, kq = d.get("gt") or {}, []
@@ -203,6 +211,8 @@ def cham(bai, d):
         return cham_m34(g, str(d.get("ten")))
     if bai == "M11" and str(d.get("ten", "")).startswith("M35_"):   # T11-07: ca M35 đi chung lượt M11
         return cham_m35(g)
+    if bai == "M32" and d.get("ten") == "M36_tcrong":   # 0.12.8 (QĐ678): ca M36 đi chung lượt M32 (giữ số lượt)
+        return cham_m36(g)
     if bai in ("M01", "M01K", "M01H", "M01D", "M01L"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
         if bai == "M01L" and g.get("so_nut", 0) < (2 if str(d.get("ten", "")).endswith("_anh") else 1):   # SUA-T1006-H13: ca phải có nút sát mép
             kq.append(f"ca rỗng: {g.get('so_nut')} nút ở dòng Hình ngăn Linh vật (trước ảnh cần 01, sau ảnh cần 02)")
