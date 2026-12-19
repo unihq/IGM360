@@ -187,6 +187,15 @@ class KiemNhan(NenNap):
         self.assertTrue(kq["trung"])
         self.assertNotIn("tao_luc", kq)
 
+    def test_trung_tra_du_dong_lo_cu(self):
+        """Lô cũ nằm ngoài các lô đã tải vẫn xem được đúng tên, cỡ, người nạp; người không được xem lô thì không nhận."""
+        self.nap("Cu.txt", b"xyz")
+        kq = self.nap("Moi_dat_ten.txt", b"xyz").json()
+        self.assertEqual(kq["lo_cu"], self.lo()["ds"][0])
+        self.assertEqual((kq["lo_cu"]["ten_hienthi"], kq["lo_cu"]["co_byte"]), ("Cu.txt", 3))
+        with mock.patch("maychu.hethong.taikhoan.quyen.duoc_phep", return_value=True):
+            self.assertNotIn("lo_cu", self.nap("Cu.txt", b"xyz", c=self.khach("nhanvien")).json())
+
     def test_phan_trang(self):
         for i in range(23):
             self.nap(f"{i}.txt", str(i).encode(), cho=False)

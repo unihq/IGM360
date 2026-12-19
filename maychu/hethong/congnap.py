@@ -150,7 +150,7 @@ def _trung(bam: str, thumuc) -> tuple[str, bool] | None:
 
 
 def bat_dau(p: dict, ten: str, tep: Path, bam: str, co: int, thumuc: Path | None = None) -> dict:
-    """Sau khi nhận đủ thân tệp → {lonap_id, trung, trangthai, nhom, trangthai_day[, tao_luc]}. `trung`: cùng tệp đã có lô và đã có (hoặc đang đẩy)
+    """Sau khi nhận đủ thân tệp → {lonap_id, trung, trangthai, nhom, trangthai_day[, tao_luc, lo_cu]}. `trung`: cùng tệp đã có lô và đã có (hoặc đang đẩy)
     bản gốc trên Drive. Phần đẩy Drive chạy nền."""
     tep, giu, khoa, co_khoa, hong = Path(tep), False, kho._khoa_bam(bam), False, False
     try:
@@ -191,8 +191,8 @@ def bat_dau(p: dict, ten: str, tep: Path, bam: str, co: int, thumuc: Path | None
     _f04("nap", f"lô {lo}: {'nhận' if moi else 'đẩy lại' if can_day else 'trùng lô đã có'} ({co} byte)", p, thumuc=thumuc)
     kq = {"lonap_id": lo, "trung": not moi and not can_day, "trangthai": "moi", "nhom": loaitep.nhom(loai),
           "trangthai_day": "loi" if hong else "cho_day" if dang else "da_day"}
-    if kq["trung"] and (luc := _gio_nap(lo, p, thumuc)):
-        kq["tao_luc"] = luc
+    if kq["trung"] and (cu := _lo_cu(lo, p, thumuc)):
+        kq["tao_luc"], kq["lo_cu"] = cu["tao_luc"], cu
     return kq
 
 
@@ -242,15 +242,27 @@ def _loc(p: dict, thumuc) -> tuple[str, list]:
     return "l.nguon = 'file' AND l.nguoi_id = ?", [hoso.ma_a18(p["nguoidung_id"], thumuc) or ""]
 
 
-def _gio_nap(lo: str, p: dict, thumuc) -> str | None:
-    """Giờ nạp của lô; người không được xem lô → None."""
+_DONG_LO = "SELECT l.id, l.trangthai, l.tao_luc, l.khoa_chongtrung, n.ten FROM lonap l LEFT JOIN nguoi n ON n.id = l.nguoi_id WHERE l.id = ?"
+
+
+def _dong(r: tuple, thumuc) -> dict:
+    """01 dòng lô cho màn Cổng nạp, từ 01 hàng của `_DONG_LO`."""
+    ma, tt, luc, bam, nguoi = r
+    fg = _b02(bam, thumuc) or {}
+    return {"lonap_id": ma, "ten_hienthi": fg.get("ten"), "co_byte": fg.get("co"), "trangthai": tt,
+            "nhom": loaitep.nhom(fg.get("dinhdang")), "dinhdang": fg.get("dinhdang"), "loai_byte": loaitep.ten_loai(fg.get("dinhdang")),
+            "tao_luc": luc, "nguoi": nguoi, "trangthai_day": fg.get("day") or "loi"}
+
+
+def _lo_cu(lo: str, p: dict, thumuc) -> dict | None:
+    """Dòng của lô đã có khi nạp trùng; người không được xem lô → None."""
     dk, ts = _loc(p, thumuc)
     cn = ketnoi.mo("Dulieu_Chinh", thumuc)
     try:
-        r = cn.execute(f"SELECT l.tao_luc FROM lonap l WHERE l.id = ? AND {dk}", [lo, *ts]).fetchone()
+        r = cn.execute(f"{_DONG_LO} AND {dk}", [lo, *ts]).fetchone()
     finally:
         cn.close()
-    return r[0] if r else None
+    return _dong(r, thumuc) if r else None
 
 
 def ds_lo(p: dict, trang: int = 1, nhom: str | None = None, thumuc: Path | None = None) -> dict:
@@ -271,16 +283,10 @@ def ds_lo(p: dict, trang: int = 1, nhom: str | None = None, thumuc: Path | None 
             if nhom in (None, nh):
                 chon.append(ma)
         dau = (max(1, trang) - 1) * TRANG
-        ds = [cn.execute("SELECT l.id, l.trangthai, l.tao_luc, l.khoa_chongtrung, n.ten FROM lonap l LEFT JOIN nguoi n ON n.id = l.nguoi_id"
-                         " WHERE l.id = ?", (ma,)).fetchone() for ma in chon[dau:dau + TRANG]]
+        ds = [cn.execute(_DONG_LO, (ma,)).fetchone() for ma in chon[dau:dau + TRANG]]
     finally:
         cn.close()
-    ra = []
-    for ma, tt, luc, bam, nguoi in ds:
-        fg = _b02(bam, thumuc) or {}
-        ra.append({"lonap_id": ma, "ten_hienthi": fg.get("ten"), "co_byte": fg.get("co"), "trangthai": tt,
-                   "nhom": loaitep.nhom(fg.get("dinhdang")), "dinhdang": fg.get("dinhdang"), "loai_byte": loaitep.ten_loai(fg.get("dinhdang")),
-                   "tao_luc": luc, "nguoi": nguoi, "trangthai_day": fg.get("day") or "loi"})
+    ra = [_dong(r, thumuc) for r in ds]
     from maychu.hethong.caidat import thongso
     from maychu.ketnoi import drive
     noi = bool(thongso.drive_bat(thumuc) and drive.dang_noi(thumuc))   # QĐ812: màn chỉ mở chỗ nạp, hỏi AI, tải khi Drive đã nối

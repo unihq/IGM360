@@ -47,7 +47,7 @@ def dong(dau: str, nguon: str = "") -> str:
 class KiemManCongnap(unittest.TestCase):
     def test_man_het_khoi_cho(self):
         self.assertNotIn("cho-dung", P04)
-        self.assertIn("Nạp mọi loại tệp, bản gốc lưu trên Google Drive", P04)
+        self.assertIn("Nạp mọi loại tệp, bản gốc lưu trên Google Drive", P04.replace("&nbsp;", " "))
         self.assertNotIn("04&nbsp;đường", P04)
 
     def test_moc_noi_vao_man(self):
@@ -149,6 +149,18 @@ class KiemTaiLai(unittest.TestCase):
             bam({cgnLai: '1'}); sau.push([t.tt, t.f]); cgnKhop([{lonap_id: 'L1', trangthai_day: 'da_day'}]); sau.push([t.tt, t.f]);
             console.log(JSON.stringify({gui, sau}))""")
         self.assertEqual(kq, {"gui": ["tep", "tep"], "sau": [["day", "tep"], ["loiday", "tep"], ["day", "tep"], ["luu", None]]})
+
+
+class KiemLoCu(unittest.TestCase):
+    def test_xem_lo_cu_ngoai_cac_lo_da_tai(self):
+        lai = re.search(r"\n  (if \(d\.cgnCu\).*)\n", CGN).group(1)
+        kq = node("""const mo = [], cgnXem = async r => { mo.push(r); }, cgnLo = id => id === 'L2' ? {lonap_id: 'L2', ten_hienthi: 'da tai'} : null;
+            const CGN = {nap: [{so: 1, lo: 'L1', ten: 'moi.csv', cu: {lonap_id: 'L1', ten_hienthi: 'cu.csv', co_byte: 9, nguoi: 'A'}}, {so: 2, lo: 'L2', ten: 'x', cu: null}]};
+            const bam = async d => { """ + lai + " }; bam({cgnCu: '1'}).then(() => bam({cgnCu: '2'})).then(() => console.log(JSON.stringify(mo)))")
+        self.assertEqual(kq, [{"lonap_id": "L1", "ten_hienthi": "cu.csv", "co_byte": 9, "nguoi": "A"}, {"lonap_id": "L2", "ten_hienthi": "da tai"}])
+
+    def test_dau_man_khong_tach_cum(self):
+        self.assertIn("Nạp mọi loại&nbsp;tệp, bản&nbsp;gốc lưu trên Google&nbsp;Drive", P04)
 
 
 class KiemHoiAi(unittest.TestCase):

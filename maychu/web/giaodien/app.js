@@ -8861,7 +8861,7 @@ function cgnTaiLen(t) {
   if (x.upload) x.upload.onprogress = e => { if (!e.lengthComputable) return; const b = Date.now(); if (b - lan < 250) return; lan = b; t.nn = Math.min(99, Math.floor(e.loaded * 100 / Math.max(1, e.total))); cgnVeDong(t); };
   const xong = (tt, cau) => { t.tt = tt; t.cau = cau || null; if (tt === 'luu' || tt === 'trung') t.f = null; cgnVeNap(); cgnChay(); };
   x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch (e) { d = null; }
-    if (x.status === 200 && d && d.lonap_id) { t.lo = d.lonap_id; t.nhom = d.nhom; t.luc = d.tao_luc || null; CGN.cho = 3000;
+    if (x.status === 200 && d && d.lonap_id) { t.lo = d.lonap_id; t.nhom = d.nhom; t.luc = d.tao_luc || null; t.cu = d.lo_cu || null; CGN.cho = 3000;
       xong(d.trung && d.trangthai_day === 'da_day' ? 'trung' : d.trangthai_day === 'cho_day' ? 'day' : d.trangthai_day === 'loi' ? 'loiday' : 'luu'); napCgn(); return; }
     if (x.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
     const ma = ((d || {}).detail || {}).loi; xong('loi', ma === 'qua_lon' ? 'quaLon' : ma === 'het_cho' ? 'hetCho' : null);
@@ -8910,7 +8910,7 @@ function cgnVeXem() {
   e.innerHTML = `<div class="cgn-sh"><div class="cgn-tab${nhieu ? ' nh' : ''}" role="tablist" aria-label="${esc(CHU_CGN.trangTinh)}">${ds.map((t, k) => `<button type="button" class="chip${k === i ? ' on' : ''}" role="tab" aria-selected="${k === i}" data-cgn-sheet="${k}">${esc(t.ten).replace(/ /g, '\u00a0')}</button>`).join('')}</div>${n ? `<span class="phu${nhieu ? ' nh' : ''}">${cgnD('hangDau', {n: s.cat_xem || n < 20 ? hai(n) : 20})}</span>` : ''}</div>`
     + (kq.cat_xem ? `<div class="cgn-cat" role="status">${cgnI('info', 'var(--xanh-chu)')}<span>${cgnD('cat', {so: kq.tong_sheet > ds.length ? cgnCum(bmcChu(CHU_CGN.catSo, {n: ds.length, tong: kq.tong_sheet})) : ''})}</span></div>` : '')
     + `<div class="cgn-xb" tabindex="0">${n ? `<table class="bmv-bg"><thead><tr><th class="stt"></th>${cot.map(c => `<th${laSo[c] ? ' class="so"' : ''}>${cgnTenCot(c)}</th>`).join('')}</tr></thead><tbody>${s.hang.map((h, k) => `<tr><td class="stt">${s.so_hang[k]}</td>${cot.map(c => { const v = cgnChuO(h[c] || ''); return `<td class="${laSo[c] ? 'so' : ''}${hong.has(s.so_hang[k] + '_' + cgnTenCot(c)) ? ' loi' : ''}"${v.length > 40 ? ' title="' + esc(v) + '"' : ''}>${esc(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>` : `<div class="bmv-rong"><div class="phu">${esc(CHU_CGN.trangTrong)}</div></div>`}</div>`
-    + (s.loi_trang && n ? `<div class="cgn-cat duoi" role="status">${cgnI('circle-alert', 'var(--canh)')}<span>${esc(CHU_CGN.trangTrong)}</span></div>` : '')   // trang tính đọc dở vì lỗi riêng: còn hàng thì vẫn hiện, kèm câu nhắc
+    + (s.loi_trang && n ? `<div class="cgn-cat duoi" role="status">${cgnI('info', 'var(--xanh-chu)')}<span>${esc(CHU_CGN.trangTrong)}</span></div>` : '')   // trang tính đọc dở vì lỗi riêng: còn hàng thì vẫn hiện, kèm câu nhắc
     + (so ? `<div class="cgn-ldau">${cgnI('circle-alert', 'var(--canh)')}${esc(CHU_CGN.oLoi)}\u00a0·\u00a0${so < 10 ? hai(so) : esc(soVN(so))}</div><div class="cgn-loi" tabindex="0"><table class="bmv-bg"><thead><tr><th>${esc(CHU_CGN.trangTinh)}</th><th>${esc(CHU_CGN.hang)}</th><th>${esc(CHU_CGN.cot)}</th><th>${esc(CHU_CGN.lyDo)}</th></tr></thead><tbody>${loi.map(([t, x]) => `<tr><td>${esc(t)}</td><td>${esc(x.hang)}</td><td>${esc(x.cot || '—')}</td><td class="ly">${esc(CHU_CGN.lydo[x.lydo] || '')}</td></tr>`).join('')}</tbody></table></div>` : '');
   const tab = e.querySelector('.cgn-tab'); tab.scrollLeft = cuon; }
 // ---- tải bản gốc · hỏi AI
@@ -8931,7 +8931,7 @@ async function nutCgn(t, d) {
   if ('cgnChon' in d) { const i = $('#cgn-chon'); if (i) i.click(); return true; }
   if ('cgnNhom' in d) { CGN.nhom = CGN.nhom === d.cgnNhom ? '' : d.cgnNhom; cgnVeO(); const c = $('#cgn-ds .bmv-cuon'); if (c) c.scrollTop = 0; await napCgn(); return true; }
   if (d.cgnLai) { const x = CGN.nap.find(y => y.so === +d.cgnLai); if (x && x.f) { x.tt = 'cho'; x.nn = 0; x.me = true; cgnVeNap(); cgnChay(); } return true; }
-  if (d.cgnCu) { const x = CGN.nap.find(y => y.so === +d.cgnCu); if (x) await cgnXem(cgnLo(x.lo) || {lonap_id: x.lo, ten_hienthi: x.ten, nhom: x.nhom, co_byte: null, tao_luc: x.luc, trangthai_day: 'da_day'}); return true; }
+  if (d.cgnCu) { const x = CGN.nap.find(y => y.so === +d.cgnCu); const r = x && (cgnLo(x.lo) || x.cu); if (r) await cgnXem(r); return true; }
   if (d.cgnBa) { cgnMenu(t); return true; }
   if (d.cgnSheet) { CGN.xem.i = +d.cgnSheet; cgnVeXem(); const b = $('#cgn-xem [data-cgn-sheet="' + d.cgnSheet + '"]'); if (b) b.focus({preventScroll: true}); return true; }
   const id = d.cgnHoi || d.cgnXem || d.cgnGoc, r = id && cgnLo(id); if (!r) return !!id;
