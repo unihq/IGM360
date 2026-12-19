@@ -195,6 +195,57 @@ class KiemDoiTaiKhoan(unittest.TestCase):
         self.assertEqual(kq, [[1, 0], [1, 0], [0, 1]])
 
 
+class KiemDoiNguoiTheKhac(unittest.TestCase):
+    """Thẻ / cửa sổ khác của cùng trình duyệt đổi tài khoản: quay lại thì trang tự tải lại, câu đang gửi không vào tài khoản người sau (QĐ888)."""
+
+    def chay(self, than: str):
+        khoi = re.search(r"const NGUOI = \{.*?\n(?=async function api\()", APP, re.S).group(0)
+        return node("""let lai = 0, ve_ = 0, goi = 0, tra = {}; const vao = [], vaoPhanMem = async () => { vao.push(1); }; const D = {nguoi: 'a'}, S = {g: '02', dn: ''}, location = {reload: () => { lai++; }}, ve = () => { ve_++; }, cho = ms => new Promise(r => setTimeout(r, ms));
+            const fetch = async () => { goi++; const t = tra; await cho(20); if (t.mat) throw new Error('mang'); return {ok: (t.status || 200) < 400, status: t.status || 200, json: async () => ({ten_dangnhap: t.ten})}; };
+            const kq = () => ({lai, ve: ve_, goi, g: S.g, dn: S.dn, khac: NGUOI.khac, hoi: !!NGUOI.hoi});\n""" + khoi + "\n(async () => { " + than + " })();")
+
+    def test_hoi_may_chu_dang_la_ai(self):
+        for ten, tra, cho_ in (("cùng người", "{ten: 'a'}", [0, "02"]), ("khác người", "{ten: 'b'}", [1, "02"]), ("mất mạng", "{mat: 1}", [0, "02"]),
+                               ("máy chủ lỗi", "{status: 503}", [0, "02"]), ("hết phiên", "{status: 401}", [0, "01"])):
+            with self.subTest(ten):
+                kq = self.chay(f"tra = {tra}; await nguoiHoi(); console.log(JSON.stringify(kq()));")
+                self.assertEqual([kq["lai"], kq["g"]], cho_)
+                self.assertEqual((kq["hoi"], kq["goi"]), (False, 1))
+
+    def test_chua_dang_nhap_thi_khong_hoi(self):
+        self.assertEqual(self.chay("D.nguoi = undefined; await nguoiHoi(); console.log(JSON.stringify(kq()));")["goi"], 0)
+
+    def test_cung_nguoi_vao_lai_o_the_khac_thi_vao_luon(self):
+        kq = self.chay("S.g = '01'; S.dn = 'hethan'; tra = {ten: 'a'}; await nguoiHoi(); const cung = [...vao]; D.nguoi = 'a'; tra = {ten: 'b'}; await nguoiHoi(); console.log(JSON.stringify({cung, vao, ...kq()}));")
+        self.assertEqual((kq["cung"], kq["vao"], kq["lai"]), ([1], [1], 1))
+        self.assertEqual(self.chay("tra = {ten: 'a'}; await nguoiHoi(); console.log(JSON.stringify({vao, ...kq()}));")["vao"], [], "đang ở trong phần mềm thì không nạp lại")
+
+    def test_dang_o_man_dang_nhap_thi_giu_man(self):
+        kq = self.chay("S.g = '01'; tra = {status: 401}; const p = nguoiHoi(); S.g = '02'; await p; console.log(JSON.stringify(kq()));")
+        self.assertEqual((kq["g"], kq["ve"]), ("02", 0), "trả lời cũ về muộn không đẩy người vừa đăng nhập ra ngoài")
+
+    def test_hai_su_kien_lien_nhau_hoi_mot_lan(self):
+        kq = self.chay("tra = {ten: 'a'}; nguoiHoi(); nguoiHoi(); await cho(60); const mot = goi; nguoiHoi(); tra = {ten: 'b'}; nguoiHoi(true); await cho(80); console.log(JSON.stringify({mot, ...kq()}));")
+        self.assertEqual((kq["mot"], kq["goi"], kq["lai"]), (1, 3, 1), "thẻ khác báo lúc đang hỏi thì hỏi lại, không bỏ lời báo")
+
+    def test_gui_cho_ket_qua(self):
+        kq = self.chay("""tra = {ten: 'a'}; nguoiHoi(); let di = 0; await nguoiCho().then(() => { di++; }); const cung = [di, !!NGUOI.hoi];
+            tra = {ten: 'b'}; nguoiHoi(); let sai = 0; nguoiCho().then(() => { sai++; }); await cho(80); console.log(JSON.stringify({cung, sai, ...kq()}));""")
+        self.assertEqual((kq["cung"], kq["sai"], kq["lai"]), ([1, False], 0, 1), "khác người thì câu không được gửi đi")
+
+    def test_cac_loi_goi(self):
+        goi = APP.split("async function api(", 1)[1].split("\n}", 1)[0]
+        self.assertLess(goi.index("await nguoiCho()"), goi.index("await fetch("))
+        self.assertGreater(goi.index("await nguoiCho()"), goi.index("nen: true"), "phần ghép thân đọc trạng thái lúc bấm, không được đứng sau chỗ chờ")
+        self.assertIn("if (!document.hidden) nguoiHoi();", APP)
+        self.assertIn("window.addEventListener('focus', () => { nguoiHoi(); });", APP)
+        self.assertIn("window.addEventListener('online', () => { nguoiHoi(); });", APP)
+        noi_lai = next(d for d in goi.splitlines() if "S.k = 'binhthuong';" in d)
+        self.assertIn("nguoiHoi();", noi_lai, "nối lại được máy chủ thì hỏi lại ngay")
+        self.assertIn("nguoiBao();", APP.split("async function vaoPhanMem() {", 1)[1].split("\n}", 1)[0])
+        self.assertIn("nguoiBao();", APP.split("else if ('dangxuat' in d)", 1)[1].split("else if ('chuong' in d)", 1)[0])
+
+
 class KiemCaoONhap(unittest.TestCase):
     def test_o_dang_an_thi_khong_do(self):
         # màn 08 đang ẩn thì scrollHeight = 0: không được đặt cao 0 (chữ giữ lại sau khi đăng nhập lại vẫn phải thấy)

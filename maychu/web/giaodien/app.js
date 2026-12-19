@@ -48,6 +48,22 @@ const cum = s => { let r = esc(s).replace(/(?<![\p{L}\d])(\d+(?:[.,]\d+)*) (?=\p
 const cau = s => /[.!?…]$/.test(String(s).trim()) ? s : s + '.';   // câu báo lỗi luôn có dấu chấm cuối (N12)
 
 // ---- Gọi máy chủ
+// 0.12.8 (QĐ888): thẻ / cửa sổ khác của cùng trình duyệt đổi tài khoản → quay lại thì hỏi máy chủ đang là ai: khác người thì tải lại trang; cùng người,
+// mất mạng, máy chủ lỗi thì giữ nguyên phần đang soạn. Đang hỏi thì lệnh gửi chờ (tối đa 05 giây), khác người thì câu không đi.
+const NGUOI = {hoi: null, khac: false, lai: false, kenh: null};
+function nguoiHoi(lai) {
+  if (!D.nguoi || NGUOI.khac) return null;
+  if (NGUOI.hoi) { NGUOI.lai = NGUOI.lai || !!lai; return NGUOI.hoi; }
+  const c = new AbortController(), h = setTimeout(() => c.abort(), 5000), g = S.g;
+  NGUOI.hoi = fetch('/api/toi', {credentials: 'same-origin', cache: 'no-store', headers: {'X-IGM360': '1'}, signal: c.signal}).then(async r => {
+    if (r.status === 401) { if (g !== '01' && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); } return; }
+    const t = r.ok ? await r.json() : {};
+    if (t.ten_dangnhap && t.ten_dangnhap !== D.nguoi) { NGUOI.khac = true; location.reload(); }
+    else if (t.ten_dangnhap && g === '01' && S.g === '01') await vaoPhanMem();   // chính người đó đã vào lại ở thẻ khác → vào luôn, phần đang soạn còn nguyên
+  }).catch(() => {}).then(() => { clearTimeout(h); NGUOI.hoi = null; if (NGUOI.lai) { NGUOI.lai = false; return nguoiHoi(); } });
+  return NGUOI.hoi; }
+async function nguoiCho() { while (NGUOI.hoi) await NGUOI.hoi; if (NGUOI.khac) await new Promise(() => {}); }   // khác người: trang đang tải lại, không gửi nữa
+function nguoiBao() { if (NGUOI.kenh) try { NGUOI.kenh.postMessage(1); } catch (e) { /* thẻ khác tự hỏi khi được mở lại */ } }   // báo thẻ khác tự hỏi máy chủ, không gửi tên
 async function api(duong, than) {
   let r;
   const tho = typeof Blob === 'function' && than instanceof Blob;   // 0.11.0 T10-06 (CDA 90.2 A3): thân byte thô (ảnh linh vật) – cùng lớp lỗi chung
@@ -56,13 +72,14 @@ async function api(duong, than) {
   if (typeof tkThan === 'function' && than && !tho) than = tkThan(duong, than);   // T8-05 PD61: mã tệp kèm tin A31 / câu chờ A26 (khối <TEPDK>)
   if (duong === '/trochuyen' && than && typeof D === 'object' && D.nhoAi) { if (!than.hoithoai_id) than = {...than, hoc_boqua: D.nhoAi}; D.nhoAi = null; }   // T124-13: nút Nhờ AI xử lý – tin đầu cuộc mới
   if (duong === '/trochuyen' && than) than = {...than, nen: true};   // N0 (QĐ344, QĐ355): gửi tin trò chuyện luôn mở lượt chạy nền
+  if (than !== undefined && typeof NGUOI === 'object' && (NGUOI.hoi || NGUOI.khac)) await nguoiCho();
   try {
     r = await fetch('/api' + duong, {method: than === undefined ? 'GET' : 'POST', credentials: 'same-origin',
       headers: {'Content-Type': tho ? (than.type || 'application/octet-stream') : 'application/json', 'X-IGM360': '1'},
       body: than === undefined ? undefined : tho ? than : JSON.stringify(than)});
   } catch (e) { S.k = 'matketnoi'; ve();   // QĐ361: thay chữ "Failed to fetch" của trình duyệt (dải đỏ giữ như cũ)
     const m = new Error((typeof xh === 'function' ? xh : String)('Mất kết nối máy chủ, thao tác này chưa lưu được. {Gọi} thử lại khi đã nối\u00a0lại')); m.matKetNoi = true; throw m; }   // SUA-NBSP: "nối lại" không tách 02 dòng
-  if (S.k === 'matketnoi') { S.k = 'binhthuong'; }
+  if (S.k === 'matketnoi') { S.k = 'binhthuong'; if (typeof nguoiHoi === 'function') nguoiHoi(); }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
   if (!r.ok) { const ct = d.detail; const e = new Error(typeof ct === 'string' ? ct : (ct && ct.loi) || 'Có lỗi');
@@ -751,7 +768,7 @@ async function vaoPhanMem() {
   if (D.nguoi && D.nguoi !== toi.ten_dangnhap) { location.reload(); return; }   // 0.12.8: tài khoản khác đăng nhập trên cùng trang → tải lại, không để lại gì của người trước
   D.nguoi = toi.ten_dangnhap;
   const chu = (toi.ten || toi.ten_dangnhap || '').trim();
-  $('#tk-chu').textContent = chu.slice(0, 1).toUpperCase(); $('#tk-ten').textContent = chu;
+  $('#tk-chu').textContent = chu.slice(0, 1).toUpperCase(); $('#tk-ten').textContent = chu; if (typeof nguoiBao === 'function') nguoiBao();
   D.hetLuc = toi.het_luc; S.g = '02'; S.dn = 'matkhau'; if (toi.muigio) MUI = toi.muigio;   // QĐ636
   D.vaiTro = toi.vaitro;   // 0.11.0 P21 PD113: thẻ đề xuất kỹ năng – 02 nút chỉ Chủ (K17 cho người khác; máy chủ vẫn chặn 403)
   if (typeof datXh === 'function') datXh(toi);   // PD09 (QĐ598): xưng hô theo hồ sơ người đăng nhập
@@ -6762,7 +6779,7 @@ document.addEventListener('click', async ev => {
   else if ('dangnhap' in d) { await dangNhap(); return; }
   else if ('xacnhan' in d) { await xacNhanMa(t); return; }
   else if ('dangxuat' in d) { dongHop(); try { await api('/dangxuat', {}); } catch (e) { /* vẫn ra màn đăng nhập */ }
-    tkQuenNhap(); S.g = '01'; S.dn = 'matkhau'; bao('Đã đăng xuất. Phiên trên máy này đã được thu hồi.', 'xong'); }
+    tkQuenNhap(); nguoiBao(); S.g = '01'; S.dn = 'matkhau'; bao('Đã đăng xuất. Phiên trên máy này đã được thu hồi.', 'xong'); }
   else if ('chuong' in d) { const e = $('#tha-chuong'), v = e.hidden; dongTha(); D.tbHienDoc = false; if (D.tbCuoi) veChuong(D.tbCuoi); e.hidden = !v; datTha(e, t); if (v) demSo(true); }
   else if ('tamtat' in d) { try { await api('/thongso/chuong_tamtat/gat', {bat: !D.tbTamTat}); } catch (er) { if (er.status) bao(er.message + '.', 'loi'); } await demSo();   // QĐ551
     if (S.tab === 'thongbao' && S.trang === '09') await napThongBaoCd(); }
@@ -8962,6 +8979,10 @@ addEventListener('resize', () => { if (S.trang === '04') { clearTimeout(CGN.rs);
 // </CGN>
 
 
+document.addEventListener('visibilitychange', () => { if (!document.hidden) nguoiHoi(); });
+window.addEventListener('focus', () => { nguoiHoi(); });
+window.addEventListener('online', () => { nguoiHoi(); });
+if (typeof BroadcastChannel === 'function') { NGUOI.kenh = new BroadcastChannel('igm360_nguoi'); NGUOI.kenh.onmessage = () => { nguoiHoi(true); }; }
 onGan();
 ve();
 api('/toi').then(vaoPhanMem).catch(() => { S.g = '01'; ve(); });
