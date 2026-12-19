@@ -2,6 +2,8 @@
 + 02 dòng). "Nâng dữ liệu: không" – 0 bảng, 0 cột, lược đồ giữ bản 5. Tóm tắt dưới 50 ký tự; cụm từ giữ liền (U+00A0);
 mục 0.12.6 đọc được ngay sau; lượt 0.12.6 → 0.12.7 không nâng dữ liệu. 0 CLI thật, 0 mạng.
 """
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -9,16 +11,27 @@ from maychu.dulieu import khoitao
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
+# 0.12.8 (QĐ902): VERSION lên 0.12.8 – đọc VERSION, THAYDOI ở mốc main 0.12.7 (cùng cách test_dongban_0126); câu kiểm giữ
+# nguyên; bản 0.12.8 kiểm ở kiemthu/ban0128/test_dongban_0128.py
+MOC_0127 = "b9b60b9"
 TOMTAT = 'Bộ mã chung gọn nhóm danh mục'
 DONG = ['Màn Bộ mã chung (máy tính và điện thoại): bấm tên nhóm danh mục để mở hoặc thu; mở 01 nhóm thì nhóm khác thu, nhóm chứa danh mục đang chọn tự mở.', 'Bỏ nhóm Tỷ giá khỏi Bộ mã chung (vào Tỷ giá từ thanh trái); các nhóm đánh số lại 01–07.']
 
 
+def doc_moc(tc, tep):
+    r = subprocess.run(["git", "show", MOC_0127 + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        tc.skipTest("máy chạy không có commit mốc " + MOC_0127)
+    return r.stdout
+
+
+@unittest.skipUnless(shutil.which("git"), "máy không có git")
 class DongBan0127(unittest.TestCase):
     def test_version_0127(self):
-        self.assertEqual((GOC / "VERSION").read_text(encoding="utf-8").strip(), "0.12.7")
+        self.assertEqual(doc_moc(self, "VERSION").strip(), "0.12.7")
 
     def test_thaydoi_khop_version(self):
-        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        ds = capnhat.phan_tich_thaydoi(doc_moc(self, "THAYDOI.md"))
         self.assertEqual([m["ban"] for m in ds[:2]], ["0.12.7", "0.12.6"])   # mục mới nhất đứng đầu
         muc = ds[0]
         self.assertIs(muc["nang_dulieu"], False)

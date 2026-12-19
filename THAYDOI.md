@@ -3,6 +3,18 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.8
+Tóm tắt: Cổng nạp mọi loại tệp, hỏi AI về tệp
+Nâng dữ liệu: có
+- Màn Cổng nạp (máy tính và điện thoại): kéo thả hoặc chọn mọi loại tệp, mỗi tệp tối đa 300 MB. Bản gốc lưu trên Google Drive; tệp đã nạp rồi thì báo, không nạp lại. Cần kết nối Google Drive trước khi nạp.
+- Danh sách lô nạp chia 03 nhóm Bảng số liệu · Văn bản, ảnh · Tệp khác. Xem trước 20 hàng đầu mỗi trang tính của Excel (.xlsx, .xlsm), CSV kèm danh sách ô lỗi. Tệp đã lưu trên Drive thì tải được bản gốc.
+- Nút "Hỏi AI về tệp này" mở cuộc trò chuyện mới có sẵn tệp; gõ câu hỏi rồi gửi.
+- Khi hỏi, AI đọc thêm PowerPoint (.pptx), tệp .odt, .ods và tệp nén .zip, .tar, .gz, .bz2, .xz. Với .xls, .rar và loại khác, bản này AI nhận thông tin tệp và các đoạn chữ dò được, có thể thiếu; các bản sau đọc đủ dần.
+- Tệp .zip có mật khẩu: bấm "Tệp có mật khẩu" ở ô nhập Trò chuyện AI rồi gõ mật khẩu. Mật khẩu chỉ dùng trong lượt đó, không lưu, không gửi cho AI. Tệp .zip mã hóa kiểu AES chưa mở được nên không hiện nút này.
+- Ô ngày trong Excel hiện đúng ngày khi hỏi AI, trước đây hiện thành số.
+- Nguồn AI chưa xem được ảnh thì cuối câu trả lời ghi rõ tên ảnh chưa xem.
+- Khi đăng xuất hoặc đăng nhập tài khoản khác, tin nhắn, nội dung đang soạn và tệp đính kèm của người trước không còn trên màn.
+
 ## 0.12.7
 Tóm tắt: Bộ mã chung gọn nhóm danh mục
 Nâng dữ liệu: không
