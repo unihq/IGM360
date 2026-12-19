@@ -1194,24 +1194,34 @@ const DO_M36 = `(() => { const k = document.querySelector('#p08 .tc-rong'); if (
   const t = k.closest('.tc-than'), c = [...k.children].map(e => e.getBoundingClientRect()), m = k.querySelector('.mau').getBoundingClientRect(), b = k.getBoundingClientRect();
   return {khe: c.slice(1).map((r, i) => Math.round((r['top'] - c[i].bottom) * 10) / 10), mau: Math.round(m.width), mau_tran: m.left < b.left - 1 || m.right > b.right + 1 || document.documentElement.scrollWidth > innerWidth + 1, cao: Math.round(b.height), W: innerWidth, khoi: giua(k), than: giua(t), con: [...k.children].map(e => [e.className || e.tagName, giua(e)]), tran: k.scrollWidth > k.clientWidth + 1}; })()`;
 
+// Điện thoại cuộn hết trang (QĐ681): dòng cuối so với thanh tab dưới, vị trí đầu màn trước / sau
+const DO_DAY = `const doDay = async p => { const dm = document.querySelector('.thanh-tren'), tab = document.querySelector('nav.tab-duoi'), truoc = dm.getBoundingClientRect()['top'];
+    const cuon = [document.scrollingElement, ...document.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 2 && (e === document.scrollingElement || /(auto|scroll)/.test(getComputedStyle(e).overflowY)) && e.contains(p));
+    cuon.forEach(e => { e.scrollTop = e.scrollHeight; }); await new Promise(r => setTimeout(r, 400));
+    const la = [...p.querySelectorAll('*')].filter(e => e.getClientRects().length > 0 && (!e.children.length || e.matches('button'))).map(e => e.getBoundingClientRect().bottom);
+    const day = {cuon: Math.round(cuon.reduce((a, e) => Math.max(a, e.scrollTop), 0)), cuoi: Math.round(Math.max(...la)), tab: Math.round(tab.getBoundingClientRect()['top']), dau: [Math.round(truoc), Math.round(dm.getBoundingClientRect()['top'])]};
+    cuon.forEach(e => { e.scrollTop = 0; }); await new Promise(r => setTimeout(r, 200)); return day; };`;
+
 // M37 (0.12.8 T128-04; QĐ898, QĐ899, QĐ678): màn Cổng nạp – 24 lô giả đặt ngay trên trang, không gọi Drive: 04 ô đếm thẳng hàng cùng cỡ, không tràn,
 // nút đủ lớn để bấm, hộp Xem trước nằm trọn màn; điện thoại cuộn hết trang: dòng cuối nằm trên thanh tab, đầu màn đứng yên (QĐ681)
 const VAO_M37 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); await ngu(500); CGN.lan++;
   const N = ['a', 'b', 'c'], T = ['xlsx', 'pdf', 'zip'], ds = Array.from({length: 24}, (_, i) => ({lonap_id: 'GIA' + i, ten_hienthi: 'Bangke_Doisoat_Donvi_Vanchuyen_Quy' + i + '.' + T[i % 3], nhom: N[i % 3], dinhdang: T[i % 3], co_byte: 4096 * (i + 1), tao_luc: Date.now() - i * 60000, trangthai_day: i % 8 === 7 ? 'loi' : 'da_day', nguoi: 'nguoi_gia'}));
   CGN.d = {ds, tong: 24, dem: {a: 8, b: 8, c: 8}, drive: true}; CGN.ds = ds; CGN.het = true; veCgn(); await ngu(400); })()`;
-const DO_M37 = `(async () => { const p = document.querySelector('#p04'); if (!p || !p.offsetParent || !p.querySelector('#cgn-o4')) return {loi_man: 'không thấy màn Cổng nạp'};
+const DO_M37 = `(async () => { ${DO_DAY} const p = document.querySelector('#p04'); if (!p || !p.offsetParent || !p.querySelector('#cgn-o4')) return {loi_man: 'không thấy màn Cổng nạp'};
   const o = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r['top']), Math.round(r.width), Math.round(r.height)]; }, thay = e => e.getClientRects().length > 0;
   const kq = {W: innerWidth, mb: S.xem === 'mb', o4: [...p.querySelectorAll('#cgn-o4 .cgn-o')].map(o), hang: p.querySelectorAll('[data-cgn-hang]').length, tran: document.documentElement.scrollWidth > innerWidth + 1,
     tran_o: [...p.querySelectorAll('.the, .cgn-o')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className), nut: [...p.querySelectorAll('button')].filter(thay).map(e => [e.getAttribute('aria-label') || e.innerText.trim().slice(0, 30), ...o(e).slice(2)])};
-  if (kq.mb) { const dm = document.querySelector('.thanh-tren'), tab = document.querySelector('nav.tab-duoi'), truoc = dm.getBoundingClientRect()['top'];
-    const cuon = [document.scrollingElement, ...document.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 2 && (e === document.scrollingElement || /(auto|scroll)/.test(getComputedStyle(e).overflowY)) && e.contains(p));
-    cuon.forEach(e => { e.scrollTop = e.scrollHeight; }); await new Promise(r => setTimeout(r, 400));
-    const la = [...p.querySelectorAll('*')].filter(e => thay(e) && !e.children.length).map(e => e.getBoundingClientRect().bottom);
-    kq.day = {cuon: Math.round(cuon.reduce((a, e) => Math.max(a, e.scrollTop), 0)), cuoi: Math.round(Math.max(...la)), tab: Math.round(tab.getBoundingClientRect()['top']), dau: [Math.round(truoc), Math.round(dm.getBoundingClientRect()['top'])]};
-    cuon.forEach(e => { e.scrollTop = 0; }); await new Promise(r => setTimeout(r, 200)); }
+  if (kq.mb) kq.day = await doDay(p);
   CGN.xem = {r: CGN.ds[0], i: 0, kq: {nhom: 'a', loi_tep: null, cat_xem: false, tong_sheet: 1, sheet: [{ten: 'Trang 1', hang: Array.from({length: 20}, (_, i) => Array.from({length: 12}, (_, c) => i ? String(i * c) : 'Cột ' + c)), so_hang: Array.from({length: 20}, (_, i) => i + 1), loi: [], so_loi: 0, loi_trang: null, cat_xem: false}]}};
   cgnHop(CGN.ds[0], true, '<div class="cgn-xem" id="cgn-xem"></div>'); cgnVeXem(); await new Promise(r => setTimeout(r, 400));
   const h = document.querySelector('#cgn-lop .cgn-hop'); kq.hop = h && thay(h) ? o(h) : null; kq.cao = innerHeight; kq.bang = p.ownerDocument.querySelectorAll('#cgn-xem tbody tr').length; dongHop(); return kq; })()`;
+
+// M38 (0.12.8; QĐ677, QĐ681): màn Bộ mã chung trên điện thoại – 30 SKU giả đặt ngay trên trang, cuộn hết trang như M37
+const VAO_M38 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); await ngu(500); if (!BMC.th) return;
+  BMC.dm = 'sku'; BMC.loc = 'tat'; BMC.tim = ''; BMC.ds = Array.from({length: 30}, (_, i) => ({id: 'GIA' + i, ma: 'SKUGIA' + i, ten: 'Sản phẩm mẫu ' + i, loai: 'don', trangthai: 'dung', phienban: 1, hieuluc_tu: '2026-01-01', hieuluc_den: null}));
+  veBmc(); await ngu(400); })()`;
+const DO_M38 = `(async () => { ${DO_DAY} const p = document.querySelector('#p06'); if (!p || !p.offsetParent || !p.querySelector('.bmv-ds')) return {loi_man: 'không thấy màn Bộ mã chung'};
+  return {hang: p.querySelectorAll('.bmv-th').length, day: await doDay(p)}; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
@@ -1266,6 +1276,7 @@ for (const kho of KHO) {
     CA.push({ten: 'M34_chung_' + (tat ? 'tat' : 'bat'), kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('09'), VAO_M34(tat)), cho_sau: 500, do: DO_M34, anh: false});
   if (BAI.includes('M33')) CA.push({ten: 'M33_giongnoi', kho, chedo: CHEDO, cho: 2200, truoc: MO('09'), cho_sau: 300, do: DO_M33, anh: false});   // T10-10b
   if (BAI.includes('M36')) CA.push({ten: 'M36_tcrong', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M36), cho_sau: 300, do: DO_M36, anh: false});   // 0.12.8
+  if (BAI.includes('M38') && kho[2]) CA.push({ten: 'M38_bomachung', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('06'), VAO_M38), cho_sau: 300, do: DO_M38, anh: false});   // 0.12.8 (QĐ681)
   if (BAI.includes('M37')) CA.push({ten: 'M37_congnap', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('04'), VAO_M37), cho_sau: 300, do: DO_M37, anh: false});   // 0.12.8 T128-04
   if (BAI.includes('M32')) CA.push({ten: 'M32_nhan', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M32, anh: false});   // SUA-C907-NHAN
   if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907

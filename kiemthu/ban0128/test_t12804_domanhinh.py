@@ -45,11 +45,22 @@ class KiemChamM37(unittest.TestCase):
                 self.assertEqual(len(loi), 1, loi)
                 self.assertIn(cau, loi[0])
 
+    def test_bo_ma_chung_cuon_het_trang(self):
+        ca = lambda **doi: {"ten": "M38_bomachung", "kho": "390x844", "chedo": "sang", "gt": {"hang": 30, "day": so_do()["gt"]["day"], **doi}}
+        self.assertEqual(maythu_ci.cham("M32", ca()), [])
+        for doi, cau in (({"hang": 0}, "ca rỗng"), ({"day": None}, "không cuộn được"), ({"loi_man": "không thấy màn Bộ mã chung"}, "không thấy màn"),
+                         ({"day": {"cuon": 900, "cuoi": 836, "tab": 784, "dau": [0, 0]}}, "khuất dưới thanh tab")):
+            with self.subTest(cau):
+                loi = maythu_ci.cham("M32", ca(**doi))
+                self.assertEqual(len(loi), 1, loi)
+                self.assertIn(cau, loi[0])
+
     def test_ca_nam_trong_luot_chay(self):
         luot = [bien for ma, bien in maythu_ci.LUOT if ma == "M32"]
         self.assertEqual(len(luot), 2)
         for bien in luot:
             self.assertIn("M37", bien["BAI"].split(","))
+            self.assertIn("M38", bien["BAI"].split(","))
 
 
 if __name__ == "__main__":
