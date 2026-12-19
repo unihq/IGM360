@@ -113,9 +113,20 @@ CHU_BAN = {"nap": "Chưa đổi được múi giờ: đang nạp dữ liệu ({l
 
 
 def ly_do_ban(thumuc: Path | None = None) -> str | None:
-    """QĐ636 (CDA 5.3 điểm 5): từ chối đổi múi khi đang có mẻ nạp số liệu hoặc thao tác chốt kỳ. 0.10.0 chưa có bộ nạp
-    (0.12.0) và chốt kỳ (GĐ 2) nên luôn rỗng; bản có tính năng nối điều kiện vào đúng hàm này."""
-    return None
+    """QĐ636 (CDA 5.3 điểm 5): từ chối đổi múi khi đang có mẻ nạp số liệu hoặc thao tác chốt kỳ. 0.12.8 T128-02: lô nạp
+    `dangdoc` (lô `moi` chờ khuôn không tính – không khóa đổi múi nhiều ngày). Chốt kỳ (GĐ 2) nối vào đúng hàm này."""
+    from maychu.dulieu import ketnoi
+    try:
+        cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    except Exception:  # noqa: BLE001 - chưa có tệp dữ liệu (máy mới)
+        return None
+    try:
+        so = cn.execute("SELECT count(*) FROM lonap WHERE trangthai = 'dangdoc'").fetchone()[0]
+    except Exception:  # noqa: BLE001 - dữ liệu bản cũ chưa có bảng
+        so = 0
+    finally:
+        cn.close()
+    return CHU_BAN["nap"].format(lo=f"{so:02d} lô") if so else None
 
 
 def danh_sach() -> list[str]:

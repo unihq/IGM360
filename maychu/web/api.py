@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 
 from maychu.dulieu import muigio
 from maychu.dulieu import bomachung, hoso, ketnoi
-from maychu.hethong import capnhat, tygia
+from maychu.hethong import capnhat, congnap, tygia
 from maychu.hethong.caidat import linhvat, menu_linhvat, tenmien, thongso
 from maychu.hethong.giong import doc as giongdoc
 from maychu.hethong.kekhoa import kho
@@ -2649,6 +2649,81 @@ def tra_ve_kynang(ma: str, body: TraVeBan, p: dict = Depends(can_dang_nhap)):
     if "loi_git" in kq:
         raise HTTPException(503, kq["loi_git"])
     return kq
+
+
+# ---------- 0.12.8 T128-02: Cổng nạp – màn 04 (QĐ887, QĐ897; `maychu/hethong/congnap.py`) ----------
+# Hợp đồng 02 đầu: lỗi trả {"loi": <khóa>}; giao diện đổi khóa thành chữ.
+
+def _nap_loi(e: "congnap.LoiNap") -> HTTPException:
+    return HTTPException(e.http, {"loi": e.ma})
+
+
+def _nap_chay(ham, *doi):
+    try:
+        return ham(*doi)
+    except congnap.LoiNap as e:
+        raise _nap_loi(e) from None
+
+
+@router.post("/congnap/tep")
+async def nap_tep(request: Request, p: dict = Depends(can_dang_nhap)):
+    """Nhận 01 tệp bất kỳ loại nào: thân = byte tệp, đầu báo `x-ten-tep` (như A04). Kiểm TRƯỚC khi đọc thân: quyền (403) →
+    Google Drive (409 `chua_noi_drive`) → ổ trống (507 `het_cho`); nhận > 300 MB → 413 `qua_lon`. Trả {lonap_id, trung,
+    trangthai, nhom, trangthai_day[, tao_luc]}; `trangthai_day`: cho_day (đang lưu lên Drive) | da_day | loi; `tao_luc`: khi
+    trùng và người nạp được xem lô cũ."""
+    ten = trochuyen.ten_tep(request.headers.get("x-ten-tep"))
+    try:
+        congnap.kiem_quyen(p, "sua")
+        if not ten:
+            raise congnap.LoiNap(400, "thieu_ten")
+        await asyncio.to_thread(congnap.kiem_truoc, p, ten)
+        w = await asyncio.to_thread(congnap.tep_nhan)
+    except congnap.LoiNap as e:
+        ghi_f04(congnap.LOAI, "nap", f"từ chối: {e.ma}", ketqua="bichan", nguoi_id=p["nguoidung_id"])
+        raise _nap_loi(e) from None
+    xong = False
+    try:
+        async for khoi in request.stream():
+            w.ghi(khoi)
+        tep, bam, co = w.xong()
+        xong = True
+    except congnap.kho.LoiKho as e:
+        ghi_f04(congnap.LOAI, "nap", f"từ chối: {e.ma}", ketqua="bichan", nguoi_id=p["nguoidung_id"])
+        raise _nap_loi(congnap.doi_loi(e)) from None
+    except OSError:
+        raise HTTPException(400, {"loi": "loi_luu"}) from None
+    finally:
+        if not xong:
+            w.huy()
+    return await asyncio.to_thread(congnap.bat_dau, p, ten, tep, bam, co)
+
+
+@router.get("/congnap/lo")
+def nap_ds_lo(trang: int = 1, nhom: Literal["a", "b", "c"] | None = None, p: dict = Depends(can_dang_nhap)):
+    """{ds: [{lonap_id, ten_hienthi, co_byte, trangthai, nhom, dinhdang, loai_byte, tao_luc, nguoi, trangthai_day}], tong,
+    dem: {a, b, c}} – 20 lô / trang; `nhom` lọc `ds` và `tong`, không đổi `dem`."""
+    _nap_chay(congnap.kiem_quyen, p, "xem")
+    return congnap.ds_lo(p, trang, nhom)
+
+
+@router.get("/congnap/lo/{lo}/xemtruoc")
+def nap_xem_truoc(lo: str, p: dict = Depends(can_dang_nhap)):
+    """(a) {nhom, sheet: [{ten, hang, so_hang, loi, …}], loi_tep?} · (b), (c) {nhom, loai_byte, co_byte, so_trang}."""
+    _nap_chay(congnap.kiem_quyen, p, "xem")
+    return _nap_chay(congnap.xem_truoc, lo, p)
+
+
+@router.get("/congnap/lo/{lo}/tai")
+def nap_tai(lo: str, p: dict = Depends(can_dang_nhap)):
+    """Tải bản gốc từ Google Drive, đúng mã băm đã nạp. Luôn tải xuống, không mở trong trình duyệt."""
+    from fastapi.responses import FileResponse
+    from starlette.background import BackgroundTask
+    _nap_chay(congnap.kiem_quyen, p, "xuat")
+    tep, ten = _nap_chay(congnap.lay_tep, lo, p)
+    ghi_f04(congnap.LOAI, "tai", f"lô {lo}", nguoi_id=p["nguoidung_id"])
+    return FileResponse(tep, media_type="application/octet-stream", background=BackgroundTask(tep.unlink, missing_ok=True), headers={
+        "Content-Disposition": ten_tai_ve(ten), "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox", "Cache-Control": "no-store"})
 
 
 # ---------- 0.12.6 T126-01: Bộ mã chung – màn 06 (QĐ863, QĐ864; lớp ghi `maychu/dulieu/bomachung.py`) ----------

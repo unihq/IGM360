@@ -128,13 +128,18 @@ def kiem_truoc(nhom_id: str, p: dict, ten: str, thumuc: Path | None = None) -> d
     from maychu.hethong.mohinh import docchu
     if not docchu.la_tep_boc(Path(ten)):
         raise LoiKho(415, "sai_loai", chu_loi("sai_loai", ten))        # chỉ Word / Excel / PDF bóc được
+    kiem_cho_nhan(p, ten, thumuc)
+    return {"nhom_id": nhom_id, "bonao": bonao.ma_cua_project(r[1])}
+
+
+def kiem_cho_nhan(p: dict, ten: str, thumuc: Path | None = None) -> None:
+    """Google Drive đã nối (QĐ812) và ổ còn chỗ (QĐ813) – dùng chung cho kho và Cổng nạp (0.12.8 T128-02); không xét loại tệp."""
     from maychu.hethong.caidat import thongso
     from maychu.ketnoi import drive
     if not (thongso.drive_bat(thumuc) and drive.dang_noi(thumuc)):     # QĐ812 – cùng điều kiện `saoluu.py` 120
         raise LoiKho(409, "can_drive", CHU["can_drive_chu" if p.get("vaitro") == "chu" else "can_drive_khac"])
     if _o_trong(thumuc) - TRAN_TEP - dang_nhan() < O_TRONG_TOITHIEU:  # QĐ813, S4, S7
         raise LoiKho(507, "o_day", chu_loi("o_day", ten))
-    return {"nhom_id": nhom_id, "bonao": bonao.ma_cua_project(r[1])}
 
 
 class TepNhan:
@@ -188,6 +193,22 @@ def _b02_theo_bam(thumuc, mabam: str):
         return cn.execute("SELECT id, ten_file FROM filegoc WHERE mabam_sha256 = ?", (mabam,)).fetchone()
     finally:
         cn.close()
+
+
+def _b02_da_day(thumuc, mabam: str):
+    """B02 cùng băm ĐÃ có bản gốc trên Drive. Dòng của Cổng nạp đẩy lỗi (`loi`, chưa có mã Drive) không tính (0.12.8 T128-02)."""
+    cn = ketnoi.mo("Hotho", thumuc)
+    try:
+        return cn.execute("SELECT id, ten_file FROM filegoc WHERE mabam_sha256 = ? AND trangthai_day = 'da_day'"
+                          " AND drive_file_id IS NOT NULL", (mabam,)).fetchone()
+    finally:
+        cn.close()
+
+
+def ghi_da_day(cn, mabam: str, drive_id: str) -> None:
+    """Điền bản gốc vừa đẩy vào dòng B02 sẵn có (kho và Cổng nạp dùng chung, gọi trong khóa băm)."""
+    cn.execute("UPDATE filegoc SET drive_file_id = ?, noi_luu = 'drive', trangthai_day = 'da_day', day_luc = ? WHERE mabam_sha256 = ?",
+               (drive_id, muigio.gio_luu(), mabam))
 
 
 def _f04(lenhcon: str, tomtat: str, ketqua: str = "dat", nguoi_id: str | None = None, thumuc=None) -> None:
@@ -279,10 +300,13 @@ def _ghi_b02(thumuc, ten: str, mabam: str, co: int, drive_id: str, nguoi: str) -
                    (ma, ten, mabam, co, Path(ten).suffix.lower().lstrip(".") or None, drive_id, bay, bay, nguoi))
         return ma
     except sqlite3.IntegrityError:
-        _f04("nap", f"tệp Drive thừa {drive_id} (B02 đã có)", ketqua="loi", thumuc=thumuc)
-        r = cn.execute("SELECT id FROM filegoc WHERE mabam_sha256 = ?", (mabam,)).fetchone()
+        r = cn.execute("SELECT id, drive_file_id, trangthai_day FROM filegoc WHERE mabam_sha256 = ?", (mabam,)).fetchone()
         if not r:
             raise
+        if r[1] and r[2] == "da_day":
+            _f04("nap", f"tệp Drive thừa {drive_id} (B02 đã có)", ketqua="loi", thumuc=thumuc)
+        else:
+            ghi_da_day(cn, mabam, drive_id)                            # dòng của Cổng nạp chưa có bản gốc → điền vào dòng đó
         return r[0]
     finally:
         cn.close()
@@ -377,9 +401,9 @@ def xu_ly(h16: str, nhom: str, ma_bonao: str, ten: str, tep: Path, mabam: str, c
     try:
         _sua_h16(thumuc, h16, boc_trangthai="dang")
         with _khoa_bam(mabam):                                         # S3: bao bước đẩy Drive + ghi B02
-            fg = _b02_theo_bam(thumuc, mabam)
+            fg = _b02_da_day(thumuc, mabam)
             if fg:
-                fg_id = fg[0]                                          # S1: B02 sẵn → không đẩy Drive lần 2
+                fg_id = fg[0]                                          # S1: B02 sẵn bản gốc → không đẩy Drive lần 2
             else:
                 try:
                     drive_id = _day_drive(tep, ten, nhom, thumuc)

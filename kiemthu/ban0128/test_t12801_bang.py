@@ -215,6 +215,18 @@ class KiemExcel(NenTep):
         self.assertLess(time.perf_counter() - t, 2, "nhiều khuôn vừa")
         self.assertTrue(docchu._la_khuon_ngay("[$-42A]dd/mm/yyyy;@"), "mã vùng ngày tiếng Việt của Excel")
 
+    def test_tran_byte_giai_nen_ca_tep(self):
+        """T128-02 kèm (CPO 19/12): tổng giải nén 300 MB / tệp Excel, đếm mọi lần mở phần; giữ phần đã đọc, báo cắt."""
+        self.assertEqual(docchu.EXCEL_TONG_TOIDA, 300 * docchu.MB)
+        h = '<row r="1"><c r="A1"><v>7</v></c></row>' + " " * 200_000
+        p = self.chung_phan("r.xlsx", h, 10)
+        with mock.patch.object(docchu, "EXCEL_TONG_TOIDA", 670_000):
+            kq, chu = docchu.doc_bang(p), docchu.boc(p)
+        self.assertEqual([(len(t["hang"]), t["cat"], t["loi"]) for t in kq["sheet"]], [(1, None, None)] * 3 + [(1, "o", None)] + [(0, "o", None)] * 6)
+        self.assertEqual(chu["bao"], [docchu.CHU_DINHKEM["cat_giainen"].format(ten="r.xlsx", n="0,6")])
+        self.assertEqual(chu["chu"], "\n\n".join(f"[T{i}]\n7" for i in range(4)))
+        self.assertEqual((docchu.boc(p)["bao"], {t["cat"] for t in docchu.doc_bang(p)["sheet"]}), ([], {None}))
+
     def test_tran_the_xml_ca_tep(self):
         """CDA: hàng rỗng, ô rỗng cũng tính công đọc. Trang thật kẻ khung hết 1.048.576 hàng vẫn đọc trọn."""
         with mock.patch.object(docchu, "BANG_THE_TOIDA", 1_000):

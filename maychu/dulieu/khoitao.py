@@ -365,6 +365,28 @@ LICH_KHOITAO = [
 ]
 
 
+# 0.12.8 T128-02 (QĐ34, QĐ35, QĐ45, QĐ49): 18 loại dữ liệu B05 – (tên, module chủ số lượng, module chủ giá trị, đường vào).
+# Module ghi theo số ("6.2" = Kế toán); "bomachung" = Bộ mã chung.
+LOAI_DULIEU = (
+    ("Đơn hàng", "4", "4", "A"), ("Vận đơn", "3", "3", "A"), ("Chỉ số shop", "4", "4", "A"), ("Chi phí quảng cáo", "5", "5", "A"),
+    ("Hóa đơn quảng cáo, sao kê thẻ", "6.2", "6.2", "A"), ("Sổ quỹ", "6.2", "6.2", "A"),
+    ("Đối soát COD, phí vận chuyển", "6.2", "6.2", "A"), ("Quyết toán sàn", "6.2", "6.2", "A"),
+    ("Lương", "7", "7", "B"), ("Chi phí chung", "6.2", "6.2", "B"), ("Xuất kho, giá vốn", "3", "6.2", "B"),
+    ("Nhập, tồn kho", "3", "6.2", "B"), ("Đơn đặt hàng nhà cung cấp", "2", "2", "B"), ("Kết quả thử SKU", "1", "1", "B"),
+    ("Danh sách nhân sự", "7", "7", "B"),
+    ("Tỷ giá", "bomachung", "bomachung", "C"), ("Kế hoạch, ngưỡng", "9", "9", "C"), ("Hồ sơ pháp lý", "8", "8", "D"),
+)
+
+
+def _them_loai_dulieu(cn: sqlite3.Connection) -> None:
+    """Ghi dòng B05 chưa có (chạy lại không thêm; dòng người dùng đã sửa giữ nguyên)."""
+    for i, (ten, soluong, giatri, duong) in enumerate(LOAI_DULIEU, 1):
+        ma = f"LD{i:02d}"
+        if not cn.execute("SELECT 1 FROM loai_module WHERE ma = ?", (ma,)).fetchone():
+            phienban.them(cn, "loai_module", {"ma": ma, "ten": ten, "hieuluc_tu": muigio.hom_nay(), "nguoi_khai": "hethong",
+                                              "module_soluong": soluong, "module_giatri": giatri, "duong_vao": duong})
+
+
 def _dong_khoitao(cn: sqlite3.Connection, ten: str) -> None:
     cn.execute("BEGIN IMMEDIATE")
     try:
@@ -376,6 +398,8 @@ def _dong_khoitao(cn: sqlite3.Connection, ten: str) -> None:
         # Trigger chặn mã trống, chặn sửa `ma` ở mọi bảng có phiên bản (QĐ142, QĐ143). Bảng dựng lại khi nâng mất
         # trigger cũ, nên tạo lại ở đây sau cả 02 đường: file mới và file nâng.
         phienban.tao_trigger(cn)
+        if ten == "Dulieu_Chinh":
+            _them_loai_dulieu(cn)
         if ten == "Viecnen":   # QĐ632, L14: T01 chặn sửa 02 tầng; tạo lại sau mỗi lần nâng (như phienban.tao_trigger)
             suviec.tao_trigger(cn)
         if ten == "Bot":

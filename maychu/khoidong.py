@@ -73,6 +73,8 @@ async def vongdoi(_app: FastAPI):
         try:   # 0.12.1a T121a-03 (K8, K10): chỉ mục bộ não khớp thư mục `sources/`; dấu chỉ mục cũ (khôi phục) → dựng hết
             from maychu.dulieu import chimuc, kho
             kho.don_khoi_dong()   # T121a-06 S2: H16 kho `cho` / `dang` → `loi`, xóa tệp tạm kho
+            from maychu.hethong import congnap
+            congnap.don_khoi_dong()   # 0.12.8 T128-02: lô `dangdoc` → `moi`, tệp đẩy Drive dở → `loi`
             kho.go_bu()           # 0.12.4 T124-09 (QĐ835 (d)): tài liệu kho còn lại của thư mục đã xóa → gỡ bù
             chimuc.dung_lai_het()
         except Exception:  # noqa: BLE001 - dựng chỉ mục lỗi không chặn khởi động (dựng lại ở lần nạp kế)
@@ -169,6 +171,7 @@ async def che_do_an_toan(request, call_next):
 # 0.11.0 P19 PD83, PD84 (QĐ709 (3), QĐ710 cách A; PTD-22 4.7b T4, 5.3, K3): 01 danh sách đường tự đặt CSP / X-Frame-Options
 # riêng (A36 tải tệp AI tạo: CSP `sandbox`; A37 xem trang trong khung cách ly: CSP 5.3 + SAMEORIGIN) – lớp giữa không đè.
 DUONG_DAU_RIENG = (re.compile(r"/api/trochuyen/tin/[^/]+/(?:tep|xem)/[^/]+"),
+                   re.compile(r"/api/congnap/lo/[^/]+/tai"),   # 0.12.8 T128-02: tải bản gốc Cổng nạp – CSP `sandbox`
                    re.compile(r"/s/[^/]+"),   # 0.11.0 P15 PD52 (CDA N-C6-1): trang công khai link chia sẻ – CSP `sandbox` riêng
                    re.compile(r"/s/[^/]+/(?:tep|xem)/[^/]+"))   # T6-04 (CDA phiếu 23 mục 26): tải / xem tệp trên trang công khai
 

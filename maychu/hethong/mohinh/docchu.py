@@ -28,6 +28,7 @@ log = logging.getLogger("igm360.docchu")
 MB = 1024 * 1024
 WORD_XML_TOIDA = 20 * MB        # QĐ460
 EXCEL_PHAN_TOIDA = 40 * MB      # QĐ460
+EXCEL_TONG_TOIDA = 300 * MB     # 0.12.8 (QĐ813, QĐ888): tổng byte giải nén thật / tệp Excel, cộng mọi lần mở phần – vượt thì báo cắt
 EXCEL_HANG_TOIDA = 5_000        # QĐ460 – mỗi trang tính
 EXCEL_KYTU_TOIDA = 400_000      # QĐ460 – tổng
 EXCEL_COT_TOIDA = 16_384        # cột XFD – mức tối đa của Excel; địa chỉ lớn hơn là khai sai, bỏ ô và báo (S2)
@@ -49,6 +50,7 @@ CHU_DINHKEM = {
     "cat_trang": "{ten}: chỉ đọc 300 trang đầu.",                               # TẠM – chưa có ở F05, chờ CDO
     "cat_kytu": "{ten}: chỉ đọc 400.000 ký tự đầu.",                            # TẠM – chưa có ở F05, chờ CDO
     "loi_doc": "{ten}: chưa đọc được chữ của tệp này.",                         # TẠM – chưa có ở F05, chờ CDO
+    "cat_giainen": "{ten}: chỉ đọc {n} MB đầu sau khi giải nén.",               # TẠM – 0.12.8 T128-02, chờ CDO
     "o_sai": "{ten}: bỏ qua ô có địa chỉ cột sai.",                             # TẠM – 0.12.8 T128-01, chờ CDO
     # Câu báo cắt khi chèn chữ tệp cho Codex (PD19, ghép vào câu gửi AI)
     "cat_codex": "[Tệp {ten} dài hơn 100.000 ký tự, chỉ gửi 100.000 ký tự đầu.]",   # F05-5 – QĐ699
@@ -78,6 +80,10 @@ class _QuaLon(Exception):
     def __init__(self, co: int):
         super().__init__(co)
         self.co = co
+
+
+class _HetTran(Exception):
+    """Đã giải nén tới trần cả tệp: nơi gọi giữ phần đã đọc, báo cắt."""
 
 
 class _KhongAnToan(Exception):
@@ -117,10 +123,11 @@ def la_tep_boc(duong: Path) -> bool:
     return Path(duong).suffix.lower() in LOAI
 
 
-def _su_kien(zf: zipfile.ZipFile, ten_phan: str, tran: int, bo: tuple[str, ...] = ()):
+def _su_kien(zf: zipfile.ZipFile, ten_phan: str, tran: int, bo: tuple[str, ...] = (), dem: list[int] | None = None):
     """Đọc dần 01 phần XML trong tệp nén, trả các sự kiện `end`. Vượt `tran` byte (theo đầu tệp nén hoặc theo số byte
     đọc thật – đề phòng đầu tệp khai sai) → `_QuaLon`; `<!DOCTYPE` trong 4.096 byte đầu hoặc `<!ENTITY` → `_KhongAnToan`.
-    `bo`: thẻ dùng xong thì gỡ khỏi thẻ cha (hàng triệu hàng / ô rỗng không nằm lại trong bộ nhớ)."""
+    `bo`: thẻ dùng xong thì gỡ khỏi thẻ cha (hàng triệu hàng / ô rỗng không nằm lại trong bộ nhớ). `dem`: [số byte đã giải nén
+    của cả tệp], quá `EXCEL_TONG_TOIDA` → `_HetTran`."""
     info = zf.getinfo(ten_phan)
     if info.file_size > tran:
         raise _QuaLon(info.file_size)
@@ -146,6 +153,10 @@ def _su_kien(zf: zipfile.ZipFile, ten_phan: str, tran: int, bo: tuple[str, ...] 
             da += len(k)
             if da > tran:
                 raise _QuaLon(da)
+            if dem is not None:
+                dem[0] += len(k)
+                if dem[0] > EXCEL_TONG_TOIDA:
+                    raise _HetTran()
             if len(dau) < DAU_XML:
                 dau = (dau + k)[:DAU_XML]
                 if b"<!DOCTYPE" in dau.upper():
@@ -227,11 +238,11 @@ def _so_cot(r: str | None) -> int | None:
 def _boc_excel(duong: Path, ten: str) -> dict:
     bao: list[str] = []
     ra: list[str] = []
-    tong = 0
+    tong, nen = 0, [0]
     with zipfile.ZipFile(duong) as zf:
         chung: list[str] = []
         if "xl/sharedStrings.xml" in zf.namelist():
-            for _, e in _su_kien(zf, "xl/sharedStrings.xml", EXCEL_PHAN_TOIDA):
+            for _, e in _su_kien(zf, "xl/sharedStrings.xml", EXCEL_PHAN_TOIDA, dem=nen):
                 if e.tag == _S + "si":
                     chung.append(_chu_trong(e))
                     e.clear()
@@ -240,12 +251,15 @@ def _boc_excel(duong: Path, ten: str) -> dict:
             if het:
                 break
             dong = [f"[{ten_tt}]"]
-            with contextlib.closing(_su_kien(zf, phan, EXCEL_PHAN_TOIDA, (_S + "c", _S + "row"))) as sk:
+            with contextlib.suppress(_HetTran), contextlib.closing(_su_kien(zf, phan, EXCEL_PHAN_TOIDA, (_S + "c", _S + "row"), nen)) as sk:
                 _doc_trang_tinh(sk, chung, dong, bao, ten, EXCEL_KYTU_TOIDA - tong)
             khoi = "\n".join(dong)
             if tong + len(khoi) + 2 > EXCEL_KYTU_TOIDA:
                 khoi = khoi[:max(0, EXCEL_KYTU_TOIDA - tong)]
                 bao.append(_bao("cat_kytu", ten))
+                het = True
+            elif nen[0] > EXCEL_TONG_TOIDA:
+                bao.append(_bao("cat_giainen", ten, n=_so_mb(EXCEL_TONG_TOIDA)))
                 het = True
             ra.append(khoi)
             tong += len(khoi) + 2
@@ -337,6 +351,39 @@ def _boc_pdf(duong: Path, ten: str, tran_kytu: int | None = None) -> dict:
     if dung_som:
         kq["cat_tran"] = True
     return kq
+
+
+def pdf_co_khoa(duong: Path) -> bool:
+    """0.12.8 T128-02: PDF phải có mật khẩu mới mở được. Dấu `/Encrypt` nằm ở phần khai cuối tệp, luôn là chữ thường không nén –
+    không có dấu này thì không mở tệp. Mở lỗi vì lý do khác → coi là không khóa."""
+    with open(duong, "rb") as f:
+        duoi = b""
+        while k := f.read(MB):
+            if b"/Encrypt" in duoi + k:
+                break
+            duoi = k[-8:]
+        else:
+            return False
+        from pypdf import PdfReader
+        from pypdf.errors import PyPdfError
+        try:
+            doc = PdfReader(f, strict=False)   # đưa tệp đang mở: nhận đường dẫn thì pypdf chép cả tệp vào bộ nhớ
+            return bool(doc.is_encrypted and not doc.decrypt(""))
+        except PyPdfError as e:
+            return "password" in str(e).lower() or "decrypt" in str(e).lower()
+        except Exception:  # noqa: BLE001 - PDF hỏng
+            log.info("Chưa xem được cờ mật khẩu của PDF", exc_info=True)
+            return False
+
+
+def pdf_so_trang(duong: Path) -> int | None:
+    """Số trang PDF; tệp hỏng → None."""
+    from pypdf import PdfReader
+    try:
+        with open(duong, "rb") as f:
+            return len(PdfReader(f, strict=False).pages)
+    except Exception:  # noqa: BLE001 - PDF hỏng
+        return None
 
 
 def boc(duong: Path, ten: str | None = None, tran_kytu: int | None = None) -> dict | None:
@@ -596,7 +643,7 @@ def _gia_tri_o(e, chung: list[str], ngay: set[int], goc1904: bool) -> tuple[str,
 
 class _Trang:
     """Gom 01 trang tính: bỏ hàng rỗng, dừng khi đủ hàng (`cat` = "hang") hoặc chạm trần cả tệp (`cat` = "o": số ô, số ký
-    tự, số thẻ XML). `dem` = [ô, ký tự, thẻ], chung cho mọi trang tính."""
+    tự, số thẻ XML, số byte giải nén). `dem` = [ô, ký tự, thẻ], chung cho mọi trang tính."""
 
     def __init__(self, ten: str, an: bool, hang_toida: int, dem: list[int]):
         self.kq = {"ten": ten, "an": an, "hang": [], "so_cot": 0, "cat": None, "loi": None, "o_loi": [], "so_o_loi": 0}
@@ -646,7 +693,7 @@ def _bang_excel(duong: Path, hang_toida: int) -> dict:
                     return {"loi": "mat_khau", "mahoa": None, "sheet": []}
                 dau = k[-len(khoa):]
             raise _TepHong()
-    ra, dem = [], [0, 0, 0]
+    ra, dem, nen = [], [0, 0, 0], [0]
     with zipfile.ZipFile(duong) as zf:
         co = set(zf.namelist())
         if "xl/workbook.xml" not in co:
@@ -659,7 +706,7 @@ def _bang_excel(duong: Path, hang_toida: int) -> dict:
                 an.add(e.get("name") or "")
         chung: list[str] = []
         if "xl/sharedStrings.xml" in co:
-            for _, e in _su_kien(zf, "xl/sharedStrings.xml", EXCEL_PHAN_TOIDA):
+            for _, e in _su_kien(zf, "xl/sharedStrings.xml", EXCEL_PHAN_TOIDA, dem=nen):
                 if e.tag == _S + "si":
                     chung.append(_chu_o(e))
                     e.clear()
@@ -671,10 +718,12 @@ def _bang_excel(duong: Path, hang_toida: int) -> dict:
                 t.kq["cat"] = "o"
                 continue
             try:
-                with contextlib.closing(_su_kien(zf, phan, EXCEL_PHAN_TOIDA, (_S + "c", _S + "row"))) as sk:
+                with contextlib.closing(_su_kien(zf, phan, EXCEL_PHAN_TOIDA, (_S + "c", _S + "row"), nen)) as sk:
                     _bang_trang_tinh(sk, t, chung, ngay, goc1904)
             except _QuaLon:
                 t.kq["loi"] = "qua_lon"   # trang khác vẫn đọc
+            except _HetTran:
+                t.kq["cat"] = "o"
     if not ra:
         raise _TepHong()
     return {"loi": None, "mahoa": None, "sheet": ra}
@@ -767,8 +816,8 @@ def doc_bang(duong: Path, duoi: str | None = None, hang_toida: int = EXCEL_HANG_
         return None
     try:
         return (_bang_csv if duoi == ".csv" else _bang_excel)(duong, min(hang_toida, EXCEL_HANG_TOIDA))
-    except _QuaLon:
-        ma = "qua_lon"
+    except _QuaLon as e:
+        return {"loi": "qua_lon", "mahoa": None, "sheet": [], "co": e.co}
     except _KhongAnToan:
         ma = "khong_an_toan"
     except _TepHong:
@@ -777,3 +826,10 @@ def doc_bang(duong: Path, duoi: str | None = None, hang_toida: int = EXCEL_HANG_
         log.warning("Chưa đọc được tệp thành bảng", exc_info=True)
         ma = "loi_doc"
     return {"loi": ma, "mahoa": None, "sheet": []}
+
+
+def cau_loi_bang(kq: dict, ten: str) -> str | None:
+    """Câu báo cho `loi` của `doc_bang` – dùng lại câu có sẵn của phần bóc chữ."""
+    if not kq["loi"]:
+        return None
+    return _bao(kq["loi"], ten, **({"n": _so_mb(kq["co"])} if kq["loi"] == "qua_lon" else {}))
