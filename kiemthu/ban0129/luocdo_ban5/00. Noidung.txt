@@ -1,0 +1,1 @@
+Lược đồ bản 5 đúng như mã 0.12.8 (ffd19af), chép bằng máy (git show): dữ liệu kiểm nâng 5 → 6 và quay về 6 → 5 (0.12.9). Không sửa tay.

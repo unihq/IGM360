@@ -46,7 +46,7 @@ class KiemChamM37(unittest.TestCase):
                 self.assertIn(cau, loi[0])
 
     def test_bo_ma_chung_cuon_het_trang(self):
-        ca = lambda **doi: {"ten": "M38_bomachung", "kho": "390x844", "chedo": "sang", "gt": {"hang": 30, "day": so_do()["gt"]["day"], **doi}}
+        ca = lambda **doi: {"ten": "M38_bomachung", "kho": "390x844", "chedo": "sang", "gt": {"hang": 115, "day": so_do()["gt"]["day"], **doi}}      # 115 dòng giả theo ca M38 (QĐ685)
         self.assertEqual(maythu_ci.cham("M32", ca()), [])
         for doi, cau in (({"hang": 0}, "ca rỗng"), ({"day": None}, "không cuộn được"), ({"loi_man": "không thấy màn Bộ mã chung"}, "không thấy màn"),
                          ({"day": {"cuon": 900, "cuoi": 836, "tab": 784, "dau": [0, 0]}}, "khuất dưới thanh tab")):

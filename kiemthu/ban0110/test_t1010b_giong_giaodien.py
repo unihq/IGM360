@@ -162,7 +162,7 @@ class KiemTinh(unittest.TestCase):
             self.assertNotIn(x, self.k, x)
         self.assertIn("// Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): dashboard/voice.js", self.k)
         self.assertEqual(self.k.count("TẠM"), 1)   # CPO (3): chữ chưa duyệt đánh dấu 01 chỗ
-        self.assertIn("fetch('/api/giong/doc', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-IGM360': '1'}", self.k)
+        self.assertIn("fetch('/api/giong/doc', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-IGM360': '1'", self.k)   # QĐ905: sau đó còn đầu báo người đang hiện (bài ban0129/test_t129a2_nguoi)
         self.assertNotIn("u.lang = 'vi-VN'", self.k)   # 0.11.2 T11-03 (QĐ793, CPO tự áp 09/12/2026 09:18): bỏ lùi giọng trình duyệt
 
     def test_gan_vao_man(self):   # QĐ430 tự đọc khi lượt xong; nút bấm; ngăn sau Mức dùng (QĐ694); hàng nút tc0110.js 376

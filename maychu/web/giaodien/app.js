@@ -63,6 +63,9 @@ function nguoiHoi(lai) {
   }).catch(() => {}).then(() => { clearTimeout(h); NGUOI.hoi = null; if (NGUOI.lai) { NGUOI.lai = false; return nguoiHoi(); } });
   return NGUOI.hoi; }
 async function nguoiCho() { while (NGUOI.hoi) await NGUOI.hoi; if (NGUOI.khac) await new Promise(() => {}); }   // khác người: trang đang tải lại, không gửi nữa
+// 0.12.9 T129-A2 (QĐ905): mọi lệnh gửi kèm người đang hiện trên trang (mã hóa thành chữ không dấu); máy chủ thấy khác người của phiên thì trả 409 khac_nguoi
+const nguoiDau = () => encodeURIComponent(D.nguoi || '');
+function nguoiLech(ma, d) { if (ma !== 409 || (((d || {}).detail) || {}).loi !== 'khac_nguoi') return false; if (!NGUOI.khac) { NGUOI.khac = true; location.reload(); } return true; }   // tải lại trang, không tự gửi lại
 function nguoiBao() { if (NGUOI.kenh) try { NGUOI.kenh.postMessage(1); } catch (e) { /* thẻ khác tự hỏi khi được mở lại */ } }   // báo thẻ khác tự hỏi máy chủ, không gửi tên
 async function api(duong, than) {
   let r;
@@ -75,13 +78,14 @@ async function api(duong, than) {
   if (than !== undefined && typeof NGUOI === 'object' && (NGUOI.hoi || NGUOI.khac)) await nguoiCho();
   try {
     r = await fetch('/api' + duong, {method: than === undefined ? 'GET' : 'POST', credentials: 'same-origin',
-      headers: {'Content-Type': tho ? (than.type || 'application/octet-stream') : 'application/json', 'X-IGM360': '1'},
+      headers: {'Content-Type': tho ? (than.type || 'application/octet-stream') : 'application/json', 'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()})},
       body: than === undefined ? undefined : tho ? than : JSON.stringify(than)});
   } catch (e) { S.k = 'matketnoi'; ve();   // QĐ361: thay chữ "Failed to fetch" của trình duyệt (dải đỏ giữ như cũ)
     const m = new Error((typeof xh === 'function' ? xh : String)('Mất kết nối máy chủ, thao tác này chưa lưu được. {Gọi} thử lại khi đã nối\u00a0lại')); m.matKetNoi = true; throw m; }   // SUA-NBSP: "nối lại" không tách 02 dòng
   if (S.k === 'matketnoi') { S.k = 'binhthuong'; if (typeof nguoiHoi === 'function') nguoiHoi(); }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
+  if (typeof nguoiLech === 'function' && nguoiLech(r.status, d)) await new Promise(() => {});   // trang đang tải lại
   if (!r.ok) { const ct = d.detail; const e = new Error(typeof ct === 'string' ? ct : (ct && ct.loi) || 'Có lỗi');
     e.o = ct && ct.o; e.status = r.status; e.ct = ct; e.ma = d.ma; e.d = d; throw e; }   // N0: mã lỗi riêng (cho_capnhat); 0.11.0 PD85: e.d – A35 409 cho_hanmuc + giờ
   return d;
@@ -120,6 +124,7 @@ function ve() {
   datChanCd();   // 0.10.1 PD27: dải chân màn Cài đặt
   if (S.g === '01' && typeof cgnQuen === 'function') { tkQuenMk(); cgnQuen(); }   // 0.12.8: về màn đăng nhập (đăng xuất, hết phiên) thì bỏ mật khẩu tệp nén, lô của người trước
   if (typeof cgnVao === 'function') cgnVao();   // 0.12.8 T128-03: mở màn 04 → tải danh sách lô; rời màn → thôi hỏi lại
+  if (typeof bdhVao === 'function') bdhVao();   // 0.12.9 T129-R3: mở màn 03 → tải số liệu; về màn đăng nhập → bỏ số của người trước
   lvnVe();   // 0.11.0 T10-01: linh vật nổi (màn 01, đang tắt → 0); đặt trước veNhom – bài ban086 test_y52 giữ veNhom cuối ve()
   veNhom();   // Y52: thu gọn nhóm thanh trái
 }
@@ -291,10 +296,10 @@ function baoCho() {   // 0.11.0 P18 T9-07 QĐ763 (HC-P18-6 B, CDO 123 T907-1…1
   const cho = Math.ceil(day - rb['top']) + 8; if (cho <= 0 || !t.dataset) return;
   t.dataset.choBao = cho; t.style['paddingBottom'] = ((parseFloat(getComputedStyle(t).paddingBottom) || 0) + cho) + 'px';
   if (typeof CU === 'object' && CU.theo && typeof vungCuon === 'function') { const c = vungCuon(); if (c) c.scrollTop = c.scrollHeight; } }
-function xacnhan(tieu, chu, nut, cb, ico) { const dau = $('#h-xacnhan .hop-dau svg');
-  if (dau) { if (!xacnhan.goc) xacnhan.goc = dau.outerHTML; dau.outerHTML = ico ? icoMau(ICON[ico], 'var(--xanh-chu)', 20) : xacnhan.goc; }
+function xacnhan(tieu, chu, nut, cb, ico, mau, vien) { const dau = $('#h-xacnhan .hop-dau svg');
+  if (dau) { if (!xacnhan.goc) xacnhan.goc = dau.outerHTML; dau.outerHTML = ico ? icoMau(ICON[ico], mau || 'var(--xanh-chu)', 20) : xacnhan.goc; }
   $('#h-xacnhan [data-tieu]').textContent = tieu; $('#xn-chu').innerHTML = chu;
-  $('#xn-nut').textContent = nut; D.xnCb = cb; mo('h-xacnhan'); }
+  $('#xn-nut').textContent = nut; $('#xn-nut').className = 'btn btn-' + (vien ? 'phu' : 'chinh'); D.xnCb = cb; mo('h-xacnhan'); }   // `vien`: 02 nút viền thường, không có nút nên bấm (QĐ1006)
 const ma6 = goc => $$('.o6', goc).map(i => i.value).join('');
 const xoa6 = goc => $$('.o6', goc).forEach(i => i.value = '');
 
@@ -3445,7 +3450,7 @@ function gdCat(t) {   // khúc đầu ≤ 160 cho tiếng ra sớm, các khúc s
 }
 const gdAc = () => GD.ac || (GD.ac = new (window.AudioContext || window.webkitAudioContext)());
 async function gdLay(chu, giong, ph) {   // 01 khúc → AudioBuffer; mọi lỗi ném ra; 401 → màn đăng nhập như api()
-  const r = await fetch('/api/giong/doc', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-IGM360': '1'},
+  const r = await fetch('/api/giong/doc', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()})},
     body: JSON.stringify(giong ? {chu, giong} : {chu})});
   if (r.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
   if (!r.ok) { const e = new Error('giong ' + r.status); e.status = r.status; throw e; }
@@ -4338,7 +4343,7 @@ function tkTai(t) {   // A04: POST /api/trochuyen/tep, thân = byte tệp, đầ
   t.loi = false; t.nn = 0; t.ma = null;
   t.xong = new Promise(xong => {
     const x = new XMLHttpRequest(); t.xhr = x; let lan = 0;
-    x.open('POST', '/api/trochuyen/tep'); x.setRequestHeader('X-IGM360', '1'); x.setRequestHeader('x-ten-tep', encodeURIComponent(t.ten));
+    x.open('POST', '/api/trochuyen/tep'); x.setRequestHeader('X-IGM360', '1'); if (typeof nguoiDau === 'function') x.setRequestHeader('X-IGM360-Nguoi', nguoiDau()); x.setRequestHeader('x-ten-tep', encodeURIComponent(t.ten));
     if (x.upload) x.upload.onprogress = e => { if (!e.lengthComputable) return; const bay = Date.now(); if (bay - lan < 250) return; lan = bay;
       t.nn = Math.min(99, Math.floor(e.loaded * 100 / Math.max(1, e.total))); tkVeThe(t); };
     x.onload = () => { if (t.xhr !== x) return xong(); t.xhr = null; let d = null; try { d = JSON.parse(x.responseText); } catch (e) { d = null; }
@@ -4503,13 +4508,13 @@ const gyTu = r => { const m = /^\s*\S+/.exec(String(r || '')); return m ? m[0] :
 const gyNhapDuoc = v => { v = String(v || ''); return v.length <= GY_NHAP && v.trim().indexOf('\n') < 0 && v.replace(/\s/g, '').length >= 2; };
 function gyChon(v) { if (!v) return GY.sug; if (GY.live && gyCon(v, GY.live)) return GY.live; return GY.sug && gyCon(v, GY.sug) ? GY.sug : ''; }
 function gyNap(lai) {   // công tắc P01 `goiy_cautiep` (chưa có dòng = tắt) – đọc qua GET riêng, không làm hỏng trang khi lỗi
-  if (!GY.nap || lai) GY.nap = fetch('/api/trochuyen/goiy/congtac', {credentials: 'same-origin', headers: {'X-IGM360': '1'}})
+  if (!GY.nap || lai) GY.nap = fetch('/api/trochuyen/goiy/congtac', {credentials: 'same-origin', headers: {'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()})}})
     .then(r => r.ok ? r.json() : null).then(d => { if (d) { GY.bat = d.bat === true; tkVeCong(); if (!GY.bat) gyBo(); } else GY.nap = null; })
     .catch(() => { GY.nap = null; });
   return GY.nap; }
 async function gyGoi(than) {   // A28 – lỗi / 409 / mất kết nối → null (gợi ý im lặng, không báo lỗi, không đổi dải mất kết nối)
   try { const r = await fetch('/api/trochuyen/goiy', {method: 'POST', credentials: 'same-origin',
-      headers: {'Content-Type': 'application/json', 'X-IGM360': '1'}, body: JSON.stringify(than)});
+      headers: {'Content-Type': 'application/json', 'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()})}, body: JSON.stringify(than)});
     const d = await r.json().catch(() => null);
     if (r.status === 409 && d && d.ma === 'goiy_tat') { GY.bat = false; tkVeCong(); }
     return r.ok ? d : null; } catch (e) { return null; } }
@@ -5148,7 +5153,7 @@ function goiMic() { const c = GOI.c; if (!c) return; c.tat = !c.tat;   // tắt 
     else if (!c.tat) goiCbNghe(c); }   // Cơ bản: tắt mic = thôi nghe; bật lại = nghe tiếp (đang chờ AI thì chờ xong)
   goiVe(); }
 function goiGac(id, giu) { const u = '/api/giong/goi/' + encodeURIComponent(id) + '/ketthuc';
-  return fetch(u, {method: 'POST', credentials: 'same-origin', keepalive: !!giu, headers: {'Content-Type': 'application/json', 'X-IGM360': '1'}, body: '{}'}).catch(() => {}); }
+  return fetch(u, {method: 'POST', credentials: 'same-origin', keepalive: !!giu, headers: {'Content-Type': 'application/json', 'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()})}, body: '{}'}).catch(() => {}); }
 function goiCup() { const c = GOI.c; if (c) goiDon(c, false); }
 function goiDon(c, daKet, lui) {   // kết thúc phía trang: nhả micro, đóng đường nối, luồng sự kiện; máy chủ chưa kết thúc thì báo gác máy
   if (!c || GOI.c !== c) return; GOI.c = null;
@@ -6047,6 +6052,7 @@ const CHU_TBL = {dem: (n, k) => hai(n) + ' loại' + (k ? ' · ' + hai(k) + ' đ
     congcu_la: 'Chặn công cụ lạ',   // PD35: F05-12 cột A – QĐ718 (anh "Duyệt cột A")
     token_truocsau: 'So token trước / sau',   // T10-14 (QĐ785): TẠM, CPO gom duyệt cuối bản
     tk_khoa: 'Tài khoản bị khóa',   // 0.12.0 T120-02: CDO Chu_0120 dòng 1 cột A (QĐ807)
+    nap_trung: 'Trùng tệp đã nạp',   // 0.12.9 T129-C1 (QĐ925, QĐ926), chữ đã duyệt ở QĐ985
     hoc_boqua: 'Sự việc bị bỏ qua'}};   // 0.12.4 T124-13 (QĐ845): T8-28 cột A (QĐ854)
 async function napThongBaoCd() { D.tbl = await api('/thongbao/loai'); D.tbTamTat = !!D.tbl.tamtat; veThongBaoCd(); }   // nút Mở lại / Tạm tắt dùng trạng thái mới nhất
 function veThongBaoCd() {
@@ -6476,7 +6482,7 @@ async function taiTepKn(f) {
   KN.tep = f; KN.dx = null; KN.dxCho = null; KN.aiViet = null; KN.het = false; KN.duyet = null; KN.tach = null; KN.tudong = 0;   // P12
   clearTimeout(taiTepKn.h); KN.bao = null;   // T2-07 (d) (QA LUOTA-CUM2 (4), QĐ678): tải lần sau gỡ khung thông báo tạm của lần trước
   try { r = await fetch('/api/kynang/tai_len', {method: 'POST', credentials: 'same-origin', body: f,
-    headers: {'Content-Type': 'text/markdown; charset=utf-8', 'X-IGM360': '1', 'x-ten-tep': encodeURIComponent(f.name || '')}}); }
+    headers: {'Content-Type': 'text/markdown; charset=utf-8', 'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()}), 'x-ten-tep': encodeURIComponent(f.name || '')}}); }
   catch (e) { S.k = 'matketnoi'; ve(); return; }   // như api(): dải báo mất kết nối
   if (S.k === 'matketnoi') S.k = 'binhthuong';
   d = await r.json().catch(() => ({}));
@@ -6501,7 +6507,7 @@ async function knTaoDx(q, ai) {
   const qs = new URLSearchParams(Object.entries(q || {}).filter(([, v]) => v != null && v !== '')).toString();
   let r, d = {};
   try { r = await fetch('/api/kynang/de_xuat' + (qs ? '?' + qs : ''), {method: 'POST', credentials: 'same-origin', body: KN.tep,
-    headers: {'Content-Type': 'text/markdown; charset=utf-8', 'X-IGM360': '1'}}); }
+    headers: {'Content-Type': 'text/markdown; charset=utf-8', 'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()})}}); }
   catch (e) { S.k = 'matketnoi'; ve(); return; }
   if (S.k === 'matketnoi') S.k = 'binhthuong';
   d = await r.json().catch(() => ({}));
@@ -6744,17 +6750,19 @@ document.addEventListener('click', async ev => {
   if (!('chuong' in d) && !('tk' in d) && !('chedonut' in d) && !('cgnBa' in d) && !t.closest('.tha')) dongTha();
   if (d.set) { const [k, v] = d.set.split(':'); S[k] = v; }
   else if (D.anToan && ((d.trang && d.trang !== '09') || (d.tab && d.tab !== 'capnhat'))) { bao(CHU_CN.chan, 'loi'); return; }   // QĐ218 dòng 37
+  else if (d.trang === '04' && S.trang === '04' && S.g !== '01' && CNA.lo) { dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); cnaLui(); }   // đang đọc 01 tệp mà bấm "Cổng nạp" ở menu: về danh sách (QĐ951)
   else if (d.trang) { if (S.g !== '01') { S.trang = d.trang; dongHop(); $$('#app .cuon, #app .cuon-trong').forEach(c => c.scrollTop = 0); if (d.trang === '09') napTab(); if (d.trang === '13') napMoHinh(); if (d.trang === '08') napTroChuyen(); if (d.trang === '27') napKynang(); if (d.trang === '11') napNguon(); if (d.trang === 'bn') napBn(); if (d.trang === '06') napBmc(); if (d.trang === '07') napTg(); } }   // KH-090 2.2 (a): khổ máy tính cuộn ở .cuon-trong
   else if (S.trang === '27' && await nutKynang(t, d)) { /* 0.11.0 PD24: màn 27 Kỹ năng, quy tắc */ }
+  else if (S.trang === '03' && await nutBdh(t, d)) { /* 0.12.9 T129-R3: màn 03 Bảng điều hành (khối <BDH>) */ }
   else if (S.trang === '04' && await nutCgn(t, d)) { /* 0.12.8 T128-03: màn 04 Cổng nạp (khối <CGN>) */ }
   else if (S.trang === '07' && await nutTg(t, d)) { /* 0.12.6 T126-03: màn 07 Tỷ giá (khối <TG>) */ }
   else if (S.trang === '06' && await nutBmc(t, d)) { /* 0.12.6 T126-02: màn 06 Bộ mã chung (khối <BMC>) */ }
-  else if (S.trang === '11' && await nutNguon(t, d)) { /* 0.12.1a T121a-05: thẻ Drive màn 11 */ }
+  else if ((S.trang === '11' || 'ngTs' in d) && await nutNguon(t, d)) { /* 0.12.1a T121a-05: thẻ Drive màn 11 */ }
   else if (S.trang === '13' && await nutTtd(t, d)) { /* 0.11.0 PD94, PD95: Thứ tự dùng màn 13 */ }
   else if (S.trang === '08' && await nutP13(t, d)) { /* 0.11.0 P13 T3-06: dòng báo đã tóm, hộp bản tóm, công tắc tự tóm */ }
   else if (S.trang === '08' && await nutP14(t, d)) { /* 0.11.0 P14 T5-06: menu ⋯ dòng hội thoại, hộp xóa, lưu trữ / đã xóa */ }
   else if (S.trang === '08' && await nutP15(t, d)) { /* 0.11.0 P15 T6-03: hộp chia sẻ, Quản lý link, thu hồi, sửa tên / địa chỉ */ }
-  else if ('thu' in d) S.thu = S.thu ? 0 : 1;
+  else if ('thu' in d) { S.thu = S.thu ? 0 : 1; ve(); dispatchEvent(new Event('resize')); return; }   // T129-S08: vùng nội dung đổi bề rộng, màn đang mở xếp lại như khi đổi cỡ cửa sổ
   else if (S.trang === '09' && S.tab === 'chung' && await nutChung(t, d)) { /* ngăn Chung */ }
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvgat' in d) { lvnGat(lvnTat()); veLinhVat(); }
   else if (S.trang === '09' && S.tab === 'linhvat' && 'lvsBo' in d) lvsBo(Number(d.lvsBo));   // T10-09a (khối <LVSUA>)
@@ -6802,7 +6810,7 @@ document.addEventListener('click', async ev => {
   else if ('noilai' in d) { try { await api('/demso'); S.k = 'binhthuong'; bao('Đã nối lại máy chủ.', 'xong'); } catch (e) { /* vẫn mất */ } }
   else if (d.mo) { if (d.mo === 'h-2lop') datLaiDoiMay(); mo(d.mo); }
   else if ('dong' in d) dongHop();
-  else if (d.tsI) { const x = ((D.thongso || {}).thongso || []).find(y => y.ten === d.tsI); if (x && x.nut_i) bao(x.nut_i, 'thongtin'); }   // QĐ877 M7-12
+  else if (d.tsI) { const x = d.tsI === 'bdh' ? {nut_i: t.title} : ((D.thongso || {}).thongso || []).find(y => y.ten === d.tsI); if (x && x.nut_i) bao(x.nut_i, 'thongtin'); }   // QĐ877 M7-12
   else if (d.sua) { await moSua(d.sua); }
   else if (d.gat) { await gatCongTac(d.gat); }   // QĐ278: công tắc Thông số
   else if (d.nhomNut !== undefined) { batNhom(d.nhomNut); return; }   // Y52 L1: bấm tiêu đề nhóm
@@ -6950,7 +6958,7 @@ const khnLoi = e => (e && e.ct && typeof e.ct === 'object' && e.ct.chu) || (e &&
 async function khnGoi(cach, duong, tep) {   // DELETE / POST thân tệp + đầu báo x-ten-tep (api() chỉ GET / POST JSON)
   let r;
   try { r = await fetch('/api' + duong, {method: cach, credentials: 'same-origin', body: tep || undefined,
-    headers: Object.assign({'X-IGM360': '1'}, tep ? {'Content-Type': tep.type || 'application/octet-stream', 'x-ten-tep': encodeURIComponent(tep.name)} : {})}); }
+    headers: Object.assign({'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()})}, tep ? {'Content-Type': tep.type || 'application/octet-stream', 'x-ten-tep': encodeURIComponent(tep.name)} : {})}); }
   catch (e) { S.k = 'matketnoi'; ve(); const m = new Error(''); m.matKetNoi = true; throw m; }   // dải mất kết nối chung (QĐ361)
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
@@ -8124,7 +8132,8 @@ const CHU_BMC = {
   loi: {sai_truong: 'Kiểm lại ô {o}.', da_doi: 'Mã vừa được sửa ở nơi khác. Mở lại để xem bản mới.', tu_ngay_sai: 'Ngày áp dụng phải sau ngày hiệu lực của bản đang dùng.',
     da_dung: 'Mã đã được dùng, không xóa được.', barcode_trung: 'Barcode này đang thuộc SKU khác.', chong_lan_hieuluc: 'Đã có dòng ghép đang hiệu lực cho mã này.',
     so_da_cap: 'Số này đã cấp cho mã khác, không hoàn tác được.', da_hoantac: 'Thao tác này đã được hoàn tác.', sotk_qua_dai: 'Tên tài khoản không được chứa số tài khoản đầy đủ.',
-    het_so: 'Danh mục đã dùng hết dải số.', khong_quyen: 'Tài khoản không có quyền sửa Bộ mã chung.', khong_xoa: 'Giá vốn tạm tính không xóa; thêm giá mới từ ngày khác.'},   // loi.* QĐ876
+    het_so: 'Danh mục đã dùng hết dải số.', khong_quyen: 'Tài khoản không có quyền sửa Bộ mã chung.', khong_xoa: 'Giá vốn tạm tính không xóa; thêm giá mới từ ngày khác.',   // loi.* QĐ876
+    shop_trung: 'Đã có shop “{ten}” cùng kênh, cùng tiền tệ. Đặt tên khác.'},   // QĐ1036
   nguoi: {chu: 'Chủ tài khoản', nhanvien: 'Nhân viên', ai: 'AI'},   // chu: bản vẽ; nhanvien, ai QĐ876 (C20 nguoi_sua_loai của Chủ → chu)
   viec: {them: 'Thêm mã · Bản 01', loigo: 'Sửa lỗi gõ', tungay: 'Bản {pb} từ {ngay}', ngung: 'Ngừng dùng', dunglai: 'Dùng lại', xoa: 'Xóa', boghep: 'Bỏ ghép', giavon: 'Giá mới', hoantac: 'Hoàn tác'}};   // viec.* trừ them QĐ876
 // 13 danh mục (CDA phiếu 25 mục 12.1) + A15 Nhân viên (qua Sổ người A18, CDA L3) + C19 giá vốn tạm tính (CDA L2, Từ điển dòng 13; chữ hiện có dấu cách không ngắt sau "vốn") – nhóm theo bản vẽ GĐ 1.
@@ -8208,7 +8217,12 @@ function bmcGt(kieu, v) {
 function bmcLoiChu(e) {
   const ct = e && e.ct, k = ct && ct.loi, c = CHU_BMC.loi[k];
   if (k === 'sai_truong') { const o = ((BMC_O[BMC.dm] || []).find(x => x[0] === ct.truong) || [0, ct.truong || ''])[1]; return bmcChu(c, {o}); }
+  if (k === 'shop_trung') return bmcChu(c, ct);
   return c || (e && e.message) || 'Có lỗi'; }
+function bmcBaoLoi(e) {   // shop trùng: câu báo nằm ngay dưới ô Tên, sửa ô nào thì gỡ (QĐ1036); lỗi khác báo như trước
+  const o = e && e.ct && e.ct.loi === 'shop_trung' && $('#bmc-lop [data-nhan="ten"]'); if (!o) { bao(bmcLoiChu(e), 'loi'); return; }
+  const n = $('input', o), go = () => { const c = $('.loi-o', o); if (c) c.remove(); n.style.borderColor = ''; }; go(); n.style.borderColor = 'var(--xem)';
+  o.insertAdjacentHTML('beforeend', `<span class="loi-o" role="alert" style="color:var(--xem)">${esc(bmcLoiChu(e))}</span>`); n.focus(); $('#bmc-lop').addEventListener('input', go, {once: true}); }
 async function napBmc(giu) {
   if (BMC.dang) return; BMC.dang = true;
   try {
@@ -8275,7 +8289,7 @@ function veBmc() {
     : ghep || dm === 'giavon_tam' ? '' : `<div class="bmv-loc">${[['dung', CHU_BMC.dangDung], ['ngung', CHU_BMC.ngung], ['tat', CHU_BMC.tatCa]].map(([v, t]) => `<button class="chip${BMC.loc === v ? ' on' : ''}" data-bmc-loc="${v}">${t}</button>`).join('')}</div>`;
   const cc = `<div class="bmv-cc"><label class="o-nhap bmv-tim">${bmcI('search', 'var(--phu)')}<input data-bmc-tim placeholder="${CHU_BMC.tim}" aria-label="${CHU_BMC.tim}" value="${esc(BMC.tim)}" style="border:0;outline:0;background:none;flex:1;min-width:0;font:inherit;color:var(--chu)"></label>${loc}${dm === 'sku' && BMC.duoc ? `<button class="btn btn-phu" data-bmc-sinhbc>${bmcI('barcode', 'var(--chu)')}${CHU_BMC.barcode}</button>` : ''}</div>`;
   let bang, the;
-  const tai = con ? (the1 ? `<div class="bmv-th" style="align-items:center;color:var(--phu);font-size:13px;border-bottom:0">${CHU_BMC.dangTai}</div>` : `<tr><td colspan="7" class="tai">${CHU_BMC.dangTai}</td></tr>`) : '';
+  const tai = con ? (the1 ? `<div class="bmv-th" data-bmc-tai style="align-items:center;color:var(--phu);font-size:13px;border-bottom:0">${CHU_BMC.dangTai}</div>` : `<tr><td colspan="7" class="tai">${CHU_BMC.dangTai}</td></tr>`) : '';
   if (ghep) {
     const dau = dm === 'mangoai' ? [CHU_BMC.cNguon, CHU_BMC.cMaNgoai, CHU_BMC.cGhepVoi] : dm === 'barcode' ? ['Barcode', CHU_BMC.cSku, CHU_BMC.cNguon] : [CHU_BMC.cCombo, CHU_BMC.cThanhPhan, CHU_BMC.cSoChiec];
     const r = phan.map(bmcDongGhep);
@@ -8302,7 +8316,7 @@ function veBmc() {
   g.innerHTML = `<div class="the bmv-trai" data-bmc-dsnhom>${bmcDsNhom()}</div><div class="bmv-phai">${the1 ? chonDm : ''}${!coDs && dm !== 'sku' ? '' : o3}${danh}</div>`;
   const cuon = $('[data-bmc-cuon]', g); if (cuon) cuon.scrollTop = giuCuon;
   if (coTim) { const i = $('[data-bmc-tim]', g); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
-  bmcCao(); }
+  bmcCao(); bmcTheoDoi(); }
 // Cả trang không cuộn, danh sách cuộn riêng (QĐ685, Quychuan 140): chiều cao màn = đáy vùng chứa thật trừ đệm dưới (bản vẽ V3).
 function bmcCao() {
   const p = $('#p06'); if (!p || p.hidden) return;
@@ -8368,7 +8382,7 @@ async function bmcLuuThem(tuSinh) {
   try {
     const kq = await api('/bomachung/' + dm, than);
     if (dm === 'sku' && kq.id) await api('/bomachung/barcode', {sku_id: kq.id, tu_sinh: true, hieuluc_tu: than.hieuluc_tu, khoa_gui: 'bc:' + kq.id});   // bản vẽ V2: Barcode "Sinh khi lưu · đầu 20" (QĐ41)
-  } catch (e) { bao(bmcLoiChu(e), 'loi'); return; }
+  } catch (e) { bmcBaoLoi(e); return; }
   dongHop(); BMC.chon = {}; bao(CHU_BMC.daLuu, 'xong'); await napBmc(true); }
 async function bmcMoSua(id) {
   const d = BMC.ds.find(x => x.id === id); if (!d) return;
@@ -8405,7 +8419,7 @@ async function bmcLuuSua() {
     let pb = d.phienban, id = d.id;
     if (Object.keys(a).length) { const k = await api(`/bomachung/${dm}/${id}/sua`, {kieu: 'loigo', phienban: pb, thaydoi: a, khoa_gui: 'sua:' + id + ':' + BMC.khoa}); pb = k.phienban; id = k.id; }
     if (Object.keys(b).length) await api(`/bomachung/${dm}/${id}/sua`, {kieu: 'tungay', phienban: pb, tu_ngay: tu, thaydoi: b, khoa_gui: 'sua2:' + id + ':' + BMC.khoa});
-  } catch (e) { bao(bmcLoiChu(e), 'loi'); return; }
+  } catch (e) { bmcBaoLoi(e); return; }
   dongHop(); BMC.chon = {}; BMC.mo = null; bao(CHU_BMC.daLuu, 'xong'); await napBmc(true); }
 async function bmcXoa(id) {
   const d = BMC.ds.find(x => x.id === id); if (!d) return;
@@ -8478,6 +8492,9 @@ async function nutBmc(t, d) {
 document.addEventListener('input', ev => { if (!ev.target.matches || !ev.target.matches('[data-bmc-tim]')) return; BMC.tim = ev.target.value; BMC.hien = 100; veBmc(); });
 document.addEventListener('scroll', ev => { const c = ev.target; if (!c.matches || !c.matches('[data-bmc-cuon]')) return;
   if (c.scrollTop + c.clientHeight > c.scrollHeight - 80 && bmcLoc().length > BMC.hien) { BMC.hien += 100; veBmc(); } }, true);
+function bmcTheoDoi() {   // điện thoại cuộn cả trang, khung danh sách không tự cuộn: "Đang tải thêm…" lọt vào khung nhìn thì hiện 100 dòng kế, như màn Tỷ giá (QĐ685)
+  if (BMC.quan) BMC.quan.disconnect(); BMC.quan = null; const t = S.xem === 'mb' && $('#p06 [data-bmc-tai]'); if (!t || typeof IntersectionObserver === 'undefined') return;
+  BMC.quan = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && bmcLoc().length > BMC.hien) { BMC.hien += 100; veBmc(); } }); BMC.quan.observe(t); }
 addEventListener('resize', () => { if (S.trang === '06' && BMC.th) veBmc(); });
 // </BMC>
 // <TG> 0.12.6 T126-03 màn 07 Tỷ giá – bản vẽ V3 của CDO (lớp tgv-*; QĐ91 bản vẽ GĐ 1, QĐ685 danh sách cuộn riêng, Quychuan 5.10 thanh báo).
@@ -8713,6 +8730,364 @@ document.addEventListener('change', e => { if (S.trang === '07' && e.target.clos
 document.addEventListener('input', e => { if (S.trang === '07' && e.target.closest && e.target.closest('#bmc-lop [data-tg-o="lydolech"]')) tgLechO(); });
 addEventListener('resize', () => { if (S.trang === '07' && TG.d) { clearTimeout(TG.rs); TG.rs = setTimeout(veTg, 150); } });
 // </TG>
+// <BDH> 0.12.9 T129-R3 màn 03 Bảng điều hành (QĐ922, QĐ926, QĐ928, QĐ929, QĐ133). Mọi số lấy từ GET /dieuhanh/solieu, dải vận hành từ GET /dieuhanh/vanhanh.
+// Màn chỉ chia tiền theo `tien_le` rồi định dạng: không cộng, không quy đổi, không tự tính tỷ lệ; máy chủ trả null thì ghi "Chưa có số", không ghi 0.
+// Số gạch chân chấm là nút mở ngăn dòng gốc (GET /dieuhanh/dong, GET /dieuhanh/dong/{dong}). Mở màn theo kỳ, sàn, shop của lần ghi: bdhMo({ky, san, shop}).
+ICON['chart-line'] = ICON['chart-line'] || svgLucide('chart-line', ['M3 3v16a2 2 0 0 0 2 2h16', 'm19 9-5 5-4-4-3 3']);   // Lucide (ISC)
+ICON.trophy = ICON.trophy || svgLucide('trophy', ['M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978', 'M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978', 'M18 9h1.5a1 1 0 0 0 0-5H18', 'M4 22h16', 'M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z', 'M6 9H4.5a1 1 0 0 1 0-5H6']);
+ICON['package-x'] = ICON['package-x'] || svgLucide('package-x', ['M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14', 'm7.5 4.27 9 5.15', '<polyline points="3.29 7 12 12 20.71 7" />', '<line x1="12" x2="12" y1="22" y2="12" />', 'm17 13 5 5m-5 0 5-5']);   // hình thẻ Hủy, hoàn (QĐ996)
+ICON['file-search'] = ICON['file-search'] || svgLucide('file-search', ['M14 2v4a2 2 0 0 0 2 2h4', 'M4.268 21a2 2 0 0 0 1.727 1H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3', 'm9 18-1.5-1.5', '<circle cx="5" cy="14" r="3" />']);
+const CHU_BDH = {
+  ky: 'Kỳ', san: 'Sàn', shop: 'Shop', tatSan: 'Tất cả sàn', tatShop: 'Tất cả shop', capNhat: 'Cập nhật {g}',                       // QĐ133
+  dThu: 'Doanh thu', ln: 'Lợi nhuận', tam: 'Tạm tính',                                                                             // QĐ137
+  cungKy: 'so cùng kỳ {k}', homQua: 'Hôm qua', truoc: 'Các ngày trước', conLai: 'Ngày còn lại',                                    // QĐ133
+  tomHq: 'Hôm qua {b}', tomCao: 'cao nhất {b} ngày {d}', tomBq: 'bình quân {b}/ngày',                                              // QĐ922
+  muoi: '10 câu hỏi quản trị', muoiI: 'Mỗi ô trả lời 01 câu hỏi bằng số của kỳ, sàn, shop đang chọn. Bấm (i) của ô để xem câu hỏi.',   // QĐ133
+  vh: 'Vận hành', ocung: 'Máy chủ · ổ cứng {n}%', saoLuu: 'Đã sao lưu {g}', cuaCho: 'Chờ duyệt {n} việc', thieuDl: 'Thiếu dữ liệu {n}', tyGia: 'Tỷ giá {d}', tyGiaCu: 'Tỷ giá quá hạn · {d}',   // QĐ133
+  hT: 'Dữ liệu đang thiếu · {n}', hDong: 'Nạp đủ thì dòng tự đóng.', nap: 'Nạp', tgNut: 'Nhập tỷ giá tháng', canQuyen: 'Cần quyền xem',   // QĐ133, QĐ91, QĐ157
+  nGoc: 'Dòng gốc', suaTay: 'sửa tay', trongTep: 'Trong tệp:',                                                                     // QĐ922, ảnh 605
+  phu: 'Độ phủ GMV {co}/{phai} · {p}%', phuI: 'Số ngày của từng shop đã có GMV, chia cho số ngày phải có. Không tính hôm nay. Còn thiếu: {ds}.', ads: '%Ads trước thuế', coShop: 'có {co}/{phai} shop',   // QĐ960, QĐ962, QĐ961, QĐ964
+  dtCach: ' Bỏ: chỉ so những ngày cả 02 kỳ đều có số. Không bỏ: so cả kỳ, tỷ lệ có thể lệch.', hTp: 'Đếm theo kỳ, sàn, shop đang chọn.', rongP: 'Nạp tệp dữ liệu kinh doanh ở Cổng nạp để xem báo cáo.',   // QĐ969, QĐ966, QĐ968
+  napCong: '{t} + {n} ngày', bdCong: '{s}: {t} nạp {d} cộng {n} ngày sau đó, được {b}{k}.', bdCongCo: 'Số từng ngày đến hết {d} không cộng thêm.', bdCongKhong: 'Tổng các cột nhỏ hơn số trên thẻ.',   // QĐ984
+  tongThang: 'tổng tháng', tongTuan: 'tổng tuần'};                                                                                 // QĐ926, QĐ927, QĐ929
+const CHU_BDH_TAM = {   // đã duyệt ở QĐ981, QĐ984, QĐ987, QĐ992
+  chua: 'Chưa có số', khong: 'không',
+  phuMot: '{s} dùng {t}, tính là đủ {k}. Số theo ngày mới có {a}/{b} ngày.', phuTong: '{s} chỉ có {t}, tính là đủ {k}.', caThang: 'cả tháng', caTuan: 'cả tuần', shopChua: '{s} chưa có số',
+  qc: 'Quảng cáo', hh: 'Hủy, hoàn', soDon: 'Số đơn', tlHuy: 'Tỷ lệ hủy', tlHoan: 'Tỷ lệ hoàn', gv: 'Giá vốn', ps: 'Phí sàn', thue: 'Thuế quảng cáo', thueT: 'Thiếu hóa đơn', chuaTinh: 'Chưa tính được', huy: 'Hủy', hoan: 'Hoàn',
+  dtI: 'Doanh thu = GMV − giá trị hủy − giá trị hoàn. VND theo tỷ giá quản trị tháng.', dtSo: ' So cùng kỳ: {k}.', kCa: 'cả {k}', kDau: 'cùng {n} ngày đầu {k}', kTuan: 'cùng các thứ của {k}',
+  dtTinh0: ' {k} chưa có số, tính 0: {ds}.', dtTinh0N: ' Chưa có số của {n} ngày đầu {k}, tính 0: {ds}.', dtItNgay: ' Số ngày có dữ liệu {k}: {ds}.',   // QĐ944, QĐ945, QĐ949
+  qcI: '%Ads = chi phí quảng cáo ÷ doanh thu. Tính trước thuế vì chưa có hóa đơn quảng cáo.', hhI: 'Giá trị hủy + giá trị hoàn. Tỷ lệ hủy = số đơn hủy ÷ số đơn. Tỷ lệ hoàn = số đơn hoàn ÷ số đơn.', lnI: 'Có giá vốn và phí sàn thì phần mềm tính lợi nhuận.',
+  tamHh: 'thiếu hủy, hoàn', chuaGom: 'chưa gồm {p}', thieuPhan: 'thiếu {p}', nThang: 'Tháng', nTuan: 'Tuần', tamQc: 'thiếu quảng cáo', tamBh: 'thiếu doanh thu', nNgay: '{n} ngày', tamAds: '%Ads tạm tính', tamNho: 'tạm tính',
+  ssBo: 'Bỏ {n}ngày thiếu', ssGiu: 'Không bỏ {n}ngày thiếu', ssT: 'Cách so cùng kỳ', ssLech: 'có thể lệch', ssTinh0: '{n} shop {k} chưa\u00a0có\u00a0số,\u00a0tính\u00a00',
+  ssTinh0N: '{n} shop chưa có số của {m}\u00a0ngày đầu {k}, tính\u00a00', ssItNgay: '{s}: {k} chỉ có dữ liệu của {n}\u00a0ngày nên có kết quả như trên.', ssDen: '{a} đến {b}', soShop: '{n} shop',   // QĐ949, QĐ992
+  tgTruoc: 'Đang dùng tỷ giá tháng trước', tgTruocP: 'Thiếu tỷ giá quản trị tháng {t}, VND tính theo tháng {u}: {g} {c}.', tgThieu: 'Thiếu tỷ giá quản trị tháng {t}', chuaVnd: 'Chưa quy đổi VND', thieuTg: 'Thiếu tỷ giá', tongQd: 'Tổng quy đổi {so} VND',
+  bd: 'Doanh thu ngày', bdTg: 'Có tỷ giá thì phần mềm quy đổi, cộng chung và vẽ biểu đồ.', thieuSl: 'Thiếu dữ liệu', chuaNho: 'chưa có số',
+  soCua: '(số của {a} – {b})', bdCt: 'Kỳ này chỉ có {t}, chưa có số theo ngày.', bdCtKhoang: '{s}: số của {a} – {b}.', bdChi: '{s} chỉ có {t} {b}{k}, không có trong biểu đồ ngày.', bdPhan: '{s} dùng {t} {b}{k}. Số theo ngày mới có {co}/{phai} ngày. Tổng các cột nhỏ hơn số trên thẻ.', napNgay: '{t}, nạp {d}',
+  xh: 'Doanh thu shop', donAds: '{n}\u00a0đơn · %Ads\u00a0{a}', soShop: '{n} shop', cauHoi: 'Câu hỏi: {h}', tienDo: ' Tiến độ thời gian {p}% ({a}/{b} ngày).',
+  ocungT: 'Máy chủ chưa có số', slLoi: 'Sao lưu lỗi {g}', slChua: 'Chưa sao lưu', tyGiaT: 'Tỷ giá chưa có số', ai: '{n} tác vụ AI đang chạy', hTl: 'Số liệu bán hàng', hNgay: 'Ngày', dong: 'Đóng',
+  sapCo: 'Sắp có: cần xử lý, số dư sàn, cơ cấu chi phí.', rong: 'Chưa có dữ liệu', rongN: 'Nạp tệp', loi: 'Chưa tải được số liệu.', loiP: 'Kiểm tra mạng rồi bấm Thử lại.', loiN: 'Thử lại',
+  gmv: 'GMV', cpDon: 'Chi phí/đơn', nCpQc: 'Chi phí quảng cáo', nCach: 'Cách tính', nQd: 'Quy đổi', nQdThang: 'Quy đổi {c}tháng {t}', nTg: 'tỷ giá {g}', nTgThang: 'tỷ giá tháng {t} {g}', nTongQd: 'Tổng quy đổi', nDong: '{n} dòng tạo ra số này', nDongQc: '{n} dòng quảng cáo', nDongDt: '{n} dòng doanh thu', nDongDon: '{n} dòng số đơn',
+  nHang: 'hàng {n}', nHangT: 'Hàng {n}', nTong: 'Tổng {n} dòng', nKhop: 'Khớp số trên màn', nTep: 'Tệp', nTrang: 'Trang tính', nH: 'Hàng', nNap: 'Nạp lúc', nNguoi: 'Người nạp', nND: 'Nội dung gốc', nCot: 'Cột', nGt: 'Giá trị', nXem: 'Xem trước tệp', nLui: 'Quay lại', nTai: 'Đang tải', nThem: 'Đang tải thêm…', tuan: 'Tuần {n}', nKhac: 'Số khác',
+  hetD: 'Dòng này không còn được tính', hetP: 'Lần nạp chứa dòng này đã loại bỏ hoặc đã có số mới hơn.', hetN: 'Tải lại số liệu',
+  truong: {gmv: 'GMV', so_don: 'Số đơn', giatri_huy: 'Giá trị hủy', giatri_hoan: 'Giá trị hoàn', don_huy: 'Đơn hủy', don_hoan: 'Đơn hoàn', qc_gmvmax: 'GMV Max', qc_cads: 'C Ads', qc_chung: 'Quảng cáo'},
+  thieu: 'Thiếu {ds}', lydo: {giavon: 'giá vốn', phisan: 'phí sàn', don_sku: 'đơn theo SKU', don_khuvuc: 'đơn theo khu vực', tonkho: 'tồn kho', vanchuyen: 'vận chuyển', quyettoan: 'quyết toán sàn', nhiemvu: 'danh sách nhiệm vụ', tinhtrang_shop: 'tình trạng shop', kehoach: 'kế hoạch tháng', quangcao: 'quảng cáo', huyhoan: 'hủy, hoàn', tygia: 'tỷ giá'}};
+const BDH_CAU = [['package', 'Sản phẩm', 'Bán hàng gì?'], ['map-pin', 'Khách hàng', 'Bán cho ai?'], ['network', 'Kênh bán', 'Qua kênh nào?'], ['receipt', 'Chi phí/đơn', 'Tốn bao nhiêu để có 01 đơn? Chi phí quảng cáo bình quân 01 đơn.'], ['warehouse', 'Kho vận', 'Hàng đi thế nào?'],
+  ['circle-dollar-sign', 'Dòng tiền', 'Tiền về ra sao?'], ['chart-line', 'Lợi nhuận', 'Tiền chi vào đâu, lãi nằm ở đâu?'], ['list-todo', 'Nhiệm vụ', 'Ai làm gì, hiệu quả ra sao?'], ['store', 'Rủi ro', 'Rủi ro nằm ở đâu?'], ['goal', 'Kế hoạch', 'Đang ở đâu so với mục tiêu?']];   // QĐ30, QĐ133
+const BDH_CUM = ['Doanh thu', 'doanh thu', 'Quảng cáo', 'quảng cáo', 'Hủy, hoàn', 'hủy, hoàn', 'Lợi nhuận', 'lợi nhuận', 'Chưa tính được', 'giá vốn', 'phí sàn', 'Tỷ lệ hủy', 'Tỷ lệ hoàn', 'Số đơn', 'Tạm tính', 'tạm tính', 'Đang dùng', 'đang dùng', 'tỷ giá', 'Tỷ giá', 'tháng trước', 'quản trị', 'chưa có số', 'chưa có', 'Chưa có số', 'tính theo', 'quy đổi',
+  'Nhập tỷ giá tháng', 'Chưa có dữ liệu', 'Nạp tệp', 'Cổng nạp', 'báo cáo', 'số liệu', 'Số liệu', 'Thử lại', 'Kiểm tra', 'Chưa tải được', 'chưa gồm thuế', 'trước thuế', 'dữ liệu kinh doanh', 'hóa đơn', 'Sắp có', 'cơ cấu chi phí', 'số dư sàn', 'cần xử lý', 'đơn theo SKU', 'đơn theo khu vực', 'tồn kho', 'vận chuyển', 'quyết toán sàn', 'danh sách nhiệm vụ', 'tình trạng shop', 'kế hoạch tháng',
+  'TikTok Shop', 'Độ phủ GMV', 'Hôm qua', 'Các ngày trước', 'Ngày còn lại', 'Thiếu dữ liệu', 'cao nhất', 'Cao nhất', 'bình quân', 'so cùng kỳ', 'có thể lệch', 'chưa so', 'Chưa so được', 'cùng kỳ', 'ngày thiếu', 'tổng tháng', 'tổng tuần', 'biểu đồ', 'cộng chung', 'trên thẻ', 'tự đóng', 'chỉ có'];
+const bdhNb = s => BDH_CUM.reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), String(s)).replace(/(\d) (?=ngày|shop|đơn|VND|MYR|USD|việc|tác)/g, '$1\u00a0').replace(/(tháng|tuần|ngày) (?=\d)/g, '$1\u00a0');
+const bdhC = (k, o) => bdhNb(bmcChu(CHU_BDH[k] != null ? CHU_BDH[k] : CHU_BDH_TAM[k], o));
+const bdhE = (k, o) => esc(bdhC(k, o));
+const BDH = {d: null, dLoc: null, vh: null, vhLoi: false, loc: {ky: '', san: '', shop: ''}, lan: 0, lanVh: 0, loi: '', vao: false, rs: 0, ng: null};
+const BDH_SO = 'igm360_bdh_so';   // cách so cùng kỳ, nhớ theo trình duyệt; vắng hoặc giá trị lạ là "bỏ ngày thiếu" (QĐ929)
+const bdhCach = () => { try { return localStorage.getItem(BDH_SO) === 'giu' ? 'giu' : 'bo'; } catch (e) { return 'bo'; } };
+// ---- định dạng
+const bdhDem = n => n ? hai(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '0';   // số đếm: 1–9 ghi 02 chữ số
+const bdhNghin = (v, le) => { const [a, b] = Math.abs(v).toFixed(le).split('.'), s = a.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (b ? ',' + b : ''); return (v < 0 && /[1-9]/.test(s) ? '−' : '') + s; };
+const bdhGon = v => bdhNghin(v, 2).replace(/,?0+$/, m => m[0] === ',' ? '' : m.includes(',') ? '' : m).replace(/(,\d)0$/, '$1');   // bỏ số 0 thừa sau dấu phẩy
+const bdhLe = (d, t) => d.tien_le && d.tien_le[t] != null ? d.tien_le[t] : t === 'VND' ? 0 : 2;
+const bdhSo = (d, o) => bdhNghin(o.so / 10 ** bdhLe(d, o.tien), bdhLe(d, o.tien));
+const bdhTien = (d, o) => bdhSo(d, o) + '\u00a0' + o.tien;
+const bdhVnd = v => bdhNghin(v, 0);
+const bdhPt = v => { const n = v / 100, le = v && Math.abs(n) < .05 ? 2 : 1; return bdhGon(Number(n.toFixed(le))) + '%'; };   // phần vạn → %; số khác 0 không làm tròn thành 0%
+function bdhPhan(ds) {   // tỷ trọng các phần của 01 thanh (phần vạn) → % nguyên cộng đủ 100; phần nào tròn thành 0 hoặc 100 mà không phải thế thì ghi số lẻ
+  const co = ds.filter(v => v != null); if (co.some(v => v > 0 && v < 50 || v < 0 || v < 10000 && v >= 9950)) return ds.map(v => v == null ? null : bdhPt(v));
+  const n = co.map(v => Math.floor(v / 100)); let thua = Math.round(co.reduce((a, v) => a + v, 0) / 100) - n.reduce((a, v) => a + v, 0);
+  co.map((v, i) => [v % 100, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, i]) => { if (thua > 0) { n[i]++; thua--; } });
+  let k = 0; return ds.map(v => v == null ? null : n[k++] + '%'); }
+const bdhDm = iso => ngay(iso).slice(0, 5), bdhTh = t => ngay(t + '-01').slice(3);
+const bdhNgayDs = ds => ds.map((n, i) => ds[i + 1] && ds[i + 1].slice(0, 7) === n.slice(0, 7) ? bdhDm(n).slice(0, 2) : bdhDm(n)).join(', ');   // 08, 09/12
+const bdhLucNgan = (iso, hn) => (ngay(iso) === ngay(hn) ? '' : bdhDm(iso) + ' ') + gio(iso);
+const bdhThieu = ds => bdhC('thieu', {ds: ds.map(k => CHU_BDH_TAM.lydo[k] || k).join(', ')});
+// ---- kỳ: 2026-12 (tháng) · 2026-W51 (tuần, thứ Hai tới Chủ nhật) · 2026-12-21 (ngày)
+const bdhThem = (iso, n) => tgLui(iso, -n);
+const bdhThu = iso => (new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7;   // 0 = thứ Hai
+function bdhTuan(iso) { const nam = bdhThem(iso, 3 - bdhThu(iso)), dau = nam.slice(0, 4) + '-01-04', n = Math.round((Date.parse(bdhThem(nam, -3)) - Date.parse(bdhThem(dau, -bdhThu(dau)))) / 6048e5) + 1; return nam.slice(0, 4) + '-W' + String(n).padStart(2, '0'); }
+const bdhTuanTu = w => { const dau = w.slice(0, 4) + '-01-04'; return bdhThem(dau, -bdhThu(dau) + (Number(w.slice(6)) - 1) * 7); };
+function bdhTenKy(ky, hn, dai) {
+  if (ky.length === 7) return 'Tháng ' + bdhTh(ky) + (ky === hn.slice(0, 7) && hn.slice(8) !== '01' ? ' · đến ' + bdhDm(bdhThem(hn, -1)) : '');
+  if (ky.includes('W')) { const tu = bdhTuanTu(ky); if (tu < hn && hn <= bdhThem(tu, 6)) return 'Tuần ' + ky.slice(6) + ' · đến ' + bdhDm(bdhThem(hn, -1)); return 'Tuần ' + ky.slice(6) + (ky.slice(0, 4) === hn.slice(0, 4) ? '' : '/' + ky.slice(0, 4)) + (dai ? ' · ' + bdhDm(tu) + '–' + bdhDm(bdhThem(tu, 6)) : ''); }
+  return ky === bdhThem(hn, -1) ? CHU_BDH.homQua + (dai ? ' · ' + bdhDm(ky) : '') : bdhDm(ky) + '/' + ky.slice(0, 4); }
+const bdhKyNho = ky => ky.includes('W') ? 'tuần ' + Number(ky.slice(6)) : 'tháng ' + Number(bdhTh(ky).slice(0, 2));
+function bdhDsKy(hn, ma) { const ds = [hn.slice(0, 7), bdhThem(hn.slice(0, 8) + '01', -1).slice(0, 7), bdhTuan(bdhThem(hn, -7)), bdhThem(hn, -1)]; return ds.includes(ma) ? ds : [ma, ...ds]; }
+// ---- mảnh nhỏ
+const bdhI = (n, m, c) => icoMau(n === 'tg' ? ($('[data-trang="07"] svg') || {}).outerHTML || ICON['circle-dollar-sign'] : ICON[n], m, c || 16);   // tg: icon màn Tỷ giá lấy từ menu
+const bdhNutI = c => `<button type="button" class="bdh-i" data-ts-i="bdh" title="${esc(c)}" aria-label="${esc(c)}">${bdhI('info', 'var(--phu)', 14)}</button>`;
+const BDH_LG = {tiktokshop: ['TikTok Shop', 'var(--bdh-tt)', 'M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z'],
+  shopee: ['Shopee', 'var(--bdh-sp)', 'M15.9414 17.9633c.229-1.879-.981-3.077-4.1758-4.0969-1.548-.528-2.277-1.22-2.26-2.1719.065-1.056 1.048-1.825 2.352-1.85a5.2898 5.2898 0 0 1 2.8838.89c.116.072.197.06.263-.039.09-.145.315-.494.39-.62.051-.081.061-.187-.068-.281-.185-.1369-.704-.4149-.983-.5319a6.4697 6.4697 0 0 0-2.5118-.514c-1.909.008-3.4129 1.215-3.5389 2.826-.082 1.1629.494 2.1078 1.73 2.8278.262.152 1.6799.716 2.2438.892 1.774.552 2.695 1.5419 2.478 2.6969-.197 1.047-1.299 1.7239-2.818 1.7439-1.2039-.046-2.2878-.537-3.1278-1.19l-.141-.11c-.104-.08-.218-.075-.287.03-.05.077-.376.547-.458.67-.077.108-.035.168.045.234.35.293.817.613 1.134.775a6.7097 6.7097 0 0 0 2.8289.727 4.9048 4.9048 0 0 0 2.0759-.354c1.095-.465 1.8029-1.394 1.9449-2.554zM11.9986 1.4009c-2.068 0-3.7539 1.95-3.8329 4.3899h7.6657c-.08-2.44-1.765-4.3899-3.8328-4.3899zm7.8516 22.5981-.08.001-15.7843-.002c-1.074-.04-1.863-.91-1.971-1.991l-.01-.195L1.298 6.2858a.459.459 0 0 1 .45-.494h4.9748C6.8448 2.568 9.1607 0 11.9996 0c2.8388 0 5.1537 2.5689 5.2757 5.7898h4.9678a.459.459 0 0 1 .458.483l-.773 15.5883-.007.131c-.094 1.094-.979 1.9769-2.0709 2.0059z']};   // nét của logo/tiktok.svg, logo/shopee.svg (QĐ92); màu theo sàn QĐ928, QĐ929, TikTok nền Tối trắng QĐ688
+const bdhTenSan = (d, m) => { const x = (d.loc.san || []).find(y => y.san === m); return bdhNb((x && x.ten) || (BDH_LG[m] || [])[0] || m || ''); };
+const bdhMauSan = m => (BDH_LG[m] || [0, 'var(--vien)'])[1];
+const bdhLogo = (d, m) => BDH_LG[m] ? `<svg class="bdh-lg" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="${BDH_LG[m][1]}" d="${BDH_LG[m][2]}"/></svg>` : '';
+const bdhThanh = ds => `<div class="bdh-chia">${ds.filter(x => x[0] > 0).map(x => `<i style="flex:${x[0]};background:${x[1]}"></i>`).join('')}</div>`;
+function bdhChia(d, san) {   // thanh chia theo sàn + chú giải; sàn chưa có số ghi rõ, không ghi 0%
+  if (!san.some(x => x.tyle != null)) return ''; const pt = bdhPhan(san.map(x => x.tyle));
+  return bdhThanh(san.map(x => [x.tyle, bdhMauSan(x.san)])) + `<div class="bdh-cg">${san.map((x, i) => `<span><i style="${x.tyle == null ? 'border:1px dashed var(--vien)' : 'background:' + bdhMauSan(x.san)}"></i>${esc(bdhTenSan(d, x.san))}\u00a0${pt[i] || bdhE('chuaNho')}</span>`).join('')}</div>`; }
+const bdhCoMa = (ds, ...ma) => (ds || []).some(x => ma.includes(x.ma));
+const bdhTam = (nhan, chu) => `<div class="bdh-tam"><i>${esc(nhan)}</i>${chu ? esc(chu) : ''}</div>`;
+const bdhTamNgay = (k, x) => bdhC(k) + (x.ngay && x.ma !== 'khong_cot_huyhoan' ? ' ' + bdhC('nNgay', {n: bdhDem(x.ngay)}) : '');
+function bdhTamDs(ds, the, phan) {   // mỗi mã 01 dòng; tuần nằm ở 02 tháng chỉ ghi ở dòng VND
+  let h = '', ads = false; (ds || []).forEach(x => {
+    if (x.ma === 'thieu_huyhoan' || x.ma === 'khong_cot_huyhoan') { if (the !== 'qc') h += bdhTam(bdhC('tam'), phan ? bdhC('thieuPhan', {p: phan}) : bdhTamNgay('tamHh', x)); else if (!ads) { ads = true; h += bdhTam(bdhC('tamAds')); } }
+    else if (x.ma === 'thieu_quangcao') h += bdhTam(bdhC('tam'), bdhTamNgay('tamQc', x)); else if (x.ma === 'thieu_banhang') h += bdhTam(bdhC('tam'), bdhTamNgay('tamBh', x)); });
+  return h; }
+const bdhVndDong = (o, dau) => esc(dau ? bdhC('tongQd', {so: bdhVnd(o.vnd)}) : bdhVnd(o.vnd) + '\u00a0VND') + (bdhCoMa(o.tamtinh, 'tuan_haithang') ? ' · ' + bdhE('tamNho') : '');
+function bdhTienThe(d, so, o, thieu) {   // số lớn của thẻ: 01 loại tiền → tiền gốc + dòng VND; từ 02 loại → mỗi loại 01 dòng + tổng quy đổi
+  if (!o.goc || !o.goc.length) return `<div class="bdh-chua">${bdhE('chua')}</div><div class="bdh-v">${thieu ? esc(thieu) : '\u00a0'}</div>`;
+  const nhieu = o.goc.length > 1, chi = !nhieu && o.goc[0].tien === 'VND', dai = (n => n > 12 ? ' dai dai2 dai3' : n > 10 ? ' dai dai2' : n > 8 ? ' dai' : '')(Math.max(...o.goc.map(x => bdhSo(d, x).length)));   // mọi loại tiền trong thẻ cùng 01 cỡ chữ, theo số dài nhất
+  return o.goc.map(x => `<button type="button"${bdhNutSo(so)} class="bdh-so${nhieu ? ' nho2' : ''}${dai}"><b>${bdhSo(d, x)}</b><span>${esc(x.tien)}</span></button>`).join('') + (chi ? '' : `<div class="bdh-v">${o.vnd == null ? bdhE('chuaVnd') : bdhVndDong(o, nhieu).replace('\u00a0VND', ' VND')}</div>`); }
+const bdhThe = (ic, ten, i, giua, dong) => `<div class="the bdh-t"><div class="bdh-td">${bdhI(ic, 'var(--xanh-chu)')}<span>${esc(ten)}</span>${bdhNutI(i)}</div>${giua}<div class="bdh-ds">${dong.map(([a, b, so]) => so ? `<button type="button"${bdhNutSo(so)} class="bdh-d"><span>${esc(a)}</span><b${Math.max(...String(b).split(/<[^>]*>/).map(x => x.length)) > 17 ? ' class="dai"' : ''}>${b}</b></button>` : `<div class="bdh-d"><span>${esc(a)}</span><b class="p">${b}</b></div>`).join('')}</div></div>`;
+const bdhTienNho = (d, ds) => !ds || !ds.length ? bdhE('chua') : ds.length > 1 ? `<span class="hai">${ds.map(x => bdhTien(d, x)).join('<br>')}</span>` : bdhTien(d, ds[0]);
+// ---- so cùng kỳ (QĐ926 điểm 4, QĐ928, QĐ929): 02 cách máy chủ đã tính sẵn, đổi cách không hỏi lại máy chủ
+function bdhLuuY(ck, i) {   // số so cùng kỳ có shop tính bằng 0 hoặc ít ngày hơn kỳ kia: câu dưới tỷ lệ, hoặc câu ở nút (i) khi `i`; mỗi kỳ 01 câu
+  const ra = [], ky = [['truoc', 'trước'], ['nay', 'này']].map(([m, c]) => [m, (ck.ky.includes('W') ? 'tuần' : 'tháng') + (i ? ' ' : '\u00a0') + c]), ten = ds => ds.map(s => s.ten).join(', '), n = ds => bdhDem(ds.length);
+  for (const [m, k] of ky) { const ds = (ck.bang0 || {})[m] || [], ca = ds.filter(s => !s.ngay_dau), dau = ds.filter(s => s.ngay_dau);
+    if (ca.length) ra.push(i ? bdhC('dtTinh0', {k: k[0].toUpperCase() + k.slice(1), ds: ten(ca)}) : bdhC('ssTinh0', {n: n(ca), k}));
+    if (dau.length) ra.push(bdhC(i ? 'dtTinh0N' : 'ssTinh0N', i ? {n: bdhDem(dau[0].ngay_dau), k, ds: ten(dau)} : {n: n(dau), m: bdhDem(dau[0].ngay_dau), k})); }
+  for (const [m, k] of ky) { const ds = (ck.it_ngay || {})[m] || [], so = ds.map(s => s.so_ngay), a = Math.min(...so), b = Math.max(...so); if (!ds.length) continue;
+    ra.push(i ? bdhC('dtItNgay', {k, ds: ds.map(s => s.ten + ' ' + bdhC('nNgay', {n: bdhDem(s.so_ngay)})).join(', ')}) : bdhC('ssItNgay', {s: ds.length > 1 ? bdhC('soShop', {n: n(ds)}) : ds[0].ten, k, n: a === b ? bdhDem(a) : bdhC('ssDen', {a: bdhDem(a), b: bdhDem(b)})})); }
+  return ra; }
+function bdhCungKy(ck, cach, mb) {
+  if (!ck) return ''; const x = ck[cach], k = bdhKyNho(ck.ky), chon = ck.ngay_thieu > 0; let h = '';
+  if (x.tyle != null) h = `<div class="bdh-ck${x.tyle < 0 ? ' g' : x.tyle ? '' : ' b'}">${x.tyle ? (x.tyle < 0 ? '▼ ' : '▲ ') : ''}${bdhPt(Math.abs(x.tyle))} ${bdhE('cungKy', {k})}${cach === 'giu' && chon ? ' · ' + bdhE('ssLech') : ''}${(ds => ds.length ? `<div class="bdh-l0s">${ds.map(c => `<b class="bdh-l0">${esc(c)}</b>`).join('')}</div>` : '')(bdhLuuY(ck))}</div>`;
+  if (!chon) return h;
+  const c = v => bdhC(v === 'giu' ? 'ssGiu' : 'ssBo', {n: bdhDem(ck.ngay_thieu) + ' '}), t = bdhE('ssT');
+  return h + `<label class="bdh-o bdh-ss" title="${t}">${mb ? `<span aria-hidden="true">${esc(c(cach))}</span>${bdhI('chevron-down', 'var(--chu)')}` : ''}<select data-bdh-ss aria-label="${t}">${['bo', 'giu'].map(v => `<option value="${v}"${v === cach ? ' selected' : ''}>${esc(c(v))}</option>`).join('')}</select></label>`; }
+function bdhChuThichDt(d, cach) {
+  const ck = d.the.doanhthu.cungky, y = d.ky; let c = bdhC('dtI'); if (!ck) return c;
+  const k = bdhKyNho(ck.ky), n = Math.round((Date.parse(y.den_tinh) - Date.parse(y.tu)) / 864e5) + 1;
+  c += bdhC('dtSo', {k: bdhC(ck.ky.includes('W') ? 'kTuan' : y.den_tinh < y.den ? 'kDau' : 'kCa', {k, n: bdhDem(n)})});
+  if (ck.ngay_thieu > 0) c += bdhC('dtCach');
+  return c + bdhLuuY(ck, true).join(''); }
+// ---- các khối
+function bdhLoc(d, v) {
+  const g = v.loc, op = (k, ds) => ds.map(([m, t]) => `<option value="${esc(m)}"${m === g[k] ? ' selected' : ''}>${esc(t)}</option>`).join(''), o = (k, ic, ds, them) => `<label class="bdh-o" title="${bdhE(k)}">${bdhI(ic, 'var(--phu)')}<em>${bdhE(k)}</em><select data-bdh-loc="${k}" aria-label="${bdhE(k)}">${op(k, ds)}${them || ''}</select></label>`;
+  const nay = v.hn.slice(0, 7), ky = g.ky || nay, loc = d ? d.loc : {san: [], shop: []}, p = d && d.co_dulieu && d.dophu, co4 = bdhDsKy(v.hn, nay);
+  const nhom = [['nThang', 'thang'], ['nTuan', 'tuan']].map(([t, k]) => [t, ((loc.ky || {})[k] || []).map(x => x.ma).filter(m => !co4.includes(m))]), trong = nhom.some(([, ds]) => ds.includes(ky));   // kỳ đã có số (QĐ926, QĐ927)
+  const kyThem = nhom.map(([t, ds]) => ds.length ? `<optgroup label="${bdhE(t)}">${op('ky', ds.map(m => [m, bdhTenKy(m, v.hn, true)]))}</optgroup>` : '').join('');
+  return `<div class="bdh-loc"><div class="cl">${o('ky', 'calendar', (trong ? co4 : bdhDsKy(v.hn, ky)).map(m => [m === nay ? '' : m, bdhTenKy(m, v.hn, m === ky)]), kyThem)}${o('san', 'network', [['', CHU_BDH.tatSan], ...[...loc.san].sort((a, b) => (b.san === 'tiktokshop') - (a.san === 'tiktokshop')).map(x => [x.san, x.ten])])}${o('shop', 'store', [['', CHU_BDH.tatShop], ...loc.shop.filter(x => !g.san || x.san === g.san).map(x => [x.shop, x.ten])])}</div>`
+    + (p ? `<div class="cp">${p.tyle == null ? '' : `<span class="bdh-phu"><i class="bdh-vong" style="background:conic-gradient(var(--h-chinh) ${p.tyle}%,var(--ke) 0)"></i>${bdhE('phu', {co: p.co, phai: p.phaico, p: p.tyle})}${bdhNutI(bdhPhuI(d))}</span>`}${d.capnhat_luc ? `<span>${bdhE('capNhat', {g: bdhLucNgan(d.capnhat_luc, v.hn)})}</span>` : ''}</div>` : '') + '</div>'; }
+function bdhPhuI(d) {
+  const khong = new Set(d.dophu.khong_so.map(x => x.shop)), tong = d.the.doanhthu.tong.filter(x => x.tron), tuan = d.ky.ma.includes('W');
+  const ds = d.dophu.thieu.map(x => khong.has(x.shop) ? bdhC('shopChua', {s: x.ten}) : x.ten + ' ' + bdhNgayDs(x.ngay)).join(' · ');
+  return bdhC('phuI', {ds: ds || CHU_BDH_TAM.khong}) + tong.map(x => ' ' + bdhC(x.co ? 'phuMot' : 'phuTong', {a: x.co, b: x.phaico, s: x.ten, t: CHU_BDH[tuan ? 'tongTuan' : 'tongThang'], k: CHU_BDH_TAM[tuan ? 'caTuan' : 'caThang']})).join(''); }
+function bdhNhac(d) {
+  const t = d.tygia, ds = t.thang || []; if (t.trangthai === 'du') return ''; const thieu = t.trangthai === 'thieu', gon = a => [...new Set(a)];
+  const dau = thieu ? bdhC('tgThieu', {t: gon(ds.filter(x => !x.gia).map(x => bdhTh(x.thang))).join(', ')}) : bdhC('tgTruoc');
+  const than = thieu ? '' : ds.filter(x => x.tu_thang !== x.thang).map(x => bdhE('tgTruocP', {t: bdhTh(x.thang), u: bdhTh(x.tu_thang), g: bdhGon(Number(x.gia)), c: String(x.cap).split('/').reverse().join('/')})).join('<br>');
+  return `<div class="the bdh-nhac" role="status">${bdhI('circle-alert', 'var(--xem)', 18)}<span class="f1"><b>${esc(dau)}</b>${than ? '<br>' + than : ''}</span><button type="button" class="btn btn-phu nho" data-trang="07">${bdhI('calendar', 'var(--chu)')}${bdhE('tgNut')}</button></div>`; }
+const bdhAds = (d, v) => v == null ? bdhE(d.tygia.trangthai === 'thieu' && d.the.quangcao.goc.length && d.the.doanhthu.goc.length ? 'thieuTg' : 'chua') : bdhPt(v);
+function bdhHang1(d, v) {
+  const t = d.the, a = t.doanhthu, q = t.quangcao, h = t.huyhoan, don = n => n == null ? '' : bdhNb(bdhDem(n) + ' đơn');
+  const tl = (x, n) => x == null && n == null ? [bdhE('chua'), 0] : [[x == null ? '' : bdhPt(x), don(n)].filter(Boolean).join(' · '), h.goc.length && 'huyhoan'];
+  const tp = h.goc.length ? h.thieu_phan : [], ten = p => bdhC(p === 'huy' ? 'huy' : 'hoan'), coSo = y => `<span><i style="background:${y === 'huy' ? 'var(--h-chinh)' : 'var(--h-truoc)'}"></i>${esc(ten(y))}\u00a0${h.goc.map(x => h.goc.length > 1 ? bdhTien(d, x) : bdhSo(d, x)).join(' + ')}</span>`;   // phần chưa có số nào trong kỳ: ghi rõ, không vẽ thanh chia
+  const chiaHh = tp.length ? tp.map(p => bdhTam(bdhC('tam'), bdhC('chuaGom', {p: ten(p).toLowerCase()})) + `<div class="bdh-cg">${(o => { const y = p === 'huy' ? 'hoan' : 'huy'; return p === 'huy' ? o + coSo(y) : coSo(y) + o; })(`<span><i style="border:1px dashed var(--vien)"></i>${esc(ten(p))}\u00a0${bdhE('chuaNho')}</span>`)}</div>`).join('') : h.phan_huy == null ? '' : (([x, y]) => bdhThanh([[h.phan_huy, 'var(--h-chinh)'], [10000 - h.phan_huy, 'var(--h-truoc)']]) + `<div class="bdh-cg"><span><i style="background:var(--h-chinh)"></i>${bdhE('huy')} ${x}</span><span><i style="background:var(--h-truoc)"></i>${bdhE('hoan')} ${y}</span></div>`)(bdhPhan([h.phan_huy, 10000 - h.phan_huy]));
+  return `<div class="bdh-h1">`
+    + bdhThe('circle-dollar-sign', bdhC('dThu'), bdhChuThichDt(d, v.cach), bdhTienThe(d, 'doanhthu', a) + bdhTamDs(a.tamtinh, '', tp.length === 1 && ten(tp[0]).toLowerCase()) + bdhChia(d, a.san) + bdhCungKy(a.cungky, v.cach, v.mb), [['GMV', a.gmv.length > 1 && a.gmv_vnd != null ? bdhVnd(a.gmv_vnd) + '\u00a0VND' : bdhTienNho(d, a.gmv), a.gmv.length && 'gmv'], [bdhC('soDon'), a.so_don == null ? bdhE('chua') : bdhNghin(a.so_don, 0), a.so_don != null && 'so_don']])
+    + bdhThe('receipt', bdhC('qc'), bdhC('qcI'), bdhTienThe(d, 'quangcao', q, bdhThieu(['quangcao'])) + bdhTamDs(q.tamtinh, 'qc') + bdhChia(d, q.san), [[bdhC('ads'), bdhAds(d, q.ads), q.ads != null && 'ads'], [bdhC('thue'), bdhE('thueT'), 0]])
+    + bdhThe('package-x', bdhC('hh'), bdhC('hhI'), bdhTienThe(d, 'huyhoan', h, bdhThieu(['huyhoan'])) + (h.goc.length && !tp.length ? bdhTamDs(h.tamtinh) : '') + chiaHh, [[bdhC('tlHuy'), ...tl(h.tyle_huy, h.so_huy)], [bdhC('tlHoan'), ...tl(h.tyle_hoan, h.so_hoan)]])
+    + bdhThe('chart-line', bdhC('ln'), bdhC('lnI'), `<div class="bdh-chua">${bdhE('chuaTinh')}</div><div class="bdh-v">${esc(bdhThieu(t.loinhuan.thieu))}</div>`, [[bdhC('gv'), bdhE('chua'), 0], [bdhC('ps'), bdhE('chua'), 0]]) + '</div>'; }
+function bdhTranTruc(cao) { if (!(cao > 0)) return 1; const b = 10 ** Math.floor(Math.log10(cao)); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20].map(x => x * b).find(x => x >= cao * 1.08); }   // chừa chỗ cho mũ viền đứt
+function bdhBieuDo(d, v) {
+  const b = d.bieudo, dau = t => `<div class="the bdh-k"><div class="bdh-kd">${bdhI('circle-dollar-sign', 'var(--xanh-chu)')}<span>${bdhE('bd')}${t ? ' (' + esc(t) + ')' : ''}</span>`;
+  if (d.the.doanhthu.tong.length && !b.ngay.some(x => x.co || x.so != null)) return dau('') + '</div>' + bdhChiTong(d) + '</div>';   // kỳ chỉ có dòng tổng: không vẽ trục trống, không đổ cho tỷ giá
+  if (!b.tien && d.tygia.trangthai === 'thieu' && d.the.doanhthu.goc.length) return dau('') + `</div><div class="bdh-tg0">${bdhE('bdTg')}</div></div>`;
+  const y = d.ky, le = b.tien ? bdhLe(d, b.tien) : 0, dv = b.tien || '', gt = n => n / 10 ** le, soN = n => bdhNghin(gt(n), le), it = y.ma.length !== 7, mot = y.ma.length === 10, chay = !!y.den_tinh && y.den_tinh < y.den, hq = chay ? y.den_tinh : y.ma.length === 10 && y.ma === bdhThem(v.hn, -1) ? y.ma : null;
+  const theo = new Map(b.ngay.map(x => [x.ngay, x])), khong = new Set(d.dophu.khong_so.map(x => x.shop)), tru = {}, tong = d.the.doanhthu.tong; d.dophu.thieu.forEach(x => { if (!mot && khong.has(x.shop)) x.ngay.forEach(n => { tru[n] = (tru[n] || 0) + 1; }); });   // shop chưa có số nào trong kỳ: không gắn mũ thiếu, trừ kỳ 01 ngày
+  const tran = bdhTranTruc(Math.max(0, ...b.ngay.map(x => x.so == null ? 0 : gt(x.so)))), lich = []; for (let n = y.tu; n <= y.den; n = bdhThem(n, 1)) lich.push(n);
+  const truc = x => tran >= 1e6 ? (x ? bdhGon(x / 1e6) + ' tr' : '0') : bdhGon(x);
+  const cot = lich.map((n, i) => { const x = theo.get(n); if (!x || x.so == null) return `<span class="c x${x ? ' m' : ''}"${x ? ` data-c="0" data-t="${esc(bdhDm(n) + ' · ' + bdhC('chuaNho'))}"` : ''}><u></u></span>`;
+    const cao = Math.max(0, gt(x.so) / tran * 100).toFixed(1), thieu = !tong.length && x.co < x.phaico - (tru[n] || 0), q = n === hq;
+    return `<div class="c${q ? ' q' : ''}${thieu ? ' t' : ''}" data-c="${cao}" data-t="${esc(bdhDm(n) + ': ' + soN(x.so) + ' ' + dv + (thieu ? ' · ' + bdhC('coShop', {co: hai(x.co), phai: hai(x.phaico)}) : ''))}">${q ? `<em${!it && i > lich.length * (v.mb && soN(x.so).length > 9 ? .55 : .7) ? ' class="p"' : ''} style="bottom:calc(${cao}% + ${thieu ? 18 : 4}px)">${soN(x.so)}</em>` : ''}${thieu ? '<u></u>' : ''}<i style="height:${cao}%"></i></div>`; }).join('');
+  const hq_ = theo.get(hq), caoN = !hq_ || hq_.so == null ? 0 : gt(hq_.so) / tran * 124 + (!tong.length && hq_.co < hq_.phaico - (tru[hq] || 0) ? 18 : 4);      // đáy nhãn số hôm qua, tính từ chân cột: sát đỉnh khung thì chừa thêm chỗ cho chú giải
+  const moc = [1, 5, 10, 15, 20, 25, lich.length], qua = lich.filter(n => theo.has(n)).length, cg = [hq && ['background:var(--h-chinh)', 'homQua'], (!hq || qua > 1) && ['background:var(--h-truoc)', 'truoc'], ['border:1px dashed var(--vien)', 'thieuSl'], chay && ['border:1px dashed var(--ke)', 'conLai']].filter(Boolean);
+  const dam = x => '<b>' + x + '</b>', cau = (k, o) => bdhNb(bmcChu(esc(CHU_BDH[k]), o)), tom = [hq ? cau('tomHq', {b: dam(theo.get(hq) && theo.get(hq).so != null ? soN(theo.get(hq).so) : bdhE('chuaNho'))}) : '', y.ma.length === 10 ? (hq || !b.caonhat ? '' : bdhDm(y.ma) + ' ' + dam(soN(b.caonhat.so))) : b.caonhat ? cau('tomCao', {b: dam(soN(b.caonhat.so)), d: bdhDm(b.caonhat.ngay)}) + ' · ' + cau('tomBq', {b: dam(soN(b.binhquan))}) : ''].filter(Boolean).join(' · ');
+  return dau(dv) + `<div class="bdh-cg"${tong.length ? ' hidden' : ''}>${cg.map(([s, k]) => `<span><i style="${s}"></i>${bdhE(k)}</span>`).join('')}</div></div>`
+    + `<div class="bdh-bd${it ? ' it' : ''}${caoN > 118 ? ' cao' : ''}"><div class="bdh-tr">${[1, .5, 0].map(f => `<span style="top:${(1 - f) * 100}%">${truc(tran * f)}</span>`).join('')}</div><div class="bdh-cot" role="slider" tabindex="0" aria-label="${bdhE('bd')}" aria-valuemin="0" aria-valuemax="${Math.max(0, qua - 1)}" aria-valuenow="${Math.max(0, qua - 1)}">${[.5, 1].map(f => `<div class="l" style="bottom:${f * 100}%"></div>`).join('')}${cot}<div class="bdh-do" hidden></div><div class="bdh-tip" hidden></div></div><div></div>`
+    + `<div class="bdh-tx">${lich.map((n, i) => `<span>${it ? v.mb && lich.length > 1 && i % 2 ? '' : bdhDm(n) : moc.includes(i + 1) ? hai(i + 1) : ''}</span>`).join('')}</div></div>${tom ? `<div class="bdh-tom">${tom[0].toUpperCase() + tom.slice(1)}</div>` : ''}${bdhTongGhi(d)}</div>`; }
+function bdhChiTong(d) {   // không shop nào có số theo ngày: 01 câu, số từng shop đã có ở Doanh thu shop; tuần trong tệp lệch thì ghi khoảng ngày (QĐ929)
+  const tong = d.the.doanhthu.tong, tuan = d.ky.ma.includes('W');
+  return `<div class="bdh-tg0">${bdhE('bdCt', {t: CHU_BDH[tuan ? 'tongTuan' : 'tongThang']})}${tong.filter(x => x.khoang).map(x => '<br>' + bdhE('bdCtKhoang', {s: x.ten, a: bdhDm(x.khoang.tu), b: bdhDm(x.khoang.den)})).join('')}</div>`; }
+function bdhTongGhi(d) {   // số trên thẻ có dòng tổng nên khác tổng các cột: nói rõ shop nào (QĐ926 điểm 3, QĐ927)
+  const tong = d.the.doanhthu.tong; if (!tong.length) return '';
+  return tong.map(x => { const r = d.xephang.find(y => y.shop === x.shop), t = bdhC(x.ky.includes('W') ? 'tongTuan' : 'tongThang');
+    const k = x.khoang ? ' ' + bdhC('soCua', {a: bdhDm(x.khoang.tu), b: bdhDm(x.khoang.den)}) : '';   // tuần trong tệp lệch tuần của phần mềm (QĐ929)
+    return `<div class="bdh-tom n">${bdhI('info', 'var(--xanh-chu)')}<span>${bdhNb(bmcChu(esc(x.them ? CHU_BDH.bdCong + ' ' + CHU_BDH[x.co > x.them ? 'bdCongCo' : 'bdCongKhong'] : CHU_BDH_TAM[x.co ? 'bdPhan' : 'bdChi']), {n: bdhDem(x.them), d: bdhDm(x.nap), co: x.co, phai: x.phaico, k: esc(k).replace(/ (?!\()/g, '\u00a0'), s: esc(x.ten), t: esc(t), b: '<b>' + (r ? r.goc : []).map(o => bdhTien(d, o)).join(' + ') + '</b>'}))}</span></div>`; }).join(''); }
+function bdhMuoi(d) {
+  const o = d.cau10.map((c, k) => { const [ic, ten, hoi] = BDH_CAU[k], s = c.so, q = d.the.quangcao; let so = '', nho = c.thieu.length ? bdhThieu(c.thieu) : '', thanh = '', h = hoi;
+    if (c.tiendo) h += bdhC('tienDo', {p: Math.round(c.tiendo.qua / c.tiendo.tong * 100), a: hai(c.tiendo.qua), b: c.tiendo.tong});
+    if (c.ma === '03' && s) { const pt = bdhPhan(s.san.map(x => x.tyle)), co = s.san.some(x => x.tyle != null); so = bdhC('soShop', {n: bdhDem(s.shop)}); nho = s.san.map((x, i) => bdhTenSan(d, x.san) + (co ? '\u00a0' + (pt[i] || bdhC('chuaNho')) : '')).join(co ? ' · ' : ', '); thanh = co ? bdhThanh(s.san.map(x => [x.tyle, bdhMauSan(x.san)])) : ''; }
+    if (c.ma === '04' && s) { const doi = s.goc.length !== 1; so = !doi ? bdhTien(d, s.goc[0]) : s.vnd == null ? '' : bdhVnd(s.vnd) + '\u00a0VND';
+      if (so) nho = bdhC('ads') + ' ' + bdhNb(s.ads == null ? CHU_BDH_TAM.chuaNho : bdhPt(s.ads)) + ([...(s.tamtinh || []), ...(q.tamtinh || [])].some(x => x.ma !== 'tuan_haithang' || doi) ? ' · ' + bdhC('tamNho') : ''); }
+    return `<div class="the bdh-c${so ? '' : ' mo'}"><div class="t">${bdhI(ic, so ? 'var(--xanh-chu)' : 'var(--phu)', 14)}<span>${c.ma} · ${esc(ten).replace(/ /g, '\u00a0')}</span>${bdhNutI(bdhC('cauHoi', {h}))}</div>${so ? `<button type="button"${bdhNutSo(c.ma === '03' ? 'doanhthu' : 'chiphi_don')} class="n">${esc(so)}</button>` : `<span class="n0">${bdhE('chua')}</span>`}<span class="g">${esc(nho)}</span>${thanh}</div>`; }).join('');
+  return `<div><div class="bdh-m"><span>${bdhE('muoi')}</span>${bdhNutI(bdhC('muoiI'))}</div><div class="bdh-10">${o}</div></div>`; }
+function bdhXepHang(d, v) {
+  const san = x => `<span class="bdh-nx">${bdhLogo(d, x.san)}${esc(bdhTenSan(d, x.san))}</span>`, ten = x => `<b title="${esc(x.ten)}">${esc(x.ten)}</b>`;
+  const hang = d.xephang.map((x, k) => {
+    if (!x.goc.length) return `<div class="bdh-xh k"><span class="h">–</span><span>${ten(x)}<em>${san(x)}</em></span><span class="ks">${bdhE('chua')}</span></div>`;
+    const t = x.tong[0], tong = t ? bdhC(t.ky.includes('W') ? 'tongTuan' : 'tongThang') : '', dau = t ? esc(t.tron || !t.nap ? tong : bdhC(t.them ? 'napCong' : 'napNgay', {t: tong, d: bdhDm(t.nap), n: bdhDem(t.them)})) : '', tam = x.tamtinh.some(y => y.ma !== 'tuan_haithang'), nhieu = x.goc.length > 1;
+    const vnd = x.vnd != null && (nhieu || x.goc[0].tien !== 'VND') ? `<em>${bdhVndDong(x)}</em>` : '', ads = bdhAds(d, x.ads), don = x.so_don == null ? null : bdhNghin(x.so_don, 0);
+    return `<button type="button"${bdhNutSo('doanhthu', x.shop)} class="bdh-xh${t && v.chat ? ' cao' : ''}"><span class="h">${x.thanh == null ? '–' : k ? k + 1 : bdhI('trophy', 'var(--xanh-chu)', 18)}</span><span>${ten(x)}<em>${san(x)}${t ? (v.chat || t.them ? '</em><em>' : ' · ') + dau : ''}</em></span><span class="an bdh-th"${x.thanh == null ? ' style="visibility:hidden"' : ''}><i style="width:${((x.thanh || 0) / 100).toFixed(1)}%;background:${bdhMauSan(x.san)}"></i></span><span class="r"><b>${x.goc.map(o => bdhTien(d, o)).join('<br>')}</b>`
+      + (v.chat ? `<em>${bdhE('donAds', {n: don == null ? bdhC('chuaNho') : x.so_don < 10 ? bdhDem(x.so_don) : don, a: x.ads == null ? bdhC('chuaNho') : ads})}</em>${tam ? `<em class="tam">${bdhE('tam')}</em>` : ''}` : vnd) + `</span><span class="r an">${don == null ? bdhE('chua') : don}</span><span class="r an">${ads}${tam ? `<em class="tam">${bdhE('tam')}</em>` : ''}</span><span>${bdhI('chevron-right', 'var(--phu)', 14)}</span></button>`; }).join('');
+  return `<div class="the bdh-k bdh-kx${d.xephang.some(x => x.goc.length && x.tong[0]) ? ' bdh-kt' : ''}"><div class="bdh-kd">${bdhI('store', 'var(--xanh-chu)')}<span>${bdhE('xh')}</span></div><div class="bdh-xh d"><span></span><span>${bdhE('shop')}</span><span></span><span class="r">${bdhE('dThu')}</span><span class="r">${bdhE('soDon')}</span><span class="r">${bdhE('ads')}</span><span></span></div>${hang}</div>`; }
+function bdhVanHanh(d, v) {   // chip không bấm: Máy chủ, Đã sao lưu, Chờ duyệt (QĐ922)
+  const c = (ic, chu, x, bam) => `<${bam ? 'button type="button" ' + bam : 'span'} class="bdh-ch${x ? ' x' : ''}">${bdhI(ic, x ? 'var(--xem)' : 'var(--phu)')}${esc(chu)}</${bam ? 'button' : 'span'}>`, n = d.dophu.phaico - d.dophu.co, thieu = c('file-x', bdhC('thieuDl', {n: bdhDem(n)}), n > 0, n > 0 ? 'data-bdh-thieu' : ''), w = v.vh;
+  if (!w) return `<div class="the bdh-vh"${v.vhLoi ? '' : ' aria-busy="true"'}><b>${bdhE('vh')}</b>${thieu}${v.vhLoi ? `<span class="bdh-loi" role="alert">${bdhI('circle-alert', 'var(--canh)')}${bdhE('loi')}</span><button type="button" class="btn-chu" data-bdh-vhlai>${bdhE('loiN')}</button>` : ''}</div>`;
+  const s = w.saoluu, g = w.tygia, luc_ = s && bdhLucNgan(s.luc, v.hn);
+  return `<div class="the bdh-vh"><b>${bdhE('vh')}</b>${w.ocung ? c('server', bdhC('ocung', {n: w.ocung.tyle}), w.ocung.muc === 'canhbao') : c('server', bdhC('ocungT'), 1)}${!s ? c('database-backup', bdhC('slChua'), 1) : c('database-backup', bdhC(s.ketqua === 'dat' ? 'saoLuu' : 'slLoi', {g: luc_}), s.ketqua !== 'dat')}${c('inbox', bdhC('cuaCho', {n: bdhDem(w.cuacho)}))}${thieu}`
+    + c('tg', g ? bdhC(g.la_giacu ? 'tyGiaCu' : 'tyGia', {d: bdhDm(g.ngay)}) : bdhC('tyGiaT'), !g || g.la_giacu, 'data-trang="07"') + c('brain-circuit', bdhC('ai', {n: bdhDem(w.ai)}), 0, 'data-trang="10"') + '</div>'; }
+const bdhGiua = (vai, ic, dau, phu, nut) => `<div class="the bdh-rong"${vai}>${ic}<b class="t16">${dau}</b>${phu ? `<span class="phu t13">${phu}</span>` : ''}${nut}</div>`;
+function bdhThan(d, v) {   // v = {loc, hn, cach, mb, chat, loi, vh, vhLoi}: cả màn dưới đầu trang, chỉ ra chữ HTML
+  const nut = (dt, ic, c) => `<button type="button" class="btn btn-chinh" ${dt}>${bdhI(ic, 'var(--chu-tren-nut)')}${bdhE(c)}</button>`;
+  if (v.loi === 'quyen') return bdhGiua('', `<div class="vong-rong">${bdhI('lock', 'var(--phu)', 36)}</div>`, bdhE('canQuyen'), '', '');
+  const loc = bdhLoc(d, v);
+  if (!d && v.loi) return loc + bdhGiua(' role="alert"', bdhI('circle-alert', 'var(--canh)', 36), bdhE('loi'), bdhE('loiP'), nut('data-bdh-lai', 'rotate-ccw', 'loiN'));
+  if (!d) { const x = (w, h, m) => `<span class="bdh-x" style="width:${w};height:${h}px;margin-top:${m || 0}px"></span>`, m = v.mb;
+    return loc + `<div class="bdh-h1" aria-busy="true">${[1, 2, 3, 4].map(() => `<div class="the bdh-t" style="height:${m ? 248 : 220}px">${x('45%', 14, 6)}${x('75%', 26, 14)}${x('55%', 12, 10)}${x('100%', 8, 16)}${x('100%', 14, m ? 44 : 38)}${x('100%', 14, m ? 30 : 18)}</div>`).join('')}</div><div class="the bdh-k">${x('160px', 14)}${x('100%', m ? 210 : 180, 18)}</div><div class="the bdh-k">${x('160px', 14)}${x('100%', 24, 16)}${x('100%', 24, 14)}${x('100%', 24, 14)}</div>`; }
+  if (!d.co_dulieu) return loc + bdhGiua('', `<div class="vong-rong">${bdhI('layout-dashboard', 'var(--xanh-chu)', 36)}</div>`, bdhE('rong'), bdhE('rongP'), nut('data-trang="04"', 'upload', 'rongN'));
+  return loc + bdhNhac(d) + bdhHang1(d, v) + bdhBieuDo(d, v) + bdhMuoi(d) + (d.xephang.length ? bdhXepHang(d, v) : '') + bdhVanHanh(d, v) + `<div class="bdh-sap">${bdhI('layers', 'var(--phu)')}<span>${bdhE('sapCo')}</span></div>`; }
+function bdhHopThieu(d) {   // mỗi dòng 01 shop × 01 ngày, đếm theo bộ lọc đang chọn
+  const san = m => (d.loc.shop.find(x => x.shop === m) || {}).san, ds = d.dophu.thieu.flatMap(x => x.ngay.map(n => [x, n]));
+  return `<div class="hop bdh-hop" role="dialog" aria-modal="true" aria-labelledby="bdh-hop-ten"><div class="hop-dau">${bdhI('file-x', 'var(--xem)', 20)}<b class="f1 t16" id="bdh-hop-ten">${bdhE('hT', {n: bdhDem(ds.length)})}</b><button type="button" class="nut-ico" aria-label="${bdhE('dong')}" data-dong>${bdhI('x', 'var(--phu)')}</button></div><div class="hop-than"><div class="t13 phu">${bdhE('hTp')} ${bdhE('hDong')}</div><div><div class="bdh-ht d"><span>${bdhE('hTl')}</span><span>${bdhE('hNgay')}</span><span></span></div>`
+    + ds.map(([x, n]) => `<div class="bdh-ht"><span><b>${esc(x.ten)}</b><em>${bdhLogo(d, san(x.shop))}${esc(bdhTenSan(d, san(x.shop)))}</em></span><b>${bdhDm(n)}</b><button type="button" class="btn-chu" data-trang="04" aria-label="${bdhE('nap')} ${esc(x.ten)} ${bdhDm(n)}">${bdhI('upload', 'var(--xanh-chu)')}${bdhE('nap')}</button></div>`).join('') + '</div></div></div>'; }
+// ---- ngăn dòng gốc (R4; QĐ35, QĐ905, QĐ915, QĐ922): bấm 01 số → cách tính, các dòng tạo ra số → 01 dòng trong tệp. `g` = BDH.ng: {so, shop, x: trang đầu máy chủ trả, ds, mot, …}
+const BDH_NGAN = {doanhthu: 'dThu', gmv: 'gmv', so_don: 'soDon', quangcao: 'qc', huyhoan: 'hh', ads: 'ads', chiphi_don: 'cpDon'};
+const bdhNganTen = so => bdhC(BDH_NGAN[so]), bdhLaTyle = so => so === 'ads' || so === 'chiphi_don';
+const bdhTruong = f => { const t = CHU_BDH_TAM.truong[f]; return t ? bdhNb(t) : bdhC('nKhac'); };
+const bdhNutSo = (so, shop) => ` data-bdh-so="${so}"${shop ? ` data-bdh-shop="${esc(shop)}"` : ''} aria-haspopup="dialog"`;
+function bdhSoMan(d, g) {   // số đang hiện ở chỗ vừa bấm: {goc, vnd}; số đơn là số nguyên
+  const t = d.the, x = g.shop && d.xephang.find(y => y.shop === g.shop), q = {goc: t.quangcao.goc, vnd: t.quangcao.vnd}; if (g.shop) return x ? {goc: x.goc, vnd: x.vnd} : null;
+  return {doanhthu: t.doanhthu, gmv: {goc: t.doanhthu.gmv, vnd: t.doanhthu.gmv_vnd}, so_don: t.doanhthu.so_don, quangcao: q, huyhoan: t.huyhoan, ads: [q, t.doanhthu], chiphi_don: [q, t.doanhthu.so_don]}[g.so]; }
+function bdhKhop(d, g) {   // tổng các dòng bằng số trên màn; số tỷ lệ: từng vế bằng
+  const x = g.x, m = bdhSoMan(d, g), gon = ds => JSON.stringify((ds || []).map(o => [o.tien, o.so]).sort()), ve = (v, y) => { const ds = x.cachtinh.filter(o => o.ve === v && o.ma !== 'quydoi'); return typeof y === 'number' || y == null ? (ds.length ? ds[0].so : 0) === (y || 0) : gon(ds) === gon(y.goc); };
+  if (m == null) return g.so === 'so_don' && !g.shop ? !x.tong : false; if (Array.isArray(m)) return ve('quangcao', m[0]) && ve(g.so === 'ads' ? 'doanhthu' : 'so_don', m[1]);
+  return typeof m === 'number' ? m === x.tong : gon(x.tong) === gon(m.goc); }
+const bdhKv = (a, b, l, thuong) => `<div class="kv${l ? ' t' : ''}"><span>${esc(a)}</span><b${thuong ? ' class="th"' : ''}>${esc(b)}</b></div>`;
+function bdhQuyDoi(ds) {   // mỗi tháng, mỗi loại tiền 01 dòng (QĐ926); tháng dùng tỷ giá tháng trước thì ghi rõ tháng nào
+  const cap = new Set(ds.map(o => o.cap)).size > 1;
+  return ds.map(o => bdhKv(bdhC(ds.length > 1 || cap ? 'nQdThang' : 'nQd', {c: cap ? String(o.cap).split('/')[0] + ' ' : '', t: bdhTh(o.thang).slice(0, 2)}) + (o.gia == null ? '' : ', ' + bdhC(o.tu_thang && o.tu_thang !== o.thang ? 'nTgThang' : 'nTg', {t: o.tu_thang ? bdhTh(o.tu_thang).slice(0, 2) : '', g: bdhGon(Number(o.gia))})), o.so == null ? bdhC('thieuTg') : bdhVnd(o.so) + '\u00a0VND')).join(''); }
+function bdhCachTinh(d, g) {
+  const x = g.x, D_ = {tien_le: {...d.tien_le, ...x.tien_le}}, dem = v => bdhNghin(v, 0), so = o => o.tien ? bdhTien(D_, o) : dem(o.so), phan = x.cachtinh.filter(o => o.ma !== 'quydoi'), qd = x.cachtinh.filter(o => o.ma === 'quydoi'), m = bdhSoMan(d, g), ten = bdhNganTen(g.so);
+  if (bdhLaTyle(g.so)) { const c = d.cau10.find(y => y.ma === '04').so, hai_ = g.so === 'ads', a = phan.filter(o => o.ve === 'quangcao'), b = phan.filter(o => o.ve !== 'quangcao'), mot = a.length === 1 && b.length === 1 && (!hai_ || a[0].tien === b[0].tien), khongTien = o => o.tien ? bdhSo(D_, o) : dem(o.so);
+    const kq = hai_ ? bdhAds(d, d.the.quangcao.ads).replace(/&nbsp;/g, '\u00a0') : !c ? bdhC('chua') : c.goc.length === 1 ? bdhTien(D_, c.goc[0]) : c.vnd == null ? bdhC('chua') : bdhVnd(c.vnd) + '\u00a0VND', v1 = m[0].vnd, v2 = hai_ ? m[1].vnd : m[1];
+    const pt = mot ? khongTien(a[0]) + ' ÷ ' + khongTien(b[0]) : v1 != null && v2 != null ? bdhVnd(v1) + ' ÷ ' + dem(v2) : '';
+    return a.map(o => bdhKv(bdhC('nCpQc'), so(o))).join('') + (mot ? '' : bdhQuyDoi(qd.filter(o => o.ve === 'quangcao'))) + b.map(o => bdhKv(bdhC(hai_ ? 'dThu' : 'soDon'), so(o))).join('') + (mot ? '' : bdhQuyDoi(qd.filter(o => o.ve !== 'quangcao'))) + bdhKv(ten, kq, 1) + (pt ? bdhKv(bdhC('nCach'), pt, 0, 1) : ''); }
+  const tong = Array.isArray(x.tong) ? x.tong : [{tien: null, so: x.tong}], rieng = g.so !== 'gmv' && g.so !== 'so_don', vndGoc = phan.some(o => o.tien === 'VND');
+  return (rieng ? phan.map(o => bdhKv(bdhTruong(o.ma), (o.dau === '-' && o.so > 0 ? '−' : '') + so(o.dau === '-' && o.so < 0 ? {...o, so: -o.so} : o))).join('') : '') + tong.map((o, i) => bdhKv(i ? '' : ten, so(o), i ? 0 : 1)).join('') + bdhQuyDoi(qd)
+    + (qd.length && (qd.length > 1 || vndGoc) && m && m.vnd != null ? bdhKv(bdhC('nTongQd'), bdhVnd(m.vnd) + '\u00a0VND', 1) : ''); }
+const bdhNgayDong = n => n.length === 10 ? bdhDm(n) : n.includes('W') ? bdhC('tuan', {n: n.slice(6)}) : bdhTh(n);
+const bdhChoDong = o => o.hang == null ? '–' : o.trang ? `<span class="bdh-cd" title="${esc(o.trang + ', ' + bdhC('nHang', {n: o.hang}))}"><span class="c">${esc(o.trang)},</span> <span class="h">${bdhE('nHang', {n: o.hang})}</span></span>` : bdhE('nHangT', {n: o.hang});   // hẹp thì xuống dòng, tên trang dài thì cắt, số hàng luôn đủ
+function bdhNganNhom(d, g, ds, dau) {   // 01 nhóm dòng; tệp đổi thì ghi lại tên tệp. Các tệp xen kẽ nhau thì tên tệp nằm ngay trong dòng. `xep`: tên shop ở trên, chỗ trong tệp ở dưới, khi có tên shop dài hoặc tệp xen kẽ
+  if (!ds.length) return ''; const D_ = {tien_le: {...d.tien_le, ...g.x.tien_le}}, tien = [...new Set(ds.map(o => o.tien))], mot = tien.length === 1, le = o => o.tien ? (mot ? bdhSo(D_, o) : bdhTien(D_, o)) : bdhNghin(o.so, 0);
+  const doi = ds.filter((o, i) => i && o.lonap_id !== ds[i - 1].lonap_id).length, xen = doi >= new Set(ds.map(o => o.lonap_id)).size, xep = xen || ds.some(o => o.ten.length > 6), tep = (o, them) => `<div class="bdh-tep${them ? ' s' : ''}">${bdhI('file-spreadsheet', 'var(--dat)')}<span title="${esc(o.ten_hienthi || '')}">${esc(o.ten_hienthi || '–')}</span></div>`;
+  return `<div class="g">${esc(dau)}</div>${xen ? '' : tep(ds[0])}<div class="bdh-l d${mot ? '' : ' r2'}"><span>${bdhE('hNgay')}</span><span>${bdhE('shop')}</span><span>${bdhE('nGoc')}</span><span class="r">${esc(!mot ? bdhC('nGt') : tien[0] || bdhC('soDon'))}</span><span></span></div>`
+    + ds.map((o, i) => `${!xen && i && o.lonap_id !== ds[i - 1].lonap_id ? tep(o, 1) : ''}<button type="button" class="bdh-l${xep ? ' xep' : mot ? '' : ' r2'}" data-bdh-dong="${g.ds.indexOf(o)}"><span>${esc(bdhNgayDong(o.ngay))}</span>${xep ? `<span class="p"><b>${esc(o.ten)}</b>` : `<span>${esc(o.ten)}</span><span class="p c">`}${bdhChoDong(o)}${xen ? `<em title="${esc(o.ten_hienthi || '')}">${esc(o.ten_hienthi || '–')}</em>` : ''}</span><span class="r">${le(o)}</span>${bdhI('chevron-right', 'var(--phu)', 14)}</button>`).join(''); }
+const bdhNganHop = (lui, ten, phu, than, chan) => `<div class="hop" role="dialog" aria-modal="true" aria-labelledby="bdh-hop-ten"><div class="hop-dau${lui ? ' lui' : ''}">${lui ? `<button type="button" class="nut-ico" data-bdh-lui aria-label="${bdhE('nLui')}">${bdhI('chevron-left', 'var(--chu)', 20)}</button>` : bdhI('file-search', 'var(--xanh-chu)', 20)}<div class="f1"><b class="t16" id="bdh-hop-ten">${esc(ten)}</b><em>${esc(phu)}</em></div><button type="button" class="nut-ico" aria-label="${bdhE('dong')}" data-dong>${bdhI('x', 'var(--phu)')}</button></div><div class="hop-than">${than}</div>${chan || ''}</div>`;
+const bdhNganBao = (ic, mau, dau, phu, nut, chu, vai) => `<div class="bdh-het" role="${vai}">${bdhI(ic, mau, 36)}<b class="t16">${bdhE(dau)}</b><span class="phu t13">${bdhE(phu)}</span><button type="button" class="btn btn-chinh" ${nut}>${bdhI('rotate-ccw', 'var(--chu-tren-nut)')}${bdhE(chu)}</button></div>`;
+const bdhNganCho = () => `<div class="cgn-cho" role="status" aria-busy="true" aria-label="${bdhE('nTai')}">${bdhI('loader', 'var(--phu)', 24)}</div>`;
+const bdhNganLoi = (loi, lai) => loi === 'het' ? bdhNganBao('file-x', 'var(--phu)', 'hetD', 'hetP', 'data-bdh-tailai', 'hetN', 'status') : bdhNganBao('circle-alert', 'var(--canh)', 'loi', 'loiP', lai, 'loiN', 'alert');
+function bdhNganDs(d, g, hn) {
+  const san = d.loc.san.find(s => s.san === g.loc.san), sh = d.loc.shop.find(s => s.shop === (g.shop || g.loc.shop)), phu = bdhTenKy(d.ky.ma, hn, true) + ' · ' + (sh ? sh.ten : san ? san.ten : CHU_BDH.tatShop), ten = bdhNganTen(g.so), x = g.x;
+  if (g.loi) return bdhNganHop(0, ten, phu, bdhNganLoi(g.loi, 'data-bdh-ngai')); if (!x) return bdhNganHop(0, ten, phu, bdhNganCho());
+  const nhom = bdhLaTyle(g.so) ? [['quangcao', 'nDongQc'], g.so === 'ads' ? ['doanhthu', 'nDongDt'] : ['so_don', 'nDongDon']].map(([v, k]) => bdhNganNhom(d, g, g.ds.filter(o => o.ve === v), bdhC(k, {n: bdhDem((x.dong_ve || {})[v] || 0)}))).join('') : bdhNganNhom(d, g, g.ds, bdhC('nDong', {n: bdhDem(x.tong_dong)}));
+  const D_ = {tien_le: {...d.tien_le, ...x.tien_le}}, tong = x.tong == null ? '' : `<span class="phu">${bdhE('nTong', {n: bdhDem(x.tong_dong)})}</span> <b>${Array.isArray(x.tong) ? x.tong.map(o => esc(bdhTien(D_, o))).join(' + ') : bdhNghin(x.tong, 0)}</b>`;
+  return bdhNganHop(0, ten, phu, `<div class="tt">${bdhCachTinh(d, g)}</div>${nhom}${g.con ? `<div class="bdh-them" role="status">${g.themLoi ? `<button type="button" class="btn-chu" data-bdh-them>${bdhI('rotate-ccw', 'var(--xanh-chu)')}${bdhE('loiN')}</button>` : bdhE('nThem')}</div>` : ''}`, `<div class="hop-chan"><span>${tong}</span>${bdhKhop(d, g) ? `<span class="ok">${bdhI('circle-check', 'var(--dat)')}${bdhE('nKhop')}</span>` : ''}</div>`); }
+function bdhNganMot(d, g) {
+  const o = g.ds[g.mot], q = g.kq, ngayD = n => n.length === 10 ? ngay(n) : n.includes('W') ? bdhC('tuan', {n: n.slice(6)}) + '/' + n.slice(0, 4) : 'Tháng ' + bdhTh(n), D_ = {tien_le: {...d.tien_le, ...g.x.tien_le, ...((q || {}).tien_le)}};
+  const phu = o.ten + ' · ' + ngayD(o.ngay) + (o.khoang ? ' ' + bdhC('soCua', {a: bdhDm(o.khoang.tu), b: bdhDm(o.khoang.den)}) : '') + (g.loi1 === 'het' ? '' : ' · ' + bdhNganTen(o.ve || g.so) + ' ' + (o.tien ? bdhTien(D_, o) : bdhNghin(o.so, 0)));
+  if (g.loi1) return bdhNganHop(1, bdhC('nGoc'), phu, bdhNganLoi(g.loi1, `data-bdh-dong="${g.mot}"`)); if (!q) return bdhNganHop(1, bdhC('nGoc'), phu, bdhNganCho());
+  const vt = q.vi_tri || [], tr = [...new Set(vt.map(v => v[0]))], hang = tr.length > 1 ? vt.map(v => v[0] + ', ' + bdhC('nHang', {n: v[1]})).join(' · ') : vt.map(v => v[1]).join(', '), luc_ = q.nhan_luc ? ngay(q.nhan_luc) + ' ' + gio(q.nhan_luc) : '';
+  const moi = v => v == null ? '–' : typeof v === 'object' ? bdhSo(D_, v) : bdhNghin(v, 0), o_ = y => { const t = y.giatri == null || y.giatri === '' ? '–' : cgnChuO(String(y.giatri)); return y.sua_tay ? `<span class="bdh-st"><b>${esc(moi(y.moi))}</b><i>${bdhE('suaTay')}</i></span>${y.cot == null ? '' : `<span class="bdh-tt">${bdhE('trongTep')} ${esc(t)}</span>`}` : esc(t); };
+  return bdhNganHop(1, bdhC('nGoc'), phu, `<div class="tt mot">${[['nTep', q.ten_hienthi], ['nTrang', tr.length > 1 ? '' : q.trang], ['nH', hang], ['nNap', luc_], ['nNguoi', q.nguoi]].filter(y => y[1]).map(([k, v]) => bdhKv(bdhC(k), v)).join('')}</div>`
+    + (q.o.length ? `<div class="g">${bdhE('nND')}</div><table class="bmv-bg"><thead><tr><th>${bdhE('nCot')}</th><th class="so">${bdhE('nGt')}</th></tr></thead><tbody>${q.o.map(y => `<tr><td>${esc(y.cot == null ? bdhTruong(y.truong) : y.cot)}</td><td class="so">${o_(y)}</td></tr>`).join('')}</tbody></table>` : ''),
+    q.xem_duoc ? `<div class="hop-chan p"><button type="button" class="btn btn-phu" data-bdh-xem>${bdhI('eye', 'var(--chu)')}${bdhE('nXem')}</button></div>` : ''); }
+// ---- nối với trang
+function bdhVao() {   // ve() gọi: vừa mở màn 03 → tải số; đang có số cũ thì giữ tới khi có số mới
+  if (S.g === '01') { if (BDH.d || BDH.loi || BDH.vao) bdhQuen(); return; }
+  const o = S.trang === '03'; if (o && !BDH.vao) { BDH.vao = true; veBdh(); napBdh(); } else if (!o) BDH.vao = false; }
+function bdhQuen() {   // về màn đăng nhập: bỏ số, bộ lọc của người trước
+  Object.assign(BDH, {d: null, dLoc: null, vh: null, vhLoi: false, loc: {ky: '', san: '', shop: ''}, loi: '', vao: false, ng: null, lan: BDH.lan + 1, lanVh: BDH.lanVh + 1}); const e = $('#bdh'), l = $('#bdh-lop'); if (e) e.innerHTML = ''; if (l) l.remove(); }
+function bdhMo(loc) { BDH.loc = {ky: '', san: '', shop: '', ...loc}; if (BDH.loc.ky === homNay().slice(0, 7)) BDH.loc.ky = ''; BDH.vao = false; S.trang = '03'; dongHop(); ve(); }   // mở theo kỳ, sàn, shop của lần vừa ghi
+async function napBdh() {
+  const lan = ++BDH.lan, g = {...BDH.loc}, q = Object.keys(g).filter(k => g[k]).map(k => k + '=' + encodeURIComponent(g[k])).join('&'), e = $('#bdh'); napBdhVh(); if (e) e.setAttribute('aria-busy', 'true');
+  let d, loi = null; try { d = await api('/dieuhanh/solieu' + (q ? '?' + q : '')); } catch (x) { loi = x; }
+  if (lan !== BDH.lan) return; if (e) e.removeAttribute('aria-busy');
+  if (!loi) Object.assign(BDH, {d, dLoc: g, loi: ''});
+  else if (loi.status === 401) return;
+  else if (loi.status === 403) Object.assign(BDH, {d: null, loi: 'quyen'});
+  else if (q && (loi.status === 404 || loi.status === 422)) { BDH.loc = {ky: '', san: '', shop: ''}; await napBdh(); return; }   // sàn, shop không còn: về kỳ này, mọi shop
+  else if (BDH.d) { BDH.loc = {...BDH.dLoc}; if (!loi.matKetNoi) bao(CHU_BDH_TAM.loi, 'loi'); }   // giữ số cũ, bộ lọc về đúng số đang hiện
+  else BDH.loi = 'loi';
+  veBdh(); }
+async function napBdhVh() {   // đường riêng: hỏng thì chỉ dải vận hành báo
+  const lan = ++BDH.lanVh; let w = null; try { w = await api('/dieuhanh/vanhanh'); } catch (x) { w = null; }
+  if (lan !== BDH.lanVh) return; if (w) BDH.vh = w; BDH.vhLoi = !w; const e = $('#bdh .bdh-vh'); if (e && BDH.d) e.outerHTML = bdhVanHanh(BDH.d, bdhXem()); }
+const bdhXem = () => { const p = $('#p03'), mb = S.xem === 'mb'; return {loc: BDH.loc, hn: homNay(), cach: bdhCach(), mb, chat: mb || p.clientWidth < 600, loi: BDH.loi, vh: BDH.vh, vhLoi: BDH.vhLoi}; };
+function veBdh() {
+  const p = $('#p03'), e = $('#bdh'); if (!e || S.trang !== '03' || S.g === '01') return; const v = bdhXem(), n = document.activeElement, giu = n && e.contains(n) ? ['data-bdh-loc', 'data-bdh-ss'].filter(a => n.hasAttribute(a)).map(a => `[${a}="${n.getAttribute(a)}"]`)[0] : null;
+  p.classList.toggle('chat', v.chat && !v.mb); p.classList.toggle('hep', !v.mb && p.clientWidth < 960); p.style.minHeight = !v.mb && (v.loi || BDH.d && !BDH.d.co_dulieu) ? '100%' : '';
+  e.innerHTML = bdhThan(BDH.d, v); e.querySelectorAll('.bdh-xh>span').forEach(b => { if (b.offsetHeight > 40) b.parentElement.classList.add('cao'); }); const c = e.querySelector('.bdh-cot'); if (c) bdhRo(c); if (giu) { const f = e.querySelector(giu); if (f) f.focus({preventScroll: true}); } }
+function bdhRo(el) {   // cả vùng cột là 01 ô nhận rê, chạm, phím; 01 điểm Tab, ← → Home End (cùng cách roMd)
+  const cs = [...el.querySelectorAll('.c')], co = cs.filter(c => c.dataset.t), vach = el.querySelector('.bdh-do'), o = el.querySelector('.bdh-tip'); let ix = co.length - 1; if (!co.length) { el.removeAttribute('tabindex'); return; }
+  el.setAttribute('aria-valuetext', co[ix].dataset.t);
+  const ro = c => { cs.forEach(x => x.classList.toggle('ro', x === c)); el.classList.toggle('co-ro', !!c); vach.hidden = o.hidden = !c; if (!c) return; ix = co.indexOf(c);
+    vach.style['left'] = o.style['left'] = c.offsetLeft + c.offsetWidth / 2 + 'px'; o.style.marginLeft = '0'; o.style['bottom'] = `calc(${c.dataset.c}% + ${c.classList.contains('t') ? 24 : c.classList.contains('x') ? 50 : 10}px)`;
+    o.textContent = c.dataset.t.replace(/ /g, '\u00a0').replace('\u00a0·\u00a0có', S.xem === 'mb' ? '\ncó' : '\u00a0· có'); el.setAttribute('aria-valuetext', c.dataset.t); el.setAttribute('aria-valuenow', ix);
+    const b = el.getBoundingClientRect(), r = o.getBoundingClientRect(); if (r.left < b.left) o.style.marginLeft = (b.left - r.left) + 'px'; else if (r.right > b.right) o.style.marginLeft = (b.right - r.right) + 'px';
+    const k = o.getBoundingClientRect(), m = Math.max(...co.filter(y => { const z = y.getBoundingClientRect(); return z.right > k.left && z.left < k.right; }).map(y => Number(y.dataset.c) || 0)); if (m > Number(c.dataset.c)) o.style['bottom'] = `calc(${m}% + 6px)`; };   // đứng trên cột cao nhất nằm dưới ô số
+  const gan = e => co.reduce((a, c) => { const r = c.getBoundingClientRect(), k = Math.abs(e.clientX - r.left - r.width / 2); return k < a[0] ? [k, c] : a; }, [1e9, null])[1];
+  el.addEventListener('pointermove', e => ro(gan(e))); el.addEventListener('pointerdown', e => ro(gan(e))); el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') ro(null); });
+  el.addEventListener('focus', () => ro(co[ix])); el.addEventListener('blur', () => ro(null));
+  el.addEventListener('keydown', e => { const k = {ArrowLeft: ix - 1, ArrowRight: ix + 1, Home: 0, End: co.length - 1}[e.key]; if (k !== undefined) { ro(co[Math.max(0, Math.min(co.length - 1, k))]); e.preventDefault(); } }); }
+function bdhLop(keo) { let l = $('#bdh-lop'); if (!l) { const cha = ($('#h-xacnhan') || {}).parentElement || document.body; cha.insertAdjacentHTML('beforeend', '<div class="lop" id="bdh-lop" hidden></div>'); l = $('#bdh-lop'); } l.className = keo ? 'lop keo bdh-n' : 'lop'; return l; }
+function bdhVeNgan(chon) {   // vẽ lại ngăn, giữ chỗ cuộn của danh sách; `chon` = phần tử nhận tiêu điểm
+  const g = BDH.ng, l = $('#bdh-lop'); if (!g || !l || l.hidden || !BDH.d) return; const e = l.querySelector('.hop-than'), n = document.activeElement, giu = n && l.contains(n) && n.dataset.bdhDong != null && g.mot == null ? `[data-bdh-dong="${n.dataset.bdhDong}"]` : ''; if (e && g.veDs) g.cuon = e.scrollTop;
+  l.innerHTML = g.mot == null ? bdhNganDs(BDH.d, g, homNay()) : bdhNganMot(BDH.d, g); g.veDs = g.mot == null; const t = l.querySelector('.hop-than');
+  if (g.veDs) { t.scrollTop = g.cuon; t.addEventListener('scroll', () => { if (t.scrollHeight - t.scrollTop - t.clientHeight < 400) bdhNganThem(); }, {passive: true}); }
+  const f = l.querySelector(chon || giu || '[data-dong]') || l.querySelector('[data-dong]'); if (f) f.focus({preventScroll: true}); if (g.veDs && g.con && t.scrollHeight <= t.clientHeight + 400) bdhNganThem(); }
+const bdhNganDuong = (g, trang) => '/dieuhanh/dong?' + Object.entries({so: g.so, ky: g.loc.ky, san: g.loc.san, shop: g.shop || g.loc.shop, trang}).filter(x => x[1]).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+async function bdhMoNgan(so, shop) {   // số trên màn lấy theo bộ lọc đã tải xong (dLoc), không theo ô vừa đổi
+  const g = BDH.ng = {so, shop: shop || '', loc: {...BDH.dLoc}, x: null, ds: [], trang: 1, con: false, cuon: 0, mot: null, loi: ''}; bdhLop(1); mo('bdh-lop'); await bdhNganDau(g); }
+async function bdhNganDau(g) {
+  Object.assign(g, {loi: '', x: null, ds: [], trang: 1, con: false, veDs: false, cuon: 0}); bdhVeNgan(); let x, loi = null; try { x = await api(bdhNganDuong(g, 1)); } catch (e) { loi = e; }
+  if (BDH.ng !== g) return; if (loi) { if (loi.status === 401) return; g.loi = loi.status === 404 ? 'het' : 'loi'; bdhVeNgan('.bdh-het .btn'); return; }
+  Object.assign(g, {x, ds: x.ds, con: x.con}); if (!bdhKhop(BDH.d, g)) { await napBdh(); if (BDH.ng !== g || !BDH.d) return; }   // có lần ghi sau lúc mở màn: lấy lại số trên màn rồi mới so
+  if (!x.tong_dong) g.loi = 'het'; bdhVeNgan(); }
+async function bdhNganThem() {
+  const g = BDH.ng; if (!g || !g.con || g.dang || g.themLoi) return; g.dang = true; let x = null, loi = null; try { x = await api(bdhNganDuong(g, g.trang + 1)); } catch (e) { loi = e; }
+  g.dang = false; if (BDH.ng !== g || loi && loi.status === 401) return; if (loi) g.themLoi = true; else { const co = new Set(g.ds.map(o => o.dong + '|' + o.ve)); g.trang++; g.con = x.con; g.ds = g.ds.concat(x.ds.filter(o => !co.has(o.dong + '|' + o.ve))); }
+  if (g.mot == null) bdhVeNgan(); }
+async function bdhNganDong(i) {
+  const g = BDH.ng, o = g && g.ds[i]; if (!o) return; Object.assign(g, {kq: null, loi1: ''}); const e = $('#bdh-lop .hop-than'); if (e && g.veDs) g.cuon = e.scrollTop; g.veDs = false; g.mot = i; bdhVeNgan('[data-bdh-lui]');
+  let q = null, loi = null; try { q = await api('/dieuhanh/dong/' + encodeURIComponent(o.dong)); } catch (x) { loi = x; } if (BDH.ng !== g || g.mot !== i || loi && loi.status === 401) return;
+  if (loi) g.loi1 = loi.status === 404 ? 'het' : 'loi'; else g.kq = q; bdhVeNgan(loi ? '.bdh-het .btn' : '[data-bdh-lui]'); }
+async function nutBdhNgan(t, d) {
+  const g = BDH.ng;
+  if (d.bdhSo) { await bdhMoNgan(d.bdhSo, d.bdhShop); return true; }
+  if ('cgnSheet' in d || 'cgnGoc' in d || 'cgnHoi' in d) return nutCgn(t, d);   // các nút trong hộp Xem trước mở từ ngăn này
+  if ('dong' in d && t.closest('#cgn-lop') && g && g.mot != null) { dongHop(); mo('bdh-lop'); const b = $('#bdh-lop [data-bdh-xem]'); if (b) b.focus({preventScroll: true}); return true; }   // đóng Xem trước: về lại dòng đang xem
+  if (!g) return false;
+  if ('bdhDong' in d) { await bdhNganDong(+d.bdhDong); return true; }
+  if ('bdhLui' in d) { const i = g.mot; g.mot = null; bdhVeNgan(`[data-bdh-dong="${i}"]`); return true; }
+  if ('bdhNgai' in d) { await bdhNganDau(g); return true; }
+  if ('bdhThem' in d) { g.themLoi = false; await bdhNganThem(); return true; }
+  if ('bdhTailai' in d) { BDH.ng = null; dongHop(); await napBdh(); return true; }
+  if ('bdhXem' in d) { const o = g.ds[g.mot], q = g.kq; if (!CGN.d) await napCgn(); if (BDH.ng !== g || g.kq !== q) return true; dongHop(); await cgnXem({lonap_id: q.lonap_id, ten_hienthi: q.ten_hienthi, nhom: 'a', trangthai_day: 'da_day', tao_luc: q.nhan_luc, nguoi: q.nguoi, ngay: o.ngay}); return true; }
+  return false; }
+async function nutBdh(t, d) {
+  if (await nutBdhNgan(t, d)) return true;
+  if ('bdhLai' in d) { BDH.loi = ''; veBdh(); await napBdh(); return true; }
+  if ('bdhVhlai' in d) { await napBdhVh(); return true; }
+  if ('bdhThieu' in d) { BDH.ng = null; const l = bdhLop();
+    l.innerHTML = bdhHopThieu(BDH.d); mo('bdh-lop'); const b = l.querySelector('[data-dong]'); if (b) b.focus({preventScroll: true}); return true; }
+  return false; }
+document.addEventListener('change', ev => { const t = ev.target; if (S.trang !== '03' || !t.dataset) return;
+  if ('bdhSs' in t.dataset) { try { if (t.value === 'giu') localStorage.setItem(BDH_SO, 'giu'); else localStorage.removeItem(BDH_SO); } catch (e) { /* máy chặn lưu */ } veBdh(); return; }
+  const k = t.dataset.bdhLoc; if (!k) return; BDH.loc = {...BDH.loc, [k]: t.value};
+  if (k === 'san' && BDH.loc.shop && t.value && !(((BDH.d || {}).loc || {}).shop || []).some(x => x.shop === BDH.loc.shop && x.san === t.value)) BDH.loc.shop = '';   // shop thuộc sàn khác
+  napBdh(); });
+addEventListener('resize', () => { if (S.trang === '03') { clearTimeout(BDH.rs); BDH.rs = setTimeout(veBdh, 150); } });
+// </BDH>
 // <CGN> 0.12.8 T128-03 màn 04 Cổng nạp, T128-06 nút Hỏi AI về tệp này – bản vẽ bảng dòng (QĐ898), tên nhóm (QĐ899), chữ và biểu tượng (QĐ900).
 // Căn cứ: QĐ887 (nhận mọi loại tệp), QĐ812 (chưa kết nối Drive thì không nhận), QĐ685 (danh sách cuộn riêng, tự tải thêm 20), QĐ678 (khối cân đối),
 // QĐ888, QĐ891 (hỏi AI: mở cuộc mới, tệp kèm sẵn, người dùng tự gõ câu hỏi). Máy chủ: /api/congnap… (maychu/hethong/congnap.py).
@@ -8725,22 +9100,24 @@ const CHU_CGN = {   // QĐ900; dòng ghi QĐ816 là câu có sẵn của Kho tà
   quaLon: '{ten} quá lớn: mỗi tệp tối đa 300 MB. Tách nhỏ tệp rồi nạp lại.',   // QĐ816
   hetCho: 'Ổ trống máy chủ không đủ để nhận {ten} (luôn giữ 5 GB trống). Dọn bớt rồi nạp lại.',   // QĐ816
   loiDrive: 'Chưa tải được {ten} từ Google Drive. Thử lại sau.',   // QĐ822
-  ls: 'Lịch sử lô nạp', lsPhu: 'Lô cũ không xóa', tat: 'Lô chờ', tatPhu: 'Cả 03 nhóm', cTep: 'Tệp', cLuc: 'Nạp lúc', cDrive: 'Drive',
+  ls: 'Lịch sử lô nạp', lsPhu: 'Lô cũ không xóa', tat: 'Lô nạp', tatPhu: 'Cả 03 nhóm', cTep: 'Tệp', cLuc: 'Nạp lúc', cDrive: 'Drive', cSo: 'Số liệu',
   dLuu: 'Đã lưu', dDay: 'Đang đẩy', dLoi: 'Chưa đẩy được', dLoiCau: 'Google Drive chưa nhận tệp này, chưa có bản gốc. Nạp lại tệp.',
   rong: 'Chưa có lô nào', rongPhu: 'Kéo tệp vào khung Nạp tệp để bắt đầu.', rongMb: 'Bấm Chọn tệp để bắt đầu.', them: 'Đang tải thêm…',
   noi: 'Kết nối Google Drive trước khi nạp tệp.', noiPhu: 'Bản gốc lưu trên Drive nên Cổng nạp chỉ nhận tệp khi đã kết nối.', noiNut: 'Kết nối Drive',
   noiNv: 'Cổng nạp chưa dùng được: tài khoản Chủ cần kết nối Google Drive.',
+  tatDrive: 'Bật sao lưu Google Drive trước khi nạp tệp.', tatDrivePhu: 'Google Drive đã kết nối nhưng công tắc sao lưu đang tắt.', tatDriveNut: 'Bật ở Thông số',   // chữ nút có sẵn CHU_NG.batTs (QĐ816)
+  tatDriveNv: 'Cổng nạp chưa dùng được: tài khoản Chủ cần bật sao lưu Google Drive.',   // QĐ993: tatDrive, tatDrivePhu, tatDriveNv; QĐ988: sapCo
   hoi: 'Hỏi AI về tệp này', xem: 'Xem trước', goc: 'Tải bản gốc', thaotac: 'Thao tác', dong: 'Đóng',
   hangDau: '{n} hàng đầu', oLoi: 'Ô lỗi', trangTinh: 'Trang tính', hang: 'Hàng', cot: 'Cột', lyDo: 'Lý do',
   nhom: 'Nhóm', loai: 'Loại', co: 'Cỡ', soTrang: 'Số trang', nguoi: 'Người nạp',
   gocDu: 'Bản gốc vẫn lưu đủ.', cat: 'Tệp lớn nên chỉ xem trước một phần{so}. Bản gốc vẫn đủ, bấm Tải bản gốc để xem hết.', catSo: ' ({n}/{tong} trang tính)',
-  trangTrong: 'Xem trang tính này ở bản gốc.', sapCo: 'Sắp có: tự nhận khuôn, mục Chờ duyệt, AI trích số từ văn bản.',
+  trangTrong: 'Xem trang tính này ở bản gốc.', sapCo: 'Sắp có: ghi số từ hóa đơn, văn bản, mục Chờ duyệt.',
   lydo: {loi_congthuc: 'Công thức trong ô bị lỗi', chua_tinh: 'Công thức chưa có kết quả', so_sai: 'Số không hợp lệ', ngay_sai: 'Ngày không hợp lệ',
     so_dai: 'Số dài hơn 15 chữ số, các số cuối có thể sai', cot_sai: 'Ô nằm ngoài bảng tính'}};
-const CGN_CUM = ['bấm Tải bản gốc', 'bấm để chọn', 'bấm Chọn tệp', 'Bấm Chọn tệp', 'Cả 03 nhóm', 'xem trước', 'Xem trước', 'một phần', 'trang tính', 'Trang tính', 'Bản gốc', 'bản gốc', 'vẫn đủ', 'vẫn lưu đủ',
+const CGN_CUM = ['sao lưu', 'công tắc', 'đang tắt', 'đã kết nối', 'kết nối', 'bấm Tải bản gốc', 'bấm để chọn', 'bấm Chọn tệp', 'Bấm Chọn tệp', 'Cả 03 nhóm', 'xem trước', 'Xem trước', 'một phần', 'trang tính', 'Trang tính', 'Bản gốc', 'bản gốc', 'vẫn đủ', 'vẫn lưu đủ',
   'xem hết', 'Công thức', 'trong ô', 'chữ số', 'các số cuối', 'có thể sai', 'chưa nhận', 'chưa có', 'Nạp lại tệp', 'Nạp tệp', 'nạp tệp', 'chỉ nhận tệp', 'từ văn bản', 'AI trích số', 'lưu trên', 'Cổng nạp', 'Google Drive', 'lên Drive',
   'Mọi loại tệp', 'mỗi tệp', 'tối đa', '300 MB', '5 GB', 'Đang nạp', 'Đã lưu', 'Đã nhận', 'đang đẩy', 'Đang đẩy', 'Tải lên', 'chưa được', 'nạp lại', 'Tải lại', 'Xem lô cũ', 'Lịch sử', 'lô nạp', 'Lô cũ', 'không xóa',
-  'Bảng số liệu', 'Văn bản, ảnh', 'Tệp khác', 'Lô chờ', 'Nạp lúc', 'Người nạp', 'Hỏi AI', 'về tệp này', 'Kết nối', 'kết nối', 'Tách nhỏ', 'tự nhận khuôn', 'Chờ duyệt', 'tệp này', 'Chưa có lô nào', 'Kéo tệp', 'vào đây', 'Thả tệp',
+  'Bảng số liệu', 'Văn bản, ảnh', 'Tệp khác', 'Lô nạp', 'ghi số', 'hóa đơn', 'Số liệu', 'Nạp lúc', 'Người nạp', 'Hỏi AI', 'về tệp này', 'Kết nối', 'kết nối', 'Tách nhỏ', 'tự nhận khuôn', 'Chờ duyệt', 'tệp này', 'Chưa có lô nào', 'Kéo tệp', 'vào đây', 'Thả tệp',
   'để nạp', 'để bắt đầu', 'hoặc ảnh', 'Sắp có', 'tài khoản Chủ', 'trước khi', 'Chưa đẩy được', 'Tải bản gốc', 'ghi chú', 'Tệp nén', 'Ổ trống', 'máy chủ', 'không đủ', 'Dọn bớt', 'Thử lại sau', 'hợp lệ', 'bảng tính', 'hàng đầu',
   'không mở được', 'nội dung', 'Số trang', 'Ô lỗi', 'Lý do', 'Chưa tải được', 'dùng được', 'Đã nạp lúc {gio}', 'ngày {ngay}', 'Loại tệp'].sort((a, b) => b.length - a.length);
 const cgnCum = s => CGN_CUM.reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), String(s));
@@ -8765,11 +9142,12 @@ const cgnDr = k => { const [ic, m, t] = CGN_DRIVE[k] || CGN_DRIVE.loi; return `<
 const cgnDuocGoc = r => r.trangthai_day === 'da_day' && !!CGN.d && CGN.d.drive !== false;   // hỏi AI, tải bản gốc: chỉ khi Drive đã giữ bản gốc và đang kết nối
 const cgnLoi = e => { if (e.status !== 401) bao(cau(String(e.message)), 'loi'); };
 const cgnDaNoi = () => !CGN.d || CGN.d.drive !== false;
+const cgnDrive = () => CGN.d ? CGN.d.drive + '|' + (CGN.d.drive_lydo || '') : '';   // đổi trạng thái hay đổi lý do đều vẽ lại khung nạp
 function cgnVao() {   // ve() gọi: vừa mở màn 04 → tải danh sách lô; rời màn → thôi hỏi lại máy chủ
-  const o = S.trang === '04' && S.g !== '01'; if (o && !CGN.vao) { CGN.vao = true; CGN.cho = 3000; veCgn(); napCgn(); } else if (!o) { CGN.vao = false; clearTimeout(CGN.hen); } }
+  const o = S.trang === '04' && S.g !== '01'; if (o && !CGN.vao) { CGN.vao = true; CGN.cho = 3000; veCgn(); napCgn(); if (typeof CNA === 'object' && CNA.lo) cnaNap(); } else if (!o) { CGN.vao = false; clearTimeout(CGN.hen); } }
 function cgnQuen() {   // về màn đăng nhập: bỏ danh sách lô, tệp chờ tải lên, hộp Xem trước của người vừa dùng
   if (!CGN.d && !CGN.nap.length && !CGN.xem && !CGN.an) return; if (CGN.an) $$('[data-trang="04"]').forEach(x => { x.hidden = false; });
-  Object.assign(CGN, {d: null, ds: [], nap: [], xem: null, nhom: '', trang: 1, het: true, an: false, lan: CGN.lan + 1});
+  if (typeof CNA === 'object' && CNA.lo) cnaBoLo(); Object.assign(CGN, {d: null, ds: [], nap: [], xem: null, nhom: '', trang: 1, het: true, an: false, lan: CGN.lan + 1});
   const l = $('#cgn-lop'), p = $('#p04'); if (l) { l.hidden = true; l.innerHTML = ''; } if (p) [...p.children].forEach(c => { if (!c.classList.contains('dau-trang')) c.remove(); }); }
 const cgnDuong = (trang, nhom) => '/congnap/lo?trang=' + trang + (nhom ? '&nhom=' + nhom : '');
 async function napCgn() {
@@ -8777,13 +9155,13 @@ async function napCgn() {
   try { d = await api(cgnDuong(1, CGN.nhom)); }
   catch (e) { if (lan !== CGN.lan) return; if (e.status === 403) anMucCgn(); else cgnLoi(e); return; }
   if (lan !== CGN.lan) return;
-  const noi = cgnDaNoi(), dau = !CGN.d; CGN.d = d; CGN.ds = d.ds || []; CGN.trang = 1; CGN.het = CGN.ds.length >= d.tong || !CGN.ds.length;
-  if (dau || noi !== cgnDaNoi()) veCgn(); else { cgnVeO(); cgnVeDs(); }
+  const noi = cgnDrive(), dau = !CGN.d; CGN.d = d; CGN.ds = d.ds || []; CGN.trang = 1; CGN.het = CGN.ds.length >= d.tong || !CGN.ds.length;
+  if (dau || noi !== cgnDrive()) veCgn(); else { cgnVeO(); cgnVeDs(); }
   cgnKhop(CGN.ds); cgnHen(); }
 function anMucCgn() { CGN.an = true; $$('[data-trang="04"]').forEach(x => { x.hidden = true; }); if (S.trang === '04') { S.trang = '03'; ve(); } }   // QĐ144: vai trò không có quyền xem thì ẩn mục
 // ---- lô đang đẩy lên Drive: hỏi lại máy chủ, chỉ đổi dòng có thay đổi, giữ chỗ đang cuộn
 function cgnHen() { clearTimeout(CGN.hen); if (S.trang !== '04') return;
-  if (CGN.ds.some(r => r.trangthai_day === 'cho_day') || CGN.nap.some(t => t.tt === 'day')) CGN.hen = setTimeout(cgnHoiLai, CGN.cho); }
+  if (CGN.ds.some(r => r.trangthai_day === 'cho_day' || (r.doc || {}).trangthai === 'dangdoc') || CGN.nap.some(t => t.tt === 'day')) CGN.hen = setTimeout(cgnHoiLai, CGN.cho); }
 async function cgnHoiLai() {
   if (S.trang !== '04') return; CGN.cho = Math.min(15000, CGN.cho + 1500); const lan = CGN.lan;
   try {
@@ -8791,17 +9169,17 @@ async function cgnHoiLai() {
     const co = new Map(); let d = null, tr = 1;
     do { d = await api(cgnDuong(tr)); d.ds.forEach(r => co.set(r.lonap_id, r)); CGN.nap.forEach(t => { if (co.has(t.lo)) t.thay = true; }); tr++; } while (can() && d.ds.length === 20 && tr <= 10);
     if (lan !== CGN.lan || S.trang !== '04') return;
-    const noi = cgnDaNoi(), hien = JSON.stringify(CGN.ds), moi = [...co.values()].filter(r => (!CGN.nhom || r.nhom === CGN.nhom) && !CGN.ds.some(x => x.lonap_id === r.lonap_id));
+    const noi = cgnDrive(), hien = JSON.stringify(CGN.ds), moi = [...co.values()].filter(r => (!CGN.nhom || r.nhom === CGN.nhom) && !CGN.ds.some(x => x.lonap_id === r.lonap_id));
     CGN.ds = CGN.ds.map(r => co.get(r.lonap_id) || r);
     if (moi.length && !CGN.nhom) CGN.ds = moi.filter(r => !CGN.ds.length || r.tao_luc >= CGN.ds[0].tao_luc).concat(CGN.ds);
-    CGN.d = {...CGN.d, dem: d.dem, drive: d.drive, tong: CGN.nhom ? d.dem[CGN.nhom] : d.tong};
-    if (noi !== cgnDaNoi()) veCgn(); else { cgnVeO(); if (JSON.stringify(CGN.ds) !== hien) cgnVeDs(); }
+    CGN.d = {...CGN.d, dem: d.dem, drive: d.drive, drive_lydo: d.drive_lydo, tong: CGN.nhom ? d.dem[CGN.nhom] : d.tong};
+    if (noi !== cgnDrive()) veCgn(); else { cgnVeO(); if (JSON.stringify(CGN.ds) !== hien) cgnVeDs(); }
     cgnKhop([...co.values()]);
   } catch (e) { /* mất kết nối: lần sau hỏi lại */ }
   cgnHen(); }
 function cgnKhop(ds) {   // dòng tiến độ "đang đẩy" → đã lưu / chưa đẩy được theo trạng thái thật của lô
-  let doi = false; CGN.nap.forEach(t => { if (t.tt !== 'day') return; const r = ds.find(x => x.lonap_id === t.lo); if (r && r.trangthai_day !== 'cho_day') { t.tt = r.trangthai_day === 'da_day' ? 'luu' : 'loiday'; if (t.tt === 'luu') t.f = null; doi = true; } });
-  if (doi) cgnVeNap(); }
+  let doi = false; CGN.nap.forEach(t => { if (t.tt !== 'day') return; const r = ds.find(x => x.lonap_id === t.lo); if (r && r.trangthai_day !== 'cho_day') { t.tt = r.trangthai_day === 'da_day' ? 'luu' : 'loiday'; if (t.tt === 'luu') { t.f = null; if (typeof cnaTuDoc === 'function') cnaTuDoc(t); } doi = true; } });
+  if (doi) cgnVeNap(); if (typeof cnaLoDoi === 'function') cnaLoDoi(); }
 async function cgnThemTrang() {   // cuộn tới cuối: thêm 20 lô (QĐ685); lô mới nạp đẩy trang lệch thì bỏ dòng đã có
   if (CGN.them || CGN.het) return; CGN.them = true; const lan = CGN.lan;
   try { const d = await api(cgnDuong(CGN.trang + 1, CGN.nhom)); if (lan !== CGN.lan) return;
@@ -8811,9 +9189,9 @@ async function cgnThemTrang() {   // cuộn tới cuối: thêm 20 lô (QĐ685);
   finally { CGN.them = false; if (lan === CGN.lan) cgnTheoDoi(); } }
 // ---- vẽ
 function veCgn() {
-  const p = $('#p04'); if (!p || S.trang !== '04') return;
+  const p = $('#p04'); if (!p || S.trang !== '04') return; if (typeof CNA === 'object' && CNA.lo) { cnaVe(); return; }   // 0.12.9: đang mở trang đọc 01 tệp
   const mb = S.xem === 'mb', pw = Math.round(p.getBoundingClientRect().width), mot = mb || pw < 820;
-  p.classList.toggle('hep', !mb && pw < 1060); p.classList.toggle('mot', mot); CGN.gon = mb || pw < 620; CGN.mot = mot;
+  p.classList.toggle('hep', !mb && pw < 1060); p.classList.toggle('mot', mot); CGN.gon = mb || pw < 760; CGN.mot = mot;
   const i = $('#cgn-chon'); if (i) i.remove();   // giữ ô chọn tệp qua mọi lần vẽ lại (điện thoại đang mở bảng chọn ảnh)
   [...p.children].forEach(c => { if (!c.classList.contains('dau-trang')) c.remove(); });
   const sap = `<div class="cgn-sap">${esc(CHU_CGN.sapCo)}</div>`;
@@ -8823,9 +9201,9 @@ function veCgn() {
     n.addEventListener('change', () => { cgnNhan([...(n.files || [])]); n.value = ''; }); p.append(n); }
   cgnVeVung(); cgnVeNap(); cgnVeO(); cgnVeDs(); cgnCaoMan(); }
 function cgnVeVung() {   // vùng thả tệp; chưa kết nối Drive thì thay bằng lời nhắc (QĐ812)
-  const v = $('#cgn-vung'); if (!v) return; const mb = S.xem === 'mb', chu = D.vaiTro === 'chu';
+  const v = $('#cgn-vung'); if (!v) return; const mb = S.xem === 'mb', chu = D.vaiTro === 'chu', tat = !!CGN.d && CGN.d.drive_lydo === 'tat', c = k => esc(cgnCum(CHU_CGN[k]));
   v.innerHTML = !cgnDaNoi()
-    ? `<div class="cgn-tha">${cgnI('cloud-alert', 'var(--xem)', 32)}<b>${esc(chu ? CHU_CGN.noi : CHU_CGN.noiNv)}</b>${chu ? `<span>${esc(CHU_CGN.noiPhu)}</span><button type="button" class="btn btn-chinh" data-cn-ketnoi>${esc(CHU_CGN.noiNut)}</button>` : ''}</div>`
+    ? `<div class="cgn-tha">${cgnI('cloud-alert', 'var(--xem)', 32)}<b>${c(tat ? (chu ? 'tatDrive' : 'tatDriveNv') : chu ? 'noi' : 'noiNv')}</b>${chu ? `<span>${c(tat ? 'tatDrivePhu' : 'noiPhu')}</span><button type="button" class="btn btn-chinh" ${tat ? 'data-ng-ts' : 'data-cn-ketnoi'}>${c(tat ? 'tatDriveNut' : 'noiNut')}</button>` : ''}</div>`
     : `<div class="cgn-tha chon${CGN.keo ? ' keo' : ''}">${mb ? '' : cgnI('upload', 'var(--xanh-chu)', 32)}<b>${esc(CGN.keo ? CHU_CGN.tha : mb ? CHU_CGN.keoMb : CHU_CGN.keo)}</b><span>${esc(CHU_CGN.keoPhu)}</span><button type="button" class="btn btn-chinh" data-cgn-chon>${cgnI('upload', 'var(--chu-tren-nut)')}${esc(CHU_CGN.chon)}</button></div>`; }
 function cgnDongNap(t) {
   const s = (k, ic, c) => `<div class="s ${k}">${cgnI(ic, k === 'ok' ? 'var(--dat)' : k === 'loi' ? 'var(--canh)' : 'var(--phu)', 14)}<span>${c}</span></div>`, lai = `<button type="button" class="btn-chu" data-cgn-lai="${t.so}">${esc(CHU_CGN.taiLai)}</button>`;
@@ -8853,16 +9231,16 @@ function cgnVeO() {
 const cgnNut = (a, id, ic, ten, khoa, mau) => `<button type="button" class="nut-ico" data-cgn-${a}="${esc(id)}" aria-label="${esc(ten)}" title="${esc(ten)}"${khoa ? ' disabled' : ''}>${cgnI(ic, mau || 'var(--phu)', 18)}</button>`;
 function cgnHang(r) {
   const n = CGN_NHOM[r.nhom] || CGN_NHOM.c, ten = esc(r.ten_hienthi), khoa = !cgnDuocGoc(r), id = r.lonap_id;
-  if (CGN.gon) return `<div class="cgn-l" data-cgn-hang="${esc(id)}"><div class="d">${cgnTep(r)}<div><span class="ten" title="${ten}">${ten}</span><div class="m">${esc(n.ten)} · ${cgnCo(r.co_byte)} · ${cgnLuc(r.tao_luc)}</div><div class="m dr">${cgnDr(r.trangthai_day)}</div></div><button type="button" class="nut-ico" data-cgn-ba="${esc(id)}" aria-label="${esc(CHU_CGN.thaotac)}" title="${esc(CHU_CGN.thaotac)}" aria-haspopup="menu">${cgnI('ellipsis', 'var(--phu)', 18)}</button></div></div>`;
-  return `<tr data-cgn-hang="${esc(id)}"><td><div class="cgn-ten">${cgnTep(r)}<div><span title="${ten}">${ten}</span><em>${esc(n.ten)} · ${cgnCo(r.co_byte)}</em></div></div></td><td class="hai">${cgnLuc(r.tao_luc)}<span title="${esc(r.nguoi || '')}">${esc(r.nguoi || '')}</span></td><td>${cgnDr(r.trangthai_day)}</td><td class="tac"><span class="bmv-tac">`
+  if (CGN.gon) return `<div class="cgn-l" data-cgn-hang="${esc(id)}"><div class="d">${cgnTep(r)}<div><span class="ten" title="${ten}">${ten}</span><div class="m">${esc(n.ten)} · ${cgnCo(r.co_byte)} · ${cgnLuc(r.tao_luc)}</div><div class="m">${cnaSl(r)}</div></div><button type="button" class="nut-ico" data-cgn-ba="${esc(id)}" aria-label="${esc(CHU_CGN.thaotac)}" title="${esc(CHU_CGN.thaotac)}" aria-haspopup="menu">${cgnI('ellipsis', 'var(--phu)', 18)}</button></div></div>`;
+  return `<tr data-cgn-hang="${esc(id)}"><td><div class="cgn-ten">${cgnTep(r)}<div><span title="${ten}">${ten}</span><em>${esc(n.ten)} · ${cgnCo(r.co_byte)}</em></div></div></td><td>${cnaSl(r)}</td><td class="hai">${cgnLuc(r.tao_luc)}<span title="${esc(r.nguoi || '')}">${esc(r.nguoi || '')}</span></td><td>${cgnDr(r.trangthai_day)}</td><td class="tac"><span class="bmv-tac">`
     + cgnNut('hoi', id, 'bot-message-square', CHU_CGN.hoi, khoa, 'var(--xanh-chu)') + cgnNut('xem', id, 'eye', CHU_CGN.xem) + cgnNut('goc', id, 'file-down', CHU_CGN.goc, khoa) + '</span></td></tr>'; }
 function cgnVeDs() {
   const e = $('#cgn-ds'); if (!e || !CGN.d) return; const cu = e.querySelector('.bmv-cuon'), c = cu ? cu.scrollTop : 0, n = document.activeElement;
-  const k = n && e.contains(n) ? ['hoi', 'xem', 'goc', 'ba'].map(a => ['data-cgn-' + a, n.getAttribute('data-cgn-' + a)]).find(x => x[1]) : null;
+  const k = n && e.contains(n) ? ['cgn-hoi', 'cgn-xem', 'cgn-goc', 'cgn-ba', 'cna-slc', 'cna-lo'].map(a => ['data-' + a, n.getAttribute('data-' + a)]).find(x => x[1]) : null;
   if (!CGN.ds.length) { e.innerHTML = `<div class="bmv-rong"><div class="bmv-vong">${cgnI('file-stack', 'var(--xanh-chu)', 28)}</div><div class="t16 b7">${esc(CHU_CGN.rong)}</div>${cgnDaNoi() && !CGN.nhom ? `<div class="phu">${esc(S.xem === 'mb' ? CHU_CGN.rongMb : CHU_CGN.rongPhu)}</div>` : ''}</div>`; return; }
-  const h = CGN.ds.map(cgnHang).join(''), w = $('#p04').classList.contains('hep') ? [108, 136] : [124, 148];
+  const h = CGN.ds.map(cgnHang).join(''), w = [CGN.ds.some(r => cnaSlDs(r).length) ? 178 : 168, 108, 136];
   e.innerHTML = '<div class="bmv-cuon">' + (CGN.gon ? h + (CGN.het ? '' : `<div class="cgn-them" data-cgn-tai>${esc(CHU_CGN.them)}</div>`)
-    : `<table class="bmv-bg"><colgroup><col><col style="width:${w[0]}px"><col style="width:${w[1]}px"><col style="width:120px"></colgroup><thead><tr><th>${esc(CHU_CGN.cTep)}</th><th>${esc(CHU_CGN.cLuc)}</th><th>${esc(CHU_CGN.cDrive)}</th><th></th></tr></thead><tbody>${h}${CGN.het ? '' : `<tr data-cgn-tai><td colspan="4" class="tai">${esc(CHU_CGN.them)}</td></tr>`}</tbody></table>`) + '</div>';
+    : `<table class="bmv-bg"><colgroup><col><col style="width:${w[0]}px"><col style="width:${w[1]}px"><col style="width:${w[2]}px"><col style="width:120px"></colgroup><thead><tr><th>${esc(CHU_CGN.cTep)}</th><th>${esc(CHU_CGN.cSo)}</th><th>${esc(CHU_CGN.cLuc)}</th><th>${esc(CHU_CGN.cDrive)}</th><th></th></tr></thead><tbody>${h}${CGN.het ? '' : `<tr data-cgn-tai><td colspan="5" class="tai">${esc(CHU_CGN.them)}</td></tr>`}</tbody></table>`) + '</div>';
   const v = e.querySelector('.bmv-cuon'); v.scrollTop = c; const mep = () => v.classList.toggle('mep-d', S.xem !== 'mb' && v.scrollTop + v.clientHeight < v.scrollHeight - 1); v.onscroll = mep; mep();
   if (k) { const b = e.querySelector('[' + k[0] + '="' + CSS.escape(k[1]) + '"]'); if (b) b.focus({preventScroll: true}); }
   cgnTheoDoi(); }
@@ -8883,15 +9261,16 @@ function cgnNhan(ds) {
 function cgnChay() { let n = CGN.nap.filter(t => t.tt === 'tai').length; for (const t of CGN.nap) { if (n >= CGN_SONG) break; if (t.tt === 'cho') { n++; cgnTaiLen(t); } } }
 function cgnTaiLen(t) {
   t.tt = 'tai'; t.nn = 0; t.cau = null; cgnVeNap(); const x = new XMLHttpRequest(); let lan = 0;
-  x.open('POST', '/api/congnap/tep'); x.setRequestHeader('X-IGM360', '1'); x.setRequestHeader('x-ten-tep', encodeURIComponent(t.ten));
+  x.open('POST', '/api/congnap/tep'); x.setRequestHeader('X-IGM360', '1'); if (typeof nguoiDau === 'function') x.setRequestHeader('X-IGM360-Nguoi', nguoiDau()); x.setRequestHeader('x-ten-tep', encodeURIComponent(t.ten));
   if (x.upload) x.upload.onprogress = e => { if (!e.lengthComputable) return; const b = Date.now(); if (b - lan < 250) return; lan = b; t.nn = Math.min(99, Math.floor(e.loaded * 100 / Math.max(1, e.total))); cgnVeDong(t); };
   const xong = (tt, cau) => { t.tt = tt; t.cau = cau || null; if (tt === 'luu' || tt === 'trung') t.f = null; cgnVeNap(); cgnChay(); };
   x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch (e) { d = null; }
     if (x.status === 200 && d && d.lonap_id) { t.lo = d.lonap_id; t.nhom = d.nhom; t.luc = d.tao_luc || null; t.cu = d.lo_cu || null; CGN.cho = 3000;
-      xong(d.trung && d.trangthai_day === 'da_day' ? 'trung' : d.trangthai_day === 'cho_day' ? 'day' : d.trangthai_day === 'loi' ? 'loiday' : 'luu'); napCgn(); return; }
+      xong(d.trung && d.trangthai_day === 'da_day' ? 'trung' : d.trangthai_day === 'cho_day' ? 'day' : d.trangthai_day === 'loi' ? 'loiday' : 'luu'); if (typeof cnaTuDoc === 'function') cnaTuDoc(t); napCgn(); return; }
     if (x.status === 401 && S.g !== '01') { S.g = '01'; S.dn = 'hethan'; ve(); }
+    if (typeof nguoiLech === 'function' && nguoiLech(x.status, d)) return;
     const ma = ((d || {}).detail || {}).loi; xong('loi', ma === 'qua_lon' ? 'quaLon' : ma === 'het_cho' ? 'hetCho' : null);
-    if (ma === 'chua_noi_drive' && CGN.d) { CGN.d.drive = false; veCgn(); } };
+    if (ma === 'chua_noi_drive' && CGN.d) napCgn(); };   // hỏi lại để biết chưa nối hay công tắc đang tắt
   x.onerror = () => xong('loi'); x.send(t.f); }
 // ---- menu ⋯ ở dòng gọn
 function cgnMenu(nut) {
@@ -8902,7 +9281,7 @@ function cgnMenu(nut) {
   e.innerHTML = `<div class="ht-menu-ds" role="menu" aria-label="${esc(CHU_CGN.thaotac)}">${m('hoi', 'bot-message-square', CHU_CGN.hoi, khoa)}${m('xem', 'eye', CHU_CGN.xem)}${m('goc', 'file-down', CHU_CGN.goc, khoa)}</div>`; e.hidden = false;
   const v = p14ViTri(nut.getBoundingClientRect(), innerWidth, innerHeight, e.offsetWidth, e.offsetHeight); Object.assign(e.style, {position: 'fixed', right: 'auto', left: v['left'] + 'px', top: v['top'] + 'px', zIndex: 70});
   const b = e.querySelector('button:not([disabled])'); if (b) b.focus(); }
-const cgnLo = id => CGN.ds.find(r => r.lonap_id === id) || (CGN.xem && CGN.xem.r.lonap_id === id ? CGN.xem.r : null);
+const cgnLo = id => CGN.ds.find(r => r.lonap_id === id) || (CGN.xem && CGN.xem.r.lonap_id === id ? CGN.xem.r : typeof CNA === 'object' && CNA.lo === id ? CNA.r : null);
 // ---- xem trước
 function cgnHop(r, rong, than) {
   let l = $('#cgn-lop'); if (!l) { const cha = ($('#h-xacnhan') || {}).parentElement || document.body; cha.insertAdjacentHTML('beforeend', '<div class="lop" id="cgn-lop" hidden></div>'); l = $('#cgn-lop'); }
@@ -8942,7 +9321,7 @@ function cgnVeXem() {
 // ---- tải bản gốc · hỏi AI
 async function cgnGoc(r, nut) {
   if (nut) nut.disabled = true;
-  try { const k = await fetch('/api/congnap/lo/' + encodeURIComponent(r.lonap_id) + '/tai', {credentials: 'same-origin', headers: {'X-IGM360': '1'}}); if (!k.ok) throw new Error('tai');
+  try { const k = await fetch('/api/congnap/lo/' + encodeURIComponent(r.lonap_id) + '/tai', {credentials: 'same-origin', headers: {'X-IGM360': '1', ...(typeof nguoiDau === 'function' && {'X-IGM360-Nguoi': nguoiDau()})}}); if (!k.ok) { if (typeof nguoiLech === 'function' && nguoiLech(k.status, await k.json().catch(() => null))) return; throw new Error('tai'); }
     const u = URL.createObjectURL(await k.blob()), a = document.createElement('a'); a.href = u; a.download = r.ten_hienthi || ''; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
   catch (e) { bao(bmcChu(CHU_CGN.loiDrive, {ten: r.ten_hienthi}), 'loi'); }
   if (nut && nut.isConnected) nut.disabled = !cgnDuocGoc(r); }
@@ -8954,6 +9333,7 @@ async function cgnHoi(r, nut) {   // QĐ891: mở cuộc mới, tệp đã kèm 
   TK.ds = TK.ds.filter(x => x.ma !== t.ma_tep).concat({so: ++TK.so, f: null, ten: t.ten, co: t.co, nn: 100, ma: t.ma_tep, can_mk: !!t.can_mk, loi: false, xhr: null, xong: Promise.resolve()}); tkVe();
   const o = $('#tc-o'); if (o) o.focus(); }
 async function nutCgn(t, d) {
+  if (typeof nutCna === 'function' && await nutCna(t, d)) return true;
   if ('cgnChon' in d) { const i = $('#cgn-chon'); if (i) i.click(); return true; }
   if ('cgnNhom' in d) { CGN.nhom = CGN.nhom === d.cgnNhom ? '' : d.cgnNhom; cgnVeO(); const c = $('#cgn-ds .bmv-cuon'); if (c) c.scrollTop = 0; await napCgn(); return true; }
   if (d.cgnLai) { const x = CGN.nap.find(y => y.so === +d.cgnLai); if (x && x.f) { x.tt = 'cho'; x.nn = 0; x.me = true; cgnVeNap(); cgnChay(); } return true; }
@@ -8977,6 +9357,737 @@ window.addEventListener('dragleave', ev => { if (cgnCoTep(ev)) cgnKeo(CGN.keo - 
 window.addEventListener('drop', ev => { if (!cgnCoTep(ev)) return; ev.preventDefault(); cgnKeo(0); cgnNhan([...(ev.dataTransfer.files || [])]); });
 addEventListener('resize', () => { if (S.trang === '04') { clearTimeout(CGN.rs); CGN.rs = setTimeout(veCgn, 150); } });
 // </CGN>
+// <CNA> 0.12.9 T129-M4 màn 04, trang đọc 01 tệp: AI hiểu là gì, câu hỏi, số sẽ ghi, nút Ghi và xem báo cáo.
+// Căn cứ: QĐ903 (AI tự đọc, người nạp bấm Ghi), QĐ906 (một trang), QĐ921 (hình, chữ, 14 kiểu câu hỏi), QĐ924, QĐ930 (quảng cáo, trùng ngày), QĐ935, QĐ939 (thẻ "AI hiểu là").
+// Máy chủ tính mọi số (GET /api/congnap/lo/{lô}/doc); màn chỉ hiện, không tự cộng. Số đếm trong tệp gọi là "hàng", số liệu ghi vào báo cáo (01 shop 01 ngày hoặc 01 kỳ) gọi là "dòng" (QĐ991).
+const CHU_CNA = {
+  lui: 'Về danh sách', bcMoi: 'Bố cục mới', bcCu: 'Bố cục đã nhớ', bcCuP: 'không dùng lượt AI', boBc: 'Đọc lại bằng AI', xem: 'Xem trước', tepBang: 'Bảng số liệu', nap: 'nạp lúc {g}',
+  khop: 'Khớp tổng {c} trong tệp', lech: 'Lệch tổng {c} trong tệp', lechP: 'Tính lại {a} · trong tệp {b} · lệch {l}', tongCho: 'Tổng GMV trong tệp', cho: 'Chờ trả lời', khongTong: 'Tệp không có hàng tổng', tinhDuoc: 'Tính được {t}', chuaSo: 'Chưa so tổng trong tệp',
+  can: 'Cần trả lời {n} câu', deChoT: 'để chờ', goi: 'gợi ý', doi: 'Đổi', dong: 'Đóng', dungNam: 'Dùng năm này', namDau: 'Năm của ngày đầu tiên, {d}', hieu: 'Cách hiểu', khai: 'Khai shop mới ở Bộ mã chung', khaiCt: 'Khai công ty ở Bộ mã chung', cauGo: 'theo câu trả lời',
+  ai: 'AI hiểu là', aiXem: 'AI hiểu là · xem lại {n} chỗ trước khi ghi', canCu: 'Căn cứ: {c}', aiSo: 'Số trong tệp là số của:', aiTr: 'Trang tính “{t}” là số của:', aiNgay: 'từng ngày', caTuan: 'cả tuần', caThang: 'cả tháng', aiCua: '{s} là số của:', ccLien: '{n} ngày liền nhau {k}', ccRoi: '{n} ngày trong khoảng {k}', ccRoiC: 'cột “{c}” có số {n}/{m} ngày, {k}', ccCot: 'cột “{c}”, {x}', aiTongN: '{n} ngày có hàng Tổng:', aiKhongCong: 'không cộng hàng Tổng', ccTongN: 'hàng Tổng ghi {a}, các hàng cộng lại {b}', ccTongG: '{n} ngày có hàng Tổng ghi {a}, các hàng ngày đó cộng lại {b}', aiLech: 'tổng{q} trong tệp lệch {l}:', aiLay: 'lấy tổng các ngày {v}', chiDoi: 'chỉ để đối chiếu', cachKhac: 'Cách khác:', cotTong: 'Cột tổng trong tệp:', 
+  // vì sao cột tổng trong tệp lệch tổng các ngày (QĐ939, QĐ980)
+  ly: {hang_khac: 'cột tổng gồm cả {n} hàng không được cộng: {ds}', khac_cot: 'cột tổng đã trừ {ds}', shop_khac: 'cột tổng gồm cả {ds}', thua_ngay: 'cột tổng thừa đúng số ngày {ds}', thieu_mot: 'cột tổng thiếu đúng số ngày {ds}', thieu_ngay: 'tệp thiếu số ngày {ds} của {s}, cột tổng có thể gồm {n} ngày này', chua_ro: 'chưa rõ vì sao lệch, xem lại cột tổng trong tệp'}, vaHang: ' và {n} hàng khác', vaShop: ' và {n} shop khác', vaNgay: ' và {n} ngày khác',
+  ccNho: 'lần nạp trước chọn {c}', ccNhoK: {CH3: ', tệp không ghi loại tiền', CH14: ', tệp không ghi đơn vị'}, ccKhai: 'shop khai {c}, tệp không ghi loại tiền', ccSo: 'khớp hàng tổng trong tệp {c}', ccTen: 'tên tệp', ccSheet: 'tên trang tính',
+  phan: 'Các phần trong tệp', lay: 'Lấy từ {n} trang tính: {ds}', cotGoc: 'Cột trong tệp', cotGhi: 'Ghi vào', hang: 'Hàng', nDong: '{n} hàng', nDongG: '{n} dòng', dau: '{n} hàng → ',
+  pBan: 'Bán hàng theo {k}', pQc: 'Quảng cáo theo {k}', pTong: 'Hàng tổng trong tệp', pTongKy: 'Tổng theo {k}', pBang: 'Bảng tổng hợp', kNgay: 'ngày', kTuan: 'tuần', kThang: 'tháng', vao: {chiso_shop: 'Chỉ số shop', quangcao_tieu: 'Chi phí quảng cáo', doichieu: 'Chỉ để đối chiếu', giu_goc: 'Giữ bản gốc'},
+  tt: {cho_traloi: 'Chờ trả lời', se_ghi: 'Sẽ ghi', khong_ghi: 'Không ghi', da_ghi: 'Đã ghi', de_cho: 'Chờ xác nhận', chua_ghi: 'Chưa ghi'}, tuBan: 'Ghi được ở bản sau',   // QĐ970: không nêu số bản
+  loaiPhan: {rut_tien: 'Tiền rút từ sàn', don_mua: 'Đơn mua hàng', chi_phi_mua: 'Chi phí mua hàng', chi_phi_chung: 'Chi phí chung', don_hang: 'Đơn hàng', luong: 'Lương', so_quy: 'Sổ quỹ', van_don: 'Vận đơn', danh_muc: 'Danh mục',   // QĐ972
+    hoadon_quangcao: 'Hóa đơn quảng cáo', ton_kho: 'Tồn kho', quyet_toan_san: 'Quyết toán sàn', ty_gia: 'Tỷ giá'},   // QĐ45
+  so: 'Số liệu theo shop', cShop: 'Shop', cNc: 'Ngày có số', cTien: 'Loại tiền', cDong: 'Dòng', cDon: 'Số đơn', cAov: 'GMV/đơn', cQc: 'Quảng cáo', cHh: 'Hủy, hoàn', tong: 'Tổng', donVi: 'đơn', ncNgay: '{n} ngày, {k}', ncTuan: '{n} tuần, {k}', ncThang: '{n} tháng, {k}', tuan: 'tuần {k}', thang: 'tháng {k}',
+  dt: 'So với số đã ghi, theo tháng', dtTuan: 'So với số đã ghi, theo tuần', dtKy: 'So với số đã ghi, theo tháng, tuần', cThang: 'Shop, tháng', cTuan: 'Shop, tuần', cKy: 'Shop, kỳ', nTong: 'tổng {a}/{b} ngày', nTongG: '{a}/{b} ngày', nThang: 'tổng tháng', nTuan: 'tổng tuần', nNgay: 'tổng các ngày', nThem: '+ {n} ngày', trongSo: 'Chưa có số', vuaGhi: 'Đã ghi {n} dòng từ {t}', boDoi: 'Bỏ thay đổi', lanTruoc: 'Lần ghi trước: {c}', moLai: 'Tệp này đã ghi lúc\u00a0{g} ngày\u00a0{d}. Báo cáo giữ số cũ tới khi bấm ghi.',
+  loaiBo: 'Loại bỏ', lbHoi: 'Loại bỏ lần nạp này?', lbP: '{n} dòng của tệp này không còn tính vào báo cáo. Bản gốc vẫn giữ.', lbSua: '{n} ô sửa tay của các dòng này cũng hết hiệu lực.', lbVe: 'Số liệu sau được tính trở lại:', lbKo: 'Không loại bỏ được',
+  lbKoP: 'Có lần nạp khác ghi cùng các dòng này. Muốn dùng số của tệp này thì ghi lại.', ghiLai: 'Ghi lại số này', lbThang: 'Tháng', lbKy: 'Kỳ', lbNgay: '{n} ngày',
+  dc: 'Đối chiếu tổng {k}', dcTep: 'Đối chiếu tổng trong tệp', dcThang: 'Tổng tháng trong tệp', dcTuan: 'Tổng tuần trong tệp', dcKy: 'Tổng trong tệp', dcNgay: 'Tổng các ngày', dcTepG: 'Trong tệp', dcNgayG: 'Các ngày', dcLechG: 'Lệch', dcHon: '{s} mới có số {a}/{b} ngày, cộng lại đã lớn hơn {t}. Báo cáo dùng tổng các ngày.',   // QĐ1009
+  td: 'So với số đã ghi', tMoi: 'Mới', tDoi: 'Đổi số', tGiu: 'Giữ nguyên', tMat: 'Không còn trong tệp', giuCu: 'giữ số cũ', tDong: 'Shop, ngày', tCot: 'Cột đổi', tTruoc: 'Trước', tSau: 'Sau', tLech: 'Chênh lệch', tTong: 'Tổng {c}', tHet: 'Không còn', them: 'Xem thêm',
+  ghi: 'Ghi và xem báo cáo', dangGhi: 'Đang ghi', moi: '{n} dòng mới', doiSo: '{n} dòng đổi số', nCho: '{n} hàng chờ', nBo: '{n} hàng không ghi', khongMoi: 'Không có dòng mới', khongGhi: 'Chưa có dòng nào ghi được', xemLai: 'xem lại {n} chỗ', daGhi: 'Đã ghi {n} dòng lúc {g} ngày {d}', xemBc: 'Xem báo cáo', conCau: 'Còn {n} câu cần trả lời',
+  d0: 'AI đang đọc tệp', b0: 'Đang lưu bản gốc', b1: 'Đã lưu bản gốc', b2: 'AI đọc tệp', b3: 'Kiểm số', doiBc: 'Bố cục tệp đã đổi, AI đang đọc lại', luot: 'Đang chờ tới lượt đọc', goc: 'Bản gốc đã lưu.', gocChua: 'Bản gốc đã lưu, chưa ghi số liệu nào.', het: 'Gói AI đã hết hạn mức', hetLuc: 'Gói AI dùng lại được lúc {g}.', docLai: 'Đọc lại', docTep: 'Đọc tệp',
+  choShop: 'Tài khoản này chưa có quyền chọn shop cho “{s}”.', choCt: 'Tài khoản này chưa có quyền khai công ty cho {s}.',   // QĐ1006
+  loiDoc: 'Chưa đọc xong tệp', mk: 'Tệp có mật khẩu nên chưa đọc được.', mkP: 'Bỏ mật khẩu trong tệp rồi nạp lại.', chHet: 'Còn {n} hàng chưa đọc', chHetK: 'Còn hàng chưa đọc', chHetP: 'Chưa ghi số liệu nào.', chuaDoc: 'Chưa đọc tệp này', chuaDoc_: {cau: 'Chưa đọc được số trong {l}.', hinh: 'ảnh', quet: 'bản quét', phim: 'video', tep: 'tệp .{m}', van: 'tệp {t}', nay: 'tệp này', co: 'Tệp {t} có số liệu, bản này chưa ghi.'}, hoiAi: 'Hỏi AI về tệp này', tai: 'Đang tải',
+  tepLoi: {qua_lon: 'Tệp quá lớn để đọc trong một lần. Tách nhỏ tệp rồi nạp lại.', qua_dai: 'Tệp quá dài để đọc trong một lần. Tách nhỏ tệp rồi nạp lại.', tep_rong: 'Tệp không có dữ liệu.', nhieu_phan: 'Tệp có quá nhiều bảng. Tách nhỏ tệp rồi nạp lại.'},   // QĐ988
+  choChu: 'Chờ tài khoản Chủ xác nhận', choChuP: 'Bố cục này gặp lần đầu. Bản gốc đã lưu, chưa ghi số liệu nào.', bo: 'Đã loại bỏ', boP: 'Số của tệp này không tính vào báo cáo. Bản gốc vẫn giữ.',
+  boHoi: 'Bỏ bố cục đã nhớ?', boP2: 'Đã ghi {n} lần nạp, {d} dòng bằng bố cục này, gần nhất ngày {g}. Số đã ghi giữ nguyên.', boP1: 'AI đọc lại tệp này, có dùng lượt AI.', boN: 'Bỏ và đọc lại',
+  vua: 'Số đã ghi vừa thay đổi. Xem lại rồi ghi.', cuHon: 'Tệp này có vẻ cũ hơn: chỉ có số tới {a}, lần trước tới {b}.',
+  suaT: '{n} số sửa tay khác số trong tệp', suaP: 'Đang giữ số sửa tay.', cCot: 'Cột', cSt: 'Số sửa tay', cTm: 'Trong tệp', cMoi: 'Số mới', stay: 'sửa tay', cotO: 'cột {c}',
+  // dòng báo dưới "Các phần trong tệp"; chữ QĐ985, QĐ988, QĐ991, QĐ993
+  gHh: 'Thiếu hủy, hoàn {n} ngày · Doanh thu tạm tính', gKhongHh: 'Tệp không có cột hủy, hoàn · Doanh thu tạm tính', gQc: 'Thiếu quảng cáo {n} ngày', gCot: 'Cột không dùng: {ds}', gO: 'Trang {t}: bỏ qua {n} ô có số', gOk: 'Bỏ qua {n} ô có số', gPhan: 'Phần khác, không dùng: {t}', gBo: 'Không ghi: {n} hàng', gBoG: 'Không ghi: {n} hàng · {g}', gSoTien: 'Số tiền',
+  gThang: 'Tệp chỉ có tổng tháng. Số này hiện ở kỳ Tháng, không có ở kỳ ngày, kỳ tuần và biểu đồ ngày.', gTuan: 'Tệp chỉ có tổng tuần. Số này chỉ hiện ở kỳ Tuần, không có ở kỳ Tháng, kỳ ngày và biểu đồ ngày.', gTien: '{n} hàng của {s} ghi {m}. Phần mềm chưa ghi được loại tiền này nên chưa đưa vào báo cáo.', gNghinGo: '{n} hàng{s} tính {d} như câu trả lời: {a} trong tệp = {b}.', gTienGo: '{n} hàng{s} trong tệp ghi {a}: lấy {b} theo câu trả lời.', cuaShop: ' của {t}', gKho: '{s} đã đủ số {n}/{n} ngày của {k}. Báo cáo dùng tổng các ngày, không ghi {t}.', gSoThat: 'Cột {c} hiện {h}, số trong ô là {s}. Ghi theo số trong ô.', gHang: 'Còn {n} hàng chưa đọc{t}', gHangK: 'Còn hàng chưa đọc{t}',
+  gLech: 'Hàng tổng (hàng {h}), cột {c}: trong tệp {a}, cộng các hàng được {b}', gKy: 'Chưa ghi được số của {k}: {n} hàng', gTrung: '02 tuần trong tệp trùng 01 tuần trên màn, không ghi {n} hàng', gKhongCong: 'Ngày có nhiều hàng: {n} dòng để trống điểm shop, số KOC vì các hàng khác nhau', gCho: 'Chờ xác nhận {n} hàng, số của {m} ngày có thể thiếu', gKhopNgay: 'Tổng trong tệp khớp tổng các ngày: {n} chỗ', gTongHop: 'Chưa so được {n} hàng của trang “{t}” với số từng ngày.', gTongHopB: 'Chưa so được {n} hàng của bảng tổng hợp với số từng ngày.', gBoCuc: 'Bố cục khác lần trước {n} chỗ', gNgoai: '{n} dòng đã ghi nằm ngoài khoảng ngày của tệp, giữ số cũ',
+  gTrong: '{n} ngày sẽ hết số: {ds}. Ghi lại tệp {t} để có số.', gHetBo: '{n} dòng đã bỏ vì trùng tệp cũ, nay tệp cũ không còn: {ds}.', gCauGo: '{n} câu trả lời không còn dùng được vì tệp đọc lại khác trước',
+  sl: 'Số liệu', slTt: {hoi: 'Cần trả lời', xem: 'Chờ ghi', cho_xacnhan: 'Chờ Chủ xác nhận', da_ghi: 'Đã ghi', dangdoc: 'Đang đọc', bo: 'Đã loại bỏ', chua_doc: 'Chưa đọc', het: 'Hết hạn mức AI', loi: 'Chưa đọc xong', goc: 'Giữ bản gốc', trung: 'Cần xác nhận'}, slTrung: 'Trùng tệp đã nạp',
+  // câu gõ tự do (QĐ915): "Trả lời khác", "Đúng, áp dụng", "Sửa lại" đã duyệt; còn lại QĐ989, QĐ993
+  tl: 'Trả lời khác', tdO: 'Câu trả lời', tdM: 'Ví dụ: tới hết ngày 10 là Shop A, từ ngày 11 là Shop B', gui: 'Gửi', tdDoc: 'AI đang đọc câu trả lời', tdGo: 'Đã nhận câu trả lời', apd: 'Đúng, áp dụng', sua: 'Sửa lại', gv: 'Ghi vào', cNgay: 'Ngày', tdCon: 'Còn {n} hàng chưa rõ, vẫn chờ xác nhận.', tdConP: 'Còn {a}/{b} hàng', tdBo: 'Không ghi', tdGc: 'Chờ, kèm ghi chú',
+  // CH1, CH2 trả lời bằng ô gõ mở sẵn (QĐ953), chữ QĐ989
+  tdMm: 'Ví dụ: chi phí quảng cáo của Shop A', tdNoM: 'Chưa hiểu câu này. Gõ câu khác hoặc ghi nhận phần đã rõ.', tdLoiM: 'AI đang lỗi. Câu trả lời còn nguyên, gửi lại hoặc ghi nhận phần đã rõ.', soTienM: 'Số tiền ({m})',
+  // nút "Ghi nhận phần đã rõ", khuôn "Chờ xác nhận: …" đã duyệt (QĐ955, QĐ957); phần điền của từng câu theo QĐ991, "Chưa ghi: …" QĐ991
+  ghiRo: 'Ghi nhận phần đã rõ', cxn: 'Chờ xác nhận: {c}', cxnT: 'Chờ xác nhận:', cxnCau: '{n} câu', chuaGhiC: 'Chưa ghi: {c}', tdKoC: 'Phần mềm chưa có chỗ ghi khoản này. Số nằm lại trong tệp, các số khác vẫn ghi.', tongX: 'tổng {t}',
+  cx: {trang: '{n} hàng ở trang tính “{t}”', cot: '{n} hàng ở cột “{c}”', cotTrung: '{n} hàng ở cột {x} “{c}”', cotK: '{n} hàng ở cột {c}', qc: '{n} hàng ở {m} cột quảng cáo', qcShop: '{n} hàng của {s} ở {m} cột quảng cáo', haiTrang: 'Trang tính {a} và {b}', va: '{a} và {b}', nTrang: '{n} trang tính', tien: '{n} hàng chưa rõ loại tiền', chuaTien: 'chưa rõ loại tiền', tepKhai: 'tệp ghi {m} · shop khai {k}', cua: '{n} hàng của {s}',
+    trongShop: '{n} hàng trống tên shop', trongNgay: '{n} hàng trống ngày', ngoai: '{n} hàng nằm ngoài bảng', tong: '{n} hàng cộng không khớp', sauNgung: 'sau ngày ngừng', chuaCt: 'Chưa khai công ty', som: 'trước ngày hiệu lực', aov: 'cao gấp {l} lần thường ngày', aovT: 'thấp hơn {l} lần thường ngày', aovK: 'khác xa thường ngày', huy: 'hủy, hoàn lớn hơn GMV', don: 'đơn hủy, hoàn nhiều hơn số đơn', don0: 'có GMV nhưng 0 đơn',
+    donVi: 'chưa rõ ghi đủ hay theo nghìn', donViK: 'chưa rõ đơn vị tiền', haiDs: '{n} hàng doanh số của {s}', haiQc: '{n} hàng quảng cáo của {s}', coHang: '{d} có {n} hàng', lech: '{n} dòng lệch số', tienMa: '{n} hàng của {s}, tiền {m}'},
+  sch: 'Sửa cách hiểu', tdOp: 'Phần này cần hiểu thế nào?', tdMp: 'Ví dụ: cột E là tiền hoàn, không phải tiền hủy', conSua: 'Còn {n} chỗ sửa chưa áp dụng',   // QĐ915 điểm 5, QĐ993
+  tdHetP: 'Gói AI đã hết hạn mức{g}. Câu trả lời còn nguyên.', tdLoiP: 'AI đang lỗi. Câu trả lời còn nguyên, gửi lại sau ít phút.', tdNoP: 'Chưa hiểu câu này. Gõ rõ hơn: cột nào, hàng nào, là số gì.',
+  tdHet: 'Gói AI đã hết hạn mức{g}. Câu trả lời còn nguyên, các nút có sẵn vẫn bấm được.', tdHetG: ', dùng lại được lúc {g}', tdLoi: 'AI đang lỗi. Câu trả lời còn nguyên, gửi lại hoặc chọn nút có sẵn.', tdNo: 'Chưa hiểu câu này. Chọn nút có sẵn hoặc gõ câu khác.',
+  tdDung: 'Chưa đủ rõ để ghi {c}. Gõ thêm hoặc chọn nút có sẵn.', tdDungM: 'Chưa đủ rõ để ghi {c}. Gõ thêm hoặc ghi nhận phần đã rõ.', tdDungP: 'Chưa đủ rõ. Gõ rõ hơn: cột nào, hàng nào, là số gì.', dHieu: 'Trước', sThanh: 'Sau', cotTep: 'Cột trong tệp',
+  op: {de_cho: 'để chờ {k}', bo: 'bỏ {k}', lay: 'lấy {k}', so_tep: 'lấy lại số trong tệp', cot: 'cột {c} là {f}', tien: 'loại tiền {v}', nam: 'năm {v}', my: 'dấu phẩy ngăn nghìn', chau_au: 'dấu chấm ngăn nghìn', ty: 'theo tỷ', doi_chieu: 'chỉ để đối chiếu', khong_dung: 'Không dùng'},
+  loi: {dang_hieu: 'AI đang đọc câu trả lời trước. Chờ ít giây rồi gửi lại.', da_doi: 'Số liệu vừa thay đổi. Xem lại rồi áp dụng.', goc_sai: 'Gõ câu trả lời, tối đa 500 ký tự.', khong_co: 'Câu này không còn. Gõ lại nếu cần.', da_xong: 'Lần nạp này đã ghi hoặc đã loại bỏ, không đổi được nữa.', cau_da_doi: 'Câu hỏi vừa thay đổi. Xem lại rồi chọn.', khong_quyen: 'Tài khoản này chưa có quyền ghi số liệu.', chon_la: 'Lựa chọn này không còn dùng được. Chọn lại.', chua_co_bangoc: 'Google Drive chưa giữ bản gốc của tệp này. Thử lại sau.', dang_capnhat: 'Phần mềm đang cập nhật. Thử lại sau ít phút.',
+    chua_noi_drive: 'Kết nối Google Drive trước khi đọc tệp.', het_cho: 'Ổ trống máy chủ không đủ để đọc tệp này.', con_cau_hoi: 'Còn câu chưa trả lời.', phai_doc_lai: 'Phần mềm đã đổi cách đọc. Bấm Đọc lại rồi ghi.', khong_ghi_duoc: 'Chưa có dòng nào ghi được.', cho_xacnhan: 'Chờ tài khoản Chủ xác nhận.', drive_loi: 'Chưa lấy được bản gốc từ Google Drive. Thử lại sau.', mat_tep_drive: 'Không thấy bản gốc trên Google Drive.', lech_bam: 'Bản gốc trên Google Drive đã bị thay đổi, chưa dùng được.', ghi_loi: 'Chưa ghi được số liệu, số cũ giữ nguyên. Thử lại sau.', bocuc_moi: 'Bố cục này đang được đọc lại.'}};   // QĐ989; khong_ghi_duoc: QĐ1004
+// chữ câu hỏi (QĐ921, QĐ986, QĐ991, QĐ993)
+const CHU_CNAH = {
+  trangLa: 'Trang tính “{t}” thuộc loại số liệu gì?', bangLa: 'Tệp này thuộc loại số liệu gì?', cotN: 'cột {c}', giuO: 'Giữ bản gốc', khaiDs: '{s} đang khai {m}', shopKhac: 'Shop khác', cTruocG: 'Tệp trước', cNayG: 'Tệp này', cDonG: 'Đơn',   // QĐ986
+  tien: {MYR: 'MYR', VND: 'VND', USD: 'USD'}, mau: 'mẫu {m}', dangKhai: 'shop đang khai', tepGhi: 'tệp ghi', trongTep: 'Ô trong tệp', trong: 'Trống', trang: 'Trang tính {t}', trangN: 'trang {t}', cotX: 'Cột {c}',
+  cotLa: 'Cột “{c}” thuộc {k} gì?', cotTrung: '{n} cột cùng tên “{c}”. Cột {x} thuộc {k} gì?', kTien: 'khoản tiền', kSo: 'loại số liệu', cotTrungQc: '{n} cột cùng tên “{c}”. Lấy cột nào?', cotLech: 'Cột “{c}” không khớp các cột khác. Cột này thuộc {k} gì?', cotLechP: '{n} hàng · tính lại từ các cột khác trong tệp', tepGhiC: 'Trong tệp', tinhLai: 'Tính lại', khongDung: 'Không dùng cột này', giuNguyen: 'Đúng, giữ nguyên',   // QĐ952, QĐ986
+  qcHai: 'Tệp có {n} cột quảng cáo. Lấy số nào?', layCot: 'Lấy “{c}”', congHai: 'Cộng cả hai', congHet: 'Cộng tất cả',
+  tienKhong: 'Cột {c} không ghi loại tiền. Tệp dùng tiền gì?', tienTruoc: 'Lần trước các cột tiền ghi {a}, tệp này ghi\u00a0{b}. Dùng tiền gì?', dauTruoc: 'Lần trước {d} là {a}, tệp này ghi “{v}”. {D} là gì?', daoTruoc: 'Lần trước ghi {a}, tệp này ghi “{v}”. Đọc là {b}?', tienDong: '{n} hàng không ghi loại tiền. Dùng tiền gì?', tienKhac: '{n} hàng của {s} ghi {m}, shop đang khai {k}. Dùng tiền gì?', tienLai: '{n} hàng của {s}. Dùng tiền gì?', tienCon: '{n} hàng còn lại ghi {m}', cotDs: 'Cột {c}',
+  dau: 'Cột {c} viết “{v}”. {d} là gì?', cham: 'Dấu chấm', phay: 'Dấu phẩy', nghin: 'Dấu ngăn nghìn', thapPhan: 'Dấu thập phân', cNghin: 'Ngăn nghìn', cThapPhan: 'Thập phân',
+  nam: 'Ngày trong tệp không ghi năm. Thuộc năm nào?', namKhac: 'Năm khác', oMau: 'ô mẫu {m}', dao: '“{v}” là ngày {a} tháng {b} hay ngày {b2} tháng {a2}?', dm: 'Ngày/tháng', md: 'Tháng/ngày',
+  motNgay: 'GMV {g} là số của ngày, tuần hay tháng?', motNgayK: 'Số trong tệp là số của ngày, tuần hay tháng?', motNgayP: 'Tệp chỉ ghi 01 ngày: {d}', coBan: 'bán hàng', coQc: 'quảng cáo', coHai: 'bán hàng và quảng cáo', shopConLai: '{n} shop còn lại ghi đủ từng ngày', cNgayTep: 'Ngày trong tệp', tuanShop: '{s} chỉ có số ở các {t}. Là số của ngày hay tuần?', tuanShopK: '{s} chỉ có số ở vài ngày cách đều. Là số của ngày hay tuần?', tepTuan: 'Tệp chỉ có số ở các {t}. Là số của ngày hay tuần?', tepTuanK: 'Tệp chỉ có số ở vài ngày cách đều. Là số của ngày hay tuần?', tepThang: 'Tệp chỉ có số ở 01 ngày mỗi tháng. Là số của ngày hay tháng?', nNgay: '{n} ngày: {ds}',
+  soTuan: 'Tuần {t} trong tệp là tuần nào?', soTuanP: '{n} tuần: {ds}', tuanLech: 'Tuần trong tệp lệch với tuần trên màn. Ghi thế nào?', tuanLechN: 'Tuần trong tệp lệch {n} ngày với tuần trên màn. Ghi thế nào?', tuanLechP: 'Tệp: {t} · Màn: thứ Hai tới Chủ nhật', toi: '{a} tới {b}', trungMoi: 'trùng {n}/07 ngày mỗi tuần', nTuan: '{n} tuần', cTuanMan: 'Tuần trên màn', ghiTuan: 'Ghi vào tuần trùng nhiều ngày nhất', khongGhi: 'Không ghi', giuGoc: 'giữ bản gốc', cTuanTep: 'Tuần trong tệp',
+  tungNgay: 'Từng ngày', ngayX: 'Ngày {d}', caTuan: 'Cả tuần', caThang: 'Cả tháng', caThangX: 'Cả tháng {t}', tuanDau: 'tuần đầu {k}', dungTuan: 'Giữ tuần {t}', tuanTruoc: 'Lùi 01 tuần', tuanSau: 'Tiến 01 tuần', thu: ['thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật'],
+  trongShop: '{n} hàng trống tên shop. Thuộc shop nào?', trongNgay: '{n} hàng trống ngày. Thuộc ngày nào?', nhuTren: 'như hàng trên', laTren: 'Như hàng trên', khongPhai: 'Không phải số liệu', boTrong: 'Bỏ, không ghi', hangTren: 'hàng trên ghi {v}',
+  ngoai: '{n} hàng nằm ngoài bảng. Bỏ hay giữ?', loc: '{n} hàng có số bị bỏ khi đọc. Bỏ hay giữ?', cotNgoai: '{n} hàng có số ở các cột bên phải bảng. Bỏ hay giữ?', hangTong: 'Hàng {h} giống hàng tổng nhưng cộng không khớp. Bỏ hay giữ?',   // QĐ991
+  boHang: 'Bỏ {n} hàng', giuHang: 'Giữ {n} hàng', boCot: 'Bỏ các cột này', giuCot: 'Giữ các cột này', boH: 'Bỏ hàng {h}', giuH: 'Giữ hàng {h}', tuHang: 'hàng {a} đến hàng {b}', hangH: 'hàng {h}', tongGmv: 'tổng GMV {g}', hGhi: 'Hàng {h} ghi', hCong: 'Cộng {n} hàng trên', cot: 'Cột',
+  shopLa: '“{s}” trong tệp là shop nào?', shopTrung: '“{s}” trùng tên với {n} shop. Là shop nào?', shopNgung: '{s} ngừng từ {d}, tệp có số tới {e}. Thuộc shop nào?', ngungTu: 'ngừng từ {d}', chuaCt: '{s} chưa khai công ty. Khai bây giờ?', chuaCtP: '{n} hàng chưa ghi được khi thiếu công ty.',
+  som: '{n} hàng của {s} trước ngày hiệu lực. Ghi theo lần khai đầu tiên?', somP: 'Shop hiệu lực từ {a} · số liệu từ {b}', somO: 'Ghi theo lần khai đầu tiên',
+  aov: '{c} {s} cao gấp {l} lần thường ngày. Số này đúng không?', aovT: '{c} {s} thấp hơn {l} lần thường ngày. Số này đúng không?', aovK: '{c} {s} khác xa thường ngày. Số này đúng không?', moiNgay: '{v}/ngày', cThuong: 'Thường ngày',   // {c}: đúng cột bị lệch (QĐ986); bảng khi từ 02 cột lệch (QĐ1010)
+  aovP: '{n} hàng · trong tệp {a} · thường ngày {b}', aovP1: '{n} hàng · trong tệp {a}', chonLai: 'Chọn lại loại tiền, đơn vị tiền', huyQua: '{n} hàng của {s} có hủy, hoàn lớn hơn GMV. Số này đúng không?', huyDon: '{n} hàng của {s} có đơn hủy, hoàn nhiều hơn số đơn. Số này đúng không?', don0: '{n} hàng của {s} có GMV nhưng 0 đơn. Số này đúng không?', donHhC: 'Đơn hủy, hoàn',   // tên cột: QĐ1012
+  qcTong: '{n} hàng có tổng quảng cáo khác tổng các loại. Lấy số nào?', qcTongP: 'Cột tổng cộng {a} · tổng các loại {b} · chênh {c}', layTong: 'Lấy cột tổng', layLoai: 'Lấy tổng các loại', cTong: 'Cột tổng', cLoai: 'Tổng các loại',
+  loiO: '{n} hàng không ghi được. Ghi phần còn lại?', loiOP: 'Sửa trong tệp rồi nạp lại để ghi đủ.', ghiCon: 'Ghi {n} hàng còn lại', ghiConK: 'Ghi phần còn lại', chuaGhi: 'Chưa ghi gì', cTrangHang: 'Trang, hàng', cTrong: 'Trong tệp', cLyDo: 'Lý do',
+  lyDo: {loi: 'Không đọc được', thieu: 'Thiếu số', am: 'Số âm', so_le: 'Số đếm bị lẻ', sau_homnay: 'Ngày chưa tới', qua_lon: 'Số quá lớn', ngoai_thang: 'Điểm shop quá 5', tien_khac: 'Loại tiền chưa ghi được'},
+  matDong: 'Dòng {s} ngày {ds} đã ghi trước đó, tệp này không còn. Bỏ hay giữ?', matNhieu: '{n} dòng đã ghi trước đó, tệp này không còn. Bỏ hay giữ?', boDong: 'Bỏ {n} dòng', giuDong: 'Giữ {n} dòng', oTrong: 'Ô {c} {s} ngày {d} nay để trống. Bỏ hay giữ số cũ?', oTrongN: '{n} ô đã có số nay để trống. Bỏ hay giữ số cũ?', boCu: 'Bỏ số cũ', giuCu: 'Giữ số cũ', dangGhi: 'Đang ghi {v}', dongKy: 'Shop, ngày',
+  donVi: 'Cột {c} ghi đủ số tiền hay ghi theo nghìn?', donViT: 'Cột {c} ghi đủ số tiền, theo nghìn hay theo triệu?', donViO: 'Vài ô ở cột {c} có chữ nghìn, triệu. Ghi thế nào?', ghiDu: 'Ghi đủ', theoNghin: 'Theo nghìn', theoTrieu: 'Theo triệu', theoO: 'Theo chữ trong ô', chiSo: 'Chỉ lấy số', oLa: '{o} là {s}', gmvDon: 'GMV/đơn {v}',
+  trungSo: 'Số liệu trùng hết với tệp đã nạp, chỉ khác ngày. Giữ tệp nào?', trungSoP: '{t} · {n} dòng giống nhau', trungBang: '02 bảng trong tệp trùng hết số liệu, chỉ khác ngày. Lấy bảng nào?', boNay: 'Bỏ tệp này', boNayP: 'tệp trước đúng', boTruoc: 'Bỏ số lần trước', boTruocP: 'tệp này đúng ngày', vanGhi: 'Vẫn ghi', vanGhiP: 'cả hai đều đúng', layBang: 'Lấy bảng {b}', nTruoc: 'Ngày ở tệp trước', nNay: 'Ngày ở tệp này', nBang: 'Ngày ở bảng {b}', bangHang: 'hàng {a}–{b}', bangCot: 'cột {a}–{b}',
+  nhieuHang: '{s} có {n} ngày ghi nhiều hàng. Lấy số nào?', nhieuHangD: '{s} có {n} ngày ghi nhiều hàng. Lấy doanh số nào?', nhieuHangQ: 'Quảng cáo của {n} ngày ghi nhiều hàng. Lấy số nào?', trungTrang: '{s} có số cùng ngày ở {n} trang tính. Lấy trang nào?', trungTrangB: '{s} có số cùng ngày ở {n} bảng. Lấy bảng nào?', nShop: '{n} shop', layDau: 'Lấy hàng đầu', layCuoi: 'Lấy hàng cuối', congHang: 'Cộng các hàng', nGiong: '{n} ngày ghi trùng', nLech: '{n} ngày lệch số', lechTrang: '{n} trang tính lệch số ở {m} ngày. Lấy trang nào?', lechBang: '{n} bảng lệch số ở {m} ngày. Lấy bảng nào?', giongLech: 'giống {a}/{b} dòng, lệch {c} dòng', giongHet: '{n} trang tính trùng hết số liệu:', giongHetB: '{n} bảng trùng hết số liệu:', giongDong: '{n}/{n} dòng giống nhau', cLech: 'Lệch', ngayShop: 'Ngày, shop', goiLay: 'AI gợi ý lấy {t}', canO: 'ô {o} trang này ghi “{c}”',
+  // hỏi lại số đã gõ khi đơn vị, nghĩa của cột đổi sau đó
+  goDv: 'Số {v} là {a} hay {b}?', goDvN: '{n} số đã gõ ghi đủ hay theo {d}?', goDvNao: '{n} số đã gõ theo đơn vị nào?', goDvP: 'Cột {c} ghi theo {d}', goCot: 'Số {v} thuộc khoản tiền gì?', goCotN: '{n} số đã gõ thuộc khoản tiền gì?', goLoai: 'Số {v} thuộc loại số liệu gì?', goLoaiN: '{n} số đã gõ thuộc loại số liệu gì?', goCotP: 'Cột {c} nay là {f}', goCotK: 'chỉ số khác', goA: 'Số {v} đã gõ:', goAN: '{n} số đã gõ:',      // QĐ1014, kèm ten.CH12g
+  // chữ ngắn khi câu đang thu gọn
+  ten: {CH1: 'Loại số liệu', CH2: 'Nghĩa của cột', CH2q: 'Cột quảng cáo', CH3: 'Loại tiền', CH4: 'Dấu số', CH5: 'Ngày', CH5k: 'Ngày, tuần, tháng', CH6: 'Trống tên shop', CH6n: 'Trống ngày', CH7: 'Hàng ngoài bảng', CH8: 'Tên shop', CH9: 'Shop chưa khai công ty', CH10: 'Trước ngày hiệu lực', CH11: 'Số bất thường', CH11q: 'Tổng quảng cáo', CH12: 'Không ghi được', CH12g: 'Số đã gõ', CH13: 'Không còn trong tệp', CH14: 'Đơn vị tiền', CH15: 'Trùng số đã nạp', CH16: 'Trùng ngày'}};
+const CNA_CUM = ['Bố cục mới', 'Bố cục đã nhớ', 'lượt AI', 'Trả lời khác', 'Chờ trả lời', 'chờ trả lời', 'Cần trả lời', 'loại tiền', 'Loại tiền', 'trang tính', 'Trang tính', 'hàng tổng', 'Hàng tổng', 'cột tổng', 'Cột tổng', 'quảng cáo', 'Quảng cáo', 'Chỉ số shop', 'Bán hàng', 'theo ngày', 'theo tuần', 'theo tháng', 'Giữ bản gốc', 'Bản gốc', 'bản gốc', 'Không ghi', 'Sẽ ghi', 'Số đơn', 'số đơn',
+  'Số liệu', 'số liệu', 'theo shop', 'Ngày có số', 'Giữ nguyên', 'giữ nguyên', 'Giữ số cũ', 'giữ số cũ', 'Bỏ số cũ', 'số cũ', 'Đổi số', 'đổi số', 'báo cáo', 'Báo cáo', 'biểu đồ', 'hạn mức', 'dùng lại', 'Cách hiểu', 'Căn cứ', 'Cách khác', 'xem lại', 'Xem lại', 'trước khi ghi', 'Bộ mã chung', 'Đọc lại', 'gợi ý', 'như hàng trên', 'như không', 'hủy, hoàn', 'Giá trị hủy', 'Giá trị hoàn', 'Đơn hủy', 'Đơn hoàn',
+  'shop đang khai', 'tệp ghi', 'Tệp ghi', 'Tính lại', 'Tính được', 'Năm khác', 'Số khác', 'Không dùng cột này', 'Đúng, giữ nguyên', 'Lấy hàng đầu', 'Lấy hàng cuối', 'Cộng các hàng', 'Cộng cả hai', 'Cộng tất cả', 'khai báo đầu tiên', 'lần khai đầu tiên', 'ngày hiệu lực', 'thường ngày', 'lần nạp', 'lần trước', 'Tạm tính', 'tạm tính', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật',
+  'tài khoản', 'Tài khoản', 'xác nhận', 'mật khẩu', 'Không phải số liệu', 'Là số liệu', 'Cả tuần', 'Từng ngày', 'tổng các loại', 'Tổng các loại', 'doanh số', 'Phần mềm', 'phần mềm', 'chưa đọc', 'Chưa đọc', 'dấu chấm', 'Dấu chấm', 'Dấu phẩy', 'ngăn nghìn', 'thập phân', 'theo nghìn', 'Theo nghìn', 'Ghi đủ', 'sửa tay', 'Chờ xác nhận', 'Ghi nhận', 'khoản tiền', 'không ghi', 'kèm ghi chú', 'giá trị hủy', 'giá trị hoàn', 'chưa rõ', 'Chưa ghi'].sort((a, b) => b.length - a.length);
+const cnaNb = s => CNA_CUM.reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), String(s)).replace(/(?<![\p{L}\d])(\d[\d.,/:–\u2060]*)(?<![.,]) (?=[\p{L}])/gu, '$1\u00a0');   // số đứng cuối câu, trước dấu phẩy thì không dính sang chữ sau
+const cnaC = (k, o, b) => bmcChu((b || CHU_CNA)[k], o);
+const cnaH = (k, o) => cnaC(k, o, CHU_CNAH);
+const cnaE = s => esc(cnaNb(s));
+ICON['arrow-right'] = ICON['arrow-right'] || svgLucide('arrow-right', ['M5 12h14', 'm12 5 7 7-7 7']);
+const CNA = {lo: null, r: null, d: null, lan: 0, hen: 0, nhip: 0, giay: 0, luc: 0, ban: false, tu: false, dut: false, v: null};   // lô đang mở
+const cnaV = () => ({nhap: {}, gon: false, vua: false, mb: false, chu: false, hoi: null, doi: null, khac: {}, theo: {}, nam: {}, mo: {}, them: [], con: null, trang: 1});
+// ---- số, ngày
+const cnaLe = (d, t) => d.tien_le && d.tien_le[t] != null ? d.tien_le[t] : t === 'VND' ? 0 : 2;
+const cnaSo = (d, x) => !x || x.so == null ? '' : x.tien === undefined ? bdhNghin(x.so, 0) : bdhNghin(x.so / 10 ** cnaLe(d, x.tien), cnaLe(d, x.tien));
+const cnaTien = (d, x) => !x || x.so == null ? '' : cnaSo(d, x) + (x.tien ? '\u00a0' + x.tien : '');
+const cnaDs = (d, ds) => ds.length > 1 ? ds.map(x => cnaTien(d, x)).join(' · ') : ds.length ? cnaSo(d, ds[0]) : '';   // 01 loại tiền thì không ghi mã tiền
+const cnaChu = (s, t) => { const m = /^(-?\d+)(?:\.(\d+))?$/.exec(String(s == null ? '' : s)); if (!m) return String(s == null ? '' : s); const le = t === 'VND' ? (m[2] || '').length : t ? Math.max(2, (m[2] || '').length) : (m[2] || '').length; return bdhNghin(Number(m[0]), Math.min(8, le)); };   // số thập phân viết đủ → kiểu Việt
+const cnaXa = iso => { const n = (Date.parse(homNay()) - Date.parse(iso)) / 864e5; return !(n > -32 && n < 330); };   // xa hơn 11 tháng thì ghi cả năm, để thấy AI hiểu nhầm năm
+const cnaNg = (iso, nam) => { const [y, m, d] = String(iso).split('-'); return d ? d + '/' + m + (nam || cnaXa(iso) ? '/' + y : '') : String(iso); };
+const cnaKh = (a, b, nam) => { const n = nam || cnaXa(a) || cnaXa(b); return !a ? '' : !b || a === b ? cnaNg(a, n) : cnaNg(a, n) + '\u2060–\u2060' + cnaNg(b, n); };
+const cnaThg = t => { const [y, m] = t.split('-'); return m + (cnaXa(t + '-28') ? '/' + y : ''); };
+const cnaKy = n => { n = String(n || ''); if (n.includes('/')) { const [a, b] = n.split('/'); return cnaKh(a, b); } if (n.includes('W')) { const a = bdhTuanTu(n); return cnaC('tuan', {k: cnaKh(a, bdhThem(a, 6))}); } return n.length === 7 ? cnaC('thang', {k: cnaThg(n)}) : cnaNg(n); };
+const cnaKyD = n => { n = String(n || ''); if (n.includes('W')) return cnaKy(n); const [y, m, d] = n.split('-'); return d ? cnaNg(n) : cnaC('thang', {k: m + '/' + y}); };   // tháng luôn ghi cả năm
+const cnaSoN = (d, x) => !x || x.so == null ? '' : x.tien ? cnaSo(d, x) : bdhNghin(x.so, 0);   // không có loại tiền là số đếm
+const cnaSoF = (d, f, x) => x && !x.tien && CNA_TIEN.includes(f) ? cnaSo(d, {tien: null, so: x.so}) : cnaSoN(d, x);   // số tiền chưa rõ loại tiền vẫn là số tiền
+const cnaHieu = (d, a, b) => { const n = a.so - b.so; return n ? (n > 0 ? '+' : '−') + cnaSoN(d, {tien: a.tien, so: Math.abs(n)}) : '0'; };
+const cnaThuong = s => String(s).replace(/^(?!GMV|C Ads|KOC)./, x => x.toLowerCase());   // chữ thường ở giữa câu, giữ GMV, C Ads
+const cnaTr = t => t && t !== '(tệp CSV)' ? String(t) : '';   // tệp CSV không có tên trang tính
+const cnaGom = (ds, f) => ds.filter((x, i) => ds.findIndex(y => f(y) === f(x)) === i);
+const cnaTruong = f => ({diem_shop: 'Điểm shop', so_koc: 'Số KOC', so_video: 'Số video', ngay: 'Ngày', shop: 'Shop', tien_ma: 'Loại tiền'})[f] || CHU_BDH_TAM.truong[f] || f;
+// ---- bảng mẫu trong câu hỏi: đầu cột có `!` là cột chữ; ô là {trong} thì ghi "Trống"
+const cnaO = (x, c) => x && x.trong ? `<td class="${c ? 'tr ' : ''}trong">${esc(CHU_CNAH.trong)}</td>` : `<td${c ? ' class="tr"' : ''}>${x && x.html || esc(x == null ? '' : x)}</td>`;
+const cnaBg = (dau, dong, lop) => dong.length ? `<table class="cna-bg ml${lop ? ' ' + lop : ''}"><thead><tr>${dau.map(t => `<th${/^!/.test(t) ? ' class="tr"' : ''}>${esc(t.replace(/^!/, '')).replace(/\n/g, '<br>')}</th>`).join('')}</tr></thead><tbody>${dong.map(h => `<tr>${h.map((x, k) => cnaO(x, /^!/.test(dau[k]))).join('')}</tr>`).join('')}</tbody></table>` : '';
+const cnaTen = t => esc(t || '').replace(/ /g, (t || '').length < 25 ? '\u00a0' : ' ');   // tên shop ngắn đứng liền 01 dòng, tên dài được xuống dòng
+const cnaTenNgay = (ten, n) => ({html: `${cnaTen(ten)}<i class="cna-ng"> · </i><span class="cna-nd">${esc(cnaKy(n))}</span>`});
+function cnaTieuCot(d, q, c) {   // tên cột trong tệp của 01 chữ cột
+  const t = q.dulieu.trang, ds = [...(q.dulieu.cac_cot || []), ...d.phan.filter(p => !t || (p.trang || []).includes(t) || !(p.trang || []).length).flatMap(p => p.cot || [])], x = ds.find(y => y.cot === c && y.tieu_de); return x ? String(x.tieu_de) : cnaH('cotX', {c}); }
+const cnaHoa = s => s.replace(/^\p{Ll}/u, x => x.toUpperCase());
+const cnaOGoc = v => { v = String(v); const m = /^(\d{4}-\d\d-\d\d)(?:[T ]00:00(?::00)?)?$/.exec(v); return m ? cnaNg(m[1]) : v.length > 16 ? v.slice(0, 28) : v.replace(/ /g, '\u00a0'); };   // ô ngày viết kiểu Việt; tên ngắn không gãy dòng
+const cnaSan = s => (BDH_LG[s] || [s])[0];
+function cnaHangMau(d, q, thieu, boHang, cuoi = []) {   // các hàng gốc của tệp mà câu này hỏi; tối đa 04 cột, điện thoại 03 cột; `cuoi` = cột đang hỏi: đứng cuối bảng, không bị cắt
+  const ds = q.dulieu.hang_mau || []; if (!ds.length) return ''; const cot = [...new Set([...ds.flatMap(h => h.o_cot || []), ...thieu])].sort((a, b) => a.length - b.length || (a < b ? -1 : 1)), giu = [...thieu, ...cuoi.filter(c => cot.includes(c))], uu = [...giu, ...cot.filter(c => !giu.includes(c))].slice(0, (CNA.v || {}).gon ? 3 : 4), hien = [...cot.filter(c => !cuoi.includes(c)), ...cot.filter(c => cuoi.includes(c))].filter(c => uu.includes(c)), bh = boHang ? 1 : 0;
+  const laSo = c => ds.every(h => { const i = (h.o_cot || []).indexOf(c); return i < 0 || /^-?[\d.,\s₫%]+$/.test(h.o[i] || '') && !/\d[/]\d/.test(h.o[i]); }) && !thieu.includes(c);
+  return cnaBg(['!' + CHU_CNA.hang, ...hien.map(c => (laSo(c) ? '' : '!') + cnaTieuCot(d, q, c))].slice(bh), ds.slice(0, 4 - bh).map(h => [String(h.hang), ...hien.map(c => { const i = (h.o_cot || []).indexOf(c), v = i < 0 ? '' : h.o[i]; return v == null || v === '' ? thieu.includes(c) ? {trong: true} : '' : /^\d{4}-\d\d-\d\d/.test(v) ? {html: `<span style="white-space:nowrap">${esc(cnaOGoc(v))}</span>`} : cnaOGoc(v); })].slice(bh))); }
+const cnaHangKh = ds => ds.length > 1 && ds[ds.length - 1] - ds[0] === ds.length - 1 ? cnaH('tuHang', {a: ds[0], b: ds[ds.length - 1]}) : ds.slice(0, 4).map(h => cnaH('hangH', {h})).join(', ');
+const cnaTenCot = q => { const ds = cnaGom((q.dulieu.cac_cot || []).map(c => String(c.tieu_de || cnaH('cotX', {c: c.cot}))), x => x); return ds.slice(0, 4).join(', ') + (ds.length > 4 ? '…' : ''); };
+const cnaMau = q => { const m = (q.dulieu.mau || []).map(x => x.chu).filter(Boolean); return m.length ? cnaH('mau', {m: m.slice(0, 3).join(' · ')}) : ''; };
+const cnaNoi = ds => ds.filter(Boolean).join(' · ');
+const cnaTienCau = q => (/@([A-Z]{3}):/.exec(q.id) || [])[1] || '';   // tệp lẫn loại tiền: câu này chỉ hỏi các hàng của loại tiền đó; dòng nhỏ "tệp ghi USD" ở CH3, CH14 (QĐ1010)
+const CNA_COT_LECH = {gmv_don: 'GMV/đơn', gmv: 'GMV', giatri_huy: 'Hủy', giatri_hoan: 'Hoàn', qc_gmvmax: 'Quảng cáo', qc_cads: 'Quảng cáo', qc_chung: 'Quảng cáo'};   // tên cột trong câu hỏi số lệch cỡ (QĐ986)
+function cnaLechCo(d, q) {   // số lệch cỡ → {c: tên các cột bị lệch, k: khóa chữ, l: số lần, ds, tep, thuong}; nhiều cột lệch khác nhau thì không gán số lần của 01 cột cho cả câu
+  const u = q.dulieu, ds = (u.cot_lech || []).length ? u.cot_lech : [{truong: 'gmv_don', tieu_de: u.tieu_de, tep: u.gmv_don, thuong: u.gmv_don_thuong, lan: u.lan, cao: !(u.gmv_don && u.gmv_don_thuong && u.gmv_don.so < u.gmv_don_thuong.so)}];
+  const x = ds[0], deu = x.lan && ds.every(y => y.lan === x.lan && y.cao === x.cao), so = (y, v) => !v ? '' : y.truong === 'gmv_don' ? (cnaTienCau(q) ? cnaTien : cnaSo)(d, v) : cnaH('moiNgay', {v: (cnaTienCau(q) ? cnaTien : cnaSo)(d, v)});
+  return {c: cnaGom(ds.map(y => CNA_COT_LECH[y.truong] || cnaTruong(y.truong)), y => y).map((y, i) => i ? cnaThuong(y) : y).join(', '), k: !deu ? 'aovK' : x.cao ? 'aov' : 'aovT', l: deu ? bdhDem(x.lan) : '', ds, tep: y => so(y, y.tep), thuong: y => so(y, y.thuong)}; }
+const cnaMoSan = q => q.ma === 'CH1' || q.ma === 'CH2' && q.ly !== 'quangcao' && !q.chon.some(x => /^[A-Z]{1,3}$/.test(x.ma));   // trả lời bằng ô gõ mở sẵn, không bày nút chọn (QĐ953); chọn giữa các cột quảng cáo giữ nút (QĐ924)
+const cnaDem = (q, n) => cnaC(['CH13', 'CH15'].includes(q.ma) ? 'nDongG' : 'nDong', {n});   // 02 câu này đếm theo shop, ngày; các câu khác đếm hàng của tệp
+const CNA_TIEN = ['gmv', 'giatri_huy', 'giatri_hoan', 'qc_gmvmax', 'qc_cads', 'qc_chung'];
+function cnaKhoan(d, q) {   // cột tiền thì hỏi "khoản tiền", còn lại hỏi "loại số liệu" (QĐ952)
+  const u = q.dulieu, khai = [u.truong, ...d.phan.filter(p => !u.trang || (p.trang || []).includes(u.trang)).flatMap(p => (p.cot || []).filter(c => c.cot === u.cot).map(c => c.truong))], mau = [...(u.mau || []).map(x => x.chu), ...(u.hang_mau || []).map(h => h.o[(h.o_cot || []).indexOf(u.cot)])].filter(x => x != null).map(String);
+  return CHU_CNAH[khai.some(f => CNA_TIEN.includes(f)) || [String(u.tieu_de || ''), ...mau].some(s => /(?<!\p{L})(?:tiền|tien|RM|MYR|VND|VNĐ|USD|THB|SGD|IDR|PHP)(?!\p{L})|[₫$€฿¥]|\d\s*đ(?!\p{L})/iu.test(s)) ? 'kTien' : 'kSo']; }
+const cnaTrangDs = q => (q.trang_ds || []).filter(cnaTr);   // câu gộp cột cùng tên ở nhiều trang tính (QĐ921)
+const cnaCacTrang = (u, q) => q && cnaTrangDs(q).length > 1 ? bmcChu(CHU_CNA.cx.nTrang, {n: bdhDem(cnaTrangDs(q).length)}) : cnaTr(u.trang) ? cnaH('trang', {t: `“${u.trang}”`}) : (u.cac_trang || []).length > 1 ? bmcChu(CHU_CNA.cx.nTrang, {n: bdhDem(u.cac_trang.length)}) : '';
+const CNA_KY_TIEN = {MYR: 'RM', VND: '₫', USD: '$'};
+const cnaTienTruoc = u => { const t = String(u.tieu_de || '').toUpperCase(), k = [CNA_KY_TIEN[u.nay], ...(u.nay === 'VND' ? ['VNĐ', 'Đ'] : [])].find(x => x && t.includes(x) && !t.includes(u.nay)); return k && CNA_KY_TIEN[u.truoc] ? {a: CNA_KY_TIEN[u.truoc], b: CNA_KY_TIEN[u.nay]} : {a: u.truoc, b: u.nay}; };   // tệp ghi bằng ký hiệu thì nêu ký hiệu, ghi bằng mã thì nêu mã
+const cnaGhiKhac = u => u.ghi ? [u.ghi] : u.dong.filter(x => x.ghi && x.ghi !== 'khac_nhau' && x.ghi !== u.khai.tien).map(x => x.ghi);   // loại tiền tệp ghi khác phần khai: mỗi loại 01 câu
+// ---- 01 câu → {hoi, phu, bang, nut(ma) → [chữ, kết quả, cờ], ten: chữ ngắn, a: vế đầu của câu kết luận, b(chọn): vế sau}
+// Tên từng bảng trong 01 trang: nêu hàng (QĐ1018); 02 bảng cạnh nhau cùng hàng đầu, hàng cuối thì nêu cột (QĐ1030)
+const cnaTenBang = ds => ds.map(x => x.cot && ds.some(y => y !== x && y.t === x.t && y.a === x.a && y.b === x.b) ? cnaH('bangCot', {a: x.cot[0], b: x.cot[1]}).replace('–', '\u2060–\u2060') : cnaH('bangHang', {a: x.a, b: x.b}));
+const CNA_CAU = {
+  CH1: (d, q, n) => ({ten: 'CH1', hoi: cnaTr(q.dulieu.trang) ? cnaH('trangLa', {t: q.dulieu.trang}) : CHU_CNAH.bangLa, phu: cnaNoi([cnaC('nDong', {n}), cnaTenCot(q) && cnaH('cotN', {c: cnaTenCot(q)})]), bang: cnaHangMau(d, q, [], 1), nut: m => [m === 'giu_goc' ? CHU_CNAH.giuO : CHU_CNA.vao[m] || CHU_CNA.loaiPhan[m] || m], a: cnaTr(q.dulieu.trang) ? cnaH('trang', {t: `“${q.dulieu.trang}”`}) + ' là:' : 'Tệp này là:'}),
+  CH2: (d, q, n) => { const u = q.dulieu;
+    if (q.ly === 'quangcao') { const qc = cnaGom(u.qc, x => (x.trang || '') + '!' + x.cot), so = x => cnaDs(d, u.qc.filter(y => y.cot === x.cot && y.trang === x.trang)), hai_ = new Set(qc.map(x => x.trang || '')).size > 1, ten = x => String(x.tieu_de || cnaH('cotX', {c: x.cot}));
+      return {ten: 'CH2q', hoi: cnaH('qcHai', {n: bdhDem(qc.length)}), phu: cnaNoi([cnaC('nDong', {n}), ...qc.map(x => ten(x) + '\u00a0' + so(x))]),
+        bang: cnaBg(['!' + CHU_CNA.cDong, ...qc.map(x => ten(x) + (hai_ && x.trang ? '\n' + cnaH('trangN', {t: x.trang}) : ''))], u.dong_mau.slice(0, 3).map(x => [cnaTenNgay(x.ten, x.ngay), ...x.so.map(v => v == null ? {html: `<span style="color:var(--phu)">${esc(CHU_CNAH.trong)}</span>`} : cnaSo(d, {tien: x.tien, so: v}))]), 'ten'),
+        nut: (m, k) => { const kq = cnaDs(d, k || []); if (m === 'cong') return [CHU_CNAH[qc.length > 2 ? 'congHet' : 'congHai'], kq]; if (m === 'ro_loai') return [qc.filter(x => x.loai).map(x => cnaH('layCot', {c: ten(x)}).replace(/^Lấy /, '')).join(' + ').replace(/^/, 'Lấy '), kq, 't'];
+          const x = qc.find(y => m === 'cot:' + (y.trang || '(tệp CSV)') + '!' + y.cot) || qc.find(y => m.endsWith('!' + y.cot)); return x ? [cnaH('layCot', {c: ten(x)}), kq, 't', hai_ && x.trang ? cnaH('trangN', {t: x.trang}) : ''] : [m, kq]; },
+        a: cnaH('qcHai', {n: bdhDem(qc.length)}).split('.')[0] + ':'}; }
+    const c = String(u.tieu_de || cnaH('cotX', {c: u.cot})), cot = m => /^[A-Z]{1,3}$/.test(m), trung = q.ly === 'trung_ten' || (u.cac_cot || []).length > 1 && q.chon.some(x => cot(x.ma)), tenNut = m => cot(m) ? cnaH('cotX', {c: m}) : m === 'dung' ? CHU_CNAH.giuNguyen : m === 'khong_dung' ? CHU_CNAH.khongDung : cnaTruong(m);
+    const k = cnaMoSan(q) ? cnaKhoan(d, q) : '';
+    if (u.lech) return {ten: 'CH2', hoi: cnaH('cotLech', {c, k}), phu: cnaH('cotLechP', {n: bdhDem(u.lech.so_dong)}), bang: cnaBg(['!' + CHU_CNA.hang, CHU_CNAH.tepGhiC, CHU_CNAH.tinhLai], u.lech.mau.slice(0, 3).map(x => [String(x.hang), cnaChu(x.tep, 1), cnaChu(x.tinh, 1)])), nut: m => [tenNut(m)], a: `Cột “${c}” là:`};
+    return {ten: 'CH2', hoi: trung ? cnaH(q.chon.some(x => cot(x.ma)) ? 'cotTrungQc' : 'cotTrung', {n: bdhDem(u.cac_cot.length), c, x: u.cot, k}) : cnaH('cotLa', {c, k}), phu: cnaNoi([cnaCacTrang(u, q), cnaC('nDong', {n})]), bang: cnaHangMau(d, q, [], 0, u.cot ? [u.cot] : (u.cac_cot || []).map(x => x.cot)), nut: m => [tenNut(m)], a: `Cột “${c}” là:`}; },
+  CH3: (d, q, n) => { const u = q.dulieu, s = u.shop[0] || {}, khong = u.dong.find(x => x.ghi === null), ghi = u.dong.filter(x => x.ghi && x.ghi !== 'khac_nhau'), cot = cnaTenCot(q), khai = u.khai && u.khai.tien, g1 = d.theo_shop_tong && d.theo_shop_tong.length === 1 && d.theo_shop_tong[0].gmv;
+    const ghiKhac = u.khai ? cnaGhiKhac(u) : [], tepGhi = cnaTienCau(q) && `${CHU_CNAH.tepGhi} ${cnaTienCau(q)}`, theo = u.shop.length > 1 && q.chon.some(x => x.ma === 'theo_shop');
+    return {ten: 'CH3', theo, aS: q.ly ? '' : `${cnaC('nDong', {n})} không ghi loại tiền:`, hoi: u.truoc ? cnaH('tienTruoc', cnaTienTruoc(u)) : q.ly === 'khac_khai' ? cnaH('tienKhac', {n, s: u.khai.ten, m: ghiKhac.join(', '), k: khai}) : q.ly === 'chon_lai' ? cnaH('tienLai', {n, s: s.ten || ''}) : ghi.length ? cnaH('tienDong', {n}) : cnaH('tienKhong', {c: cot}),
+      phu: tepGhi ? cnaNoi([cnaC('nDong', {n}), tepGhi]) : cnaNoi([q.ly === 'khac_khai' || ghi.length ? cnaH('cotDs', {c: cot}) : cnaC('nDong', {n}), cnaMau(q), !q.ly && ghi.length && khong ? cnaH('tienCon', {n: bdhDem(ghi.reduce((a, x) => a + x.so, 0)), m: ghi.map(x => x.ghi).join(', ')}) : '', !q.ly && !ghi.length ? cnaGom(u.shop.map(x => x.tien).filter(Boolean), x => x).map(m => { const ds = u.shop.filter(x => x.tien === m); return cnaH('khaiDs', {s: ds.length > 3 ? cnaH('nShop', {n: bdhDem(ds.length)}) : ds.map(x => x.ten || x.ten_tep).join(', '), m}); }).join(', ') : '']),
+      nut: m => [m, q.ly === 'khac_khai' ? m === khai ? CHU_CNAH.dangKhai : ghiKhac.includes(m) ? CHU_CNAH.tepGhi : '' : ''],
+      a: q.ly === 'chon_lai' ? `Số tiền của ${s.ten || ''} là tiền:` : q.ly === 'khac_khai' ? `${cnaC('nDong', {n})} của ${u.khai.ten} ghi ${ghiKhac.join(', ')}, shop khai ${khai}:` : ghi.length ? `${cnaC('nDong', {n})} không ghi loại tiền:` : g1 ? `GMV ${cnaSo(d, g1)} là tiền:` : 'Số tiền trong tệp là tiền:', b: (m, chu) => q.ly === 'khac_khai' ? 'lấy ' + chu : chu}; },
+  CH4: (d, q, n) => { const u = q.dulieu, cach = q.chon.filter(x => x.ma !== 'de_cho'), v = ((u.mau || []).find(x => /[.,]/.test(x.chu)) || {chu: ''}).chu, dau = v.includes('.') ? 'cham' : 'phay', la = m => m === dau, kq = m => ((q.chon.find(x => x.ma === m) || {}).ketqua || {}).mau || [];
+    const ten = {cham: '.', phay: ','}, chu = m => { const x = kq(m).find(y => y.chu != null); return x ? cnaChu(x.chu, x.tien) : ''; };
+    return {ten: 'CH4', hoi: u.truoc ? cnaH('dauTruoc', {d: cnaThuong(CHU_CNAH[dau]), a: u.truoc === dau ? 'ngăn nghìn' : 'dấu thập phân', v, D: CHU_CNAH[dau]}) : cnaH('dau', {c: u.tieu_de || cnaH('cotX', {c: u.cot}), v, d: CHU_CNAH[dau]}), phu: cnaC('nDong', {n}), bang: cnaBg(['!' + CHU_CNAH.trongTep, ...cach.map(x => CHU_CNAH[la(x.ma) ? 'cNghin' : 'cThapPhan'])], (u.mau || []).map(o => [o.chu, ...cach.map(x => { const y = kq(x.ma).find(z => z.o === o.o); return y && y.chu != null ? cnaChu(y.chu, y.tien) : ''; })])),
+      nut: m => [CHU_CNAH[la(m) ? 'nghin' : 'thapPhan'], chu(m)], a: `“${v}” ở cột ${u.tieu_de || u.cot} là:`, b: m => chu(m) || CHU_CNAH[la(m) ? 'nghin' : 'thapPhan'].toLowerCase(), dau: ten[dau]}; },
+  CH5: (d, q, n) => { const u = q.dulieu, k = u.kieu, kq = m => (q.chon.find(x => x.ma === m) || {}).ketqua, kh = (m, nam) => { const x = kq(m); return x && x.tu ? cnaKh(x.tu, x.den, nam) : ''; }, thu = u.ngay && u.ngay.length ? cnaGom(u.ngay.map(bdhThu), x => x) : [], thuT = thu.length === 1 ? CHU_CNAH.thu[thu[0]] : '', ds = (u.ngay || []).slice(0, 4).map(x => cnaNg(x)).join(', ') + ((u.so_ngay || 0) > 4 ? '…' : '');
+    if (k === 'thieu_nam') { const nm = m => { const x = kq(m); return x && x.tu && x.tu.slice(0, 4) !== x.den.slice(0, 4) ? x.tu.slice(0, 4) + '–' + x.den.slice(0, 4) : String(m); };
+      return {ten: 'CH5', hoi: CHU_CNAH.nam, phu: cnaNoi([cnaC('nDong', {n}), (u.mau || []).length ? cnaH('oMau', {m: u.mau.map(x => x.chu).join(', ')}) : '']), nut: m => m === 'nam_khac' ? [CHU_CNAH.namKhac, '', 'nam'] : [nm(m), kh(m, 1)], a: 'Ngày không ghi năm thuộc năm:', b: (m, c, them) => m === 'nam_khac' ? String((them || {}).nam || '') : c}; }
+    if (k === 'dao') { const o = (u.mau || []).map(x => /^(?:.*\s)?(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?(?!\d)/.exec(x.chu || '') || /^(\d{1,2})[^\d](\d{1,2})(?:[^\d](\d{2,4}))?/.exec(x.chu || '')).filter(Boolean), m0 = !u.truoc && o.find(x => x[1] <= 12 && x[2] <= 12) || o[0], h = x => hai(Number(x)), th = x => String(Number(x)), viet = (x, dm) => (dm ? h(x[1]) + '/' + h(x[2]) : h(x[2]) + '/' + h(x[1])) + (x[3] ? '/' + x[3] : '');
+      const co = m => q.chon.some(x => x.ma === m); return {ten: 'CH5', hoi: u.truoc ? cnaH('daoTruoc', {a: cnaThuong(CHU_CNAH[u.truoc]), v: m0 ? m0[0] : ((u.mau || [])[0] || {chu: ''}).chu, b: cnaThuong(CHU_CNAH[u.truoc === 'dm' ? 'md' : 'dm'])}) : m0 ? cnaH('dao', {v: m0[0], a: h(m0[1]), b: th(m0[2]), a2: th(m0[1]), b2: h(m0[2])}) : CHU_CNAH.nam, phu: cnaC('nDong', {n}), bang: cnaBg(['!' + CHU_CNAH.trongTep, ...['dm', 'md'].filter(co).map(m => CHU_CNAH[m])], o.slice(0, 3).map(x => [x[0], ...(co('dm') ? [viet(x, 1)] : []), ...(co('md') ? [viet(x, 0)] : [])])), nut: m => [CHU_CNAH[m] || String(m), kh(m, 1)], a: m0 ? `“${m0[0]}” là:` : 'Ngày trong tệp là:', b: (m, c) => !m0 ? c : m === 'dm' ? `ngày ${h(m0[1])} tháng ${th(m0[2])}` : `ngày ${h(m0[2])} tháng ${th(m0[1])}`}; }
+    const g1 = u.gmv || d.theo_shop_tong && d.theo_shop_tong.length === 1 && d.theo_shop_tong[0].gmv, mk = u.dong_mau || [], don = mk.some(x => x.so_don != null), lechT = k === 'tuan_lech', tu0 = u.khoang && u.khoang[0], coP = v => d.phan.some(p => p.ghi_vao === v), conLai = (d.so_shop || 0) - 1, s = u.shop && u.shop.ten, tuanTep = (u.khoang || []).map(x => cnaKh(x.tu, x.den)), so = (u.tuan || []).map(x => hai(x.so));
+    const nut = m => ({dung: k === 'so_tuan' ? [cnaH('dungTuan', {t: so.slice(0, 2).join(', ') + (Math.max(so.length, u.so_ngay || 0) > 2 ? '…' : '')}), kh(m)] : k === 'mot_ngay' ? [cnaH('ngayX', {d: cnaNg(u.ngay[0])})] : [CHU_CNAH.tungNgay], tuan_dau: [CHU_CNAH.caTuan, u.so_ngay > 1 ? cnaH('tuanDau', {k: kh(m)}) : kh(m)], tuan_cuoi: [CHU_CNAH.caTuan, u.so_ngay > 1 ? cnaH('tuanDau', {k: kh(m)}) : kh(m)],
+      thang: [k === 'mot_ngay' ? cnaH('caThangX', {t: cnaThg(u.ngay[0].slice(0, 7))}) : CHU_CNAH.caThang], tuan_truoc: [CHU_CNAH.tuanTruoc, kh(m)], tuan_sau: [CHU_CNAH.tuanSau, kh(m)], ghi_tuan: [CHU_CNAH.ghiTuan, cnaH('nTuan', {n: bdhDem(u.so_ngay)}), 'hd'], khong_ghi: [CHU_CNAH.khongGhi, CHU_CNAH.giuGoc]})[m] || [String(m)];
+    return {ten: 'CH5k', nut, hoi: k === 'mot_ngay' ? g1 ? cnaH('motNgay', {g: cnaSo(d, g1)}) : CHU_CNAH.motNgayK : k === 'tuan_shop' ? cnaH(thuT ? 'tuanShop' : 'tuanShopK', {s, t: thuT}) : k === 'tuan' ? cnaH(thuT ? 'tepTuan' : 'tepTuanK', {t: thuT}) : k === 'thang' ? CHU_CNAH.tepThang : k === 'so_tuan' ? cnaH('soTuan', {t: so[0]}) : u.trung ? cnaH('tuanLechN', {n: bdhDem(7 - u.trung)}) : CHU_CNAH.tuanLech,
+      bang: cnaBg(lechT ? ['!' + CHU_CNAH.cTuanTep, '!' + CHU_CNAH.cTuanMan, 'GMV'] : [...(k === 'mot_ngay' ? ['!' + CHU_CNA.cShop] : []), '!' + (k === 'so_tuan' ? CHU_CNAH.cTuanTep : CHU_CNAH.cNgayTep), 'GMV', ...(don ? [CHU_CNA.cDon] : [])], mk.slice(0, 4).map(x => [...(k === 'mot_ngay' ? [x.ten || ''] : []), k === 'so_tuan' ? hai(parseInt(x.ky.slice(1), 10)) : cnaKh(x.tu, x.den), ...(lechT ? [cnaKh(x.man.tu, x.man.den)] : []), cnaSo(d, x.gmv), ...(don && !lechT ? [x.so_don == null ? '' : bdhNghin(x.so_don, 0)] : [])])),
+      phu: k === 'mot_ngay' ? cnaNoi([cnaH('motNgayP', {d: cnaNg(u.ngay[0])}), CHU_CNAH[coP('chiso_shop') && coP('quangcao_tieu') ? 'coHai' : coP('quangcao_tieu') ? 'coQc' : 'coBan']]) : k === 'so_tuan' ? cnaH('soTuanP', {n: bdhDem(u.so_ngay), ds: so.join(', ') + (u.so_ngay > so.length ? '…' : '')}) : lechT ? cnaNoi([cnaH('tuanLechP', {t: u.trung && tu0 ? cnaH('toi', {a: CHU_CNAH.thu[bdhThu(tu0.tu)], b: CHU_CNAH.thu[bdhThu(tu0.den)]}) : tuanTep.slice(0, 3).join(', ')}), u.trung ? cnaH('trungMoi', {n: bdhDem(u.trung)}) : '']) : cnaNoi([cnaH('nNgay', {n: bdhDem(u.so_ngay), ds}), k === 'tuan_shop' && conLai > 0 ? cnaH('shopConLai', {n: bdhDem(conLai)}) : '']),
+      a: k === 'tuan_lech' ? 'Tuần lệch với tuần trên màn:' : k === 'so_tuan' ? `Tuần ${so[0]} trong tệp là:` : k === 'tuan_shop' ? `Số của ${s} là số của:` : g1 ? `GMV ${cnaSo(d, g1)} là số của:` : 'Số trong tệp là số của:', b: (m, c) => ({dung: k === 'so_tuan' ? kh(m) : k === 'mot_ngay' ? c.toLowerCase() : 'từng ngày', khong_ghi: 'không ghi', ghi_tuan: 'ghi vào tuần trùng nhiều ngày nhất'})[m] || (c + (u.so_ngay > 1 ? '' : ' ' + kh(m))).toLowerCase().trim()}; },
+  CH6: (d, q, n) => { const u = q.dulieu, sh = u.thieu === 'shop', tren = u.hang_tren, v = tren == null ? '' : typeof tren === 'object' ? String(tren.chu || tren.v || '') : sh ? String(tren) : '', hang = (u.hang_mau || []).map(x => x.hang), cot = u.cot ? [u.cot] : (u.cac_cot || []).map(x => x.cot);
+    return {ten: sh ? 'CH6' : 'CH6n', hoi: cnaH(sh ? 'trongShop' : 'trongNgay', {n}), phu: cnaHoa(cnaNoi([cnaTr(u.trang) && cnaH('trang', {t: u.trang}), hang.length ? cnaHangKh(hang) : '', v && cnaH('hangTren', {v})])), bang: cnaHangMau(d, q, cot), nut: m => m === 'nhu_hang_tren' ? v ? [v, CHU_CNAH.nhuTren] : [CHU_CNAH.laTren] : [CHU_CNAH.boTrong], a: `${cnaC('nDong', {n})} trống ${sh ? 'tên shop' : 'ngày'}:`, b: m => m === 'bo' ? 'không ghi' : (v ? v + ', ' : '') + 'như hàng trên'}; },
+  CH7: (d, q, n) => { const u = q.dulieu, c = u.cong && u.cong[0], h = u.hang || [];
+    return {ten: 'CH7', hoi: c || q.ly === 'tong' ? cnaH('hangTong', {h: h[0]}) : cnaH({loc: 'loc', cot: 'cotNgoai'}[q.ly] || 'ngoai', {n}), phu: cnaHoa(cnaNoi([cnaTr(u.trang) && cnaH('trang', {t: u.trang}), c ? '' : cnaHangKh(h), u.tong ? cnaH('tongGmv', {g: cnaSo(d, u.tong)}) : ''])),
+      bang: c ? cnaBg(['!' + CHU_CNAH.cot, cnaH('hGhi', {h: c.hang}), cnaH('hCong', {n: c.so_dong})], c.cot.map(x => { const v = y => y.so == null ? cnaChu(y.chu, 1) : y.tien ? cnaSo(d, y) : bdhNghin(y.so, 0); return [String(x.tieu_de || cnaTruong(x.truong)), v(x.tep), v(x.tinh)]; })) : cnaHangMau(d, q, [], 0, q.ly === 'cot' ? (u.cac_cot || []).map(x => x.cot) : []),
+      nut: m => { const g = m === 'ghi'; return [c || q.ly === 'tong' ? cnaH(g ? 'giuH' : 'boH', {h: h[0]}) : q.ly === 'cot' ? CHU_CNAH[g ? 'giuCot' : 'boCot'] : cnaH(g ? 'giuHang' : 'boHang', {n})]; }, a: c || q.ly === 'tong' ? `Hàng ${h[0]} giống hàng tổng:` : `${cnaC('nDong', {n})} nằm ngoài bảng${u.tong ? ', GMV ' + cnaSo(d, u.tong) : ''}:`, b: m => m === 'ghi' ? 'ghi như số liệu' : 'không ghi'}; },
+  CH8: (d, q, n) => { const u = q.dulieu, g = u.gmv ? cnaH('tongGmv', {g: cnaSo(d, u.gmv)}).replace(/^tổng /, '') : '', phu = cnaNoi([cnaC('nDong', {n}), cnaKh(u.tu, u.den), g]), cu = u.shop.find(x => x.ngung && String(x.ten) === String(u.ten_tep)) || u.shop.find(x => x.ngung) || {};
+    return {ten: 'CH8', san: q.ly === 'trung_ten' ? u.shop.filter(x => String(x.ten).toLowerCase() === String(u.ten_tep).toLowerCase()).map(x => x.shop) : [], ds: q.ly !== 'da_ngung', hoi: q.ly === 'da_ngung' ? cnaH('shopNgung', {s: cu.ten || u.ten_tep, d: cnaNg(cu.ngung || ''), e: cnaNg(u.den || '')}) : q.ly === 'trung_ten' ? cnaH('shopTrung', {s: u.ten_tep, n: bdhDem(u.shop.filter(x => String(x.ten).toLowerCase() === String(u.ten_tep).toLowerCase()).length || 2)}) : cnaH('shopLa', {s: u.ten_tep}), phu,
+      nut: m => { if (m === 'dung') return [String(cu.ten || u.ten_tep), cu.ngung ? cnaH('ngungTu', {d: cnaNg(cu.ngung)}) : '']; const nhan = x => [String(x.ten || m), cnaNoi([cnaSan(x.san), x.tien, x.ngung && cnaH('ngungTu', {d: cnaNg(x.ngung)})])], x = u.shop.find(y => y.shop === m) || {}, [t, p] = nhan(x);
+        return [t, u.shop.some(y => y !== x && nhan(y).join() === t + ',' + p) ? cnaNoi([p, m]) : p]; }, a: `“${u.ten_tep}” là:`, b: (m, c) => { if (q.ly !== 'trung_ten') return c; const x = u.shop.find(y => y.shop === m); if (!x) return c; const nh = y => cnaNoi([String(y.ten || m), cnaSan(y.san || '').replace(/ /g, '\u00a0'), y.tien]); return u.shop.some(y => y !== x && nh(y) === nh(x)) ? cnaNoi([nh(x), m]) : nh(x); }}; },
+  CH9: (d, q, n) => ({ten: 'CH9', hoi: cnaH('chuaCt', {s: (q.dulieu.shop[0] || {}).ten || q.dulieu.ten_tep}), phu: cnaH('chuaCtP', {n}), di: CHU_CNA.khaiCt, nut: m => [String(m)], a: `${q.dulieu.ten_tep} chưa khai công ty:`}),
+  CH10: (d, q, n) => ({ten: 'CH10', hoi: cnaH('som', {n, s: q.dulieu.ten}), phu: cnaH('somP', {a: cnaNg(q.dulieu.hieuluc_tu || '', 1), b: cnaNg(q.dulieu.som_nhat || '', 1)}), nut: () => [CHU_CNAH.somO], a: `${cnaC('nDong', {n})} của ${q.dulieu.ten} trước ngày hiệu lực:`, b: () => 'ghi theo lần khai đầu tiên'}),
+  CH11: (d, q, n) => { const u = q.dulieu, h = u.hai_so || [], s = u.ten || '', v = x => x.tien ? cnaSo(d, x) : bdhNghin(x.so, 0), dung = m => [CHU_CNAH[m === 'chon_lai' ? 'chonLai' : 'giuNguyen']];
+    if (q.ly === 'qc_tong') { const a = h.filter(x => x.truong === 'qc_chung'), b = h.filter(x => x.truong !== 'qc_chung'); return {ten: 'CH11q', hoi: cnaH('qcTong', {n}), phu: cnaH('qcTongP', {a: cnaDs(d, a), b: cnaDs(d, b), c: cnaDs(d, u.chenh || [])}), bang: cnaBg(['!' + CHU_CNA.cDong, CHU_CNAH.cTong, CHU_CNAH.cLoai], (u.dong_mau || []).slice(0, 3).map(x => [cnaTenNgay(x.ten, x.ngay), ...x.so.map(y => y == null ? '' : cnaSo(d, {tien: x.tien, so: y}))]), 'ten'),
+      nut: (m, k) => [CHU_CNAH[m === 'lay_cot_tong' ? 'layTong' : 'layLoai'], cnaDs(d, k || [])], a: `${cnaC('nDong', {n})} có tổng quảng cáo khác tổng các loại:`}; }
+    if (q.ly === 'lech_co' || q.ly === 'mot_don_nho') { const g = cnaLechCo(d, q), x = g.ds[0], tg = v => cnaE(v).replace(/^(\S*?)(?:\u00a0|&nbsp;)?([A-Z]{3}\S*)$/, '<i>$1</i> <i>$2</i>'), hq = v => ({html: `<span class="cna-hq">${cnaE(v)}</span>`}), o = (u.mau || []).map(y => [(/\d+$/.exec(y.o || '') || [''])[0], hq(y.chu)]);
+      return {ten: 'CH11', hoi: cnaH(g.k, {c: g.c, s, l: g.l}), phu: g.ds.length < 2 && x.tep ? cnaH(x.thuong ? 'aovP' : 'aovP1', {n, a: g.tep(x), b: g.thuong(x)}) : cnaC('nDong', {n}), nut: dung, a: `${g.c} ${s} khác thường ngày:`, b: m => m === 'dung' ? 'ghi đúng số trong tệp' : 'chọn lại loại tiền, đơn vị tiền',
+        bang: g.ds.length > 1 ? cnaBg(['!' + CHU_CNAH.cot, CHU_CNAH.tepGhiC, CHU_CNAH.cThuong], g.ds.map(y => [String(y.tieu_de || cnaTruong(y.truong)), {html: `<span class="cna-hq">${tg(g.tep(y))}</span>`}, {html: tg(g.thuong(y))}]), 'lechc') : u.cot_lech ? cnaBg(['!' + CHU_CNA.hang, String(x.tieu_de || g.c)], o) : ''}; }
+    const don = q.ly === 'huy_qua_don'; return {ten: 'CH11', hoi: cnaH(q.ly === 'don_0' ? 'don0' : don ? 'huyDon' : 'huyQua', {n, s}), phu: '', nut: dung,
+      bang: h.length === 2 ? cnaBg(['!' + CHU_CNA.cDong, ...(q.ly === 'don_0' ? ['GMV', CHU_CNA.cDon] : don ? [CHU_CNA.cDon, CHU_CNAH.donHhC] : ['GMV', CHU_CNA.cHh])], (u.dong_mau || []).slice(0, 3).map(x => { const o = x.so.map((y, i) => y == null ? {trong: 1} : v({...h[i], so: y})); return [cnaTenNgay(x.ten, x.ngay), ...(q.ly === 'don_0' ? o.reverse() : o)]; }), 'ten') : '', a: `${cnaC('nDong', {n})} ${q.ly === 'don_0' ? 'có GMV nhưng 0 đơn' : don ? 'có đơn hủy, hoàn nhiều hơn số đơn' : 'có hủy, hoàn lớn hơn GMV'}:`, b: () => 'ghi đúng số trong tệp'}; },
+  CH12: (d, q, n) => { if (q.dulieu.so_go) return cnaHoiSoGo(d, q); const ds = q.dulieu.dong || [], mot = d.cau.filter(cnaCho).length === 1 && d.so_dong > (q.con_lai || q.so_dong), con = d.so_dong - (q.con_lai || q.so_dong);
+    return {ten: 'CH12', hoi: cnaH('loiO', {n}), phu: CHU_CNAH.loiOP, bang: cnaBg(['!' + (ds.some(x => cnaTr(x.trang)) ? CHU_CNAH.cTrangHang : CHU_CNA.hang), '!' + CHU_CNAH.cot, '!' + CHU_CNAH.cTrong, '!' + CHU_CNAH.cLyDo], ds.slice(0, 4).map(x => [cnaTr(x.trang) ? x.trang + ', ' + cnaH('hangH', {h: x.hang}) : String(x.hang), x.cot ? cnaTieuCot(d, q, x.cot) : '', x.chu || '', {html: `<span style="color:var(--xem);font-weight:600">${esc(CHU_CNAH.lyDo[x.ly_do] || CHU_CNAH.lyDo.loi)}</span>`}])),
+      nut: () => [mot ? cnaH('ghiCon', {n: bdhDem(con)}) : CHU_CNAH.ghiConK, cnaC('nCho', {n})], a: `${cnaC('nDong', {n})} không ghi được:`, b: () => 'ghi phần còn lại'}; },
+  CH13: (d, q, n) => { const u = q.dulieu, ds = cnaGom(u.dong || [], x => x.shop + x.ngay), mot = new Set(ds.map(x => x.shop)).size === 1 && ds.length <= 3 && ds.length === q.so_dong, c = u.dong[0] || {}, o1 = u.so_o_trong === 1;
+    if (q.ly === 'o_trong') return {ten: 'CH13', hoi: o1 ? cnaH('oTrong', {c: cnaThuong(cnaTruong(c.cot)), s: c.ten, d: cnaKy(c.ngay)}) : cnaH('oTrongN', {n: bdhDem(u.so_o_trong)}), phu: o1 ? cnaH('dangGhi', {v: c.tien ? cnaTien(d, {tien: c.tien, so: c.truoc}) : bdhNghin(c.truoc, 0)}) : '', bang: o1 ? '' : cnaBg(['!' + CHU_CNAH.dongKy, '!' + CHU_CNAH.cot, CHU_CNA.tTruoc], u.dong.slice(0, 4).map(x => [cnaTenNgay(x.ten, x.ngay), cnaTruong(x.cot), x.tien ? cnaSo(d, {tien: x.tien, so: x.truoc}) : bdhNghin(x.truoc, 0)]), 'ten'), nut: m => [CHU_CNAH[m === 'bo' ? 'boCu' : 'giuCu']], a: o1 ? `Ô ${cnaTruong(c.cot)} ${c.ten} ngày ${cnaKy(c.ngay)} để trống:` : `${bdhDem(u.so_o_trong)} ô nay để trống:`};
+    return {ten: 'CH13', hoi: mot ? cnaH('matDong', {s: c.ten, ds: ds.map(x => cnaKy(x.ngay)).join(', ')}) : cnaH('matNhieu', {n}), phu: '', bang: mot ? '' : cnaBg(['!' + CHU_CNAH.dongKy, 'GMV'], ds.slice(0, 4).map(x => { const g = u.dong.find(y => y.shop === x.shop && y.ngay === x.ngay && y.cot === 'gmv'); return [cnaTenNgay(x.ten, x.ngay), g ? cnaSo(d, {tien: g.tien, so: g.truoc}) : '']; }), 'ten'), nut: (m, k) => [cnaH(m === 'bo' ? 'boDong' : 'giuDong', {n}), k && k.length ? 'GMV ' + cnaDs(d, k) : ''], b: (m, c) => cnaThuong(c), a: mot ? `Dòng ${c.ten} ngày ${ds.map(x => cnaKy(x.ngay)).join(', ')} không còn trong tệp:` : `${cnaDem(q, n)} không còn trong tệp:`}; },
+  CH14: (d, q, n) => { const u = q.dulieu, c = String(u.tieu_de || 'GMV'), ma = q.chon.map(x => x.ma), kq = m => (q.chon.find(x => x.ma === m) || {}).ketqua || {}, oDv = ma.includes('theo_o'), ten = m => CHU_CNAH[{1: oDv ? 'chiSo' : 'ghiDu', 1000: 'theoNghin', 1000000: 'theoTrieu', theo_o: 'theoO'}[m]] || String(m), so = ma.filter(m => typeof m === 'number');
+    const oV = oDv && (u.mau || []).map(o => /^(\d{1,3}(?:,\d{1,2})?)\s*(k|nghìn|ngàn|tr|triệu|tỷ|tỉ)$/i.exec(o.chu || '')).find(Boolean), oLa = m => { if (!oV) return ''; const x = Number(oV[1].replace(',', '.')), y = m === 1 ? x : Math.round(x * ({k: 1e3, 'nghìn': 1e3, 'ngàn': 1e3, tr: 1e6, 'triệu': 1e6}[oV[2].toLowerCase()] || 1e9)); return cnaH('oLa', {o: oV[0], s: m === 1 ? oV[1] : bdhNghin(y, 0)}); };   // ví dụ lấy từ 01 ô thật của tệp (QĐ1019)
+    return {ten: 'CH14', hoi: cnaH(oDv ? 'donViO' : so.length > 2 ? 'donViT' : 'donVi', {c}), phu: cnaNoi([cnaC('nDong', {n}), cnaTienCau(q) && `${CHU_CNAH.tepGhi} ${cnaTienCau(q)}`, cnaMau(q)]), bang: so.some(m => (kq(m).mau || []).length) ? cnaBg(['!' + CHU_CNAH.trongTep, ...so.map(ten)], (u.mau || []).map(o => [o.chu, ...so.map(m => { const y = (kq(m).mau || []).find(z => z.o === o.o); return y && y.chu != null ? cnaChu(y.chu, y.tien) : ''; })])) : '',
+      nut: m => [ten(m), kq(m).gmv_don ? cnaH('gmvDon', {v: cnaSo(d, kq(m).gmv_don)}) : oLa(m)], a: `Cột ${c} ghi:`, b: m => ({1: oDv ? 'chỉ lấy số' : 'đủ số tiền', 1000: 'theo nghìn, đã nhân 1.000', 1000000: 'theo triệu, đã nhân 1.000.000', theo_o: 'theo chữ trong ô'})[m]}; },
+  CH15: (d, q, n) => { const g = (CNA.v || {}).gon, u = q.dulieu, bg_ = q.ly === 'bang', b = u.bang || [], tenB = i => b[i] ? cnaTr(b[i].trang) && cnaTr(b[1 - i] && b[1 - i].trang) !== cnaTr(b[i].trang) ? b[i].trang : cnaTenBang(b.map(x => ({t: x.trang, a: x.vung[0], b: x.vung[1], cot: x.cot})))[i] : '';
+    const canh = bg_ && b.length > 1 && b.every(x => x.cot && x.trang === b[0].trang && x.vung[0] === b[0].vung[0] && x.vung[1] === b[0].vung[1]), xep = (x, y) => canh ? [y, x] : [x, y];      // 02 bảng cạnh nhau: ngày của bảng trái đứng trước, cùng thứ tự với nút (QĐ1031)
+    return {ten: 'CH15', hoi: CHU_CNAH[bg_ ? 'trungBang' : 'trungSo'], phu: cnaNoi([bg_ ? cnaDem(q, n) : cnaH('trungSoP', {t: (u.tep_cu || []).slice(0, 2).join(', '), n}), ...(u.doan || []).slice(0, 2).map(x => `${x.ten} ${xep(cnaKh(x.tu_cu, x.den_cu), cnaKh(x.tu, x.den)).join(' và ')}`)]),
+      bang: cnaBg(['!' + CHU_CNA.cShop, ...xep('!' + (bg_ ? g ? cnaHoa(tenB(1)) : cnaH('nBang', {b: tenB(1)}) : CHU_CNAH[g ? 'cTruocG' : 'nTruoc']), '!' + (bg_ ? g ? cnaHoa(tenB(0)) : cnaH('nBang', {b: tenB(0)}) : CHU_CNAH[g ? 'cNayG' : 'nNay'])), 'GMV', g ? CHU_CNAH.cDonG : CHU_CNA.cDon], (u.dong || []).slice(0, 3).map(x => [x.ten, ...xep(cnaKy(x.ngay_cu), cnaKy(x.ngay)), x.gmv ? cnaSo(d, x.gmv) : '', x.so_don ? bdhNghin(x.so_don.so, 0) : '']), 'ten'),
+      nut: m => m === 'bo' ? [CHU_CNAH.boNay, CHU_CNAH.boNayP] : m === 'thay' ? [CHU_CNAH.boTruoc, CHU_CNAH.boTruocP] : m === 'ghi' ? [CHU_CNAH.vanGhi, CHU_CNAH.vanGhiP] : [cnaH('layBang', {b: tenB(b.findIndex(x => x.ma === m))})], a: bg_ ? '02 bảng trùng hết số liệu:' : 'Số liệu trùng hết với tệp đã nạp:', b: (m, c) => cnaThuong(c)}; },
+  CH16: (d, q, n) => { const u = q.dulieu, v = CNA.v || {}, hang = q.ly === 'hang', qc = u.nhom === 'quangcao', ten = u.so_shop > 1 || new Set(u.dong_mau.map(x => x.shop)).size > 1 ? cnaH('nShop', {n: bdhDem(u.so_shop || new Set(u.dong_mau.map(x => x.shop)).size)}) : (u.dong_mau[0] || {}).ten || '', ng = bdhDem(u.so_ngay), kq = k => k ? cnaNoi([k.gmv.length ? cnaDs(d, k.gmv) : '', k.so_don != null ? bdhNghin(k.so_don, 0) + '\u00a0đơn' : '', k.quangcao.length ? (k.gmv.length ? 'quảng cáo ' : '') + cnaDs(d, k.quangcao) : '']) : '';
+    const b = u.bang || [], tenG = x => { const t = (x.trang || []).map(cnaTr).filter(Boolean); return t.length ? t.join(', ') : CHU_CNA.pBang; }, vungB = x => ((d.phan || []).find(p => p.ma === x.ma) || {}).vung, trungB = b.length > 1 && new Set(b.map(tenG)).size < b.length && b.every(vungB), tenBs = trungB ? cnaTenBang(b.map(x => ({t: vungB(x).trang, a: vungB(x).tu, b: vungB(x).den, cot: vungB(x).cot}))) : [], tenB = x => trungB && vungB(x) ? tenBs[b.findIndex(y => y.ma === x.ma)].replace(/\u2060?–\u2060?/, '\u2060–\u2060') : tenG(x), layB = m => cnaH(trungB ? 'layBang' : 'layCot', {[trungB ? 'b' : 'c']: tenB(b.find(x => x.ma === m) || {})}), haiCau = hang && d.cau.filter(x => x.ma === 'CH16' && x.ly === 'hang').length > 1, trangs = new Set(b.flatMap(x => x.trang || []).filter(cnaTr)).size > 1;   // 02 bảng trùng tên thì nút ghi "Lấy bảng hàng 2–4" (QĐ1018)
+    const lechD = hang ? [] : u.dong_mau.filter(x => (x.lech || []).length);
+    if (u.ngay_lech && lechD.length) { const hb = b.slice(0, 3), nhieuS = u.so_shop > 1 || new Set(u.dong_mau.map(x => x.shop)).size > 1, loai = new Set(lechD.flatMap(x => x.lech.map(y => y.truong))), motL = loai.size === 1 && [...loai][0], tenL = f => f === 'quangcao' ? CHU_CNA.cQc : cnaTruong(f), a = q.ai || {}, gy = a.chon_san && b.find(x => x.ma === a.chon), cc = (a.can_cu || []).filter(x => x.chu).slice(0, 2).map(x => { const o = /^(?:'?(.*?)'?!)?([A-Z]{1,3}\d+)$/.exec(x.o); return o && (!o[1] || gy && o[1] === tenB(gy)) ? cnaH('canO', {o: o[2], c: x.chu}) : `${cnaNoiCan(x.o)} “${x.chu}”`; }).join(', ');
+      const o1 = (x, l) => v.gon ? [{html: `${esc(cnaKy(x.ngay))}${nhieuS || !motL ? `<br><span class="cna-kn">${esc(cnaNoi([nhieuS ? x.ten : '', motL ? '' : tenL(l.truong)]))}</span>` : ''}`}] : [...(nhieuS ? [x.ten] : []), motL ? cnaKy(x.ngay) : {html: `${esc(cnaKy(x.ngay))}<br><span class="cna-kn">${cnaE(tenL(l.truong))}</span>`}];
+      return {ten: 'CH16', hoi: cnaH(trangs ? 'lechTrang' : 'lechBang', {n: bdhDem(b.length), m: bdhDem(u.ngay_lich_lech || u.ngay_lech)}), phu: cnaNoi([ten, u.tu ? cnaKh(u.tu, u.den) : '', cnaH('giongLech', {a: u.so_ngay - u.ngay_lech, b: u.so_ngay, c: bdhDem(u.ngay_lech)})]),
+        bang: cnaBg([...(v.gon ? ['!' + (nhieuS ? CHU_CNAH.ngayShop : cnaTruong('ngay'))] : [...(nhieuS ? ['!' + CHU_CNA.cShop] : []), '!' + cnaTruong('ngay')]), ...hb.map(x => (motL ? tenL(motL) + '\n' : '') + (trangs && !v.gon ? cnaH('trangN', {t: tenB(x)}) : tenB(x))), ...(b.length === 2 ? [CHU_CNAH.cLech] : [])], lechD.flatMap(x => x.lech.map(l => { const so = hb.map(z => l.hang.find(w => w.ma === z.ma)); return [...o1(x, l), ...so.map(y => y ? cnaSoN(d, y) : ''), ...(b.length === 2 ? [so[0] && so[1] ? cnaHieu(d, so[0], so[1]).replace(/^\+/, '') : ''] : [])]; })).slice(0, 5), 'ten')
+          + (gy ? `<div class="cna-gy">${cnaE(cnaH('goiLay', {t: '\u0001'})).replace('\u0001', `<b>“${esc(tenB(gy))}”</b>`)}${cc ? `<em>${cnaE(cnaC('canCu', {c: cc}))}</em>` : ''}</div>` : ''),
+        nut: (m, k) => [layB(m), kq(k), 'hd'], a: cnaH(trangs ? 'lechTrang' : 'lechBang', {n: bdhDem(b.length), m: bdhDem(u.ngay_lich_lech || u.ngay_lech)}).split('.')[0] + ':', b: (m, c) => cnaThuong(c)}; }
+    const giong = !hang && u.ngay_lech === 0;
+    const coDon = u.dong_mau.some(x => x.hang.some(y => y.so_don != null)), hien = qc ? ['quangcao'] : coDon ? ['gmv', 'so_don'] : ['gmv'], o = (y, f) => y[f] == null ? '' : f === 'so_don' ? bdhNghin(y[f], 0) : cnaSo(d, {tien: y.tien, so: y[f]});
+    const bang = hang ? cnaBg(['!' + CHU_CNA.hang, '!' + cnaTruong('ngay'), ...(ten === (u.dong_mau[0] || {}).ten ? [] : ['!' + CHU_CNA.cShop]), ...hien.map(f => f === 'quangcao' ? CHU_CNA.cQc : cnaTruong(f))], u.dong_mau.flatMap(x => x.hang.map(y => [String(y.hang), cnaKy(x.ngay), ...(ten === x.ten && !(u.so_shop > 1) ? [] : [x.ten]), ...hien.map(f => o(y, f))])).slice(0, 5))
+      : cnaBg(['!' + cnaTruong('ngay'), ...b.slice(0, 3).map(x => (qc ? CHU_CNA.cQc : 'GMV') + '\n' + (trangs ? cnaH('trangN', {t: tenB(x)}) : tenB(x)))], u.dong_mau.slice(0, 3).map(x => [cnaKy(x.ngay), ...b.slice(0, 3).map(z => { const y = x.hang.find(w => w.ma === z.ma); return y ? o(y, qc ? 'quangcao' : 'gmv') : ''; })]), 'ten');
+    return {ten: 'CH16', hoi: hang ? cnaH(qc ? 'nhieuHangQ' : haiCau ? 'nhieuHangD' : 'nhieuHang', {s: ten, n: ng}) : cnaH(trangs ? 'trungTrang' : 'trungTrangB', {s: ten, n: bdhDem(b.length)}), phu: cnaNoi([ten && qc && hang ? ten : '', hang ? '' : cnaH('nGiong', {n: ng}), u.ngay_lech ? cnaH('nLech', {n: bdhDem(u.ngay_lech)}) : '', u.tu ? cnaKh(u.tu, u.den) : '']), bang,
+      nut: (m, k) => m === 'dau' ? [CHU_CNAH.layDau, kq(k)] : m === 'cuoi' ? [CHU_CNAH.layCuoi, kq(k)] : m === 'cong' ? [CHU_CNAH.congHang, kq(k)] : [layB(m), kq(k), 'hd'], ...(giong ? {b: (m, c) => cnaThuong(c)} : {}), a: giong ? cnaH(trangs ? 'giongHet' : 'giongHetB', {n: bdhDem(b.length)}) : hang ? `${qc ? 'Quảng cáo' : 'Doanh số'} ${ten}, ${ng} ngày nhiều hàng:` : `${ten}, ${ng} ngày có ở ${bdhDem(b.length)} ${trangs ? 'trang tính' : 'bảng'}:`}; }};
+const cnaGhep = (...x) => x.filter(Boolean).join(' ');
+function cnaHoiSoGo(d, q) {   // số đã gõ nay hiểu được 02 cách, vì đơn vị hoặc nghĩa cột đổi sau đó
+  const u = q.dulieu, ds = u.so_go, x = ds[0], mot = u.so_o === 1, v = cnaSoF(d, x.truong, x.moi).replace(/,0+$/, ''), n = bdhDem(u.so_o), dv = q.ly === 'don_vi_khac', lai = u.lai || {}, he = {1000: 'nghìn', 1000000: 'triệu', 1000000000: 'tỷ'}[lai.he_so], tien = x.moi.tien === 'VND' ? 'đồng' : x.moi.tien, tienF = ds.every(y => y.moi.tien) && (!lai.truong || CNA_COT_LECH[lai.truong] || /^qc_/.test(lai.truong));
+  const du = cnaGhep(v, tien), theo = cnaGhep(v, he, tien), k = dv ? 'goDv' : tienF ? 'goCot' : 'goLoai';
+  return {ten: 'CH12g', hoi: cnaH(dv && !he && !mot ? 'goDvNao' : k + (mot ? '' : 'N'), {v, a: du, b: theo, n, d: he}), phu: !dv ? cnaH('goCotP', {c: u.cot_go.join(', '), f: lai.truong ? cnaThuong(cnaTruong(lai.truong)) : CHU_CNAH.goCotK}) : he ? cnaH('goDvP', {c: cnaTruong(x.truong), d: he}) : '', bang: cnaBgGo(d, ds.slice(0, 4)),
+    nut: m => [m === 'go_du' ? mot ? du : CHU_CNAH.ghiDu : m === 'go_theo' ? mot ? theo : 'Theo ' + he : cnaTruong(m === 'go_doi' ? lai.truong : x.truong)], a: cnaH(mot ? 'goA' : 'goAN', {v, n})}; }
+const cnaCho = q => !q.traloi || q.con_lai > 0;   // câu còn phải trả lời, kể cả câu gõ mới xong một phần
+const cnaTra = (d, q) => CNA_CAU[q.ma](d, q, bdhDem(q.con_lai || q.so_dong));
+// ---- "Chờ xác nhận: …": số dòng trước, chỗ chưa rõ sau (QĐ955) → [chữ chính, dòng nhỏ]; `so`, `kh` = phần còn chờ khi câu đã trả lời một phần
+const cnaBaoCot = d => (d.bao || []).filter(b => b.ma === 'cot_cho' && b.so);   // cột nằm lại trong tệp: {trang, cot, tieu_de, so_dong, tong, tien, cau}
+function cnaTong(d, q) {   // tổng tiền của cột đang hỏi; cột không phải tiền thì không nêu; các trang khác loại tiền thì mỗi loại 01 số, không cộng chung
+  const u = q.dulieu; if ((u.tong_ds || []).length) return cnaC('tongX', {t: u.tong_ds.map(x => cnaChu(x.tong, x.tien || 1) + (x.tien ? ' ' + x.tien : '')).join(' · ')});
+  const b = cnaBaoCot(d).filter(x => x.them.cau === q.id || (q.cung || []).includes(x.them.cau)).map(x => x.them), ds = u.tong != null ? [u] : b.filter(x => x.tong != null), t = ds.length && ds[0].tien || null; if (!ds.length || ds.some(x => (x.tien || null) !== t) || !t && cnaKhoan(d, q) !== CHU_CNAH.kTien) return '';
+  return cnaC('tongX', {t: cnaChu(ds.length > 1 ? String(Math.round(ds.reduce((a, x) => a + Number(x.tong), 0) * 1e4) / 1e4) : ds[0].tong, t || 1) + (t ? ' ' + t : '')}); }
+function cnaXnCot(q, n) {   // câu chỉ nghi một số cột: phần chờ nêu tên cột, không ghi cả hàng của shop (QĐ956, QĐ1010); GMV/đơn lệch thì nêu 02 cột đem chia
+  const u = q.dulieu, lech = q.ma !== 'CH14' && (q.ly === 'lech_co' || q.ly === 'mot_don_nho'), ds = !lech ? [] : cnaGom(((u.cot_lech || []).length ? u.cot_lech : [{truong: 'gmv_don'}]).flatMap(x => x.truong === 'gmv_don' ? [CNA_COT_LECH.gmv, cnaTruong('so_don')] : [CNA_COT_LECH[x.truong] || cnaTruong(x.truong)]), x => x);
+  if (q.ly === 'qc_tong' && (u.cac_cot || []).length && !(u.cho_cot || []).length) return bmcChu(CHU_CNA.cx.qc, {n, m: bdhDem(u.cac_cot.length)});
+  const c = (u.cho_cot || []).length ? cnaCatDs(u.cho_cot.map(x => x.truong ? CNA_COT_LECH[x.truong] || cnaTruong(x.truong) : String(x.tieu_de || cnaH('cotX', {c: x.cot})))) : lech ? cnaCatDs(ds) : cnaTenCot(q) || q.ma === 'CH14' && (u.tieu_de || 'GMV'); return c ? bmcChu(CHU_CNA.cx.cotK, {n, c}) : cnaDem(q, n); }
+const cnaCatDs = (ds, het) => ds.slice(0, 4).join(', ') + (ds.length > 4 || het > ds.length ? '…' : '');
+function cnaXn(d, q, so, kh) {
+  const u = q.dulieu, X = CHU_CNA.cx, n = bdhDem(so || q.con_lai || q.so_dong), o = (k, y) => bmcChu(X[k], {n, ...y}), k_ = kh || cnaKh(u.tu, u.den), tr = cnaTr(u.trang), cot = String(u.tieu_de || cnaH('cotX', {c: u.cot})), nh = x => `“${x}”`, dong = cnaDem(q, n), mau = u.dong_mau || [], hang = u.hang || (u.hang_mau || []).map(x => x.hang), hs = u.so_hang || q.so_dong;
+  const cho = hang.length ? hang.length > 2 && hang.length === hs && hang[hs - 1] - hang[0] === hs - 1 ? cnaHangKh(hang) : cnaCatDs(hang.map(h => cnaH('hangH', {h})), hs) : '';      // tệp gửi vài hàng mẫu thì thêm dấu ba chấm
+  const tenL = (t, y) => { t = String(t || ''); const [a, k] = t.length < 25 ? [t.replace(/ /g, '\u00a0'), '\u00a0'] : [t, ' ']; return y ? a + (a && k) + y : a; };      // tên shop ngắn đứng liền số theo sau
+  const oCot = (...p) => [cnaXnCot(q, n), cnaHoa(cnaNoi(p))], tepGhi = cnaTienCau(q) && `${CHU_CNAH.tepGhi} ${cnaTienCau(q)}`;
+  const theoShop = () => cnaGom(mau, x => x.ten).map(x => tenL(x.ten, mau.filter(y => y.ten === x.ten).map(y => cnaKy(y.ngay)).join(', '))).join(' · ') + (mau.length && mau.length < q.so_dong ? '…' : '');
+  if (q.ma === 'CH1') return [tr ? o('trang', {t: tr}) : dong, k_];
+  if (q.ma === 'CH2') { if (q.ly === 'quangcao') { const qc = cnaGom(u.qc, x => (x.trang || '') + '!' + x.cot), t = cnaGom(qc.map(x => cnaTr(x.trang)).filter(Boolean), x => x), ten = qc.map(x => nh(x.tieu_de || cnaH('cotX', {c: x.cot}))), s = d.so_shop === 1 && mau[0] && mau[0].ten;
+      return [o(s && t.length > 1 ? 'qcShop' : 'qc', {m: bdhDem(qc.length), s}), t.length === 2 && qc.length === 2 ? bmcChu(X.haiTrang, {a: nh(t[0]), b: nh(t[1])}) : ten.length === 2 ? bmcChu(X.va, {a: ten[0], b: ten[1]}) : cnaCatDs(ten)]; }
+    const tong = cnaTong(d, q);
+    if (!cnaMoSan(q)) return [o('qc', {m: bdhDem((u.cac_cot || []).length)}), cnaNoi([cnaCacTrang(u, q), (u.cac_cot || []).map(x => cnaH('cotN', {c: x.cot})).join(', ')])];
+    return [q.ly === 'trung_ten' ? o('cotTrung', {x: u.cot, c: cot}) : u.tieu_de ? o('cot', {c: cot}) : o('cotK', {c: u.cot}), cnaNoi([cnaCacTrang(u, q), tong])]; }
+  if (q.ma === 'CH4') return [u.tieu_de ? o('cot', {c: cot}) : o('cotK', {c: u.cot}), cnaCacTrang(u, q)];      // QĐ998
+  if (q.ma === 'CH3') { const s = u.shop || []; if (q.ly === 'khac_khai') return oCot(tenL(u.khai.ten), bmcChu(X.tepKhai, {m: cnaGhiKhac(u).join(', '), k: u.khai.tien}));
+    const khong = s.length ? (q.con_lai || q.so_dong) - s.reduce((a, x) => a + x.so_dong, 0) : 0;      // máy chủ không liệt kê dòng trống tên shop: nêu riêng để cộng đủ (QĐ955)
+    return s.length === 1 && khong <= 0 ? oCot(tenL(s[0].ten || s[0].ten_tep), tepGhi, X.chuaTien) : oCot(tepGhi, X.chuaTien, s.slice(0, 4).map(x => tenL(x.ten || x.ten_tep, cnaC('nDong', {n: bdhDem(x.so_dong)}))).join(' · ') + (s.length > 4 ? '…' : '') + (khong > 0 ? ' · ' + bmcChu(X.trongShop, {n: bdhDem(khong)}) : '')); }
+  if (q.ma === 'CH5' && (u.kieu === 'thieu_nam' || u.kieu === 'dao')) return [u.tieu_de ? o('cot', {c: cot}) : u.cot ? o('cotK', {c: u.cot}) : dong, cnaCatDs(cnaGom((u.mau || []).map(x => String(x.chu)), x => x), hs)];      // ngày thiếu năm, ngày và tháng viết lẫn (QĐ956, QĐ998)
+  if (q.ma === 'CH5') { const s = u.shop && u.shop.ten, ng = (u.ngay || []).map(x => cnaNg(x)); return [s ? o('cua', {s}) : dong, ng.length ? cnaCatDs(ng, u.so_ngay) : cnaCatDs((u.khoang || []).map(x => cnaKh(x.tu, x.den)), u.khoang ? u.so_ngay : 0)]; }
+  if (q.ma === 'CH6') return [o(u.thieu === 'shop' ? 'trongShop' : 'trongNgay'), cnaHoa(cho)];
+  if (q.ma === 'CH7') return [o(u.cong || q.ly === 'tong' ? 'tong' : 'ngoai'), cnaHoa(cnaNoi([tr && cnaH('trang', {t: tr}), cho]))];
+  if (q.ma === 'CH8') { const cu = (u.shop || []).find(x => x.ngung && String(x.ten) === String(u.ten_tep)) || (u.shop || []).find(x => x.ngung) || {}; return q.ly === 'da_ngung' ? [o('cua', {s: cu.ten || u.ten_tep}), cnaNoi([k_, X.sauNgung])] : [o('cua', {s: nh(u.ten_tep)}), k_]; }
+  if (q.ma === 'CH9') return [o('cua', {s: (u.shop[0] || {}).ten || u.ten_tep}), X.chuaCt];
+  if (q.ma === 'CH10') return [o('cua', {s: u.ten}), cnaNoi([k_, X.som])];
+  if (q.ma === 'CH11') { if (q.ly === 'qc_tong') return oCot(theoShop()); if (q.ly === 'lech_co' || q.ly === 'mot_don_nho') { const g = cnaLechCo(d, q); return oCot(tenL(u.ten), tepGhi, (g.ds.length === 1 && g.ds[0].truong === 'gmv_don' ? CNA_COT_LECH.gmv_don + ' ' : '') + bmcChu(X[g.k], {l: g.l})); }
+    return oCot(X[{don_0: 'don0', huy_qua_don: 'don'}[q.ly] || 'huy'], theoShop()); }
+  if (u.so_go) return [o('cotK', {c: q.ly === 'don_vi_khac' ? cnaTruong(u.so_go[0].truong) : u.cot_go.join(', ')}), ''];
+  if (q.ma === 'CH14') { const dv = q.chon.some(x => x.ma === 'theo_o' || x.ma === 1000000) ? X.donViK : X.donVi; return oCot(tenL(u.ten_shop), dv); }
+  if (q.ma === 'CH16') { const nS = u.so_shop || new Set(mau.map(x => x.shop)).size, s = nS > 1 ? cnaH('nShop', {n: bdhDem(nS)}) : (mau[0] || {}).ten || '', ngay = (x, f) => mau.slice(0, 4).map(f).join(x) + (mau.length > 4 || u.so_ngay > mau.length ? '…' : '');
+    if (q.ly === 'hang') { const hai_ = d.cau.filter(x => x.ma === 'CH16' && x.ly === 'hang').length > 1; return [o(!hai_ ? 'cua' : u.nhom === 'quangcao' ? 'haiQc' : 'haiDs', {s}), hai_ ? ngay(', ', x => cnaKy(x.ngay)) : ngay(' · ', x => bmcChu(X.coHang, {d: cnaKy(x.ngay), n: bdhDem(x.hang.length)}))]; }
+    const l = mau.filter(x => (x.lech || []).length); if (u.ngay_lech && l.length) return [bmcChu(X.lech, {n: bdhDem(u.ngay_lech)}), l.slice(0, 4).map(x => `${x.ten} ${cnaKy(x.ngay)}`).join(' · ') + (u.ngay_lech > Math.min(4, l.length) ? '…' : '')];
+    const t = cnaGom((u.bang || []).flatMap(x => (x.trang || []).map(cnaTr)).filter(Boolean), x => x); return [o('cua', {s}), t.length === 2 ? bmcChu(X.haiTrang, {a: nh(t[0]), b: nh(t[1])}) : t.length ? cnaH('trang', {t: cnaCatDs(t.map(nh))}) : k_]; }
+  return [dong, '']; }
+const cnaCxd = (c, k) => `<span class="cna-cxd">${cgnI('triangle-alert', 'var(--xem)')}<span>${cnaE(cnaC(k || 'cxn', {c}))}</span></span>`;
+function cnaCx(d, q) {   // nút "Ghi nhận phần đã rõ": chỉ hiện khi tệp còn số đã rõ để ghi (`con_ro`)
+  const i = q.chon.findIndex(x => x.ma === 'de_cho'); if (i < 0 || q.ma === 'CH12' && !q.dulieu.so_go || q.con_ro !== true || (q.traloi || {}).chon === 'de_cho') return ''; const [a, b] = cnaXn(d, (q.dulieu.cho_cot || []).length ? {...q, dulieu: {...q.dulieu, cho_cot: []}} : q);   // cột đã để chờ ở câu gõ trước không phải phần nút này để chờ
+  return `<div class="cna-cx"><button type="button" class="btn btn-phu" data-cna-cau="${esc(q.id)}" data-cna-chon="${i}">${cnaE(CHU_CNA.ghiRo)}</button>${cnaCxd(a)}${b ? `<em>${cnaE(b)}</em>` : ''}</div>`; }
+// ---- các phần đang chờ xác nhận: máy chủ đếm và gộp (`cho`), màn chỉ hiện; chân trang và danh sách lần nạp dùng chung 01 hàm chữ (QĐ955, QĐ957)
+function cnaChoChu(x) {
+  const X = CHU_CNA.cx, n = bdhDem(x.so_dong), o = (k, y) => bmcChu(X[k], {n, ...y}), t = cnaTr(x.trang);
+  if ((x.cac_cot || []).length) return cnaXnCot({ma: x.ma, ly: x.ly, dulieu: x}, n); if (x.so_cot) return o('qc', {m: bdhDem(x.so_cot)});
+  if (x.tieu_de || x.cot) return x.tieu_de ? o(x.ly === 'trung_ten' && x.cot ? 'cotTrung' : 'cot', {x: x.cot, c: x.tieu_de}) : o('cotK', {c: x.cot});
+  if (x.ma === 'CH1' && t) return o('trang', {t}); if (x.ma === 'CH3') return o('tien'); if (x.thieu) return o(x.thieu === 'shop' ? 'trongShop' : 'trongNgay');
+  if (x.ma === 'CH7') return o(x.cong || x.ly === 'tong' ? 'tong' : 'ngoai');
+  const s = x.so_shop > 1 ? cnaH('nShop', {n: bdhDem(x.so_shop)}) : x.shop && x.ma === 'CH8' && x.ly !== 'da_ngung' ? `“${x.shop}”` : x.shop; return s ? o('cua', {s}) : cnaDem(x, n); }
+const cnaChoGop = (ds, toiDa) => ds.length > toiDa ? cnaC('cxnCau', {n: bdhDem(ds.reduce((a, x) => a + (x.so_cau || 1), 0))}) : ds.map(cnaChoChu).join(' · ');
+function cnaKhoanCho(d, x) {   // câu hỏi cột tiền: cột đã gõ là khoản phần mềm chưa có chỗ ghi: sau khi áp dụng, sau khi ghi vẫn nêu cột, khoản, tổng như lúc xem trước (QĐ956)
+  const q = (d.cau || []).find(y => y.id === x.cau), g = q && q.ma === 'CH2' && !cnaCho(q) ? cnaDaGo(d, q) : [], h = g.flatMap(y => y.hieu || []).filter(y => y.ma === 'de_cho'), so = h.reduce((a, y) => a + y.so_dong, 0);
+  if (!h.length || !h.every(cnaChuaCho) || so < x.so_dong || (x.so_cau || 1) > 1) return '';
+  const y = g.filter(z => (z.hieu || []).some(cnaChuaCho)), b = x.so_dong < q.so_dong && (cnaBaoCot(d).find(z => z.them.cau === q.id && z.them.so_dong === x.so_dong) || {}).them;      // chỉ một phần cột nằm lại: tổng của đúng các hàng đó, máy chủ không trả thì nêu là chờ xác nhận
+  return b || b === false ? cnaKhoanChu(d, b ? {...q, dulieu: {...q.dulieu, tong: b.tong, tien: b.tien, tong_ds: b.tong_ds}} : q, y.length === 1 ? y[0].goc : '', true) : ''; }
+function cnaTienCho(d) {   // loại tiền chưa ghi được: phần riêng, không nằm trong `cho`
+  const ds = ((d.bao || []).find(b => b.ma === 'tien_chua_ghi' && b.so) || {them: {dong: []}}).them.dong;
+  return cnaGom(ds, x => x.tien).map(m => { const g = ds.filter(x => x.tien === m.tien), nS = new Set(g.map(x => x.shop)).size; return bmcChu(CHU_CNA.cx.tienMa, {n: bdhDem(g.reduce((a, x) => a + x.so_dong, 0)), s: nS > 1 ? cnaH('nShop', {n: bdhDem(nS)}) : g[0].ten || cnaH('nShop', {n: bdhDem(1)}), m: m.tien}); }); }
+// ---- kết luận của câu đã trả lời: "Cột GMV là: giá trị hoàn"
+function cnaKl(d, q, c) {
+  const t = q.traloi || {}, m = t.chon, k = q.chon.find(x => x.ma === m), a = c.a || c.hoi;
+  const go = cnaXepNgay(cnaDaGo(d, q).flatMap(x => x.hieu)).map(h => cnaOp(d, q, h)).filter((x, i, ds) => x && ds.indexOf(x) === i).join(', ');
+  if (go && m !== 'tudo') { const [, b] = cnaKl(d, {...q, traloi: {...t, them: {...t.them, tudo: null}}}, c); return [a, go + ', còn lại ' + b]; }      // gõ 01 phần, phần còn lại bấm nút
+  if (m === 'de_cho') return [a, CHU_CNA.deChoT]; if (m === 'tudo') return [a, go || CHU_CNA.cauGo];
+  if (m === 'theo_shop') return [c.aS || a, Object.entries(t.them || {}).map(([s, x]) => s + ' ' + (x === 'de_cho' ? CHU_CNA.deChoT : x)).join(' · ')];
+  const chu = () => { const n = c.nut(m, k && k.ketqua); return c.b ? c.b(m, n[0], t.them) : (n[0] + (n[1] ? ' ' + n[1] : '')).replace(/^\p{Lu}(?=\p{Ll})/u, x => q.ma === 'CH8' || q.ma === 'CH3' ? x : x.toLowerCase()); };
+  if (k) return [a, chu()]; let b; try { b = String(chu()); } catch (e) { b = ''; }      // câu trả lời cũ nay không còn trong các nút: vẫn ra chữ của nút, không có chữ thì không để lộ mã của máy
+  return [a, !b || /undefined|^[a-z_]+$|[a-z]_[a-z]/.test(b) ? CHU_CNA.cauGo : b]; }
+// ---- câu gõ tự do (QĐ915): câu "Cách hiểu" do máy ghép từ thao tác, không hiện chữ AI viết
+const cnaXepNgay = ds => { const t = h => (h.khoang || {}).tu || '9'; return ds.map((h, i) => [h, i]).sort(([a, i], [b, j]) => t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : i - j).map(([h]) => h); };      // các ý đã gõ xếp theo ngày; ý không nêu ngày đứng sau, giữ thứ tự gõ
+const cnaDaGo = (d, q) => ((q.traloi || {}).them || {}).tudo ? q.traloi.them.tudo.map(i => (d.da_go || {})[i]).filter(Boolean) : [];
+const cnaCotPhan = (d, h, k) => { const ma = k && k[0] === 'p' ? k.slice(2).split(',').map(m => parseInt(m.slice(1), 10)) : null;   // các cột của phần mà thao tác nói tới
+  return d.phan.filter(p => (!(h.cho || {}).trang || (p.trang || []).includes(h.cho.trang)) && (!ma || ma.includes(parseInt(p.ma.slice(1), 10)))).flatMap(p => p.cot || []); };
+function cnaCotGo(d, q, h, k) {   // tên cột trong tệp mà thao tác nói tới
+  const x = cnaCotPhan(d, h, k).find(y => y.cot === h.cot && y.tieu_de); return x ? String(x.tieu_de) : q && q.dulieu ? cnaTieuCot(d, q, h.cot) : cnaH('cotX', {c: h.cot}); }
+const cnaCuaShop = t => t ? cnaC('cuaShop', {t}) : '';
+const cnaDonVi = () => ({1: CHU_CNAH.ghiDu, 1000: CHU_CNAH.theoNghin, 1000000: CHU_CNAH.theoTrieu, 1000000000: CHU_CNA.op.ty});
+function cnaOp(d, q, h, k_) {   // 01 thao tác → chữ ngắn
+  const O = CHU_CNA.op, g = h.khoang || {}, k = g.tu ? cnaKh(g.tu, g.den) : '', o = (x, y) => bmcChu(O[x], y).trim(), nho = CHU_CNAH;
+  if (h.ma === 'shop' || h.ma === 'dien_trong' && h.ten_shop) return `${h.ten_shop.length < 25 ? h.ten_shop.replace(/ /g, '\u00a0') + '\u00a0' : h.ten_shop + ' '}${k}`.trim(); if (h.ma === 'de_cho') return o('de_cho', {k: ((h.cho || {}).cot ? cnaH('cotN', {c: `“${cnaCotGo(d, q, {...h, cot: h.cho.cot}, k_)}”`}) + ' ' : '') + k}); if (h.ma === 'hang') return o(h.lay ? 'lay' : 'bo', {k});
+  if (h.ma === 'dien_trong') return h.ngay ? cnaNg(h.ngay) : nho.nhuTren; if (h.ma === 'chon') { const c = q && q.chon && q.chon.find(x => x.ma === h.chon); return h.chon === 'de_cho' ? CHU_CNA.deChoT : c ? cnaKl(d, {...q, traloi: {chon: h.chon}}, cnaTra(d, q))[1] : ''; }
+  if (h.ma === 'lay_tong_loai' || h.ma === 'lay_cot_tong') return cnaThuong(nho[h.ma === 'lay_cot_tong' ? 'layTong' : 'layLoai']); if (h.ma === 'lay_so_tep') return O.so_tep;
+  if (h.ma === 'phan_la') return h.loai === 'doi_chieu' ? O.doi_chieu : h.loai === 'bo_qua' ? cnaThuong(nho.khongPhai) : cnaThuong(h.loai === 'chiso_shop_ngay' ? cnaC('pBan', {k: CHU_CNA.kNgay}) : CHU_CNA.loaiPhan[h.loai] || '');
+  if (h.ma === 'nghia_cot' && q && cnaMoSan(q) && q.dulieu.cot === h.cot) return cnaThuong(h.truong === 'khong_dung' ? CHU_CNA.tdBo : h.truong === 'qc_chung' ? CHU_CNA.vao.quangcao_tieu : cnaTruong(h.truong));      // câu hỏi đã nêu tên cột
+  if (h.ma === 'nghia_cot') return o('cot', {c: `“${cnaCotGo(d, q, h, k_)}”`, f: cnaThuong(h.truong === 'khong_dung' ? O.khong_dung : cnaTruong(h.truong))});
+  if (h.ma !== 'cach_doc') return ''; const n = cnaDonVi(), kd = {ngay: nho.tungNgay, tuan_dau: nho.caTuan, tuan_cuoi: nho.caTuan, thang: nho.caThang};
+  return [h.tien && o('tien', {v: h.tien}), h.he_so && cnaThuong(n[h.he_so]), h.kieu_so && O[h.kieu_so], h.thu_tu && cnaThuong(nho[h.thu_tu]), h.nam && o('nam', {v: h.nam}), h.ky_dai && cnaThuong(kd[h.ky_dai])].filter(Boolean).join(', '); }
+const cnaBgTd = (dau, dong, cuoi) => `<table class="cna-bg td"><thead><tr>${dau.map(t => `<th${/^!/.test(t) ? ' class="tr"' : ''}>${cnaE(t.replace(/^!/, ''))}</th>`).join('')}</tr></thead><tbody>${dong.map((h, i) => `<tr${cuoi && i === dong.length - 1 ? ' class="c"' : ''}>${h.map((x, k) => cnaO(x, /^!/.test(dau[k])).replace('class="tr trong"', 'class="tr"')).join('')}</tr>`).join('')}</tbody></table>`;
+const cnaThuNgay = t => (t.thu || []).map((y, i) => [y, i]).sort(([a, i], [b, j]) => (a.tu || '9') < (b.tu || '9') ? -1 : (a.tu || '9') > (b.tu || '9') ? 1 : i - j).map(([y]) => y);   // xếp theo ngày
+function cnaTdKhoan(d, t, q, h) {   // CH1, CH2: khoản, shop, ngày, số dòng, số tiền mà phần mềm sẽ ghi (QĐ953)
+  const thu = cnaThuNgay(t), cot = [...new Set(h.filter(x => x.ma === 'nghia_cot' && x.truong !== 'khong_dung').map(x => x.truong))], khong = h.find(x => x.ma === 'nghia_cot' && x.truong === 'khong_dung'), ten = f => f === 'qc_chung' ? CHU_CNA.vao.quangcao_tieu : cnaTruong(f), so = (y, f) => y.tien.filter(z => z.truong === f), phu = y => cnaNoi([y.ten, y.tu && cnaKh(y.tu, y.den)]), GHI = ['chiso_shop', 'quangcao_tieu'];
+  const uu = y => (y.ghi_vao === 'quangcao_tieu' ? ['qc_chung', 'qc_gmvmax', 'qc_cads'] : ['gmv', 'so_don', ...y.tien.map(z => z.truong)]).find(f => so(y, f).length); let ds = [];      // [khoản, dòng dưới, số dòng, các số, trường, màu]
+  if (cot.length) ds = cot.flatMap(f => thu.filter(y => so(y, f).length).map(y => [ten(f), phu(y), y.so_dong, so(y, f), f]));
+  else if (khong) ds = [[CHU_CNA.tdBo, '', khong.so_dong || q.so_dong, [], '', '--phu']];
+  else if (q.ma === 'CH2') { const g = thu.filter(y => GHI.includes(y.ghi_vao)), f = g.map(uu).find(Boolean), co = g.filter(y => so(y, f).length); if (f) ds = [[ten(f), '', co.reduce((a, y) => a + y.so_dong, 0), cnaGom(co.flatMap(y => so(y, f)), z => z.tien).map(z => ({...z, so: co.flatMap(y => so(y, f)).filter(w => w.tien === z.tien).reduce((a, w) => a + w.so, 0)})), f]]; }
+  else ds = thu.map(y => { const f = GHI.includes(y.ghi_vao) && uu(y); return f ? [ten(f), phu(y), y.so_dong, so(y, f), f] : y.ghi_vao === 'bo' ? [CHU_CNA.tdBo, phu(y), y.so_dong, [], '', '--phu'] : y.ghi_vao === 'de_cho' ? [CHU_CNA.tdGc, phu(y), y.so_dong, [], '', '--xem'] : [CHU_CNA.vao[y.ghi_vao] || CHU_CNA.cho, phu(y), y.so_dong, [], '']; });
+  if (!ds.length) return ''; const f_ = [...new Set(ds.map(x => x[4]).filter(Boolean))], tien = cnaGom(ds.flatMap(x => x[3]).map(z => z.tien).filter(Boolean), x => x), cs = f_.length > 0, dau = f_.every(f => CNA_TIEN.includes(f)) ? tien.length === 1 ? cnaC('soTienM', {m: tien[0]}) : CHU_CNA.gSoTien : f_.length === 1 ? cnaTruong(f_[0]) : CHU_CNA.sl, viet = a => a.map(z => cnaSoF(d, z.truong || f_[0], z) + (tien.length > 1 && z.tien ? '\u00a0' + z.tien : '')).join(' · ');
+  const cong = ds.length > 1 && f_.length < 2 ? [[CHU_CNA.tong, bdhNghin(ds.reduce((a, x) => a + x[2], 0), 0), ...(cs ? [viet((tien.length ? tien : [null]).map(m => ({tien: m, so: ds.flatMap(x => x[3]).filter(z => (z.tien || null) === m).reduce((a, z) => a + z.so, 0)})))] : [])]] : [];
+  return cnaBgTd(['!' + CHU_CNA.gv, CHU_CNA.hang, ...(cs ? [dau] : [])], [...ds.map(x => [{html: `<b${x[5] ? ` style="color:var(${x[5]})"` : ''}>${cnaE(x[0])}</b>${x[1] ? `<br><span class="cna-kn">${cnaE(x[1])}</span>` : ''}`}, bdhNghin(x[2], 0), ...(cs ? [{html: `<b>${esc(viet(x[3]))}</b>`}] : [])]), ...cong], cong.length); }
+const cnaChuaCho = x => x.ly === 'chua_co_cho';
+function cnaKhoanChu(d, q, chu, du) {   // "cột “Số tiền”, tiền thuê kho, tổng 60,00 MYR": dùng chung lúc xem trước và ở chân trang
+  const u = q.dulieu, goc = String(chu || '').trim().replace(/[.\s]+$/, ''), cho = q.ma === 'CH1' ? cnaTr(u.trang) ? cnaThuong(cnaH('trang', {t: `“${u.trang}”`})) : '' : u.tieu_de ? cnaH('cotN', {c: `“${u.tieu_de}”`}) : cnaH('cotN', {c: u.cot});
+  const t = u.tong != null && !u.tien && !(u.tong_ds || []).length && u.tien_shop && cnaKhoan(d, q) === CHU_CNAH.kTien ? {...q, dulieu: {...u, tien: u.tien_shop}} : q;      // cột tiền không ghi loại tiền: loại tiền máy chủ đã hiểu cho các hàng đó
+  return [cho, goc.length <= 40 && !/[\n,.;“”]/.test(goc) ? cnaThuong(goc) : '', q.ma === 'CH2' && du ? cnaTong(d, t) : ''].filter(Boolean).join(', '); }
+function cnaChuaGhi(d, t, q, h) {   // khoản phần mềm chưa có chỗ ghi: chỉ cột đó nằm lại, các số khác vẫn ghi (QĐ956)
+  const dem = f => h.filter(x => x.ma === 'de_cho' && f(x)).reduce((a, x) => a + x.so_dong, 0), so = dem(cnaChuaCho), con = dem(x => !cnaChuaCho(x)), bo = cnaDaGo(d, q).flatMap(y => y.hieu || []).filter(y => y.ma === 'hang' && y.lay === false).reduce((a, y) => a + y.so_dong, 0), goc = (t.chuoi || []).length > 1 ? '' : t.goc.trim().replace(/[.\s]+$/, ''), xn = con ? `<div class="cna-cx">${cnaCxd(cnaXn(d, q, con)[0])}</div>` : ''; if (!so) return xn;      // không có mã lý do là đang chờ xác nhận (QĐ955)
+  return `<div class="cna-cx">${cnaCxd(cnaKhoanChu(d, q, goc, so >= q.so_dong - bo), 'chuaGhiC')}<em>${cnaE(CHU_CNA.tdKoC)}</em></div>` + xn; }
+function cnaTdThu(d, v, t, p) {   // số sẽ ghi nếu nhận câu gõ: mỗi nơi ghi vào 01 hàng
+  const ds = cnaThuNgay(t), co = new Set(ds.flatMap(y => y.tien.map(x => x.truong))), qc = ['qc_gmvmax', 'qc_cads', 'qc_chung'].filter(f => co.has(f)), nhieu = new Set(ds.flatMap(y => y.tien.map(x => x.tien)).filter(Boolean)).size > 1;
+  if (!co.size && ds.length < 2) return ''; const doi = (t.hieu || []).filter(h => h.ma === 'nghia_cot').map(h => h.truong).filter(f => co.has(f)), cot = (doi.length ? doi : co.has('gmv') ? ['gmv'] : qc.length ? qc : co.has('so_don') ? ['so_don'] : []).slice(0, v.gon ? 2 : 3);
+  const so = (y, f) => { const x = y.tien.filter(z => z.truong === f); return x.map(z => cnaSoF(d, f, z) + (nhieu && z.tien ? '\u00a0' + z.tien : '')).join(' · '); }, mau = (c, m) => ({html: `<span style="color:var(${m});font-weight:600">${cnaE(c)}</span>`});
+  const ten = y => y.ghi_vao === 'de_cho' ? mau(CHU_CNA.tdGc, '--xem') : y.ghi_vao === 'bo' ? mau(CHU_CNA.tdBo, '--phu') : y.ghi_vao === 'doichieu' || y.ghi_vao === 'giu_goc' ? cnaNb(CHU_CNA.vao[y.ghi_vao]) : y.ten ? { html: cnaTen(y.ten) + (y.ghi_vao === 'quangcao_tieu' && ds.some(z => z.ghi_vao === 'chiso_shop' && z.shop === y.shop) ? ' · ' + cnaE(CHU_CNA.cQc) : '') } : mau(CHU_CNA.cho, '--xem');
+  const ng = p && doi.length ? () => [] : x => [x];
+  return cnaBgTd(['!' + CHU_CNA.gv, ...ng('!' + CHU_CNA.cNgay), CHU_CNA.hang, ...cot.map(f => f === 'gmv' ? 'GMV' : cnaTruong(f))], [...ds.map(y => [ten(y), ...ng(y.tu ? cnaKh(y.tu, y.den) : ''), bdhNghin(y.so_dong, 0), ...cot.map(f => so(y, f))]), [CHU_CNA.tong, ...ng(''), bdhNghin(t.tong.so_dong, 0), ...cot.map(f => so(t.tong, f))]], 1); }
+const cnaSoGo = (d, ds) => (ds || []).map((y, i) => {   // số gõ thay số trong tệp (QĐ1005): [dòng, cột, loại tiền, số trong tệp, số mới]; 02 ô trùng chữ thì nêu thêm trang tính, cột trong tệp
+  const cung = ds.filter((z, j) => j !== i && z.ten === y.ten && z.hang === y.hang && z.truong === y.truong), s = x => x ? cnaSoF(d, y.truong, x) : '–';
+  return [[cung.some(z => z.trang !== y.trang) && cnaTr(y.trang), y.ten, cnaH('hangH', {h: y.hang}), cung.some(z => z.trang === y.trang) && cnaC('cotO', {c: y.cot})].filter(Boolean), cnaTruong(y.truong), y.moi.tien || '', y.chu ? cgnChuO(String(y.chu)) : s(y.cu), s(y.moi)]; });
+const cnaSoTay = () => `<span class="cna-n st">${cnaE(CHU_CNA.stay)}</span>`;
+const cnaDongGo = ds => ds.map((x, i) => i ? cnaE(x).replace(/ /g, '\u00a0') : cnaTen(x)).join(', ');
+const cnaBgGo = (d, ds) => { const b = cnaBgTd(['!' + CHU_CNA.cDong, '!' + CHU_CNA.cCot, CHU_CNA.cTm, CHU_CNA.cMoi], cnaSoGo(d, ds).map(([a, c, m, cu, moi]) => [{html: cnaDongGo(a)}, {html: cnaE(c) + (m ? ` <span class="lt">(${esc(m)})</span>` : '')}, cu, {html: `<b>${esc(moi)}</b> ${cnaSoTay()}`}])); return cnaSoGo(d, ds).some(([a, , , cu, moi]) => a.some(x => x.length > 16) || cu.length > 10 || moi.length > 10) ? b.replace('cna-bg td', 'cna-bg td dgr') : b; };      // tên shop dài, số dài: điện thoại đưa tên shop lên hàng riêng
+const cnaDaGoSo = (d, ds) => cnaSoGo(d, ds).map(([a, c, m, cu, moi]) => `<div class="so3">${cnaDongGo([...a, cnaThuong(c)])}${m ? `\u00a0(${esc(m)})` : ''}: <b>${esc(cu)} → ${esc(moi)}</b> ${cnaSoTay()}</div>`).join('');
+const cnaTdDs = d => [d.tudo, ...(d.tudo_cho || [])].filter(Boolean);   // câu vừa gõ, rồi các chuỗi hỏi – đáp dở của câu khác (QĐ998)
+const cnaTdMay = (d, k) => cnaTdDs(d).find(t => (t.phan ? 'p:' + t.phan : 'q:' + t.cau) === k) || null;
+const cnaTdMo = (d, v, k) => v.nhap[k] !== undefined || !!cnaTdMay(d, k);   // `v.nhap` = chữ chưa gửi của từng ô
+function cnaTudo(d, v, k, q) {   // khối dưới hàng nút: các câu đã đáp, câu AI hỏi tiếp, ô gõ, cách hiểu
+  const o = v.nhap[k], t = cnaTdMay(d, k), san = !!q && cnaMoSan(q); if (o === undefined && !t && !san) return ''; const kh = esc(k), laP = k[0] === 'p', khoi = s => `<div class="cna-td">${s}</div>`, tt = t ? t.trangthai : '', suaLai = tt === 'cho_ap' && o !== undefined;
+  const du = t && t.chuoi || [], cuoi = du[du.length - 1], cap = tt === 'dang_hieu' ? [...du, {hoi: t.hoi && t.hoi.cau, goc: t.goc}] : suaLai ? du.slice(0, -1) : du, hoi = suaLai ? cuoi && cuoi.hoi && {cau: cuoi.hoi, goi_y: cuoi.goi_y || []} : t && t.hoi;      // sửa lại: chỉ thay câu trả lời cuối
+  const da = cap.length ? `<div class="cna-tg"><span>${cnaE(CHU_CNA.tdGo)}</span>${cap.map(x => `${x.hoi ? `<em>${cnaE(x.hoi)}</em>` : ''}<p>“${esc(x.goc.replace(/\n/g, ' · '))}”</p>`).join('')}</div>` : '', tb = c => `<div class="cna-tb">${cgnI('circle-alert', 'var(--xem)')}<span>${cnaE(c)}</span></div>`;
+  const nut = (l, ic, chu, a, tat) => `<button type="button" class="btn btn-${l}" ${a}${tat ? ' disabled' : ''}>${cgnI(ic, tat ? 'var(--phu)' : l === 'chinh' ? 'var(--chu-tren-nut)' : 'var(--chu)')}${cnaE(chu)}</button>`, sua = nut('phu', 'pencil', CHU_CNA.sua, `data-cna-tdsua="${kh}"`), h = t && t.hieu || [];
+  const goSo = t && t.so_doi || [];
+  if (tt === 'dang_hieu') return khoi(`${da}<div class="cna-bu"><span class="on" role="status">${cgnI('loader', 'var(--xanh-chu)')}${cnaE(CHU_CNA.tdDoc)}</span></div>`);
+  if (tt === 'cho_ap' && !suaLai) {
+    const cot = h.filter(x => x.ma === 'nghia_cot'), khac = h.filter(x => !['shop', 'de_cho', 'hang', 'nghia_cot'].includes(x.ma)).map(x => cnaOp(d, q, x, k)).filter(Boolean), cho = h.filter(x => x.ma === 'de_cho' && cnaChuaCho(x)).reduce((a, x) => a + x.so_dong, 0), dang = x => { const c = cnaCotPhan(d, x, k).find(y => y.cot === x.cot); return c ? cnaTruong(c.truong) : CHU_CNA.op.khong_dung; };
+    const khoan = san ? cnaTdKhoan(d, t, q, h) : '', lai_ = san ? cnaChuaGhi(d, t, q, h) : '';
+    return khoi(`${da}<div class="cna-t">${cnaE(CHU_CNA.hieu)}</div>${khac.length ? `<div class="hl">${cnaE(khac.join(', ').replace(/^\p{Ll}/u, x => x.toUpperCase()))}</div>` : ''}${khoan ? khoan : cot.length ? cnaBgTd(['!' + CHU_CNA.cotTep, '!' + CHU_CNA.dHieu, '!' + CHU_CNA.sThanh], cot.map(x => [cnaCotGo(d, q, x, k), cnaNb(dang(x)), {html: `<b>${cnaE(x.truong === 'khong_dung' ? CHU_CNA.op.khong_dung : cnaTruong(x.truong))}</b>`}])) : ''}${goSo.length ? cnaBgGo(d, goSo) : ''}${khoan || goSo.length && h.every(x => x.ma === 'so') ? '' : lai_ && !(t.thu || []).some(y => y.ghi_vao !== 'de_cho') ? '' : cnaTdThu(d, v, t, laP)}${lai_}`
+      + (t.khac_tep || []).map(x => tb(cnaC('gTienGo', {n: bdhDem(x.so_dong), s: cnaCuaShop(x.ten), a: x.tep, b: x.tien}))).join('') + (cho && !lai_ ? tb(CHU_CNA.tdKoC) : '') + (q && t.con_lai > 0 ? tb(cnaC('tdCon', {n: bdhDem(t.con_lai)})) : '') + `<div class="n">${nut('chinh', 'circle-check', CHU_CNA.apd, `data-cna-tdap="${kh}"`)}${sua}</div>`); }
+  const loi = tt === 'loi' ? t.loi_ma : '', dung = loi === 'chua_hieu', het = loi === 'het_hanmuc' && t.dung_lai_luc, khoa = het && Date.parse(t.dung_lai_luc) > Date.now(), chu = o !== undefined ? o : loi && !dung ? t.goc : '', duoi = laP ? 'P' : san ? 'M' : '';
+  const chuDung = !dung ? '' : cap.length < 2 ? CHU_CNA['tdNo' + duoi] : q && cnaCx(d, q) ? cnaC('tdDungM', {c: cnaPhanCho(d, q)}) : duoi ? CHU_CNA.tdDungP : cnaC('tdDung', {c: cnaPhanCho(d, q)});      // chưa đọc ra ý nào giữ câu QĐ989; đã hỏi – đáp mà chưa đủ: QĐ1002
+  return khoi(`${da}${da && (hoi || dung) ? '<hr>' : ''}${hoi ? `<b class="hl">${cnaE(hoi.cau)}</b>${hoi.goi_y.length ? `<div class="cna-gyn">${hoi.goi_y.map((x, i) => `<button type="button" data-cna-tdgoiy="${i}" data-k="${kh}"${khoa ? ' disabled' : ''}>${cnaE(x)}</button>`).join('')}</div>` : ''}` : ''}${dung ? tb(chuDung) : ''}<label class="cna-tl2">${cnaE(laP ? CHU_CNA.tdOp : CHU_CNA.tdO)}<textarea rows="2" maxlength="500" placeholder="${da ? '' : esc(CHU_CNA[laP ? 'tdMp' : san ? 'tdMm' : 'tdM'])}" data-cna-otd="${kh}">${esc(chu)}</textarea></label>${loi && !dung ? tb(loi === 'het_hanmuc' ? cnaC(laP || san ? 'tdHetP' : 'tdHet', {g: het ? cnaC('tdHetG', {g: gio(het) + (ngay(het) === ngay(homNay()) ? '' : ' ngày ' + ngay(het).slice(0, 5))}) : ''}) : CHU_CNA['tdLoi' + duoi]) : ''}<div class="n">${nut('chinh', 'send-horizontal', CHU_CNA.gui, `data-cna-tdgui="${kh}"${khoa ? ' data-cna-khoa' : ''}`, khoa || !chu.trim())}${san ? '' : `<button type="button" class="btn-chu" data-cna-tl="${kh}">${esc(CHU_CNA.dong)}</button>`}</div>`); }
+const cnaPhanCho = (d, q) => cnaXn(d, q)[0].replace(/^\S+\shàng\sở\s/, '');   // đúng cụm ở dòng "Chờ xác nhận": cột “DT2”, 06 hàng trống tên shop
+const cnaNoiCan = o => o === 'ten_tep' ? CHU_CNA.ccTen : o === 'ten_sheet' ? CHU_CNA.ccSheet : String(o);      // chỗ AI lấy căn cứ
+// ---- nút của câu
+function cnaNut(d, q, c, v) {
+  if (cnaMoSan(q)) return '';
+  const id = esc(q.id), chon = (q.traloi || {}).chon, ai = q.ai && !q.ai.can && q.ai.chon_san ? q.ai.chon : undefined, mo = !!v.khac[q.id];
+  const mot = (x, i) => { const [chu, kq, co, tg] = c.nut(x.ma, x.ketqua), goi = x.goiy || ai !== undefined && ai === x.ma ? CHU_CNA.goi : '', on = chon === x.ma && x.ma !== 'nam_khac', p = cnaNoi([goi, kq]);
+    if (co === 'nam') return `<button type="button" class="btn btn-phu tl" data-cna-nam="${id}" aria-expanded="${v.nam[q.id] !== undefined}">${cnaE(chu)}</button>`;
+    const dai = co === 't' && (chu.length + (p || '').length > 34 || tg), hd = co === 'hd' || !dai && (chu + (p || '')).length > 46;
+    return `<button type="button" class="btn btn-phu${dai ? ' cna-2t' : hd ? ' hd' : ''}" data-cna-cau="${id}" data-cna-chon="${i}"${chon !== undefined ? ` aria-pressed="${on}"` : ''}>${on ? cgnI('circle-check', 'var(--xanh-chu)') : ''}${dai ? `<span>${cnaE(chu)}</span>` : cnaE(chu)}${p ? ` <em>${dai ? cnaNb(p).split(' · ').map(s => `<i>${esc(s)}</i>`).join(' · ') : cnaE(p)}</em>` : ''}${tg ? `<em class="tg">${esc(tg)}</em>` : ''}</button>`; };
+  const ds = q.chon.map((x, i) => [x, i]).filter(([x]) => x.ma !== 'de_cho' && x.ma !== 'theo_shop').sort(([a], [b]) => (b.ma === 'theo_o') - (a.ma === 'theo_o')), cho = q.chon.findIndex(x => x.ma === 'de_cho'), chuCho = cho < 0 || q.ma !== 'CH12' || q.dulieu.so_go ? '' : `<button type="button" class="btn btn-phu" data-cna-cau="${id}" data-cna-chon="${cho}">${cnaE(c.nut()[0])} <em>${cnaE(c.nut()[1])}</em></button><button type="button" class="btn btn-phu" data-cna-lui>${cnaE(CHU_CNAH.chuaGhi)}</button>`;
+  const cuoi = chuCho + `<button type="button" class="btn btn-phu tl" data-cna-tl="q:${id}" aria-expanded="${cnaTdMo(d, v, 'q:' + q.id)}">${cnaE(CHU_CNA.tl)}</button>`;
+  const gonS = c.ds && !mo && chon === undefined, goiS = gonS ? ds.filter(([x]) => (c.san || []).includes(x.ma) || x.goiy || ai !== undefined && ai === x.ma) : [];      // shop gợi ý (nếu có) đứng trước, bấm "Shop khác" mới mở danh sách (QĐ921)
+  if (gonS) return `<div class="n">${goiS.slice(0, Math.max(2, (c.san || []).length)).map(([x, i]) => { const [t, p] = c.nut(x.ma); return `<button type="button" class="btn btn-phu${(t + (p || '')).length > 34 ? ' cna-2t' : ''}" data-cna-cau="${id}" data-cna-chon="${i}"><span>${cnaE(t)}</span>${p ? ` <em>${cnaE(p)}</em>` : ''}</button>`; }).join('')}<button type="button" class="btn btn-phu tl" data-cna-khac="${id}" aria-expanded="false">${cnaE(CHU_CNAH.shopKhac)}</button>${cuoi}</div>`;
+  if (c.ds) return `<div class="cna-sh">${ds.map(([x, i]) => { const [t, p] = c.nut(x.ma); return `<button type="button" data-cna-cau="${id}" data-cna-chon="${i}"${chon !== undefined ? ` aria-pressed="${chon === x.ma}"` : ''}><b>${esc(t)}</b><em>${cnaE(cnaNoi([p, ai === x.ma ? CHU_CNA.goi : '']))}</em></button>`; }).join('')}<button type="button" class="k" data-trang="06">${cgnI('plus', 'var(--xanh-chu)')}${cnaE(CHU_CNA.khai)}</button></div><div class="n">${cuoi}</div>`;
+  if (c.theo) { const tien = ds.map(([x]) => x.ma), ch = {...((q.traloi || {}).them || {}), ...(v.theo[q.id] || {})};
+    return `<div class="cna-ts">${q.dulieu.shop.map((s, i) => `<span><b>${esc(s.ten_tep)}</b><em>${cnaE(cnaNoi([cnaC('nDong', {n: bdhDem(s.so_dong)}), s.tien ? `${CHU_CNAH.dangKhai} ${s.tien}` : '']))}</em></span><div class="n">${tien.map(m => `<button type="button" class="btn btn-phu" data-cna-theo="${id}" data-cna-shop="${i}" data-cna-tien="${esc(m)}" aria-pressed="${ch[s.ten_tep] === m}">${ch[s.ten_tep] === m ? cgnI('circle-check', 'var(--xanh-chu)') : ''}${esc(m)}${m === s.tien ? ` <em>${cnaE(CHU_CNA.goi)}</em>` : ''}</button>`).join('')}</div>`).join('')}</div><div class="n">${cuoi}</div>`; }
+  const di = c.di ? `<button type="button" class="btn btn-phu" data-trang="06">${cnaE(c.di)}</button>` : '';
+  return `<div class="n">${di}${ds.map(([x, i]) => mot(x, i)).join('')}${cuoi}</div>${v.nam[q.id] !== undefined ? cnaNam(d, q, v) : ''}`; }
+function cnaNamKh(q, nam) {   // khoảng ngày khi dời năm đầu sang năm vừa gõ
+  const k = (q.chon.find(x => x.ketqua && x.ketqua.tu) || {}).ketqua; if (!k || !/^20\d\d$/.test(nam)) return ''; const l = Number(nam) - parseInt(k.tu, 10), f = t => (parseInt(t, 10) + l) + t.slice(4); return cnaKh(f(k.tu), f(k.den), 1); }
+function cnaNam(d, q, v) {
+  const nam = String(v.nam[q.id] || ''), k = (q.chon.find(x => x.ketqua && x.ketqua.tu) || {}).ketqua, kh = cnaNamKh(q, nam), ok = /^20\d\d$/.test(nam);
+  return `<div class="cna-td"><label class="cna-tl2 nam">${cnaE(k ? cnaC('namDau', {d: k.tu.split('-').reverse().slice(0, 2).join('/')}) : CHU_CNAH.namKhac)}<input type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(nam)}" data-cna-onam="${esc(q.id)}"></label><div class="cna-tg" data-cna-kh${kh ? '' : ' hidden'}><span>${cnaE(CHU_CNA.hieu)}</span><b>${esc(kh)}</b> · ${cnaE(cnaC('nDong', {n: bdhDem(q.con_lai || q.so_dong)}))}</div><div class="n"><button type="button" class="btn btn-chinh" data-cna-dungnam="${esc(q.id)}"${ok ? '' : ' disabled'}>${cgnI('circle-check', ok ? 'var(--chu-tren-nut)' : 'var(--phu)')}${cnaE(CHU_CNA.dungNam)}</button><button type="button" class="btn-chu" data-cna-nam="${esc(q.id)}">${esc(CHU_CNA.dong)}</button></div></div>`; }
+const cnaXemLai = (d, v, q) => { const t = cnaTdMay(d, 'q:' + q.id); return cnaMoSan(q) && !!t && t.trangthai === 'cho_ap' && v.nhap['q:' + q.id] === undefined; };   // đang xem lại cách hiểu thì chỉ còn "Đúng, áp dụng", "Sửa lại"
+const cnaThanCau = (d, q, c, v) => (c.bang || '') + cnaNut(d, q, c, v) + cnaTudo(d, v, 'q:' + q.id, q) + (cnaXemLai(d, v, q) ? '' : cnaCx(d, q));
+function cnaHoi(d, v) {   // câu đầu mở, các câu sau thu 01 hàng; bấm hàng nào thì mở câu đó
+  const ds = d.cau.filter(cnaCho); if (!ds.length || d.trangthai === 'da_ghi' && !d.nhap) return ''; const mo = ds.find(q => q.id === v.hoi) || ds.find(q => d.tudo && d.tudo.cau === q.id) || ds.find(q => cnaTdMo(d, v, 'q:' + q.id)) || ds[0], con = (q, p) => { if (!cnaDaGo(d, q).length) return p; const n = cnaDem(q, bdhDem(q.con_lai)), c = cnaC('tdConP', {a: bdhDem(q.con_lai), b: bdhDem(q.so_dong)}); return p.startsWith(n) ? c + p.slice(n.length) : cnaNoi([c, p]); };
+  return `<div class="the cna-h"><div class="cna-t">${cgnI('circle-alert', 'var(--xem)', 18)}${cnaE(cnaC('can', {n: bdhDem(ds.length)}))}</div>${ds.filter(q => cnaDaGo(d, q).length).map(q => cnaDongTl(d, q)).join('')}${ds.map(q => { const c = cnaTra(d, q); c.phu = con(q, c.phu || ''); return q === mo ? `<div class="cna-q d" data-cna-q="${esc(q.id)}"><div class="c"><b>${cnaE(c.hoi)}</b>${c.phu ? `<em>${cnaE(c.phu)}</em>` : ''}</div>${cnaThanCau(d, q, c, v)}</div>`
+    : `<button type="button" class="cna-q g" data-cna-mocau="${esc(q.id)}"><span class="c"><b>${cnaE(CHU_CNAH.ten[c.ten])}</b>${cnaE(cnaDem(q, bdhDem(q.con_lai || q.so_dong)))}</span>${cgnI('chevron-down', 'var(--phu)')}</button>`; }).join('')}</div>`; }
+function cnaDongTl(d, q, them, mo) {   // 01 câu đã trả lời, kèm chữ đã gõ; `mo` = đang mở câu này ra để trả lời
+  const [a, b] = cnaKl(d, q, cnaTra(d, q)), go = cnaDaGo(d, q), so = cnaDaGoSo(d, go.flatMap(x => x.so || [])), chiSo = so && (q.traloi || {}).chon === 'tudo' && go.every(x => x.hieu.every(h => h.ma === 'so'));      // chỉ gõ số thay thì các dòng số nói đủ
+  return `<div class="cna-q x">${cgnI('circle-check', 'var(--dat)')}<div class="c">${chiSo ? '' : `${cnaE(a)} <b>${cnaE(b)}</b>${q.con_lai > 0 && q.so_dong > q.con_lai ? ' · ' + cnaE(cnaDem(q, bdhDem(q.so_dong - q.con_lai))) : ''}`}${so}${go.length ? `<em>${cnaE(CHU_CNA.tdGo)}: ${go.map(x => `“${esc(x.goc.replace(/\n/g, ' · '))}”`).join(', ')}</em>` : ''}${them || ''}</div><button type="button" class="btn-chu" ${mo ? `data-cna-doi="${esc(q.id)}" aria-expanded="true"` : `data-cna-bo="${esc(q.id)}"`}>${esc(mo ? CHU_CNA.dong : CHU_CNA.doi)}</button></div>`; }
+function cnaTraLoi(d, v) {   // câu người nạp đã trả lời
+  const ds = d.cau.filter(q => !cnaCho(q) && q.traloi.boi !== 'ai'), g = d.nhap && d.da_ghi; if (!ds.length && !g) return '';
+  const cu = q => q.lan_truoc ? `<em>${cnaE(cnaC('lanTruoc', {c: cnaKl(d, {...q, traloi: q.lan_truoc}, cnaTra(d, q))[1]}))}</em>` : '';   // lô đã ghi: trả lời khác đi thì nêu cả câu của lần ghi trước (QĐ926)
+  return `<div class="the cna-tl">${g ? `<div class="cna-gc ml0" role="status">${cgnI('info', 'var(--xanh-chu)')}<span>${cnaE(cnaC('moLai', {g: gio(g.luc), d: ngay(g.luc).slice(0, 5)}))}</span></div>` : ''}${ds.map(q => { const mo = v.doi === q.id, c = mo && cnaTra(d, q); return cnaDongTl(d, q, cu(q), mo) + (mo ? `<div class="cna-q d aim" data-cna-q="${esc(q.id)}"><div class="c"><b>${cnaE(c.hoi)}</b>${c.phu ? `<em>${cnaE(c.phu)}</em>` : ''}</div>${cnaThanCau(d, q, c, v)}</div>` : ''); }).join('')}</div>`; }
+// ---- thẻ "AI hiểu là" (QĐ935, QĐ939)
+const cnaGiong = q => q.ma === 'CH16' && q.ly !== 'hang' && q.dulieu.ngay_lech === 0;   // các trang tính giống hết số: lấy trang nào cũng vậy
+function cnaCanCu(d, q, c) {
+  const g = q.ma === 'CH16' && q.dulieu.tong_ghi, gl = g && (g.gmv && (g.may || {}).gmv ? 'gmv' : g.quangcao && (g.may || {}).quangcao ? 'quangcao' : '');   // AI cộng các hàng mà tệp có hàng Tổng ghi số khác: phải nêu đủ hai số
+  if (gl) return cnaC('ccTongG', {n: bdhDem(g.so_hang), a: (gl === 'gmv' ? '' : CHU_CNAH.coQc + ' ') + cnaSo(d, g[gl]), b: cnaSo(d, g.may[gl])});
+  if (cnaGiong(q)) return cnaH('giongDong', {n: q.dulieu.so_ngay});
+  const a = q.ai || {}, u = q.dulieu, k = (d.khop || []).find(x => x.cot === 'gmv') || (d.khop || [])[0];
+  if (a.can === 'nho') return cnaC('ccNho', {c: q.ma === 'CH14' ? cnaThuong(c.nut(q.traloi.chon)[0]) : cnaKl(d, q, c)[1].replace(/^lấy /, '')}) + (q.ly || (u.dong || []).some(x => x.ghi) || q.chon.some(x => x.ma === 'theo_o') ? '' : CHU_CNA.ccNhoK[q.ma] || ''); if (a.can === 'khai') return q.ma === 'CH10' ? cnaH('somP', {a: cnaNg(u.hieuluc_tu || '', 1), b: cnaNg(u.som_nhat || '', 1)}) : cnaC('ccKhai', {c: cnaGom((u.shop || []).map(x => x.tien).filter(Boolean), x => x).join(', ')});
+  const ds = (a.can_cu || []).map(x => cnaNoiCan(x.o) + (x.chu ? ` “${x.chu}”` : ''));
+  if (a.can === 'so') return cnaC('ccSo', {c: k && k.tep ? cnaSo(d, k.tep) : ''}).trim(); if (ds.length) return ds.slice(0, 3).join(', '); return a.can === 'tep' ? cnaNoi([cnaTr(u.trang) && cnaH('trang', {t: u.trang}), (u.mau || []).map(x => `${x.o} “${x.chu}”`).slice(0, 2).join(', ')]) : ''; }
+const cnaXanh = q => cnaGiong(q) || !!q.ai && q.ai.can === 'so' && q.ma !== 'CH3' && !q.dulieu.tong_ghi;   // có số trong tệp chứng minh; loại tiền thì luôn mời xem lại
+const cnaLechTep = d => (d.bao || []).filter(b => b.ma === 'tong_doichieu' && (b.them || {}).nguon === 'tep').flatMap(b => b.them.dong.filter(x => x.lech));
+const cnaCat = (ds, n, c) => ds.slice(0, 4).join(', ') + (n > Math.min(4, ds.length) ? cnaC(c, {n: bdhDem(n - Math.min(4, ds.length))}) : '');
+function cnaLy(d, x) {   // vì sao cột tổng trong tệp lệch tổng các ngày (QĐ939)
+  const y = x.ly || {}, L = CHU_CNA.ly, ng = (y.ngay || []).map(cnaKy), ch = (k, o) => bmcChu(L[k], o);
+  if (y.ma === 'hang_khac') { const tr = cnaGom(y.hang.map(h => cnaTr(h.trang)), h => h), nhieu = new Set(d.phan.flatMap(p => p.trang || [])).size > 1; return ch('hang_khac', {n: bdhDem(y.so_hang), ds: 'hàng ' + cnaCat(y.hang.map(h => h.hang + (tr.length > 1 && cnaTr(h.trang) ? ' ' + cnaH('trangN', {t: `“${h.trang}”`}) : '')), y.so_hang, 'vaHang') + (tr.length === 1 && tr[0] && nhieu ? ' ' + cnaH('trangN', {t: `“${tr[0]}”`}) : '')}); }
+  if (y.ma === 'khac_cot') { const co = f => y.cot.includes(f); return ch('khac_cot', {ds: co('giatri_huy') && co('giatri_hoan') ? 'hủy, hoàn' : co('giatri_huy') ? 'hủy' : co('giatri_hoan') ? 'hoàn' : y.cot.map(f => cnaThuong(cnaTruong(f))).join(', ')}); }
+  if (y.ma === 'shop_khac') return ch('shop_khac', {ds: cnaCat(y.shop, y.shop.length, 'vaHang')}); if (y.ma === 'mot_ngay') return ch(y.cong ? 'thua_ngay' : 'thieu_mot', {ds: ng[0]});
+  if (y.ma === 'thieu_ngay') return ch('thieu_ngay', {ds: cnaCat(ng, y.so_ngay, 'vaNgay'), s: x.ten, n: bdhDem(y.so_ngay)}); return L.chua_ro; }
+function cnaAi(d, v) {
+  const ds = d.cau.filter(q => !cnaCho(q) && q.traloi.boi === 'ai'), lech = cnaLechTep(d), xem = d.trangthai === 'da_ghi' && !d.nhap, hn = cnaGom(d.hieu_ngay || [], x => cnaTr(x.trang)), tn = (d.bao || []).filter(b => b.ma === 'tong_ngay').flatMap(b => b.them.dong), kn = d.ky_nho || []; if (!ds.length && !lech.length && !hn.length && !tn.length && !kn.length) return '';
+  const vang = ds.filter(q => !cnaXanh(q)), so = vang.length + lech.length, tien = vang.filter(q => q.ma === 'CH3'), khac = vang.filter(q => q.ma !== 'CH3');
+  const hp = cnaGopPhan(d.phan.filter(p => p.loai !== 'bo_qua')), toi = (vao, tr) => { const p = hp.find(y => y.ghi_vao === vao && (!tr || y.trang.includes(tr))) || hp.find(y => tr ? y.trang.includes(tr) : y.ghi_vao === 'chiso_shop'), k = p && cnaKhPhan(p); return k ? `<button type="button" class="btn-chu" data-cna-suaden="${esc(k)}">${esc(CHU_CNA.doi)}</button>` : ''; };
+  const so_ = q => ((q.traloi || {}).them || {}).so, dong = (ic, a, b, cc, them, nut) => `<div class="cna-q x ai">${cgnI(ic ? 'circle-alert' : 'circle-check', ic ? 'var(--xem)' : 'var(--dat)')}<div class="c">${cnaE(a)} <b>${cnaE(b)}</b>${cc ? `<em>${cnaE(cnaC('canCu', {c: cc}))}</em>` : ''}${them || ''}</div>${nut || ''}</div>`;
+  const cua = q => { const c = cnaTra(d, q), [a, b] = cnaKl(d, q, c), mo = v.doi === q.id, kh = cnaMoSan(q) ? [] : q.chon.filter(x => x.ma !== 'de_cho' && x.ma !== 'theo_shop' && x.ma !== q.traloi.chon).slice(0, 3).map(x => { const n = c.nut(x.ma, x.ketqua); return cnaNb(n[0] + (n[1] ? ' ' + n[1] : '')); });
+    if (so_(q)) return `<div class="cna-q x ai">${cgnI('circle-alert', 'var(--xem)')}<div class="c">${cnaDaGoSo(d, so_(q))}</div><button type="button" class="btn-chu" data-cna-doi="${esc(q.id)}" aria-expanded="${mo}">${esc(mo ? CHU_CNA.dong : CHU_CNA.doi)}</button></div>` + (mo ? `<div class="cna-q d aim" data-cna-q="${esc(q.id)}">${cnaThanCau(d, q, c, v)}</div>` : '');      // số gõ ở tệp trước, ô vẫn lỗi như cũ
+    return dong(!cnaXanh(q), a, b, cnaCanCu(d, q, c), kh.length && !mo ? `<em>${cnaE(CHU_CNA.cachKhac)} ${kh.map(x => `<span>${esc(x)}</span>`).join(' · ')}</em>` : '', `<button type="button" class="btn-chu" data-cna-doi="${esc(q.id)}" aria-expanded="${mo}">${esc(mo ? CHU_CNA.dong : CHU_CNA.doi)}</button>`) + (mo ? `<div class="cna-q d aim" data-cna-q="${esc(q.id)}">${cnaThanCau(d, q, c, v)}</div>` : ''); };
+  const tong = lech.map(x => dong(1, `${x.ten}, ` + cnaC('aiLech', {q: (x.nhom === 'qc' ? ' quảng cáo' : '') + (new Set(lech.filter(y => y.shop === x.shop).map(y => y.ky)).size > 1 ? ' ' + cnaKy(x.ky) : ''), l: cnaSoN(d, {tien: x.tep.tien, so: Math.abs(x.tep.so - x.ngay.so)})}), cnaC('aiLay', {v: cnaSoN(d, x.ngay)}), cnaLy(d, x), `<em>${cnaE(CHU_CNA.cotTong)} <span>${esc(cnaSoN(d, x.tep))}</span>, ${cnaE(CHU_CNA.chiDoi)}</em>`, toi(x.nhom === 'qc' ? 'quangcao_tieu' : 'chiso_shop')));
+  const ngay_ = hn.map(x => { const c = cnaC(x.lien ? 'ccLien' : 'ccRoi', {n: bdhDem(x.so_ngay), k: cnaKh(x.tu, x.den)}); return dong(0, hn.length > 1 && cnaTr(x.trang) ? cnaC('aiTr', {t: x.trang}) : CHU_CNA.aiSo, CHU_CNA.aiNgay, !x.chu ? c : x.lien ? cnaC('ccCot', {c: x.chu, x: c}) : cnaC('ccRoiC', {c: x.chu, n: bdhDem(x.so_ngay), m: bdhDem(Math.round((Date.parse(x.den) - Date.parse(x.tu)) / 864e5) + 1), k: cnaKh(x.tu, x.den)}), '', toi('chiso_shop', x.trang)); });
+  const kyN = kn.map(x => { const k = {ngay: CHU_CNA.aiNgay, tuan: CHU_CNA.caTuan, thang: CHU_CNA.caThang}[x.ky]; return dong(0, x.ten ? cnaC('aiCua', {s: cnaCat(x.ten, x.ten.length, 'vaShop')}) : new Set(kn.map(y => y.trang)).size > 1 && cnaTr(x.trang) ? cnaC('aiTr', {t: x.trang}) : CHU_CNA.aiSo, k, cnaC('ccNho', {c: k}), '', toi('chiso_shop', x.trang)); });      // kỳ lấy theo câu trả lời ở tệp trước (QĐ931, QĐ935)
+  const tongN = tn.map(x => { const s = y => (x.cot === 'quangcao' ? CHU_CNAH.coQc + ' ' : '') + cnaSoN(d, y) + (x.cot === 'so_don' ? ' ' + CHU_CNA.donVi : ''); return dong(0, (new Set(tn.map(y => y.shop)).size > 1 ? x.ten + ', ' : '') + cnaC('aiTongN', {n: bdhDem(x.so_ngay)}), CHU_CNA.aiKhongCong, cnaC('ccTongN', {a: s(x.tep), b: s(x.tinh)})); });
+  return `<div class="the ${so ? 'cna-h' : 'cna-b'}"><div class="cna-t">${so ? cgnI('circle-alert', 'var(--xem)', 18) : ''}<span>${cnaE(so && !xem ? cnaC('aiXem', {n: bdhDem(so)}) : CHU_CNA.ai)}</span></div>${tien.map(cua).join('')}${tong.join('')}${khac.map(cua).join('')}${kyN.join('')}${ngay_.join('')}${tongN.join('')}${ds.filter(cnaXanh).map(cua).join('')}</div>`; }
+// ---- đầu trang
+function cnaKhop(d) {
+  const o = (l, ic, m, t, p) => `<div class="cna-k${l ? ' ' + l : ''}">${cgnI(ic, m, 18)}<span>${cnaE(t)}<em>${p}</em></span></div>`, tien = (d.bao || []).find(b => b.ma === 'tien_chua_ghi');
+  if (tien) return o('k0', 'info', 'var(--phu)', CHU_CNA.chuaSo, cnaE(cnaC('chuaGhiC', {c: cnaC('nDong', {n: bdhDem(tien.so)}) + ' tiền ' + cnaGom(tien.them.dong.map(x => x.tien), x => x).join(', ')}))); if (!d.khop) return o('l', 'clock', 'var(--xem)', CHU_CNA.tongCho, cnaE(CHU_CNA.cho));
+  const dau = (d.bao || []).map(b => b.ma === 'tong_doichieu' && b.them.nguon === 'tep' && b.them.dau).find(Boolean);      // cột tổng, hàng tổng tháng trong tệp lệch tổng các ngày
+  const k = d.khop.find(x => x.lech) || dau && {...dau, lech: true} || d.khop.find(x => x.cot === 'gmv') || d.khop[0], v = x => x.tien ? cnaTien(d, x) : bdhNghin(x.so, 0);
+  if (!k) { const t = (d.theo_shop_tong || []).map(x => cnaTien(d, x.gmv)).filter(Boolean); return o('k0', 'info', 'var(--phu)', CHU_CNA[d.tong_chua_so ? 'chuaSo' : 'khongTong'], t.length ? cnaE(cnaC('tinhDuoc', {t: t.join(' · ')})) : ''); }
+  const c = cnaThuong(k.cot === 'quangcao' ? CHU_CNA.cQc : cnaTruong(k.cot)), loai = d.khop.filter(x => x.cot === k.cot);
+  if (loai.length > 1 && loai.includes(k)) {      // tệp 02 loại tiền: mỗi loại 01 dòng, không cộng chung (QĐ995)
+    const lech = loai.filter(x => x.lech), dong = [...lech.map(x => cnaC('lechP', {a: v(x.tinh), b: v(x.tep), l: v({tien: x.tep.tien, so: Math.abs(x.tep.so - x.tinh.so)})})), ...loai.filter(x => !x.lech).map(x => lech.length ? cnaC('khop', {c}) + ': ' + v(x.tep) : v(x.tep))].map(cnaE).join('<br>');
+    return lech.length ? o('l', 'circle-alert', 'var(--xem)', cnaC('lech', {c}), dong) : o('', 'circle-check', 'var(--dat)', cnaC('khop', {c}), dong); }
+  if (!k.lech) return o('', 'circle-check', 'var(--dat)', cnaC('khop', {c}), cnaE(v(k.tep)));
+  return o('l', 'circle-alert', 'var(--xem)', cnaC('lech', {c}), cnaE(cnaC('lechP', {a: k.tep.tien ? cnaSo(d, k.tinh) : v(k.tinh), b: k.tep.tien ? cnaSo(d, k.tep) : v(k.tep), l: v({tien: k.tep.tien, so: Math.abs(k.tep.so - k.tinh.so)})}))); }
+const cnaCoSo = d => !!d && Array.isArray(d.phan) && d.phan.length > 0;   // máy chủ đã trả số sẽ ghi
+const cnaKhoDu = d => (d.bao || []).filter(b => b.ma === 'tong_doichieu' && b.them.nguon === 'kho').flatMap(b => b.them.dong);   // tổng trong tệp không ghi vì Kho đã đủ số từng ngày
+function cnaDau(r, d, v) {
+  const co = cnaCoSo(d), ten = esc(r.ten_hienthi || ''), bc = co && d.bocuc, da = d && d.trangthai === 'da_ghi', kh = co && cnaKh(d.tu, d.den);
+  const kho = co && !d.so_dong ? cnaKhoDu(d) : [], nS = co && (d.so_shop || new Set(kho.map(x => x.shop)).size), kyK = [...new Set(kho.map(x => x.ky))], nD = co && (d.so_dong || (kho.length ? Math.max(...d.phan.map(x => x.so_dong)) : 0));   // tệp chỉ có tổng để so thì đầu trang vẫn nói tệp có gì
+  const p = co ? [nS ? `${bdhDem(nS)}\u00a0shop` : '', kh ? esc(kh) : kyK.length === 1 ? cnaE(cnaKyD(kyK[0])) : '', `${bdhDem(nD)}\u00a0hàng`].filter(Boolean).join(' · ') : [esc((CGN_NHOM[r.nhom] || CGN_NHOM.c).ten), r.co_byte == null ? '' : cgnCo(r.co_byte), r.tao_luc ? cnaE(cnaC('nap', {g: cgnLuc(r.tao_luc)})) : ''].filter(Boolean).join(' · ');
+  return `<div class="the cna-d"><button type="button" class="nut-ico" data-cna-lui aria-label="${esc(CHU_CNA.lui)}" title="${esc(CHU_CNA.lui)}">${cgnI('chevron-left', 'var(--chu)', 20)}</button>${cgnTep(r, 28)}<div class="t">${co ? `<span class="f" title="${ten}">${ten}</span><h2>${esc(d.tep_la || CHU_CNA.tepBang)}</h2>` : `<h2 style="font-size:16px;line-height:24px;overflow-wrap:anywhere">${ten}</h2>`}<div class="p"><span>${p}</span>${bc ? `<span class="cna-n">${cnaE(bc.kieu === 'da_nho' ? CHU_CNA.bcCu : CHU_CNA.bcMoi)}</span>${bc.kieu === 'da_nho' && !da ? `${d.luot === 0 ? `<span>${cnaE(CHU_CNA.bcCuP)}</span>` : ''}${v.chu ? `<button type="button" class="btn-chu cna-bo" data-cna-bobc>${cnaE(CHU_CNA.boBc)}</button>` : ''}` : ''}` : ''}</div></div>`
+    + `${co ? cnaKhop(d) : ''}<button type="button" class="btn btn-phu" data-cgn-xem="${esc(r.lonap_id)}">${cgnI('eye', 'var(--chu)')}${esc(CHU_CNA.xem)}</button></div>`; }
+// ---- các phần trong tệp
+const cnaNutPhan = p => p.ma + '|' + (p.trang || []).join('|');
+function cnaGopPhan(ds) {   // mỗi shop 01 trang tính, cùng loại, cùng cột: gộp thành 01 phần (QĐ921)
+  const ra = []; ds.forEach(p => { const k = JSON.stringify([p.loai, p.ghi_vao, p.tinhtrang, p.ky || '', p.tu_ban || '', (p.cot || []).map(c => [c.truong, c.tieu_de]), p.sua || '', cnaTenPhan(p)]), x = ra.find(y => y.k === k);
+    if (x && p.loai !== 'bo_qua') { x.so_dong += p.so_dong; x.mas.push(p.ma); x.trang = [...new Set([...x.trang, ...(p.trang || [])])]; } else ra.push({...p, k, mas: [p.ma], trang: [...(p.trang || [])]}); }); return ra; }
+// ---- "Sửa cách hiểu" (QĐ915 điểm 5): mỗi phần 01 ô gõ, khóa của ô = mã mọi phần gộp ở hàng đó
+const cnaKhPhan = p => (p.mas || [p.ma]).every(m => /^p\d+[a-z]*$/.test(m)) ? 'p:' + (p.mas || [p.ma]).join(',') : '';
+const cnaSuaMo = (d, v) => [...new Set([...Object.keys(v.nhap), ...cnaTdDs(d).map(t => t.phan ? 'p:' + t.phan : '')].filter(k => k[0] === 'p'))];   // các ô đang mở, chưa áp dụng
+const cnaNutSua = (d, v, k) => k ? `<button type="button" class="btn-chu sc" data-cna-sua="${esc(k)}" aria-expanded="${cnaTdMo(d, v, k)}">${cgnI('pencil', 'var(--xanh-chu)', 14)}${cnaE(CHU_CNA.sch)}</button>` : '';
+function cnaDaSua(d, k, ds) {   // các câu đã gõ còn hiệu lực ở phần này, bỏ được từng câu
+  return (ds || []).filter(i => (d.da_go || {})[i]).map(i => { const y = d.da_go[i], op = cnaXepNgay(y.hieu).map(h => cnaOp(d, null, h, k)).filter((x, j, a) => x && a.indexOf(x) === j).join(', ');
+    return `<div class="cna-q x sg">${cgnI('circle-check', 'var(--dat)')}<div class="c">${op ? `<b>${cnaE(op.replace(/^\p{Ll}/u, x => x.toUpperCase()))}</b>` : ''}${cnaDaGoSo(d, y.so)}<em>${cnaE(CHU_CNA.tdGo)}: “${esc(y.goc.replace(/\n/g, ' · '))}”</em></div><button type="button" class="btn-chu" data-cna-suabo="${esc(i)}" data-k="${esc(k)}">${esc(CHU_CNA.doi)}</button></div>`; }).join(''); }
+const cnaTenPhan = p => { const k = {tuan: 'kTuan', thang: 'kThang'}[p.ky] || 'kNgay', o = {k: CHU_CNA[k]}; return p.ghi_vao === 'chiso_shop' ? cnaC('pBan', o) : p.ghi_vao === 'quangcao_tieu' ? cnaC('pQc', o) : p.loai === 'chiso_shop_ngay' && p.ghi_vao === 'doichieu' ? cnaC(/qk$/.test(p.ma) ? 'pQc' : 'pBan', o) : p.loai === 'doi_chieu' ? /t$/.test(p.ma) ? CHU_CNA.pTong : /d$/.test(p.ma) ? p.ky ? cnaC('pTongKy', o) : CHU_CNA.dcKy : p.trang.some(cnaTr) ? cnaH('trang', {t: p.trang.filter(cnaTr).join(', ')}) : CHU_CNA.pBang : CHU_CNA.loaiPhan[p.loai] || p.loai; };
+function cnaVe1Phan(d, p, v, trungTen, duoi) {
+  const chuaTien = p.tinhtrang === 'khong_ghi' && !p.tu_ban && ['chiso_shop', 'quangcao_tieu'].includes(p.ghi_vao) && (d.bao || []).some(b => b.ma === 'tien_chua_ghi'), tt = chuaTien ? 'chua_ghi' : p.tinhtrang, mau = {se_ghi: 'var(--dat)', da_ghi: 'var(--dat)', cho_traloi: 'var(--xem)', de_cho: 'var(--xem)', chua_ghi: 'var(--xem)', khong_ghi: 'var(--phu)'}[tt], k = cnaNutPhan(p), mo = !!v.mo[k], n = cnaC('nDong', {n: bdhDem(p.so_dong)}), trang = p.trang.filter(cnaTr);
+  const ten = cnaTenPhan(p) + (trungTen && trang.length ? ' · ' + trang.join(', ') : '');
+  let than = ''; if (mo) { const cot = (p.cot || []).map((c, j) => ({...c, j})), mu = p.mau || [], o = (h, j) => cgnChuO(h.o[j] == null ? '' : String(h.o[j]));
+    than = `<div class="cna-mo">${trang.length ? `<span class="phu">${cnaE(cnaC('lay', {n: bdhDem(trang.length), ds: trang.join(', ')}))}</span>` : ''}${!cot.length ? (p.vung ? `<div>${cnaE(cnaHangKh([p.vung.tu, p.vung.den].filter((x, i, a) => a.indexOf(x) === i)).replace(/, hàng /, ' đến hàng '))}</div>` : '')
+      : v.gon || v.vua ? `<div class="cna-ct">${cot.map(c => `<span class="phu">${esc(c.tieu_de || cnaH('cotX', {c: c.cot}))}</span>${cgnI('arrow-right', 'var(--phu)', 14)}<b>${cnaE(cnaTruong(c.truong))}</b><span class="v3">${mu.map(h => esc(o(h, c.j))).join(' · ')}</span>`).join('')}</div>`
+        : `<div style="overflow-x:auto"><table class="cna-bg cm"><thead><tr><th>${cnaE(CHU_CNA.cotGoc)}</th>${cot.map(c => `<th>${esc(c.tieu_de || cnaH('cotX', {c: c.cot}))}</th>`).join('')}</tr></thead><tbody><tr class="c"><td>${esc(CHU_CNA.cotGhi)}</td>${cot.map(c => `<td>${cnaE(cnaTruong(c.truong))}</td>`).join('')}</tr>${mu.map(h => `<tr><td>${cnaE(CHU_CNA.hang + ' ' + h.hang)}</td>${cot.map(c => `<td>${esc(o(h, c.j))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}</div>`; }
+  return `<div class="cna-pr"><button type="button" class="cna-p" data-cna-phan="${esc(k)}" aria-expanded="${mo}"><b>${cnaE(ten)}</b><span class="sd">${cnaE(n)}</span><span class="mt">${cgnI('arrow-right', 'var(--phu)')}</span><span class="v">${v.gon ? cnaE(cnaC('dau', {n: bdhDem(p.so_dong)})) : ''}${cnaE(CHU_CNA.vao[p.ghi_vao])}</span><span class="cna-tt" style="color:${p.tu_ban ? 'var(--xem)' : mau}">${cnaE(p.tu_ban ? cnaC('tuBan', {b: p.tu_ban}) : CHU_CNA.tt[tt])}</span>${cgnI(mo ? 'chevron-up' : 'chevron-down', 'var(--phu)')}</button>${cnaNutSua(d, v, cnaKhPhan(p))}</div>${than}${duoi(p)}`; }
+function cnaGc(d, v, hp, duoi) {   // các dòng báo, không chặn ghi; `hp` = các hàng phần đang hiện
+  const ra = [], them = (c, ic, p) => ra.push([c, ic || 'info', p]), cuaTrang = t => d.phan.find(p => p.loai === 'bo_qua' && p.trang.includes(t)) || hp.find(p => p.trang.includes(t)), ngayDs = ds => cnaGom(ds.map(x => `${x.ten || ''} ${cnaKy(x.ngay)}`.trim()), x => x).slice(0, 3).join(', ') + (ds.length > 3 ? '…' : ''), tr = b => cnaTr((b.them || {}).trang);
+  const cot = (d.bao || []).filter(b => b.ma === 'cot_bo').flatMap(b => (b.them.tieu_de || []).map((t, i) => t || cnaH('cotX', {c: b.them.cot[i]}))), f = {
+    tamtinh: (b, n) => (b.so || b.them.loai === 'khong_cot_huyhoan') && them(b.them.loai === 'khong_cot_huyhoan' ? CHU_CNA.gKhongHh : cnaC(b.them.loai === 'thieu_quangcao' ? 'gQc' : 'gHh', {n}), 'circle-alert'), so_khong_dung: (b, n) => them(tr(b) ? cnaC('gO', {t: tr(b), n}) : cnaC('gOk', {n}), '', cuaTrang(b.them.trang)), hang_bo: (b, n) => { const t = b.them || {}, m = (k, x) => x && x.length ? [k + ' ' + x.map(y => cnaTien(d, y)).join(', ')] : [], g = [...m('GMV', t.gmv), ...m(CHU_CNAH.coQc, t.quangcao)].join(' · '); them(cnaC(g ? 'gBoG' : 'gBo', {n, g})); }, khong_cong: (b, n) => them(cnaC('gKhongCong', {n})),
+    don_vi_go: (b, n) => them(cnaC('gNghinGo', {n, s: cnaCuaShop(b.them.ten), d: cnaThuong(cnaDonVi()[b.them.he_so]), a: cnaChu(b.them.mau[0]), b: cnaChu(b.them.mau[1])}), 'circle-alert'),
+    tien_khac_tep: (b, n) => them(cnaC('gTienGo', {n, s: cnaCuaShop(b.them.ten), a: b.them.tep, b: b.them.tien}), 'circle-alert'),
+    tien_chua_ghi: b => { const ct = b.them.cac_trang || [], p = hp.find(y => ['chiso_shop', 'quangcao_tieu'].includes(y.ghi_vao) && (!ct.length || y.trang.some(t => ct.includes(t)))); cnaGom(b.them.dong, x => x.tien).forEach(m => { const ds = b.them.dong.filter(x => x.tien === m.tien), so = new Set(ds.map(x => x.shop)).size; them(cnaC('gTien', {n: bdhDem(ds.reduce((a, x) => a + x.so_dong, 0)), s: so > 1 ? cnaH('nShop', {n: bdhDem(so)}) : ds[0].ten || '', m: m.tien}), 'circle-alert', p); }); },
+    lech_tong: b => { const x = b.them, tien = y => x.tien ? cnaChu(y, x.tien) + ' ' + x.tien : cnaChu(y, 1); const k = (d.khop || []).find(y => y.lech); if (!k || k.cot !== x.truong) them(cnaC('gLech', {h: x.hang, c: x.tieu_de || x.cot, a: tien(x.tep), b: tien(x.tinh)}), 'circle-alert'); }, chia_hienthi: b => { if (b.them.hien != null) them(cnaC('gSoThat', {c: b.them.tieu_de || b.them.cot, h: cnaChu(b.them.hien), s: cnaChu(b.them.so)})); },
+    ky_khac: (b, n) => them(cnaC('gKy', {n, k: (b.them.ky || []).slice(0, 3).map(x => x.chu || cnaKh(x.tu, x.den)).join(', ')}), 'circle-alert'), tuan_trung: (b, n) => them(cnaC('gTrung', {n}), 'circle-alert'), cho: (b, n) => { if (b.them.so_ngay) them(cnaC('gCho', {n, m: bdhDem(b.them.so_ngay)}), 'circle-alert'); },
+    chua_het: (b, n) => them(cnaC(b.so ? 'gHang' : 'gHangK', {n, t: tr(b) ? ' ở trang ' + tr(b) : ''}), 'circle-alert'), bocuc_doi: (b, n) => them(cnaC('gBoCuc', {n})), ngoai_khoang: (b, n) => { if (!(d.bao || []).some(x => x.ma === 'cu_hon')) them(cnaC('gNgoai', {n})); }, tonghop: b => b.them.dong.filter(x => x.so_dong).slice(0, 5).forEach(x => them(cnaC(cnaTr(x.trang) ? 'gTongHop' : 'gTongHopB', {n: bdhDem(x.so_dong), t: x.trang}))), cau_go_bo: (b, n) => them(cnaC('gCauGo', {n}), 'circle-alert'),
+    tong_doichieu: b => { const ds = b.them.dong; if (b.them.nguon === 'kho') cnaGom(ds, x => x.shop + x.ky).slice(0, 3).forEach(x => them(cnaC('gKho', {s: x.ten, n: x.so_ngay, k: cnaKyD(x.ky), t: CHU_CNA[x.ky.includes('W') ? 'nTuan' : 'nThang']}))); else if (!b.them.lech) them(cnaC('gKhopNgay', {n: bdhDem(b.so)}), 'circle-check'); },
+    ngay_trong: (b, n) => them(cnaC('gTrong', {n, ds: ngayDs(b.them.dong), t: cnaGom(b.them.dong.map(x => x.tep), x => x).slice(0, 2).join(', ')}), 'circle-alert'), bo_khong_con: (b, n) => them(cnaC('gHetBo', {n, ds: ngayDs(b.them.dong)}), 'circle-alert')};
+  const ky = new Set((d.theo_shop || []).flatMap(x => ['ngay', 'tuan', 'thang'].filter(k => x[k]))); const kyP = ky.size ? ky : new Set(d.phan.filter(p => p.ghi_vao === 'chiso_shop' || p.ghi_vao === 'quangcao_tieu').map(p => p.ky || 'ngay'));   // tuần còn hỏi thì xem ở từng phần
+  if (d.theo_shop && kyP.size === 1 && !kyP.has('ngay')) them(kyP.has('thang') ? CHU_CNA.gThang : CHU_CNA.gTuan);
+  (d.bao || []).forEach(b => { if (f[b.ma]) f[b.ma](b, bdhDem(b.so || 0)); }); if (cot.length) them(cnaC('gCot', {ds: cnaGom(cot, x => x).slice(0, 8).join(', ') + (cot.length > 8 ? '…' : '')}));
+  d.phan.filter(p => p.loai === 'bo_qua').forEach(p => { const t = cnaNoi([(p.trang || []).filter(cnaTr).join(', '), p.vung ? cnaHangKh([p.vung.tu, p.vung.den].filter((x, i, a) => x != null && a.indexOf(x) === i)).replace(/, hàng /, ' đến hàng ') : '']); if (t) them(cnaC('gPhan', {t}), '', p); });
+  return ra.map(([c, ic, p]) => { const n = p ? cnaNutSua(d, v, cnaKhPhan(p)) : ''; return `<div class="cna-gc${n ? ' co' : ''}">${cgnI(ic, ic === 'circle-alert' ? 'var(--xem)' : ic === 'circle-check' ? 'var(--dat)' : 'var(--xanh-chu)')}<span>${cnaE(c)}</span>${n}</div>${n ? duoi(p) : ''}`; }).join(''); }
+function cnaPhan(d, v) {
+  const ds = cnaGopPhan(d.phan.filter(p => p.loai !== 'bo_qua')), da = new Set(), duoi = p => { const k = cnaKhPhan(p); if (!k || da.has(k)) return ''; da.add(k); return cnaDaSua(d, k, p.sua) + cnaTudo(d, v, k); };      // 01 phần có 02 nút (hàng phần, dòng báo) thì ô gõ chỉ hiện 01 lần
+  const s = ds.map(p => cnaVe1Phan(d, p, v, ds.filter(x => cnaTenPhan(x) === cnaTenPhan(p)).length > 1, duoi)).join('') + cnaGc(d, v, ds, duoi);
+  return `<div class="the cna-b"><div class="cna-t">${cnaE(CHU_CNA.phan)}</div>${s}${cnaSuaMo(d, v).filter(k => !da.has(k)).map(k => cnaTudo(d, v, k)).join('')}</div>`; }   // phần vừa gộp, tách khác đi: ô đang gõ vẫn còn chỗ
+// ---- số liệu theo shop
+function cnaShop(d, v) {
+  const ds = d.theo_shop || [], tong = d.theo_shop_tong || []; if (!ds.length) return ''; const nhieu = tong.length > 1, dv = tong.length === 1 && tong[0].tien, hoi5 = x => d.cau.some(q => q.ma === 'CH5' && cnaCho(q) && (!q.dulieu.shop || q.dulieu.shop.shop === x.shop));      // câu chỉ hỏi 01 shop thì shop khác vẫn hiện ngày
+  const nc = x => hoi5(x) ? `<span style="color:var(--xem)">${cnaE(CHU_CNA.cho)}</span>` : [['ngay', 'ncNgay'], ['tuan', 'ncTuan'], ['thang', 'ncThang']].filter(([k]) => x[k]).map(([k, c]) => { const y = x[k], kh = cnaKh(y.tu, y.den); return cnaE(y.so > 1 ? cnaC(c, {n: bdhDem(y.so), k: k === 'thang' ? cnaKh(y.tu, y.den) : kh}) : k === 'ngay' ? kh : k === 'tuan' ? cnaC('tuan', {k: kh}) : cnaC('thang', {k: cnaThg(y.tu.slice(0, 7))})); }).join('<br>');
+  const so = (x, k) => esc(cnaSo(d, x[k])), don = x => x.so_don == null ? '' : bdhNghin(x.so_don, 0), hang = (x, t) => v.gon ? `<div class="cna-ls"><b>${esc(t ? CHU_CNA.tong : x.ten)}${nhieu && x.tien ? ' · ' + esc(x.tien) : ''}</b><b>${so(x, 'gmv')}</b><span>${cnaE(cnaC('nDong', {n: bdhDem(x.so_dong)}))}${x.so_don == null ? '' : ` · ${don(x)}\u00a0${CHU_CNA.donVi}`}</span><span>${x.gmv_don ? `${esc(CHU_CNA.cAov)} <b style="color:var(--chu)">${so(x, 'gmv_don')}</b>` : ''}</span><span>${x.quangcao ? `${cnaE(CHU_CNA.cQc)} ${so(x, 'quangcao')}` : ''}</span><span>${x.huyhoan ? `${cnaE(CHU_CNA.cHh)} ${so(x, 'huyhoan')}` : ''}</span>${t ? '' : `<span>${cnaE(CHU_CNA.cNc)}</span><span style="color:var(--chu)">${nc(x)}</span>`}</div>`
+    : `<tr${t ? ' class="c"' : ''}><td>${esc(t ? CHU_CNA.tong : x.ten)}</td><td class="tl">${t ? '' : nc(x)}</td>${nhieu ? `<td>${esc(x.tien || '')}</td>` : ''}<td>${bdhNghin(x.so_dong, 0)}</td><td>${so(x, 'gmv')}</td><td>${don(x)}</td><td${t ? '' : ' class="m"'}>${so(x, 'gmv_don')}</td><td>${so(x, 'quangcao')}</td><td>${so(x, 'huyhoan')}</td></tr>`;
+  const h = ds.map(x => hang({...x, tien: x.tien || ((x.gmv || x.quangcao || x.huyhoan || {}).tien)})).join('') + tong.map(x => hang(x, 1)).join('');
+  return `<div class="the cna-b"><div class="cna-t">${cnaE(CHU_CNA.so)}${dv ? ` (${esc(dv)})` : ''}</div>${v.gon ? h : `<table class="cna-bg sl"><thead><tr><th>${esc(CHU_CNA.cShop)}</th><th class="tl">${cnaE(CHU_CNA.cNc)}</th>${nhieu ? `<th>${cnaE(CHU_CNA.cTien)}</th>` : ''}<th>${esc(CHU_CNA.hang)}</th><th>GMV</th><th>${cnaE(CHU_CNA.cDon)}</th><th>${esc(CHU_CNA.cAov)}</th><th>${cnaE(CHU_CNA.cQc)}</th><th>${cnaE(CHU_CNA.cHh)}</th></tr></thead><tbody>${h}</tbody></table>`}</div>`; }
+function cnaShopVua(p, d, v) {   // bảng rộng hơn thẻ (02 loại tiền, số rất lớn): chữ 12 px (QĐ943), vẫn không vừa thì dạng danh sách như màn hẹp
+  const t = p.querySelector('.cna-bg.sl'); if (!t) return; const c = getComputedStyle(t.parentElement), cho = t.parentElement.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), tran = () => t.getBoundingClientRect().width > cho + .5;
+  if (tran()) { t.classList.add('nho'); if (tran()) t.closest('.cna-b').outerHTML = cnaShop(d, {...v, gon: true}); } }
+// ---- báo cáo tháng, tuần đổi ra sao sau khi ghi (QĐ926, QĐ942)
+const cnaKyTen = (ds, thang, tuan, ca) => { const w = ds.filter(x => x.ky.includes('W')).length; return CHU_CNA[!w ? thang : w === ds.length ? tuan : ca]; };
+const cnaThangDoi = d => ((d.sosanh || {}).thang || []).filter(x => x.nguon_cu !== x.nguon || JSON.stringify(x.truoc) !== JSON.stringify(x.sau));
+const cnaThangHon = d => ((d.sosanh || {}).thang || []).filter(x => x.lech && x.nguon === 'ngay' && x.co < x.phaico);   // mới có vài ngày mà đã lớn hơn tổng trong tệp
+const cnaNhom = (d, x, so) => { const t = cnaGom((so || []).map(y => y.tien).filter(Boolean), y => y); return x.nhom === 'qc' ? CHU_CNA.cQc + (t.length ? ` (${t.join(', ')})` : '') : t.length ? `GMV (${t.join(', ')})` : CHU_CNA.cDon; };
+function cnaThang(d, v) {
+  const ds = cnaThangDoi(d); if (!ds.length) return ''; const so = a => (a || []).length > 1 ? a.map(x => cnaSoN(d, x) + (x.tien ? '\u00a0' + x.tien : '')).join(' · ') : cnaSoN(d, (a || [])[0]);
+  const gc = (x, ng, co, them) => ng === 'tong' ? cnaE(CHU_CNA[x.ky.includes('W') ? 'nTuan' : 'nThang']) + (them ? (v.gon ? '<br>' : ' ') + esc(cnaC('nThem', {n: bdhDem(them)})).replace(/ /g, '\u00a0') : '') : ng === 'ngay' ? cnaE(co ? cnaC(v.gon ? 'nTongG' : 'nTong', {a: bdhDem(co), b: bdhDem(x.phaico)}) : CHU_CNA.nNgay) : '';
+  const o = (x, a, ng, co, them, dam, lc = '') => a ? `<td>${dam ? '<b>' : ''}${esc(so(a))}${dam ? '</b>' : ''}${lc}<em>${gc(x, ng, co, them)}</em></td>` : `<td style="color:var(--phu)">${cnaE(CHU_CNA.trongSo)}</td>`;
+  return `<div class="the cna-b"><div class="cna-t">${cnaE(cnaKyTen(ds, 'dt', 'dtTuan', 'dtKy'))}</div><table class="cna-bg dc"><thead><tr><th>${cnaE(cnaKyTen(ds, 'cThang', 'cTuan', 'cKy'))}</th><th>${esc(CHU_CNA.tTruoc)}</th><th>${esc(CHU_CNA.tSau)}</th>${v.gon ? '' : `<th>${cnaE(CHU_CNA.tLech)}</th>`}</tr></thead><tbody>${ds.map(x => { const a = x.truoc, b = x.sau, mot = a && b && a.length === 1 && b.length === 1 && a[0].tien === b[0].tien;
+    const ten = `${cnaTen(x.ten)} · ${cnaE(cnaKyD(x.ky).replace(/^tháng /, ''))}`, nhom = `<em>${cnaE(cnaNhom(d, x, b || a))}</em>`;
+    return `${v.gon ? `<tr class="dten"><td colspan="3">${ten}</td></tr><tr><td>${nhom}</td>` : `<tr><td>${ten}${nhom}</td>`}${o(x, a, x.nguon_cu, x.co_cu, x.them_cu)}${o(x, b, x.nguon, x.co, x.them, 1, v.gon && mot ? cnaLechG(cnaHieu(d, b[0], a[0])) : '')}${v.gon ? '' : `<td>${mot ? cnaHieu(d, b[0], a[0]) : ''}</td>`}</tr>`; }).join('')}</tbody></table></div>`; }
+function cnaDoi(d, v) {   // tổng trong tệp đứng cạnh tổng các ngày: chỉ để so, không ghi
+  const hon = cnaThangHon(d), ds = [...cnaKhoDu(d), ...hon.flatMap(x => x.lech.tong.map(t => ({...x, tep: t, ngay: x.lech.ngay.find(y => y.tien === t.tien) || null})))].filter(x => x.tep && x.ngay); if (!ds.length) return '';
+  const ky = new Set(ds.map(x => x.ky)), t = cnaGom(ds.map(x => x.tep.tien).filter(Boolean), x => x), mot = ky.size === 1, dv = t.length === 1;
+  return `<div class="the cna-b"><div class="cna-t">${cnaE(mot ? cnaC('dc', {k: cnaKyD(ds[0].ky)}) : CHU_CNA.dcTep)}${dv ? ` (${esc(t[0])})` : ''}</div><table class="cna-bg dc"><thead><tr><th>${esc(CHU_CNA.cShop)}</th><th>${cnaE(v.gon ? CHU_CNA.dcTepG : cnaKyTen(ds, 'dcThang', 'dcTuan', 'dcKy'))}</th><th>${cnaE(CHU_CNA[v.gon ? 'dcNgayG' : 'dcNgay'])}</th><th>${cnaE(CHU_CNA[v.gon ? 'dcLechG' : 'tLech'])}</th></tr></thead><tbody>${ds.map(x => `<tr><td>${cnaTen(x.ten)}${mot ? '' : ' · ' + cnaE(cnaKyD(x.ky).replace(/^tháng /, ''))}<em>${cnaE(cnaNhom(d, x, dv && x.tep.tien ? [] : [x.tep]).replace(CHU_CNA.cDon, dv && x.tep.tien ? 'GMV' : CHU_CNA.cDon))}</em></td><td>${esc(cnaSoN(d, x.tep))}</td><td>${esc(cnaSoN(d, x.ngay))}</td><td>${cnaHieu(d, x.tep, x.ngay)}</td></tr>`).join('')}</tbody></table>${cnaGom(hon, x => x.shop + x.ky).slice(0, 3).map(x => `<div class="cna-gc">${cgnI('info', 'var(--xanh-chu)')}<span>${cnaE(cnaC('dcHon', {s: x.ten, a: bdhDem(x.co), b: bdhDem(x.phaico), t: CHU_CNA[x.ky.includes('W') ? 'nTuan' : 'nThang']}))}</span></div>`).join('')}</div>`; }
+// ---- so với số đã ghi (tệp nạp lại)
+const cnaNapLai = d => { const s = d.sosanh; return !!s && (s.doi > 0 || s.giu > 0 || s.khong_con > 0 || (s.dong || []).length > 0); };
+const cnaLechG = s => `<em class="cna-lg">${cnaE(CHU_CNA.dcLechG)} <i>${s}</i></em>`;   // khung hẹp: chênh lệch là dòng nhỏ dưới số Sau (QĐ983)
+function cnaSoSanh(d, v) {
+  const s = d.sosanh, giuLai = s.cu_hon ? s.ngoai_khoang || 0 : 0, sua = (d.bao || []).find(b => b.ma === 'sua_tay_khac'), cho = d.cau.some(cnaCho), dem = n => bdhDem(n || 0), suaP = sua && cnaGopPhan((d.phan || []).filter(p => p.loai !== 'bo_qua')).find(p => p.ghi_vao === 'chiso_shop'), suaK = suaP ? cnaKhPhan(suaP) : '';   // muốn lấy số trong tệp thì gõ ở phần ghi vào Chỉ số shop (QĐ1003)
+  const g = (c, x) => x == null ? '' : ['gmv', 'giatri_huy', 'giatri_hoan', 'qc_gmvmax', 'qc_cads', 'qc_chung'].includes(c.cot) ? cnaSo(d, {tien: c.tien, so: x}) : bdhGon(x), dv = c => cnaTruong(c.cot) + (c.tien ? ` (${c.tien})` : ''), lech = (c, n) => (n > 0 ? '+' : n < 0 ? '−' : '') + g(c, Math.abs(n)), lechG = (c, n) => v.gon ? cnaLechG(lech(c, n)) : '';
+  const tc = `<span style="color:var(--xem)">${cnaE(CHU_CNA.cho)}</span>`; let truoc = '';
+  const dong = [...(s.dong || []), ...v.them].map(x => { const k = x.shop + x.ngay, n = k === truoc; truoc = k; const ten = n ? '' : `${cnaTen(x.ten)} · ${esc(cnaKy(x.ngay)).replace(/ /g, '\u00a0')}`, sau = x.cho ? null : x.sau != null ? g(x, x.sau) : CHU_CNA.tHet;
+    return `${v.gon && !n ? `<tr class="dten"><td colspan="3">${ten}</td></tr>` : ''}<tr${v.gon || n ? ' class="n"' : ''}>${v.gon ? `<td><em>${cnaE(dv(x))}</em></td>` : `<td>${ten}</td><td>${cnaE(dv(x))}</td>`}<td>${g(x, x.truoc)}</td>${sau === null ? `<td${v.gon ? '' : ' colspan="2"'}>${tc}</td>` : `<td class="m">${cnaE(sau)}${x.tien_sau && x.tien_sau !== x.tien ? '\u00a0' + esc(x.tien_sau) : x.sau == null ? '' : lechG(x, x.sau - (x.truoc || 0))}</td>${v.gon ? '' : `<td>${x.sau == null || x.tien_sau && x.tien_sau !== x.tien ? '' : lech(x, x.sau - (x.truoc || 0))}</td>`}`}</tr>`; }).join('');
+  const tong = (s.tong || []).filter(x => x.cot === 'gmv' || x.truoc !== x.sau && ['qc_gmvmax', 'qc_cads', 'qc_chung', 'giatri_huy', 'giatri_hoan'].includes(x.cot)).map(x => `<tr class="c"><td>${cnaE(cnaC('tTong', {c: dv(x)}))}</td>${v.gon ? '' : '<td></td>'}<td>${g(x, x.truoc)}</td>${cho ? `<td${v.gon ? '' : ' colspan="2"'}>${tc}</td>` : `<td>${g(x, x.sau)}${lechG(x, x.sau - x.truoc)}</td>${v.gon ? '' : `<td>${lech(x, x.sau - x.truoc)}</td>`}`}</tr>`).join(''), con = v.con == null ? s.con : v.con;
+  return (sua ? `<div class="the cna-h" role="status"><div class="cna-t">${cgnI('circle-alert', 'var(--xem)', 18)}<span>${cnaE(cnaC('suaT', {n: bdhDem(sua.so)}))}</span></div><div class="cna-q d"><div class="c"><em>${cnaE(CHU_CNA.suaP)}</em></div>${cnaBg(['!' + CHU_CNA.cDong, '!' + CHU_CNA.cCot, CHU_CNA.cSt, CHU_CNA.cTm], sua.them.dong.slice(0, 5).map(x => [cnaTenNgay(x.ten, x.ngay), cnaTruong(x.cot), {html: `<b>${g(x, x.sua_tay)}</b>`}, x.tep == null ? {trong: true} : g(x, x.tep)]), 'ten')}${suaK ? `<button type="button" class="btn-chu cna-ssh" data-cna-suaden="${esc(suaK)}">${cgnI('pencil', 'var(--xanh-chu)', 14)}${cnaE(CHU_CNA.sch)}</button>` : ''}</div></div>` : '')
+    + `<div class="the cna-b"><div class="cna-t">${cnaE(CHU_CNA.td)}</div><div class="cna-dem"><span><b>${dem(s.moi)}</b>${esc(CHU_CNA.tMoi)}</span><span><b>${dem(s.doi)}</b>${cnaE(CHU_CNA.tDoi)}</span><span><b>${dem(s.giu)}</b>${cnaE(CHU_CNA.tGiu)}</span>${s.khong_con || !giuLai ? `<span><b>${dem(s.khong_con)}</b>${cnaE(CHU_CNA.tMat)}</span>` : ''}${giuLai ? `<span><b>${dem(giuLai)}</b>${cnaE(CHU_CNA.tMat)} · ${cnaE(CHU_CNA.giuCu)}</span>` : ''}</div>`
+    + (dong || tong ? `<table class="cna-bg dd"><thead><tr>${v.gon ? `<th>${cnaE(CHU_CNA.tCot)}</th>` : `<th>${cnaE(CHU_CNA.tDong)}</th><th>${cnaE(CHU_CNA.tCot)}</th>`}<th>${esc(CHU_CNA.tTruoc)}</th><th>${esc(CHU_CNA.tSau)}</th>${v.gon ? '' : `<th>${cnaE(CHU_CNA.tLech)}</th>`}</tr></thead><tbody>${dong}${tong}</tbody></table>${con ? `<button type="button" class="btn-chu" data-cna-them>${cnaE(CHU_CNA.them)}</button>` : ''}` : '') + '</div>'; }
+// ---- chân trang
+const cnaChiSo = d => !d.duoc_ghi && !d.so_dong && cnaKhoDu(d).length > 0 && !(d.bao || []).some(b => ['cho', 'tien_chua_ghi', 'cot_cho'].includes(b.ma) && b.so);   // tệp chỉ có tổng để so, không có gì để ghi
+const cnaConGhiLai = d => d.trangthai === 'da_ghi' && !d.nhap && ((d.cau || []).some(cnaCho) ? !!(d.da_ghi || {}).bi_de : !!d.con_ghi && !!d.duoc_ghi && !!d.sosanh && !!(d.sosanh.moi || d.sosanh.doi));   // tệp nạp sau đã ghi đè số của tệp này (QĐ1031); còn câu chờ thì bảng so chưa đủ
+function cnaChan(r, d, v) {
+  const nut = (k, ic, chu, a, tat) => `<button type="button" class="btn btn-${k}" ${a}${tat ? ' disabled' : ''}>${cgnI(ic, tat ? 'var(--phu)' : k === 'chinh' ? 'var(--chu-tren-nut)' : 'var(--chu)')}${cnaE(chu)}</button>`, ds = cnaSuaMo(d, v).length, bo = (trai, ph, tinh) => `<div class="the cna-c${tinh || ds ? ' tinh' : ''}${ds ? ' sua' : ''}"><div class="l">${trai}</div>${ph}</div>`, b = s => `<b style="color:var(--chu)">${cnaE(s)}</b>`;
+  const ko = (d.cho || []).map(x => [x, cnaKhoanCho(d, x)]), cho_ = ko.filter(y => !y[1]).map(y => y[0]), chua = [...ko.map(y => y[1]).filter(Boolean), ...cnaTienCho(d)], cx = (cho_.length ? cnaCxd(cnaChoGop(cho_, 2)) : '') + (chua.length ? cnaCxd(chua.join(' · '), 'chuaGhiC') : '');      // phần đã rõ đứng trước, phần chờ xác nhận ở hàng dưới, trước và sau khi ghi như nhau (QĐ955, QĐ956)
+  const conSua = () => bo(cnaE(cnaC('conSua', {n: bdhDem(ds)})), nut('chinh', 'circle-check', CHU_CNA.ghi, 'data-cna-ghi', 1), 1);
+  if (d.trangthai === 'da_ghi' && !d.nhap && ds) return conSua();
+  if (d.trangthai === 'da_ghi' && !d.nhap) { const g = d.da_ghi || {}, lb = nut('phu', 'archive-x', CHU_CNA.loaiBo, 'data-cna-loaibo', !!v.ban), gl = cnaConGhiLai(d) ? nut('phu gl', 'circle-check', CHU_CNA.ghiLai, 'data-cna-ghilai', !!v.ban) : ''; return bo(`<span class="cna-k">${cgnI('circle-check', 'var(--dat)', 18)}<span>${cnaE(cnaC('daGhi', {n: bdhDem(g.so_dong || 0), g: gio(g.luc), d: ngay(g.luc).slice(0, 5)}))}</span></span>` + cx, (v.mb ? gl + lb : lb + gl) + nut('chinh', 'layout-dashboard', CHU_CNA.xemBc, 'data-cna-baocao')); }
+  if (d.trangthai === 'cho_xacnhan') { const q = d.cau.find(cnaCho), u = q && q.dulieu || {}, vi = q && q.ma === 'CH8' ? cnaC('choShop', {s: u.ten_tep || ''}) : q && q.ma === 'CH9' ? cnaC('choCt', {s: ((u.shop || [])[0] || {}).ten || u.ten_tep || ''}) : '';
+    return bo(`<span class="cna-k l">${cgnI('clock', 'var(--xem)', 18)}<span>${cnaE(CHU_CNA.choChu)}<em>${cnaE(vi ? vi + ' ' + CHU_CNA.gocChua : CHU_CNA.choChuP)}</em></span></span>`, '', 1); }
+  const con = d.cau.filter(cnaCho).length, ghi = tat => nut('chinh', v.ban ? 'loader' : 'circle-check', v.ban === 'ghi' ? CHU_CNA.dangGhi : CHU_CNA.ghi, 'data-cna-ghi', tat || !!v.ban), boDoi = d.trangthai === 'da_ghi' && !d.hoi_lai ? `<button type="button" class="btn btn-phu" data-cna-bodoi${v.ban ? ' disabled' : ''}>${cnaE(CHU_CNA.boDoi)}</button>` : ''; if (con) return bo(cnaE(cnaC('conCau', {n: bdhDem(con)})), boDoi + ghi(1), 1); if (ds) return conSua();
+  if (cnaChiSo(d) && !boDoi) return bo(cnaE(CHU_CNA.khongMoi), nut('chinh', 'layout-dashboard', CHU_CNA.xemBc, 'data-cna-baocao'));
+  const lai = cnaNapLai(d), s = d.sosanh || {}, soBao = m => ((d.bao || []).find(x => x.ma === m) || {}).so || 0, cho = soBao('cho') + soBao('tien_chua_ghi') - ((((d.bao || []).find(x => x.ma === 'cho') || {}).them || {}).cung_tien || 0), bo_ = soBao('hang_bo'), xem = d.cau.filter(q => q.traloi && q.traloi.boi === 'ai' && !cnaXanh(q)).length + cnaLechTep(d).length;
+  const chinh = lai ? [s.moi ? cnaC('moi', {n: bdhDem(s.moi)}) : '', s.doi ? cnaC('doiSo', {n: bdhDem(s.doi)}) : ''].filter(Boolean).join(' · ') || CHU_CNA.khongMoi : !d.duoc_ghi && !d.so_dong || !d.duoc_ghi && cho >= d.so_dong ? CHU_CNA.khongGhi : cnaC('moi', {n: bdhDem(d.so_dong_ghi)});
+  return bo((chinh === CHU_CNA.khongGhi ? cnaE(chinh) : b(chinh)) + (bo_ ? ` · ${cnaE(cnaC('nBo', {n: bdhDem(bo_)}))}` : '') + (xem && d.duoc_ghi ? ` <span class="ai">· ${cnaE(cnaC('xemLai', {n: bdhDem(xem)}))}</span>` : '') + cx, boDoi + ghi(!d.duoc_ghi)); }
+// ---- trạng thái giữa trang: đang đọc, hết hạn mức, tệp có mật khẩu…
+const CNA_HINH = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif', 'avif', 'bmp', 'tif', 'tiff', 'ico', 'psd', 'svg'], CNA_PHIM = ['mp4', 'mov', 'mkv', 'avi'], CNA_VAN = {pdf: 'PDF', docx: 'Word', docm: 'Word'};
+function cnaKhongDoc(r, d) {   // câu báo tệp chưa đọc được số, theo loại máy chủ nhận ra; chưa có mã loại thì theo đuôi tên tệp (QĐ971)
+  const D = CHU_CNA.chuaDoc_, x = r || {}, duoi = (/\.([a-z0-9]{1,8})$/i.exec(String(x.ten_hienthi || '')) || [])[1], m = String(x.dinhdang && x.dinhdang !== 'ole' ? x.dinhdang : duoi || '').toLowerCase(), noi = l => bmcChu(D.cau, {l});
+  if (m === 'pdfkhoa' || m === 'ofkhoa') return [CHU_CNA.mk, CHU_CNA.mkP]; if (CNA_HINH.includes(m)) return [noi(D.hinh)]; if (CNA_PHIM.includes(m)) return [noi(D.phim)];
+  const van = CNA_VAN[m], co = k => [x, d].some(y => y && y[k] === true); if (!van) return [noi(m ? bmcChu(D.tep, {m}) : D.nay)];
+  return [co('chi_hinh') ? noi(D.quet) : co('co_so') ? bmcChu(D.co, {t: van}) : noi(bmcChu(D.van, {t: van}))]; }   // `chi_hinh`, `co_so`: máy chủ xem trong tệp; chưa biết thì chỉ nêu loại tệp
+function cnaGiua(r, d, giay) {
+  const o = (ic, m, b, p, nut) => `<div class="the cna-g" role="status">${cgnI(ic, m, 36)}<b class="t16">${cnaE(b)}</b>${p ? `<span class="p">${cnaE(p)}</span>` : ''}${nut || ''}</div>`, lai = chu => `<button type="button" class="btn btn-chinh" data-cna-doc>${cgnI('rotate-ccw', 'var(--chu-tren-nut)')}${cnaE(chu || CHU_CNA.docLai)}</button>`, hoi = `<button type="button" class="btn btn-chinh" data-cgn-hoi="${esc(r.lonap_id)}"${cgnDuocGoc(r) ? '' : ' disabled'}>${cgnI('bot-message-square', 'var(--chu-tren-nut)')}${cnaE(CHU_CNA.hoiAi)}</button>`;
+  if (r.nhom !== 'a') { const [c, p] = cnaKhongDoc(r, d); return p ? o('lock', 'var(--xem)', c, p) : o('archive', 'var(--phu)', c, CHU_CNA.goc, hoi); } if (r.trangthai_day === 'loi') return o('cloud-alert', 'var(--xem)', CHU_CNA.loiDoc, CHU_CGN.dLoiCau);
+  if (!d) return `<div class="the cna-g" role="status" aria-busy="true">${cgnI('loader', 'var(--phu)', 24).replace('<svg', '<svg class="cna-quay"')}<span class="p">${esc(CHU_CNA.tai)}</span></div>`;
+  const t = d.nhap === 'dangdoc' ? 'dangdoc' : d.trangthai, goc = t === 'da_ghi' ? CHU_CNA.goc : CHU_CNA.gocChua;   // tệp đã ghi: số vẫn ở báo cáo
+  if (t === 'dangdoc' || t === 'chua_doc' && r.trangthai_day === 'cho_day') { const day = r.trangthai_day === 'cho_day', kiem = d.buoc && !['ai_doc', 'mo_tep', 'doc'].includes(d.buoc) && !/^ai/.test(d.buoc), dg = `${hai(Math.floor(giay / 60))}:${hai(giay % 60)}`, b = (k, c) => `<span class="${k}">${k === 'x' ? cgnI('circle-check', 'var(--dat)') : k === 'on' ? cgnI('loader', 'var(--xanh-chu)') : '<i class="cna-ch"></i>'}${c}</span>`;
+    if (t === 'dangdoc' && d.da_chay == null) return o('hourglass', 'var(--phu)', CHU_CNA.luot, CHU_CNA.goc);
+    return `<div class="the cna-g" role="status" aria-busy="true"><b class="t16">${cnaE(d.buoc === 'boc_lai' ? CHU_CNA.doiBc : CHU_CNA.d0)}</b><div class="cna-bu">${b(day ? 'on' : 'x', cnaE(day ? CHU_CNA.b0 : CHU_CNA.b1))}${b(day ? '' : kiem ? 'x' : 'on', cnaE(CHU_CNA.b2) + (day || kiem ? '' : ` · <span data-cna-gio>${dg}</span>`))}${b(kiem ? 'on' : '', cnaE(CHU_CNA.b3))}</div></div>`; }
+  if (t === 'da_ghi' && !d.ly_do) return o('circle-check', 'var(--dat)', CHU_CNA.slTt.da_ghi, CHU_CNA.goc, `<button type="button" class="btn btn-phu" data-cna-doc>${cgnI('rotate-ccw', 'var(--phu)')}${cnaE(CHU_CNA.docLai)}</button>`);   // kết quả đọc lưu theo bản cũ: số vẫn ở báo cáo
+  if (t === 'bo') return o('archive-x', 'var(--phu)', CHU_CNA.bo, CHU_CNA.boP); if (d.ly_do === 'het_hanmuc') return o('hourglass', 'var(--xem)', CHU_CNA.het, goc + (d.dung_lai_luc ? ' ' + cnaC('hetLuc', {g: ngay(d.dung_lai_luc) === ngay(homNay()) ? gio(d.dung_lai_luc) : gio(d.dung_lai_luc) + ' ngày ' + ngay(d.dung_lai_luc).slice(0, 5)}) : ''), lai());
+  if (d.loi_ma === 'mat_khau') return o('lock', 'var(--xem)', CHU_CNA.mk, CHU_CNA.mkP); if (d.ly_do === 'tep_loi' && CHU_CNA.tepLoi[d.loi_ma]) return o('circle-alert', 'var(--xem)', CHU_CNA.loiDoc, CHU_CNA.tepLoi[d.loi_ma]);
+  if ((d.chua_doc || []).length && t === 'giu') { const n = d.chua_doc.reduce((a, x) => a + (x.hang || 0), 0); return o('circle-alert', 'var(--xem)', n ? cnaC('chHet', {n: bdhDem(n)}) : CHU_CNA.chHetK, CHU_CNA.chHetP, lai()); }
+  if (t === 'chua_doc' && d.ly_do !== 'bi_ngat') return o('file-spreadsheet', 'var(--phu)', CHU_CNA.chuaDoc, CHU_CNA.goc, lai(CHU_CNA.docTep)); return o('circle-alert', 'var(--xem)', CHU_CNA.loiDoc, goc, d.doc_lai === false && t !== 'da_ghi' ? hoi : lai()); }
+// ---- cả trang
+function cnaThan(r, d, v, giay) {
+  if (v.xet) return cnaDau(r, null, v) + cnaGiua({...r, nhom: 'a'}, null, 0);   // đang xem trong tệp PDF, Word có gì: "Đang tải"
+  if (!cnaCoSo(d) || r.nhom !== 'a' || d.nhap === 'dangdoc') { if (d && d.trangthai === 'da_ghi' && d.nhap !== 'dangdoc') return cnaDau(r, d, v) + cnaGiua(r, d, giay || 0) + cnaChan(r, {...d, cau: [], phan: []}, v); return cnaDau(r, d && d.phan ? {...d, phan: []} : d, v) + cnaGiua(r, d, giay || 0); }
+  const xong = d.trangthai === 'da_ghi' && !d.nhap, lai = cnaNapLai(d) && !xong, cu = lai && d.sosanh.cu_hon, bao1 = c => `<div class="the cna-h" role="status"><div class="cna-t">${cgnI('circle-alert', 'var(--xem)', 18)}<span>${cnaE(c)}</span></div></div>`, chuaTong = !d.khop && d.cau.some(q => cnaCho(q) && q.ma !== 'CH5');   // câu còn đổi số thì chưa hiện số theo shop; câu về ngày thì vẫn hiện
+  return cnaDau(r, d, v) + (v.vua_doi ? bao1(CHU_CNA.vua) : '') + (cu ? bao1(cnaC('cuHon', {a: cnaNg(cu.den_tep), b: cnaNg(cu.den_truoc)})) : '') + cnaAi(d, v) + cnaHoi(d, v) + cnaTraLoi(d, v) + (xong ? '' : cnaThang(d, v)) + (lai ? cnaSoSanh(d, v) : '') + cnaPhan(d, v) + (xong ? '' : cnaDoi(d, v)) + (lai || chuaTong ? '' : cnaShop(d, v)) + (cnaConGhiLai(d) && !d.cau.some(cnaCho) ? cnaSoSanh(d, v) : '') + cnaChan(r, d, v); }
+// ---- điều khiển: mở lô, hỏi lại máy chủ khi đang đọc, trả lời, ghi
+const cnaDuong = v => '/congnap/lo/' + encodeURIComponent(CNA.lo) + '/' + v;
+const cnaDang = d => !!d && (d.trangthai === 'dangdoc' || d.nhap === 'dangdoc');
+const cnaDangTd = d => !!d && !!d.tudo && d.tudo.trangthai === 'dang_hieu';   // AI đang đọc câu người nạp gõ
+const cnaGiay = () => CNA.giay + (cnaDang(CNA.d) ? Math.max(0, Math.floor((Date.now() - CNA.luc) / 1000)) : 0);
+function cnaBaoLoi(e) { if (e.status === 401) return; const ma = (e.ct || {}).loi || String(e.message), c = ma === 'khong_phai_bang' ? cnaKhongDoc(CNA.r, CNA.d).join(' ') : CHU_CNA.loi[ma]; bao(c ? cnaNb(c) : cau(String(e.message)), 'loi'); }
+function cnaVe() {
+  const p = $('#p04'), v = CNA.v; if (!p || !CNA.lo || S.trang !== '04') return; const mb = S.xem === 'mb', pw = p.clientWidth;
+  Object.assign(v, {mb, gon: mb || pw < 600, vua: !mb && pw < 760, chu: D.vaiTro === 'chu', ban: CNA.ban});
+  let vc = p.parentElement; while (vc && vc !== document.body) { const o = getComputedStyle(vc).overflowY; if (o === 'auto' || o === 'scroll') break; vc = vc.parentElement; }
+  const n = document.activeElement, trong = !!n && p.contains(n), tro = trong && n.selectionStart != null ? [n.selectionStart, n.selectionEnd] : null, khoa = trong ? [...n.attributes].filter(a => a.name.startsWith('data-cna-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '', cuon = vc ? vc.scrollTop : 0;
+  p.classList.remove('mot', 'hep'); p.classList.add('cna'); p.classList.toggle('gon', !mb && pw < 600); p.classList.toggle('vua', v.vua); p.classList.toggle('chat', !v.gon && pw < 900); p.style.height = p.style.minHeight = '';
+  [...p.children].forEach(c => { if (!c.classList.contains('dau-trang')) c.remove(); }); p.insertAdjacentHTML('beforeend', cnaThan(CNA.r, CNA.d, v, cnaGiay())); cnaShopVua(p, CNA.d, v);
+  if (mb) { const g = $$('#app *').find(e => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().bottom >= innerHeight - 2 && e.getBoundingClientRect().width >= innerWidth - 2 && e.getBoundingClientRect().height < 120); p.style.setProperty('--cna-day', (g ? Math.round(g.getBoundingClientRect().height) : 0) + 'px'); if (p.querySelector('.cna-g')) p.style.minHeight = '560px'; }
+  else if (vc && vc !== document.body) p.style.minHeight = Math.round(vc.getBoundingClientRect()['top'] + vc.clientHeight - parseFloat(getComputedStyle(vc).paddingBottom) - p.getBoundingClientRect()['top'] - vc.scrollTop - 16) + 'px';
+  if (vc) vc.scrollTop = cuon;
+  if (trong) { const e = khoa && p.querySelector(khoa) || p.querySelector('.cna-td button:not([disabled])') || p.querySelector('.cna-h .cna-q.d button') || p.querySelector('[data-cna-ghi]:not([disabled]),[data-cna-baocao]') || p.querySelector('[data-cna-lui]'); if (e) { e.focus({preventScroll: true}); if (tro && e.selectionStart != null) e.setSelectionRange(...tro); } } }   // trả lời xong thì con trỏ sang câu kế, hết câu thì sang nút Ghi
+function cnaNhan(d) { const doi = JSON.stringify(d) !== JSON.stringify(CNA.d); CNA.d = d; CNA.giay = d.da_chay || 0; CNA.luc = Date.now(); if (doi) { CNA.v.them = []; CNA.v.con = null; CNA.v.trang = 1; cnaVe(); } cnaHen(); }
+function cnaHen() {   // AI đang đọc: đồng hồ chạy từng giây, 03 giây hỏi máy chủ một lần
+  clearTimeout(CNA.hen); if (!CNA.lo || S.trang !== '04' || !(cnaDang(CNA.d) || cnaDangTd(CNA.d) || CNA.dut)) return;
+  CNA.hen = setTimeout(() => { const e = $('#p04 [data-cna-gio]'), g = cnaGiay(); if (e) e.textContent = hai(Math.floor(g / 60)) + ':' + hai(g % 60); if (++CNA.nhip % 3 === 0) cnaNap(); else cnaHen(); }, 1000); }
+async function cnaXet(lo, r) {   // tệp PDF, Word: hỏi máy chủ trong tệp có gì để báo đúng câu; hỏi không được thì chỉ nêu loại tệp (QĐ971)
+  if (!CNA_VAN[r.dinhdang] || r.trangthai_day !== 'da_day' || CNA.d) return; const v = CNA.v; v.xet = true; cnaVe(); let d = {};
+  try { d = await api(cnaDuong('xemtruoc')); } catch { /* chỉ nêu loại tệp */ }
+  if (CNA.lo !== lo || CNA.v !== v) return; v.xet = false; CNA.d = {chi_hinh: d.chi_hinh, co_so: d.co_so}; cnaVe(); }
+async function cnaNap() {
+  const lo = CNA.lo, r = CNA.r; if (!lo) return; if (r.nhom !== 'a') return cnaXet(lo, r); const lan = ++CNA.lan; let d;
+  try { d = await api(cnaDuong('doc')); CNA.dut = false; }
+  catch (e) { if (lan !== CNA.lan || CNA.lo !== lo) return; if (e.matKetNoi) { CNA.dut = true; cnaHen(); return; } cnaBaoLoi(e); if (e.status !== 401) cnaLui(); return; }
+  if (lan !== CNA.lan || CNA.lo !== lo) return; cnaNhan(d);
+  if (d.trangthai === 'chua_doc' && d.ly_do !== 'bi_ngat' && r.trangthai_day === 'da_day' && !CNA.tu) { CNA.tu = true; await cnaDoc(); } }   // tệp nạp rồi mà chưa đọc: mở ra là đọc luôn (QĐ903)
+async function cnaGoi(ban, viec) {   // 01 việc mỗi lúc; người dùng đã sang lô khác thì bỏ kết quả
+  if (CNA.ban) return; const lo = CNA.lo; CNA.ban = ban; CNA.lan++; clearTimeout(CNA.hen); $$('#p04.cna .cna-q button, #p04.cna .cna-td button, #p04.cna .cna-c button').forEach(b => { b.disabled = true; });
+  try { const d = await viec(); CNA.ban = false; if (CNA.lo === lo) { CNA.v.vua_doi = false; if (d) cnaNhan(d); cnaVe(); } }
+  catch (e) { CNA.ban = false; if (CNA.lo !== lo) return; const ma = (e.ct || {}).loi; if (ma === 'so_da_doi') CNA.v.vua_doi = true; else cnaBaoLoi(e); cnaVe(); if (e.status !== 401 && !e.matKetNoi) await cnaNap(); else cnaHen(); } }
+const cnaDoc = () => cnaGoi('doc', () => api(cnaDuong('doc'), {}));
+const cnaGui = (id, chon, them) => cnaGoi('tl', async () => { const d = await api(cnaDuong('traloi'), {cau: id, chon, them: them || null}); const v = CNA.v; v.doi = null; v.hoi = null; delete v.nhap['q:' + id]; delete v.nam[id]; delete v.theo[id]; return d; });
+// ---- câu gõ tự do: gửi, áp dụng, đóng
+const cnaTdGui = (k, goc, tiep) => { const lo = CNA.lo, n = k.slice(2), q = k[0] === 'q' && CNA.d.cau.find(x => x.id === n); return cnaGoi('tl', async () => {
+  if (q && !cnaCho(q)) { await api(cnaDuong('traloi'), {cau: n, chon: null, them: null, ca: true}); if (CNA.lo !== lo) return null; Object.assign(CNA.v, {hoi: n, doi: null}); }      // câu đã trả lời: hỏi lại cả câu đó rồi mới nhận chữ vừa gõ
+  await api(cnaDuong('tudo'), {goc, ...(k[0] === 'q' ? {cau: n} : {phan: n}), ...(tiep ? {tiep} : {})}); if (CNA.lo !== lo) return null; delete CNA.v.nhap[k]; return api(cnaDuong('doc')); }); };
+const cnaTdAp = (t, k) => cnaGoi('tl', async () => { const d = await api(cnaDuong('tudo/' + encodeURIComponent(t.id) + '/apdung'), {dau_thu: t.dau_thu}); if (CNA.v) delete CNA.v.nhap[k]; return d; });
+function cnaTdNhay(k, cuon) { const o = $('#p04 textarea[data-cna-otd="' + CSS.escape(k) + '"]'); if (cuon) { const h = o || $('#p04 [data-cna-sua="' + CSS.escape(k) + '"]'); if (h) h.scrollIntoView({block: 'center'}); } if (o) { o.focus({preventScroll: true}); o.setSelectionRange(o.value.length, o.value.length); } }
+async function cnaTdMoDong(k) {   // bấm lần nữa, hoặc Đóng: bỏ câu gõ đang làm dở
+  const v = CNA.v, t = cnaTdMay(CNA.d, k), mo = cnaTdMo(CNA.d, v, k); if (mo) delete v.nhap[k]; else v.nhap[k] = ''; if (t) { await cnaGoi('tl', () => api(cnaDuong('tudo/' + encodeURIComponent(t.id) + '/bo'), {})); return; } if (!mo && k[0] === 'q') v.hoi = k.slice(2); cnaVe(); if (!mo) cnaTdNhay(k); }
+const cnaGhi = lai => { const lo = CNA.lo, ten = CNA.r.ten_hienthi || ''; return cnaGoi('ghi', async () => { cnaVe(); const k = await api(cnaDuong('ghi'), {dau_xem: CNA.d.dau_xem, ghi_lai: !!(lai || CNA.d.nhap)}); if (CNA.lo !== lo) return null; if (!k.bao_cao) return api(cnaDuong('doc')); cnaBoLo(); bdhMo(k.bao_cao); bao(cnaC('vuaGhi', {n: bdhDem(k.da_ghi.so_dong || 0), t: ten}), 'xong'); return null; }); };
+function cnaGhiLai() {   // còn câu chờ vì sổ đã khác: mở câu đó ra, trả lời xong thì ghi
+  if (!CNA.d.cau.some(cnaCho)) return cnaGhi(true); CNA.d = {...CNA.d, nhap: 'hoi', hoi_lai: true}; cnaVe(); const h = $('#p04 [data-cna-q]'); if (h) h.scrollIntoView({block: 'center'}); return null; }
+// ---- Loại bỏ lần nạp (QĐ926 điểm 6, QĐ937, QĐ948)
+function cnaBoVe(d) {   // tệp nào được tính trở lại, số từng tháng trước và sau; mỗi shop × loại số × loại tiền 01 nhóm
+  const x = d.da_ghi.ve_lai; if (!x || !x.tep.length) return ''; const nhom = [];
+  [...new Set(x.so.map(y => y.shop))].forEach(shop => ['ban', 'qc'].forEach(k => { const ds = x.so.filter(y => y.shop === shop && y.nhom === k).sort((a, b) => a.ky < b.ky ? -1 : 1);
+    [...new Set(ds.flatMap(y => [...(y.truoc || []), ...(y.sau || [])]).map(z => z.tien || ''))].forEach(t => { const lay = z => (z || []).find(o => (o.tien || '') === t), h = ds.map(y => [y.ky, lay(y.truoc), lay(y.sau)]).filter(y => y[1] || y[2]);
+      nhom.push(`<tr class="g"><td colspan="3">${cnaE(`${ds[0].ten} · ${k === 'qc' ? CHU_CNA.cQc : t ? 'GMV' : CHU_CNA.cDon}${t ? ` (${t})` : ''}`)}</td></tr>` + h.map(y => `<tr><td>${cnaE(y[0].includes('W') ? 'Tuần ' + y[0].slice(6) : y[0].slice(5) + '/' + y[0].slice(0, 4))}</td>${[y[1], y[2]].map((z, i) => z ? `<td>${i ? '<b>' : ''}${esc(t ? cnaSo(d, z) : bdhNghin(z.so, 0))}${i ? '</b>' : ''}</td>` : `<td class="ko">${cnaE(CHU_CNA.trongSo)}</td>`).join('')}</tr>`).join('')); }); }));
+  const tep = x.tep.map(y => `<div class="cna-vt">${cgnI('file-spreadsheet', 'var(--dat)')}<span><b title="${esc(y.ten || '')}">${esc(y.ten || '')}</b><em>${cnaE(`${y.ten_shop} · ${y.so_ngay > 1 ? cnaC('lbNgay', {n: bdhDem(y.so_ngay)}) + ', ' : ''}${cnaKh(y.tu, y.den)}`)}</em></span></div>`).join('');
+  return `<p class="cna-vl">${cnaE(CHU_CNA.lbVe)}</p>${tep}${nhom.length ? `<table class="cna-bg vl"><thead><tr>${[x.so.some(y => y.ky.includes('W')) ? CHU_CNA.lbKy : CHU_CNA.lbThang, CHU_CNA.tTruoc, CHU_CNA.tSau].map(c => `<th>${cnaE(c)}</th>`).join('')}</tr></thead><tbody>${nhom.join('')}</tbody></table>` : ''}`; }
+const cnaBoChu = d => { const g = d.da_ghi; return `<span>${cnaE(cnaC('lbP', {n: bdhDem(g.so_dong || 0)}))}${g.sua_tay ? ' ' + cnaE(cnaC('lbSua', {n: bdhDem(g.sua_tay)})) : ''}</span>` + cnaBoVe(d); };
+function cnaHoiBo(chan) {   // `chan`: máy chủ vừa trả lời là tệp khác cũng ghi các dòng này, kèm tên các tệp đó
+  const d = CNA.d, g = d.da_ghi; if (!g) return;
+  if (chan || !g.loaibo_duoc) { const kia = (chan && chan.tep_chung || g.tep_chung || []).map(t => `<b>${t.length > 28 ? esc(t).replace(/_/g, '_<wbr>') : esc(t)}</b>`).join(', '), cg = c => c.map(cnaE).join(kia); xacnhan(cnaNb(CHU_CNA.lbKo), `<span>${cnaE(CHU_CNA.lbKoP)}</span>` + (kia ? `<p class="cna-vl"><b>${cnaE('Cách loại bỏ tệp này:')}</b></p><ol class="cna-cg"><li>${cg(['Mở ', ', trả lời phần đang chờ nếu có, ghi lại, rồi loại bỏ tệp này.'])}</li><li>${cg(['Nếu chưa trả lời được: ghi lại tệp này, loại bỏ ', ', loại bỏ tệp này, rồi nạp lại ', '.'])}</li></ol>` : ''), cnaNb(CHU_CNA.ghiLai), cnaGhiLai, 'archive-x', 'var(--xem)', true); return; }
+  xacnhan(cnaNb(CHU_CNA.lbHoi), cnaBoChu(d), cnaNb(CHU_CNA.loaiBo), cnaLoaiBo, 'archive-x', 'var(--xem)'); }
+async function cnaLoaiBo() {
+  const lo = CNA.lo; let hoi = '', ct = null;
+  await cnaGoi('bo', async () => { try { await api(cnaDuong('loaibo'), {sua_tay: CNA.d.da_ghi.sua_tay || 0}); } catch (e) { ct = e.ct || {}; hoi = ct.loi; if (hoi !== 'con_lo_khac' && hoi !== 'so_da_doi') { hoi = ''; throw e; } } return CNA.lo === lo ? api(cnaDuong('doc')) : null; });
+  if (hoi && CNA.lo === lo) cnaHoiBo(hoi === 'con_lo_khac' && ct); }   // số ô sửa tay vừa đổi: hỏi lại với số mới
+function cnaBaoCao() {   // tệp chỉ có tổng tuần thì mở kỳ Tuần: số đó không có ở kỳ Tháng
+  const d = CNA.d, kho = cnaChiSo(d) ? cnaKhoDu(d) : [], s = kho.length ? cnaGom(kho, x => x.shop) : d.theo_shop || [], tuan = !kho.length && d.den && s.some(x => x.tuan) && !s.some(x => x.ngay || x.thang), ky = kho.length ? kho.map(x => x.ky).sort().pop() : tuan ? bdhTuan(d.den) : String(d.den || '').slice(0, 7), ma = s.length === 1 && s[0].shop; cnaBoLo(); bdhMo({...(ky && {ky}), ...(ma && {shop: ma})}); }
+function cnaBoLo() {   // rời trang đọc: trả màn 04 về danh sách lô
+  clearTimeout(CNA.hen); Object.assign(CNA, {lo: null, r: null, d: null, v: null, ban: false, tu: false, dut: false, lan: CNA.lan + 1}); const p = $('#p04'); if (!p) return;
+  p.classList.remove('cna', 'gon', 'vua', 'chat'); p.style.height = p.style.minHeight = ''; [...p.children].forEach(c => { if (!c.classList.contains('dau-trang')) c.remove(); }); }
+function cnaLui() { const lo = CNA.lo; cnaBoLo(); veCgn(); napCgn().then(() => { const b = lo && $('#cgn-ds [data-cna-lo="' + CSS.escape(lo) + '"]'); if (b && !CNA.lo) b.focus({preventScroll: true}); }); }
+function cnaToi(id) {   // mở từ hàng "Chờ xác nhận" ở danh sách: tới đúng câu đang chờ, chưa đổi gì trên máy chủ (QĐ957)
+  const v = CNA.v, q = CNA.d && v && (CNA.d.cau || []).find(x => x.id === id); if (!q) return; v[cnaCho(q) ? 'hoi' : 'doi'] = id; cnaVe();
+  const e = $('#p04 [data-cna-q="' + CSS.escape(id) + '"]'); if (!e) return; e.scrollIntoView({block: 'center'}); const n = e.querySelector('textarea,button'); if (n) n.focus({preventScroll: true}); }
+async function cnaMoLo(r, cau) { cnaBoLo(); Object.assign(CNA, {lo: r.lonap_id, r, d: null, giay: 0, luc: Date.now(), nhip: 0, v: cnaV()}); veCgn(); const b = $('#p04 [data-cna-lui]'); if (b) b.focus({preventScroll: true}); await cnaNap(); if (cau && CNA.lo === r.lonap_id) cnaToi(cau); }
+function cnaLoDoi() {   // danh sách lô vừa hỏi lại máy chủ: tệp đang mở đã lên Drive thì bắt đầu đọc
+  if (!CNA.lo) return; const r = CGN.ds.find(x => x.lonap_id === CNA.lo); if (!r || JSON.stringify(r) === JSON.stringify(CNA.r)) return; const day = CNA.r.trangthai_day !== r.trangthai_day; CNA.r = r; if (day) { cnaVe(); cnaNap(); } }
+function cnaTuDoc(t) {   // tệp Excel, CSV vừa lưu xong trên Drive: AI đọc luôn, không cần bấm (QĐ903)
+  if (t.doc || t.tt !== 'luu' || t.nhom !== 'a' || !t.lo || t.lo === CNA.lo) return; t.doc = 1;
+  api('/congnap/lo/' + encodeURIComponent(t.lo) + '/doc', {}).then(() => { CGN.cho = 3000; if (S.trang === '04') napCgn(); }).catch(e => { if (e.status === 409 && (e.ct || {}).loi === 'chua_co_bangoc' && (t.lan = (t.lan || 0) + 1) < 5) setTimeout(() => { t.doc = 0; cnaTuDoc(t); }, 4000); }); }   // lỗi khác: mở lô ra là đọc lại
+// ---- cột "Số liệu" ở danh sách lô (QĐ921)
+const CNA_SL = {hoi: ['circle-alert', 'var(--xem)'], xem: ['circle-dollar-sign', 'var(--xanh-chu)'], cho_xacnhan: ['clock', 'var(--xem)'], da_ghi: ['circle-check', 'var(--dat)'], dangdoc: ['loader', 'var(--phu)'], bo: ['archive-x', 'var(--phu)'], chua_doc: ['file-spreadsheet', 'var(--phu)'], het: ['hourglass', 'var(--xem)'], loi: ['rotate-ccw', 'var(--xem)'], goc: ['archive', 'var(--phu)'], trung: ['circle-alert', 'var(--xem)']};
+const cnaSlKhoa = r => { const d = r.doc || {}, t = d.trangthai; return r.nhom !== 'a' ? 'goc' : t === 'giu' ? d.ly_do === 'het_hanmuc' ? 'het' : d.ly_do ? 'loi' : 'goc' : d.trung_so && t !== 'bo' ? 'trung' : CNA_SL[t] ? t : 'chua_doc'; };
+const cnaSlDs = r => (r.doc || {}).trangthai === 'da_ghi' ? r.cho || [] : [];   // phần còn chờ của tệp đã ghi
+function cnaSlCho(r) {   // hàng "Chờ xác nhận: …" dưới "Đã ghi", bấm thì mở tệp tới đúng câu (QĐ957); từ 02 phần thì nêu số câu, tới câu đầu
+  const ds = cnaSlDs(r), x = ds[0]; if (!x) return ''; const c = cnaChoGop(ds, 1);
+  return `<button type="button" class="btn-chu cna-slc" data-cna-lo="${esc(r.lonap_id)}" data-cna-toi="${esc(x.cau || '')}" data-cna-slc="${esc(r.lonap_id)}">${cgnI('triangle-alert', 'var(--xem)')}<span>${cnaE(CHU_CNA.cxnT)}<br>${cnaE(c)}</span></button>`; }
+function cnaSl(r) { const k = cnaSlKhoa(r), [ic, m] = CNA_SL[k]; return `<button type="button" class="btn-chu cna-sl" style="color:${m}" data-cna-lo="${esc(r.lonap_id)}">${cgnI(ic, m)}${k === 'trung' ? `<span>${cnaE(CHU_CNA.slTt[k])}<span class="cna-slp">${cnaE(CHU_CNA.slTrung)}</span></span>` : cnaE(CHU_CNA.slTt[k])}</button>${cnaSlCho(r)}`; }
+async function nutCna(t, d) {
+  if (d.cnaLo) { const r = cgnLo(d.cnaLo); if (r) await cnaMoLo(r, d.cnaToi); return true; }
+  const v = CNA.v; if (!CNA.lo || !v) return false; const cau_ = id => (CNA.d.cau || []).find(q => q.id === id);
+  if ('cnaLui' in d) { cnaLui(); return true; }
+  if (CNA.ban) return Object.keys(d).some(k => k.startsWith('cna'));
+  if (d.cnaCau) { const q = cau_(d.cnaCau), x = q && q.chon[+d.cnaChon]; if (!x) return true; if (q.traloi && q.traloi.chon === x.ma && !(q.con_lai > 0) && q.traloi.boi !== 'ai') { v.doi = null; cnaVe(); return true; } await cnaGui(q.id, x.ma); return true; }
+  if (d.cnaTheo) { const q = cau_(d.cnaTheo); if (!q) return true; const ds = q.dulieu.shop, o = v.theo[q.id] = {...((q.traloi || {}).them || {}), ...(v.theo[q.id] || {}), [ds[+d.cnaShop].ten_tep]: d.cnaTien}; if (ds.every(s => o[s.ten_tep])) await cnaGui(q.id, 'theo_shop', o); else cnaVe(); return true; }
+  if (d.cnaMocau) { v.hoi = d.cnaMocau; cnaVe(); const b = $('#p04 .cna-h .cna-q.d :is(textarea,button)'); if (b) b.focus({preventScroll: true}); return true; }
+  if (d.cnaKhac) { v.khac[d.cnaKhac] = 1; cnaVe(); return true; }
+  if (d.cnaDoi) { if (v.doi === d.cnaDoi) delete v.nhap['q:' + d.cnaDoi]; v.doi = v.doi === d.cnaDoi ? null : d.cnaDoi; cnaVe(); return true; }
+  if (d.cnaBo) { v.hoi = d.cnaBo; await cnaGoi('tl', () => api(cnaDuong('traloi'), {cau: d.cnaBo, chon: null, them: null})); return true; }   // câu người đã trả lời: bỏ câu trả lời, hỏi lại
+  if (d.cnaNam) { if (v.nam[d.cnaNam] === undefined) v.nam[d.cnaNam] = ''; else delete v.nam[d.cnaNam]; cnaVe(); const o = $('#p04 [data-cna-onam]'); if (o) o.focus({preventScroll: true}); return true; }
+  if (d.cnaDungnam) { await cnaGui(d.cnaDungnam, 'nam_khac', {nam: Number(v.nam[d.cnaDungnam])}); return true; }
+  if (d.cnaTl) { await cnaTdMoDong(d.cnaTl); return true; }
+  if (d.cnaSua) { await cnaTdMoDong(d.cnaSua); if (v.nhap[d.cnaSua] !== undefined && t.closest && t.closest('.cna-gc')) cnaTdNhay(d.cnaSua, 1); return true; }
+  if (d.cnaSuaden) { if (!cnaTdMo(CNA.d, v, d.cnaSuaden)) await cnaTdMoDong(d.cnaSuaden); cnaTdNhay(d.cnaSuaden, 1); return true; }
+  if (d.cnaSuabo) { const y = (CNA.d.da_go || {})[d.cnaSuabo], ma = d.k.slice(2).split(',')[0];   // bỏ câu đã gõ, mở lại ô với chữ cũ để sửa
+    await cnaGoi('tl', async () => { const m = await api(cnaDuong('tudo/' + encodeURIComponent(d.cnaSuabo) + '/bo'), {}), p = cnaGopPhan((m.phan || []).filter(x => x.loai !== 'bo_qua')).find(x => x.mas.includes(ma)); if (y) v.nhap[p ? cnaKhPhan(p) : d.k] = y.goc; return m; }); return true; }
+  if (d.cnaTdsua) { const k = d.cnaTdsua, y = cnaTdMay(CNA.d, k); if (y) { v.nhap[k] = y.goc; cnaVe(); cnaTdNhay(k); } return true; }
+  if (d.cnaTdgui) { const k = d.cnaTdgui, y = cnaTdMay(CNA.d, k), goc = (v.nhap[k] !== undefined ? v.nhap[k] : y && y.trangthai === 'loi' && y.loi_ma !== 'chua_hieu' ? y.goc : '').trim(); if (goc) await cnaTdGui(k, goc, y && y.id); return true; }
+  if (d.cnaTdap) { const y = cnaTdMay(CNA.d, d.cnaTdap); if (y) await cnaTdAp(y, d.cnaTdap); return true; }
+  if (d.cnaTdgoiy) { const y = cnaTdMay(CNA.d, d.k), cu = y && (y.chuoi || [])[y.chuoi.length - 1], x = y && (y.trangthai === 'cho_ap' ? cu && cu.goi_y : y.hoi && y.hoi.goi_y) || []; if (x[+d.cnaTdgoiy]) await cnaTdGui(d.k, x[+d.cnaTdgoiy], y.id); return true; }      // bấm gợi ý = gửi đúng chữ trên nút
+  if (d.cnaPhan) { if (v.mo[d.cnaPhan]) delete v.mo[d.cnaPhan]; else v.mo[d.cnaPhan] = 1; cnaVe(); return true; }
+  if ('cnaDoc' in d) { await cnaDoc(); return true; }
+  if ('cnaGhi' in d) { await cnaGhi(); return true; }
+  if ('cnaGhilai' in d) { await cnaGhiLai(); return true; }
+  if ('cnaLoaibo' in d) { cnaHoiBo(); return true; }
+  if ('cnaBodoi' in d) { v.hoi = v.doi = null; await cnaGoi('tl', () => api(cnaDuong('bo_nhap'), {})); return true; }
+  if ('cnaBaocao' in d) { cnaBaoCao(); return true; }
+  if ('cnaBobc' in d) { const b = CNA.d.bocuc; xacnhan(cnaNb(CHU_CNA.boHoi), (b.lo ? cnaE(cnaC('boP2', {n: bdhDem(b.lo), d: bdhNghin(b.dong || 0, 0), g: b.dung_cuoi ? ngay(b.dung_cuoi).slice(0, 5) : ''})) + '<br>' : '') + cnaE(CHU_CNA.boP1), cnaNb(CHU_CNA.boN), () => { dongHop(); cnaGoi('doc', () => api(cnaDuong('bo_bocuc'), {})); }, 'rotate-ccw'); return true; }
+  if ('cnaThem' in d) { const tr = v.trang + 1, lo = CNA.lo; t.disabled = true; try { const k = await api(cnaDuong('sosanh?trang=' + tr)); if (CNA.lo === lo && CNA.v === v) { v.trang = tr; v.them = v.them.concat(k.dong); v.con = !!k.con; cnaVe(); } } catch (e) { cnaBaoLoi(e); t.disabled = false; } return true; }
+  return false; }
+document.addEventListener('input', ev => {   // ô gõ năm: khoảng ngày đổi theo từng chữ số
+  const o = ev.target; if (!o || !o.dataset || !o.dataset.cnaOnam || !CNA.v) return; const id = o.dataset.cnaOnam, nam = CNA.v.nam[id] = o.value.replace(/\D/g, '').slice(0, 4); if (o.value !== nam) o.value = nam;
+  const q = CNA.d.cau.find(x => x.id === id), h = o.closest('.cna-td'), kh = q ? cnaNamKh(q, nam) : '', ok = /^20\d\d$/.test(nam), e = h.querySelector('[data-cna-kh]'), b = h.querySelector('[data-cna-dungnam]'); e.hidden = !kh; e.querySelector('b').textContent = kh; if (b.disabled === ok) { b.disabled = !ok; b.querySelector('svg').outerHTML = cgnI('circle-check', ok ? 'var(--chu-tren-nut)' : 'var(--phu)'); } });
+document.addEventListener('input', ev => {   // ô gõ tự do: giữ chữ đang gõ, trống thì nút Gửi mờ
+  const o = ev.target; if (!o || !o.dataset || !o.dataset.cnaOtd || !CNA.v) return; CNA.v.nhap[o.dataset.cnaOtd] = o.value;
+  const b = o.closest('.cna-td').querySelector('[data-cna-tdgui]'), ok = !!o.value.trim() && !('cnaKhoa' in b.dataset); if (b.disabled === ok) { b.disabled = !ok; b.querySelector('svg').outerHTML = cgnI('send-horizontal', ok ? 'var(--chu-tren-nut)' : 'var(--phu)'); } });
+document.addEventListener('keydown', ev => { const o = ev.target; if (ev.key === 'Enter' && o && o.dataset && o.dataset.cnaOnam) { ev.preventDefault(); const b = o.closest('.cna-td').querySelector('[data-cna-dungnam]'); if (!b.disabled) b.click(); } });
+// </CNA>
 
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) nguoiHoi(); });

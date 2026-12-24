@@ -15,6 +15,8 @@ Chạy lại nhiều lần không sao. Số phiên bản lược đồ ghi ở P
 - Bản 5 (0.10.0; QĐ572, QĐ584, QĐ632; phiếu 16 mục 9.35–9.40; thiết kế mục 1.4): T01 `bn_suviec` mới (Viecnen); thêm
   09 cột cuối bảng (H07, H15 `bonao`; H16 04 cột bóc chữ, thay bản; C17 `ky_loai`; G04 `mohinh_thucchay`, `lydo`);
   D01 `chiso`, M02 `quytac_kiemdu` dựng lại để danh sách kỳ nhận thêm `quy`, `nam`. Trigger T01 tạo ở `_dong_khoitao`.
+- Bản 6 (0.12.9; QĐ50, QĐ868, QĐ905): C14 `chiso_shop` thêm 04 cột tiền cuối bảng (`tien_ma`, `sotien_nguyente`,
+  `sotien_quydoi`, `tygia_id`), đều cho phép trống; 0 bảng mới, không chép bảng. Dòng cũ giữ nguyên, 04 cột để trống.
 """
 import os
 import re
@@ -24,7 +26,7 @@ from pathlib import Path
 from maychu.dulieu import muigio
 from maychu.dulieu import aibam, bonao, dsmorong, ketnoi, phienban, songuoi, suviec, timchu
 
-PHIENBAN_LUOCDO = 5
+PHIENBAN_LUOCDO = 6
 THUMUC_LUOCDO = Path(__file__).resolve().parent / "luocdo"
 
 # Bảng phải dựng lại khi nâng lên từng bản (tên theo bản đó).
@@ -86,7 +88,9 @@ THEM_COT = {4: {('Bot', 'tinnhan'): ['trangthai', 'phu_json', 'tra_loi_cho', 'ke
             5: {('Bot', 'hoithoai'): ['bonao'], ('Bot', 'nhom_trochuyen'): ['bonao'],
                 ('Bot', 'tailieu_gan'): ['boc_trangthai', 'boc_ghichu', 'boc_luc', 'thay_cho_id'],
                 ('Dulieu_Chinh', 'kehoach_nguong'): ['ky_loai'],
-                ('Nhatky', 'nhatky_ai'): ['mohinh_thucchay', 'lydo']}}
+                ('Nhatky', 'nhatky_ai'): ['mohinh_thucchay', 'lydo']},
+            # Bản 6 (QĐ50, QĐ905): tiền của chỉ số shop (GMV, giá trị hủy, giá trị hoàn) như các bảng nhóm C khác.
+            6: {('Dulieu_Chinh', 'chiso_shop'): ['tien_ma', 'sotien_nguyente', 'sotien_quydoi', 'tygia_id']}}
 # K4b: giá trị H07 `trangthai` nhận ở bản 4; dòng cũ ngoài danh sách thì dừng nâng, không đổi im lặng (như QĐ143).
 TRANGTHAI_H07 = ('dung', 'luutru', 'daxoa')
 # Số dòng ghi lại lúc nâng để "Kiểm sau cập nhật" so (K4): {file: [bảng]}.

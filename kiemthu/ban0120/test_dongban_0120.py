@@ -8,7 +8,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from maychu.dulieu import khoitao
+from kiemthu.luocdo_moc import phienban_luocdo
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
@@ -47,7 +47,7 @@ class DongBan0120(unittest.TestCase):
         self.assertEqual(ds[1]["tomtat"].replace("\u00a0", " "), "Đã đọc từng tin chuông, linh vật đổi mép, nhớ chỗ")
 
     def test_luoc_do_giu_ban_5(self):
-        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)
+        self.assertEqual(phienban_luocdo(self, MOC_0120), 5)   # QĐ905: bản hiện hành lên lược đồ 6 – đọc số ở mốc đóng bản này
 
     def test_icon_het_tam(self):   # QĐ808: 02 icon anh giữ
         tb = (GOC / "maychu/hethong/giamsat/thongbao.py").read_text(encoding="utf-8")

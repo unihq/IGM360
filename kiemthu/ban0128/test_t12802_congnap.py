@@ -2,8 +2,10 @@
 D2–D4, D9, D10, S1, S5, S6, S8, K1–K4, 15d.2). Drive giả, 0 mạng, 0 CLI; đường gọi thật qua TestClient; số giả, tên giả."""
 import contextlib
 import hashlib
+import io
 import threading
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
@@ -17,7 +19,7 @@ from maychu.hethong import capnhat, congnap
 from maychu.ketnoi import drive
 
 H = {"X-IGM360": "1"}
-KHOA_LO = {"lonap_id", "ten_hienthi", "co_byte", "trangthai", "nhom", "dinhdang", "loai_byte", "tao_luc", "nguoi", "trangthai_day"}
+KHOA_LO = {"lonap_id", "ten_hienthi", "co_byte", "trangthai", "nhom", "dinhdang", "loai_byte", "tao_luc", "nguoi", "trangthai_day", "doc"}
 
 
 class DriveGia:
@@ -98,6 +100,7 @@ class KiemNhan(NenNap):
                                  {"trung": False, "trangthai": "moi", "nhom": nhom, "trangthai_day": "cho_day"})
                 lo, b01, b02 = self.lo()["ds"][0], self.b01()[-1], self.b02()[-1]
                 self.assertEqual(set(lo), KHOA_LO)
+                self.assertEqual(lo["doc"], {"trangthai": "chua_doc", "ly_do": None, "so_cau": 0})
                 self.assertEqual((lo["lonap_id"], lo["nhom"], lo["dinhdang"], lo["co_byte"], lo["trangthai_day"]), (kq["lonap_id"], nhom, loai, len(than), "da_day"))
                 self.assertEqual(b01, (kq["lonap_id"], None, "file", None, "anh", "moi", hashlib.sha256(than).hexdigest()))
                 self.assertEqual(b02[1:5] + b02[6:], (kq["lonap_id"], ten.split("/")[-1], loai, "drive", "da_day", len(than)))
@@ -412,9 +415,34 @@ class KiemDoc(NenNap):
 
     def test_xem_truoc_b_c(self):
         kq = self.xem("a.pdf", pdf_mau(["Mot", "Hai", None]))
-        self.assertEqual((kq["nhom"], kq["so_trang"], set(kq)), ("b", 3, {"nhom", "loai_byte", "co_byte", "so_trang"}))
+        self.assertEqual((kq["nhom"], kq["so_trang"], set(kq)), ("b", 3, {"nhom", "loai_byte", "co_byte", "so_trang", "chi_hinh", "co_so"}))   # 0.12.9 (QĐ971): thêm 02 dấu cho câu báo ở màn 04
         self.assertIsNone(self.xem("a.zip", b"PK\x03\x04")["so_trang"])
         self.assertIsNone(self.xem("hong.pdf", b"%PDF-1.4 hong")["so_trang"], "đếm trang lỗi: để trống, không 500")
+
+    def test_trong_tep_co_gi(self):
+        """0.12.9 (QĐ971): PDF chỉ có hình, PDF có chữ và số, Word có bảng số; không đọc được thì cả hai dấu là None, loại khác không có dấu."""
+        W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+        def word(than):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w") as z:
+                z.writestr("[Content_Types].xml", "<Types/>")
+                z.writestr("word/document.xml", f'<w:document xmlns:w="{W}"><w:body>{than}</w:body></w:document>')
+            return b.getvalue()
+        p = lambda x: f"<w:p><w:r><w:t>{x}</w:t></w:r></w:p>"
+        bang = lambda *o: "<w:tbl><w:tr>" + "".join(f"<w:tc>{p(x)}</w:tc>" for x in o) + "</w:tr></w:tbl>"
+        for ten, than, mong in (("quet.pdf", pdf_mau([None, None]), (True, False)), ("soquet.pdf", pdf_mau(["1", "2"]), (True, False)), ("so.pdf", pdf_mau([None, "Doanh thu shop A 1200"]), (False, True)),
+                                ("chu.pdf", pdf_mau(["Noi dung khong co con so nao"]), (False, False)), ("hong.pdf", b"%PDF-1.4 hong", (None, None)),
+                                ("bang.docx", word(p("Doanh thu") + bang("Shop A", "1.200,50")), (False, True)), ("long.docx", word(bang("x</w:t></w:r></w:p>" + bang("RM 45") + "<w:p><w:r><w:t>")), (False, True)),
+                                ("van.docx", word(p("Hop dong nam 2026, 12 thang") + bang("Ben A", "Ben B")), (False, False)), ("hong.docx", word("<w:p>"), (None, None))):
+            with self.subTest(ten):
+                kq = self.xem(ten, than)
+                self.assertEqual((kq["nhom"], kq["chi_hinh"], kq["co_so"]), ("b", *mong))
+        self.assertNotIn("co_so", self.xem("a.zip", b"PK\x03\x04"))
+        self.gia.tep.clear()
+        ma = self.c.get("/api/congnap/lo").json()["ds"][-1]["lonap_id"]
+        r = self.c.get(f"/api/congnap/lo/{ma}/xemtruoc")
+        self.assertEqual((r.status_code, r.json()["co_so"], r.json()["so_trang"]), (200, None, None), "bản gốc không tải được: vẫn xem được thông tin tệp")
 
     def test_tai_ban_goc(self):
         than = b"<html><script>alert(1)</script></html>"

@@ -562,8 +562,58 @@ def _ngoai_luot(cli: str | None):
         _THUMUC_LUOT.reset(a)
 
 
+# 0.12.9 T129-H2 (QĐ905): mốc phải xong của lần `goi(giay=…)` đang chạy, tính chung mọi nguồn thử; None = như cũ (GIAY_TOIDA)
+_HAN: contextvars.ContextVar = contextvars.ContextVar("igm360_han", default=None)
+
+
+# 0.12.9 T129-H2: trần token câu trả lời riêng của lần `goi(tra_toida=…)`, đường khóa API Anthropic; None = 4096 như cũ
+_TRA_TOIDA: contextvars.ContextVar = contextvars.ContextVar("igm360_tra_toida", default=None)
+
+
+def _con_lai(giay: float) -> float:
+    return giay if _HAN.get() is None else min(giay, _HAN.get() - time.monotonic())
+
+
+def _giet_nhom(pr) -> None:
+    """Quá hạn: dừng hết nhóm tiến trình, kể cả khi chương trình mẹ đã thoát mà chương trình con còn chạy."""
+    if os.name == "nt":
+        pr.kill()
+    else:
+        import signal
+        for hieu, cho in ((signal.SIGTERM, GIAY_CHO_DUNG), (signal.SIGKILL, 1)):
+            het = time.monotonic() + cho
+            try:
+                os.killpg(pr.pid, hieu)
+                while time.monotonic() < het:
+                    pr.poll()
+                    os.killpg(pr.pid, 0)
+                    time.sleep(0.05)
+            except (ProcessLookupError, PermissionError):
+                break
+    try:
+        pr.communicate(timeout=GIAY_CHO_DUNG)
+    except (subprocess.TimeoutExpired, OSError, ValueError):
+        pass
+
+
+def _chay_han(lenh: list, env: dict, vao: str | None, giay: float, cho_lam) -> subprocess.CompletedProcess:
+    """Như `subprocess.run` nhưng chạy trong nhóm tiến trình riêng để quá hạn thì dừng được cả nhóm."""
+    if giay <= 0:
+        raise subprocess.TimeoutExpired(lenh[0], 0)
+    pr = subprocess.Popen(lenh, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                          errors="replace", env=env, cwd=cho_lam, start_new_session=os.name != "nt")
+    try:
+        ra, loi = pr.communicate(vao, timeout=giay)
+    except BaseException:
+        _giet_nhom(pr)
+        raise
+    return subprocess.CompletedProcess(lenh, pr.returncode, ra, loi)
+
+
 def _chay(lenh: list, env: dict, vao: str | None = None, giay: int = GIAY_TOIDA) -> subprocess.CompletedProcess:
     with _cho_lam() as cho_lam:   # PD16: thư mục lượt (trò chuyện) hoặc thư mục tạm rỗng
+        if _HAN.get() is not None:
+            return _chay_han(lenh, env, vao, _con_lai(giay), cho_lam)
         return subprocess.run(lenh, input=vao, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=giay, env=env, cwd=cho_lam)
 
@@ -1213,7 +1263,8 @@ def _chay_as(lenh: list, env: dict, cau: str, mohinh: str | None, nghe: "Nghe", 
                 kq["mohinh_bao"] = (str(bd.get("model") or "")[:80] or None)
                 tl = {"threadId": luong, "input": [{"type": "text", "text": cau}]}
                 muc_as = _MUC_AS.get()
-                if not muc_as and (_AS_NEN.get() or {}).get("tk") is not None and kq["mohinh_bao"]:
+                nen_as = _AS_NEN.get() or {}
+                if not muc_as and nen_as.get("tk") is not None and not nen_as.get("giu_muc") and kq["mohinh_bao"]:
                     # T8-07 RA-T807-1 B: gói chạy mô hình mặc định của CLI (không truyền mô hình) → mức thấp nhất của mô
                     # hình `thread/start` báo (ThreadStartResponse.model), trước `turn/start`
                     muc_as = _muc_thap_codex(_AS_NEN.get()["tk"], kq["mohinh_bao"])
@@ -1547,6 +1598,7 @@ CONFIG_TAT_WEB = {"web_search": "disabled"}
 # (`goi(muc_thap=True)`) – Codex đi app-server KHÔNG người nghe (exec còn tra web Cached): `config` tắt web, `ephemeral` true
 # (v2/thread.rs 119 – luồng không lưu ở CODEX_HOME), `effort` thấp nhất; lỗi app-server KHÔNG rơi về exec. None = lượt khác;
 # {} = `goi` đã đánh dấu; {"tk": tài khoản} = đang chạy trong `_goi_codex_nen` (mức thấp nhất theo mô hình app-server báo).
+# 0.12.9 T129-H2: {"giu_muc": True} = `goi(chi_chu=True)` – cùng đường không công cụ này nhưng KHÔNG ép mức suy nghĩ thấp nhất.
 _AS_NEN: contextvars.ContextVar = contextvars.ContextVar("igm360_appserver_nen", default=None)
 # 0.11.0 T9-01 PD66: True chỉ trong lượt trò chuyện có người nghe của `_goi_chatgpt_ld` (không Gọi thử, không gợi ý T8-07)
 _HOI_LAI_AS: contextvars.ContextVar = contextvars.ContextVar("igm360_appserver_hoi_lai", default=False)
@@ -1919,6 +1971,11 @@ class LoiAI(RuntimeError):
         self.ngan, self.ct = ngan, ct
 
 
+def bi_cat(chu) -> bool:
+    """0.12.9 T129-H2: lỗi hãng báo vì câu trả lời chạm trần độ dài (Codex: `max_output_tokens`; Claude Code: "output token maximum")."""
+    return any(x in str(chu or "").lower() for x in ("max_output_tokens", "output token maximum"))
+
+
 # 0.11.0 P18 T9-01 PD66 (QĐ557 J03; QĐ433 – mã tham khảo main.py 3502 câu nhắc, 22245–22262 Codex cùng luồng, 22831 Claude
 # `--resume`): lượt trò chuyện có người nghe kết thúc sạch mà 0 chữ → hỏi lại 01 lần cùng luồng / phiên bằng câu nhắc (chữ
 # gửi AI, không hiện giao diện); vẫn rỗng → `LuotRong` → nguồn kế; mọi nguồn rỗng → CHU_RONG (chữ CHU_TC '11', QĐ568 (11)).
@@ -2190,13 +2247,19 @@ def _goi_codex_nen(taikhoan: int, cau: str, mohinh: str | None, env: dict) -> di
     """0.11.0 T8-07 RA-T807-1 cách B: 01 lượt gợi ý câu tiếp qua app-server KHÔNG người nghe (`Nghe()` câm – 0 trang nhận).
     `--disable shell_tool` / `view_image` (QĐ374 (a)), sandbox read-only, approvalPolicy never, 0 `dynamicTools`,
     0 `serviceTier`; `config` {"web_search": "disabled"}, `ephemeral` true; `effort` thấp nhất. App-server lỗi (`_CanExec`)
-    → lượt lỗi, KHÔNG chạy `codex exec` (exec còn tra web Cached – lệch QĐ443); không `-c` (bài ban088/test_bm16d)."""
+    → lượt lỗi, KHÔNG chạy `codex exec` (exec còn tra web Cached – lệch QĐ443); không `-c` (bài ban088/test_bm16d).
+    0.12.9 T129-H2: có hạn riêng (`_HAN`) thì dừng đúng hạn → TimeoutExpired; `giu_muc` thì không ép mức thấp nhất."""
+    giay = _con_lai(GIAY_TOIDA)
+    if giay <= 0:
+        raise subprocess.TimeoutExpired("app-server", 0)
     tok_muc = _MUC_AS.set(muc_codex(taikhoan, mohinh))
     tok_web = _WEB_TAT.set(True)
-    tok_nen = _AS_NEN.set({"tk": taikhoan})
+    tok_nen = _AS_NEN.set({**(_AS_NEN.get() or {}), "tk": taikhoan})
     try:
-        a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env, cau, mohinh, Nghe())
+        a = _chay_as([dangnhap_goi._cli("chatgpt"), "app-server", *CODEX_TAT_LENH], env, cau, mohinh, Nghe(), giay=giay)
     except _CanExec as e:
+        if _con_lai(1) <= 0:   # chưa bắt đầu được lượt đã hết hạn: là quá giờ, không phải lỗi của hãng
+            raise subprocess.TimeoutExpired("app-server", giay) from None
         raise RuntimeError(f"ChatGPT không trả lời được: {str(e)[:300]}") from None
     finally:
         _AS_NEN.reset(tok_nen)
@@ -2316,7 +2379,8 @@ def _goi_claude_chay(lenh: list, taikhoan: int, cau: str, mohinh: str | None, cl
     tk = kq.get("total_cost_usd")
     ra = {"chu": kq.get("result") or "", "vao": vao, "ra": int(u.get("output_tokens") or 0), "sotien": None,
           "sotien_thamkhao": round(float(tk) * TRIEU) if tk is not None else None, "tien_ma": "USD", "hanmuc": hm,
-          "mohinh_bao": bao, "kynang_dung": dung_kn, "token_vao": tv, "chu_du": chu_du, "congcu": congcu, "tocdo": tocdo}
+          "mohinh_bao": bao, "kynang_dung": dung_kn, "token_vao": tv, "chu_du": chu_du, "congcu": congcu, "tocdo": tocdo,
+          "bi_cat": kq.get("stop_reason") in ("max_tokens", "model_context_window_exceeded")}
     if n is None or not hoi_lai or str(ra["chu"]).strip():
         return ra   # có chữ (kể cả chỉ khối kỹ năng / chọn nhanh – tách ở trochuyen), lượt không người nghe (việc nền, Gọi thử,
         # kiểm bản CLI), lượt chạy tiếp P19: giữ cách cũ. Lượt hoãn chờ duyệt đã trả ở trên (CDA (b)).
@@ -2608,6 +2672,30 @@ def tien_khoa(ma_nguon: str, m: dict, tv: dict, ra: int) -> int:
                  / (TRIEU * 1000))
 
 
+def _gui_khoa(c, url: str, **k):
+    """Gửi 01 yêu cầu tới hãng. Có hạn (T129-H2) thì chờ đúng hạn, kể cả khi hãng trả nhỏ giọt."""
+    if _HAN.get() is None:
+        return c.post(url, **k)
+    con, ra = _con_lai(GIAY_TOIDA), []
+    if con <= 0:
+        raise subprocess.TimeoutExpired("api", 0)
+
+    def viec():
+        try:
+            ra.append((c.post(url, timeout=con, **k), None))
+        except Exception as e:  # noqa: BLE001 - báo lại ở luồng gọi
+            ra.append((None, e))
+    t = threading.Thread(target=viec, daemon=True)
+    t.start()
+    t.join(con)
+    r, e = ra[0] if ra else (None, httpx.ReadTimeout("quá giờ"))
+    if isinstance(e, httpx.TimeoutException):
+        raise subprocess.TimeoutExpired("api", con) from None
+    if e is not None:
+        raise e
+    return r
+
+
 def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
     """0.11.0 PD8b (CDA SOAT-P8-MA-KQ (5), SOAT-PD8b-CDA; QĐ617 "lõi luôn gửi đủ mỗi lượt"): đường khóa API mang đủ lời
     dặn như các đường CLI – phần cố định `codinh` (lõi + danh sách kỹ năng + hồ sơ, giống từng byte) vào trường `system`
@@ -2627,10 +2715,10 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
     he = (ld or {}).get("codinh") or None
     dung_kn = _dung_a(kn) if kn else []   # PD33 cách A; C1: 01 kỹ năng + 01 phụ lục, E1: kèm kieu / goc
     if d["ma"].startswith("khoa_anthropic"):
-        than = {"model": m["ma"], "max_tokens": 4096, "messages": [{"role": "user", "content": cau}]}
+        than = {"model": m["ma"], "max_tokens": _TRA_TOIDA.get() or 4096, "messages": [{"role": "user", "content": cau}]}
         if he:
             than["system"] = he
-        r = c.post(URL_ANTHROPIC, headers={"x-api-key": khoa, "anthropic-version": "2023-06-01"}, json=than)
+        r = _gui_khoa(c, URL_ANTHROPIC, headers={"x-api-key": khoa, "anthropic-version": "2023-06-01"}, json=than)
         if r.status_code >= 400:
             khoa_tk.kiem(r.text)   # T120-01 (QĐ803): chỉ thân LỖI HTTP, không đọc thân trả lời 200
         if r.status_code == 429:
@@ -2640,9 +2728,10 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
         chu = "".join(x.get("text", "") for x in o.get("content", []) if x.get("type") == "text")
         tv = tach_token_claude(o["usage"])   # T3-07 (b): 0 `cache_control` (c dời) – phần đệm thường = 0
         vao, ra = sum(tv.values()), int(o["usage"]["output_tokens"])
+        cat = o.get("stop_reason") in ("max_tokens", "model_context_window_exceeded")
     elif d["ma"].startswith("khoa_openai"):
         tin = ([{"role": "system", "content": he}] if he else []) + [{"role": "user", "content": cau}]
-        r = c.post(URL_OPENAI, headers={"Authorization": f"Bearer {khoa}"}, json={"model": m["ma"], "messages": tin})
+        r = _gui_khoa(c, URL_OPENAI, headers={"Authorization": f"Bearer {khoa}"}, json={"model": m["ma"], "messages": tin})
         if r.status_code >= 400:
             khoa_tk.kiem(r.text)   # T120-01 (QĐ803)
         if r.status_code == 429:
@@ -2652,12 +2741,13 @@ def _goi_khoa(d: dict, cau: str, thumuc=None, client=None) -> dict:
         chu = o["choices"][0]["message"]["content"] or ""
         vao, ra = int(o["usage"]["prompt_tokens"]), int(o["usage"]["completion_tokens"])
         tv = tach_token_openai(o["usage"])   # T3-07 (b): đệm OpenAI bật sẵn
+        cat = o["choices"][0].get("finish_reason") == "length"
     else:
         raise RuntimeError("Khóa API chưa rõ của hãng nào (mã nguồn phải bắt đầu bằng khoa_anthropic hoặc khoa_openai)")
     tien = tien_khoa(d["ma"], m, tv, ra)   # T3-07 (b): hệ số giá đệm theo mô hình (HE_SO_DEM)
     bao = o.get("model") if isinstance(o.get("model"), str) else None   # Y31c S4: hãng trả mô hình thực dùng
     return {"chu": chu, "vao": vao, "ra": ra, "sotien": tien, "sotien_thamkhao": None, "tien_ma": m["tien_ma"] or "USD",
-            "hanmuc": {}, "mohinh_bao": bao, "kynang_dung": dung_kn, "token_vao": tv}
+            "hanmuc": {}, "mohinh_bao": bao, "kynang_dung": dung_kn, "token_vao": tv, "bi_cat": cat}
 
 
 # ---------------- Gọi ----------------
@@ -2698,6 +2788,8 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
     ok, lydo = dung_duoc(d, thumuc)
     if ok and het_mo_hinh(d["id"], ma_mh):   # 0.7.7: mô hình vừa bị từ chối vì hết hạn mức thì không gọi lại tới giờ dùng lại
         ok, lydo = False, "hết hạn mức (mô hình)"
+    if ok and _con_lai(1) <= 0:   # T129-H2: nguồn trước đã dùng hết hạn của lần gọi này
+        ok, lydo = False, "quá giờ"
     if not ok:
         bo_qua.append({"nguon": ten, "lydo": lydo})
         return lydo
@@ -2763,7 +2855,7 @@ def _thu(d: dict, cau: str, bo_qua: list, viecnen_id=None, thumuc=None, client=N
         ma_loi = _ghi_g04(d, None, "loi", int((time.monotonic() - t0) * 1000), viecnen_id, thumuc)
         if isinstance(e, LuotRong):   # T9-01 PD66 (CDA (e)): đã hỏi lại 01 lần, vẫn rỗng – F04 'loi' kèm mã G04
             _ghi_hoi_lai(d["ten"], e.mohinh, ma_loi, False, thumuc, e.hang)
-        bo_qua.append({"nguon": ten, "lydo": che(str(e))[:200], **({"loi": e.ngan, "loi_ct": e.ct} if isinstance(e, LoiAI) else {}),
+        bo_qua.append({"nguon": ten, "lydo": che(str(e))[:200], **({"bi_cat": True} if bi_cat(e) else {}), **({"loi": e.ngan, "loi_ct": e.ct} if isinstance(e, LoiAI) else {}),
                        **({"rong": {"hang": e.hang, "mohinh": e.mohinh}} if isinstance(e, LuotRong) else {})})   # T9-01 PD66
         return "lỗi"
     finally:
@@ -2997,7 +3089,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
         luot_goc=None, nguon_tiep=None, ma_phien=None, mohinh_tiep=None, bo_kynang: bool = False,
         lichsu: dict | None = None, muc_cuoc: str | None = None, nhanh: bool = False, muc_thap: bool = False,
         kho: str | None = None, kho_pv: dict | None = None, bonao: str | None = None, bonao_pv: dict | None = None,
-        khung_thumuc: str | None = None) -> dict:
+        khung_thumuc: str | None = None, giay: int | None = None, chi_chu: bool = False, tra_toida: int | None = None) -> dict:
     """Gọi AI 01 lần theo thứ tự ưu tiên (hoặc chỉ 01 nguồn khi bấm Gọi thử). Trả {chu, nguon, nguon_id,
     nhatky_ai_id, mohinh_id, mohinh, ghim_hong, bo_qua} hoặc {loi, bo_qua}. `mohinh_id` (G08): mô hình ghim, thử trước;
     không dùng được thì `ghim_hong` = {mohinh_id, ma, het_hanmuc, lydo} và gọi theo mặc định.
@@ -3018,7 +3110,11 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     chọn mà câu đơn giản → mức thấp; lượt chạy tiếp sau duyệt (`ma_phien`) không gắn mức. Kết quả mang `token_vao` (7b).
     0.11.0 P17 T8-07 PD63 (bảng 6, QĐ441): `muc_thap` = lượt việc nền gợi ý câu tiếp chạy ở mức suy nghĩ THẤP NHẤT của nguồn
     (Claude `--effort low`; Codex đi app-server KHÔNG người nghe `_goi_codex_nen` – RA-T807-1 cách B: `effort` thấp nhất,
-    tắt web, `ephemeral`; lỗi app-server không rơi về exec). Chỉ áp cho lượt không phải trò chuyện."""
+    tắt web, `ephemeral`; lỗi app-server không rơi về exec). Chỉ áp cho lượt không phải trò chuyện.
+    0.12.9 T129-H2 (QĐ905): `giay` = hạn chung của cả lần gọi, mọi nguồn, tính từ lúc tới lượt chạy; chỉ lượt không có người nghe.
+    Quá hạn thì dừng hẳn chương trình AI, không thử nguồn sau. Không truyền = GIAY_TOIDA mỗi lần chạy như cũ.
+    `chi_chu` = lượt chỉ trả chữ, không công cụ nào ở mọi nguồn: ChatGPT đi app-server tắt web như `muc_thap` nhưng giữ mức suy nghĩ, lỗi
+    thì không rơi về exec; Claude, khóa API vốn không công cụ. `tra_toida` = trần token câu trả lời ở khóa API Anthropic (gồm cả phần suy nghĩ)."""
     from maychu.hethong.mohinh import loc_cau
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
@@ -3026,7 +3122,8 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     tra_web = _TRA_WEB.set(la_tc and loc_cau.can_tra_web(cau_kn or cau))   # QĐ195: chỉ trò chuyện của anh; PD43 (QĐ563)
     muc = _MUC.set(_muc_goi(cau_kn or cau, muc_cuoc, thumuc, loai_viec, chi_nguon_id, muc_thap, ma_phien))   # PD44; PD63; T10-13
     tk_nh = _NHANH.set(nhanh is True if la_tc else None)   # T8-06: QĐ453 chỉ Trò chuyện (việc nền, Gọi thử: None)
-    as_nen = _AS_NEN.set({} if muc_thap and not la_tc and not chi_nguon_id else None)   # T8-07 RA-T807-1 B
+    as_nen = _AS_NEN.set(None if la_tc or chi_nguon_id else {} if muc_thap else {"giu_muc": True} if chi_chu else None)   # T8-07 RA-T807-1 B; T129-H2
+    tr = _TRA_TOIDA.set(tra_toida)
     web_tat = _WEB_TAT.set(la_tc and not _TRA_WEB.get())   # PD43 C3c-4: Codex app-server tắt công cụ web
     ld = _LOIDAN.set(None if chi_nguon_id else _loi_dan(loai_viec, nguoi_id, ma_luot, thumuc))   # PD12: Gọi thử
     tm = _THUMUC_LUOT.set(loidan.thumuc_luot(luot_goc or ma_luot, thumuc) if la_tc and (luot_goc or ma_luot) else None)   # PD16; PD81 R2
@@ -3042,14 +3139,18 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     ktv = _THUMUC_TC.set(khung_thumuc if la_tc and not ma_phien and khung_thumuc else None)   # T124-12: như trên
     kpv = _KHO_PV.set(kho_pv if la_tc and not ma_phien and kho_pv else None)   # T121b-07 (A5): như trên
     bpv = _BN_PV.set(bonao_pv if la_tc and not ma_phien and bonao_pv else None)   # T124-10 (J7): như trên
+    han = _HAN.set(None)
     try:
         try:
             kq = _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client,
-                            nguon_tiep if la_tc else None, mohinh_tiep)
+                            nguon_tiep if la_tc else None, mohinh_tiep, giay)
         except ChanCongCu as e:
             if _NGHE.get() is not None:   # có người nghe: đi đường Dừng (trang nhận phần chữ đã có)
                 raise
             return {"loi": str(e), "bo_qua": bo_qua, "ghim_hong": None, "chan_congcu": e.ten}   # lỗi lượt, 0 chữ AI
+        cat = kq.pop("bi_cat", None)
+        if cat and chi_chu:   # T129-H2: câu trả lời chạm trần độ dài, chữ nhận được là phần đầu
+            kq["bi_cat"] = True
         td = kq.pop("tocdo", None)
         if "loi" not in kq and _NHANH.get():   # T8-06: cuộc bật mà nguồn trả lời không chạy nhanh (khóa API…) → "chuan"
             kq["tocdo"] = td or "chuan"
@@ -3058,6 +3159,8 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
             kynang.ghi_dung(kq["kynang_dung"], thumuc)   # PD33: nguồn duy nhất F04
         return kq
     finally:
+        _HAN.reset(han)
+        _TRA_TOIDA.reset(tr)
         _BN_PV.reset(bpv)
         _KHO_PV.reset(kpv)
         _THUMUC_TC.reset(ktv)
@@ -3099,9 +3202,11 @@ def _chon_kn(cau: str, thumuc) -> dict | None:
 
 
 def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id, thumuc, client, nguon_tiep=None,
-               mohinh_tiep=None) -> dict:
+               mohinh_tiep=None, giay=None) -> dict:
     ghim_hong, nghi, nghi_mh, het_dau, loi_dau, da_ghim, qua_dai = None, {}, {}, None, None, {}, None
     with _ChoCho(sem):
+        if giay is not None:
+            _HAN.set(time.monotonic() + giay)
         ds = _nguon(thumuc, loai_viec)
         if nguon_tiep:   # P19 PD81 (R3, R4): chạy tiếp CHỈ trên đúng nguồn H14 – không ghim, không chuyển nguồn
             ds, mohinh_id = [d for d in ds if d["id"] == nguon_tiep], None
@@ -3115,7 +3220,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                             "mohinh_id": dong["id"], "mohinh": dong["ma"], "mohinh_bao": kq.get("mohinh_bao"),
                             "ghim_hong": None, "md_hong": None, "ghim_khoa": None, "bo_qua": bo_qua,
                             "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                            "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), "tocdo": kq.get("tocdo"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
+                            "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), "tocdo": kq.get("tocdo"), "bi_cat": kq.get("bi_cat"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
                 if not str(kq).startswith("hết hạn mức"):   # nguồn đó lỗi: báo lỗi, không thử lại
                     rg = (bo_qua[-1] if bo_qua else {}).get("rong")   # T9-01 PD66: nguồn duy nhất kết thúc vì rỗng → chữ (11)
                     if rg:
@@ -3141,7 +3246,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                     return {"chu": kq["chu"], "nguon": d["ten"], "nguon_id": d["id"], "nhatky_ai_id": kq["nhatky_ai_id"],
                             "mohinh_id": dong["id"], "mohinh": ma, "mohinh_bao": kq.get("mohinh_bao"), "ghim_hong": None,
                             "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                            "ghim_khoa": khoa, "bo_qua": bo_qua, "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), "tocdo": kq.get("tocdo"),
+                            "ghim_khoa": khoa, "bo_qua": bo_qua, "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), "tocdo": kq.get("tocdo"), "bi_cat": kq.get("bi_cat"),
                             **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
                 nghi[d["id"]], nghi_mh[d["id"]], da_ghim[d["id"]] = kq, ma, ma
                 if kq == "lỗi" and loai == "goi_chatgpt" and bo_qua and CODEX_HET_CUASO in str(bo_qua[-1].get("lydo")):
@@ -3180,7 +3285,7 @@ def _goi_trong(cau, bo_qua, sem, viecnen_id, chi_nguon_id, loai_viec, mohinh_id,
                         "mohinh_id": mh.get("id"), "mohinh": mh.get("ma"), "mohinh_bao": kq.get("mohinh_bao"),
                         "ghim_hong": ghim_hong, "md_hong": md_hong, "ghim_khoa": None, "bo_qua": bo_qua,
                         "kynang_dung": kq.get("kynang_dung"), "cho_duyet": kq.get("cho_duyet"),
-                        "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), "tocdo": kq.get("tocdo"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
+                        "lichsu": kq.get("lichsu"), "token_vao": kq.get("token_vao"), "chu_du": kq.get("chu_du"), "congcu": kq.get("congcu"), "tocdo": kq.get("tocdo"), "bi_cat": kq.get("bi_cat"), **_chay_bang(d, ds, nghi, thumuc, nghi_mh)}
             if het_dau is None and str(kq).startswith("hết hạn mức"):
                 het_dau = d
             elif het_dau is None and kq in ("lỗi", "quá giờ"):   # Y36f N6

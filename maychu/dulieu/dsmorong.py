@@ -25,11 +25,13 @@ KHOITAO = {
     "ds_nhom_lydo_shopchet": [],
     "ds_nguon_ketnoi": ["pancake", "tiktokshop", "shopee", "tiktok_quangcao"],
     "ds_loai_vanban": ["uyquyen", "vipham", "nhanhieu", "hoadon", "baogia", "khac"],
-    "ds_loai_loi_cuacho": ["file_la", "thieu_ma", "ghep_ma", "lech_soluong", "lech_ton", "xungdot_sua", "vanban_choduyet", "khac"],
+    "ds_loai_loi_cuacho": ["file_la", "thieu_ma", "ghep_ma", "lech_soluong", "lech_ton", "xungdot_sua", "vanban_choduyet", "khac",
+                          "thieu_tygia", "o_loi"],   # 0.12.9 (QĐ905)
     "ds_loai_chiphimua": ["ship_noidia", "ship_quocte", "thue", "thongquan", "khac"],
     "ds_loai_giaodich_tien": ["tien_san_ve", "tra_ncc", "nap_quangcao", "chi_chung", "luong", "coc", "khac"],
     "ds_khoan_tiensan": ["doanhthu", "phi_san", "phi_thanhtoan", "phi_vanchuyen", "dieuchinh", "khac"],
-    "ds_chiso_shop": [],
+    # 0.12.9 (QĐ50, QĐ905): 03 chỉ số tiền (ghi ở 04 cột tiền của C14), rồi 06 chỉ số không phải tiền (ghi ở `giatri`).
+    "ds_chiso_shop": ["gmv", "giatri_huy", "giatri_hoan", "so_don", "don_huy", "don_hoan", "diem_shop", "so_koc", "so_video"],
     "ds_cach_phanbo_chiphi": ["theo_doanhthu", "theo_don", "chia_deu", "chidinh"],
     "ds_loai_hoso": ["uyquyen", "vipham", "nhanhieu"],
     "ds_donvi_vanchuyen": [],
@@ -59,7 +61,9 @@ KHOITAO = {
 # vào dòng đang dùng của máy chủ cũ. 0.12.4 T124-05 (CDA phiếu 24 mục 6.37.35): T01 `anh_sua_dong` ghi từ màn sổ tri thức.
 BO_SUNG = {"ds_nguon_suviec": ["sotrithuc"],
            # 0.12.6 T126-01 (CPO tự áp USD – QĐ122; nhóm khoản chi theo CDA phiếu 25 mục 10.5): 06 giá trị, thêm `nhansu`.
-           "ds_tien": ["USD"], "ds_nhom_khoanchi": ["nhansu"]}
+           "ds_tien": ["USD"], "ds_nhom_khoanchi": ["nhansu"],
+           # 0.12.9 T129-C0 (QĐ905): 09 chỉ số shop, 02 loại lỗi.
+           "ds_chiso_shop": KHOITAO["ds_chiso_shop"], "ds_loai_loi_cuacho": ["thieu_tygia", "o_loi"]}
 
 # Cột → thông số cho bảng trong Dulieu_Chinh (lớp 2). Cột chung số liệu (nhóm C có `thitruong`) thêm tự động.
 ANH_XA = {

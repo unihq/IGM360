@@ -103,7 +103,7 @@ class KiemNangBan4(Nen):
         kq = khoitao.tao_het(self.dl)
         self.assertEqual(kq, ketnoi.SO_BANG)
         self.assertEqual(sum(kq.values()), 125)                                       # V3: 118 bảng + cụm tìm chữ; 0.10.0 bản 5 (QĐ572): 124 → 125 (+T01)
-        self.assertEqual(set(self.ban().values()), {5})   # 0.10.0 bản 5 (QĐ572)
+        self.assertEqual(set(self.ban().values()), {khoitao.PHIENBAN_LUOCDO})   # 0.10.0 bản 5 (QĐ572); QĐ905: số bản hiện hành
         for k, so in truoc.items():
             ten, bang = k.split(".", 1)
             self.assertEqual(self.lay(ten, f"SELECT count(*) FROM {bang}")[0][0], so, k)
@@ -123,7 +123,7 @@ class KiemNangBan4(Nen):
         finally:
             cn.close()
         n = antoan.doc(self.dl)["nang_luocdo"]
-        self.assertEqual((n["den"], n["so_dong"]), (5, {**truoc, "Dulieu_Chinh.chiso": 0, "Dulieu_Chinh.quytac_kiemdu": 0}))   # K4; 0.10.0 bản 5: + D01, M02
+        self.assertEqual((n["den"], n["so_dong"]), (khoitao.PHIENBAN_LUOCDO, {**truoc, "Dulieu_Chinh.chiso": 0, "Dulieu_Chinh.quytac_kiemdu": 0}))   # K4; 0.10.0 bản 5: + D01, M02; QĐ905: số bản hiện hành
         self.assertTrue((self.dl / "saoluu" / f"truoc_nangcap_v{khoitao.PHIENBAN_LUOCDO:02d}" / "Bot.sqlite3").exists())   # 0.10.0: chụp theo bản hiện hành
 
     def test_v4_tep_nang_giong_tep_moi_theo_pragma(self):
@@ -214,7 +214,7 @@ class KiemNangBan4(Nen):
 
     def test_moi_tao_du_124(self):
         kq = khoitao.tao_het(self.dl)
-        self.assertEqual((kq, set(self.ban().values())), (ketnoi.SO_BANG, {5}))   # 0.10.0 bản 5 (QĐ572)
+        self.assertEqual((kq, set(self.ban().values())), (ketnoi.SO_BANG, {khoitao.PHIENBAN_LUOCDO}))   # 0.10.0 bản 5 (QĐ572); QĐ905: số bản hiện hành
         self.assertEqual(sum(ketnoi.SO_BANG.values()), 125)   # 0.10.0 bản 5 (QĐ572): 124 → 125 (+T01)
 
 

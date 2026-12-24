@@ -115,7 +115,8 @@ def them(cn: sqlite3.Connection, bang: str, dong: dict) -> str:
             lon = cn.execute(f"SELECT max(phienban) FROM {bang} WHERE ma = ?", (dong["ma"],)).fetchone()[0]
             dong["phienban"] = (lon or 0) + 1
         dong.setdefault("id", maso.tao())
-        dong.setdefault("tao_luc", _bay_gio())
+        if "tao_luc" in cot:          # B04 không có cột này
+            dong.setdefault("tao_luc", _bay_gio())
         ten_cot = list(dong)
         cn.execute(f"INSERT INTO {bang} ({', '.join(ten_cot)}) VALUES ({', '.join('?' for _ in ten_cot)})",
                    [dong[c] for c in ten_cot])

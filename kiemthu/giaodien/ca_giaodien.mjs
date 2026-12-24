@@ -1216,12 +1216,19 @@ const DO_M37 = `(async () => { ${DO_DAY} const p = document.querySelector('#p04'
   cgnHop(CGN.ds[0], true, '<div class="cgn-xem" id="cgn-xem"></div>'); cgnVeXem(); await new Promise(r => setTimeout(r, 400));
   const h = document.querySelector('#cgn-lop .cgn-hop'); kq.hop = h && thay(h) ? o(h) : null; kq.cao = innerHeight; kq.bang = p.ownerDocument.querySelectorAll('#cgn-xem tbody tr').length; dongHop(); return kq; })()`;
 
-// M38 (0.12.8; QĐ677, QĐ681): màn Bộ mã chung trên điện thoại – 30 SKU giả đặt ngay trên trang, cuộn hết trang như M37
+// M38 (0.12.8; QĐ677, QĐ681; 0.12.9 QĐ685): màn Bộ mã chung trên điện thoại – 115 dòng giả đặt ngay trên trang ở 04 bảng dùng chung hàm vẽ (SKU, Giá vốn, Nhân viên, Mã ngoài):
+// mỗi lượt hiện 100 dòng, cuộn tới cuối phải đủ 115/115; bảng SKU cuộn hết trang như M37
 const VAO_M38 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)); await ngu(500); if (!BMC.th) return;
-  BMC.dm = 'sku'; BMC.loc = 'tat'; BMC.tim = ''; BMC.ds = Array.from({length: 30}, (_, i) => ({id: 'GIA' + i, ma: 'SKUGIA' + i, ten: 'Sản phẩm mẫu ' + i, loai: 'don', trangthai: 'dung', phienban: 1, hieuluc_tu: '2026-01-01', hieuluc_den: null}));
-  veBmc(); await ngu(400); })()`;
+  window.m38Bang = dm => { BMC.dm = dm; BMC.loc = BMC.locGhep = 'tat'; BMC.tim = ''; BMC.hien = 100;
+    BMC.ds = Array.from({length: 115}, (_, i) => ({id: 'GIA' + i, ma: 'MAGIA' + i, ten: 'Mẫu ' + i, loai: 'don', trangthai: 'dung', phienban: 1, sku_ma: 'SKUGIA' + i, sku_ten: 'Sản phẩm mẫu ' + i, gia_chiec: 10, tien_ma: 'MYR', nguon: 'tiktok', shop_id: 'S1', ma_ngoai: 'NGOAI' + i, doituong_id: null, hieuluc_tu: '2026-01-01', hieuluc_den: null}));
+    veBmc(); }; m38Bang('sku'); await ngu(400); })()`;
 const DO_M38 = `(async () => { ${DO_DAY} const p = document.querySelector('#p06'); if (!p || !p.offsetParent || !p.querySelector('.bmv-ds')) return {loi_man: 'không thấy màn Bộ mã chung'};
-  return {hang: p.querySelectorAll('.bmv-th').length, day: await doDay(p)}; })()`;
+  const ngu = ms => new Promise(r => setTimeout(r, ms)), dem = () => p.querySelectorAll('.bmv-th:not([data-bmc-tai])').length, ra = {dau: dem(), bang: {}};
+  for (const dm of ['giavon_tam', 'nhanvien', 'mangoai', 'sku']) { m38Bang(dm); await ngu(200);      // cuộn tới cuối như người dùng, tới khi trang không dài thêm
+    const cuon = [document.scrollingElement, ...document.querySelectorAll('*')].filter(e => (e === document.scrollingElement || /(auto|scroll)/.test(getComputedStyle(e).overflowY)) && e.contains(p));
+    for (let i = 0, cu = -1; i < 6 && cu !== dem(); i++) { cu = dem(); cuon.forEach(e => { e.scrollTop = e.scrollHeight; }); await ngu(300); }
+    ra.bang[dm] = dem(); cuon.forEach(e => { e.scrollTop = 0; }); await ngu(100); }
+  return {...ra, hang: dem(), day: await doDay(p)}; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];

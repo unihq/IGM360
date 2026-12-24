@@ -15,6 +15,8 @@ const KHONG_ANH = process.env.KHONG_ANH === '1';
 const [tepCa, raRa] = process.argv.slice(2);
 const { CA } = await import(pathToFileURL(tepCa).href);
 mkdirSync(raRa, { recursive: true });
+const CHU_HONG = `(() => { const re = /\\bundefined\\b|\\bNaN\\b|\\[object /, ds = [document.body.innerText, ...[...document.querySelectorAll('[title],[aria-label],[placeholder]')].filter(e => e.getClientRects().length)
+  .flatMap(e => ['title', 'aria-label', 'placeholder'].map(k => e.getAttribute(k) || ''))], x = ds.find(t => re.test(t)); if (!x) return ''; const i = x.search(re); return x.slice(Math.max(0, i - 40), i + 40); })()`;
 const ngu = ms => new Promise(r => setTimeout(r, ms));
 const co = ['--headless=new', `--remote-debugging-port=${CONG_DB}`, `--user-data-dir=${HOSO}`, '--disable-component-update', '--no-first-run',
   '--disable-background-networking', '--disable-gpu'];
@@ -46,6 +48,9 @@ try {
     if (c.tai_lai) { await goi('Page.reload', {}); await ngu(c.cho || 2500); if (c.truoc_sau_tai) { await goi('Runtime.evaluate', { expression: c.truoc_sau_tai, awaitPromise: true }); await ngu(600); } }
     const r = await goi('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression: c.do || '0' });
     const dong = { ten: c.ten, kho: `${w}x${h}`, chedo: c.chedo || 'sang', gt: r.result ? r.result.value : null, loi: r.exceptionDetails ? (r.exceptionDetails.exception || {}).description || r.exceptionDetails.text : null };
+    // chữ hỏng trên màn (bảng chữ thiếu, số không tính được): ca nào cũng đỏ, kể cả nhãn đọc và chữ hiện khi rê chuột (KT-0129-168)
+    const xau = await goi('Runtime.evaluate', { returnByValue: true, expression: CHU_HONG });
+    if (!dong.loi && xau.result && xau.result.value) dong.loi = 'chữ hỏng trên màn: ' + xau.result.value;
     if (c.anh && !KHONG_ANH) {
       const a = await goi('Page.captureScreenshot', { format: 'png' });
       const tep = join(raRa, `${c.ten.replace(/[^A-Za-z0-9_-]+/g, '_')}_${w}_${c.chedo || 'sang'}.png`);

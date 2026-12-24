@@ -222,8 +222,8 @@ class KiemPD67GhimTin(NenGhim):
 
     def test_du_lieu_khong_doi(self):
         """M6: 0 bảng, 0 cột, 0 chỉ mục; 0 lệnh sửa H08; H13 chỉ loại 'ghim'."""
-        from maychu.dulieu import khoitao
-        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)
+        from kiemthu.luocdo_moc import phienban_luocdo
+        self.assertEqual(phienban_luocdo(self, "7c87300"), 5)   # QĐ905: đọc ở mốc 0.11.0
         nguon = inspect.getsource(trochuyen.ghim_tin) + inspect.getsource(trochuyen.ds_ghim)
         self.assertIsNone(re.search(r"UPDATE\s+tinnhan\b|CREATE\s|ALTER\s|DELETE\s", nguon))
         self.assertIn("BEGIN IMMEDIATE", inspect.getsource(trochuyen.ghim_tin))

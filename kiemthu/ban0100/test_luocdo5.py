@@ -73,7 +73,8 @@ class Nen(unittest.TestCase):
 class KiemTaoMoi(Nen):
     def test_tao_moi_125_bang_t01_22_cot(self):
         kq = khoitao.tao_het(self.dl)
-        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)
+        from kiemthu.luocdo_moc import phienban_luocdo
+        self.assertEqual(phienban_luocdo(self, "bd069da"), 5)   # QĐ905: đọc ở mốc 0.10.0
         self.assertEqual(sum(kq.values()), 125)                                        # QĐ572 I-1: 124 → 125
         self.assertEqual(kq, ketnoi.SO_BANG)
         self.assertEqual(self.cot("Viecnen", "bn_suviec"), COT_T01)
@@ -105,7 +106,7 @@ class KiemNangBan5(Nen):
         khoitao.tao_het(moi)
         for ten in ketnoi.CAC_FILE:
             self.assertEqual(self._master(ten, self.dl), self._master(ten, moi), ten)
-        self.assertEqual(set(self.ban().values()), {5})
+        self.assertEqual(set(self.ban().values()), {khoitao.PHIENBAN_LUOCDO})   # QĐ905: số bản hiện hành
 
     def test_nang_giu_du_lieu_va_nhan_ky_quy_nam(self):
         dung_ban4(self.dl)
@@ -283,7 +284,7 @@ class KiemQuayVe5ve4(Nen):
             cn.close()
         self.dem_truoc = {b: self.lay("Nhatky", f"SELECT count(*) FROM {b}")[0][0] for b in chay.BANG_GIU}
         antoan.ghi(self.dl, chay_ban_truoc={"ban_anh": "0.10.0", "ban_truoc": "0.9.4", "nguoi": None,
-                                            "tra_du_lieu": {"thumuc": "truoc_nangcap_v05", "tep": list(ketnoi.CAC_FILE)}})
+                                            "tra_du_lieu": {"thumuc": f"truoc_nangcap_v{khoitao.PHIENBAN_LUOCDO:02d}", "tep": list(ketnoi.CAC_FILE)}})
         return chay, g
 
     def co(self, ten, bang, k):
@@ -310,7 +311,7 @@ class KiemQuayVe5ve4(Nen):
     def test_ghi_noi_02_lan_khong_ghi_doi(self):
         import shutil
         chay, g = self.dung()
-        chay._chep_giu(self.dl, self.dl / "saoluu" / "truoc_nangcap_v05")
+        chay._chep_giu(self.dl, self.dl / "saoluu" / f"truoc_nangcap_v{khoitao.PHIENBAN_LUOCDO:02d}")   # QĐ905: số bản hiện hành
         luu = self.g / "giu_luu.sqlite3"
         shutil.copy(self.dl / chay.TEP_GIU, luu)
         chay.chon(self.dl, g)

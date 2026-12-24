@@ -20,6 +20,7 @@ import re
 import sqlite3
 import threading
 import time
+import unicodedata
 
 from maychu.dulieu import dsmorong, ketnoi, maso, muigio, phienban, songuoi
 
@@ -177,6 +178,16 @@ def _kiem_dong(cn, bang: str, dl: dict) -> dict:
         if dl.get(k) is not None and not cn.execute(f"SELECT 1 FROM {b} WHERE id = ?", (dl[k],)).fetchone():
             raise LoiBMC("sai_truong", 422, truong=k)
     return dl
+
+
+def _shop_trung(cn, moi: dict, ma: str | None = None) -> None:
+    """QĐ1036: không có 02 shop trùng cả tên, kênh, tiền tệ. So với mọi bản còn hiệu lực hoặc sẽ có hiệu lực của mã khác, gồm cả shop đã ngừng dùng."""
+    gon = lambda s: " ".join(unicodedata.normalize("NFC", s or "").split())          # như lúc tìm shop theo tên trong tệp
+    kenh = lambda k: (r := cn.execute("SELECT ma FROM kenh WHERE id = ?", (k,)).fetchone()) and r[0]          # kênh có nhiều bản, mỗi bản 01 id
+    nay = (gon(moi["ten"]), kenh(moi.get("kenh_id")), moi.get("tien_ma"))
+    for ten, k, tien in cn.execute("SELECT ten, kenh_id, tien_ma FROM shop WHERE ma <> ? AND (hieuluc_den IS NULL OR hieuluc_den >= ?)", (ma or "", muigio.hom_nay())).fetchall():
+        if (gon(ten), kenh(k), tien) == nay:
+            raise LoiBMC("shop_trung", 409, ten=nay[0])
 
 
 def _loi_csdl(e: Exception) -> LoiBMC:
@@ -482,6 +493,8 @@ def them(ten: str, dl: dict, nguoi: dict) -> dict:
                         raise LoiBMC("sai_truong", 422, truong="nguoi_id")
                 else:
                     dong["nguoi_id"] = songuoi.them(cn, dong["ten"], "nhanvien", str(nguoi["khai"]))["id"]
+            if ten == "shop":
+                _shop_trung(cn, dong)
             ma = _so_ke(cn, bang, rong)
             dong.update(ma=ma, nguoi_khai=str(nguoi["khai"]))
             if ten == "sku":
@@ -525,6 +538,8 @@ def sua(ten: str, id_: str, dl: dict, nguoi: dict) -> dict:
             doi = _kiem_dong(cn, bang, _nhan(thaydoi, duoc))
             if "ten" in doi and doi["ten"] is None:
                 raise LoiBMC("sai_truong", 422, truong="ten")
+            if ten == "shop" and any(k in doi and doi[k] != cu[k] for k in ("ten", "kenh_id", "tien_ma")):          # đổi phần khác thì shop trùng đã có từ trước vẫn sửa được
+                _shop_trung(cn, cu | doi, cu["ma"])
             truong = f"{kieu}:{','.join(sorted(doi))}"
             try:
                 if kieu == "loigo":

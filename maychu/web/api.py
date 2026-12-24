@@ -4,19 +4,21 @@ Bảo vệ: mã phiên ở cookie HttpOnly, SameSite=Strict, Secure; mọi lện
 (trang web khác không gửi được header này). Chặn đoán mật khẩu theo địa chỉ IP thật, phiên 30 ngày (QĐ90).
 """
 import asyncio
+import functools
 import json
 import logging
 import os
 from pathlib import Path
 from typing import Literal
+from urllib.parse import unquote
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, ConfigDict, SecretStr, StrictBool, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, StrictInt, StrictStr, model_validator
 
 from maychu.dulieu import muigio
 from maychu.dulieu import bomachung, hoso, ketnoi
-from maychu.hethong import capnhat, congnap, tygia
+from maychu.hethong import baocao, capnhat, caugo, congnap, doctep, donggoc, napghi, tygia
 from maychu.hethong.caidat import linhvat, menu_linhvat, tenmien, thongso
 from maychu.hethong.giong import doc as giongdoc
 from maychu.hethong.kekhoa import kho
@@ -48,7 +50,24 @@ def can_dang_nhap(request: Request) -> dict:
     p = phien.tim(request.cookies.get(COOKIE))
     if not p:
         raise HTTPException(401, "Chưa đăng nhập")
+    _dung_nguoi(request, p)
     return p
+
+
+KIEM_NGUOI = "/api/congnap/"   # 0.12.9 (QĐ905): đường này và mọi đường dưới nó, kể cả đường thêm sau
+
+
+def _dung_nguoi(request: Request, p: dict) -> None:
+    """0.12.9 T129-A2 (QĐ905): trang đang mở cho người A mà phiên của trình duyệt đã là người B → 409, trước khi đọc thân.
+    Đầu báo `X-IGM360-Nguoi` chỉ để so; người thực hiện luôn lấy từ phiên. GET thiếu đầu báo vẫn cho đọc (thẻ tải tệp)."""
+    if not (request.scope["path"] + "/").startswith(KIEM_NGUOI):
+        return
+    ten = unquote(request.headers.get("x-igm360-nguoi") or "")
+    if ten == p["ten_dangnhap"] or (request.method == "GET" and not ten):
+        return
+    ghi_f04(congnap.LOAI, "khac_nguoi", f"{request.method} {getattr(request.scope.get('route'), 'path', KIEM_NGUOI)}",
+            ketqua="bichan", nguoi_id=p["nguoidung_id"])
+    raise HTTPException(409, {"loi": "khac_nguoi"})
 
 
 def _dat_cookie(res: Response, ma: str) -> None:
@@ -2663,7 +2682,7 @@ def tra_ve_kynang(ma: str, body: TraVeBan, p: dict = Depends(can_dang_nhap)):
 # Hợp đồng 02 đầu: lỗi trả {"loi": <khóa>}; giao diện đổi khóa thành chữ.
 
 def _nap_loi(e: "congnap.LoiNap") -> HTTPException:
-    return HTTPException(e.http, {"loi": e.ma})
+    return HTTPException(e.http, {**e.them, "loi": e.ma})
 
 
 def _nap_chay(ham, *doi):
@@ -2716,7 +2735,8 @@ def nap_ds_lo(trang: int = 1, nhom: Literal["a", "b", "c"] | None = None, p: dic
 
 @router.get("/congnap/lo/{lo}/xemtruoc")
 def nap_xem_truoc(lo: str, p: dict = Depends(can_dang_nhap)):
-    """(a) {nhom, sheet: [{ten, hang, so_hang, loi, …}], loi_tep?} · (b), (c) {nhom, loai_byte, co_byte, so_trang}."""
+    """(a) {nhom, sheet: [{ten, hang, so_hang, loi, …}], loi_tep?} · (b), (c) {nhom, loai_byte, co_byte, so_trang}; PDF, Word thêm
+    {chi_hinh, co_so} (0.12.9, QĐ971)."""
     _nap_chay(congnap.kiem_quyen, p, "xem")
     return _nap_chay(congnap.xem_truoc, lo, p)
 
@@ -2738,6 +2758,122 @@ def nap_hoi_ai(lo: str, p: dict = Depends(can_dang_nhap)):
     400 loi_luu · 403 khong_quyen · 404 khong_co · 409 chua_noi_drive, chua_co_bangoc, mat_tep_drive, lech_bam · 502 drive_loi · 507 het_cho."""
     _nap_chay(congnap.kiem_quyen, p, "xem")
     return _nap_chay(congnap.hoi_ai, lo, p)
+
+
+@router.post("/congnap/lo/{lo}/doc")
+def nap_doc(lo: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.9 T129-H2 (QĐ905): cho AI đọc hiểu tệp của lô, chạy nền → {trangthai: "dangdoc"}; đang đọc thì không chạy thêm. Chưa ghi
+    số liệu nào. 403 khong_quyen · 404 khong_co · 409 chua_co_bangoc, khong_phai_bang, da_xong, dang_capnhat, chua_noi_drive · 507 het_cho."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(doctep.bat_dau, lo, p)
+
+
+@router.get("/congnap/lo/{lo}/doc")
+def nap_doc_ketqua(lo: str, p: dict = Depends(can_dang_nhap)):
+    """Lần đọc mới nhất: {trangthai: chua_doc | dangdoc | hoi | xem | cho_xacnhan | giu | bo, doc_lai, ly_do, loi_ma, luot, chua_doc: [{sheet, lydo,
+    hang}], dung_lai_luc, …}; hoi, xem, cho_xacnhan kèm số sẽ ghi và câu hỏi (0.12.9 T129-B2)."""
+    _nap_chay(congnap.kiem_quyen, p, "xem")
+    return _nap_chay(doctep.ket_qua, lo, p)
+
+
+@router.get("/congnap/lo/{lo}/sosanh")
+def nap_so_sanh(lo: str, trang: int = Query(1, ge=1, le=10_000), p: dict = Depends(can_dang_nhap)):
+    """0.12.9 T129-C1: các dòng đổi số so với số đang ghi, trang sau của `sosanh.dong` → {dong, con}. 403 khong_quyen · 404 khong_co."""
+    _nap_chay(congnap.kiem_quyen, p, "xem")
+    return _nap_chay(doctep.so_sanh, lo, trang, p)
+
+
+class _TraLoiCau(BaseModel):
+    cau: StrictStr
+    chon: StrictStr | StrictInt | None = None
+    them: dict | None = None
+    ca: StrictBool = False
+
+
+@router.post("/congnap/lo/{lo}/traloi")
+def nap_traloi(lo: str, y: _TraLoiCau, p: dict = Depends(can_dang_nhap)):
+    """0.12.9 T129-B2: trả lời 01 câu máy hỏi, `chon` = null là đổi lại lần trả lời cuối của câu, `ca` = đổi lại cả câu → đúng khuôn của GET, đã tính lại. 403 khong_quyen · 404 khong_co · 409 cau_da_doi,
+    da_xong · 422 chon_la · lỗi Google Drive khi phải đọc lại tệp."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(functools.partial(doctep.tra_loi, ca=y.ca), lo, y.cau, y.chon, y.them, p)
+
+
+@router.post("/congnap/lo/{lo}/bo_bocuc")
+def nap_bo_bocuc(lo: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.9 T129-B2: tắt bố cục đã nhớ của lô, AI đọc lại → {trangthai: "dangdoc"}. 403 khong_quyen (chỉ Chủ) · 404 khong_co · 409 bocuc_moi, da_xong."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(doctep.bo_bocuc, lo, p)
+
+
+@router.post("/congnap/lo/{lo}/bo_nhap")
+def nap_bo_nhap(lo: str, p: dict = Depends(can_dang_nhap)):
+    """0.12.9 T129-B8: lô đã ghi, bỏ các câu trả lời lại chưa ghi → đúng khuôn của GET …/doc. 403 khong_quyen · 404 khong_co · 409 cau_da_doi, da_xong · lỗi Google
+    Drive khi phải đọc lại tệp."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(doctep.bo_nhap, lo, p)
+
+
+class _CauGo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    goc: StrictStr
+    cau: StrictStr | None = None
+    phan: StrictStr | None = None
+    tiep: StrictStr | None = None
+
+
+class _ApCauGo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dau_thu: StrictStr = Field(max_length=64)
+
+
+@router.post("/congnap/lo/{lo}/tudo", status_code=202)
+def nap_cau_go(lo: str, y: _CauGo, p: dict = Depends(can_dang_nhap)):
+    """0.12.9 (QĐ915, QĐ917): câu trả lời gõ tự do cho 01 câu hỏi (`cau`) hoặc 01 phần (`phan`), `tiep` = câu trước mà máy hỏi lại → 202 {id}; AI dịch, máy tính thử ở nền,
+    xem ở `tudo` của GET …/doc. Chưa đổi số nào. 403 khong_quyen · 404 khong_co · 409 da_xong, dang_hieu, cau_da_doi, dang_capnhat · 422 goc_sai · lỗi Google Drive."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(caugo.gui, lo, y.model_dump(), p)
+
+
+@router.post("/congnap/lo/{lo}/tudo/{id}/apdung")
+def nap_cau_go_ap(lo: str, id: str, y: _ApCauGo, p: dict = Depends(can_dang_nhap)):
+    """Người nạp bấm "Đúng, áp dụng" cho đúng bộ số đang hiện (`dau_thu`) → đúng khuôn của GET …/doc. 403 khong_quyen · 404 khong_co · 409 da_xong, cau_da_doi,
+    da_doi (kèm `xem`: bộ số tính lại) · lỗi Google Drive."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(caugo.ap_dung, lo, id, y.dau_thu, p)
+
+
+@router.post("/congnap/lo/{lo}/tudo/{id}/bo")
+def nap_cau_go_bo(lo: str, id: str, p: dict = Depends(can_dang_nhap)):
+    """Bỏ câu gõ đang làm dở, hoặc bỏ 01 câu "Sửa cách hiểu" đã áp → đúng khuôn của GET …/doc. 403 khong_quyen · 404 khong_co · 409 da_xong, cau_da_doi · lỗi Google Drive."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(caugo.bo, lo, id, p)
+
+
+class _GhiLo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dau_xem: StrictStr | None = Field(max_length=64)
+    ghi_lai: StrictBool = False
+
+
+@router.post("/congnap/lo/{lo}/ghi")
+def nap_ghi(lo: str, y: _GhiLo, p: dict = Depends(can_dang_nhap)):
+    """0.12.9 T129-C1: ghi số của lô vào Kho sạch đúng như màn vừa hiện (`dau_xem`) → {trangthai: "da_ghi", da_ghi, trung, bao_cao}. 403 khong_quyen, cho_xacnhan ·
+    404 khong_co · 409 con_cau_hoi, so_da_doi (kèm `xem`), phai_doc_lai, khong_ghi_duoc, da_xong · 502 drive_loi · 503 ghi_loi."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(napghi.ghi, lo, y.dau_xem, y.ghi_lai, p)
+
+
+class _LoaiBoLo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sua_tay: StrictInt = Field(0, ge=0)
+
+
+@router.post("/congnap/lo/{lo}/loaibo")
+def nap_loai_bo(lo: str, y: _LoaiBoLo, p: dict = Depends(can_dang_nhap)):
+    """0.12.9 T129-B8b: số của lô rời báo cáo → {trangthai: "bo"}. `sua_tay` = `da_ghi.sua_tay` hộp hỏi vừa nêu. 403 khong_quyen · 404 khong_co ·
+    409 con_lo_khac, chua_xong, so_da_doi (kèm `sua_tay` mới)."""
+    _nap_chay(congnap.kiem_quyen, p, "sua")
+    return _nap_chay(napghi.loai_bo, lo, p, y.sua_tay)
 
 
 # ---------- 0.12.6 T126-01: Bộ mã chung – màn 06 (QĐ863, QĐ864; lớp ghi `maychu/dulieu/bomachung.py`) ----------
@@ -2895,3 +3031,47 @@ def tg_lay_lai(p: dict = Depends(can_dang_nhap)):
         raise HTTPException(409, {"loi": "dang_lay"})
     ghi_f04("tygia", "lay_lai", kq["kq"], ketqua="dat" if kq["kq"] == "dat" else "loi", nguoi_id=p["nguoidung_id"])
     return kq
+
+
+# ---------- Báo cáo điều hành (màn 03): 0.12.9 T129-R1 ----------
+
+def _dh_quyen(p: dict) -> None:
+    if not quyen.duoc_phep(p, "man", "03", "xem"):
+        raise HTTPException(403, {"loi": "khong_quyen"})
+
+
+def _dh_doc(p: dict, ham):
+    _dh_quyen(p)
+    cn = ketnoi.mo("Dulieu_Chinh")
+    try:
+        cn.execute("BEGIN")     # mọi câu đọc thấy cùng 01 trạng thái dữ liệu, kể cả khi có lô đang ghi
+        return ham(cn)
+    except baocao.LoiBaoCao as e:
+        raise HTTPException(e.http, {"loi": e.ma, **e.them}) from None
+    finally:
+        cn.close()
+
+
+@router.get("/dieuhanh/solieu")
+def dh_solieu(ky: str | None = None, san: str | None = None, shop: str | None = None, p: dict = Depends(can_dang_nhap)):
+    """Mọi số của màn trong 01 lần đọc: 04 thẻ, biểu đồ, 10 câu hỏi, xếp hạng, độ phủ. `ky` = 2026-12, 2026-W51, 2026-12-21; trống = tháng này."""
+    return _dh_doc(p, lambda cn: baocao.so_lieu(cn, ky, san, shop, muigio.hom_nay()))
+
+
+@router.get("/dieuhanh/dong")
+def dh_dong(so: str, ky: str | None = None, san: str | None = None, shop: str | None = None, ngay: str | None = None, trang: int = Query(1, ge=1, le=10_000), p: dict = Depends(can_dang_nhap)):
+    """Bấm 01 số: cách tính và các dòng tạo ra số, 100 dòng mỗi lần. `ngay` = 01 cột của biểu đồ."""
+    return _dh_doc(p, lambda cn: donggoc.danh_sach(cn, so, ky, san, shop, ngay, trang, muigio.hom_nay()))
+
+
+@router.get("/dieuhanh/dong/{dong}")
+def dh_mot_dong(dong: str, p: dict = Depends(can_dang_nhap)):
+    """01 dòng gốc: tệp, trang tính, hàng, chữ trong từng ô."""
+    return _dh_doc(p, lambda cn: donggoc.mot_dong(cn, dong, p))
+
+
+@router.get("/dieuhanh/vanhanh")
+def dh_vanhanh(p: dict = Depends(can_dang_nhap)):
+    """Dải vận hành, không theo bộ lọc: ổ cứng, sao lưu, việc chờ duyệt, tỷ giá, việc AI. Tách riêng để hỏng đường này thì số liệu vẫn hiện."""
+    _dh_quyen(p)
+    return baocao.van_hanh()

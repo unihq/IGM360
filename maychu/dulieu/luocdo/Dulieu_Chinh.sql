@@ -702,7 +702,8 @@ CREATE TABLE IF NOT EXISTS quangcao_nap (
   congno_id TEXT REFERENCES congno_phaitra(id)
 );
 
--- C14 Chỉ số shop: 01 dòng = 01 shop × ngày × chỉ số
+-- C14 Chỉ số shop: 01 dòng = 01 shop × ngày × chỉ số. Chỉ số là tiền (GMV, giá trị hủy, hoàn) ghi ở 04 cột tiền cuối bảng,
+-- `giatri` để trống; chỉ số không phải tiền ghi `giatri` (× 100), 04 cột tiền để trống (QĐ50)
 CREATE TABLE IF NOT EXISTS chiso_shop (
   id TEXT PRIMARY KEY NOT NULL,
   congty_id TEXT REFERENCES congty(id),
@@ -719,7 +720,11 @@ CREATE TABLE IF NOT EXISTS chiso_shop (
   ma_chiso TEXT,
   giatri INTEGER,
   so_vipham INTEGER,
-  vanban_id TEXT
+  vanban_id TEXT,
+  tien_ma TEXT,
+  sotien_nguyente INTEGER,
+  sotien_quydoi INTEGER,
+  tygia_id TEXT REFERENCES tygia_ngay(id)
 );
 
 -- C15 Chi phí chung: 01 dòng = 01 khoản chi

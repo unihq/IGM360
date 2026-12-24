@@ -11,6 +11,7 @@ lượt. Bản chữ do nơi gọi (`trochuyen`) đặt cạnh tệp gốc trong
 Phần bóc chữ viết mới theo mô tả bảng viết lại mục 16 (tài liệu thiết kế nội bộ, hỏi người giữ); phần đọc thành bảng
 (0.12.8, cuối tệp) có dòng ghi nguồn riêng.
 """
+import bisect
 import contextlib
 import csv
 import itertools
@@ -34,6 +35,7 @@ EXCEL_PHAN_TOIDA = 40 * MB      # QĐ460
 EXCEL_TONG_TOIDA = 300 * MB     # 0.12.8 (QĐ813, QĐ888): tổng byte giải nén thật / tệp Excel, cộng mọi lần mở phần – vượt thì báo cắt
 PPT_TONG_TOIDA = 40 * MB         # CTO đặt (QĐ723): tổng byte giải nén mọi trang của 01 tệp PowerPoint (trang chỉ chứa chữ, ảnh nằm riêng)
 EXCEL_HANG_TOIDA = 5_000        # QĐ460 – mỗi trang tính
+EXCEL_HANG_HET = 1_048_576      # số hàng nhiều nhất 01 trang tính Excel có được: lượt chép số đọc đủ mọi hàng
 EXCEL_KYTU_TOIDA = 400_000      # QĐ460 – tổng
 EXCEL_COT_TOIDA = 16_384        # cột XFD – mức tối đa của Excel; địa chỉ lớn hơn là khai sai, bỏ ô và báo (S2)
 PDF_TRANG_TOIDA = 300           # QĐ460
@@ -357,7 +359,7 @@ def _ghep_hang(o: dict[int, str], con: int) -> str:
     return "\t".join(ra).rstrip("\t")
 
 
-def _doc_trang_tinh(sk, chung: list[str], dong: list[str], bao: list[str], ten: str, con: int, ngay: set[int], goc1904: bool) -> None:
+def _doc_trang_tinh(sk, chung: list[str], dong: list[str], bao: list[str], ten: str, con: int, ngay: dict[int, bool], goc1904: bool) -> None:
     """01 trang tính: mỗi hàng 01 dòng (ô cách nhau bằng dấu tab, giữ đúng cột theo địa chỉ ô); dừng sau 5.000 hàng hoặc
     khi đã quá `con` ký tự (đếm trong lúc đọc – tệp vài KB lặp 01 chuỗi dài không làm đầy bộ nhớ; nơi gọi cắt và báo)."""
     hang, o, dai = 0, {}, len(dong[0])
@@ -373,8 +375,8 @@ def _doc_trang_tinh(sk, chung: list[str], dong: list[str], bao: list[str], ten: 
                 gt = _chu_trong(e)
             else:
                 gt = (v.text or "") if v is not None else ""
-                if gt and t in (None, "n") and _so_nguyen(e.get("s")) in ngay:
-                    gt = _so_ra_ngay(gt, goc1904) or gt   # QĐ888: ô ngày hiện ngày, không hiện số thứ tự ngày của Excel
+                if gt and t in (None, "n") and (s := _so_nguyen(e.get("s"))) in ngay:
+                    gt = _so_ra_ngay(gt, goc1904, ngay[s]) or gt   # QĐ888: ô ngày hiện ngày, không hiện số thứ tự ngày của Excel
             c = _so_cot(e.get("r"))
             c = len(o) if c is None else c
             if c < EXCEL_COT_TOIDA:
@@ -657,6 +659,32 @@ def pdf_so_trang(duong: Path) -> int | None:
         return None
 
 
+_O_SO = re.compile(r"\D{0,4}\d[\d.,\s]*\D{0,4}")   # ô của bảng Word là số, kèm được dấu âm, mã tiền, %
+
+
+def trong_tep_co(duong: Path, loai: str) -> dict:
+    """0.12.9 (QĐ971): {chi_hinh, co_so} của tệp PDF, Word để màn 04 báo đúng câu. PDF: trang ít chữ coi như ảnh quét, `chi_hinh` = mọi
+    trang đều vậy, `co_so` = có trang chữ mang số. Word: `co_so` = có ô bảng là số. Gặp số đầu tiên thì thôi đọc; không đọc được → None."""
+    try:
+        if loai == "pdf":
+            from pypdf import PdfReader
+            with open(duong, "rb") as f:
+                trang, co_chu = PdfReader(f, strict=False).pages, False
+                for i in range(min(len(trang), PDF_TRANG_TOIDA)):
+                    s = (trang[i].extract_text() or "").strip()
+                    if len(s) >= PDF_TRANG_IT_CHU:
+                        co_chu = True
+                        if re.search(r"\d", s):
+                            return {"chi_hinh": False, "co_so": True}
+                return {"chi_hinh": 0 < len(trang) <= PDF_TRANG_TOIDA and not co_chu, "co_so": False}
+        with zipfile.ZipFile(duong) as zf:
+            co = any(e.tag == _W + "tc" and _O_SO.fullmatch("".join(x.text or "" for x in e.iter(_W + "t")).strip())
+                     for _, e in _su_kien(zf, "word/document.xml", WORD_XML_TOIDA))
+        return {"chi_hinh": False, "co_so": co}
+    except Exception:  # noqa: BLE001 - tệp hỏng, quá trần: chưa biết trong tệp có gì
+        return {"chi_hinh": None, "co_so": None}
+
+
 def boc(duong: Path, ten: str | None = None, tran_kytu: int | None = None, duoi: str | None = None) -> dict | None:
     """Bóc chữ 01 tệp Word / Excel / PDF → {chu, bao}: `chu` = chữ đã bóc (None khi không đọc được), `bao` = các câu báo
     người đọc hiểu (F05 TẠM). Tệp loại khác → None (nơi gọi tự xử lý). Không bao giờ ném lỗi ra ngoài.
@@ -876,10 +904,19 @@ BANG_O_LOI_TOIDA = 100        # số ô lỗi liệt kê mỗi trang tính (tổ
 MAU_MA = 4 * MB               # CTO đặt: phần đầu tệp chữ dùng để phân biệt UTF-8 có byte hỏng với bảng mã Windows
 CSV_DONG_TOIDA = 4 * MB       # 01 dòng dài hơn → coi là tệp hỏng, không nạp hết vào bộ nhớ
 KHUON_SO_TOIDA = 1_000        # CTO đặt: khuôn số dài hơn (Excel cho tối đa 255 ký tự) là khai sai, coi là khuôn số thường
+GOP_TOIDA = 2_000             # CTO đặt: số vùng ô gộp giữ mỗi trang tính (tổng số ở `so_gop`)
+DEM_SAU_TOIDA = 4_000_000     # CTO đặt: số thẻ XML duyệt thêm ở phần sau trần hàng, mỗi tệp – chỉ để đếm hàng chưa đọc và lấy vùng gộp
 LOAI_BANG = (".xlsx", ".xlsm", ".csv")
 DAU_OLE = bytes.fromhex("d0cf11e0a1b11ae1")   # tệp Office đời cũ, hoặc Office có mật khẩu (gói mã hóa nằm trong vỏ OLE)
 _NGAY_SAN = frozenset(range(14, 23)) | {27, 30, 36, 45, 47, 50, 57}   # khuôn ngày giờ có sẵn (ECMA-376 18.8.30); 46 = [h]:mm:ss
 _O_LOI = frozenset(("#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!"))
+_TIEN_SAN = {5, 6, 7, 8, 42, 44}   # khuôn tiền có sẵn: ký hiệu theo máy người mở, tệp không ghi loại nào
+_TIEN = (("MYR", re.compile(r"(?<![^\W\d_])(?:RM|MYR)(?![^\W\d_])", re.I)), ("VND", re.compile(r"₫|(?<![^\W\d_])(?:VN[DĐ]|đồng|đ)(?![^\W\d_])", re.I)),
+         ("SGD", re.compile(r"(?<!U)S\$|\bSGD\b", re.I)), ("USD", re.compile(r"(?<![A-Z])US\$|\bUSD\b", re.I)), ("THB", re.compile(r"฿|\bTHB\b", re.I)),
+         ("IDR", re.compile(r"\b(?:Rp|IDR)\b", re.I)), ("PHP", re.compile(r"₱|\bPHP\b", re.I)), ("CNY", re.compile(r"\b(?:CNY|RMB)\b|元", re.I)),
+         ("EUR", re.compile(r"€|\bEUR\b", re.I)))
+_TIEN_VUNG = {("$", "409"): "USD", ("$", "en-us"): "USD", ("¥", "804"): "CNY", ("¥", "zh-cn"): "CNY"}   # ký hiệu nhiều nước dùng chung
+_VUNG_GOP = re.compile(r"\$?([A-Z]{1,3})\$?(\d{1,7}):\$?([A-Z]{1,3})\$?(\d{1,7})")
 _SO_MU = re.compile(r"[+-]?\d(?:[.,]\d+)?E\+(?:1[5-9]|[2-9]\d|\d{3,})", re.I)
 
 
@@ -914,38 +951,121 @@ def _la_khuon_ngay(ma: str) -> bool:
     return "#" not in tran and "general" not in tran and bool(re.search(r"[dmyhs]", tran))
 
 
+def _la_khuon_thang(ma: str) -> bool:
+    """Khuôn ngày chỉ hiện tháng, năm ("mmm-yy", "mm/yyyy"): không có ngày, không có giờ."""
+    tran = re.sub(r'"[^"]*"|\[[^\[\]]*\]|\\.|_.|\*.', "", (ma or "").split(";")[0]).lower()
+    return "y" in tran and not re.search(r"[dhs]", tran)
+
+
+def _tien_cua_khuon(ma: str) -> str | None:
+    """Loại tiền ghi trong khuôn số `ma`: mã tiền (MYR, VND…); "?" = có ký hiệu tiền nhưng không chắc loại nào, hoặc các phần
+    dương / âm / không của khuôn ghi khác nhau; None = không ghi. Không đoán."""
+    ra = set()
+    for i, phan in enumerate(re.findall(r'(?:"[^"]*"|\\.|\[[^\[\]]*\]|[^;])+', (ma or "")[:KHUON_SO_TOIDA])):
+        if i == 3:   # phần thứ 04 của khuôn dành cho chữ
+            break
+        chu, co = [], None
+        for ngoac, thoat, vuong, le in re.findall(r'"([^"]*)"|\\(.)|\[([^\[\]]*)\]|([^\s#0?.,_*])', phan):
+            if vuong:
+                kh, _, vung = vuong[1:].strip().partition("-") if vuong[0] == "$" else ("", "", "")
+                kh = kh.strip()
+                m = _TIEN_VUNG.get((kh, vung.lower())) or next((m for m, x in _TIEN if x.search(kh)), None)
+                co = m or co or ("?" if kh else None)
+            else:
+                chu.append(ngoac or thoat or le)
+        s = "".join(chu)
+        co = co or next((m for m, x in _TIEN if x.search(s)), None) or ("?" if any(unicodedata.category(x) == "Sc" for x in s) else None)
+        if co:
+            ra.add(co)
+    return None if not ra else ra.pop() if len(ra) == 1 else "?"
+
+
+def _chia_cua_khuon(ma: str) -> int:
+    """Số lần chia 1.000 khi Excel hiện số theo khuôn `ma` (dấu phẩy đứng ngay sau chữ số cuối: "#,##0," = 1). Số lưu trong ô vẫn đủ,
+    nên người nhìn Excel thấy nhỏ hơn số thật. Xét phần đầu của khuôn (số dương); khuôn chia theo số lớn hay nhỏ ("[<1000]0;0,"K"")
+    thì xét mọi phần, các phần khác nhau → -1."""
+    ma = (ma or "")[:KHUON_SO_TOIDA]
+    phan = re.findall(r'(?:"[^"]*"|\\.|\[[^\[\]]*\]|[^;])+', ma)
+    if not re.search(r"\[\s*[<>=]", re.sub(r'"[^"]*"|\\.', "", ma)):
+        phan = phan[:1] if not ma.startswith(";") else []
+    ra = set()
+    for x in phan:
+        so = re.sub(r"[^#0?.,]", "", re.sub(r'"[^"]*"|\[[^\[\]]*\]|\\.|_.|\*.', "", x))
+        if re.search(r"[#0?]", so):
+            ra.add(sum(len(y) for y in re.findall(r"(?<=[#0?.]),+(?=\.|$)", so)))
+    return -1 if len(ra) > 1 else ra.pop() if ra else 0
+
+
+def _le_cua_khuon(ma: str) -> int:
+    """1 + số chữ số lẻ khuôn `ma` hiện ra ("#,##0," = 1, "#,##0.0," = 2), chỉ khi khuôn có chia 1.000; không thì 0."""
+    ma = (ma or "")[:KHUON_SO_TOIDA]
+    if _chia_cua_khuon(ma) < 1:
+        return 0
+    so = re.sub(r"[^#0?.]", "", re.sub(r'"[^"]*"|\[[^\[\]]*\]|\\.|_.|\*.', "", re.match(r'(?:"[^"]*"|\\.|\[[^\[\]]*\]|[^;])*', ma)[0]))
+    return 1 + len(so.partition(".")[2])
+
+
+def _o_doan(ds, hang: int):
+    i = bisect.bisect_right(ds, hang, key=lambda d: d[0]) - 1
+    return ds[i][2] if i >= 0 and hang <= ds[i][1] else None
+
+
+def tien_o(t: dict, hang: int, cot: int) -> str | None:
+    """Loại tiền ở định dạng của ô số (hàng thật, cột từ 0) trong trang tính `t` đọc với `day_du`."""
+    return _o_doan(t["tien"].get(cot, ()), hang)
+
+
+def chia_o(t: dict, hang: int, cot: int) -> int:
+    """Số lần Excel chia 1.000 khi hiện ô số này (0 = hiện đúng số trong ô, -1 = tùy số lớn hay nhỏ). Khác 0 thì số trong ô đã đủ, không
+    nhân thêm."""
+    return _o_doan(t["chia"].get(cot, ()), hang) or 0
+
+
+def le_o(t: dict, hang: int, cot: int) -> int | None:
+    """Số chữ số lẻ Excel hiện ở ô có chia 1.000; None = không rõ."""
+    n = _o_doan(t.get("chia_le", {}).get(cot, ()), hang)
+    return n - 1 if n else None
+
+
 def _la_1904(e) -> bool:
     return (e.get("date1904") or "").lower() in ("1", "true")
 
 
-def _ngay_cua_tep(zf: zipfile.ZipFile) -> tuple[set[int], bool]:
+def _ngay_cua_tep(zf: zipfile.ZipFile) -> tuple[dict[int, bool], bool]:
     """(kiểu ô ngày, gốc ngày 1904) cho đường bóc chữ; phần kiểu hỏng → không đổi ngày, chữ trong tệp vẫn đọc đủ."""
     try:
         ngay = _kieu_ngay(zf)
         return ngay, bool(ngay) and any(_la_1904(e) for _, e in _su_kien(zf, "xl/workbook.xml", EXCEL_PHAN_TOIDA) if e.tag == _S + "workbookPr")
     except Exception:  # noqa: BLE001 - chỉ mất phần đổi ngày
         log.warning("Chưa đọc được kiểu ô của tệp Excel", exc_info=True)
-        return set(), False
+        return {}, False
 
 
-def _kieu_ngay(zf: zipfile.ZipFile) -> set[int]:
-    """Số thứ tự kiểu ô (thuộc tính `s`) hiện ngày / giờ."""
+def _kieu_ngay(zf: zipfile.ZipFile, tien: dict[int, tuple] | None = None) -> dict[int, bool]:
+    """{số thứ tự kiểu ô (thuộc tính `s`) hiện ngày / giờ: chỉ hiện tháng, năm}. Có `tien` thì ghi thêm vào đó {kiểu ô: (loại tiền, số lần chia 1.000, `_le_cua_khuon`)}."""
     if "xl/styles.xml" not in zf.namelist():
-        return set()
-    rieng, ra = {}, set()
+        return {}
+    rieng, tien_rieng, thang, ra = {}, {}, {17}, {}           # 17 = mmm-yy
     for _, e in _su_kien(zf, "xl/styles.xml", EXCEL_PHAN_TOIDA):
         if e.tag == _S + "numFmt":
-            rieng[_so_nguyen(e.get("numFmtId"))] = _la_khuon_ngay(e.get("formatCode"))
+            n = _so_nguyen(e.get("numFmtId"))
+            rieng[n] = _la_khuon_ngay(e.get("formatCode"))
+            (thang.add if rieng[n] and _la_khuon_thang(e.get("formatCode")) else thang.discard)(n)
+            if tien is not None:
+                tien_rieng[_so_nguyen(e.get("numFmtId"))] = (_tien_cua_khuon(e.get("formatCode")), _chia_cua_khuon(e.get("formatCode")), _le_cua_khuon(e.get("formatCode")))
         elif e.tag == _S + "cellXfs":
             for i, x in enumerate(e.findall(_S + "xf")):
                 n = _so_nguyen(x.get("numFmtId"))
                 if n >= 0 and rieng.get(n, n in _NGAY_SAN):
-                    ra.add(i)
+                    ra[i] = n in thang
+                elif tien is not None and n >= 0 and any(m := tien_rieng.get(n, ("?" if n in _TIEN_SAN else None, 0))):
+                    tien[i] = m
     return ra
 
 
-def _so_ra_ngay(v: str, goc1904: bool) -> str | None:
-    """Số ngày của Excel → "YYYY-MM-DD[ HH:MM:SS]", nhỏ hơn 1 → "HH:MM:SS"; không đổi được → None."""
+def _so_ra_ngay(v: str, goc1904: bool, chi_thang: bool = False) -> str | None:
+    """Số ngày của Excel → "YYYY-MM-DD[ HH:MM:SS]", nhỏ hơn 1 → "HH:MM:SS"; không đổi được → None. Ô chỉ hiện tháng mà lưu ngày 01 (Excel tự thêm khi
+    gõ "11/2026") hoặc ngày cuối tháng → "YYYY-MM": số của cả tháng, không phải của 01 ngày."""
     try:
         giay = round(float(v) * 86_400)
         if giay < 0:
@@ -957,6 +1077,8 @@ def _so_ra_ngay(v: str, goc1904: bool) -> str | None:
         d = goc + timedelta(seconds=giay)
     except (ValueError, OverflowError):
         return None
+    if chi_thang and 1 in (d.day, (d + timedelta(1)).day) and giay % 86_400 == 0:
+        return f"{d.year:04d}-{d:%m}"
     return f"{d.year:04d}-{d:%m-%d}" + (f" {d:%H:%M:%S}" if giay % 86_400 else "")
 
 
@@ -983,7 +1105,7 @@ def _loi_so(v: str) -> str | None:
     return "so_dai" if d and d.adjusted() >= 15 else None
 
 
-def _gia_tri_o(e, chung: list[str], ngay: set[int], goc1904: bool) -> tuple[str, str, str, str | None]:
+def _gia_tri_o(e, chung: list[str], ngay: dict[int, bool], goc1904: bool) -> tuple[str, str, str, str | None]:
     """01 ô `<c>` → (chữ hiện, kiểu chu / so / ngay / loi, chữ gốc, lý do báo | None)."""
     t, ve = e.get("t") or "n", e.find(_S + "v")
     v = (ve.text or "") if ve is not None else ""
@@ -1009,8 +1131,8 @@ def _gia_tri_o(e, chung: list[str], ngay: set[int], goc1904: bool) -> tuple[str,
     if not v:
         return "", "so", "", None
     loi = _loi_so(v)
-    if loi != "so_sai" and _so_nguyen(e.get("s")) in ngay:
-        d = _so_ra_ngay(v, goc1904)
+    if loi != "so_sai" and (s := _so_nguyen(e.get("s"))) in ngay:
+        d = _so_ra_ngay(v, goc1904, ngay[s])
         return (d, "ngay", v, None) if d else (v, "loi", v, "ngay_sai")   # ngoài khoảng ngày Excel hiện được
     return v, "loi" if loi == "so_sai" else "so", v, loi
 
@@ -1019,9 +1141,12 @@ class _Trang:
     """Gom 01 trang tính: bỏ hàng rỗng, dừng khi đủ hàng (`cat` = "hang") hoặc chạm trần cả tệp (`cat` = "o": số ô, số ký
     tự, số thẻ XML, số byte giải nén). `dem` = [ô, ký tự, thẻ], chung cho mọi trang tính."""
 
-    def __init__(self, ten: str, an: bool, hang_toida: int, dem: list[int]):
+    def __init__(self, ten: str, an: bool, hang_toida: int, dem: list[int], dem_sau: list[int] | None = None):
+        """`dem_sau` = [số thẻ còn được duyệt sau trần hàng], chung cho cả tệp; None = đường xem trước, thôi đọc ngay ở trần hàng."""
         self.kq = {"ten": ten, "an": an, "hang": [], "so_cot": 0, "cat": None, "loi": None, "o_loi": [], "so_o_loi": 0}
-        self.hang_toida, self.dem = hang_toida, dem
+        self.hang_toida, self.dem, self.dem_sau = hang_toida, dem, dem_sau
+        if dem_sau is not None:
+            self.kq |= {"hang_chua_doc": 0, "gop": [], "so_gop": 0, "tien": {}, "chia": {}, "hang_an": [], "cot_an": []}
 
     def the(self) -> bool:
         """Đếm 01 thẻ XML; False khi đã quá trần."""
@@ -1051,13 +1176,68 @@ class _Trang:
             self.bao_o(so, chu_cot(c), o[c][3])
         return True
 
+    def dem_tiep(self) -> bool:
+        """Đã đủ hàng: còn đọc tiếp để đếm hàng chưa đọc, lấy vùng gộp không. Hết lượt duyệt → số hàng, số vùng thành None (không rõ)."""
+        k = self.kq
+        if self.dem_sau is None or k["cat"] != "hang":
+            return False
+        self.dem_sau[0] -= 1
+        if self.dem_sau[0] < 0:
+            k["hang_chua_doc"] = k["so_gop"] = None
+            return False
+        return True
+
+    def ghi_them(self, so: int, tien: dict[int, tuple], an: bool) -> None:
+        """Hàng vừa nhận: loại tiền, số lần chia 1.000 của từng ô số, gom thành đoạn [hàng đầu, hàng cuối, giá trị]; hàng ẩn."""
+        k = self.kq
+        if not k["hang"] or k["hang"][-1][0] != so:
+            return
+        if an:
+            ds = k["hang_an"]
+            if ds and ds[-1][1] == so - 1:
+                ds[-1][1] = so
+            else:
+                ds.append([so, so])
+        for c, x in tien.items():
+            for khoa, m in zip(("tien", "chia"), x):
+                ds = k[khoa].setdefault(c, [])
+                if ds and ds[-1][2] == m:
+                    ds[-1][1] = so
+                else:
+                    ds.append([so, so, m])
+            if len(x) > 2 and x[2]:          # chỉ tra ở ô có chia, nên không cần đoạn ngắt
+                ds = k.setdefault("chia_le", {}).setdefault(c, [])
+                if ds and ds[-1][2] == x[2]:
+                    ds[-1][1] = so
+                else:
+                    ds.append([so, so, x[2]])
+
+    def xong(self) -> None:
+        """Bỏ các đoạn trống (chỉ dùng để ngắt đoạn); chạm trần cả tệp thì số hàng chưa đọc là không rõ."""
+        k = self.kq
+        if self.dem_sau is not None:
+            for khoa in ("tien", "chia"):
+                k[khoa] = {c: x for c, ds in k[khoa].items() if (x := [d for d in ds if d[2]])}
+            if k["cat"] == "o" or k["loi"]:
+                k["hang_chua_doc"] = k["so_gop"] = None
+
+    def them_gop(self, ref: str | None) -> None:
+        m = _VUNG_GOP.fullmatch((ref or "").upper())
+        if not m:
+            return
+        r1, c1, r2, c2 = int(m[2]), _so_cot(m[1] + "1"), int(m[4]), _so_cot(m[3] + "1")
+        if 0 < r1 <= r2 and c1 <= c2 < EXCEL_COT_TOIDA:
+            self.kq["so_gop"] += 1
+            if len(self.kq["gop"]) < GOP_TOIDA:
+                self.kq["gop"].append((r1, c1, r2, c2))
+
     def bao_o(self, so: int, cot: str, lydo: str) -> None:
         self.kq["so_o_loi"] += 1
         if len(self.kq["o_loi"]) < BANG_O_LOI_TOIDA:
             self.kq["o_loi"].append({"hang": so, "cot": cot, "lydo": lydo})
 
 
-def _bang_excel(duong: Path, hang_toida: int) -> dict:
+def _bang_excel(duong: Path, hang_toida: int, day_du: bool = False) -> dict:
     with open(duong, "rb") as f:
         if f.read(8) == DAU_OLE:
             f.seek(0)
@@ -1067,7 +1247,7 @@ def _bang_excel(duong: Path, hang_toida: int) -> dict:
                     return {"loi": "mat_khau", "mahoa": None, "sheet": []}
                 dau = k[-len(khoa):]
             raise _TepHong()
-    ra, dem, nen = [], [0, 0, 0], [0]
+    ra, dem, nen, dem_sau, tien = [], [0, 0, 0], [0], [DEM_SAU_TOIDA] if day_du else None, {} if day_du else None
     with zipfile.ZipFile(duong) as zf:
         co = set(zf.namelist())
         if "xl/workbook.xml" not in co:
@@ -1084,28 +1264,44 @@ def _bang_excel(duong: Path, hang_toida: int) -> dict:
                 if e.tag == _S + "si":
                     chung.append(_chu_o(e))
                     e.clear()
-        ngay = _kieu_ngay(zf)
+        ngay = _kieu_ngay(zf, tien)
         for ten, phan in _ds_trang_tinh(zf):
-            t = _Trang(ten, ten in an, hang_toida, dem)
+            t = _Trang(ten, ten in an, hang_toida, dem, dem_sau)
             ra.append(t.kq)
             if len(ra) > 1 and ra[-2]["cat"] == "o":   # đã chạm trần cả tệp: không mở các trang sau
                 t.kq["cat"] = "o"
+                t.xong()
                 continue
             try:
-                with contextlib.closing(_su_kien(zf, phan, EXCEL_PHAN_TOIDA, (_S + "c", _S + "row"), nen)) as sk:
-                    _bang_trang_tinh(sk, t, chung, ngay, goc1904)
+                with contextlib.closing(_su_kien(zf, phan, EXCEL_PHAN_TOIDA, (_S + "c", _S + "row", _S + "mergeCell"), nen)) as sk:
+                    _bang_trang_tinh(sk, t, chung, ngay, goc1904, tien)
             except _QuaLon:
                 t.kq["loi"] = "qua_lon"   # trang khác vẫn đọc
             except _HetTran:
                 t.kq["cat"] = "o"
+            t.xong()
     if not ra:
         raise _TepHong()
     return {"loi": None, "mahoa": None, "sheet": ra}
 
 
-def _bang_trang_tinh(sk, t: _Trang, chung: list[str], ngay: set[int], goc1904: bool) -> None:
-    so, o, ke, sai, kytu = 0, {}, 0, 0, 0   # ke: cột của ô không ghi địa chỉ; sai: số ô khai cột ngoài XFD
+def _bang_trang_tinh(sk, t: _Trang, chung: list[str], ngay: dict[int, bool], goc1904: bool, kieu_tien: dict[int, tuple] | None = None) -> None:
+    """`kieu_tien` khác None = đọc đầy đủ: thêm loại tiền ở định dạng ô, phần ẩn, ô gộp, và đếm số hàng sau trần hàng."""
+    so, o, ke, sai, kytu, tien, co = 0, {}, 0, 0, 0, {}, False   # ke: cột của ô không ghi địa chỉ; sai: số ô khai cột ngoài XFD
     for _, e in sk:
+        if t.kq["cat"] == "hang":
+            if not t.dem_tiep():
+                return
+            if e.tag == _S + "c":
+                co = co or bool(e.findtext(_S + "v") or any(x.text for x in e.iter(_S + "t"))) or e.find(_S + "f") is not None
+                e.clear()
+            elif e.tag == _S + "row":
+                t.kq["hang_chua_doc"] += co
+                co = False
+                e.clear()
+            elif e.tag == _S + "mergeCell":
+                t.them_gop(e.get("ref"))
+            continue
         if not t.the():
             return
         if e.tag == _S + "c":
@@ -1114,18 +1310,31 @@ def _bang_trang_tinh(sk, t: _Trang, chung: list[str], ngay: set[int], goc1904: b
             if c < EXCEL_COT_TOIDA:
                 o[c], ke = _gia_tri_o(e, chung, ngay, goc1904), c + 1
                 kytu += 0 if e.get("t") == "s" else len(o[c][0])
+                if kieu_tien is not None and o[c][1] == "so" and o[c][0]:
+                    tien[c] = kieu_tien.get(_so_nguyen(e.get("s")), (None, 0))
             else:
                 sai += 1
             e.clear()
         elif e.tag == _S + "row":
             r = _so_nguyen(e.get("r"))
-            so = r if r > 0 else so + 1
+            so, an = r if r > 0 else so + 1, (e.get("hidden") or "").lower() in ("1", "true")
             e.clear()
             if not t.them(so, o, kytu):
-                return
-            for _ in range(sai):
-                t.bao_o(so, "", "cot_sai")
-            o, ke, sai, kytu = {}, 0, 0, 0
+                if kieu_tien is None or t.kq["cat"] != "hang":
+                    return
+                t.kq["hang_chua_doc"] += 1
+            else:
+                if kieu_tien is not None:
+                    t.ghi_them(so, tien, an)
+                for _ in range(sai):
+                    t.bao_o(so, "", "cot_sai")
+            o, ke, sai, kytu, tien = {}, 0, 0, 0, {}
+        elif kieu_tien is not None and e.tag == _S + "mergeCell":
+            t.them_gop(e.get("ref"))
+        elif kieu_tien is not None and e.tag == _S + "col" and (e.get("hidden") or "").lower() in ("1", "true"):
+            c1, c2 = _so_nguyen(e.get("min")), min(_so_nguyen(e.get("max")), EXCEL_COT_TOIDA)
+            if 0 < c1 <= c2 and len(t.kq["cot_an"]) < GOP_TOIDA:
+                t.kq["cot_an"].append([c1 - 1, c2 - 1])
 
 
 def _dong_csv(f):
@@ -1149,7 +1358,7 @@ def _dau_ngan(mau: list[str]) -> str:
     return max(diem, key=lambda d: diem[d])
 
 
-def _bang_csv(duong: Path, hang_toida: int) -> dict:
+def _bang_csv(duong: Path, hang_toida: int, day_du: bool = False) -> dict:
     with open(duong, "rb") as f:
         dau = f.read(4)
         if dau[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -1157,7 +1366,7 @@ def _bang_csv(duong: Path, hang_toida: int) -> dict:
         else:   # chữ UTF-8 có vài byte hỏng vẫn là UTF-8; còn lại cp1258: CSV Excel Windows tiếng Việt
             ds_ma = [("utf-8-sig", "strict"), ("utf-8-sig" if loaitep.utf8_hong(dau + f.read(MAU_MA)) else "cp1258", "replace")]
     for ma, loi in ds_ma:
-        t = _Trang("", False, hang_toida, [0, 0, 0])
+        t = _Trang("", False, hang_toida, [0, 0, 0], [DEM_SAU_TOIDA] if day_du else None)
         try:
             with open(duong, encoding=ma, errors=loi, newline="") as f:
                 mau = list(itertools.islice(_dong_csv(f), 30))
@@ -1167,6 +1376,11 @@ def _bang_csv(duong: Path, hang_toida: int) -> dict:
                     ngan, bo = _dau_ngan(mau), 0
                 f.seek(0)
                 for so, h in enumerate(csv.reader(itertools.islice(_dong_csv(f), bo, None), delimiter=ngan), 1):
+                    if t.kq["cat"]:   # đã đủ hàng: chỉ đếm phần còn lại
+                        if not t.dem_tiep():
+                            break
+                        t.kq["hang_chua_doc"] += any(h)
+                        continue
                     o = {}
                     for c, x in enumerate(h[:EXCEL_COT_TOIDA]):
                         if x in _O_LOI:
@@ -1174,25 +1388,33 @@ def _bang_csv(duong: Path, hang_toida: int) -> dict:
                         elif x:
                             o[c] = (x, "chu", x, "so_dai" if _SO_MU.fullmatch(x.strip()) else None)
                     if not t.them(so, o, sum(len(x) for x in h)):
-                        break
+                        if not day_du or t.kq["cat"] != "hang":
+                            break
+                        t.kq["hang_chua_doc"] += 1
+                        continue
                     if len(h) > EXCEL_COT_TOIDA:
                         t.bao_o(so, "", "cot_sai")
         except UnicodeDecodeError:
             continue
+        t.xong()
         return {"loi": None, "mahoa": ma.removesuffix("-sig"), "sheet": [t.kq]}
     raise _TepHong()
 
 
-def doc_bang(duong: Path, duoi: str | None = None, hang_toida: int = EXCEL_HANG_TOIDA) -> dict | None:
+def doc_bang(duong: Path, duoi: str | None = None, hang_toida: int = EXCEL_HANG_TOIDA, day_du: bool = False, moi_hang: bool = False) -> dict | None:
     """Đọc .xlsx / .xlsm / .csv thành bảng → {loi, mahoa, sheet}: `loi` = None | mat_khau | qua_lon | khong_an_toan | loi_doc;
     `sheet` = [{ten, an, hang: [(số hàng thật, {cột từ 0: (chữ, kiểu, gốc)})], so_cot, cat, loi, o_loi, so_o_loi}].
-    Kiểu: chu, so, ngay, loi. Không chuẩn hóa tiền / ngày / phần trăm. Tệp loại khác → None. Không ném lỗi ra ngoài."""
+    Kiểu: chu, so, ngay, loi. Không chuẩn hóa tiền / ngày / phần trăm. Tệp loại khác → None. Không ném lỗi ra ngoài.
+    `day_du` (0.12.9, đọc hiểu tệp; QĐ905) – mỗi trang tính thêm: `hang_chua_doc` số hàng có chữ sau trần hàng (None = không rõ);
+    `gop` [(hàng đầu, cột đầu, hàng cuối, cột cuối)], `so_gop`; `tien` {cột: [[hàng đầu, hàng cuối, loại tiền ở định dạng ô]]}, xem
+    `tien_o`; `chia` cùng dạng: số lần Excel chia 1.000 khi hiện, xem `chia_o`, tệp có ô như vậy thì kèm `chia_le`, xem `le_o`; `hang_an`, `cot_an` [[đầu, cuối]] phần đang ẩn (vẫn đọc). Ô gộp chỉ báo vùng, không tự điền (QĐ35).
+    `moi_hang` – lượt chép số: không cắt ở `EXCEL_HANG_TOIDA`, chỉ còn các trần bộ nhớ của cả tệp (`cat` = "o")."""
     duong = Path(duong)
     duoi = (duoi or duong.suffix).lower()
     if duoi not in LOAI_BANG:
         return None
     try:
-        return (_bang_csv if duoi == ".csv" else _bang_excel)(duong, min(hang_toida, EXCEL_HANG_TOIDA))
+        return (_bang_csv if duoi == ".csv" else _bang_excel)(duong, EXCEL_HANG_HET if moi_hang else min(hang_toida, EXCEL_HANG_TOIDA), day_du)
     except _QuaLon as e:
         return {"loi": "qua_lon", "mahoa": None, "sheet": [], "co": e.co}
     except _KhongAnToan:

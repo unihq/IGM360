@@ -10,7 +10,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from maychu.dulieu import khoitao
+from kiemthu.luocdo_moc import phienban_luocdo
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
@@ -54,7 +54,7 @@ class DongBan0124(unittest.TestCase):
         self.assertTrue(capnhat.co_nang_dulieu("0.12.3", "0.12.4", ds))   # 0.12.3 → 0.12.4 nâng dữ liệu (sao lưu trước)
 
     def test_luoc_do_giu_ban_5(self):
-        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)
+        self.assertEqual(phienban_luocdo(self, MOC_0124), 5)   # QĐ905: bản hiện hành lên lược đồ 6 – đọc số ở mốc đóng bản này
 
     def test_nguon_ben_thu_ba(self):   # QĐ471: tệp lấy mã có dòng nguồn, giấy phép + sổ nguồn gốc ghi phần 0.12.4
         for tep in ("maychu/dulieu/caytep.py", "maychu/hethong/mohinh/bonao_tep.py", "maychu/hethong/mohinh/khungthumuc.py",

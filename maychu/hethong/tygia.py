@@ -159,9 +159,9 @@ def _khoaso(cn, ngay: str) -> bool:
 
 
 # QĐ868 C ("Theo khóa sổ"; CDA SOAT-T126-03): tỷ giá đã dùng để quy đổi ở kỳ đã khóa sổ thì giữ nguyên. Danh sách cố định
-# 13 bảng có cột tygia_id trỏ tygia_ngay (mỗi bảng có congty_id, ky); bài kiểm đếm REFERENCES trong lược đồ = 13.
+# 14 bảng có cột tygia_id trỏ tygia_ngay (mỗi bảng có congty_id, ky); bài kiểm đếm REFERENCES trong lược đồ = 14.
 BANG_DUNG_TYGIA = ("donhang", "vandon", "chungtukho", "donmua", "chiphimua", "congno_phaitra", "giaodich_tien", "tien_trensan",
-                   "doisoat_cod", "quangcao_tieu", "quangcao_nap", "chiphi_chung", "luong_nhansu")
+                   "doisoat_cod", "quangcao_tieu", "quangcao_nap", "chiphi_chung", "luong_nhansu", "chiso_shop")
 
 
 def so_dong_khoaso(cn, tygia_id: str) -> int:

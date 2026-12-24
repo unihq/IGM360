@@ -25,26 +25,78 @@ GOC = Path(__file__).resolve().parents[2]
 TEN = "JA" + "VIS"   # ghép từ mảnh: tên mã gốc chỉ được ghi trong tailieu/ (như test_p1_nguon)
 
 
+GHI_NGUON = "Phần lấy từ mã nguồn bên thứ ba"
+
+
+def soat_nguon(ma: dict, gp: str, so: str, doc) -> list[str]:
+    """Các chỗ thiếu nguồn của mọi đoạn ghi `GHI_NGUON` trong `ma` {tệp: nội dung}. Đoạn không nêu tên là của mã gốc chính (tên đó chỉ được ghi trong tailieu/);
+    nguồn khác phải nêu "tên (chủ/kho". `doc` = hàm đọc tệp toàn văn giấy phép, None khi không có tệp."""
+    thieu = []
+    hang_gp, hang_so = [d for d in gp.splitlines() if d.startswith("| ")], so.splitlines()
+    for tep, chu in ma.items():
+        for x in chu.split(GHI_NGUON)[1:]:
+            ten = re.match(r":? ([\w.²-]+) \(([\w.-]+/[\w.-]+)", x)
+            dau, kho = (f"| {ten[1]} ({ten[2]}) |", ten[2]) if ten else ("| " + TEN + " ", TEN)
+            bao = lambda y: thieu.append(f"{tep}: {dau.strip('| ')}: {y}")
+            dong = [d for d in hang_gp if d.startswith(dau)]
+            if len(dong) != 1:
+                bao(f"{len(dong)} dòng giấy phép")
+                continue
+            commit = re.findall(r"commit ([0-9a-f]{7,40})", x[:1500])[:1]
+            if not commit:
+                bao("đoạn không ghi commit")
+                continue
+            if commit[0] not in dong[0]:
+                bao(f"dòng giấy phép không có commit {commit[0]}")
+            hang = [d for d in hang_so if commit[0][:7] in d and kho in d]
+            if not hang:
+                bao(f"Sổ nguồn gốc không có commit {commit[0]}")
+            goc = re.findall(r"(?<![\w/])" + re.escape(ten[1]) + r"/[\w/.-]+\.\w+", x[:1500])[:1] if ten else [t for d in hang[:1] for t in re.findall(r"`(server/[\w/.-]+\.py)`", d)]
+            if ten and not goc:
+                bao("đoạn không ghi tệp gốc")
+            for t in goc:
+                if t not in dong[0] or not any(t in d for d in hang):
+                    bao(f"giấy phép, Sổ nguồn gốc không cùng tệp gốc {t}")
+            tv = re.search(r"`(tailieu/[\w.-]+\.txt)`", dong[0])
+            van = doc(tv[1]) if tv else None
+            chu_quyen = re.search(r"Copyright \(c\) [^|]+", dong[0])
+            if not van or not chu_quyen or chu_quyen[0].strip() not in van or "Permission is hereby granted" not in van:
+                bao("thiếu toàn văn giấy phép có tên chủ bản quyền")
+    return thieu
+
+
+def ma_may_chu() -> dict:
+    return {p.relative_to(GOC).as_posix(): p.read_text(encoding="utf-8") for d in ("*.py", "*.js", "*.html") for p in sorted((GOC / "maychu").rglob(d))}
+
+
 class KiemB_GiayPhep(unittest.TestCase):
+    def setUp(self):
+        self.gp, self.so = ((GOC / f"tailieu/{t}.md").read_text(encoding="utf-8") for t in ("Giayphep_Benthuba", "Songuongoc"))
+
+    def soat(self, them=None, gp=None, so=None):
+        return soat_nguon(ma_may_chu() | (them or {}), gp or self.gp, so or self.so, lambda t: (GOC / t).read_text(encoding="utf-8") if (GOC / t).is_file() else None)
+
     def test_b_dong_giayphep_khop_ma_da_lay(self):
-        gp = (GOC / "tailieu/Giayphep_Benthuba.md").read_text(encoding="utf-8")
-        so = (GOC / "tailieu/Songuongoc.md").read_text(encoding="utf-8")
-        dong = [d for d in gp.split("\n") if d.startswith("| " + TEN)]
-        self.assertEqual(len(dong), 1)
-        commit = set()
-        for p in (GOC / "maychu").rglob("*.py"):
-            for x in p.read_text(encoding="utf-8").splitlines():
-                if "Phần lấy từ mã nguồn bên thứ ba" in x:
-                    commit |= set(re.findall(r"commit ([0-9a-f]{7,40})", x))
-        self.assertTrue(commit)
-        for c in sorted(commit):
-            with self.subTest(commit=c):
-                self.assertIn(c, dong[0])                                             # dòng giấy phép ghi commit đã lấy
-                hang = [x for x in so.splitlines() if c in x]
-                self.assertTrue(hang)                                                 # Sổ nguồn gốc có dòng cùng commit
-                tep = re.findall(r"`(server/[\w/.-]+\.py)`", hang[0])
-                self.assertTrue(tep and all(t in dong[0] for t in tep), tep)          # cùng tệp mã gốc
-        self.assertNotIn("Chưa lấy đoạn nào", dong[0])
+        """Mọi đoạn mã đã lấy: đúng dòng giấy phép của nguồn đó, cùng commit, cùng tệp gốc; có dòng Sổ nguồn gốc; có toàn văn giấy phép kèm tên chủ bản quyền."""
+        self.assertGreater(sum(x.count(GHI_NGUON) for x in ma_may_chu().values()), 40)
+        self.assertEqual(self.soat(), [])
+        self.assertNotIn("Chưa lấy đoạn nào", next(d for d in self.gp.splitlines() if d.startswith("| " + TEN)))
+
+    def test_b_thieu_nguon_phai_bao(self):
+        """Mất dòng giấy phép, mất dòng sổ, đổi commit, nguồn lạ, không ghi commit: đều phải báo."""
+        bo = lambda chu, dau: "\n".join(d for d in chu.splitlines() if dau not in d)
+        ma = "maychu/hethong/mohinh/cachtach.py"
+        goc = (GOC / ma).read_text(encoding="utf-8")
+        self.assertIn("commit b01fff4", goc)
+        for ten, k in (("mất dòng giấy phép", {"gp": bo(self.gp, "| instructor (")}), ("mất dòng sổ nguồn gốc", {"so": bo(self.so, "567-labs/instructor")}),
+                       ("đổi commit", {"them": {ma: goc.replace("commit b01fff4", "commit b01fff5")}}),
+                       ("đổi tệp gốc", {"them": {ma: goc.replace("instructor/v2/core/json.py", "instructor/v2/core/khac.py")}}),
+                       ("mất toàn văn", {"gp": self.gp.replace("Giayphep_Instructor_MIT.txt", "Giayphep_Khong_Co.txt")}),
+                       ("nguồn lạ có tên", {"them": {"maychu/la.py": f"# {GHI_NGUON} thuvien_la (ai_do/thuvien_la, MIT), commit abcdef1, thuvien_la/a.py"}}),
+                       ("nguồn lạ không tên", {"them": {"maychu/la.py": f"# {GHI_NGUON} (commit abcdef1; MIT): server/a.py"}}),
+                       ("không ghi commit", {"them": {"maychu/la.py": f"# {GHI_NGUON} (MIT): server/a.py"}})):
+            with self.subTest(ten):
+                self.assertTrue(self.soat(**k))
 
     def test_b_toan_van_mit(self):
         gp = (GOC / "tailieu/Giayphep_Benthuba.md").read_text(encoding="utf-8")

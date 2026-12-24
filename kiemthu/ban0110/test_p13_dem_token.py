@@ -279,7 +279,8 @@ class KiemKhongCotMoi(unittest.TestCase):
             finally:
                 cn.close()
         self.assertEqual(cot, COT_G04)
-        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)                           # lược đồ giữ bản 5 (0 cột, nhánh (7b))
+        from kiemthu.luocdo_moc import phienban_luocdo
+        self.assertEqual(phienban_luocdo(self, "7c87300"), 5)   # lược đồ giữ bản 5 (0 cột, nhánh (7b)); QĐ905: đọc ở mốc 0.11.0
 
     def test_he_so_co_nguon(self):
         """Bảng hệ số có dòng mặc định từng hãng; mỗi hệ số là phần nghìn, số nguyên dương."""

@@ -36,11 +36,11 @@ _KHOA_XEM = threading.Lock()     # đọc bảng: 01 lượt mỗi lúc để gi
 
 
 class LoiNap(Exception):
-    """Lỗi trả về giao diện: `http`, `ma` (khóa lỗi – giao diện đổi ra chữ)."""
+    """Lỗi trả về giao diện: `http`, `ma` (khóa lỗi – giao diện đổi ra chữ), `them` (dữ liệu kèm theo để màn hiện lại)."""
 
-    def __init__(self, http: int, ma: str):
+    def __init__(self, http: int, ma: str, them: dict | None = None):
         super().__init__(ma)
-        self.http, self.ma = http, ma
+        self.http, self.ma, self.them = http, ma, them or {}
 
 
 def doi_loi(e: "kho.LoiKho") -> LoiNap:
@@ -87,7 +87,8 @@ def _giao_dich(ten: str, thumuc, viec):
 
 
 def _lo_theo_bam(cn, bam: str) -> str | None:
-    r = cn.execute("SELECT id FROM lonap WHERE khoa_chongtrung = ? AND nguon = 'file' ORDER BY tao_luc LIMIT 1", (bam,)).fetchone()
+    # Lô đã loại bỏ thì thôi: nạp lại đúng tệp đó là 01 lô mới, dùng lại bản gốc trên Drive
+    r = cn.execute("SELECT id FROM lonap WHERE khoa_chongtrung = ? AND nguon = 'file' AND trangthai <> 'loaibo' ORDER BY tao_luc LIMIT 1", (bam,)).fetchone()
     return r[0] if r else None
 
 
@@ -99,6 +100,16 @@ def _b02(bam: str, thumuc) -> dict | None:
     finally:
         cn.close()
     return dict(zip(("id", "drive_id", "day", "dinhdang", "ten", "co", "lo"), r)) if r else None
+
+
+def _b02_lo(lo: str, thumuc) -> str | None:
+    """Mã B02 của tệp gốc thuộc lô."""
+    cn = ketnoi.mo("Hotho", thumuc)
+    try:
+        r = cn.execute("SELECT id FROM filegoc WHERE lonap_id = ?", (lo,)).fetchone()
+    finally:
+        cn.close()
+    return r[0] if r else None
 
 
 def _da_day(fg: dict | None) -> bool:
@@ -254,6 +265,12 @@ def _dong(r: tuple, thumuc) -> dict:
             "tao_luc": luc, "nguoi": nguoi, "trangthai_day": fg.get("day") or "loi"}
 
 
+def _ds_dong(ds: list[tuple], p: dict, thumuc) -> list[dict]:
+    """Các dòng lô kèm `doc` = tình trạng đọc số liệu, `cho` = các câu còn chờ của lần đã ghi."""
+    from maychu.hethong import doctep
+    return [_dong(r, thumuc) | ({"cho": d.pop("cho")} if "cho" in d else {}) | {"doc": d} for r, d in zip(ds, doctep.tom_lo([(r[0], r[1], r[3]) for r in ds], p, thumuc))]
+
+
 def _lo_cu(lo: str, p: dict, thumuc) -> dict | None:
     """Dòng của lô đã có khi nạp trùng; người không được xem lô → None."""
     dk, ts = _loc(p, thumuc)
@@ -262,7 +279,7 @@ def _lo_cu(lo: str, p: dict, thumuc) -> dict | None:
         r = cn.execute(f"{_DONG_LO} AND {dk}", [lo, *ts]).fetchone()
     finally:
         cn.close()
-    return _dong(r, thumuc) if r else None
+    return _ds_dong([r], p, thumuc)[0] if r else None
 
 
 def ds_lo(p: dict, trang: int = 1, nhom: str | None = None, thumuc: Path | None = None) -> dict:
@@ -286,11 +303,12 @@ def ds_lo(p: dict, trang: int = 1, nhom: str | None = None, thumuc: Path | None 
         ds = [cn.execute(_DONG_LO, (ma,)).fetchone() for ma in chon[dau:dau + TRANG]]
     finally:
         cn.close()
-    ra = [_dong(r, thumuc) for r in ds]
     from maychu.hethong.caidat import thongso
+    ra = _ds_dong(ds, p, thumuc)
     from maychu.ketnoi import drive
-    noi = bool(thongso.drive_bat(thumuc) and drive.dang_noi(thumuc))   # QĐ812: màn chỉ mở chỗ nạp, hỏi AI, tải khi Drive đã nối
-    return {"ds": ra, "tong": len(chon), "dem": dem, "drive": noi}
+    # QĐ812: màn chỉ mở chỗ nạp, hỏi AI, tải khi Drive đã nối và công tắc sao lưu đang bật; `drive_lydo` để màn nhắc đúng việc (T129-A3)
+    lydo = "chua_noi" if not drive.dang_noi(thumuc) else None if thongso.drive_bat(thumuc) else "tat"
+    return {"ds": ra, "tong": len(chon), "dem": dem, "drive": lydo is None, **({"drive_lydo": lydo} if lydo else {})}
 
 
 def _tep_cua_lo(lo: str, p: dict, thumuc) -> dict:
@@ -381,12 +399,12 @@ def thong_tin_nap(ds_bam: list[str], nguoidung_id: str, thumuc: Path | None = No
 
 def xem_truoc(lo: str, p: dict, thumuc: Path | None = None) -> dict:
     """(a) 20 hàng đầu mỗi trang tính + danh sách ô lỗi của cả trang; đọc lỗi → `sheet` rỗng + `loi_tep`, không đổi nhóm.
-    (b), (c) thông tin tệp; PDF thêm số trang."""
+    (b), (c) thông tin tệp; PDF thêm số trang; PDF, Word thêm `chi_hinh`, `co_so` (QĐ971), None = chưa biết."""
     fg = _tep_cua_lo(lo, p, thumuc)
     nhom = loaitep.nhom(fg["dinhdang"])
     if nhom != "a":
-        so = _so_trang(fg, lo, p, thumuc) if fg["dinhdang"] == "pdf" else None
-        return {"nhom": nhom, "loai_byte": loaitep.ten_loai(fg["dinhdang"]), "co_byte": fg["co"], "so_trang": so}
+        them = _trong_tep(fg, lo, p, thumuc) if fg["dinhdang"] in ("pdf", "docx", "docm") else {}
+        return {"nhom": nhom, "loai_byte": loaitep.ten_loai(fg["dinhdang"]), "co_byte": fg["co"], "so_trang": None, **them}
     from maychu.hethong.mohinh import docchu
     tep, ten = _tai(fg, lo, p, thumuc)
     try:
@@ -420,20 +438,24 @@ def _xem_trang(t: dict, con: list[int]) -> dict:
             "loi_trang": t["loi"], "cat_xem": len(hang) < len(dau)}
 
 
-def _so_trang(fg: dict, lo: str, p: dict, thumuc) -> int | None:
+def _trong_tep(fg: dict, lo: str, p: dict, thumuc) -> dict:
     try:
         tep, _ = _tai(fg, lo, p, thumuc)
     except LoiNap:
-        return None   # số trang là phần phụ: Drive lỗi vẫn xem được thông tin tệp
+        return {"chi_hinh": None, "co_so": None}   # phần phụ: Drive lỗi vẫn xem được thông tin tệp
     from maychu.hethong.mohinh import docchu
     try:
-        return docchu.pdf_so_trang(tep)
+        with _KHOA_XEM:
+            return {"so_trang": docchu.pdf_so_trang(tep) if fg["dinhdang"] == "pdf" else None, **docchu.trong_tep_co(tep, fg["dinhdang"])}
     finally:
         tep.unlink(missing_ok=True)
 
 
 def don_khoi_dong(thumuc: Path | None = None) -> dict:
-    """Lô đang đọc dở → `moi`; tệp đang đẩy dở → `loi` (tệp tạm đã bị `kho.don_khoi_dong` xóa). Chạy lại không đổi gì."""
+    """Lô đang đọc dở → `moi`, việc đọc của nó → `hong`; tệp đang đẩy dở → `loi` (tệp tạm đã bị `kho.don_khoi_dong` xóa). Chạy lại
+    không đổi gì."""
+    from maychu.hethong import doctep
+    doctep.don_khoi_dong(thumuc)
     lo = _giao_dich("Dulieu_Chinh", thumuc, lambda c: c.execute("UPDATE lonap SET trangthai = 'moi' WHERE trangthai = 'dangdoc'").rowcount)
     tep = _giao_dich("Hotho", thumuc, lambda c: c.execute("UPDATE filegoc SET trangthai_day = 'loi' WHERE trangthai_day = 'cho_day'").rowcount)
     return {"lo": lo, "tep": tep}

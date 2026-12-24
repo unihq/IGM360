@@ -20,8 +20,8 @@ CHO_PHEP_TEP = {"VERSION", "THAYDOI.md", ".github/workflows/dongimage.yml"}
 
 class KiemDongBan(unittest.TestCase):
     def test_pd22_luoc_do_giu_ban_5(self):
-        from maychu.dulieu import khoitao
-        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)
+        from kiemthu.luocdo_moc import phienban_luocdo
+        self.assertEqual(phienban_luocdo(self, MOC_HET), 5)   # QĐ905: bản hiện hành lên lược đồ 6 – đọc số ở mốc đóng bản này
 
     @unittest.skipUnless(shutil.which("git"), "máy không có git")
     def test_pd22_chi_doi_tep_cho_phep(self):

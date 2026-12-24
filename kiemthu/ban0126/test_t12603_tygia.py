@@ -230,7 +230,7 @@ class KiemNhapTay(NenTG):
         sql = (Path(tygia.__file__).resolve().parents[1] / "dulieu" / "luocdo" / "Dulieu_Chinh.sql").read_text(encoding="utf-8")
         bang = [m.group(1) for m in re.finditer(r"CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\n\);", sql, re.S)
                 if "REFERENCES tygia_ngay" in m.group(2)]
-        self.assertEqual(sql.count("REFERENCES tygia_ngay"), 13)
+        self.assertEqual(sql.count("REFERENCES tygia_ngay"), 14)   # QĐ905: 13 → 14 (+chiso_shop)
         self.assertEqual(sorted(bang), sorted(tygia.BANG_DUNG_TYGIA))
 
     def test_gia_qua_06_so_le_tu_choi(self):

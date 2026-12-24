@@ -215,9 +215,12 @@ def cham_day(d):
 
 
 def cham_m38(g):
-    """Màn Bộ mã chung trên điện thoại, 30 SKU giả: cuộn hết trang."""
-    if g.get("loi_man") or g.get("hang") != 30:
-        return [g.get("loi_man") or f"ca rỗng: {g.get('hang')} SKU (cần 30)"]
+    """Màn Bộ mã chung trên điện thoại, 115 dòng giả ở từng bảng: cuộn tới cuối đủ 115/115 (QĐ685), cuộn hết trang (QĐ681)."""
+    if g.get("loi_man") or not g.get("hang"):
+        return [g.get("loi_man") or f"ca rỗng: {g.get('hang')} SKU (cần 115)"]
+    thieu = {k: n for k, n in {**(g.get("bang") or {}), "sku": g["hang"]}.items() if n != 115}
+    if thieu:
+        return [f"cuộn tới cuối còn thiếu dòng (cần 115): {thieu}"]
     return cham_day(g.get("day"))
 
 

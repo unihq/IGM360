@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from maychu.dulieu import khoitao
+from kiemthu.luocdo_moc import phienban_luocdo
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
@@ -36,7 +36,7 @@ class DongBan0110(unittest.TestCase):
         self.assertTrue(muc["dong"])   # có dòng có gì mới
 
     def test_luoc_do_giu_ban_5(self):
-        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)
+        self.assertEqual(phienban_luocdo(self, MOC_0110), 5)   # QĐ905: bản hiện hành lên lược đồ 6 – đọc số ở mốc đóng bản này
 
 
 if __name__ == "__main__":

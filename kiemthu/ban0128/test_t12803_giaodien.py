@@ -73,10 +73,11 @@ class KiemManCongnap(unittest.TestCase):
                   "Bản gốc lưu trên Drive nên Cổng nạp chỉ nhận tệp khi đã kết nối.", "Cổng nạp chưa dùng được: tài khoản Chủ cần kết nối Google Drive.",
                   "Hỏi AI về tệp này", "Xem trước", "Tải bản gốc", "Bản gốc vẫn lưu đủ.", "Xem trang tính này ở bản gốc.",
                   "Tệp lớn nên chỉ xem trước một phần{so}. Bản gốc vẫn đủ, bấm Tải bản gốc để xem hết.",
-                  "Sắp có: tự nhận khuôn, mục Chờ duyệt, AI trích số từ văn bản.", "Công thức trong ô bị lỗi", "Công thức chưa có kết quả",
+                  "Sắp có: ghi số từ hóa đơn, văn bản, mục Chờ duyệt.", "Công thức trong ô bị lỗi", "Công thức chưa có kết quả",
                   "Số không hợp lệ", "Ngày không hợp lệ", "Số dài hơn 15 chữ số, các số cuối có thể sai", "Ô nằm ngoài bảng tính"):
             self.assertIn("'" + c + "'", CGN, c)
-        self.assertEqual(CGN.count("TẠM"), 0)
+        self.assertEqual(CGN.count("TẠM"), 0)   # 0.12.9: câu "Sắp có" đã duyệt (QĐ988)
+        self.assertEqual(khoi("CNA").count("// TẠM"), 0)   # trang đọc 01 tệp: hết chữ chưa duyệt (QĐ1018, QĐ1019)
 
     def test_cau_may_chu_theo_bang_da_duyet(self):
         self.assertEqual(docchu.CHU_DINHKEM["loi_doc"], "{ten}: không mở được nội dung.")

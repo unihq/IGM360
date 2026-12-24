@@ -75,7 +75,11 @@ LOAI = {
     # Lucide `brain`, mở trang Bộ não › thẻ Tự học, cuộn tới khối báo đầu trang (màn đích TẠM tới khi có trang Bộ não, T124-05).
     # Khóa `hoc_boqua:<bộ não>` – 01 tin / bộ não (CDA 6.37.29 (2)); nguong = số nhóm, giatri = số mục
     "hoc_boqua": ("xem", "brain", "bonao", "bn-boqua", "Bộ não"),
+    # 0.12.9 T129-C1 (QĐ925, QĐ926): tệp nạp có số giống hết số đã có, chỉ khác ngày – lô chờ người nạp xác nhận. Khóa
+    # `nap_trung:<mã lô>` – 01 tin mỗi lô, tự đóng khi đã trả lời hoặc loại bỏ lô; dòng 2 = tên tệp, đọc lúc hiện
+    "nap_trung": ("xem", "files", "04", None, "Cổng nạp"),
 }
+CHU_NAP_TRUNG = "Số liệu trùng hết với tệp đã nạp, chỉ khác ngày"   # cùng câu với câu hỏi trên màn (QĐ985)
 # T8-27 (QĐ846, chữ duyệt QĐ854): 02 dòng tin chuông bỏ qua; "03 lần", "học hỏng" không ngắt dòng
 CHU_HOC_BOQUA = {"tin1": "{n} nhóm sự việc bị bỏ qua sau 03 lần học hỏng", "tin2": "{ten} · AI chưa học được {m} sự việc",
                  "chung": "Bộ não chung"}
@@ -394,6 +398,37 @@ def bao_hoc_boqua(ma_bonao: str, nhom: int, so: int, thumuc: Path | None = None)
         _mo(w, khoa, None, None, nguong=nhom, giatri=so)
 
 
+def bao_nap_trung(lo: str, trung: bool, thumuc: Path | None = None) -> None:
+    """T129-C1 (QĐ925, QĐ926): 01 tin `nap_trung:<mã lô>`, mở khi lô còn chờ xác nhận số trùng, đóng khi hết. Đúng tình trạng rồi thì không ghi gì."""
+    khoa = f"nap_trung:{lo}"
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        co = bool(_khoa_mo(cn, khoa))
+    finally:
+        cn.close()
+    if co != trung:
+        with _Ghi(thumuc) as w:
+            _mo(w, khoa, "lonap", lo) if trung else _dong(w, khoa, "da_xacnhan")
+
+
+def lo_trung(thumuc: Path | None = None) -> set[str]:
+    """Các lô đang có tin `nap_trung`."""
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        return {k.partition(":")[2] for k in _khoa_mo(cn, "nap_trung:")}
+    finally:
+        cn.close()
+
+
+def _ten_tep_lo(lo: str, thumuc) -> str:
+    cn = ketnoi.mo("Hotho", thumuc)
+    try:
+        r = cn.execute("SELECT ten_file FROM filegoc WHERE lonap_id = ? LIMIT 1", (lo,)).fetchone()
+    finally:
+        cn.close()
+    return (r and r[0]) or ""
+
+
 def _ten_bonao(ma: str, thumuc) -> str:
     """Tên hiện của bộ não: chung → "Bộ não chung" (TẠM); bộ não project → tên thư mục (H15) còn dùng; không thấy → mã."""
     from maychu.dulieu import bonao
@@ -695,6 +730,8 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
         return CHU_QUYTAC[loai].format(n=_so_cham(gt), muc=_so_cham(ng))
     if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 1 (QĐ854)
         return CHU_HOC_BOQUA["tin1"].format(n=_dem(ng)).replace("03 lần", _nb("03 lần")).replace("học hỏng", _nb("học hỏng"))
+    if loai == "nap_trung":
+        return CHU_NAP_TRUNG
     if loai == "tk_khoa":   # T120-02 – CDO Chu_0120 dòng 2 cột A (QĐ807)
         ten = _ten_goi(sau) if sau.startswith("goi_") else (_ten_nguon_ai(d.get("dong_nguon_id")) or "Khóa API")
         return f"{ten} {_nb('bị hãng khóa')}: đã ngắt, {_nb('bật lại')} ở {_nb('Mô hình AI')}"
@@ -809,6 +846,8 @@ def _dong2(loai: str, khoa: str, d: dict | None = None, thumuc: Path | None = No
     tên múi theo QĐ652 ("Việt Nam – Hồ Chí Minh (UTC+7)" – tên nước tiếng Việt do trình duyệt dịch, như ngăn Chung)."""
     if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 2 (QĐ854): tên bộ não · số mục
         return {"phu": CHU_HOC_BOQUA["tin2"].format(ten=_ten_bonao(khoa.split(":", 1)[1], thumuc), m=_dem((d or {}).get("giatri")))}
+    if loai == "nap_trung":
+        return {"phu": _ten_tep_lo(khoa.split(":", 1)[1], thumuc)}
     if loai == "token_truocsau":   # T10-14 dòng 2 (TẠM CHU_TS): Trò chuyện AI a → b token mỗi lượt (giảm x%) · Việc nền c → d (tăng y%)
         from maychu.hethong.mohinh import truocsau
         k = truocsau.doc_khoa(khoa)

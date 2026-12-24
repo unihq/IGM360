@@ -8,7 +8,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from maychu.dulieu import khoitao
+from kiemthu.luocdo_moc import phienban_luocdo
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
@@ -42,7 +42,7 @@ class DongBan0112(unittest.TestCase):
         self.assertEqual(ds[1]["tomtat"], "Gọi AI bằng giọng, mức suy nghĩ theo loại việc")
 
     def test_luoc_do_giu_ban_5(self):
-        self.assertEqual(khoitao.PHIENBAN_LUOCDO, 5)
+        self.assertEqual(phienban_luocdo(self, MOC_0112), 5)   # QĐ905: bản hiện hành lên lược đồ 6 – đọc số ở mốc đóng bản này
 
 
 if __name__ == "__main__":
