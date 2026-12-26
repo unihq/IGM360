@@ -88,9 +88,13 @@ def dang_cho_kiem(thumuc: Path | None = None) -> bool:
     `yeu_cau` – từ lúc bản mới khởi động tới khi `kiem_sau_capnhat` chạy xong (khe ≥ `CHO_KIEM_LICH_GIAY`). Thao tác xóa hẳn tin /
     cuộc (tua lại, xóa vĩnh viễn, vòng dọn 30 ngày) chờ qua khe này để điểm "lược đồ" (số dòng không được ít đi) không báo sai.
     T1210-09: `yeu_cau` quá `HAN_YEU_CAU_GIAY` mà bản mới vẫn chưa lên thì không chặn nữa."""
-    from maychu.hethong import capnhat, tiendo
-    if capnhat.dang_cho():
-        return True
+    from maychu.hethong import capnhat
+    return capnhat.dang_cho() or yeu_cau_con_han(thumuc)
+
+
+def yeu_cau_con_han(thumuc: Path | None = None) -> bool:
+    """Lệnh cập nhật đã gửi còn trong hạn chờ bản mới lên: chỗ tính duy nhất cho việc xóa hẳn (trên) và nút Quay về (`capnhat.trang_thai_sao`)."""
+    from maychu.hethong import tiendo
     yc = doc(thumuc).get("yeu_cau")
     return bool(yc) and (tiendo._giay(yc.get("luc"), muigio.gio_luu()) or 0) < HAN_YEU_CAU_GIAY
 

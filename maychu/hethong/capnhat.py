@@ -250,7 +250,9 @@ def _chay_nen(viec) -> None:
 
 
 def trang_thai_sao() -> dict:
-    return {"dang_sao": _SAO["buoc"], "sao_loi": _SAO["loi"], "sao_den": _SAO["den"]}
+    from maychu.hethong import antoan
+    het_han = _SAO["buoc"] == "tai" and not antoan.yeu_cau_con_han()   # quá hạn mà bản mới không lên: nút Quay về dùng lại được
+    return {"dang_sao": None if het_han else _SAO["buoc"], "sao_loi": _SAO["loi"], "sao_den": _SAO["den"]}
 
 
 def tiep_tuc(nguoi_id: str, van: bool, thumuc=None) -> dict:

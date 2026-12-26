@@ -107,6 +107,15 @@ class Kiem(NenDl):
                 antoan.ghi(yeu_cau={"den": "99.0.0", "luc": (muigio.bay() - timedelta(minutes=phut)).isoformat()})
                 self.assertEqual(antoan.dang_cho_kiem(), cho)
 
+    def test_nut_quay_ve_mo_lai_sau_han(self):
+        """Đã gửi (200) hay chưa rõ (503) mà bản mới không lên: nút Quay về bản trước khóa tới hết 75 phút rồi dùng lại được, không cần khởi động lại."""
+        for ma in (200, 503):
+            self.bam("ngay", tra(ma))
+            for phut, buoc in ((0, "tai"), (74, "tai"), (76, None)):
+                with self.subTest(ma=ma, phut=phut):
+                    antoan.ghi(yeu_cau={"den": "99.0.0", "luc": (muigio.bay() - timedelta(minutes=phut)).isoformat()})
+                    self.assertEqual(capnhat.trang_thai_sao()["dang_sao"], buoc)
+
     def test_gui_duoc(self):
         self.bam("ngay", tra(200))
         self.assertEqual((self.f04(), antoan.doc()["yeu_cau"]["den"], capnhat._SAO["buoc"]), (("dat", None), "99.0.0", "tai"))
