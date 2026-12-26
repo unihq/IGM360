@@ -701,15 +701,23 @@ def bat_dau_drive(request: Request, p: dict = Depends(can_dang_nhap)):
 @router.get("/ketnoi/drive/vetrang", response_class=HTMLResponse)
 def ve_trang_drive(code: str = "", state: str = "", error: str = ""):
     """Google chuyển về đây (không mang cookie vì SameSite=Strict); kiểm bằng mã chống giả dùng 01 lần."""
-    if error:
-        kq, ok = hoso.ghep_xungho("{Gọi} chưa cấp quyền cho IGM360 trên Google."), False   # QĐ598: trang không mang cookie → mặc định
+    kq, ok, dung_phien = "Đã kết nối Google Drive.", False, drive.con_phien(state)
+    if error == "access_denied":
+        kq = "{Gọi} chưa cấp quyền cho IGM360 trên Google." " Bấm Kết nối lại."
+    elif error:
+        kq = drive.LOI_KHAC
     else:
         try:
             drive.ve_trang(code, state)
-            kq, ok = "Đã kết nối Google Drive.", True
+            ok = True
             ghi_f04("ketnoi", "drive_noi", "kết nối Google Drive (quyền drive.file)")
-        except (PermissionError, RuntimeError, LookupError) as e:
-            kq, ok = str(e), False
+        except Exception as e:  # noqa: BLE001 - QĐ1090: lý do nào cũng ra 01 câu đã duyệt, câu gốc của máy không ra màn
+            kq = str(e) if str(e) in drive.LOI_NOI else drive.LOI_KHAC
+            if kq == drive.LOI_KHAC:
+                ghi_f04("ketnoi", "drive_noi_loi", type(e).__name__)
+    if not ok:
+        drive.ghi_loi_noi(kq, dung_phien)
+    kq = hoso.ghep_xungho(kq)   # QĐ598: trang không mang cookie → mặc định; thẻ Drive ghép lại theo người đang xem
     import html
     dich = "/#nguon" if ok else "/#nguon-loi"   # trang mới mở từ trang này (cùng trang web) thì trình duyệt gửi cookie
     return HTMLResponse(f'<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="1;url={dich}">'

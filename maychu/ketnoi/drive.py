@@ -38,6 +38,14 @@ THU_LAI_PHUT, THU_LAI_TOIDA_PHUT = 5, 360
 _TRANGTHAI: dict[str, dict] = {}   # mã chống giả (state) → người bấm, hạn; dùng 01 lần
 _MA_TRUYCAP: dict = {}
 
+# 0.12.10 T1210-06 lỗi 17 (QĐ1090): mỗi lý do chưa kết nối được là 01 câu trọn, nằm lại trên thẻ Google Drive tới khi kết nối được
+LOI_PHIEN = "Phiên kết nối đã hết hạn. Bấm Kết nối lại."
+LOI_DOI_MA = "Google chưa cấp quyền. Bấm Kết nối lại."
+LOI_SAI_QUYEN = "Google cấp chưa đúng quyền. Bấm Kết nối lại, cho phép IGM360 lưu tệp."
+LOI_DAI_HAN = "Google chưa cấp quyền dài hạn. Vào tài khoản Google gỡ IGM360, rồi bấm Kết nối lại."
+LOI_KHAC = "Chưa kết nối được Google Drive. Bấm Kết nối lại."
+LOI_NOI = (LOI_PHIEN, LOI_DOI_MA, LOI_SAI_QUYEN, LOI_DAI_HAN)
+
 
 def _bay_gio() -> str:
     return muigio.gio_luu()
@@ -94,18 +102,18 @@ def ve_trang(code: str, state: str, thumuc: Path | None = None, client=None) -> 
     """Google trả về sau khi anh đồng ý: đổi mã lấy quyền đẩy file, cất két khóa, ghi K01."""
     v = _TRANGTHAI.pop(state or "", None)
     if not v or v["het"] < time.time():
-        raise PermissionError("Phiên kết nối đã hết hạn hoặc không phải do IGM360 tạo; bấm Kết nối lại")
+        raise PermissionError(LOI_PHIEN)
     ud = _ungdung(thumuc)
     c = _client(client)
     r = c.post(URL_MA, data={"code": code, "client_id": ud["client_id"], "client_secret": ud["client_secret"],
                              "redirect_uri": v["duong_ve"], "grant_type": "authorization_code"})
     if r.status_code != 200:
-        raise RuntimeError(f"Google không cấp quyền (mã {r.status_code})")
+        raise RuntimeError(LOI_DOI_MA)
     kq = r.json()
     if PHAMVI not in kq.get("scope", "").split():
-        raise RuntimeError("Google cấp sai quyền: cần đúng quyền chỉ trên tệp IGM360 tạo ra")
+        raise RuntimeError(LOI_SAI_QUYEN)
     if not kq.get("refresh_token"):
-        raise RuntimeError("Google không trả quyền dài hạn; vào tài khoản Google gỡ IGM360 rồi Kết nối lại")
+        raise RuntimeError(LOI_DAI_HAN)
     _MA_TRUYCAP.update(ma=kq["access_token"], het=time.time() + int(kq.get("expires_in", 3600)) - 60)
     cu = kho.tim(DV_LAMMOI, thumuc)
     if cu:
@@ -129,6 +137,27 @@ def ve_trang(code: str, state: str, thumuc: Path | None = None, client=None) -> 
     finally:
         cn.close()
     return {"ketnoi_id": ma}
+
+
+def con_phien(state: str) -> bool:
+    """Lần chuyển về này có đúng là của lần bấm Kết nối còn chờ không (mã chống giả còn trong bộ nhớ, kể cả vừa quá hạn)."""
+    return (state or "") in _TRANGTHAI
+
+
+def ghi_loi_noi(loi: str, dung_phien: bool, thumuc: Path | None = None) -> None:
+    """QĐ1090: cất lý do vào `loi_cuoi` để thẻ còn thấy sau khi tải lại trang. Trang chuyển về không cần đăng nhập nên: Drive đang nối tốt thì
+    không đụng vào; đang nối mà có lỗi thì chỉ lần chuyển về đúng phiên mới được thay câu cũ."""
+    cn = ketnoi.mo("Ketnoi", thumuc)
+    try:
+        d = cn.execute("SELECT id, trangthai, trangthai_phien, loi_cuoi FROM ketnoi WHERE ma = ?", (MA_KETNOI,)).fetchone()
+        if not d:
+            phienban.them(cn, "ketnoi", {"ma": MA_KETNOI, "ten": "Google Drive", "hieuluc_tu": muigio.hom_nay(), "phienban": 1,
+                                         "trangthai": "ngung", "tao_luc": _bay_gio(), "mau_ketnoi": "google_drive.json",
+                                         "cach_noi": "ketnoi_chinhthuc", "trangthai_phien": "ngung", "loi_cuoi": loi})
+        elif d[1] == "ngung" or (dung_phien and (d[2] == "mat_quyen" or d[3])):
+            cn.execute("UPDATE ketnoi SET loi_cuoi = ? WHERE id = ?", (loi, d[0]))
+    finally:
+        cn.close()
 
 
 def _ma(thumuc, c) -> str:

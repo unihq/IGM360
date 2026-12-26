@@ -967,11 +967,16 @@ const CHU_NG = {tieu: 'Nơi cất bản sao lưu', ten: 'Google Drive · nơi c�
   maUd: 'Mã ứng dụng Google', maUdO: 'Dán mã ứng dụng Google vào đây', maBm: 'Mã bí mật ứng dụng', maBmO: 'Dán mã bí mật vào đây',
   ghi: 'Lưu xong chỉ hiện 04 ký tự cuối.', veLai: 'Địa chỉ chuyển về (dán vào trang Google):', chep: 'Sao chép', ketNoi: 'Kết nối',
   get moGg() { return (typeof xh === 'function' ? xh : String)('Mở trang Google để {gọi} bấm đồng ý'); }, chan: 'IGM360 chỉ được thấy các tệp do nó tạo ra trên Drive.', dayCuoi: 'Lần đẩy gần nhất',
-  choDay: 'Bản đang chờ đẩy', ngung: 'Ngừng', ketNoiLai: 'Kết nối lại', thuLai: 'Thử lại', loiDay: 'Đẩy lên Drive lỗi', tep: n => so2(n) + ' tệp'};
+  choDay: 'Bản đang chờ đẩy', ngung: 'Ngừng', ketNoiLai: 'Kết nối lại',
+  diaChiSo: 'Đang mở bằng địa chỉ dạng số. Google cần tên miền có https.', diaChiHttp: 'Địa chỉ đang mở chưa có https. Google cần địa chỉ có https.', thuLai: 'Thử lại', loiDay: 'Đẩy lên Drive lỗi', tep: n => so2(n) + ' tệp'};
 const so2 = n => (n >= 0 && n < 10 ? '0' : '') + n;
 const ngCo = b => { const g = b / 1073741824, m = b / 1048576, f = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
   return b >= 1073741824 ? f(g) + ' GB' : b >= 1048576 ? f(m) + ' MB' : b ? f(b / 1024) + ' KB' : '0 GB'; };
 const ngGio = x => x ? ngay(x) + ' ' + gio(x) : '—';
+// 0.12.10 T1210-06 lỗi 17 (QĐ1090): địa chỉ Google không nhận thì báo trước khi bấm Kết nối; máy đang chạy phần mềm (localhost) thì Google nhận
+function ngDiaChi() { const h = location.hostname.replace(/^\[|\]$/g, ''), so = /^[\d.]+$/.test(h) || h.includes(':');
+  return h === 'localhost' || h === '::1' || /^127\./.test(h) ? '' : so ? CHU_NG.diaChiSo : location.protocol === 'http:' ? CHU_NG.diaChiHttp : ''; }
+const ngDong = (ic, m, c) => c ? '<div class="dong t13" role="status" style="gap:8px;align-items:flex-start;color:var(' + m + ')">' + icoMau(ICON[ic] || '', 'var(' + m + ')', 16) + '<span class="f1">' + cum(c) + '</span></div>' : '';
 const ngLoi = e => { if (e.status) bao(cau(e.message), 'loi'); };
 async function napNguon() { try { D.nguon = await api('/nguon'); } catch (e) { ngLoi(e); return; } veNguon(); }
 function veNguon() {
@@ -993,11 +998,12 @@ function veNguon() {
       + '<div class="kv"><span class="dong" style="gap:6px">' + gi('cloud-upload') + esc(CHU_NG.choDay) + '</span><b class="so">' + cum(CHU_NG.tep(so) + ' · ' + ngCo(d.cho_byte || 0)) + '</b></div></div>';
     if (loi) h += '<div class="the bao-loi" style="border:1px solid var(--canh)"><div class="dong" style="gap:12px;flex-wrap:wrap;align-items:center">'   // CDO C1
       + '<div style="flex:1 1 260px;min-width:0"><div class="b7" style="color:var(--canh)">' + cum(CHU_NG.loiDay) + '</div>'
-      + (chu && d.loi ? '<div class="t13 phu">' + cum(xh(d.loi)) + '</div>' : '') + '</div>'   // CDO K2: câu có "bấm Kết nối lại" chỉ Chủ thấy
+      + (chu && d.loi ? '<div class="t13 phu">' + cum(xh(d.loi)) + '</div>' : '') + (chu && ngDiaChi() ? '<div style="margin-top:8px">' + ngDong('triangle-alert', '--xem', ngDiaChi()) + '</div>' : '') + '</div>'   // CDO K2: câu có "bấm Kết nối lại" chỉ Chủ thấy
       + (chu ? '<div class="dong" style="gap:8px;margin-left:auto"><button class="btn btn-phu" data-ng-noi>' + nbsp(CHU_NG.ketNoiLai) + '</button>' : '')
       + (chu ? '<button class="btn btn-chinh" data-ng-thu>' + ICON['rotate-ccw'] + nbsp(CHU_NG.thuLai) + '</button></div>' : '') + '</div></div>';
     else if (chu) h += '<div class="dong" style="justify-content:flex-end"><button class="btn btn-phu" data-ng-ngung>' + nbsp(CHU_NG.ngung) + '</button></div>';
   } else if (chu) {
+    const lyDo = d.loi ? xh(d.loi) : '';   // QĐ1090: nằm lại tới khi kết nối được; câu dặn "Bấm Kết nối lại" nên nút mang đúng tên đó
     h += '<label class="nhan-o t13 b6" style="display:grid;gap:6px">' + esc(CHU_NG.maUd) + '<div class="o-nhap">' + gi('key-round') + '<input id="ng-ma-ud" autocomplete="off" placeholder="'
       + esc(CHU_NG.maUdO) + '"></div></label>'
       + '<label class="nhan-o t13 b6" style="display:grid;gap:6px">' + esc(CHU_NG.maBm) + '<div class="o-nhap">' + gi('lock') + '<input id="ng-ma-bm" type="password" autocomplete="off" placeholder="'
@@ -1005,7 +1011,8 @@ function veNguon() {
       + '<div class="t12 phu">' + cum(CHU_NG.ghi) + '</div>'
       + '<div class="dong t13" style="gap:8px;flex-wrap:wrap"><span class="phu">' + cum(CHU_NG.veLai) + '</span><b class="so" style="word-break:break-all">'
       + esc(n.duong_ve || '') + '</b><button class="btn-chu" data-ng-chep>' + ICON.copy + nbsp(CHU_NG.chep) + '</button></div>'
-      + '<div class="dong" style="gap:12px;flex-wrap:wrap"><button class="btn btn-chinh" data-ng-noi>' + ICON['external-link'] + nbsp(CHU_NG.ketNoi)
+      + ngDong('circle-alert', '--canh', lyDo) + ngDong('triangle-alert', '--xem', ngDiaChi())
+      + '<div class="dong" style="gap:12px;flex-wrap:wrap"><button class="btn btn-chinh" data-ng-noi>' + ICON['external-link'] + nbsp(lyDo ? CHU_NG.ketNoiLai : CHU_NG.ketNoi)
       + '</button><span class="t13 phu">' + cum(CHU_NG.moGg) + '</span></div>';
   }
   h += '<div class="dong t12 phu" style="gap:8px">' + gi('shield-check') + '<span>' + cum(CHU_NG.chan) + '</span></div>';
@@ -2524,6 +2531,7 @@ const CHU_P13 = {   // chữ TẠM VE-P13 – bảng chữ tạm mục 1i cột 
   N11: ['AI không đọc lượt 1–{n}', ': cuộc đã vượt mức đọc tối đa của {Công cụ}. Nguyên văn vẫn lưu đủ trong cuộc.'],   // N11 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N38: 'Chi tiết giữ nguyên văn',   // N38 (tiêu đề mục máy chủ nối vào bản tóm, hiện làm mục 07 khi có) – TAM P13-CHU – chờ anh chốt (QĐ648)
 };
+ICON.list = ICON.list || svgLucide('list', ['M3 12h.01', 'M3 18h.01', 'M3 6h.01', 'M8 12h13', 'M8 18h13', 'M8 6h13']);   // Lucide (ISC): nút Xem tất cả, Tìm trong tất cả màn 06 (QĐ1094)
 ICON['list-collapse'] = ICON['list-collapse'] || svgLucide('list-collapse', ['m3 10 2.5-2.5L3 5', 'm3 19 2.5-2.5L3 14', 'M10 6h11', 'M10 12h11', 'M10 18h11']);   // Lucide (ISC): I3 TẠM VE-P13
 ICON['triangle-alert'] = ICON['triangle-alert'] || svgLucide('triangle-alert', ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01']);
 ICON.ellipsis = ICON.ellipsis || svgLucide('ellipsis', ['<circle cx="12" cy="12" r="1" />', '<circle cx="19" cy="12" r="1" />', '<circle cx="5" cy="12" r="1" />']);
@@ -8289,6 +8297,13 @@ function bmcCot3(d) {
   let h = esc(bmcGt(o[2], v));
   if (BMC.dm === 'sku' && v === 'baobi' && d.dinhmuc_baobi != null) h += '<span>' + CHU_BMC.cDm + ' ' + esc(bmcDmHien(d.dinhmuc_baobi, d.donvi)) + '</span>';
   return h; }
+// 0.12.10 T1210-06 lỗi 1 (QĐ1094): danh mục có mã mà tìm, lọc không ra thì nói rõ, kèm 01 nút quay lại
+const CHU_BMC_RONG = {tim: 'Không có mã {l}nào khớp “{t}”.', dung: 'đang dùng', ngung: 'ngừng dùng', chuaghep: 'chưa ghép', loc: 'Không có mã nào {l}.', hetChuaGhep: 'Không còn mã ngoài nào chưa ghép.', xoaTim: 'Xóa ô tìm', timTat: 'Tìm trong tất cả', xemTat: 'Xem tất cả'};
+function bmcKhongRa() {
+  const t = BMC.tim.trim(), l = BMC.dm === 'mangoai' ? BMC.locGhep : ['combo', 'barcode', 'giavon_tam'].includes(BMC.dm) ? 'tat' : BMC.loc, C = CHU_BMC_RONG, tat = l === 'tat';
+  const chu = t ? bmcChu(C.tim, {l: tat ? '' : bmcNb(C[l]) + ' ', t: bmcNb(t)}) : l === 'chuaghep' ? C.hetChuaGhep.replace('chưa ghép', bmcNb('chưa ghép')) : bmcChu(C.loc, {l: bmcNb(C[l])});
+  return `<div class="bmv-rong"><div class="bmv-vong">${bmcI(t ? 'search' : l === 'chuaghep' ? 'link-2' : l === 'ngung' ? 'ban' : 'circle-check', 'var(--xanh-chu)', 28)}</div><div class="t16 b7">${esc(chu)}</div>`
+    + `<button class="btn btn-phu" ${tat ? 'data-bmc-xoatim' : 'data-bmc-tatca'}>${bmcI(tat ? 'x' : 'list', 'var(--chu)')}${tat ? C.xoaTim : t ? C.timTat : C.xemTat}</button></div>`; }
 function veBmc() {
   const g = $('#bmc'); if (!g || !BMC.th) return;
   const p = $('#p06'), mb = S.xem === 'mb'; p.classList.remove('hep');
@@ -8328,7 +8343,7 @@ function veBmc() {
   const ten = bmcTen(dm), tenThuong = ten.charAt(0).toLocaleLowerCase('vi') + ten.slice(1);
   const rong = `<div class="bmv-rong"><div class="bmv-vong">${bmcIco(dm, 'var(--xanh-chu)', 28)}</div><div class="t20 b7">${esc(bmcChu(CHU_BMC.rongTieu, {dm: ten}))}</div><div class="phu">${esc(bmcChu(CHU_BMC.rongPhu, {dm: dm === 'sku' ? ten : tenThuong}))}</div>${BMC.duoc ? `<button class="btn btn-chinh" data-bmc-them>${bmcI('plus', 'var(--chu-tren-nut)')}${CHU_BMC.them}</button>` : ''}</div>`;
   const ghi = the1 || dm === 'giavon_tam' ? '' : `<div class="bmv-ghi">${ghep ? CHU_BMC.ghiGhep : CHU_BMC.ghi}</div>`;
-  const danh = !coDs ? `<div class="the bmv-ds">${rong}</div>` : `<div class="the bmv-ds">${cc}<div class="bmv-cuon" data-bmc-cuon>${the1 ? the : bang}</div>${ghi}</div>`;
+  const danh = !coDs ? `<div class="the bmv-ds">${rong}</div>` : `<div class="the bmv-ds">${cc}<div class="bmv-cuon" data-bmc-cuon>${phan.length ? the1 ? the : bang : bmcKhongRa()}</div>${ghi}</div>`;
   const cuonCu = $('[data-bmc-cuon]', g), giuCuon = cuonCu ? cuonCu.scrollTop : 0, coTim = document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-bmc-tim]');
   g.innerHTML = `<div class="the bmv-trai" data-bmc-dsnhom>${bmcDsNhom()}</div><div class="bmv-phai">${the1 ? chonDm : ''}${!coDs && dm !== 'sku' ? '' : o3}${danh}</div>`;
   const cuon = $('[data-bmc-cuon]', g); if (cuon) cuon.scrollTop = giuCuon;
@@ -8487,6 +8502,8 @@ function bmcMoBoGhep(id) {
 async function nutBmc(t, d) {
   if ('bmcDm' in d) { BMC.dm = d.bmcDm; BMC.tim = ''; BMC.loc = 'tat'; dongHop(); await napBmc(); return true; }
   if ('bmcMoghep' in d) { BMC.dm = 'mangoai'; BMC.locGhep = 'chuaghep'; BMC.tim = ''; await napBmc(); return true; }
+  if ('bmcXoatim' in d) { BMC.tim = ''; BMC.hien = 100; veBmc(); const i = S.xem !== 'mb' && $('[data-bmc-tim]', $('#bmc')); if (i) i.focus(); return true; }   // điện thoại không tự bật bàn phím
+  if ('bmcTatca' in d) { if (BMC.dm === 'mangoai') BMC.locGhep = 'tat'; else BMC.loc = 'tat'; BMC.hien = 100; veBmc(); return true; }   // giữ chữ đang tìm
   if ('bmcLoc' in d) { BMC.loc = d.bmcLoc; BMC.hien = 100; veBmc(); return true; }
   if ('bmcLocghep' in d) { BMC.locGhep = d.bmcLocghep; BMC.hien = 100; veBmc(); return true; }
   if ('bmcChondm' in d) { bmcHop('toan bmv-sheet', bmcI('layers', 'var(--xanh-chu)', 18), CHU_BMC.dmChon, `<div style="margin:0 -16px" data-bmc-dsnhom>${bmcDsNhom()}</div>`, ''); return true; }
