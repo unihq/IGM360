@@ -4,6 +4,7 @@ import unittest
 
 from kiemthu.ban0110 import kn_node
 from kiemthu.ban0110 import test_pd61_nut_cong as pd61
+from kiemthu.ban0110 import test_pd62_o_nhap as onhap
 from kiemthu.ban01210.test_t121003_nut_gui import GUI
 
 
@@ -44,6 +45,18 @@ class KiemTrich(unittest.TestCase):
     def test_tep_co_mat_khau_dang_cho_luot_truoc(self):
         """AI đang trả lời, tệp nén đã gõ mật khẩu: chưa xếp hàng được, trích và chữ còn nguyên."""
         self.assertEqual(self.chay("O.value = 'Vì sao'; t.ma = 'm1'; t.mk = 'x'; await bam(); return [GOI, !!TT.trich, O.value];", "dang"), [[], True, "Vì sao"])
+
+    def test_do_lai_o_nhap_khi_khoi_trich_doi(self):
+        """KT-01210-08: hộp báo hiện đúng lúc khối trích đang tạm gỡ thì chiều cao ô nhập phải được đo lại khi trả khối."""
+        js = kn_node.doc("app.js")
+        ve = js[js.index("function ttVeTrich() {"):js.index("function ttTrich(id) {")]
+        kq = onhap.chay("let co = false; const TT = {trich: null, vua: null}, ttTrichHtml = () => '', CHO = [], baoCho = () => CHO.push(BIEN['--cao-nhap']);"
+                        "PHAN['#p08'] = {hidden: false}; PHAN['#p08 .tc-day'] = {getBoundingClientRect: () => ({top: co ? 740 : 800, height: 100})};"
+                        "PHAN['#p08 .tc-nhap'] = {insertAdjacentHTML: () => { co = true; PHAN['#tc-trich'] = {remove() { co = false; delete PHAN['#tc-trich']; }}; }};"
+                        "document.querySelector = s => PHAN[s] || null;" + ve +
+                        "const ra = [], xem = () => ra.push(BIEN['--cao-nhap']), t = {id: 'a', chu: 'x'}; TT.trich = t; ttVeTrich(); xem();"
+                        "TT.trich = null; ttVeTrich(); datCaoNhap(); xem(); TT.trich = t; ttVeTrich(); xem(); console.log(JSON.stringify([ra, CHO.at(-1)]));")
+        self.assertEqual(kq, [["160px", "100px", "160px"], "160px"])
 
 
 if __name__ == "__main__":

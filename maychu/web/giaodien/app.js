@@ -3605,6 +3605,7 @@ function ttVeTrich() {   // vẽ / gỡ khối ngay trước ô nhập (#p08 .tc
   if (typeof document === 'undefined' || !document.querySelector) return;
   const cu = document.querySelector('#tc-trich'); if (cu) cu.remove();
   const n = document.querySelector('#p08 .tc-nhap'); if (TT.trich && n) n.insertAdjacentHTML('beforebegin', ttTrichHtml(TT.trich));
+  if (typeof datCaoNhap === 'function' && datCaoNhap() && typeof baoCho === 'function') baoCho();   // KT-01210-08: khối trích làm ô nhập cao, thấp đi → đo lại ngay; gỡ rồi trả trong cùng khung hình thì ResizeObserver không báo
 }
 function ttTrich(id) {   // bấm "Trích dẫn để hỏi tiếp": giữ ≤ 1.200 ký tự (đếm theo ký tự thật, không cắt đôi emoji)
   const x = (D.tin || []).find(y => y.id === id); if (!x) return;
