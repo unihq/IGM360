@@ -907,8 +907,12 @@ class _Kiem:
         return {f: v[0] if len(set(v)) == 1 else None if f in KHONG_CONG else sum(v) for f, v in gom.items() if f in KHONG_CONG} | {f: sum(v) for f, v in gom.items() if f not in KHONG_CONG}
 
     def _cong_hang(self, ds: list, qc: bool) -> int:
-        """Cộng các dòng cùng ngày vào dòng đầu, giữ đủ vị trí các hàng nguồn → 1 khi dòng có ô phải để trống."""
+        """Cộng các dòng cùng ngày vào dòng đầu, giữ đủ vị trí và số của từng hàng nguồn (`tung`, QĐ1030) → 1 khi dòng có ô phải để trống."""
         moi, dau = self._gop([(None, d) for d in ds], ds[0], qc, True), ds[0]
+        tung = [(f, (d["hang"], d["nhom"], v, (d.get("so_go") or {}).get(f, 0))) for d in ds for f, v in self._co(d, qc).values() if f not in KHONG_CONG]
+        dau["tung"] = {f: x for f, x in (dau.get("tung") or {}).items() if la_qc(f) != qc}
+        for f, x in tung:
+            dau["tung"].setdefault(f, []).append(x)
         for f, v in moi.items():
             goc = next(d["gt"][f] for d in ds if f in d["gt"] and d["gt"][f][0] is not None)
             dau["gt"] = dau["gt"] | {f: (v, None, goc[2])}
@@ -1087,6 +1091,8 @@ class _Kiem:
                 if d.get("so_go"):
                     d["so_go"][QC[2]] = sum(d["so_go"].get(f, 0) for f in lay)
                     d["qc_lay"] = set(lay)          # các cột thành số quảng cáo chung: lúc ghi cần để tìm lại số trong tệp
+                if d.get("tung"):
+                    d["tung"][QC[2]] = [x for f in lay for x in d["tung"].get(f, ())]
                 lay = {QC[2]: (sum(y[0] for y in lay.values()), *next(iter(lay.values()))[1:])}
             d["gt"] |= lay
 
@@ -1234,9 +1240,9 @@ class _Kiem:
                 self.hoi("CH14", f"{khoa_co}:lai", ds, doi, (1, 1000, 1_000_000), shop=ma, ly="chon_lai", khoa_dv={i: sorted(y) for i, y in khoa.items()}, mau_o=[(r, c, str(theo(d, f, 1))) for r, c, d, f in mau],
                          thu=[(n, {"mau": [(r, c, str(theo(d, f, n))) for r, c, d, f in mau], "gmv_don": str(sum((theo(d, "gmv", n) for d in co("gmv")), Decimal(0)) / don) if don and "gmv" in doi else None}) for n in (1, 1000, 1_000_000)])
 
-    def _theo_dv(self, k: dict, d: dict, f: str, dv: int) -> tuple:
+    def _theo_dv(self, k: dict, d: dict, f: str, dv: int, rieng: tuple | None = None) -> tuple:
         """(số tiền `f` của dòng khi cột theo đơn vị `dv`, số lần nhân của số trong tệp so với đơn vị đang dùng). Đơn vị mới thay cho đơn vị cột đang dùng, không nhân chồng lên
-        (QĐ986, QĐ924); số người nạp gõ thay, ô tự ghi đơn vị đã đủ thì giữ nguyên."""
+        (QĐ986, QĐ924); số người nạp gõ thay, ô tự ghi đơn vị đã đủ thì giữ nguyên. `rieng` = 01 hàng trong dòng cộng (`tung`)."""
         if self.san is None:
             self.san = tudogop.giu_don_vi(self.tl), {}
         giu, o_du = self.san
@@ -1246,6 +1252,8 @@ class _Kiem:
         nay = tudogop.don_vi_o(k, d, f, self.tl, giu)
         lan = 1 if o and (o[0], o[1]) in o_du else dv // nay if dv % nay == 0 else Decimal(dv) / nay
         hang = {o[0], *(r for r, _ in d.get("nguon") or ())} if o else ()          # dòng cộng từ nhiều hàng: các ô cùng cột
+        if rieng:
+            hang, v, go = hang & {rieng[0]}, rieng[2], {f: rieng[3]}
         tay = {(z["hang"], c) for _, c, _, z in d.get("so_xet") or ()}          # ô người nạp đã gõ số thay: số của ô không còn trong dòng
         du = go.get(f, 0) + sum((o_du.get((r, o[1]), 0) for r in hang if (r, tudogop.chu_cot(o[1])) not in tay), Decimal(0))
         return v if dv == nay or v == du else (v - du) * dv / nay + du, lan
@@ -1255,6 +1263,8 @@ class _Kiem:
         moi = {f: self._theo_dv(k, d, f, dv) for f, x in d["gt"].items() if f in cot and isinstance(x[0], Decimal)}
         d["dv_lai"] = {f: n for f, (_, n) in moi.items() if n != 1}
         doi = any(v != d["gt"][f][0] for f, (v, _) in moi.items())
+        if d.get("tung"):
+            d["tung"] = {f: [(*x[:2], self._theo_dv(k, d, f, dv, x)[0], x[3]) for x in ds] if f in moi else ds for f, ds in d["tung"].items()}
         d["gt"] |= {f: (v, *d["gt"][f][1:]) for f, (v, _) in moi.items()}
         return doi
 

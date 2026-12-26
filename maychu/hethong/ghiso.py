@@ -276,6 +276,28 @@ def so_tep(x) -> dict:
     return dict(ra)
 
 
+def tung_hang(x, shop: str, ky: str) -> dict[tuple, dict]:
+    """Số trong tệp của từng hàng đã cộng thành số của 01 shop, 01 kỳ → {(trang, hàng): {(chỉ số, loại tiền): số chưa làm tròn; None = ô trống trong tệp}}. Ô người nạp
+    gõ thay lấy số trong tệp (QĐ915, QĐ1030, QĐ1093)."""
+    td, o_tep = tudogop.cua_may(x.tl), {(t, r, c): v for t, r, c, v, _ in x.goi.get("o_tep") or ()}
+    ra = defaultdict(dict)
+    for k, d in x.nhan:
+        if d.get("shop_ma") != shop or _ky(d) != ky:
+            continue
+        for f in (*BAN_HANG, *QC):
+            if (v := _gt(d, f)) is None:
+                continue
+            t = d.get("tien_ma") if f in TIEN or _la_qc(f) else None
+            hang = defaultdict(Decimal)
+            for r, nhom, so, _ in (d.get("tung") or {}).get(f) or ((d["hang"], d["nhom"], v, 0),):
+                hang[r, nhom] += so
+            for (r, nhom), so in hang.items():
+                n = _so_trong_tep(k, d | {"hang": r, "nhom": nhom, "nguon": ()}, f, so, td, o_tep)
+                o = ra[k["trang"], r]
+                o[f, t] = n if o.get((f, t)) is None else o[f, t] + (n or 0)
+    return dict(ra)
+
+
 def _o_go(trang: str, d: dict, f: str, v: Decimal, nguon: list, td: dict) -> tuple[Decimal, list]:
     """01 số của 01 dòng (đã cộng các hàng nguồn) → (phần không phải số gõ, các ô được gõ)."""
     if f not in (d.get("so_go") or ()):

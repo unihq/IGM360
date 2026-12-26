@@ -8845,7 +8845,7 @@ const CHU_BDH_TAM = {   // đã duyệt ở QĐ981, QĐ984, QĐ987, QĐ992
   ocungT: 'Máy chủ chưa có số', slLoi: 'Sao lưu lỗi {g}', slChua: 'Chưa sao lưu', tyGiaT: 'Tỷ giá chưa có số', ai: '{n} tác vụ AI đang chạy', hTl: 'Số liệu bán hàng', hNgay: 'Ngày', dong: 'Đóng',
   sapCo: 'Sắp có: cần xử lý, số dư sàn, cơ cấu chi phí.', rong: 'Chưa có dữ liệu', rongN: 'Nạp tệp', loi: 'Chưa tải được số liệu.', loiP: 'Kiểm tra mạng rồi bấm Thử lại.', loiN: 'Thử lại',
   gmv: 'GMV', cpDon: 'Chi phí/đơn', nCpQc: 'Chi phí quảng cáo', nCach: 'Cách tính', nQd: 'Quy đổi', nQdThang: 'Quy đổi {c}tháng {t}', nTg: 'tỷ giá {g}', nTgThang: 'tỷ giá tháng {t} {g}', nTongQd: 'Tổng quy đổi', nDong: '{n} dòng tạo ra số này', nDongQc: '{n} dòng quảng cáo', nDongDt: '{n} dòng doanh thu', nDongDon: '{n} dòng số đơn',
-  nHang: 'hàng {n}', nHangT: 'Hàng {n}', nTong: 'Tổng {n} dòng', nKhop: 'Khớp số trên màn', nTep: 'Tệp', nTrang: 'Trang tính', nH: 'Hàng', nNap: 'Nạp lúc', nNguoi: 'Người nạp', nND: 'Nội dung gốc', nCot: 'Cột', nGt: 'Giá trị', nXem: 'Xem trước tệp', nLui: 'Quay lại', nTai: 'Đang tải', nThem: 'Đang tải thêm…', tuan: 'Tuần {n}', nKhac: 'Số khác',
+  nHang: 'hàng {n}', nHangT: 'Hàng {n}', nTong: 'Tổng {n} dòng', nKhop: 'Khớp số trên màn', nSoHang: '{n} hàng', nSoHangT: '{n} hàng ở {t} trang tính', nTongHang: 'Tổng {n} hàng', nTep: 'Tệp', nTrang: 'Trang tính', nH: 'Hàng', nNap: 'Nạp lúc', nNguoi: 'Người nạp', nND: 'Nội dung gốc', nCot: 'Cột', nGt: 'Giá trị', nXem: 'Xem trước tệp', nLui: 'Quay lại', nTai: 'Đang tải', nThem: 'Đang tải thêm…', tuan: 'Tuần {n}', nKhac: 'Số khác',
   hetD: 'Dòng này không còn được tính', hetP: 'Lần nạp chứa dòng này đã loại bỏ hoặc đã có số mới hơn.', hetN: 'Tải lại số liệu',
   truong: {gmv: 'GMV', so_don: 'Số đơn', giatri_huy: 'Giá trị hủy', giatri_hoan: 'Giá trị hoàn', don_huy: 'Đơn hủy', don_hoan: 'Đơn hoàn', qc_gmvmax: 'GMV Max', qc_cads: 'C Ads', qc_chung: 'Quảng cáo'},
   thieu: 'Thiếu {ds}', lydo: {giavon: 'giá vốn', phisan: 'phí sàn', don_sku: 'đơn theo SKU', don_khuvuc: 'đơn theo khu vực', tonkho: 'tồn kho', vanchuyen: 'vận chuyển', quyettoan: 'quyết toán sàn', nhiemvu: 'danh sách nhiệm vụ', tinhtrang_shop: 'tình trạng shop', kehoach: 'kế hoạch tháng', quangcao: 'quảng cáo', huyhoan: 'hủy, hoàn', tygia: 'tỷ giá'}};
@@ -9070,15 +9070,24 @@ function bdhNganDs(d, g, hn) {
   const nhom = bdhLaTyle(g.so) ? [['quangcao', 'nDongQc'], g.so === 'ads' ? ['doanhthu', 'nDongDt'] : ['so_don', 'nDongDon']].map(([v, k]) => bdhNganNhom(d, g, g.ds.filter(o => o.ve === v), bdhC(k, {n: bdhDem((x.dong_ve || {})[v] || 0)}))).join('') : bdhNganNhom(d, g, g.ds, bdhC('nDong', {n: bdhDem(x.tong_dong)}));
   const D_ = {tien_le: {...d.tien_le, ...x.tien_le}}, tong = x.tong == null ? '' : `<span class="phu">${bdhE('nTong', {n: bdhDem(x.tong_dong)})}</span> <b>${Array.isArray(x.tong) ? x.tong.map(o => esc(bdhTien(D_, o))).join(' + ') : bdhNghin(x.tong, 0)}</b>`;
   return bdhNganHop(0, ten, phu, `<div class="tt">${bdhCachTinh(d, g)}</div>${nhom}${g.con ? `<div class="bdh-them" role="status">${g.themLoi ? `<button type="button" class="btn-chu" data-bdh-them>${bdhI('rotate-ccw', 'var(--xanh-chu)')}${bdhE('loiN')}</button>` : bdhE('nThem')}</div>` : ''}`, `<div class="hop-chan"><span>${tong}</span>${bdhKhop(d, g) ? `<span class="ok">${bdhI('circle-check', 'var(--dat)')}${bdhE('nKhop')}</span>` : ''}</div>`); }
+function bdhNganHang(D_, q, o) {   // số cộng từ nhiều hàng: đủ từng hàng, số cùng loại với số trên màn, tổng dính đáy (QĐ1030, QĐ1093, ảnh 669)
+  const ds = q.hang_goc, nhieu = new Set(ds.map(y => y.trang)).size > 1, le = o.tien ? bdhLe(D_, o.tien) : 0;
+  const so = v => v == null ? '–' : Number.isInteger(v) ? bdhNghin(v / 10 ** le, le) : bdhNghin(v / 10 ** le, le + 3).replace(/0+$/, '');   // số trong tệp lẻ hơn đơn vị nhỏ nhất thì hiện đủ số lẻ
+  return ds.map((y, i) => { const co = y.o.length > 0, ten = `<span class="p">${bdhChoDong(nhieu ? y : {hang: y.hang})}</span><b>${so(y.so)}</b>`;
+    return co ? `<button type="button" class="bdh-hg" data-bdh-hang aria-expanded="${!i}">${bdhI('chevron-right', 'var(--phu)', 16)}${ten}</button><div class="bdh-hb"${i ? ' hidden' : ''}>${bdhBangO(y.o, D_)}</div>` : `<div class="bdh-hg"><i></i>${ten}</div>`; }).join('')
+    + `<div class="bdh-hg tg"><i></i><span class="p">${bdhE('nTongHang', {n: bdhDem(ds.length)})}</span><span class="r">${q.sua_tay ? `<span class="bdh-st"><b>${so(q.tong)}</b><i>${bdhE('suaTay')}</i></span><span class="bdh-tt">${bdhE('trongTep')} ${so(q.tong_tep)}</span>` : `<b>${so(q.tong)}</b>`}</span></div>`; }
+function bdhBangO(ds, D_) {   // bảng Cột | Giá trị của 01 hàng trong tệp
+  const moi = v => v == null ? '–' : typeof v === 'object' ? bdhSo(D_, v) : bdhNghin(v, 0), o_ = y => { const t = y.giatri == null || y.giatri === '' ? '–' : cgnChuO(String(y.giatri)); return y.sua_tay ? `<span class="bdh-st"><b>${esc(moi(y.moi))}</b><i>${bdhE('suaTay')}</i></span>${y.cot == null ? '' : `<span class="bdh-tt">${bdhE('trongTep')} ${esc(t)}</span>`}` : esc(t); };
+  return `<table class="bmv-bg"><thead><tr><th>${bdhE('nCot')}</th><th class="so">${bdhE('nGt')}</th></tr></thead><tbody>${ds.map(y => `<tr><td>${esc(y.cot == null ? bdhTruong(y.truong) : y.cot)}</td><td class="so">${o_(y)}</td></tr>`).join('')}</tbody></table>`; }
 function bdhNganMot(d, g) {
   const o = g.ds[g.mot], q = g.kq, ngayD = n => n.length === 10 ? ngay(n) : n.includes('W') ? bdhC('tuan', {n: n.slice(6)}) + '/' + n.slice(0, 4) : 'Tháng ' + bdhTh(n), D_ = {tien_le: {...d.tien_le, ...g.x.tien_le, ...((q || {}).tien_le)}};
   const phu = o.ten + ' · ' + ngayD(o.ngay) + (o.khoang ? ' ' + bdhC('soCua', {a: bdhDm(o.khoang.tu), b: bdhDm(o.khoang.den)}) : '') + (g.loi1 === 'het' ? '' : ' · ' + bdhNganTen(o.ve || g.so) + ' ' + (o.tien ? bdhTien(D_, o) : bdhNghin(o.so, 0)));
   if (g.loi1) return bdhNganHop(1, bdhC('nGoc'), phu, bdhNganLoi(g.loi1, `data-bdh-dong="${g.mot}"`)); if (!q) return bdhNganHop(1, bdhC('nGoc'), phu, bdhNganCho());
-  const vt = q.vi_tri || [], tr = [...new Set(vt.map(v => v[0]))], hang = tr.length > 1 ? vt.map(v => v[0] + ', ' + bdhC('nHang', {n: v[1]})).join(' · ') : vt.map(v => v[1]).join(', '), luc_ = q.nhan_luc ? ngay(q.nhan_luc) + ' ' + gio(q.nhan_luc) : '';
-  const moi = v => v == null ? '–' : typeof v === 'object' ? bdhSo(D_, v) : bdhNghin(v, 0), o_ = y => { const t = y.giatri == null || y.giatri === '' ? '–' : cgnChuO(String(y.giatri)); return y.sua_tay ? `<span class="bdh-st"><b>${esc(moi(y.moi))}</b><i>${bdhE('suaTay')}</i></span>${y.cot == null ? '' : `<span class="bdh-tt">${bdhE('trongTep')} ${esc(t)}</span>`}` : esc(t); };
+  const nh = q.hang_goc, vt = q.vi_tri || [], tr = [...new Set((nh || []).length ? nh.map(y => y.trang) : vt.map(v => v[0]))], hang = nh ? bdhC(tr.length > 1 ? 'nSoHangT' : 'nSoHang', {n: bdhDem(nh.length), t: bdhDem(tr.length)}) : tr.length > 1 ? vt.map(v => v[0] + ', ' + bdhC('nHang', {n: v[1]})).join(' · ') : vt.map(v => v[1]).join(', '), luc_ = q.nhan_luc ? ngay(q.nhan_luc) + ' ' + gio(q.nhan_luc) : '';
+  const khop = !!nh && q.khop && q.tong === o.so;
   return bdhNganHop(1, bdhC('nGoc'), phu, `<div class="tt mot">${[['nTep', q.ten_hienthi], ['nTrang', tr.length > 1 ? '' : q.trang], ['nH', hang], ['nNap', luc_], ['nNguoi', q.nguoi]].filter(y => y[1]).map(([k, v]) => bdhKv(bdhC(k), v)).join('')}</div>`
-    + (q.o.length ? `<div class="g">${bdhE('nND')}</div><table class="bmv-bg"><thead><tr><th>${bdhE('nCot')}</th><th class="so">${bdhE('nGt')}</th></tr></thead><tbody>${q.o.map(y => `<tr><td>${esc(y.cot == null ? bdhTruong(y.truong) : y.cot)}</td><td class="so">${o_(y)}</td></tr>`).join('')}</tbody></table>` : ''),
-    q.xem_duoc ? `<div class="hop-chan p"><button type="button" class="btn btn-phu" data-bdh-xem>${bdhI('eye', 'var(--chu)')}${bdhE('nXem')}</button></div>` : ''); }
+    + (nh ? `<div class="g">${bdhE('nND')}</div>${bdhNganHang(D_, q, o)}` : q.o.length ? `<div class="g">${bdhE('nND')}</div>${bdhBangO(q.o, D_)}` : ''),
+    q.xem_duoc || khop ? `<div class="hop-chan p${khop ? ' k' : ''}">${khop ? `<span class="ok">${bdhI('circle-check', 'var(--dat)')}${bdhE('nKhop')}</span>` : ''}${q.xem_duoc ? `<button type="button" class="btn btn-phu" data-bdh-xem>${bdhI('eye', 'var(--chu)')}${bdhE('nXem')}</button>` : ''}</div>` : ''); }
 // ---- nối với trang
 function bdhVao() {   // ve() gọi: vừa mở màn 03 → tải số; đang có số cũ thì giữ tới khi có số mới
   if (S.g === '01') { if (BDH.d || BDH.loi || BDH.vao) bdhQuen(); return; }
@@ -9137,7 +9146,7 @@ async function bdhNganThem() {
   if (g.mot == null) bdhVeNgan(); }
 async function bdhNganDong(i) {
   const g = BDH.ng, o = g && g.ds[i]; if (!o) return; Object.assign(g, {kq: null, loi1: ''}); const e = $('#bdh-lop .hop-than'); if (e && g.veDs) g.cuon = e.scrollTop; g.veDs = false; g.mot = i; bdhVeNgan('[data-bdh-lui]');
-  let q = null, loi = null; try { q = await api('/dieuhanh/dong/' + encodeURIComponent(o.dong)); } catch (x) { loi = x; } if (BDH.ng !== g || g.mot !== i || loi && loi.status === 401) return;
+  let q = null, loi = null; try { q = await api('/dieuhanh/dong/' + encodeURIComponent(o.dong) + (o.nhieu ? '?so=' + (o.ve || g.so) + (o.tien ? '&tien=' + o.tien : '') : '')); } catch (x) { loi = x; } if (BDH.ng !== g || g.mot !== i || loi && loi.status === 401) return;
   if (loi) g.loi1 = loi.status === 404 ? 'het' : 'loi'; else g.kq = q; bdhVeNgan(loi ? '.bdh-het .btn' : '[data-bdh-lui]'); }
 async function nutBdhNgan(t, d) {
   const g = BDH.ng;
@@ -9146,6 +9155,7 @@ async function nutBdhNgan(t, d) {
   if ('dong' in d && t.closest('#cgn-lop') && g && g.mot != null) { dongHop(); mo('bdh-lop'); const b = $('#bdh-lop [data-bdh-xem]'); if (b) b.focus({preventScroll: true}); return true; }   // đóng Xem trước: về lại dòng đang xem
   if (!g) return false;
   if ('bdhDong' in d) { await bdhNganDong(+d.bdhDong); return true; }
+  if ('bdhHang' in d) { const mo_ = t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', mo_); t.nextElementSibling.hidden = !mo_; return true; }
   if ('bdhLui' in d) { const i = g.mot; g.mot = null; bdhVeNgan(`[data-bdh-dong="${i}"]`); return true; }
   if ('bdhNgai' in d) { await bdhNganDau(g); return true; }
   if ('bdhThem' in d) { g.themLoi = false; await bdhNganThem(); return true; }

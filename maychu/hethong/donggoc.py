@@ -7,13 +7,13 @@ from __future__ import annotations
 import base64
 import json
 from collections import defaultdict
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from typing import NamedTuple
 
 from maychu.dulieu import ketnoi
 from maychu.hethong import baocao, congnap, ghiso, nguonso, tygia, xemso
 from maychu.hethong.baocao import HUY_HOAN, VND, LoiBaoCao, SoShop, TyGia
-from maychu.hethong.mohinh import bannhin, cachtach, docgia, tukiem
+from maychu.hethong.mohinh import bannhin, cachtach, docchu, docgia, neo, tukiem
 from maychu.hethong.mohinh.docchu import chu_cot
 from maychu.hethong.taikhoan import quyen
 
@@ -211,7 +211,7 @@ def danh_sach(cn, so: str, ky: str | None, san: str | None, shop: str | None, ng
         o = vt.hang(m, n, i, tach and la_qc)
         ds.append({"dong": _ma(m, n, i, tach and la_qc, tien if dau[k[:4]] != tien else None), "ve": ve, "ngay": n, "shop": m, "ten": ten[m], "tien": tien, "so": hang[k],
                    "trang": _ten_trang(o[0][0]) if o else None, "hang": o[0][1] if o else None, "lonap_id": i, "ten_hienthi": ten_tep.get(i),
-                   "sua_tay": [f for f, *_, sua in _cua_hang(kho[m, n, i], tach, tach and la_qc) if sua]} | vt.khoang(m, n, i))
+                   "sua_tay": [f for f, *_, sua in _cua_hang(kho[m, n, i], tach, tach and la_qc) if sua]} | vt.khoang(m, n, i) | ({"nhieu": len(o)} if len(o) > 1 else {}))          # số cộng nhiều hàng: mở dòng thì gửi kèm `so`
     het = list(gop.values())
     dong_ve = {ve: sum(k[0] == ve for k in khoa) for ve in thu_ve} if thu_ve[0] else None      # số tỷ lệ: mỗi vế bao nhiêu dòng
     tong = None if thu_ve[0] else (baocao._dem(het, "so_don") or 0) if so == "so_don" else baocao._goc(baocao._cong(*map(_SO[so], het)))
@@ -264,6 +264,53 @@ def _cot_cua(khoi: list[dict], trang: str, hang: int, shop: str, ky: str, ten_sh
     return truong, tieu_de, bo
 
 
+def _dem_so(so: str) -> tuple:
+    """Các chỉ số góp vào số đang xem, đúng như `_phan`."""
+    return {"doanhthu": ghiso.TIEN, "huyhoan": _TRU, "quangcao": xemso.QC}.get(so, (so,))
+
+
+def _tung_hang(cn, lan: dict, lo: str, shop: str, ky: str, thumuc) -> dict | None:
+    """Số trong tệp của từng hàng đã cộng (`ghiso.tung_hang`), dựng lại từ phần máy đã đọc và các câu đã trả lời lúc ghi. Không ra đúng số đã ghi thì None:
+    màn không hiện số từng hàng, không đoán."""
+    from maychu.hethong import doctep
+    v = ketnoi.mo("Viecnen", thumuc)
+    try:
+        r = v.execute("SELECT ketqua_json FROM viecnen WHERE loai = 'doctep' AND khoa_chongtrung = ? AND trangthai = 'xong' ORDER BY tao_luc DESC, rowid DESC LIMIT 1", (f"doctep:{lo}",)).fetchone()
+    finally:
+        v.close()
+    kq = json.loads(r[0]) if r and r[0] else {}
+    if (kq.get("goi") or {}).get("ban") != xemso.BAN_GOI or not lan.get("tl"):
+        return None
+    x = doctep.dung_xem(cn, kq | {"tl_cu": {}} | lan["tl"], doctep._shop(thumuc), "", "", lo, thumuc).x
+    nay = {f: list(v) for f, v in (ghiso.so_tep(x).get((shop, ky)) or {"gt": {}})["gt"].items()}
+    return ghiso.tung_hang(x, shop, ky) if nay and nay == (lan.get("so") or {}).get(shop, {}).get(ky) else None
+
+
+def _chu_hang(lo: str, hang: list, p: dict, thumuc) -> dict[tuple, dict]:
+    """Chữ trong từng ô của các hàng → {(trang, hàng): {số cột: chữ}}. Hàng giống hệt đã có ở tệp nạp trước thì B03 giữ vị trí của tệp đó, nên đọc lại tệp gốc; người
+    này không mở được tệp gốc thì hàng đó không có chữ."""
+    cn = ketnoi.mo("Hotho", thumuc)
+    try:
+        ra = {tuple(json.loads(vt)): {c: v for c, v in json.loads(nd)} for vt, nd in cn.execute(
+            "SELECT dong_trongfile, noidung_json FROM banghigoc WHERE lonap_id = ? AND dong_trongfile IN (SELECT value FROM json_each(?))",
+            (lo, json.dumps([json.dumps(list(h), ensure_ascii=False) for h in hang], ensure_ascii=False)))}
+    finally:
+        cn.close()
+    if con := [h for h in hang if h not in ra]:
+        try:
+            fg = congnap._tep_cua_lo(lo, p, thumuc)
+            tep, _ = congnap._tai(fg, lo, p, thumuc)
+            try:
+                with congnap._KHOA_XEM:
+                    trang = neo.cac_trang(docchu.doc_bang(tep, "." + fg["dinhdang"], day_du=True, moi_hang=True))
+            finally:
+                tep.unlink(missing_ok=True)
+            ra |= {(t, r): {c: v[0] for c, v in trang[t].o.get(r, {}).items()} for t, r in con if t in trang}
+        except congnap.LoiNap:
+            pass
+    return ra
+
+
 def _noi_dung(b03: str | None, thumuc) -> dict[int, str]:
     if not b03:
         return {}
@@ -291,8 +338,47 @@ def _xem_duoc(cn, lo: str, bam: str | None, p: dict, thumuc) -> bool:
     return bool(cn.execute(f"SELECT 1 FROM lonap l WHERE l.id = ? AND {dk}", [lo, *ts]).fetchone())
 
 
-def mot_dong(cn, dong: str, p: dict, thumuc=None) -> dict:
-    """01 hàng của tệp: nằm ở đâu, ai nạp, từng ô viết gì, ô nào đã sửa tay. `vi_tri` = mọi hàng khi số là tổng của nhiều hàng; `o` là hàng đầu."""
+def _cac_o(chu: dict, truong: dict, tieu_de: dict, sua: dict) -> list[dict]:
+    o = []
+    for c in sorted({*tieu_de, *truong, *chu}, key=lambda c: (len(c), c)):
+        f = truong.get(c)
+        o.append({"cot": tieu_de.get(c) or c, "truong": f, "giatri": chu.get(c), "sua_tay": f in sua, "moi": sua.pop(f, None)})
+    return o
+
+
+def _nhieu_hang(cn, so: str, tien: str | None, kho: list, hang: list, lan: dict, khoa: tuple, p: dict, thumuc) -> tuple[list, dict]:
+    """Số cộng từ nhiều hàng (QĐ1030, QĐ1093) → (các hàng góp vào số `so`, {hang_goc, tong, tong_tep, sua_tay, khop}). Số từng hàng cùng loại với số trên màn: doanh thu
+    đã trừ hủy, hoàn. Còn 01 hàng góp số thì trả đúng hàng đó, không có `hang_goc`."""
+    shop, ky, lo = khoa
+    cua = [x for x in kho if x[0] in _dem_so(so) and (x[1] or None) == (tien or None)]
+    dau, le = lambda f: -1 if so == "doanhthu" and f in _TRU else 1, 1 if tien is None else 10 ** docgia.SO_LE.get(tien, 2)          # Kho sạch giữ số đếm × 100
+    tong, sua, cac = sum(dau(f) * (v if tien else v // 100) for f, _, v, *_ in cua), any(x[4] for x in cua), {(f, t or None) for f, t, *_ in cua}
+    tung = _tung_hang(cn, lan, lo, shop, ky, thumuc)
+    if tung is None:
+        so_hang = {h: None for h in hang}
+    else:
+        gop = {h: [dau(z[0]) * v for z, v in tung[h].items() if z in cac and v is not None] for h in sorted(tung, key=lambda h: (hang.index(h) if h in hang else len(hang), h[1])) if any(z in cac for z in tung[h])}
+        so_hang = {h: sum(v) * le if v else None for h, v in gop.items()}
+    if len(so_hang) < 2:
+        return list(so_hang) or hang, {}
+    co = [v for v in so_hang.values() if v is not None]
+    tep = int(sum(co).to_integral_value(ROUND_HALF_EVEN)) if co else None
+    ten, goi, chu = lan.get("ten_shop") or {}, _goi(lo, thumuc), _chu_hang(lo, list(so_hang), p, thumuc)
+    ra = []
+    for (t, h), v in so_hang.items():
+        truong, tieu_de, bo = _cot_cua(goi, t, h, shop, ky, ten)
+        c = {chu_cot(i): y for i, y in chu.get((t, h), {}).items() if chu_cot(i) not in bo}
+        ra.append({"trang": _ten_trang(t), "hang": h, "so": v if v is None else int(v) if v == int(v) else float(v), "o": _cac_o(c, truong, tieu_de, {}) if (t, h) in chu else []})
+    # làm tròn từng dòng lúc ghi: lệch chưa tới 01 đơn vị nhỏ nhất mỗi hàng vẫn là cùng 01 số (đã so với số lúc ghi ở `_tung_hang`)
+    khop = tung is not None and not sua and tep is not None and abs(tep - tong) < len(ra)
+    return list(so_hang), {"hang_goc": ra, "tong": tong, "tong_tep": tong if khop else tep, "sua_tay": sua, "khop": khop}
+
+
+def mot_dong(cn, dong: str, p: dict, thumuc=None, so: str | None = None, tien: str | None = None) -> dict:
+    """01 hàng của tệp: nằm ở đâu, ai nạp, từng ô viết gì, ô nào đã sửa tay. `vi_tri` = mọi hàng khi số là tổng của nhiều hàng; `o` là hàng đầu. `so`, `tien` = số đang
+    xem: có thì số cộng nhiều hàng kèm đủ từng hàng (`_nhieu_hang`)."""
+    if so is not None and so not in ("gmv", "so_don", *_SO):
+        raise LoiBaoCao("sai_truong", 422, truong="so")
     shop, ky, lo, rieng = _giai_ma(dong)
     vt = _ViTri(cn, {lo}, thumuc)
     kho = _cua_hang(_kho(cn, {(shop, ky, lo)})[shop, ky, lo], vt.tach(shop, ky, lo), rieng)
@@ -300,16 +386,17 @@ def mot_dong(cn, dong: str, p: dict, thumuc=None) -> dict:
         raise LoiBaoCao("khong_co", 404)
     r = cn.execute(congnap._DONG_LO, (lo,)).fetchone()
     tep, bam = congnap._dong(r, thumuc) if r else {}, r and r[3]
-    hang = vt.hang(shop, ky, lo, rieng)
+    hang, them = vt.hang(shop, ky, lo, rieng), {}
+    if so and len(hang) > 1:
+        hang, them = _nhieu_hang(cn, so, tien or None, kho, hang, vt.lan[lo], (shop, ky, lo), p, thumuc)
     truong, tieu_de, bo = _cot_cua(_goi(lo, thumuc), *hang[0], shop, ky, vt.lan[lo].get("ten_shop") or {}) if hang else ({}, {}, set())
-    chu = {chu_cot(c): v for c, v in _noi_dung(next((b for *_, b, _ in kho if b), None), thumuc).items() if chu_cot(c) not in bo}
+    # số chỉ từ 01 hàng mà không phải hàng đầu: chữ của đúng hàng đó
+    noi = _noi_dung(next((b for *_, b, _ in kho if b), None), thumuc) if not hang or hang[0] == vt.hang(shop, ky, lo, rieng)[0] else _chu_hang(lo, hang[:1], p, thumuc).get(hang[0], {})
+    chu = {chu_cot(c): v for c, v in noi.items() if chu_cot(c) not in bo}
     sua = {f: ({"tien": tien, "so": so} if tien else ghiso._hien(f, so)) for f, tien, so, _, da_sua in kho if da_sua}
-    o = []
-    for c in sorted({*tieu_de, *truong, *chu}, key=lambda c: (len(c), c)):
-        f = truong.get(c)
-        o.append({"cot": tieu_de.get(c) or c, "truong": f, "giatri": chu.get(c), "sua_tay": f in sua, "moi": sua.pop(f, None)})
+    o = _cac_o(chu, truong, tieu_de, sua)
     # số gõ tay cho trường không có cột trong tệp
     o += [{"cot": None, "truong": f, "giatri": None, "sua_tay": True, "moi": v} for f, v in sua.items()]
     return {"lonap_id": lo, "ten_hienthi": tep.get("ten_hienthi"), "trang": _ten_trang(hang[0][0]) if hang else None, "hang": hang[0][1] if hang else None,
             "nhan_luc": _nhan_luc(bam, thumuc), "nguoi": tep.get("nguoi"), "o": o, "xem_duoc": bool(r) and _xem_duoc(cn, lo, bam, p, thumuc),
-            "vi_tri": [[_ten_trang(t), h] for t, h in hang], "tien_le": {t: docgia.SO_LE.get(t, 2) for t in sorted({VND, *(x[1] for x in kho if x[1])})}} | vt.khoang(shop, ky, lo)
+            "vi_tri": [[_ten_trang(t), h] for t, h in hang], "tien_le": {t: docgia.SO_LE.get(t, 2) for t in sorted({VND, *(x[1] for x in kho if x[1])})}} | vt.khoang(shop, ky, lo) | them

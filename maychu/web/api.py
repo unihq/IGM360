@@ -3073,9 +3073,9 @@ def dh_dong(so: str, ky: str | None = None, san: str | None = None, shop: str | 
 
 
 @router.get("/dieuhanh/dong/{dong}")
-def dh_mot_dong(dong: str, p: dict = Depends(can_dang_nhap)):
-    """01 dòng gốc: tệp, trang tính, hàng, chữ trong từng ô."""
-    return _dh_doc(p, lambda cn: donggoc.mot_dong(cn, dong, p))
+def dh_mot_dong(dong: str, so: str | None = None, tien: str | None = None, p: dict = Depends(can_dang_nhap)):
+    """01 dòng gốc: tệp, trang tính, hàng, chữ trong từng ô. `so`, `tien` = số đang xem, để số cộng nhiều hàng kèm đủ số từng hàng."""
+    return _dh_doc(p, lambda cn: donggoc.mot_dong(cn, dong, p, None, so, tien))
 
 
 @router.get("/dieuhanh/vanhanh")
