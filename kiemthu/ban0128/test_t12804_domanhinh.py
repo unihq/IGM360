@@ -55,12 +55,26 @@ class KiemChamM37(unittest.TestCase):
                 self.assertEqual(len(loi), 1, loi)
                 self.assertIn(cau, loi[0])
 
+    def test_le_trai_cau_tra_loi(self):
+        o = lambda trai=14, phai=38, tran=False: {"trai": trai, "phai": phai, "tran": tran}
+        ca = lambda mb=True, **doi: {"ten": "M39_letin", "kho": "390x844", "chedo": "sang", "gt": {"mb": mb, "o": {**{k: o() if mb else o(544, 45) for k in ("ngan", "dai", "bang", "tep", "cho")}, **doi}}}
+        self.assertEqual(maythu_ci.cham("M32", ca()), [])
+        self.assertEqual(maythu_ci.cham("M32", ca(mb=False)), [])
+        for mb, doi, cau in ((True, {"ngan": o(151)}, "cách mép trái"), (True, {"bang": o(phai=0)}, "cách mép phải"), (True, {"dai": o(tran=True)}, "tràn ngang"),
+                             (True, {"cho": None}, "không thấy"), (False, {"ngan": o(600, 45)}, "cách mép trái")):
+            with self.subTest(cau, mb=mb):
+                loi = maythu_ci.cham("M32", ca(mb=mb, **doi))
+                self.assertEqual(len(loi), 1, loi)
+                self.assertIn(cau, loi[0])
+        self.assertEqual(len(maythu_ci.cham("M32", {"ten": "M39_letin", "kho": "390x844", "chedo": "sang", "gt": {"mb": True, "o": {}}})), 1)
+
     def test_ca_nam_trong_luot_chay(self):
         luot = [bien for ma, bien in maythu_ci.LUOT if ma == "M32"]
         self.assertEqual(len(luot), 2)
         for bien in luot:
             self.assertIn("M37", bien["BAI"].split(","))
             self.assertIn("M38", bien["BAI"].split(","))
+            self.assertIn("M39", bien["BAI"].split(","))
 
 
 if __name__ == "__main__":

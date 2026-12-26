@@ -51,8 +51,8 @@ LUOT = [
     ("M30", {"BAI": "M30", "KHO": "1440,1024,414,390,360", "CHEDO": "toi"}),   # SUA-C905 – Tối
     ("M31", {"BAI": "M31", "KHO": "414,390,360"}),   # SUA-C907 (QĐ763, QA c907): hộp báo sau khi chạm tin AI nhãn dài – Sáng
     ("M31", {"BAI": "M31", "KHO": "414,390,360", "CHEDO": "toi"}),   # SUA-C907 – Tối
-    ("M32", {"BAI": "M32,M33,M36,M37,M38", "KHO": "1440,414,390,360"}),   # SUA-C907-NHAN (Quychuan 121, QĐ772): 27 nhãn nguồn · mô hình thật – Sáng
-    ("M32", {"BAI": "M32,M33,M36,M37,M38", "KHO": "1440,414,390,360", "CHEDO": "toi"}),   # SUA-C907-NHAN – Tối
+    ("M32", {"BAI": "M32,M33,M36,M37,M38,M39", "KHO": "1440,414,390,360"}),   # SUA-C907-NHAN (Quychuan 121, QĐ772): 27 nhãn nguồn · mô hình thật – Sáng
+    ("M32", {"BAI": "M32,M33,M36,M37,M38,M39", "KHO": "1440,414,390,360", "CHEDO": "toi"}),   # SUA-C907-NHAN – Tối
     ("M01K", {"BAI": "M01K", "KHO": "1440,1024", "MAN": "08,09"}),   # KEP-MT (CPO 06/12/2026; QĐ424, QĐ442 đk 1): kéo sát mép trên, 0 đè nút đầu màn
     ("M08", {"BAI": "M08", "KHO": "1440,1280,1024"}),
     ("M10", {"BAI": "M10", "KHO": "1440"}),
@@ -206,6 +206,24 @@ def cham_m36(g):
     return kq + (["khối trống tràn ngang"] if g.get("tran") else [])
 
 
+def cham_m39(g):
+    """Trò chuyện (QĐ448, QĐ461): câu trả lời AI cách mép trái 14 trên điện thoại, chừa phải 38; máy tính mọi câu cùng một lề; không tràn ngang."""
+    if g.get("loi_man") or not g.get("o"):
+        return [g.get("loi_man") or "ca rỗng: không có câu trả lời nào"]
+    kq, trai = [], 14 if g.get("mb") else (g["o"].get("dai") or {}).get("trai")
+    for ten, x in g["o"].items():
+        if not x:
+            kq.append(f"{ten}: không thấy câu trả lời")
+            continue
+        if trai is None or abs(x["trai"] - trai) > 1:
+            kq.append(f"{ten}: cách mép trái {x['trai']} (cần {trai})")
+        if g.get("mb") and abs(x["phai"] - 38) > 1:
+            kq.append(f"{ten}: vùng tin cách mép phải {x['phai']} (cần 38)")
+        if x.get("tran"):
+            kq.append(f"{ten}: tràn ngang")
+    return kq
+
+
 def cham_day(d):
     """Điện thoại cuộn hết trang (QĐ681): dòng cuối nằm trên thanh tab, đầu màn đứng yên."""
     if not d or not d.get("cuon"):
@@ -264,6 +282,8 @@ def cham(bai, d):
         return cham_m37(g)
     if bai == "M32" and d.get("ten") == "M38_bomachung":   # 0.12.8 (QĐ681): ca M38 đi chung lượt M32
         return cham_m38(g)
+    if bai == "M32" and d.get("ten") == "M39_letin":   # 0.12.10 T1210-13: ca M39 đi chung lượt M32
+        return cham_m39(g)
     if bai in ("M01", "M01K", "M01H", "M01D", "M01L"):   # KEP-MT: M01K, QĐ767: M01H chấm như M01; SUA-P08-DS: M01D như M01 + phải có hàng cuộc
         if bai == "M01L" and g.get("so_nut", 0) < (2 if str(d.get("ten", "")).endswith("_anh") else 1):   # SUA-T1006-H13: ca phải có nút sát mép
             kq.append(f"ca rỗng: {g.get('so_nut')} nút ở dòng Hình ngăn Linh vật (trước ảnh cần 01, sau ảnh cần 02)")

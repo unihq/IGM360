@@ -1230,6 +1230,18 @@ const DO_M38 = `(async () => { ${DO_DAY} const p = document.querySelector('#p06'
     ra.bang[dm] = dem(); cuon.forEach(e => { e.scrollTop = 0; }); await ngu(100); }
   return {...ra, hang: dem(), day: await doDay(p)}; })()`;
 
+// M39 (0.12.10 T1210-13; QĐ448, QĐ461): lề trái câu trả lời AI không đổi theo độ dài câu – câu ngắn, dài, có bảng, có tệp, dòng đang trả lời
+const DO_M39 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, ms)), th = document.querySelector('#p08 .tc-than'); if (!th || typeof veTin !== 'function') return {loi_man: 'không thấy vùng tin Trò chuyện'};
+  const hoi = x => ({id: 'h', vai: 'nguoi', noidung: 'Chào', luc: '2026-01-05T09:00:00Z', ...x}), ai = s => ({id: 'a', vai: 'ai', noidung: s, luc: '2026-01-05T09:00:05Z'});
+  const cot = '| Ngày | Doanh thu | Chi phí quảng cáo | Tỷ lệ chi phí quảng cáo | Số đơn |', gach = '|---|---|---|---|---|', dong = '| 05/01 | 1.000 | 100 | 10% | 5 |', xuong = String.fromCharCode(10);
+  const ca = {ngan: [hoi(), ai('Chào bạn.')], dai: [hoi(), ai('Câu trả lời mẫu đủ dài để xuống nhiều dòng trên mọi khổ màn. '.repeat(12))], bang: [hoi(), ai([cot, gach, dong, dong].join(xuong))],
+    tep: [hoi({noidung: '', tep: [{ma: 'm1', ten: 'So_Thu.csv', kichco: 1200}]}), ai('Đã đọc.')], cho: [hoi()]};
+  const ra = {W: innerWidth, mb: !!document.querySelector('#app.mb'), o: {}};
+  for (const k of Object.keys(ca)) { veTin(ca[k]); if (k === 'cho') { document.getElementById('ds-tin').insertAdjacentHTML('beforeend', htmlChay()); S.tc = 'dang'; ve(); } await ngu(150);
+    const e = th.querySelector('.tn.ai'), r = e && e.offsetParent && e.getBoundingClientRect(), v = th.getBoundingClientRect(), so = x => Math.round(x * 10) / 10;
+    ra.o[k] = r ? {trai: so(r.left), phai: so(innerWidth - v.right), tran: document.documentElement.scrollWidth > innerWidth + 1 || r.right > v.right + 1} : null; }
+  veTin([]); return ra; })()`;
+
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
 export const CA = [];
 if (BAI.includes('M35')) for (const k of KHO_M35)   // T11-07: khổ riêng của M35, không theo KHO của lượt
@@ -1285,6 +1297,8 @@ for (const kho of KHO) {
   if (BAI.includes('M36')) CA.push({ten: 'M36_tcrong', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_M36), cho_sau: 300, do: DO_M36, anh: false});   // 0.12.8
   if (BAI.includes('M38') && kho[2]) CA.push({ten: 'M38_bomachung', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('06'), VAO_M38), cho_sau: 300, do: DO_M38, anh: false});   // 0.12.8 (QĐ681)
   if (BAI.includes('M37')) CA.push({ten: 'M37_congnap', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('04'), VAO_M37), cho_sau: 300, do: DO_M37, anh: false});   // 0.12.8 T128-04
+  if (BAI.includes('M39')) for (const k of kho[0] === 390 ? [kho, [768, 1024, true]] : [kho])   // 0.12.10 T1210-13: thêm khổ 768 của riêng ca này
+    CA.push({ten: 'M39_letin', kho: k, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 300, do: DO_M39, anh: false});
   if (BAI.includes('M32')) CA.push({ten: 'M32_nhan', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M32, anh: false});   // SUA-C907-NHAN
   if (BAI.includes('M31')) CA.push({ten: 'M31_hopbao', kho, chedo: CHEDO, cho: 2200, truoc: MO('08'), cho_sau: 300, do: DO_M31, anh: false});   // SUA-C907
   if (BAI.includes('M30')) CA.push({ten: 'M30_bang', kho, chedo: CHEDO, cho: 2200, truoc: NOI(MO('08'), VAO_CUOC_08), cho_sau: 400, do: DO_M30, anh: false});   // SUA-C905
