@@ -2029,10 +2029,35 @@ def _doan(noidung: str, chu: str) -> str:
     return ("…" if a else "") + " ".join(s[a:b].split()) + ("…" if b < len(s) else "")
 
 
+def _chu_ten(s) -> str:
+    """Tên cuộc hoặc chữ gõ → chữ thường không dấu, mọi dấu câu thành 01 dấu cách (như FTS5 tách từ)."""
+    return " ".join(re.sub(r"[\W_]+", " ", _bo_dau(str(s or ""))).split())
+
+
+def _tim_ten(cn, nguoidung_id: str, chu: str) -> list[tuple]:
+    """KT-01210-07 (QĐ1106): cuộc CỦA người dùng có tên đang hiện chứa chữ gõ, mới nhất trước → [(mã, tên, trạng thái)]. Cuộc chỉ gửi tệp
+    mà tên tệp dài bị cắt ở tên cuộc thì so với tên tệp đầy đủ; đã đổi tên thì chỉ so tên mới."""
+    can, ra = _chu_ten(chu), []
+    if not can:
+        return ra
+    for ma, ten, tt, tep in cn.execute(
+            "SELECT h.id, h.tieude, h.trangthai, (SELECT CASE WHEN t.noidung = '' THEN t.tep_json END FROM tinnhan t WHERE t.hoithoai_id = h.id"
+            " ORDER BY t.luc, t.rowid LIMIT 1) FROM hoithoai h WHERE h.nguoidung_id = ? AND h.loai = 'troly'"
+            f" AND (h.trangthai IS NULL OR h.trangthai != 'daxoa') ORDER BY {_GIAY.format('h.cap_nhat_luc')} DESC, h.rowid DESC", (nguoidung_id,)):
+        try:
+            goc = json.loads(tep)[0]["ten"] if tep else ""
+        except (ValueError, LookupError, TypeError):
+            goc = ""
+        if can in _chu_ten(goc if goc and _ten_tu_dat(goc) == ten else ten):
+            ra.append((ma, ten, tt))
+    return ra
+
+
 def tim(nguoidung_id: str, chu: str, gioihan: int = TIM_TOI_DA, thumuc=None) -> dict:
     """A03: tìm chữ trong mọi cuộc CỦA người dùng (kể cả lưu trữ – nhãn `luutru`; bỏ 'daxoa'). FTS5 `tinnhan_tim` (đ → d,
     không dấu) JOIN bảng nối → H08 → H07, lọc người / loại / trạng thái TRƯỚC `LIMIT gioihan + 1` (không dùng `timchu.tim`:
-    tìm toàn máy rồi mới lọc sẽ thiếu kết quả). Tin đề xuất kỹ năng `noidung` "" → không ra. Trả {ketqua, con_nua}."""
+    tìm toàn máy rồi mới lọc sẽ thiếu kết quả). Tin đề xuất kỹ năng `noidung` "" → không ra. Trả {ketqua, con_nua}.
+    KT-01210-07: thêm cuộc có tên khớp, đứng trước, tối đa `gioihan` cuộc; cuộc đã ra nhờ chữ trong tin thì không thêm lần nữa."""
     if not str(chu or "").strip():
         raise ValueError("Chưa có chữ tìm")
     gioihan = max(1, min(int(gioihan), TIM_TOI_DA))
@@ -2044,10 +2069,14 @@ def tim(nguoidung_id: str, chu: str, gioihan: int = TIM_TOI_DA, thumuc=None) -> 
             " WHERE tinnhan_tim MATCH ? AND h.nguoidung_id = ? AND h.loai = 'troly'"
             " AND (h.trangthai IS NULL OR h.trangthai != 'daxoa') ORDER BY f.rank, t.rowid DESC LIMIT ?",
             (timchu.cau_tim(chu), nguoidung_id, gioihan + 1)).fetchall()
+        co = {r[0] for r in ds[:gioihan]}
+        ten = [x for x in _tim_ten(cn, nguoidung_id, chu) if x[0] not in co]
+        dau = [(*x, *(cn.execute("SELECT id, noidung FROM tinnhan WHERE hoithoai_id = ? AND noidung != '' ORDER BY luc, rowid LIMIT 1", (x[0],)).fetchone()
+                      or (None, ""))) for x in ten[:gioihan]]          # đoạn trích của cuộc khớp tên: đầu tin có chữ đầu tiên
     finally:
         cn.close()
     return {"ketqua": [{"hoithoai_id": r[0], "tieude": r[1], "luutru": r[2] == "luutru", "tin_id": r[3], "doan": _doan(r[4], chu)}
-                       for r in ds[:gioihan]], "con_nua": len(ds) > gioihan}
+                       for r in (*dau, *ds[:gioihan])], "con_nua": len(ds) > gioihan or len(ten) > gioihan}
 
 
 # ---------------- 0.11.0 P14 cụm ⑤a T5-04 (PD50 máy chủ; A05–A09, A34; QĐ201, QĐ438, QĐ433; CDA 16.1 (d), (e)) ----------------
