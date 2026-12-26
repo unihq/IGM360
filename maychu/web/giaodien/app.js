@@ -4154,9 +4154,12 @@ function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
   if (ev.key !== 'Enter' || ev.shiftKey) return false;
   return !onCham(w); }
 const onTran = h => Math.round(h * 0.4);   // trần 40% cửa sổ – QĐ757 (anh chọn B, 05/12/2026)
-function onCaoLai() { const o = $('#tc-o'); if (o && o.value && !o.style.height) onCao(o); }   // ô hiện lại sau lúc ẩn (onCao bỏ qua khi ẩn) → đo lại
+function onNutGui(o) {   // T1210-03 (QĐ1013, QĐ448): ô trống và chưa kèm tệp → nút Gửi mờ, không bấm được
+  const b = typeof document !== 'undefined' && document.querySelector ? document.querySelector('[data-tc-gui]') : null;
+  if (b && o) b.disabled = !String(o.value || '').trim() && !(typeof TK === 'object' && TK.ds.length); }
+function onCaoLai() { const o = $('#tc-o'); if (typeof onNutGui === 'function') onNutGui(o); if (o && o.value && !o.style.height) onCao(o); }   // ô hiện lại sau lúc ẩn (onCao bỏ qua khi ẩn) → đo lại
 function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộn trong ô
-  if (!o || !o.style) return; const gy = typeof gyCan === 'function' ? gyCan(o) : 0;   // T8-07 PD63: đang hiện gợi ý câu tiếp → cao theo phần xám
+  if (typeof onNutGui === 'function') onNutGui(o); if (!o || !o.style) return; const gy = typeof gyCan === 'function' ? gyCan(o) : 0;   // T8-07 PD63: đang hiện gợi ý câu tiếp → cao theo phần xám
   if (o.dataset && o.dataset.gyPb !== undefined) { o.style.paddingBottom = ''; delete o.dataset.gyPb; }   // L-T807-TRANCUON: bỏ đệm cũ trước khi đo
   if (!o.value && !gy) { o.style.height = ''; o.style.overflowY = ''; return; }   // ô trống: 01 dòng (CSS) – chữ gợi ý dài không kéo ô cao (đo 390: 40)
   if (o.offsetParent === null) { o.style.height = ''; o.style.overflowY = ''; return; }   // 0.12.8 LOI-0128-QA-4: màn đang ẩn đo ra 0 → để trống, ve() đo lại khi hiện
@@ -4175,7 +4178,7 @@ function datCaoNhap() { const c = caoNhap(); if (c) document.documentElement.sty
 function onDoiCo() {   // L-C8A-1 (QA, QĐ757): cửa sổ đổi cỡ → tính lại cao ô theo trần 40% mới (mã gốc app.js 4999–5011 cũng tính lại), rồi --cao-nhap
   onCao($('#tc-o')); datCaoNhap(); if (typeof baoCho === 'function') baoCho(); }   // T9-07 QĐ763: đổi khổ → tính lại phần chừa
 function onGan() {   // gắn 01 lần: theo gõ dấu, ô tự cao khi gõ, khối ô nhập / cửa sổ đổi cỡ → đặt lại --cao-nhap
-  if (onGan.xong) return; onGan.xong = true;
+  if (onGan.xong) return; onGan.xong = true; onNutGui($('#tc-o'));
   document.addEventListener('compositionstart', ev => { if (ev.target && ev.target.id === 'tc-o') ON.go = true; });
   document.addEventListener('compositionend', ev => { if (ev.target && ev.target.id === 'tc-o') ON.go = false; });
   document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'tc-o') onCao(ev.target); });
@@ -4398,6 +4401,10 @@ function tkChan(lai) {   // guiTin / hcXep: true = chặn lần gửi này (QĐ4
       const e = $('#tb-msg'), s = e && e.querySelector('span.f1'); if (e && !e.hidden && s && s.textContent === CHU_TK.cho) e.hidden = true;   // CDO XEP-N-T805 N1: tải xong → bỏ câu chờ (báo khác giữ)
       if (D.htId === ht) lai(); }); }
   return true; }
+function tkTen() {   // T1210-03: chỉ kèm tệp, chưa gõ chữ mà bấm Gửi / Enter → câu gửi là tên tệp
+  const o = $('#tc-o'); if (o && TK.ds.length && !o.value.trim()) { o.value = TK.ds.map(t => t.ten).join(', '); onCao(o); } }
+document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('[data-tc-gui]')) tkTen(); }, true);   // chạy trước bộ gửi tin
+document.addEventListener('keydown', ev => { if (ev.target && ev.target.id === 'tc-o' && onEnterGui(ev, ON.go, window)) tkTen(); }, true);
 function tkGom() {   // tệp đã tải xong của lần gửi này: mã (api() kèm vào thân tin) + thẻ cho bong bóng tin vừa gửi
   if (!TK.ds.length) return null; TK.gui = TK.ds.map(t => t.ma); const mk = TK.ds.filter(t => t.mk).map(t => [t.ma, t.mk]); TK.mk = mk.length ? Object.fromEntries(mk) : null;
   return {ma: TK.gui, the: TK.ds.map(t => ({ten: t.ten, co: t.co, con: true}))}; }

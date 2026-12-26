@@ -1047,6 +1047,7 @@ button.bdh-so,button.bdh-d,button.bdh-xh,button.bdh-l,.bdh-c button.n{cursor:poi
 .tc-nhap>:not(textarea){align-self:flex-end}
 .nut-tron{width:38px;height:38px;border-radius:50%;background:var(--xanh);display:flex;align-items:center;justify-content:center;flex:none}
 .mb .nut-tron{width:44px;height:44px}   /* 0.11.0 T7-08 (CPO SUA-T708-1 (2)): điện thoại nút Gửi / Dừng 44 × 44 – TC_dung_390 (QĐ448), P16_trich_390 (QĐ747), Quychuan dòng 447 */
+.nut-tron[data-tc-gui]:disabled{opacity:.4;cursor:not-allowed}   /* T1210-03 (QĐ1013, QĐ448 TC_thaotac): ô trống thì nút Gửi mờ */
 .nut-tron.dung{background:transparent;border:0}   /* 0.11.0 T7-08 PD60 (QĐ409, bản vẽ tc0110.js dòng 399–404): ô vuông xanh, không nền */
 .nut-tron.dung:hover:not(:disabled),.nut-tron.dung:focus-visible{background:var(--xam);box-shadow:inset 0 0 0 1px var(--ke)}
 .nut-tron.dung:disabled{cursor:progress}
