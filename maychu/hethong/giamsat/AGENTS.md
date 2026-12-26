@@ -28,7 +28,7 @@ Giám sát và chạy nền: lịch chạy nền (`lich.py`), chuông thông bá
 
 ## 5. Quyết định đã chốt – không tự đảo
 
-- QĐ165: mốc đọc chuông.
+- QĐ165, QĐ794: mốc đọc chuông; bấm 01 tin thì ghi đã đọc đúng tin đó.
 - QĐ261, QĐ262: chuông "Bản sao Drive lỗi" sau 03 lần đẩy nền lỗi.
 - QĐ281: dọn bản sao trước khi nâng sau lượt sao lưu hằng ngày.
 - QĐ271, QĐ307: công cụ AI tự kiểm bản mới từ 03:00 mỗi ngày, máy tắt lúc đó thì kiểm khi bật lại; chuông công cụ AI (`cli_nang`, `cli_loi`, `cli_o` thiếu ổ trống, `cli_mang` không kết nối được hãng); hoãn khi hết hạn mức không mở chuông.

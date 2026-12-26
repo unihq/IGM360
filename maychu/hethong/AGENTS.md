@@ -25,7 +25,7 @@ Thư mục con có tệp riêng: `kekhoa`, `taikhoan`, `mohinh`, `giamsat`.
 - Chưa có bản sao thì không gửi lệnh cập nhật; mọi lỗi trước gửi lệnh đều báo lại, giữ bản đang chạy.
 - Thông số P01: sửa là thêm 01 dòng có ngày áp dụng, đóng dòng đang dùng; không xóa dòng cũ. Công tắc chỉ đổi qua `thongso.gat` (QĐ278).
 - Chữ người dùng thấy ở `antoan.CHU`, chữ tiến độ ở giao diện; đổi chữ phải theo bảng chữ đã duyệt.
-- Đọc số liệu: AI chỉ chỗ, máy chép số từ ô trong tệp (QĐ35, QĐ903). Không đặt mốc cứng, không ép khuôn; lệch hoặc chưa rõ thì để AI hỏi tới khi người nạp xác nhận đúng mới ghi (QĐ1071, QĐ1072).
+- Đọc số liệu: AI chỉ chỗ, máy chép số từ ô trong tệp (QĐ60, QĐ903, QĐ1023). Không đặt mốc cứng, không ép khuôn; lệch hoặc chưa rõ thì để AI hỏi tới khi người nạp xác nhận đúng mới ghi (QĐ1071, QĐ1072).
 - Ghi, loại bỏ số chỉ qua `napghi.py` → `ghiso.py`, trong 01 giao dịch. Số báo cáo chọn nguồn chỉ qua `nguonso.py`; báo cáo chỉ đọc.
 - F04 chỉ ghi thêm, không sửa, không xóa dòng cũ.
 - Tên miền (QĐ634): `/tls-check` chỉ trả 200 cho tên riêng đã lưu và lời hỏi không có tiêu đề chuyển tiếp; không đổi đường này, không thêm đường "bắt tất cả" trả 200; luôn giữ khối tên gốc `{$DOMAIN_NAME}`; dò DNS, đọc chứng chỉ chỉ trong luồng riêng có hạn giờ, không gọi dịch vụ ngoài.
