@@ -203,8 +203,8 @@ class KiemHaiShop(NenBang):
              "cot": [{"cot": "A", "truong": "ngay", "kieu": "ngay", "kieu_ngay": ["yyyy-mm-dd"]}, {"cot": "B", "truong": "shop", "kieu": "chu"}, {"cot": "C", "truong": "gmv", "kieu": "tien"}]}
         lo = self.doc_ct(["Ngày;Shop;GMV (RM)", f"{NGAY[0]};;1000", f"{NGAY[1]};Shop B;2001"], [k], "a.csv", False)[0]
         t = self.go_y(lo, "là Shop A", [x("shop", shop="Shop A")], phan="p1")
-        self.assertEqual((t["trangthai"], t["hoi"]), ("hoi_lai", {"cau": "Câu này nói về hàng trống tên shop hay “Shop B”?", "goi_y": ["hàng trống tên shop", "Shop B"]}))
-        t = self.go_y(lo, "hàng trống tên shop", [x("dien_trong", truong="shop", shop="Shop A")], phan="p1", tiep=t["id"])
+        self.assertEqual((t["trangthai"], t["hoi"]), ("hoi_lai", {"cau": "Câu này nói về 01 hàng trống tên shop hay “Shop B”?", "goi_y": ["Hàng trống tên shop", "Shop B"]}))      # QĐ1053
+        t = self.go_y(lo, "Hàng trống tên shop", [x("dien_trong", truong="shop", shop="Shop A")], phan="p1", tiep=t["id"])
         self.assertEqual(t["trangthai"], "cho_ap", (t["hoi"], t["loi_ma"]))
         self.ap(lo, t)
         self.assertEqual(self.so(lo), {("S1", "14"): 1000, ("S2", "15"): 2001})
@@ -242,4 +242,26 @@ class KiemHaiShop(NenBang):
 
     def test_chu_cau_hoi(self):
         self.assertEqual(tudo.hoi_shop(["A", "B", "C"]), {"cau": "Câu này nói về “A”, “B” hay “C”?", "goi_y": ["A", "B", "C"]})
-        self.assertEqual(tudo.hoi_shop([*"ABCDEF"]), {"cau": "Câu này nói về “A”, “B”, “C”, “D” và 02 shop khác?", "goi_y": [*"ABCD"]})
+        self.assertEqual(tudo.hoi_shop([*"ABCDEF"]), {"cau": "Câu này nói về “A”, “B”, “C”, “D” hay 02 shop khác?", "goi_y": [*"ABCD"]})      # QĐ1053
+
+    def test_chu_cau_hoi_dung_anh_duyet(self):
+        """QĐ1053: 04 trường hợp, đúng từng chữ và đúng nút."""
+        ten = ["Tiệm X", "Shop B", "Shop C", "Shop D", "Shop E", "Shop F"]
+        for ds, cau, nut in ((ten[:2], "Câu này nói về “Tiệm X” hay “Shop B”?", ten[:2]), (ten[:3], "Câu này nói về “Tiệm X”, “Shop B” hay “Shop C”?", ten[:3]),
+                             (ten, "Câu này nói về “Tiệm X”, “Shop B”, “Shop C”, “Shop D” hay 02 shop khác?", ten[:4]),
+                             ([tudo.TRONG, "Shop B"], "Câu này nói về 01 hàng trống tên shop hay “Shop B”?", ["Hàng trống tên shop", "Shop B"])):
+            self.assertEqual(tudo.hoi_shop(ds, 1), {"cau": cau, "goi_y": nut})
+
+    def test_dem_hang_trong(self):
+        """Số hàng trống là số hàng trong tệp: bảng ngang 01 hàng có nhiều ngày vẫn là 01 hàng."""
+        ngay = {"cot": "A", "truong": "ngay", "kieu": "ngay", "kieu_ngay": ["yyyy-mm-dd"]}
+        k = {"ten": "chính", "sheet": T, "khuon_dich": "chiso_shop_ngay", "hang_tieu_de": [1], "hang_dau": 2, "cot": [ngay, {"cot": "B", "truong": "shop", "kieu": "chu"}, {"cot": "C", "truong": "gmv", "kieu": "tien"}]}
+        lo = self.doc_ct(["Ngày;Shop;GMV (RM)", f"{NGAY[0]};;1000", f"{NGAY[1]};;1001", f"{NGAY[2]};Shop B;2001"], [k], "a.csv", False)[0]
+        t = self.go_y(lo, "là Shop A", [x("shop", shop="Shop A")], phan="p1")
+        self.assertEqual(t["hoi"]["cau"], "Câu này nói về 02 hàng trống tên shop hay “Shop B”?")
+        d = lambda h, n, ten: {"trang": T, "hang": h, "nhom": n, "ten": ten, "ngay": n, "hoi": True}
+        ds = [d(2, n, None) for n in NGAY[:3]] + [d(3, n, "Shop B") for n in NGAY[:3]]
+        kq = tudo._Kiem("là Shop A", [], {"chon": None, "phan": [T], "dong": ds})
+        with self.assertRaises(tudo._Hoi) as e:
+            kq._mot_shop({}, {}, "Shop A")
+        self.assertEqual((e.exception.ten, e.exception.trong), ([tudo.TRONG, "Shop B"], 1))

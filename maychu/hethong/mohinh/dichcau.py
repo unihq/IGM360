@@ -244,7 +244,7 @@ def dich(luot: list[dict], cau: dict | None, tho: dict | None, pv: dict, nhin: d
         if not kq or not kq["hoi"]:
             return ra | {"thaotac": ds, "kq": kq, "loi_ma": None}
         if ten := kq["hoi"].get("ten"):          # câu gõ không nêu shop nào trong tệp thì máy hỏi ngay; đã nêu mà AI bỏ sót thì AI viết lại, vẫn sót mới hỏi
-            hoi = tudo.hoi_shop(ten)
+            hoi = tudo.hoi_shop(ten, kq["hoi"]["trong"])
             da_hoi, sot = luot[-1]["hoi"] == hoi["cau"], bool(tudo.neu_ten(ra["goc"], ten))
             chi = da_hoi and any(tudo.chi_ra(luot[-1]["goc"], x, ten) for x in ten)
             if not (chi or sot and not da_hoi) or ra["luot"] == LUOT_TOIDA:          # 01 câu chỉ hỏi 01 lần: đáp không chỉ ra shop nào, hoặc AI viết lại rồi vẫn chưa rõ, thì báo chưa hiểu, không gán

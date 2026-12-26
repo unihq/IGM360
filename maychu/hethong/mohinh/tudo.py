@@ -304,12 +304,12 @@ def doc(chu, cum: list[dict], pv: dict) -> tuple[list[dict] | dict | None, list[
 # ------------------------------------------------------------------ 3. đối chiếu với tệp, với câu gõ
 class _Hoi(Exception):
     """01 ý không khớp tệp, hoặc chưa chắc: loại (`HOI`) và lý do bằng chữ cho AI."""
-    def __init__(self, ma: str, ly: str | None = None, ten: list[str] | None = None):
+    def __init__(self, ma: str, ly: str | None = None, ten: list[str] | None = None, trong: int = 0):
         super().__init__(ma)
-        self.ma, self.ly, self.ten = ma, ly or LY[ma], ten          # `ten`: các tên shop trong tệp, câu gõ chưa nói là shop nào
+        self.ma, self.ly, self.ten, self.trong = ma, ly or LY[ma], ten, trong          # `ten`: các tên shop trong tệp, câu gõ chưa nói là shop nào; `trong`: số hàng trống tên shop
 
 
-TRONG = "hàng trống tên shop"          # chữ TẠM
+TRONG = "hàng trống tên shop"          # QĐ1053
 
 
 _TAT_CA = re.compile(r"(?<![^\W_])(ca|tat ca|toan bo)(?![^\W_])", re.I)          # câu đáp "cả 2", "cả hai shop", "tất cả"
@@ -336,10 +336,11 @@ def neu_ten(chu: str, ten: list[str]) -> list[str]:
     return [x for x in ten if docgia.bo_dau(x) in co]
 
 
-def hoi_shop(ten: list[str]) -> dict:
-    """Câu máy tự hỏi khi câu gõ gán shop mà phần được nói tới có từ 02 tên shop (chữ TẠM, KT-0129-200)."""
-    dau, du = [*map(ten_hoi, ten[:GOI_Y_SO])], len(ten) - GOI_Y_SO
-    return {"cau": "Câu này nói về " + (f"{', '.join(dau)} và {du:02d} shop khác?" if du > 0 else f"{', '.join(dau[:-1])} hay {dau[-1]}?"), "goi_y": ten[:GOI_Y_SO]}
+def hoi_shop(ten: list[str], trong: int = 0) -> dict:
+    """Câu máy tự hỏi khi câu gõ gán shop mà phần được nói tới có từ 02 tên shop (QĐ1053, KT-0129-200). `trong` = số hàng trống tên shop."""
+    dau, du = [f"{trong:02d} {x}" if x == TRONG else ten_hoi(x) for x in ten[:GOI_Y_SO]], len(ten) - GOI_Y_SO
+    dau += [f"{du:02d} shop khác"] if du > 0 else []
+    return {"cau": f"Câu này nói về {', '.join(dau[:-1])} hay {dau[-1]}?", "goi_y": [x.capitalize() if x == TRONG else x for x in ten[:GOI_Y_SO]]}
 
 
 def _ngay_that(s: str) -> str:
@@ -414,7 +415,8 @@ class _Kiem:
         if "ten" not in cho and (het and not neu or {*ten} - {dich} <= {*neu}):
             tung = lambda t: [d for d in ds if (d["ten"] or TRONG) == t and _khoa(d) not in tru]
             return [d for t in ten for d in ([d for d in tung(t) if not d.get("da")] or tung(t))]
-        raise _Hoi("shop", f"{LY['shop']}: tệp có {', '.join(map(ten_hoi, ten))}; mỗi shop 01 thao tác, nêu cho.ten" + (f"; {TRONG} thì dùng dien_trong" if TRONG in ten else ""), ten)
+        raise _Hoi("shop", f"{LY['shop']}: tệp có {', '.join(map(ten_hoi, ten))}; mỗi shop 01 thao tác, nêu cho.ten" + (f"; {TRONG} thì dùng dien_trong" if TRONG in ten else ""), ten,
+                   len({(d["trang"], d["hang"]) for d in ds if not d["ten"] and d["ngay"] and _khoa(d) not in tru}))
 
     def _theo_hang(self, khoang: list, ds: list[dict], ca_nhom: bool) -> list[dict]:
         """`ca_nhom`: bảng mỗi chỉ số 01 hàng, nêu hàng nào của dòng cũng là dòng đó."""
@@ -562,7 +564,7 @@ class _Kiem:
             try:
                 return f(*a)
             except _Hoi as e:
-                ten.append(e.ten)
+                ten.append(e.ten and {"ten": e.ten, "trong": e.trong})
                 loi.setdefault(e.ma, []).append(e.ly if i is None else f"thaotac[{i + 1}] ({ds[i]['ma']}): {e.ly}")
         ap = [{"dong": [], "trang": []} for _ in ds]
         thu(self._ca_phan, ds, ap)
@@ -592,7 +594,7 @@ class _Kiem:
             if x["ma"] == "so" and ap[i]["dong"]:
                 thu(self._so, x, ap[i], i=i)
         if co := [m for m in HOI if m in loi]:
-            return {"hieu": [], "hoi": {"ma": co[0], "ly": [*dict.fromkeys(y for m in co for y in loi[m])]} | ({"ten": ten[0]} if all(ten) else {}), "ap": []}
+            return {"hieu": [], "hoi": {"ma": co[0], "ly": [*dict.fromkeys(y for m in co for y in loi[m])]} | (ten[0] if all(ten) else {}), "ap": []}
         for i, x in enumerate(ds):
             if x["ma"] == "chon":
                 ap[i]["dong"] = [d for d in self.dong if _khoa(d) not in self.cua and not d.get("da")]
