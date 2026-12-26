@@ -786,18 +786,21 @@ class _Kiem:
         tong_ghi = [d for ds in nhom.values() for _, d in ds if self._nhan_tong(d) == "dung"] if kieu == "hang" else []
         hang = lambda d: {"hang": d["hang"], "ma": f"p{phan(d)}", "tien": d.get("tien_ma"), "gmv": self._so_ra(d, "gmv") if False in loai else None,
                           "so_don": self._so_ra(d, "so_don") if False in loai else None, "quangcao": str(sum(v for _, v in self._khong_tong(co.values()))) if True in loai and (co := self._co(d, True)) else None}
+        xep = sorted(nhom.items(), key=lambda x: (not khac.get(x[0], (0, 0))[1], x[0][1], self.shop[x[0][0]]["ten"]))
+        hien, con = xep[:DONG_BANG if khac else DONG_MAU], xep[DONG_MAU:] if kieu == "hang" else []        # ngày đã hiện thì đủ hàng, ngày chưa hiện thì nêu rõ (QĐ1089)
         may = [hang(d) for ds in nhom.values() if any(self._nhan_tong(d) == "dung" for _, d in ds) for _, d in ds if self._nhan_tong(d) != "dung"] if tong_ghi else []        # hàng con của đúng các ngày đó
         ghi, cong_ghi = [hang(d) for d in tong_ghi], lambda ds: str(sum(co)) if (co := [Decimal(v) for v in ds if v is not None]) else None
         self._hoi_nhom("CH16", khoa, [(d, qc) for qc, n in loai.items() for ds in n.values() for _, d in ds], het, list(cach), ly=kieu, ketqua=ketqua, so_ngay=len(nhom), ngay_ro=len({k for (_, k), i in ro.items() if i is not None}),
                        loai="ca_hai" if len(loai) == 2 else "quangcao" if True in loai else "banhang", goiy=None if goiy == "cong" and co_hang_tong(so_con) else goiy, so_con=so_con, nhan_dau=any(self._nhan_tong(d) == "dau" for _, d in het),
                        tong_ghi={"so_hang": len(tong_ghi), "gmv": cong_ghi(x["gmv"] for x in ghi), "quangcao": cong_ghi(x["quangcao"] for x in ghi),
                                  "may": {f: cong_ghi(x[f] for x in may) for f in ("gmv", "quangcao")}} if tong_ghi else None,
-                       **(self._dem_ngay(khac) if khac else {"ngay_lech": None}), giong=bool(khac) and all(x for x, _ in khac.values()),
+                       **(self._dem_ngay(khac) if khac else {"ngay_lech": None, "so_shop": len({s for s, _ in nhom})}), giong=bool(khac) and all(x for x, _ in khac.values()),
                        bang=[{"ma": f"p{i}", "trang": sorted({x["trang"] for x in self.kq["khoi"] if ve.get(x.get("i")) == i}, key=[x["trang"] for x in self.kq["khoi"]].index),
                               "so_dong": sum(phan(d) == i for _, d in het)} for i in dai_dien],
                        so=so,
-                       dong_mau=[{"ngay": n, "shop": s, "ten": self.shop[s]["ten"], "so_hang": len(ds), "hang": [{"trang": t, **hang(d)} for t, d in self._hang_mau_bang(ds, phan)]} | ({"lech": khac[s, n][1]} if khac else {})
-                                 for (s, n), ds in sorted(nhom.items(), key=lambda x: (not khac.get(x[0], (0, 0))[1], x[0][1], self.shop[x[0][0]]["ten"]))[:DONG_BANG if khac else DONG_MAU]])
+                       dong_mau=[{"ngay": n, "shop": s, "ten": self.shop[s]["ten"], "so_hang": len(ds), "hang": [{"trang": t, **hang(d)} for t, d in (ds if kieu == "hang" else self._hang_mau_bang(ds, phan))]} | ({"lech": khac[s, n][1]} if khac else {})
+                                 for (s, n), ds in hien],
+                       chua_hien={"so_hang": sum(len(ds) for _, ds in con), "so_ngay": len(con), "ngay": [{"ngay": n, "ten": self.shop[s]["ten"]} for (s, n), _ in con[:DONG_MAU]]} if con else None)
         return False
 
     def _bang_du(self, ds: list, qc: bool, phan):

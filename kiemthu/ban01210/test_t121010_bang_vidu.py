@@ -1,0 +1,56 @@
+"""T1210-10 (QĐ1075, QĐ1089): bảng ví dụ dưới câu "ghi nhiều hàng" hiện đủ hàng của ngày đã hiện; ngày chưa hiện thì nêu rõ.
+
+Tệp giả → máy chủ đọc → màn vẽ bằng app.js thật. 0 AI, 0 mạng, tên giả, số giả."""
+import re
+
+from kiemthu.ban0129 import test_t129m4_man04 as man04
+from kiemthu.ban0129.test_t129h3_chepso import TD, NenChep
+
+
+class KiemBangViDu(NenChep):
+    chon, xem, chu_ = man04.KiemHangBo.chon, man04.KiemHangBo.xem, man04.KiemHangBo.chu_
+
+    def bang_(self, *ngay, gon=False):
+        """`ngay` = (ngày trong tháng 12, shop, số hàng) → (các hàng của bảng ví dụ, câu dưới bảng)."""
+        hang, gia = [TD], 100
+        for n, shop, so in ngay:
+            for _ in range(so):
+                hang.append([f"2026-12-{n:02d}", shop, gia, 1])
+                gia += 1
+        x = self.xem(("T", hang, {}))
+        self.assertEqual([(q["ma"], q["ly"]) for q in x["cau"]], [("CH16", "hang")])
+        t = self.chu_(x, gon).split("\n")
+        return [d for d in t if re.match(r"\d+ \| \d\d/12 \|", d)], next((d for d in t if d.startswith("Chưa hiện")), None), t
+
+    def test_ngay_da_hien_thi_du_hang(self):
+        for ngay in (((15, "Shop A", 3), (16, "Shop A", 3)), ((15, "Shop A", 2), (16, "Shop A", 2), (17, "Shop A", 2)), ((15, "Shop A", 12),)):
+            for gon in (False, True):
+                with self.subTest(ngay, gon=gon):
+                    hang, cau, _ = self.bang_(*ngay, gon=gon)
+                    self.assertEqual((len(hang), cau), (sum(x[2] for x in ngay), None))
+        hang, *_ = self.bang_((15, "Shop A", 12))
+        self.assertEqual((hang[0], hang[-1]), ("2 | 15/12 | 100,00 | 1", "13 | 15/12 | 111,00 | 1"))
+
+    def test_neu_ro_ngay_chua_hien(self):
+        A = "Shop A"
+        hang, cau, _ = self.bang_((1, A, 2), (2, A, 2), (3, A, 2), (4, A, 3), (5, A, 3))
+        self.assertEqual((len(hang), cau), (6, "Chưa hiện 06 hàng của 02 ngày: 04/12, 05/12."))
+        ba = [(n, A, 2) for n in range(1, 7)]
+        self.assertEqual(self.bang_(*ba)[1], "Chưa hiện 06 hàng của 03 ngày: 04/12, 05/12, 06/12.")
+        hang, cau, _ = self.bang_(*[(n, A, 2) for n in (1, 2, 3)], (4, A, 4), *[(n, A, 2) for n in range(5, 10)])
+        self.assertEqual((len(hang), cau), (6, "Chưa hiện 14 hàng của 06 ngày: 04/12, 05/12, 06/12 và 03 ngày khác."))
+
+    def test_nhieu_shop(self):
+        """Ngày chưa hiện thuộc shop khác vẫn nêu tên shop, câu hỏi nói đúng số shop."""
+        A, B = "Shop A", "Shop B"
+        hang, cau, t = self.bang_((1, A, 2), (2, A, 2), (3, A, 2), (4, A, 3), (5, B, 3))
+        self.assertEqual((len(hang), cau), (6, "Chưa hiện 06 hàng của 02 ngày: Shop A 04/12, Shop B 05/12."))
+        self.assertTrue(any(d.startswith("02 shop có 05 ngày") for d in t), t)
+        self.assertEqual(hang[0], "2 | 01/12 | Shop A | 100,00 | 1")
+
+    def test_cau_trung_bang_giu_nhu_cu(self):
+        a = [[f"2026-12-{n:02d}", "Shop A", 100 + n, 1] for n in range(1, 8)]
+        x = self.xem(("A", [TD, *a], {}), ("B", [TD, *a[:6], [a[6][0], "Shop A", 999, 1]], {}))
+        self.assertEqual([(q["ma"], q["ly"], len(q["dulieu"]["dong_mau"])) for q in x["cau"]], [("CH16", "bang", 5)])
+        self.assertNotIn("Chưa hiện", self.chu_(x))
+

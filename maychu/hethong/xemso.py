@@ -1251,7 +1251,7 @@ class _Xem:
         """Trùng shop, ngày: mỗi cách kèm GMV, số đơn, quảng cáo sẽ ghi của các ngày trùng."""
         so = lambda t, v: None if v is None else self.tien(Decimal(v), t)["so"]
         kq = lambda x: {"gmv": [self._nho_nhat(y) for y in x["gmv"]], "quangcao": [self._nho_nhat(y) for y in x["quangcao"]], "so_don": None if x["so_don"] is None else int(Decimal(x["so_don"]))}
-        dl |= {"nhom": q["loai"], "so_ngay": q["so_ngay"], **{k: q[k] for k in ("ngay_lech", "ngay_lich_lech", "so_shop", "tu", "den") if k in q}, "bang": q["bang"],
+        dl |= {"nhom": q["loai"], "so_ngay": q["so_ngay"], **{k: q[k] for k in ("ngay_lech", "ngay_lich_lech", "so_shop", "tu", "den", "chua_hien") if k in q}, "bang": q["bang"],
                "dong_mau": [x | {"hang": [y | {"gmv": so(y["tien"], y["gmv"]), "quangcao": so(y["tien"], y["quangcao"]), "so_don": None if y["so_don"] is None else int(Decimal(y["so_don"]))}
                                           for y in x["hang"]]} | ({"lech": [z | {"hang": [y | {"so": so(y["tien"], y["so"]) if z["truong"] in tukiem.TIEN else self._dem(y["so"])} for y in z["hang"]]}
                                                                               for z in x["lech"]]} if "lech" in x else {}) for x in q["dong_mau"]]}
