@@ -469,7 +469,7 @@ def so_lieu(cn, ky: str | None, san: str | None, shop: str | None, hom_nay: str,
         xephang.append(_ten(s) | {"san": s["san"]} | _tien(x.dt, ty) | {
             "so_don": x.so_don, "ads": (ads_shop := _tyle(*c) if t and x.qc and x.dt else None), "thanh": None if x.dt and tien_xh is None else _tyle(max(v or 0, 0), cao) or 0,
             "tamtinh": _tam_huyhoan([x]) + _tam_quangcao([x]) + (_tam_tuan(ky, (x.ban, x.dt)) if ty.doi(x.dt) is not None else []), "tong": _dau_tong(s, ky, x.ban, khoang)}
-            | ({"thieu_tygia": True} if x.qc and x.dt and t is None else {})
+            | ({"thieu_quydoi": True} if x.qc and x.dt and t is None else {})
             | ({"quangcao": _tien(x.qc, ty)} if ads_shop is not None else {}))          # %Ads của shop bấm được: màn cần 02 vế để so khớp (QĐ1092)
 
     thieu, co, khong_so = [], 0, []

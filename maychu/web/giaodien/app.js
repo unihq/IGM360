@@ -8955,7 +8955,7 @@ function bdhNhac(d) {
   const than = thieu ? '' : ds.filter(x => x.tu_thang !== x.thang).map(x => bdhE('tgTruocP', {t: bdhTh(x.thang), u: bdhTh(x.tu_thang), g: bdhGon(Number(x.gia)), c: String(x.cap).split('/').reverse().join('/')})).join('<br>');
   return `<div class="the bdh-nhac" role="status">${bdhI('circle-alert', 'var(--xem)', 18)}<span class="f1"><b>${esc(dau)}</b>${than ? '<br>' + than : ''}</span><button type="button" class="btn btn-phu nho" data-trang="07">${bdhI('calendar', 'var(--chu)')}${bdhE('tgNut')}</button></div>`; }
 const bdhAds = (d, v, thieu = d.tygia.trangthai === 'thieu' && d.the.quangcao.goc.length && d.the.doanhthu.goc.length) => v == null ? bdhE(thieu ? 'thieuTg' : 'chua') : bdhPt(v);
-const bdhAdsShop = (d, x, ghep) => { const s = bdhAds(d, x && x.ads, !!(x && x.thieu_tygia)); return ghep ? (s[0].toLowerCase() + s.slice(1)).replace(/ /g, '\u00a0') : s; };   // chữ %Ads của 01 shop, mọi khổ; `ghep` = đứng sau "%Ads" giữa câu: viết thường, không ngắt cụm (QĐ981, QĐ1092)
+const bdhAdsShop = (d, x, ghep) => { const s = bdhAds(d, x && x.ads, !!(x && x.thieu_quydoi)); return ghep ? (s[0].toLowerCase() + s.slice(1)).replace(/ /g, '\u00a0') : s; };   // chữ %Ads của 01 shop, mọi khổ; `ghep` = đứng sau "%Ads" giữa câu: viết thường, không ngắt cụm (QĐ981, QĐ1092)
 function bdhHang1(d, v) {
   const t = d.the, a = t.doanhthu, q = t.quangcao, h = t.huyhoan, don = n => n == null ? '' : bdhNb(bdhDem(n) + ' đơn');
   const tl = (x, n) => x == null && n == null ? [bdhE('chua'), 0] : [[x == null ? '' : bdhPt(x), don(n)].filter(Boolean).join(' · '), h.goc.length && 'huyhoan'];
