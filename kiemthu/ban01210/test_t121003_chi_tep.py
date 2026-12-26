@@ -35,7 +35,7 @@ class KiemMayChu(NenT804):
         kq = r.json()
         self.assertEqual((kq["hoi"]["noidung"], [t["ten"] for t in kq["hoi"]["tep"]]), ("", ["So_Thu.csv", "Kho_Thu.csv"]))
         cau, kn, tep = self.nhan[0]
-        self.assertEqual((cau, kn), (loidan.CHU_DAN_TEP, loidan.CHU_DAN_TEP))
+        self.assertEqual((cau, kn), (loidan.CHU_DAN_TEP, ""), "chọn kỹ năng theo chữ người dùng gõ, không theo câu dặn")
         self.assertIn("2026-12-14,5", tep["chen"])
         xem = self.api().get("/api/trochuyen/" + kq["hoithoai_id"], headers=HDR).json()
         self.assertEqual((xem["tieude"], xem["tinnhan"][0]["noidung"]), ("So_Thu.csv", ""))

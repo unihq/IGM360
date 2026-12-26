@@ -3096,8 +3096,8 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     0.11.0 PD10–PD12: `nguoi_id` (mã A18, lớp hồ sơ), `ma_luot` (tên tệp lời dặn); Gọi thử không mang lời dặn.
     0.11.0 PD16, PD18, PD19: lượt trò chuyện có `ma_luot` chạy CLI trong thư mục lượt `tam_luot/<ma_luot>/`; `tep` =
     {ds, chen} (danh sách tệp cho Claude, chữ tệp chèn cho Codex) do `trochuyen` ghép. Gọi thử, việc nền: không có cả 02.
-    0.11.0 P8 PD33, PD34: `cau_kn` = câu dùng để chọn kỹ năng đường A (trò chuyện: câu hỏi mới, không gồm lịch sử; trống thì
-    dùng `cau`); Gọi thử không chọn. Lượt được → 01 dòng F04 / kỹ năng đã dùng (cách D: Claude Read; cách A: máy chủ chèn).
+    0.11.0 P8 PD33, PD34: `cau_kn` = câu dùng để chọn kỹ năng đường A (trò chuyện: chữ người dùng gõ, không gồm lịch sử; không
+    truyền thì dùng `cau`; chữ trống = chỉ gửi tệp, không chọn kỹ năng nào – KT-01210-09); Gọi thử không chọn. Lượt được → 01 dòng F04 / kỹ năng đã dùng (cách D: Claude Read; cách A: máy chủ chèn).
     0.11.0 P19 PD81: lượt chạy tiếp sau khi bấm duyệt – `luot_goc` (thư mục lượt GỐC, R2, K2), `nguon_tiep` (CHỈ nguồn H14,
     bỏ qua thứ tự / ghim / chuyển nguồn – R3, R4), `ma_phien` (`--resume`, câu rỗng – D2). Lượt hoãn chờ duyệt trả thêm
     `cho_duyet` {tool_use_id, ten, thamso, ma_phien} (PD79) – `ma_phien` chỉ để `trochuyen` ghi H14, không ra API.
@@ -3105,7 +3105,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     năng (`_chon_kn`), không khai công cụ đọc kỹ năng (`_co_kn_cc`); phần cố định (lõi + danh sách + hồ sơ) giữ nguyên (QĐ617).
     0.11.0 P13 T3-01: `lichsu` = gói lịch sử thuần của lượt trò chuyện (`lichsu.doc_goi` + `hoi`, `n_ts`) – `_thu` dựng lại
     câu theo từng nguồn; kết quả được mang `lichsu` {N, tran, nen, bo_den_luot, cua_so, co_congcu, cuoc_nen}.
-    0.11.0 P13 T3-07: PD43 – lượt trò chuyện chỉ gửi 02 công cụ web khi câu hỏi mới (`cau_kn`, trống thì `cau`) cần tra web
+    0.11.0 P13 T3-07: PD43 – lượt trò chuyện chỉ gửi 02 công cụ web khi câu hỏi mới (`cau_kn`, không truyền thì `cau`) cần tra web
     (`loc_cau.can_tra_web`, không chắc thì gửi); PD44 – `muc_cuoc` = mức suy nghĩ cuộc đã chọn (H07, giữ cho mọi câu), chưa
     chọn mà câu đơn giản → mức thấp; lượt chạy tiếp sau duyệt (`ma_phien`) không gắn mức. Kết quả mang `token_vao` (7b).
     0.11.0 P17 T8-07 PD63 (bảng 6, QĐ441): `muc_thap` = lượt việc nền gợi ý câu tiếp chạy ở mức suy nghĩ THẤP NHẤT của nguồn
@@ -3119,8 +3119,9 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     bo_qua, ghim_hong, nghi, nghi_mh, het_dau = [], None, {}, {}, None
     sem = _cho_phep()
     la_tc = loai_viec == "trochuyen" and not chi_nguon_id
-    tra_web = _TRA_WEB.set(la_tc and loc_cau.can_tra_web(cau_kn or cau))   # QĐ195: chỉ trò chuyện của anh; PD43 (QĐ563)
-    muc = _MUC.set(_muc_goi(cau_kn or cau, muc_cuoc, thumuc, loai_viec, chi_nguon_id, muc_thap, ma_phien))   # PD44; PD63; T10-13
+    cau_kn = cau if cau_kn is None else cau_kn
+    tra_web = _TRA_WEB.set(la_tc and loc_cau.can_tra_web(cau_kn))   # QĐ195: chỉ trò chuyện của anh; PD43 (QĐ563)
+    muc = _MUC.set(_muc_goi(cau_kn, muc_cuoc, thumuc, loai_viec, chi_nguon_id, muc_thap, ma_phien))   # PD44; PD63; T10-13
     tk_nh = _NHANH.set(nhanh is True if la_tc else None)   # T8-06: QĐ453 chỉ Trò chuyện (việc nền, Gọi thử: None)
     as_nen = _AS_NEN.set(None if la_tc or chi_nguon_id else {} if muc_thap else {"giu_muc": True} if chi_chu else None)   # T8-07 RA-T807-1 B; T129-H2
     tr = _TRA_TOIDA.set(tra_toida)
@@ -3129,7 +3130,7 @@ def goi(cau: str, *, viecnen_id=None, chi_nguon_id=None, loai_viec=None, mohinh_
     tm = _THUMUC_LUOT.set(loidan.thumuc_luot(luot_goc or ma_luot, thumuc) if la_tc and (luot_goc or ma_luot) else None)   # PD16; PD81 R2
     tiep = _TIEP.set({"ma_phien": ma_phien} if la_tc and ma_phien else None)   # PD81 D2
     dk = _TEP.set(tep if la_tc else None)   # PD18, PD19
-    kn = _KN_A.set(None if chi_nguon_id or bo_kynang else _chon_kn(cau_kn or cau, thumuc))   # PD34 (A); PD12: Gọi thử không; PD41
+    kn = _KN_A.set(None if chi_nguon_id or bo_kynang else _chon_kn(cau_kn, thumuc))   # PD34 (A); PD12: Gọi thử không; PD41
     cc = _KN_CC.set(_co_kn_cc(thumuc) if la_tc and not bo_kynang and _NGHE.get() is not None else None)   # P22 PD119; PD41
     ht = _HOITHOAI.set(hoithoai_id)   # PD35: nguồn chuông lượt bị chặn
     lsv = _LICHSU.set(lichsu if la_tc and not ma_phien else None)   # P13 T3-01

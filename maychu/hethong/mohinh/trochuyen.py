@@ -1021,7 +1021,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 # T124-12 (QĐ841, QĐ196): hướng dẫn + danh sách tài liệu / link của thư mục cuộc – mọi lượt
                 them["khung_thumuc"] = khungthumuc.khoi(lt.hoithoai_id, lt.nguoidung_id, thumuc)
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
-                            ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung") or (ls or {}).get("hoi"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
+                            ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung") or "", **them,   # PD34: chọn kỹ năng theo chữ người dùng gõ, chỉ gửi tệp thì trống (KT-01210-09); P19 PD81
                             hoithoai_id=lt.hoithoai_id, mohinh_id=mohinh_id)   # PD35: nguồn chuông   # CDA (1): không viecnen_id; PD10, PD11
         except congai.DaDung as e:   # nền TC46: ghi phần chữ đã có
             cn = ketnoi.mo("Bot", thumuc)

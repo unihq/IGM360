@@ -150,7 +150,7 @@ CHU_DAN_CHONNHANH = (
 # như mã gốc `dashboard/app.js` 2213–2227 `tinDocFile` (than trống → thêm câu dặn), đổi ý: nói ngắn tệp có gì rồi hỏi.
 CHU_DAN_TEP = (
     "(Người dùng chỉ gửi tệp đính kèm, chưa gõ câu nào. Đọc tệp, tóm tắt ngắn trong tệp có gì, rồi kết thúc bằng đúng 01 câu hỏi người"
-    " dùng muốn làm gì với tệp, kèm khối nút chọn nhanh 02–04 lựa chọn hợp với nội dung tệp. Chưa làm việc nào khác.)")
+    " dùng muốn làm gì với tệp, kèm khối nút chọn nhanh 02–04 lựa chọn hợp với nội dung tệp. Không dùng kỹ năng nào, chưa làm việc nào khác.)")
 CHU_DAN_TC = CHU_DAN_KYNANG + "\n\n" + CHU_DAN_CHONNHANH   # phần dặn riêng lượt trò chuyện: K19 rồi câu dặn chọn nhanh
 
 THU = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật")   # như mã gốc `server/main.py` 37093
