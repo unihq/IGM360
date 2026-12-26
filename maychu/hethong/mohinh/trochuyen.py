@@ -557,6 +557,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         raise
     finally:
         cn.close()
+    # Phần lấy từ mã nguồn bên thứ ba (commit 40774792; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md): `tinDocFile`, viết lại
     goi_ls.update(hoi=noidung or loidan.CHU_DAN_TEP, n_ts=n_ts)
     # Câu dựng theo mức thận trọng 258.400 (nguồn chưa chọn); `congai._thu` dựng lại theo nguồn đang thử (CDA PTD-23 10 (4))
     cau = lichsu.dung_lichsu(goi_ls, None, {"cua_so": lichsu.CUA_SO_THIEU}, False)["chu"]
