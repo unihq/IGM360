@@ -19,7 +19,12 @@ class KiemShopTrung(NenBMC):
         self.sp, self.tt = (self.post("/kenh", {"ten": t, "loai": l})["id"] for t, l in (("Shopee", "shopee"), ("TikTok Shop", "tiktokshop")))
 
     def them(self, ten="Shop A", kenh=None, tien="MYR"):
-        return self.post("/shop", {"ten": ten, "kenh_id": kenh or self.sp, "tien_ma": tien})
+        than = {"ten": ten, "kenh_id": kenh or self.sp, "tien_ma": tien}
+        r = self.c.post("/api/bomachung/shop", json=than, headers={"X-IGM360": "1"})
+        if r.status_code == 409 and r.json()["detail"]["loi"] == "ten_gan_giong":          # QĐ874, QĐ1095: tên gần giống thì hỏi, người thêm bấm "Vẫn thêm"
+            return self.post("/shop", than | {"da_hoi": [x["ma"] for x in r.json()["detail"]["ds"]]})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
 
     def sua(self, x, ma=200, kieu="loigo", pb=1, **doi):
         them = {"tu_ngay": "2030-01-01"} if kieu == "tungay" else {}

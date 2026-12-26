@@ -21,6 +21,7 @@ import sqlite3
 import threading
 import time
 import unicodedata
+from collections import Counter
 
 from maychu.dulieu import dsmorong, ketnoi, maso, muigio, phienban, songuoi
 
@@ -190,6 +191,81 @@ def _shop_trung(cn, moi: dict, ma: str | None = None) -> None:
             raise LoiBMC("shop_trung", 409, ten=nay[0])
 
 
+# ---------- so chữ, so theo mã (0.12.10 T1210-11; QĐ874, QĐ1094, QĐ1095, QĐ1116) ----------
+# Màn dùng cùng quy tắc: `bmcGap`, `bmcGapTen` trong khối <BMC> của app.js.
+
+def _bo_dau(s) -> str:
+    s = unicodedata.normalize("NFD", str(s or "").lower().replace("đ", "d"))
+    return unicodedata.normalize("NFC", "".join(c for c in s if not "\u0300" <= c <= "\u036f"))
+
+
+def _gap(s) -> str:
+    return "".join(c for c in _bo_dau(s) if unicodedata.category(c)[0] in "LNM")
+
+
+def gap_ma(s) -> str:
+    """Mã, barcode: bỏ dấu câu, khoảng trắng, hoa thường, dấu tiếng Việt; giữ chữ, số của mọi thứ tiếng. Bỏ xong ra rỗng thì giữ nguyên chữ."""
+    return _gap(s) or str(s or "")
+
+
+def _tu(s) -> Counter:
+    """Các từ của 01 tên: chữ và số tách riêng, số lẻ giữ nguyên."""
+    s = "".join(c if c in ".," or unicodedata.category(c)[0] in "LNM" else " " for c in _bo_dau(s))
+    return Counter(x.replace(",", ".") for x in re.findall(r"\d+(?:[.,]\d+)*|[^\s\d.,]+", s))
+
+
+def ten_gan_giong(a, b) -> bool:
+    """QĐ874: 02 tên giống hệt sau khi gập như mã, hoặc tên ngắn có từ 02 từ, đủ mặt trong tên dài, tên dài thừa tối đa 01 từ (không kể thứ tự)."""
+    if gap_ma(a) == gap_ma(b):
+        return True
+    ngan, dai = sorted((_tu(a), _tu(b)), key=lambda t: t.total())
+    return ngan.total() >= 2 and dai.total() - ngan.total() <= 1 and not ngan - dai
+
+
+def _hoi_ten(cn, bang: str, ten: str, da_hoi) -> None:
+    """Tên gần giống mã đã có, kể cả mã ngừng dùng: hỏi, người thêm quyết. `da_hoi` = các mã người thêm đã thấy ở câu hỏi trước."""
+    ds = {}
+    for ma, cu in cn.execute(f"SELECT ma, ten FROM {bang} WHERE hieuluc_den IS NULL OR hieuluc_den > ? ORDER BY ma, phienban", (muigio.hom_nay(),)):
+        if ma not in ds and ten_gan_giong(ten, cu):
+            ds[ma] = cu
+    if set(ds) - {str(x) for x in (da_hoi if isinstance(da_hoi, list) else ())}:
+        raise LoiBMC("ten_gan_giong", 409, ds=[{"ma": m, "ten": t} for m, t in ds.items()])
+
+
+_TRO_MA = {"shop_id": "shop", "combo_id": "sku", "sku_id": "sku"}
+
+
+def _cung_ma(cot: str, gt) -> tuple[str, list]:
+    """Điều kiện "cùng mã": mỗi lần "Thay đổi từ ngày" mã có thêm 01 `id`, nên cột trỏ danh mục so theo mã, không so theo `id`."""
+    if gt is None or cot not in _TRO_MA:
+        return f"{cot} IS ?", [gt]
+    b = _TRO_MA[cot]
+    return f"{cot} IN (SELECT id FROM {b} WHERE ma = (SELECT ma FROM {b} WHERE id = ?))", [gt]
+
+
+def _hoi_ma_ngoai(cn, dong: dict, da_hoi) -> None:
+    """Mã ngoài chỉ khác cách viết với mã đang ghép (hoặc ghép từ ngày sau) mặt hàng khác, cùng nguồn, cùng shop: hỏi. Không hỏi khi 02 mã đã từng cùng hiệu lực
+    mà ghép khác nhau (người dùng đã trả lời), khi ghép cùng mặt hàng, với loại shop. `da_hoi` = các [mã ngoài, loại, mã] đã thấy ở câu hỏi trước."""
+    if dong["doituong_loai"] == "shop":
+        return
+    dk, ts = _cung_ma("shop_id", dong.get("shop_id"))
+    goc, hn = gap_ma(dong["ma_ngoai"]), muigio.hom_nay()
+    vat = lambda d: (A10_BANG.get(d["doituong_loai"], "nguoi"), d["doituong_id"])
+    ds = [d for d in _dict(cn, f"SELECT * FROM ghep_mangoai WHERE nguon IS ? AND {dk} AND doituong_id IS NOT NULL AND doituong_loai <> 'shop' ORDER BY hieuluc_tu, rowid", (dong["nguon"], *ts))
+          if gap_ma(d["ma_ngoai"]) == goc]
+    minh = [d for d in ds if d["ma_ngoai"] == dong["ma_ngoai"]]
+    chung = lambda a, b: (b["hieuluc_den"] is None or a["hieuluc_tu"] < b["hieuluc_den"]) and (a["hieuluc_den"] is None or b["hieuluc_tu"] < a["hieuluc_den"])
+    da_tra = {d["ma_ngoai"] for d in ds for m in minh if vat(d) != vat(m) and chung(d, m)}
+    gan = [d for d in ds if d["ma_ngoai"] != dong["ma_ngoai"] and d["ma_ngoai"] not in da_tra and vat(d) != vat(dong)
+           and (d["hieuluc_den"] is None or d["hieuluc_den"] > max(hn, dong["hieuluc_tu"]))]
+    thay = {tuple(map(str, x)) for x in (da_hoi if isinstance(da_hoi, list) else ()) if isinstance(x, list)}
+    if any((d["ma_ngoai"], d["doituong_loai"], d["doituong_id"]) not in thay for d in gan):
+        ten = lambda d: _ten_ma(cn, "nguoi", d["doituong_id"]) if d["doituong_loai"] == "nguoi" else _ten_theo_ma(cn, A10_BANG[d["doituong_loai"]], d["doituong_id"])
+        raise LoiBMC("ma_gan_giong", 409, ma_ngoai=dong["ma_ngoai"], chon=ten(dong)[0], ds=[
+            {"ma_ngoai": d["ma_ngoai"], "loai": d["doituong_loai"], "id": d["doituong_id"], "ma": ten(d)[0], "ten": ten(d)[1],
+             "tu": d["hieuluc_tu"] if d["hieuluc_tu"] > hn else None} for d in gan])
+
+
 def _loi_csdl(e: Exception) -> LoiBMC:
     """Lưới an toàn trong lược đồ (danh sách mở rộng, CHECK) chặn → 422; chồng lấn hiệu lực → 409."""
     if isinstance(e, phienban.LoiPhienBan) and "chồng lấn" in str(e):
@@ -249,18 +325,17 @@ def _dong(cn, bang: str, id_: str) -> dict:
     return ds[0]
 
 
-_CHUA_GHEP = ("SELECT g.* FROM ghep_mangoai g WHERE g.rowid = (SELECT x.rowid FROM ghep_mangoai x WHERE x.nguon IS g.nguon"
-              " AND x.shop_id IS g.shop_id AND x.ma_ngoai IS g.ma_ngoai ORDER BY x.hieuluc_tu DESC, x.tao_luc DESC LIMIT 1)"
-              " AND NOT EXISTS (SELECT 1 FROM ghep_mangoai y WHERE y.nguon IS g.nguon AND y.shop_id IS g.shop_id"
-              " AND y.ma_ngoai IS g.ma_ngoai AND y.doituong_id IS NOT NULL AND y.hieuluc_tu <= ?"
-              " AND (y.hieuluc_den IS NULL OR y.hieuluc_den > ?))")
-
-
 def chua_ghep(cn) -> list[dict]:
-    """Mã ngoài chưa ghép (QĐ873 (2), CPO tự quyết; CDA phiếu 26 mục 5): cặp (nguồn, shop, mã ngoài) có trong A10 mà không
-    còn dòng nào đang hiệu lực hôm nay có `doituong_id`; mỗi cặp 01 dòng (dòng mới nhất). Từ 0.12.8 cộng mã B03 chưa có ở A10."""
-    hn = muigio.hom_nay()
-    return _dict(cn, _CHUA_GHEP + " ORDER BY g.ma_ngoai", (hn, hn))
+    """Mã ngoài chưa ghép (QĐ873 (2), CPO tự quyết; CDA phiếu 26 mục 5): bộ (nguồn, mã shop, mã ngoài) có trong A10 mà không
+    còn dòng nào đang hiệu lực hôm nay có `doituong_id`; mỗi bộ 01 dòng (dòng mới nhất). Từ 0.12.8 cộng mã B03 chưa có ở A10."""
+    hn, shop = muigio.hom_nay(), dict(cn.execute("SELECT id, ma FROM shop"))
+    moi, co = {}, set()
+    for d in _dict(cn, "SELECT * FROM ghep_mangoai ORDER BY hieuluc_tu DESC, tao_luc DESC"):
+        k = d["nguon"], shop.get(d["shop_id"]), d["ma_ngoai"]
+        moi.setdefault(k, d)
+        if d["doituong_id"] is not None and d["hieuluc_tu"] <= hn and (d["hieuluc_den"] is None or d["hieuluc_den"] > hn):
+            co.add(k)
+    return sorted((d for k, d in moi.items() if k not in co), key=lambda d: d["ma_ngoai"] or "")
 
 
 _BANG_DT = {"sku": "sku", "combo": "sku", "taikhoan": "taikhoan", "kho": "kho", "shop": "shop", "nguoi": "nguoi"}
@@ -337,7 +412,7 @@ def tong_hop() -> dict:
             so[k] = cn.execute(f"SELECT COUNT(DISTINCT ma) FROM {bang}").fetchone()[0]
         for k, (bang, *_x) in GHEP.items():
             so[k] = cn.execute(_dang_hl(bang), (hn, hn)).fetchone()[0]
-        so[GIAVON] = cn.execute("SELECT COUNT(DISTINCT sku_id) FROM giavon_chiec WHERE loai_gia = 'tam'").fetchone()[0]
+        so[GIAVON] = cn.execute("SELECT COUNT(DISTINCT s.ma) FROM giavon_chiec g JOIN sku s ON s.id = g.sku_id WHERE g.loai_gia = 'tam'").fetchone()[0]
         sku = [d for d in (_dang(cn, "sku", r[0]) for r in cn.execute("SELECT DISTINCT ma FROM sku")) if d]
         ds = {k: [x for x in dsmorong.doc(cn, k) if isinstance(x, str) and "*" not in x] for k in DS_CHON}
         return {"so": so, "sku_dung": sum(1 for d in sku if d.get("trangthai") == "dung"), "sku_tong": len(sku),
@@ -370,9 +445,10 @@ def danh_sach(ten: str, tim: str | None = None, trangthai: str | None = None) ->
     if trangthai in ("dung", "ngung"):
         ds = [d for d in ds if d.get("trangthai") == trangthai]
     if tim:
-        t = tim.strip().casefold()
-        ds = [d for d in ds if any(t in str(d.get(k) or "").casefold()
-                                   for k in ("ma", "ten", "barcode", "ma_ngoai", "sku_ma", "sku_ten", "doituong_ma", "doituong_ten"))]
+        gon = gap_ma if _gap(tim) else str          # chữ tìm toàn dấu câu: so nguyên chữ
+        m, t = gon(tim.strip()), _bo_dau(tim.strip())
+        ds = [d for d in ds if any(m in gon(d.get(k) or "") for k in ("ma", "barcode", "ma_ngoai", "sku_ma", "doituong_ma", "combo_ma"))
+              or any(t in _bo_dau(d.get(k)) for k in ("ten", "sku_ten", "doituong_ten", "combo_ten"))]
     return {"ds": ds, "tong": len(ds), **them}
 
 
@@ -477,7 +553,9 @@ def them(ten: str, dl: dict, nguoi: dict) -> dict:
     duoc = tuple(c for c in (*loigo, *tungay) if c not in ("tinhtrang", "ngay_nghiviec")) + ("hieuluc_tu",)
     if ten == "nhanvien":
         duoc += ("nguoi_id",)
-    dong = _nhan(dl or {}, duoc)
+    dl = dict(dl or {})
+    da_hoi = dl.pop("da_hoi", None)
+    dong = _nhan(dl, duoc)
     if "ten" not in dong:
         raise LoiBMC("sai_truong", 422, truong="ten")
     if ten == "sku" and not dong.get("loai"):   # CDA L6 bổ sung (QĐ48): thêm SKU bắt buộc khai loại
@@ -487,14 +565,15 @@ def them(ten: str, dl: dict, nguoi: dict) -> dict:
         with phienban.giao_dich(cn):
             dong = _kiem_dong(cn, bang, dong)
             dong["hieuluc_tu"] = _ngay(dong["hieuluc_tu"], "sai_truong") if dong.get("hieuluc_tu") else muigio.hom_nay()
+            if ten == "shop":
+                _shop_trung(cn, dong)
+            _hoi_ten(cn, bang, dong["ten"], da_hoi)
             if ten == "nhanvien":   # CDA L3 (QĐ108, QĐ98): chọn hoặc tạo A18 trong cùng giao dịch, `nguoi_id` bắt buộc
                 if dong.get("nguoi_id"):
                     if not cn.execute("SELECT 1 FROM nguoi WHERE id = ?", (dong["nguoi_id"],)).fetchone():
                         raise LoiBMC("sai_truong", 422, truong="nguoi_id")
                 else:
                     dong["nguoi_id"] = songuoi.them(cn, dong["ten"], "nhanvien", str(nguoi["khai"]))["id"]
-            if ten == "shop":
-                _shop_trung(cn, dong)
             ma = _so_ke(cn, bang, rong)
             dong.update(ma=ma, nguoi_khai=str(nguoi["khai"]))
             if ten == "sku":
@@ -624,10 +703,10 @@ def xoa(ten: str, id_: str, nguoi: dict) -> dict:
 # ---------- ghi: bảng ghép, giá vốn tạm ----------
 
 def _chong_lan_ghep(cn, bang: str, khoa: dict, tu: str, den: str | None, tru_id: str | None = None) -> bool:
-    dk = " AND ".join(f"{k} IS ?" for k in khoa)
-    sql = (f"SELECT 1 FROM {bang} WHERE {dk} AND (hieuluc_den IS NULL OR hieuluc_den > ?)"
+    dk = [_cung_ma(k, v) for k, v in khoa.items()]
+    sql = (f"SELECT 1 FROM {bang} WHERE {' AND '.join(x for x, _ in dk)} AND (hieuluc_den IS NULL OR hieuluc_den > ?)"
            " AND (? IS NULL OR hieuluc_tu < ?)")
-    ts = [*khoa.values(), tu, den, den]
+    ts = [*(v for _, t in dk for v in t), tu, den, den]
     if tru_id:
         sql += " AND id <> ?"
         ts.append(tru_id)
@@ -659,7 +738,7 @@ def _khoa_ben(cn, loai: str, gt) -> str:
 def them_ghep(ten: str, dl: dict, nguoi: dict) -> dict:
     bang, duoc, khoa = GHEP[ten]
     tu_sinh = bool((dl or {}).get("tu_sinh")) if ten == "barcode" else False
-    dong = _nhan({k: v for k, v in (dl or {}).items() if k != "tu_sinh"}, (*duoc, "hieuluc_tu"))
+    dong = _nhan({k: v for k, v in (dl or {}).items() if k not in ("tu_sinh", "da_hoi")}, (*duoc, "hieuluc_tu"))
     cn = _mo()
     try:
         with phienban.giao_dich(cn):
@@ -674,8 +753,9 @@ def them_ghep(ten: str, dl: dict, nguoi: dict) -> dict:
                     if not re.fullmatch(r"\d{8,14}", str(dong.get("barcode") or "")):
                         raise LoiBMC("sai_truong", 422, truong="barcode")
                     dong["nguon"] = "nhacungcap"
-                khac = cn.execute("SELECT 1 FROM barcode WHERE barcode = ? AND sku_id <> ? AND (hieuluc_den IS NULL"
-                                  " OR hieuluc_den > ?) LIMIT 1", (dong["barcode"], dong["sku_id"], dong["hieuluc_tu"])).fetchone()
+                dk, ts = _cung_ma("sku_id", dong["sku_id"])
+                khac = cn.execute(f"SELECT 1 FROM barcode WHERE barcode = ? AND NOT {dk} AND (hieuluc_den IS NULL"
+                                  " OR hieuluc_den > ?) LIMIT 1", (dong["barcode"], *ts, dong["hieuluc_tu"])).fetchone()
                 if khac:
                     raise LoiBMC("barcode_trung", 409)
             elif ten == "combo":
@@ -697,6 +777,8 @@ def them_ghep(ten: str, dl: dict, nguoi: dict) -> dict:
             k = {c: dong.get(c) for c in khoa}
             if _chong_lan_ghep(cn, bang, k, dong["hieuluc_tu"], None):
                 raise LoiBMC("chong_lan_hieuluc", 409)
+            if ten == "mangoai":
+                _hoi_ma_ngoai(cn, dong, (dl or {}).get("da_hoi"))
             dong.update(id=maso.tao(), nguoi_khai=str(nguoi["khai"]), tao_luc=_bay_gio())
             cot = list(dong)
             try:
@@ -752,12 +834,14 @@ def them_giavon(dl: dict, nguoi: dict) -> dict:
             except ValueError:
                 raise LoiBMC("sai_truong", 422, truong="tien_ma") from None
             tu = _ngay(dong["hieuluc_tu"], "sai_truong") if dong.get("hieuluc_tu") else muigio.hom_nay()
-            dang = cn.execute("SELECT id, hieuluc_tu, gia_chiec FROM giavon_chiec WHERE sku_id = ? AND loai_gia = 'tam'"
-                              " AND hieuluc_den IS NULL ORDER BY hieuluc_tu DESC LIMIT 1", (dong["sku_id"],)).fetchone()
+            dk, ts = _cung_ma("sku_id", dong["sku_id"])
+            chua_dong = cn.execute(f"SELECT id, hieuluc_tu, gia_chiec FROM giavon_chiec WHERE {dk} AND loai_gia = 'tam'"
+                                   " AND hieuluc_den IS NULL ORDER BY hieuluc_tu DESC", ts).fetchall()          # dữ liệu cũ có thể còn 02 giá chưa đóng: đóng hết
+            dang = chua_dong[0] if chua_dong else None
             if dang and (dang[1] or "") >= tu:
                 raise LoiBMC("tu_ngay_sai", 422)
-            if dang:
-                cn.execute("UPDATE giavon_chiec SET hieuluc_den = ? WHERE id = ?", (tu, dang[0]))
+            for d in chua_dong:
+                cn.execute("UPDATE giavon_chiec SET hieuluc_den = ? WHERE id = ?", (tu, d[0]))
             moi = {"id": maso.tao(), "sku_id": dong["sku_id"], "loai_gia": "tam", "phuongphap": "nhaptay", "gia_chiec": g,
                    "tien_ma": dong.get("tien_ma"), "nguoi_khai": str(nguoi["khai"]), "hieuluc_tu": tu, "tinh_luc": _bay_gio()}
             cot = list(moi)
@@ -796,6 +880,8 @@ def hoan_tac(ten: str, dieuchinh_id: str, nguoi: dict) -> dict:
                     if ten in DM:
                         phienban.them(cn, bang, d)
                     else:
+                        if _chong_lan_ghep(cn, bang, {x: d.get(x) for x in GHEP[ten][2]}, d["hieuluc_tu"], d["hieuluc_den"]):          # mã đã được ghép lại sau khi xóa
+                            raise LoiBMC("chong_lan_hieuluc", 409)
                         cot = list(d)
                         cn.execute(f"INSERT INTO {bang} ({', '.join(cot)}) VALUES ({', '.join('?' for _ in cot)})",
                                    [d[k] for k in cot])
