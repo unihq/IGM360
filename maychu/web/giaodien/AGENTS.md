@@ -4,7 +4,7 @@ Tệp này dùng cho `logo` (không có tệp riêng, QĐ269).
 
 ## 1. Vai thư mục
 
-Giao diện 01 trang: `index.html` (khung, CSS), `app.js` (vẽ màn, gọi `/api`), `icon.js` (tên màn, icon), `chedo.js` (chế độ màu Sáng, Tối, Theo hệ thống; nạp trước khi vẽ), `dangnhap3d.css` (đồ họa trang đăng nhập, 0.8.9), `logo` (logo gốc của hãng ngoài và logo riêng IGM360: `igm360_bieutuong.svg`, `igm360_ngang.svg`, `favicon.ico`, `igm360_180.png` – chép nguyên tệp bộ logo đã duyệt QĐ342, QĐ345).
+Giao diện 01 trang: `index.html` (khung, CSS), `app.js` (vẽ màn, gọi `/api`), `icon.js` (tên màn, icon), `chedo.js` (chế độ màu Sáng, Tối, Theo hệ thống; nạp trước khi vẽ), `dangnhap3d.css` (đồ họa trang đăng nhập, 0.8.9), `logo` (logo gốc của hãng ngoài và logo riêng IGM360: `igm360_bieutuong.svg`, `igm360_ngang.svg`, `igm360_ngang_toi.svg`, `favicon.ico`, `igm360_180.png` – chép nguyên tệp bộ logo đã duyệt QĐ342, QĐ345).
 
 ## 2. Đọc gì trước
 
@@ -34,7 +34,7 @@ Giao diện 01 trang: `index.html` (khung, CSS), `app.js` (vẽ màn, gọi `/ap
 
 ## 4. Được chứa / không được chứa
 
-- Được: `index.html`, `app.js`, `icon.js`, `dangnhap3d.css`, ảnh logo trong `logo`.
+- Được: `index.html`, `app.js`, `icon.js`, `chedo.js`, `dangnhap3d.css`, ảnh nền `phongnen_toi_doc.jpg`, `phongnen_toi_ngang.jpg`, ảnh logo trong `logo`.
 - Không: ảnh chụp dữ liệu thật, phông chữ, thư viện tải ngoài.
 
 ## 5. Quyết định đã chốt – không tự đảo
