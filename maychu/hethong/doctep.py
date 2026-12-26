@@ -199,6 +199,8 @@ def tom_lo(ds: list[tuple[str, str, str]], p: dict, thumuc: Path | None = None) 
             v = {"viec": r[0], **dict(zip(_TOM, r[1:]))} if r else None
             if v:
                 v["con"], v["cho"] = json.loads(v["con"] or "[]"), json.loads(v["cho"] or "[]")
+                if tt == "xong" and any(x["ma"] == "CH2" for x in v["cho"]):
+                    v["cho"] = _chua_ghi(v["cho"], *(json.loads(y or "{}") for y in _viec_moi(cn, lo, "json_extract(ketqua_json, '$.ghi[0].tl.traloi'), json_extract(ketqua_json, '$.tudo')")))
             t, ly = _tinh_trang(tt, bam, v, p)
             if v and v["shop"] != bam_shop and tt != "xong" and t in ("hoi", "cho_xacnhan", "xem"):       # Bộ mã chung vừa đổi: đếm lại câu, mỗi lần đổi 01 lượt
                 viec, kq = _viec_moi(cn, lo, "id, ketqua_json")
@@ -343,7 +345,8 @@ def ket_qua(lo: str, p: dict, thumuc: Path | None = None, sua: dict | None = Non
     con = [_cau_da(q | {"so_dong": xemso._Xem.dem_hang([kq["xong"][j] for j in q.get("cung") or [i] if j in kq["xong"]])}, t | {"con_lai": q["so_dong"]}, kq["xong"][i]["dulieu"]) if (t := tl.get(i := q["id"]) or {}).get("td") else q | {"con_lai": q["so_dong"]} for q in x["cau"]]
     ra["cau"] = [{"con_lai": 0} | {k: v for k, v in c.items() if k not in ("dau", "dau_cung", "cac_hang")} | {"ai": _y_ai(kq, c)} for c in (*da, *ra.pop("cau_da"), *con)]
     cho = xemso.gop_cho(ra.pop("hang_cho"), ra["cau"], ra["bao"])
-    ra["cho"] = luu if t == "da_ghi" and not ra["nhap"] and (luu := (next(iter(kq.get("ghi") or ()), None) or {}).get("cho")) is not None else cho          # tệp đã ghi: đúng phần chờ của lần ghi đó, như danh sách lần nạp
+    ra["cho"] = luu if t == "da_ghi" and not ra["nhap"] and (luu := (next(iter(kq.get("ghi") or ()), None) or {}).get("cho")) is not None else cho
+    ra["cho"] = _chua_ghi(ra["cho"], kq["traloi"], kq.get("tudo"))          # tệp đã ghi: đúng phần chờ của lần ghi đó, như danh sách lần nạp
     if nhap:                                  # câu trả lời lại chưa ghi: kèm câu trả lời của lần ghi trước, để màn nêu cả hai (QĐ926 điểm 2)
         cu = _tl_ghi(kq, ra["da_ghi"]["luc"])["traloi"]
         for c in ra["cau"]:
@@ -613,6 +616,15 @@ def _ten_dung(kq: dict) -> dict[str, str]:
 def tl_nay(kq: dict) -> dict:
     """Mọi câu trả lời đang có của lô, dạng lưu cùng lần ghi."""
     return {"traloi": kq["traloi"], "tl_cu": kq.get("tl_cu") or {}} | ({"ten_mo": kq["ten_mo"]} if kq.get("ten_mo") else {})
+
+
+def _chua_ghi(cho: list, traloi: dict | None, tudo: dict | None) -> list:
+    """Trong các phần đang chờ, đánh dấu `chua_ghi` cho khoản phần mềm chưa có chỗ ghi (QĐ956); còn lại là chờ xác nhận (QĐ957). Màn 01 tệp và danh sách lần nạp dùng chung."""
+    tl, ra = xemso.dang_dung(traloi), []
+    for x in cho:
+        go = [y for t in (tl.get(x["cau"]) or {}).get("td") or () for y in ((tudo or {}).get(t["id"]) or {}).get("thaotac") or () if y["ma"] == "de_cho"] if x["ma"] == "CH2" and x.get("so_cau", 1) == 1 else []
+        ra.append(x | ({"chua_ghi": True} if go and all(y.get("ly") == "chua_co_cho" for y in go) and sum(y["so_dong"] for y in go) >= x["so_dong"] else {}))
+    return ra
 
 
 def _tl_ghi(kq: dict, luc: str | None) -> dict | None:

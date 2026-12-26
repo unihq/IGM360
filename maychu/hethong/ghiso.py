@@ -698,6 +698,7 @@ class SoSanh:
         self.chuyen = self._mot_kieu(con)
         self.tra_lai += [Cu(f"ve:{i}:{s}:{n}:{f}", "", s, n, f, t, so, i, False, None) for i, _, s, n, f, (t, so), _ in self.o_ve]          # chỉ để tính, để hiện; ghi bằng `_ghi_ve`
         co = {(c.shop, c.ngay, _la_qc(c.truong)) for c in (*con, *self.tra_lai)} | {(s, n, _la_qc(f)) for (s, n), o in self.tep.items() for f in o["gt"]}
+        self.co_ban = {(s, n) for s, n, qc in co if not qc}
         self.thang = _doi_nguon(cn, [c for c in kho if c.con], self._sau(con), muigio.hom_nay(thumuc), thumuc, lo, self._cham(), khoang=khoang_tep(x))
         self.doi_tong = self._tong_du(x, [c for c in kho if c.con])
         self.trong = _lo_khac(cn, lo, {(c.shop, c.ngay, _la_qc(c.truong)) for c in self.bo_lo} - co, thumuc) if self.bo_lo else {}
@@ -975,7 +976,7 @@ class SoSanh:
         # lô này thôi giữ số của ngày đó, báo cáo trống, mà tệp khác đã ghi cũng có số: muốn lấy thì ghi lại tệp kia
         ngay = {}
         for i, (x, ds) in sorted(self.trong.items(), key=lambda y: (y[1][0] or {"luc": ""})["luc"]):
-            ngay |= {(s, n): {"shop": s, "ten": self._ten(s), "ngay": n, "lo": i, "tep": x["ten"]} for s, n, _ in ds if x}
+            ngay |= {(s, n): {"shop": s, "ten": self._ten(s), "ngay": n, "lo": i, "tep": x["ten"]} for s, n, _ in ds if x and (s, n) not in self.co_ban}          # ngày có số bán thì không báo (QĐ1087)
         if ngay:
             ra.append({"ma": "ngay_trong", "so": len(ngay), "them": {"dong": [ngay[k] for k in sorted(ngay, key=lambda k: (k[1], k[0]))[:MAU_BAO]]}})
         if self.doi_tong:           # Kho sạch đã đủ số từng ngày: tổng trong tệp chỉ để so, không ghi
