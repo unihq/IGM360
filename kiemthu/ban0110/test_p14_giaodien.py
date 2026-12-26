@@ -453,7 +453,7 @@ class KiemLuotAC5b(unittest.TestCase):   # QA LUOTA-C5B (ee4ab60) KT-0110-C5B-01
 @unittest.skipUnless(CO_NODE, "máy không có node")
 class KiemT507Gd(unittest.TestCase):   # QĐ727 T5-07 giao diện – chữ / bản vẽ TẠM CDO T507-CHU-TL (Danhsach mục 1k T507-1…6, 74.Banve_Luutru_Daxoa/2.Anh_T507)
     T507 = {"T507-1": "Xóa vĩnh viễn", "T507-2": "Xóa vĩnh viễn?",
-            "T507-3": "\\\"{tên}\\\" bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",
+            "T507-3": "\\\"{tên}\\\" và tệp trong cuộc bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",
             "T507-5": "Đã xóa vĩnh viễn cuộc trò chuyện."}
 
     def test_t507_menu_va_khoi_chi_doc(self):
@@ -472,7 +472,7 @@ class KiemT507Gd(unittest.TestCase):   # QĐ727 T5-07 giao diện – chữ / b�
         p14 = khoi_p14(js)
         for k, v in self.T507.items():
             self.assertIn(v, p14, k)                                                                 # T507-3 có \" trong chuỗi JS
-            self.assertIn("TAM " + k, p14, k)
+            self.assertIn({"T507-3": "T507-3 – QĐ1112"}.get(k, "TAM " + k), p14, k)
         self.assertIn("function p14HopXvv(", p14)
         self.assertIn("{viec: 'xoa_vinh_vien'}", p14)
         self.assertNotIn("confirm(", re.sub(r"(?m)(^|\s)//.*$", "", p14))   # bỏ chú thích "0 confirm()" có sẵn (p14HopXoa) – chỉ bắt lời gọi thật

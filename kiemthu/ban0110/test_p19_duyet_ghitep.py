@@ -36,7 +36,7 @@ R06 = ("Người dùng đã từ chối: không tạo / sửa tệp {tên tệp}
 R07 = ("Ghi tệp, sửa tệp cần người dùng duyệt từng lần: mỗi lượt chỉ gọi 01 lần, chờ duyệt rồi mới gọi tiếp; chỉ ghi trong"
        " thư mục của lượt.")
 R08 = "Trang HTML phải tự chứa mã, kiểu và ảnh (ảnh dạng data:); không tải gì từ mạng."
-R10 = "Tệp đã được dọn sau 03 ngày"
+R10 = "Tệp không còn trên máy chủ"   # QĐ1112
 R13 = "Yêu cầu này đã được xử lý hoặc cuộc đang trả lời. Tải lại cuộc để xem trạng thái mới."
 CSP_53 = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;"
           " font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; worker-src 'none';"

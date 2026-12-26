@@ -169,7 +169,7 @@ class KiemKhoiTepDk(unittest.TestCase):
         self.assertIn('data-i="image-off"', mat.replace("image-off", "image-off"))
         self.assertIn("không còn xem lại được", mat)                                                   # QĐ455 cột A (CPO T805-CHU-DADON)
         self.assertIn('aria-label="Hoadon_Shopee.png không còn xem lại được"', mat)
-        self.assertIn("File tạm đã được dọn sau vài ngày.", mat)
+        self.assertIn("Tệp không còn trên máy chủ. Cần AI đọc lại thì đính kèm lại.", mat)
         self.assertIn("&lt;x&gt;.csv", mat)
         self.assertEqual(rong, "")
 

@@ -1,5 +1,5 @@
 """Bài kiểm 0.11.0 P15 – T6-04 [DL] (QĐ731: trang link công khai hiện tệp AI tạo, xem + tải, KHÔNG sửa; CDA phiếu 23 mục 26; CPO
-QD731-PT-TL: `allow-downloads`, không đếm lượt tải, câu "Tệp đã được dọn sau 03 ngày" 01 chỗ; CPO T604-HOI-TL: "Xem" mở ở thẻ hiện
+QD731-PT-TL: `allow-downloads`, không đếm lượt tải, câu "Tệp không còn trên máy chủ" 01 chỗ (QĐ1112); CPO T604-HOI-TL: "Xem" mở ở thẻ hiện
 tại, KHÔNG nới `allow-popups`) và T6-05 [DL] (QĐ737: tệp AI tạo của tin trong link giữ cùng link; CDA phiếu 23 mục 30 cách A; CPO
 QD737-CHOT: KHÔNG làm nhánh chủ cuộc đọc bản giữ cùng link – HC-13, sao lưu – HC-14).
 
@@ -7,7 +7,7 @@ QD737-CHOT: KHÔNG làm nhánh chủ cuộc đọc bản giữ cùng link – HC
   tin sau mốc / tin lỗi / thẻ / k sai / `..` / liên kết mềm → 404; thu hồi, cuộc Đã xóa → 404 (lấy lại → 200); xem > 5 MB → 413;
   máy chặn → 403; chế độ an toàn → 503; đầu phản hồi đọc qua `TestClient(app)`.
 - T6-05: thư mục `<dữ liệu>/chiase_tep/<id link>/` chép tệp của tin ≤ mốc (`<mã tin>_<số>`); +04 ngày + `don_tam_luot` → vẫn tải
-  được; cuộc không chia sẻ → đã dọn; dời mốc thêm tệp; thu hồi / xóa hẳn → thư mục mất; Đã xóa giữ; chép lỗi → vòng giờ bù.
+  được; cuộc không chia sẻ, link đã thu hồi → chủ cuộc vẫn tải được (QĐ1111); dời mốc thêm tệp; thu hồi / xóa hẳn → thư mục mất; Đã xóa giữ; chép lỗi → vòng giờ bù.
 """
 import os
 import time
@@ -19,7 +19,7 @@ from unittest import mock
 from kiemthu.ban0110.test_p15_chiase import NenP15, UA
 from maychu.dulieu import ketnoi, maso
 from maychu.hethong import antoan
-from maychu.hethong.mohinh import chiase, loidan, trochuyen
+from maychu.hethong.mohinh import chiase, loidan, tepcuoc, trochuyen
 
 GOC = Path(__file__).resolve().parents[2]
 HTML = b"<!doctype html><title>Bao cao</title><p>so mau</p>"
@@ -144,32 +144,29 @@ class KiemT605(NenT604):
         thu = chiase.thumuc_tep(self.id_link(ma), self.dl)
         self.assertEqual(sorted(p.name for p in thu.iterdir()), [f"{t1}_0", f"{t1}_1"])
         self.assertEqual((thu / f"{t1}_0").read_bytes(), HTML)
-        ht3 = self.cuoc("Không chia sẻ")                                                          # cuộc không chia sẻ: vẫn dọn 03 ngày
-        t3, _ = self.tin_tep(ht3, {"rieng.txt": b"r"})
+        ht3 = self.cuoc("Không chia sẻ")                                                          # QĐ1111: không chia sẻ cũng giữ tới khi xóa cuộc
+        t3, d3 = self.tin_tep(ht3, {"rieng.txt": b"r"})
+        self.assertEqual(tepcuoc.dong_bo(self.dl)["loi"], 0)                                      # vòng mỗi giờ: giữ trước, dọn sau
         loidan.don_tam_luot(self.dl, bay=time.time() + 4 * 86400)
-        self.assertFalse(d1.exists())
+        self.assertFalse(d1.exists() or d3.exists())
         r = self.cong().get(f"/s/{ma}/tep/1", headers=UA)
         self.assertEqual((r.status_code, r.content), (200, HTML))
-        with self.assertRaises(trochuyen.LoiDuyet) as e:
-            trochuyen.tep_ai(t3, 0, self.ng, self.dl)
-        self.assertEqual(e.exception.ma, "da_don")
-        t = trochuyen.tep_ai(t1, 0, self.ng, self.dl)                                            # QĐ740 (HC-13): chủ cuộc đọc bản giữ cùng link
+        self.assertEqual(Path(trochuyen.tep_ai(t3, 0, self.ng, self.dl)["duong"]).read_bytes(), b"r")
+        t = trochuyen.tep_ai(t1, 0, self.ng, self.dl)
         self.assertEqual(Path(t["duong"]).read_bytes(), HTML)
         self.assertEqual(c.get(f"/api/trochuyen/tin/{t1}/tep/0").content, HTML)                   # A36
         self.assertEqual(c.get(f"/api/trochuyen/tin/{t1}/xem/0").content, HTML)                   # A37
         with self.assertRaises(trochuyen.LoiDuyet) as e:                                          # tin của link không có bản giữ (tệp 2 chưa chép) → vẫn đã dọn
             trochuyen.tep_ai(t1, 5, self.ng, self.dl)
         con = lambda: [x["con"] for x in next(t for t in trochuyen.xem(ht, self.ng, self.dl)["tinnhan"] if t["id"] == t1)["tep"]]
-        self.assertEqual(con(), [True, True])                                                     # thẻ tệp phần mềm: còn (bản giữ cùng link)
+        self.assertEqual(con(), [True, True])                                                     # thẻ tệp phần mềm: còn
         with mock.patch.object(trochuyen, "_ban_giu_link", side_effect=AssertionError("mở Bot mỗi tệp")):   # CDA mục 35 NÊN:
             self.assertEqual(con(), [True, True])                                                 # xem đọc id link sống 01 lần
-        self.post(c, f"/chiase/{ma}/thuhoi")                                                      # link thu hồi → thư mục mất → đã dọn
-        self.assertEqual(con(), [False, False])
-        with self.assertRaises(trochuyen.LoiDuyet) as e:
-            trochuyen.tep_ai(t1, 0, self.ng, self.dl)
-        self.assertEqual(e.exception.ma, "da_don")
-        r = c.get(f"/api/trochuyen/tin/{t1}/tep/0")
-        self.assertEqual((r.status_code, r.json()["detail"]["ma"]), (404, "da_don"))
+        self.post(c, f"/chiase/{ma}/thuhoi")                                                      # QĐ1111: thu hồi link → chủ cuộc vẫn tải được, người cầm link bị chặn
+        self.assertFalse(thu.exists())
+        self.assertEqual(con(), [True, True])
+        self.assertEqual(c.get(f"/api/trochuyen/tin/{t1}/tep/0").content, HTML)
+        self.assertEqual(self.cong().get(f"/s/{ma}/tep/1", headers=UA).status_code, 404)
 
     def test_t605_doi_moc_thu_hoi_xoa(self):
         c, ht, ma, t1, d1 = self.lam_link()

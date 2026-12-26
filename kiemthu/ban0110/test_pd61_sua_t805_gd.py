@@ -3,7 +3,7 @@
 - L1 lớp thả tệp: chữ "Thả tệp vào đây…" 16 / 700 (bản vẽ TC_keotha tc0110.js 462; cỡ 18 nằm ngoài thang).
 - L2 390: nút Tải lại trong thẻ lỗi cao ≥ 44 (Quychuan dòng 450; tc0110.js 321).
 - L3 tin đã gửi: khe thẻ → bong bóng 06 (margin 2 + gap); khối thẻ rộng tối đa bằng bong bóng (70% / 390 88%) (tc0110.js 391).
-- L4 dòng "File tạm đã được dọn…" sát trái, khe 18 (tc0110.js 253).
+- L4 dòng "Tệp không còn trên máy chủ…" sát trái, khe 18 (tc0110.js 253).
 0 chữ mới, 0 bảng, 0 cột. Số đo Edge thật: CDO soát chéo (3.Anh_Thu_Sua), CTO bam_t805.
 """
 import re

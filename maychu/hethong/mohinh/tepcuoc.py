@@ -1,0 +1,245 @@
+"""T1210-15 (QĐ1111): tệp của cuộc trò chuyện – người dùng gửi, AI tạo – giữ tới khi cuộc bị xóa hẳn.
+
+- Chỗ giữ `<dữ liệu>/tep_cuoc/<mã cuộc>/<mã tin>/`, ngoài `tam_luot/` nên AI không đọc được; vòng dọn 03 ngày của thư mục lượt không
+  đụng tới. Giữ bằng liên kết cứng, tệp còn ở cả 02 chỗ chỉ tốn 01 lần dung lượng; ổ không cho liên kết thì chép.
+- `_nho.<mã tệp>.json` cạnh tệp: kết quả đọc ở lượt gửi (`teptruoc`). `<mã cuộc>/_luot/<mã lượt>`: tệp rỗng, để xóa hẳn cuộc thì
+  xóa được cả thư mục lượt (dòng việc nền chỉ giữ 24 giờ – QĐ348).
+- Cuộc ở mục Đã xóa còn đủ tệp; xóa hẳn cuộc, tua lại thì hết tệp của đúng cuộc, đúng tin.
+"""
+import hashlib
+import json
+import logging
+import os
+import re
+import secrets
+import shutil
+import time
+from pathlib import Path
+
+from maychu.dulieu import ketnoi
+from maychu.hethong.mohinh import loidan
+
+log = logging.getLogger("igm360")
+THUMUC, LUOT = "tep_cuoc", "_luot"
+_MA = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]{7,63}")
+_MA_TEP = re.compile(r"[0-9a-f]{64}")
+_DUOI = re.compile(r"\.[0-9a-z]{1,10}")
+
+
+def ten_luu(ma: str, ten: str) -> str:
+    """Tên tệp trên đĩa: mã tệp + đuôi tên gốc đã lọc (như trong thư mục lượt)."""
+    duoi = Path(ten).suffix.lower()
+    return ma + (duoi if _DUOI.fullmatch(duoi) else "")
+
+
+def doc_json(tep_json) -> list[dict]:
+    """`tep_json` của 01 tin → danh sách tệp; hỏng → trống."""
+    try:
+        ds = json.loads(tep_json) if isinstance(tep_json, str) else tep_json
+    except ValueError:
+        return []
+    return [t for t in ds if isinstance(t, dict)] if isinstance(ds, list) else []
+
+
+def cho(cuoc: str, tin: str | None = None, thumuc: Path | None = None) -> Path:
+    """Thư mục giữ của cuộc, hoặc của 01 tin trong cuộc (không tạo)."""
+    if any(not isinstance(m, str) or not _MA.fullmatch(m) for m in ((cuoc,) if tin is None else (cuoc, tin))):
+        raise ValueError("mã cuộc, mã tin không hợp lệ")
+    g = (thumuc or ketnoi.thumuc_dulieu()) / THUMUC / cuoc
+    return g if tin is None else g / tin
+
+
+def dat(nguon: Path, dich: Path) -> None:
+    """Đặt `nguon` vào `dich` (thay bản cũ trong 01 bước): liên kết cứng, không được thì chép."""
+    if dich.exists() and os.path.samefile(nguon, dich):
+        return
+    loidan.tao_thumuc(dich.parent)
+    tam = dich.with_name(f".{secrets.token_hex(6)}.tam")
+    try:
+        try:
+            os.link(nguon, tam)
+        except OSError:
+            shutil.copy2(nguon, tam)
+        os.replace(tam, dich)
+    finally:
+        tam.unlink(missing_ok=True)
+
+
+def tach(tep: Path) -> None:
+    """Trước khi AI được phép sửa 01 tệp trong thư mục lượt: tách khỏi bản đang giữ để bản giữ không đổi theo."""
+    if tep.is_file() and tep.stat().st_nlink > 1:
+        tam = tep.with_name(f".{secrets.token_hex(6)}.tam")
+        try:
+            shutil.copy2(tep, tam)
+            os.replace(tam, tep)
+        finally:
+            tam.unlink(missing_ok=True)
+
+
+def _nguon(vai: str, t: dict, goc: Path) -> list[tuple[Path, str]]:
+    """Các tệp của `t` trong thư mục lượt `goc` → [(tệp, tên giữ)]: tin hỏi = mọi tệp mở đầu bằng mã tệp (gốc, bản chữ, mục đã
+    giải nén); tin AI = đúng tệp ghi trong `tep_json`."""
+    from maychu.hethong.mohinh import trochuyen
+    if not goc.is_dir():
+        return []
+    if vai == "ai":
+        p = trochuyen._tep_trong(goc, t.get("ten"))
+        return [(p, p.relative_to(goc.resolve()).as_posix())] if p and p.is_file() else []
+    ma = t.get("ma_tep")
+    if not isinstance(ma, str) or not _MA_TEP.fullmatch(ma):
+        return []
+    return [(p, p.name) for p in goc.glob(ma + "*") if p.is_file() and not p.is_symlink()]
+
+
+def giu(cuoc: str, tin: str, vai: str, ds: list, ma_luot: str, thumuc: Path | None = None) -> bool:
+    """Giữ tệp của 01 tin. Lỗi không làm hỏng tin, lượt: ghi nhật ký, vòng mỗi giờ (`dong_bo`) giữ bù khi thư mục lượt còn."""
+    try:
+        goc = loidan.thumuc_luot(ma_luot, thumuc)
+        for t in ds or []:
+            for p, ten in _nguon(vai, t, goc):
+                dat(p, cho(cuoc, tin, thumuc) / ten)
+        return True
+    except (OSError, ValueError):
+        log.warning("Chưa giữ được tệp của cuộc trò chuyện, vòng sau giữ bù", exc_info=True)
+        return False
+
+
+def ghi_luot(cuoc: str, ma_luot: str, thumuc: Path | None = None) -> None:
+    try:
+        (loidan.tao_thumuc(cho(cuoc, None, thumuc) / LUOT) / ma_luot).touch()
+    except (OSError, ValueError):
+        log.warning("Chưa ghi được mã lượt của cuộc trò chuyện", exc_info=True)
+
+
+def tep_nguoi(cuoc: str, tin: str, t: dict, thumuc: Path | None = None) -> Path | None:
+    """Tệp gốc người dùng gửi ở tin này, còn trên máy chủ."""
+    ma = t.get("ma_tep")
+    if not isinstance(ma, str) or not _MA_TEP.fullmatch(ma):
+        return None
+    try:
+        p = cho(cuoc, tin, thumuc) / ten_luu(ma, str(t.get("ten") or ""))
+        return p if p.is_file() and not p.is_symlink() else None
+    except (OSError, ValueError):
+        return None
+
+
+def tep_ai(cuoc: str, tin: str, t: dict, thumuc: Path | None = None) -> Path | None:
+    """Tệp AI tạo ghi ở tin này, còn ở chỗ giữ."""
+    from maychu.hethong.mohinh import trochuyen
+    try:
+        g = cho(cuoc, tin, thumuc)
+        p = trochuyen._tep_trong(g, t.get("ten")) if g.is_dir() else None
+        return p if p and p.is_file() else None
+    except (OSError, ValueError):
+        return None
+
+
+def _xoa(d: Path) -> None:
+    if d.is_symlink():
+        d.unlink()
+    elif d.is_dir():
+        shutil.rmtree(d)
+
+
+def xoa_cuoc(cuoc: str, thumuc: Path | None = None) -> None:
+    """Xóa mọi tệp của cuộc: thư mục lượt trước, chỗ giữ sau. Lỗi → ném lỗi, gọi lại thì làm tiếp phần còn sót."""
+    g = cho(cuoc, None, thumuc)
+    for m in (list((g / LUOT).iterdir()) if (g / LUOT).is_dir() else []):
+        _xoa(loidan.thumuc_luot(m.name, thumuc))
+        _xoa(loidan.thumuc_duyet(m.name, thumuc))
+    _xoa(g)
+
+
+def xoa_tin(cuoc: str, tin: str, thumuc: Path | None = None) -> None:
+    _xoa(cho(cuoc, tin, thumuc))
+
+
+def _thieu(cuoc: str, tin: str, vai: str, ds: list, thumuc) -> list[dict]:
+    tim = tep_ai if vai == "ai" else tep_nguoi
+    return [t for t in ds if tim(cuoc, tin, t, thumuc) is None]
+
+
+def _dung_ma(p: Path, ma: str) -> bool:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for khoi in iter(lambda: f.read(1 << 20), b""):
+            h.update(khoi)
+    return h.hexdigest() == ma
+
+
+def _giu_bu(hang: list, thumuc) -> tuple[int, int]:
+    """Tin có tệp chưa giữ (gửi trước bản này, hoặc lúc gửi giữ lỗi) mà thư mục lượt còn → giữ. Tin hỏi không rõ lượt: tìm theo mã
+    băm ghi ở chính tin, chỉ lấy tệp gốc – không lấy mục đã giải nén của người khác gửi cùng tệp. Trả (tin đã giữ, tin lỗi)."""
+    from maychu.hethong.mohinh import luot
+    thieu = [(tin, cuoc, vai, x, phu) for tin, cuoc, vai, tj, phu in hang if (x := _thieu(cuoc, tin, vai, doc_json(tj), thumuc))]
+    tam = loidan.thumuc_tam(thumuc)
+    if not thieu or not tam.is_dir():
+        return 0, 0
+    co = {p.name: p for d in tam.iterdir() if d.is_dir() and not d.is_symlink() and not d.name.startswith("_")
+          for p in d.iterdir() if _MA_TEP.match(p.name) and p.is_file() and not p.is_symlink()}
+    cn = ketnoi.mo("Viecnen", thumuc)
+    try:
+        luot_tin = {t: m for m, t in cn.execute("SELECT id, json_extract(ketqua_json, '$.tin_hoi_id') FROM viecnen WHERE loai = ?"
+                                                " AND ketqua_json IS NOT NULL ORDER BY tao_luc DESC", (luot.LOAI,))}
+    finally:
+        cn.close()
+    so = loi = 0
+    for tin, cuoc, vai, ds, phu in thieu:
+        try:
+            ma = (json.loads(phu) if phu else {}).get("luot_goc") if vai == "ai" else luot_tin.get(tin)
+        except (ValueError, AttributeError):
+            ma = None
+        if ma:
+            dat_duoc = giu(cuoc, tin, vai, ds, ma, thumuc)
+            so, loi = so + dat_duoc, loi + (not dat_duoc)
+        if vai == "ai":
+            continue
+        for t in _thieu(cuoc, tin, vai, ds, thumuc):
+            try:
+                p = co.get(ten_luu(t["ma_tep"], str(t.get("ten") or "")))
+                if p and _dung_ma(p, t["ma_tep"]):
+                    dat(p, cho(cuoc, tin, thumuc) / p.name)
+                    so += 1
+            except KeyError:
+                continue
+            except (OSError, ValueError):
+                loi += 1
+                log.warning("Chưa giữ được tệp của cuộc trò chuyện, vòng sau giữ bù", exc_info=True)
+    return so, loi
+
+
+def dong_bo(thumuc: Path | None = None) -> dict:
+    """Vòng mỗi giờ, TRƯỚC `loidan.don_tam_luot`: (1) giữ bù; (2) xóa phần sót của tin, cuộc không còn. Đang chờ kiểm sau cập nhật
+    hoặc bảng cuộc trống (vd đang khôi phục dữ liệu) → không xóa gì. Trả {giu, xoa, loi}; `loi` > 0 → lượt này chưa dọn thư mục lượt."""
+    from maychu.hethong import antoan
+    goc = (thumuc or ketnoi.thumuc_dulieu()) / THUMUC
+    # Liệt kê thư mục TRƯỚC khi đọc bảng: cuộc, tin tạo giữa chừng không bị coi là đã mất
+    cay = {c.name: [d.name for d in c.iterdir()] for c in goc.iterdir() if c.is_dir() and _MA.fullmatch(c.name)} if goc.is_dir() else {}
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        song = {r[0] for r in cn.execute("SELECT id FROM hoithoai")}
+        hang = cn.execute("SELECT id, hoithoai_id, vai, tep_json, phu_json FROM tinnhan WHERE tep_json IS NOT NULL AND vai IN ('nguoi', 'ai')").fetchall()
+    finally:
+        cn.close()
+    so, loi = _giu_bu(hang, thumuc)
+    kq = {"giu": so, "xoa": 0, "loi": loi}
+    if not song or antoan.dang_cho_kiem(thumuc):
+        return kq
+    tin_song, cu = {(r[1], r[0]) for r in hang}, time.time() - loidan.GIU_GIAY
+    for cuoc, con in cay.items():
+        try:
+            if cuoc not in song:
+                xoa_cuoc(cuoc, thumuc)
+                kq["xoa"] += 1
+                continue
+            for d in con:
+                if d == LUOT:
+                    for m in (goc / cuoc / LUOT).iterdir():
+                        if m.stat().st_mtime < cu and not loidan.thumuc_luot(m.name, thumuc).exists():
+                            m.unlink()
+                elif (cuoc, d) not in tin_song:
+                    xoa_tin(cuoc, d, thumuc)
+                    kq["xoa"] += 1
+        except (OSError, ValueError):   # tệp đang bị giữ (Windows): vòng sau làm tiếp
+            log.warning("Chưa dọn được tệp của cuộc trò chuyện đã xóa", exc_info=True)
+    return kq

@@ -108,6 +108,22 @@ CHU_DINHKEM = {
     "nen_loi_het_cho": "{ten}: máy chủ không đủ chỗ trống để giải nén.",
     "nen_loi_duong_sai": "{ten} có tệp bên trong không an toàn, không mở.",
     "nen_loi_hong": "{ten}: tệp nén hỏng, chưa mở được.",
+    # KT-01210-10 (QĐ1106, QĐ1111): tệp ở các lượt trước của cùng cuộc – chữ gửi AI, không hiện trên màn
+    "truoc_dau": ("Tệp ở các lượt trước của cuộc trò chuyện này, chỉ đọc (cần sửa thì ghi thành tệp mới); mở bằng công cụ Read khi câu"
+                  " hỏi cần tới:"),
+    "truoc_dau_cc": "Tệp ở các lượt trước của cuộc trò chuyện này; đọc bằng công cụ igm360_doc_tep khi câu hỏi cần tới:",
+    "truoc_dau_chen": "Nội dung tệp ở các lượt trước của cuộc trò chuyện này:",
+    "truoc_dau_mat": "Tệp ở các lượt trước, nay không đọc được nữa:",
+    "truoc_dong": "- {ten} (người dùng gửi lúc {luc}): ",
+    "truoc_dong_ai": "- {ten} (AI tạo lúc {luc}): ",
+    "truoc_muc": "  - {ten}: ",
+    "truoc_nen": "Tên lưu ghi trong danh sách mục của tệp nén này nằm ở thư mục _truoc:",
+    "truoc_cc": "{n} ký tự, {tong} đoạn, tep = {tep}",
+    "truoc_khong_chu": "không có chữ để đọc.",
+    "truoc_anh": "là ảnh, mô hình này không xem được. Không đoán nội dung ảnh.",
+    "truoc_bo": ("lượt này không gửi nội dung. Câu hỏi cần tới tệp này thì nhờ người dùng nêu tên tệp trong câu hỏi hoặc gửi lại tệp;"
+                 " không đoán số."),
+    "truoc_mat": "không còn trên máy chủ. Câu hỏi cần tới tệp này thì nhờ người dùng gửi lại; không đoán số.",
     # Câu lỗi đường tải tệp lên (API A04, A31) – TẠM, chưa có ở F05, chờ CDO; mẫu xưng hô QĐ598
     "thieu_ten": "Chưa có tên tệp",
     "mat_tep": "Tệp đính kèm không còn trên máy chủ, {gọi} tải lại tệp",

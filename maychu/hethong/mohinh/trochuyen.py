@@ -23,7 +23,7 @@ import sqlite3
 import tempfile
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -31,6 +31,7 @@ from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso, suviec, timchu
 from maychu.hethong import loaitep
 from maychu.hethong.mohinh import bonao_chen, bonao_tep, congai, khungthumuc, docchu, giainen, hangcho, kho_chen, kho_congcu, kynang, lichsu, loidan, luot
+from maychu.hethong.mohinh import tepcuoc, teptruoc
 
 log = logging.getLogger("igm360.trochuyen")
 
@@ -66,7 +67,7 @@ DUOI_CANH_BAO = {".html": "trang_web", ".htm": "trang_web", ".svg": "trang_web",
 DUOI_XEM = {".html": "trang", ".htm": "trang", ".svg": "anh"}   # QĐ710 cách A: A37 chỉ nhận 03 đuôi này
 TRAN_XEM = 5 * 1024 * 1024   # PD84 H6: 5 MB / tệp xem (số đề xuất, CHƯA ĐO), lớn hơn → chỉ tải về (A36)
 # 01 chỗ chữ máy chủ cho A36 / A37 và trang link công khai /s/ (CPO QD731-PT-TL: câu "đã dọn" đổi 01 chỗ – HC-11)
-CHU_TEP_DA_DON = "Tệp đã được dọn sau 03 ngày"   # R10 – TAM P19-CHU – chờ anh chốt (QĐ648)
+CHU_TEP_DA_DON = "Tệp không còn trên máy chủ"   # R10 – QĐ1112
 CHU_TEP_QUA_LON = "Trang web · {n} MB · lớn hơn 5 MB, chỉ tải về"   # R12 – TAM P19-CHU – chờ anh chốt (QĐ648)
 TOMTAT_TOIDA = 300
 KQ_DUYET = ("cho_phep", "tu_choi", "bo_qua", "het_han")
@@ -393,6 +394,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
         return None
     C = docchu.CHU_DINHKEM
     dong, chen, chen_cc, cc, tt, anh = [C["ds_dau"]], [], [], [], [C["tt_dau"]], []
+    nho_ds = []   # kết quả đọc từng tệp, `_chay_luot` ghi lại cho các lượt sau (KT-01210-10)
 
     def dong_ds(t, d):
         dong.append(C["ds_dong"].format(ten=t["ten"], tep=t["tep"]) + (C["ds_ban_chu"].format(tep=d["ban_chu"]) if d["ban_chu"] else ""))
@@ -413,7 +415,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
             log.warning("Chưa nhận diện được loại tệp đính kèm", exc_info=True)
             loai = None
         tt.append(_thong_tin_tep(t, loai, (nap or {}).get(t["ma_tep"])))
-        muc, han = [], time.monotonic() + NEN_GIAY_TOIDA
+        muc, han, nho = [], time.monotonic() + NEN_GIAY_TOIDA, {}
         if loai in giainen.LOAI:
             try:
                 d, muc = _giai_nen(t, loai, thu_muc_luot, (mk or {}).get(t["ma_tep"]))
@@ -426,7 +428,9 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
             anh.append(t["ten"])
         chen.append(_khoi_chen(t, d, loai in ANH_XEM))
         chen_cc.append(ghep_cc(t, d, chen[-1]))
+        dt = d
         if not muc:
+            nho_ds.append((t, loai, dt, []))
             continue
         hoi = cau.lower()
         muc.sort(key=lambda m: m[0]["ten"].rsplit("/", 1)[-1].rsplit("› ", 1)[-1].lower() not in hoi)
@@ -443,7 +447,7 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
                 bo, bo_cc = bo + 1, bo_cc + 1
                 continue
             da_doc += not la_chu
-            d = _doc_mot(m, lm, thu_muc_luot)
+            d = nho[m["tep"]] = _doc_mot(m, lm, thu_muc_luot)
             if len(dong) < NEN_DONG_TOIDA:
                 dong_ds(m, d)
             khoi = _khoi_chen(m, d)
@@ -460,11 +464,12 @@ def _chuan_bi_tep(ds: list[dict], thu_muc_luot: Path, nap: dict | None = None, m
                 bo_cc += 1
                 if k_cc is khoi and (x := _dong_cc(m, d, thu_muc_luot)):
                     cc.append(x)
+        nho_ds.append((t, loai, dt, [(m, lm, nho.get(m["tep"])) for m, lm in muc]))
         for n, ra in ((bo, chen), (bo_cc, chen_cc)):
             if n:
                 ra.append(C["nen_con"].format(ten=t["ten"], n=docchu._so(n)))
     khoi_tt = "\n".join(tt)
-    return {"ds": "\n".join([*dong, khoi_tt]), "chen": "\n\n".join([*chen, khoi_tt]), "chen_cc": "\n\n".join([*chen_cc, khoi_tt]), "cc": cc, "anh": anh}
+    return {"ds": "\n".join([*dong, khoi_tt]), "chen": "\n\n".join([*chen, khoi_tt]), "chen_cc": "\n\n".join([*chen_cc, khoi_tt]), "cc": cc, "anh": anh, "nho": nho_ds}
 
 
 def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=None, mohinh_id: str | None = None,
@@ -542,6 +547,8 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         hoi = _ghi_tin(cn, hoithoai_id, "nguoi", noidung, ma=tin_hoi_id,
                        tep=[{k: t[k] for k in ("ma_tep", "ten", "co")} for t in ds_tep])
         cn.execute("COMMIT")
+        tepcuoc.ghi_luot(hoithoai_id, lt.id, thumuc)   # T1210-15 (QĐ1111): tệp giữ tới khi cuộc bị xóa hẳn
+        tepcuoc.giu(hoithoai_id, tin_hoi_id, "nguoi", ds_tep, lt.id, thumuc)
     except BaseException:
         if cn.in_transaction:
             cn.execute("ROLLBACK")
@@ -564,14 +571,14 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         hoc.xet(hoithoai_id, tin_hoi_id, noidung, luc_truoc, thumuc)
     except Exception:  # noqa: BLE001
         log.warning("Chưa xét được kích hoạt mẻ học", exc_info=True)
-    return {"hoithoai_id": hoithoai_id, "hoi": _hoi_ra(hoi), "luot_id": lt.id}
+    return {"hoithoai_id": hoithoai_id, "hoi": _hoi_ra(hoi, hoithoai_id, thumuc), "luot_id": lt.id}
 
 
-def _hoi_ra(hoi: dict | None) -> dict | None:
+def _hoi_ra(hoi: dict | None, cuoc: str, thumuc=None) -> dict | None:
     """0.11.0 P17 T8-05 (CDA PT-T805-TEPTIN (c)): tin hỏi trả cho trang (A31) – `tep` cùng dạng màn xem [{ten, co, con}]."""
     if not isinstance(hoi, dict) or not hoi.get("tep"):
         return hoi
-    return {**hoi, "tep": _tep_tin_nguoi(hoi["tep"], hoi.get("luc"))}
+    return {**hoi, "tep": _tep_tin_nguoi(hoi["tep"], cuoc, hoi["id"], thumuc)}
 
 
 def _tach_khoi_xungho(chu: str) -> tuple[str, dict | None]:
@@ -928,6 +935,8 @@ def _tra_loi(kq: dict, hoithoai_id: str, tin_hoi_id: str, thumuc=None, nguoidung
             phu["tocdo"] = kq["tocdo"]   # T8-06 (CDA 46.3): vắng khi tắt – không thêm dữ liệu thừa vào mọi tin
         tl = _ghi_tin(cn, hoithoai_id, "ai", chu, kq["nhatky_ai_id"], trangthai="xong", tra_loi_cho=tin_hoi_id,
                       **({"tep": tep_ai} if tep_ai else {}), **({"phu": phu} if phu else {}))
+        if tep_ai:
+            tepcuoc.giu(hoithoai_id, tl["id"], "ai", tep_ai, luot_goc, thumuc)
         _ten_nguon_kho(cn, hoithoai_id, [tl])   # M11: tin trả về trang ngay sau lượt có tên tài liệu (không lưu tên)
         if boc[1] is not None or boc[2]:   # P21 PD104: 01 tin hệ thống / lượt; `_tra_loi` trả thêm `tin_them`
             tin_them = _ghi_tin_dxk(cn, hoithoai_id, tin_hoi_id, tl["id"], boc, kq, nguoidung_id, co_tep, thumuc,
@@ -1001,6 +1010,17 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 from maychu.hethong import congnap
                 nap = congnap.thong_tin_nap([t["ma_tep"] for t in ds_tep], lt.nguoidung_id, thumuc)
                 tep_goi = _chuan_bi_tep(ds_tep, loidan.thumuc_luot(lt.id, thumuc), nap, mk_nen, hoi.get("noidung") or "")
+                tepcuoc.giu(lt.hoithoai_id, hoi["id"], "nguoi", ds_tep, lt.id, thumuc)   # thêm bản chữ, mục đã giải nén
+                for x in tep_goi.pop("nho"):
+                    teptruoc.ghi_nho(lt.hoithoai_id, hoi["id"], loidan.thumuc_luot(lt.id, thumuc), *x, thumuc)
+            tep_cu = None
+            if not tiep:   # KT-01210-10 (QĐ1106): AI vẫn đọc được tệp ở các lượt trước; chạy tiếp thì tệp đã ở thư mục lượt gốc
+                try:
+                    tep_cu = teptruoc.dat(lt.hoithoai_id, hoi, loidan.thumuc_luot(lt.id, thumuc), {t["ma_tep"] for t in ds_tep or ()}, thumuc)
+                except Exception:  # noqa: BLE001
+                    log.warning("Chưa đặt được tệp của các lượt trước", exc_info=True)
+                tep_goi = teptruoc.gop(tep_goi, tep_cu)
+            co_cu = bool(tep_cu and tep_cu["doc"])
             them = {"luot_goc": tiep["luot_goc"], "nguon_tiep": tiep["nguon_id"], "ma_phien": tiep["ma_phien"],
                     "mohinh_tiep": tiep.get("mohinh")} if tiep else {}
             if ls is not None and not tiep:
@@ -1046,11 +1066,11 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
         if tep_goi and tep_goi["anh"] and kq.get("loai_nguon") not in (None, "goi_claude"):   # T128-10: không im lặng bỏ ảnh
             kq["anh_bo"] = _cau_anh_bo(tep_goi["anh"])
         luot_goc = (tiep or {}).get("luot_goc")
-        co_tep = bool(ds_tep) or (tiep or {}).get("co_tep") is True   # P21 N-C4a-2: có tệp đính kèm trong chuỗi lượt
+        co_tep = bool(ds_tep) or co_cu or (tiep or {}).get("co_tep") is True   # P21 N-C4a-2: có tệp đính kèm trong chuỗi lượt
         web_cu = (tiep or {}).get("tra_web") is True                   # P21 N-C4a-2: lượt trước của chuỗi đã tra web
         if "loi" not in kq and kq.get("cho_duyet"):   # P19 PD80: AI xin ghi / sửa tệp → tin xin duyệt, lượt xong
             tl, tin_ai = _ghi_xin_duyet(lt, hoi, kq, thumuc, luot_goc or lt.id,
-                                        bool(ds_tep) or (tiep or {}).get("nguon_cu") is True, co_tep, web_cu)
+                                        bool(ds_tep) or co_cu or (tiep or {}).get("nguon_cu") is True, co_tep, web_cu)
             luot.dong_g02(lt.id, "xong", None, thumuc)
             lt.ket_qua = {"hoithoai_id": lt.hoithoai_id, "hoi": hoi, "tra_loi": tl, "tin_ai": tin_ai}
             lt.phat("xong", tra_loi=tl, **({"tin_ai": tin_ai} if tin_ai else {}))   # C2: không thêm loại sự kiện
@@ -1269,9 +1289,9 @@ def xem(hoithoai_id: str, nguoidung_id: str, thumuc=None, truoc: str | None = No
                     t["camxuc"] = cx.get(r[0])   # cảm xúc của người xem (None = chưa đặt / đã bỏ)
                     t["ghim"] = r[0] in gh       # PD67: mọi tin `ai` có khóa `ghim` (CDA 62.4 (7))
                 if r[1] == "ai" and r[7]:   # P19 PD83, PD85: tệp AI tạo (chip) – `con` = còn trên đĩa (R10 khi đã dọn)
-                    t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0], link_song=song)
+                    t["tep"] = _tep_tin_ai(t["phu"], r[7], thumuc, tin_id=r[0], link_song=song, cuoc=hoithoai_id)
                 elif r[1] == "nguoi" and r[7]:   # 0.11.0 P17 T8-05 (CDA PT-T805-TEPTIN (b)): thẻ tệp đã gửi (TC_teptin)
-                    t["tep"] = _tep_tin_nguoi(r[7], r[4])   # cách C (CDA 54.1): giờ gửi + 03 ngày
+                    t["tep"] = _tep_tin_nguoi(r[7], hoithoai_id, r[0], thumuc)
                 tin.append(t)
             _ten_nguon_kho(cn, hoithoai_id, tin)   # M11 (C1): tên tài liệu lấy lúc đọc
             ket = [p for p in (_doc_phu(r[0]) for r in cn.execute(   # tin kết quả Lưu / Từ chối của CẢ cuộc (không chỉ trang này)
@@ -1569,13 +1589,13 @@ def _tomtat(thamso) -> str:
 
 def _tep_trong(goc: Path, rel) -> Path | None:
     """T6 (C4 – `resolve` lại MỖI LẦN, không tin `tep_json`): tên tương đối trong thư mục lượt; chặn `..`, đường tuyệt đối,
-    liên kết mềm (mọi thành phần), `_kynang/`, `_lichsu/` (P13 T3-04: tệp gốc lịch sử do máy chủ ghi, không phải tệp AI tạo);
+    liên kết mềm (mọi thành phần), `_kynang/`, `_truoc/`, `_lichsu/` (P13 T3-04: tệp gốc lịch sử do máy chủ ghi, không phải tệp AI tạo);
     `resolve()` phải nằm trong thư mục lượt. Không hợp lệ → None."""
     if not isinstance(rel, str) or not rel or "\x00" in rel:
         return None
     phan = [x for x in re.split(r"[\\/]", rel) if x not in ("", ".")]
     if not phan or ".." in phan or Path(rel).is_absolute() or re.match(r"^[A-Za-z]:", rel) or \
-            phan[0] in ("_kynang", lichsu.THUMUC_LICHSU):
+            phan[0] in ("_kynang", lichsu.THUMUC_LICHSU, teptruoc.THUMUC):
         return None
     try:
         p = goc
@@ -1591,29 +1611,16 @@ def _tep_trong(goc: Path, rel) -> Path | None:
     return that
 
 
-def _tep_tin_nguoi(tep, luc, bay=None) -> list[dict]:
-    """0.11.0 P17 T8-05 (QĐ448 TC_teptin; CDA PT-T805-TEPTIN, phiếu 23 mục 54.1 – cách C, CPO HOI-T805-BAICU-TL2): thẻ tệp của
-    01 tin hỏi [{ten, co, con}]. `con` = bây giờ < giờ gửi tin + `loidan.GIU_GIAY` (QĐ458 giữ tệp tạm 03 ngày; lịch dọn theo
-    cùng mốc). `tep_json` giữ nguyên {ma_tep, ten, co}; không đọc thêm CSDL, đĩa; không trả mã tệp, mã lượt, đường dẫn.
-    Giờ gửi đọc không được → `con` false."""
-    if isinstance(tep, str):
-        try:
-            tep = json.loads(tep)
-        except ValueError:
-            return []
-    try:
-        con = (bay or muigio.bay()) < datetime.fromisoformat(str(luc)) + timedelta(seconds=loidan.GIU_GIAY)
-    except (TypeError, ValueError):
-        con = False
+def _tep_tin_nguoi(tep, cuoc: str, tin_id: str, thumuc=None) -> list[dict]:
+    """0.11.0 P17 T8-05 (QĐ448 TC_teptin): thẻ tệp của 01 tin hỏi [{ten, co, con}]. `con` = tệp có thật ở chỗ giữ của cuộc (QĐ1111).
+    `tep_json` giữ nguyên {ma_tep, ten, co}; không đọc thêm CSDL; không trả mã tệp, mã lượt, đường dẫn."""
     ra = []
-    for x in tep if isinstance(tep, list) else []:
-        if not isinstance(x, dict):
-            continue
+    for x in tepcuoc.doc_json(tep):
         try:
             co = max(0, int(x.get("co") or 0))
         except (TypeError, ValueError):
             co = 0
-        ra.append({"ten": str(x.get("ten") or ""), "co": co, "con": con})
+        ra.append({"ten": str(x.get("ten") or ""), "co": co, "con": tepcuoc.tep_nguoi(cuoc, tin_id, x, thumuc) is not None})
     return ra
 
 
@@ -1640,8 +1647,9 @@ def _tep_da_cho(luot_goc: str, thumuc=None) -> list[dict] | None:
     return ra or None
 
 
-def _tep_tin_ai(phu, tep_json: str, thumuc=None, tin_id: str | None = None, link_song: list | None = None) -> list[dict]:
-    """Tệp của tin AI cho giao diện: {ten (tên hiện = phần cuối), co, con (còn trên đĩa – R10; QĐ740: hoặc còn bản giữ cùng link
+def _tep_tin_ai(phu, tep_json: str, thumuc=None, tin_id: str | None = None, link_song: list | None = None,
+                cuoc: str | None = None) -> list[dict]:
+    """Tệp của tin AI cho giao diện: {ten (tên hiện = phần cuối), co, con (còn ở chỗ giữ của cuộc – QĐ1111 – hoặc thư mục lượt; QĐ740: hoặc còn bản giữ cùng link
     đang sống), xem (A37 nhận – QĐ710), qua_lon (> 5 MB – R12)}. Không trả đường dẫn, băm."""
     try:
         ds = json.loads(tep_json)
@@ -1656,7 +1664,7 @@ def _tep_tin_ai(phu, tep_json: str, thumuc=None, tin_id: str | None = None, link
         if not isinstance(t, dict):
             continue
         p = _tep_trong(goc, t.get("ten")) if goc is not None and goc.is_dir() else None
-        con = bool(p and p.is_file()) or bool(tin_id and _ban_giu_trong(link_song or [], tin_id, i, thumuc))   # QĐ740: A36 / A37 đọc được bản link
+        con = bool(p and p.is_file()) or bool(cuoc and tin_id and tepcuoc.tep_ai(cuoc, tin_id, t, thumuc)) or bool(tin_id and _ban_giu_trong(link_song or [], tin_id, i, thumuc))   # QĐ740: A36 / A37 đọc được bản link
         ten = re.split(r"[\\/]", str(t.get("ten") or ""))[-1]
         co = t.get("co") or 0
         ra.append({"ten": ten, "co": co, "con": con, "xem": Path(ten).suffix.lower() in DUOI_XEM,
@@ -1900,6 +1908,12 @@ def duyet(tin_id: str, nguoidung_id: str, cho_phep: bool, thumuc=None) -> dict:
             rel = ""
         if rel:
             loidan.ghi_da_cho(dd, rel)
+            try:   # T1210-15: AI sắp sửa đúng tệp này; bản đang giữ của tin trước không đổi theo
+                p = _tep_trong(goc, rel)
+                if p:
+                    tepcuoc.tach(p)
+            except OSError:
+                log.warning("Chưa tách được tệp trước khi cho phép sửa", exc_info=True)
     try:
         nhatky.ghi(luot.LOAI, F04_DUYET[kq], f"{phu.get('tomtat') or phu.get('ten_congcu')}@{ht}", ketqua="dat",
                    nguoi_id=nguoidung_id, thumuc=thumuc)
@@ -1983,6 +1997,7 @@ def _tep_tin(tin_id: str, so, thumuc, xem: bool, nguoidung_id: str | None = None
         raise LoiDuyet(404, "khong_co")
     rel = t.get("ten")
     p = ban_giu if ban_giu is not None and not ban_giu.is_symlink() and ban_giu.is_file() else None   # T6-05: bản giữ cùng link
+    p = p or tepcuoc.tep_ai(r[0], tin_id, t, thumuc)   # T1210-15: đúng bản lúc AI trả lời, giữ tới khi cuộc bị xóa hẳn
     if p is None:
         try:
             goc = loidan.thumuc_luot((_doc_phu(r[3]) or {}).get("luot_goc"), thumuc)
@@ -2305,7 +2320,7 @@ def _luot_cua_tin(hoithoai_id: str, ds_tin: set, phu_luot: set, thumuc=None) -> 
 
 def _don_sau_tua(hoithoai_id: str, d: dict, thumuc=None) -> None:
     """Bước 10–11 (SAU COMMIT – hệ tệp không nằm trong giao dịch). Lỗi 01 phần chỉ ghi log, không làm hỏng lần tua (tin đã xóa);
-    phần còn sót: vòng mỗi giờ `chiase.dong_bo_tep` (thư mục link thu hồi), `loidan.don_tam_luot` (03 ngày), hạn đề xuất kỹ năng."""
+    phần còn sót: vòng mỗi giờ `chiase.dong_bo_tep` (thư mục link thu hồi), `tepcuoc.dong_bo`, `loidan.don_tam_luot` (03 ngày), hạn đề xuất kỹ năng."""
     from maychu.hethong.mohinh import chiase
     viec = []
     for ma in d["link_thuhoi"]:   # bước 4: link vừa thu hồi → xóa cả thư mục bản giữ (như A21)
@@ -2318,6 +2333,8 @@ def _don_sau_tua(hoithoai_id: str, d: dict, thumuc=None) -> None:
                     for p in g.glob(f"{tin}_*"):
                         p.unlink(missing_ok=True)
         viec.append(xoa_ban)
+    for tin in d["tin"]:   # T1210-15 (QĐ1111): tệp giữ của đúng các tin vừa xóa
+        viec.append(lambda tin=tin: tepcuoc.xoa_tin(hoithoai_id, tin, thumuc))
     for m in d["luot"]:   # L-P16-3: thư mục lượt (tệp đính kèm, tệp AI tạo, `_lichsu/`) + dấu duyệt `_duyet/<lượt>/`
         def xoa_luot(m=m):
             for g in (loidan.thumuc_luot(m, thumuc), loidan.thumuc_duyet(m, thumuc)):
@@ -2430,7 +2447,7 @@ def tua_lai(tin_id: str, nguoidung_id: str, thumuc=None) -> dict:
     except Exception:  # noqa: BLE001
         log.warning("Tua lại: chưa đọc được G02 để dọn thư mục lượt", exc_info=True)
         ds_luot = set(phu_luot)
-    _don_sau_tua(ht, {"link": link, "link_thuhoi": thuhoi, "ai": [x[0] for x in ds if x[1] == "ai"], "luot": ds_luot,
+    _don_sau_tua(ht, {"link": link, "link_thuhoi": thuhoi, "tin": [x[0] for x in ds], "ai": [x[0] for x in ds if x[1] == "ai"], "luot": ds_luot,
                       "ma_dx": ma_dx}, thumuc)
     try:   # bước 12: cuộc, số tin, số tệp – không nội dung
         nhatky.ghi(luot.LOAI, "tua_lai", f"cuộc {ht} · {len(ds):02d} tin · {so_tep:02d} tệp", nguoi_id=nguoidung_id, thumuc=thumuc)
@@ -2782,6 +2799,7 @@ def xoa_han(hoithoai_id: str, thumuc=None) -> None:
     tin, lấy TRƯỚC khi xóa H08) xóa SAU H08 (H08 trỏ H11); H11 không gắn tin của cuộc (H03) không đụng."""
     _xoa_phien_cuoc(hoithoai_id, thumuc)
     _xoa_tep_dx_cuoc(hoithoai_id, thumuc)
+    tepcuoc.xoa_cuoc(hoithoai_id, thumuc)   # T1210-15 (QĐ1111): trước Bot – lỗi thì cuộc còn dòng, vòng mỗi giờ làm lại
     _xoa_tep_link_cuoc(hoithoai_id, thumuc)   # T6-05 (CDA phiếu 23 mục 30): NGOÀI Bot, trước Bot (N-C5a-1)
     cn = ketnoi.mo("Bot", thumuc)
     try:

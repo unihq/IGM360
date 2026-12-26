@@ -52,7 +52,7 @@ MONG_TC = {
     "3c": "Thu hồi link? · Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa. · Link đang chia sẻ · {nn} link đang sống · Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người. · Tạo {giờ} · {nn} lượt xem · 7 ngày: {nn} · Chưa ai xem · Thu hồi · Cuộc trò chuyện được chia sẻ · chỉ đọc · Các tin tới lúc chia sẻ: {giờ · ngày}",
     "4": "Xóa cuộc trò chuyện? · \"{tên}\" chuyển vào mục Đã xóa, lấy lại được trong 30 ngày. Muốn giữ mà cho gọn thì chọn Lưu trữ.",
     "4b": "Đã lưu trữ · Đã xóa · 30 ngày",
-    "4c": "Tua lại từ câu này? · Xóa câu này và mọi thứ bên dưới? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại. · Hủy · Tua lại",
+    "4c": "Tua lại từ câu này? · Xóa câu này và mọi thứ bên dưới, kể cả tệp? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại. · Hủy · Tua lại",
     "4d": "Thêm tệp · Gợi ý câu tiếp theo (công tắc) · chữ gợi ý xám + dấu \">\" ngay sau chữ, gõ theo thì phần còn lại vẫn xám · nhãn đọc: Gợi ý câu tiếp theo, bấm Tab để nhận",
     "5": "Đang suy nghĩ… · {nn} giây",
     "6": "Đang chạy công cụ ({nn} bước) · {bước mới nhất} · Đã chạy {nn} bước · {nn} giây",
@@ -68,7 +68,7 @@ MONG_TC = {
     "15b": "Gửi sau lượt này · Esc vẫn dừng lượt đang chạy · Đang chờ · sẽ gửi sau lượt này · Hủy (nhãn đọc: Hủy câu chờ)",
     "16": "Hạn mức gói · {nguồn} · Phiên 05 giờ · Tuần · Làm mới lúc {giờ} · Vòng tròn theo số cao hơn: dưới 50% xanh lá, 50–79% vàng, từ 80% đỏ.",
     "17": "Đang nghe… · Tiếng nói được gửi tới dịch vụ nhận dạng giọng nói của trình duyệt (máy chủ của hãng) để chuyển thành chữ; phần mềm không lưu tiếng.",
-    "18": "Nội dung tệp được gửi tới hãng AI của mô hình đang chọn để đọc. · Đang tải lên… {nn}% · Tải lên chưa được. · Tải lại · Thả tệp vào đây để thêm vào câu hỏi · Mọi loại tệp · có thể dán ảnh bằng Ctrl+V · {tên ảnh} không còn xem lại được · File tạm đã được dọn sau vài ngày. Lúc gửi thì AI vẫn đọc được ảnh, chỉ là ảnh không lưu lại lâu dài.",
+    "18": "Nội dung tệp được gửi tới hãng AI của mô hình đang chọn để đọc. · Đang tải lên… {nn}% · Tải lên chưa được. · Tải lại · Thả tệp vào đây để thêm vào câu hỏi · Mọi loại tệp · có thể dán ảnh bằng Ctrl+V · {tên ảnh} không còn xem lại được · Tệp không còn trên máy chủ. Cần AI đọc lại thì đính kèm lại.",
     "19": "Thu gọn danh sách · Mở danh sách · Kéo đổi độ rộng danh sách",
     "20": "Thêm tệp · Ghi âm thành chữ · Gửi · Hạn mức gói: {nn}% · Thao tác · Danh sách cuộc trò chuyện · Đóng · Gỡ tệp",
 }

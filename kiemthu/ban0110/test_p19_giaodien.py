@@ -128,7 +128,7 @@ class KiemTinXinDuyet(unittest.TestCase):   # PD85
         trang = {"cho_phep": "Đã cho phép 01 lần lúc 14:05 · Ghi tệp: Baocao_Doanhthu_T11.csv",
                  "tu_choi": "Đã từ chối lúc 14:05 · Ghi tệp: Baocao_Doanhthu_T11.csv",
                  "bo_qua": "Đã bỏ qua: bạn đã gửi tin mới · Ghi tệp: Baocao_Doanhthu_T11.csv",
-                 "het_han": "Đã hết hạn · Ghi tệp: Baocao_Doanhthu_T11.csv – tệp của lượt đã được dọn, bạn gửi lại yêu cầu nếu vẫn cần."}
+                 "het_han": "Đã hết hạn · Ghi tệp: Baocao_Doanhthu_T11.csv – bạn gửi lại yêu cầu nếu vẫn cần."}
         for kq, chu in trang.items():
             with self.subTest(kq=kq):
                 h = self.ve(tin_ket(kq), BAY)
@@ -186,7 +186,7 @@ class KiemTinXinDuyet(unittest.TestCase):   # PD85
         self.assertIn('data-xt-xem="a1" data-xt-so="1"', h)
         i_xem, i_tai = h.index("data-xt-xem="), h.index('href="/api/trochuyen/tin/a1/tep/1"')
         self.assertLess(i_xem, i_tai)   # Xem đứng trước Tải về
-        for x in ("CSV · 3 KB", "Trang web · 12 KB", "Trang web · 5 MB · lớn hơn 5 MB, chỉ tải về", "Tệp đã được dọn sau 03 ngày"):
+        for x in ("CSV · 3 KB", "Trang web · 12 KB", "Trang web · 5 MB · lớn hơn 5 MB, chỉ tải về", "Tệp không còn trên máy chủ"):
             self.assertIn(x, t)
         cu = h[h.index("Cu.html"):]
         self.assertNotIn("href=", cu)   # đã dọn: ẩn Xem, Tải về

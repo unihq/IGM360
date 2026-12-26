@@ -27,6 +27,7 @@ DUOI_TUCHOI = ".tuchoi"
 NHAT_KY = "moc.jsonl"
 KYNANG = "_kynang"
 LICHSU = "_lichsu"   # 0.11.0 P13 T3-04 (CDA PTD-23 mục 10 (6) (a)): tệp gốc lịch sử máy chủ ghi – AI chỉ đọc (= lichsu.THUMUC_LICHSU)
+TRUOC = "_truoc"     # KT-01210-10: tệp ở các lượt trước của cùng cuộc (liên kết cứng tới tệp đang giữ) – AI chỉ đọc
 MA_LAN = re.compile(r"[A-Za-z0-9_-]{1,128}")   # tool_use_id dùng làm tên tệp: chỉ ký tự an toàn
 # TAM P19-CHU – R04 cột A, chờ anh chốt (QĐ648). Chữ gửi AI; CLI thêm tiền tố "PreToolUse:Write hook error:" trước câu
 LY_DO_MOT_LAN = ("IGM360: mỗi lượt chỉ chờ duyệt 01 lần ghi tệp; lần gọi này bị từ chối – hãy dừng, chờ người dùng duyệt lần"
@@ -71,11 +72,11 @@ def vung_cam(duong, cwd, thumuc_luot: str) -> bool:
 
 
 def vung_rieng(rel: str) -> bool:
-    """`_kynang/`, `_lichsu/` của lượt: thành phần ĐẦU của đường tương đối, tách theo CẢ dấu xuyệt và dấu xuyệt ngược (như kiểm
+    """`_kynang/`, `_lichsu/`, `_truoc/` của lượt: thành phần ĐẦU của đường tương đối, tách theo CẢ dấu xuyệt và dấu xuyệt ngược (như kiểm
     `..`) – trên Linux "_lichsu" + xuyệt ngược + "hoithoai.md" là 01 tên tệp ở gốc lượt, vẫn tính vùng riêng (lỗi GitHub run
     46358014597, T3-04)."""
     dau = re.split(r"[\\/]", rel or "", maxsplit=1)[0]
-    return dau in (KYNANG, LICHSU)
+    return dau in (KYNANG, LICHSU, TRUOC)
 
 
 def _doc(p: str) -> str | None:

@@ -99,7 +99,7 @@ def _tin(hoithoai_id, tin_id, nguoi: str, thumuc) -> dict:
     except ValueError:
         tep = []
     nhom = r[3] if r[3] and r[4] == nguoi and r[5] != "daxoa" else None   # thư mục đã xóa / của người khác = ngoài thư mục
-    return {"noidung": r[0] or "", "tep": tep if isinstance(tep, list) else [], "luc": r[2], "nhom": nhom}
+    return {"cuoc": hoithoai_id, "noidung": r[0] or "", "tep": tep if isinstance(tep, list) else [], "luc": r[2], "nhom": nhom}
 
 
 def _luot_cua_tin(tin_id: str, thumuc) -> str | None:
@@ -114,14 +114,21 @@ def _luot_cua_tin(tin_id: str, thumuc) -> str | None:
 
 
 def _tep_luot(tin: dict, tin_id: str, thumuc) -> list[dict]:
-    """L2 + L3: {ten, ma, duong} của từng tệp trong `tep_json` của tin; đường = thư mục lượt (mã lượt của tin) / mã tệp + đuôi
-    (như `trochuyen._tep_cho`). Thiếu 01 tệp (đã dọn sau 03 ngày) → 410 da_don, chưa nạp tệp nào."""
+    """L2 + L3: {ten, ma, duong} của từng tệp trong `tep_json` của tin; đường = chỗ giữ của cuộc (T1210-15), chưa có ở đó thì thư mục
+    lượt (mã lượt của tin) / mã tệp + đuôi. Thiếu 01 tệp → 410 da_don, chưa nạp tệp nào."""
+    from maychu.hethong.mohinh import tepcuoc
     ma_luot = _luot_cua_tin(tin_id, thumuc)
     ds = []
     for t in tin["tep"][:SO_TEP_TOIDA]:
         ma = t.get("ma_tep") if isinstance(t, dict) else None
         ten = str(t.get("ten") or "") if isinstance(t, dict) else ""
-        if not isinstance(ma, str) or not _MA_TEP.fullmatch(ma) or not ten or not ma_luot:
+        if not isinstance(ma, str) or not _MA_TEP.fullmatch(ma) or not ten:
+            raise LoiCC(410, "da_don")
+        giu = tepcuoc.tep_nguoi(tin["cuoc"], tin_id, t, thumuc) if tin.get("cuoc") else None
+        if giu:
+            ds.append({"ten": ten, "ma": ma, "duong": giu})
+            continue
+        if not ma_luot:
             raise LoiCC(410, "da_don")
         duoi = Path(ten).suffix.lower()
         try:

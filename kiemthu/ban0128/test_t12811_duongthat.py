@@ -6,6 +6,7 @@ import lzma
 import subprocess
 import time
 import unittest
+from contextlib import closing
 from unittest import mock
 
 from kiemthu.ban0110.test_p6_thumuc_luot import docx_mau, pdf_mau
@@ -13,8 +14,9 @@ from kiemthu.ban0128.test_t12802_congnap import H, NenNap
 from kiemthu.ban0128.test_t12807_thongtin import DOCX, EXE
 from kiemthu.ban0128.test_t12808_docthem import doan, odf, pptx
 from kiemthu.ban0128.test_t12809_giainen import O, tar_, zip_
+from maychu.dulieu import ketnoi
 from maychu.hethong import loaitep
-from maychu.hethong.mohinh import docchu, giainen, loidan, trochuyen
+from maychu.hethong.mohinh import docchu, giainen, loidan, tepcuoc, trochuyen
 
 C = docchu.CHU_DINHKEM
 CHU = "Doanh thu giả 5.000"
@@ -79,16 +81,23 @@ class KiemMoiLoai(NenNap):
         self.assertEqual(k["anh"], ["a.png"])
         self.assertIn(C["chen_anh"], k["chen"])
 
-    def test_z7_ban_giai_chi_o_thu_muc_luot(self):
-        """Bản giải nén không thành lô mới, không lên Drive, không ở chỗ nào ngoài thư mục lượt; dọn sau 03 ngày."""
+    def test_z7_ban_giai_chi_o_luot_va_cho_giu(self):
+        """Bản giải nén không thành lô mới, không lên Drive, chỉ ở thư mục lượt và chỗ giữ của đúng tin (QĐ1111); sau 03 ngày chỉ còn chỗ
+        giữ; xóa hẳn cuộc thì hết."""
         self.hoi("a.zip", zip_({"mot.txt": CHU, "hai.txt": "hai"}))
         self.assertEqual(([x[2] for x in self.b02()], len(self.b01()), len(self.gia.goi)), (["a.zip"], 1, 1))
         giai = [x for x in self.dl.rglob("*") if x.is_file() and ".n0" in x.name]
-        self.assertEqual({x.parent for x in giai}, {self.luot})
+        with closing(ketnoi.mo("Bot", self.dl)) as cn:
+            ht, tin = cn.execute("SELECT hoithoai_id, id FROM tinnhan WHERE vai = 'nguoi'").fetchone()
+        giu = tepcuoc.cho(ht, tin, self.dl)
+        self.assertEqual({x.parent for x in giai}, {self.luot, giu})
         self.assertGreaterEqual(len(giai), 2)
         self.assertEqual(self.tep_tam(), [])
         loidan.don_tam_luot(self.dl, time.time() + loidan.GIU_GIAY + 3_600)
         self.assertFalse(self.luot.exists())
+        self.assertEqual({x.parent for x in self.dl.rglob("*") if x.is_file() and ".n0" in x.name}, {giu})
+        tepcuoc.xoa_cuoc(ht, self.dl)
+        self.assertEqual([x for x in self.dl.rglob("*") if x.is_file() and ".n0" in x.name], [])
 
 
 if __name__ == "__main__":

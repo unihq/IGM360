@@ -1,8 +1,8 @@
 """Bài kiểm 0.11.0 P17 T8-05 – thẻ tệp trong tin đã gửi (QĐ448 TC_teptin; PD61; CDA PT-T805-TEPTIN, phiếu 23 mục 54;
-CDA mục 54.1 cách C – CPO HOI-T805-BAICU-TL2: `tep_json` giữ nguyên {ma_tep, ten, co}; `con` = giờ gửi + GIU_GIAY).
+`tep_json` giữ nguyên {ma_tep, ten, co}; `con` = tệp có thật trên máy chủ, giữ tới khi xóa hẳn cuộc – QĐ1111).
 
 Hợp đồng 02 đầu: A31 POST /api/trochuyen → `hoi.tep` · màn xem GET /api/trochuyen/{id} → `tinnhan[i].tep` của vai "nguoi"
-= [{ten, co, con}] (không `ma_tep`, `luot`, đường dẫn); `con` = chưa quá 03 ngày từ lúc gửi (QĐ458). Tin "ai" không đổi.
+= [{ten, co, con}] (không `ma_tep`, `luot`, đường dẫn); `con` = tệp còn trên máy chủ (QĐ1111). Tin "ai" không đổi.
 Dữ liệu tạm, CLI giả (giả `congai.goi`), 0 mạng, 0 ghi `/dulieu` thật.
 """
 import json
@@ -69,20 +69,21 @@ class KiemT805TepTin(NenDl):
         self.assertEqual({k for x in json.loads(tep[0][0]) for k in x}, {"ma_tep", "ten", "co"})   # cách C: tep_json giữ nguyên
 
     def test_ranh_gioi_giu_giay(self):
-        """Cách C (CDA 54.1): con = bây giờ < giờ gửi + GIU_GIAY – ±01 giây quanh mốc, 71 giờ 59 phút / 72 giờ 01 phút."""
+        """QĐ1111: không tính theo giờ gửi – quanh mốc 72 giờ cũ, tệp vẫn còn."""
         a = self.tai(b"abc", "Ghi chu.txt")
         kq, _ = self.gui("Xem tệp", [a])
         luc = datetime.fromisoformat(kq["hoi"]["luc"])
-        for lech, mong in ((-1, True), (0, False), (1, False), (-60, True), (60, False)):
+        for lech, mong in ((-1, True), (0, True), (1, True), (-60, True), (60, True)):
             with mock.patch.object(muigio, "bay", return_value=luc + timedelta(seconds=loidan.GIU_GIAY + lech)):
                 self.assertEqual(self.xem(kq["hoithoai_id"])[0]["tep"], [{"ten": "Ghi chu.txt", "co": 3, "con": mong}], lech)
 
-    def test_khong_doc_dia_khong_doc_g02(self):
+    def test_mat_thu_muc_luot_va_g02_van_con(self):
+        """Hết thư mục lượt, hết dòng việc nền: `con` xét tệp thật ở chỗ giữ của cuộc (QĐ1111)."""
         a = self.tai(b"mot", "A.txt")
         kq, ma_luot = self.gui("Một tệp", [a])
         shutil.rmtree(loidan.thumuc_luot(ma_luot, self.dl))
         self.sql("Viecnen", "DELETE FROM viecnen")
-        self.assertEqual(self.xem(kq["hoithoai_id"])[0]["tep"], [{"ten": "A.txt", "co": 3, "con": True}])   # trong 03 ngày
+        self.assertEqual(self.xem(kq["hoithoai_id"])[0]["tep"], [{"ten": "A.txt", "co": 3, "con": True}])   # QĐ1111
 
     def test_tin_ai_va_tin_khong_tep_khong_doi(self):
         a = self.tai(b"x", "X.txt")
@@ -96,12 +97,11 @@ class KiemT805TepTin(NenDl):
         self.assertEqual([("tep" in t) for t in tin if t["vai"] == "nguoi"], [True, False])
 
     def test_tep_tin_nguoi_du_lieu_hong(self):
-        bay = datetime.fromisoformat("2026-12-05T10:00:00+07:00")
-        ra = trochuyen._tep_tin_nguoi([{"ma_tep": "../x", "ten": "a.txt", "co": "3"}, "rac", {"ten": "b", "co": "x"}],
-                                      "2026-12-05T09:00:00+07:00", bay)
-        self.assertEqual(ra, [{"ten": "a.txt", "co": 3, "con": True}, {"ten": "b", "co": 0, "con": True}])
-        self.assertEqual(trochuyen._tep_tin_nguoi([{"ten": "c", "co": 1}], "khong phai gio", bay), [{"ten": "c", "co": 1, "con": False}])
-        self.assertEqual(trochuyen._tep_tin_nguoi("khong phai json", None, bay), [])
+        noi = ("C" * 20, "T" * 20, self.dl)
+        ra = trochuyen._tep_tin_nguoi([{"ma_tep": "../x", "ten": "a.txt", "co": "3"}, "rac", {"ten": "b", "co": "x"}], *noi)
+        self.assertEqual(ra, [{"ten": "a.txt", "co": 3, "con": False}, {"ten": "b", "co": 0, "con": False}])   # QĐ1111: không có tệp thật
+        self.assertEqual(trochuyen._tep_tin_nguoi([{"ten": "c", "co": 1}], "../x", "", self.dl), [{"ten": "c", "co": 1, "con": False}])
+        self.assertEqual(trochuyen._tep_tin_nguoi("khong phai json", *noi), [])
 
 
 if __name__ == "__main__":

@@ -2426,7 +2426,7 @@ async def su_kien_luot(luot_id: str, request: Request, tu: int = 0, p: dict = De
 # ---------------- 0.11.0 P19 – cổng duyệt AI ghi tệp (A35–A37; QĐ707, QĐ709 (3), QĐ710 cách A; PTD-22 4.7b, 5.3) ----------------
 # TAM P19-CHU – R13 cột A, chờ anh chốt (QĐ648): câu lỗi 409 A35 (tin đã xử lý / cuộc đang trả lời)
 CHU_DUYET_409 = "Yêu cầu này đã được xử lý hoặc cuộc đang trả lời. Tải lại cuộc để xem trạng thái mới."
-# TAM P19-CHU – R10 cột A, chờ anh chốt (QĐ648): tệp AI tạo đã bị dọn sau 03 ngày (T7)
+# R10 (QĐ1112): tệp AI tạo không còn trên máy chủ (T7)
 CHU_TEP_DA_DON = trochuyen.CHU_TEP_DA_DON   # 01 chỗ (trochuyen) – dùng chung trang /s/
 # TAM P19-CHU – R12 cột A, chờ anh chốt (QĐ648): trang web lớn hơn 5 MB chỉ tải về (`{n}` = số MB)
 CHU_TEP_QUA_LON = trochuyen.CHU_TEP_QUA_LON

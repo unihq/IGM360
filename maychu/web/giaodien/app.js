@@ -2348,7 +2348,7 @@ const CHU_TC = {
   '3c': ["Thu hồi link?", "Thu hồi link \"{tên}\"? Ai đang giữ link sẽ không mở được nữa.", "Link đang chia sẻ", "{nn} link đang sống", "Ai có link đều xem được, không cần đăng nhập và không có hạn dùng. Thu hồi là link chết ngay với tất cả mọi người.", "Tạo {giờ}", "{nn} lượt xem", "7 ngày: {nn}", "Chưa ai xem", "Thu hồi", "Cuộc trò chuyện được chia sẻ", "chỉ đọc", "Các tin tới lúc chia sẻ: {giờ · ngày}"],
   '4': ["Xóa cuộc trò chuyện?", "\"{tên}\" chuyển vào mục Đã xóa, lấy lại được trong 30 ngày. Muốn giữ mà cho gọn thì chọn Lưu trữ."],
   '4b': ["Đã lưu trữ", "Đã xóa", "30 ngày"],
-  '4c': ["Tua lại từ câu này?", "Xóa câu này và mọi thứ bên dưới? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại.", "Hủy", "Tua lại"],
+  '4c': ["Tua lại từ câu này?", "Xóa câu này và mọi thứ bên dưới, kể cả tệp? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại.", "Hủy", "Tua lại"],
   '4d': ["Thêm tệp", "Gợi ý câu tiếp theo (công tắc)", "chữ gợi ý xám + dấu \">\" ngay sau chữ, gõ theo thì phần còn lại vẫn xám", "nhãn đọc: Gợi ý câu tiếp theo, bấm Tab để nhận"],
   '5': ["Đang suy nghĩ…", "{nn} giây"],
   '6': ["Đang chạy công cụ ({nn} bước)", "{bước mới nhất}", "Đã chạy {nn} bước", "{nn} giây"],
@@ -2364,7 +2364,7 @@ const CHU_TC = {
   '15b': ["Gửi sau lượt này", "Esc vẫn dừng lượt đang chạy", "Đang chờ", "sẽ gửi sau lượt này", "Hủy (nhãn đọc: Hủy câu chờ)"],
   '16': ["Hạn mức gói", "{nguồn}", "Phiên 05 giờ", "Tuần", "Làm mới lúc {giờ}", "Vòng tròn theo số cao hơn: dưới 50% xanh lá, 50–79% vàng, từ 80% đỏ."],
   '17': ["Đang nghe…", "Tiếng nói được gửi tới dịch vụ nhận dạng giọng nói của trình duyệt (máy chủ của hãng) để chuyển thành chữ; phần mềm không lưu tiếng."],
-  '18': ["Nội dung tệp được gửi tới hãng AI của mô hình đang chọn để đọc.", "Đang tải lên… {nn}%", "Tải lên chưa được.", "Tải lại", "Thả tệp vào đây để thêm vào câu hỏi", "Mọi loại tệp", "có thể dán ảnh bằng Ctrl+V", "{tên ảnh} không còn xem lại được", "File tạm đã được dọn sau vài ngày. Lúc gửi thì AI vẫn đọc được ảnh, chỉ là ảnh không lưu lại lâu dài."],
+  '18': ["Nội dung tệp được gửi tới hãng AI của mô hình đang chọn để đọc.", "Đang tải lên… {nn}%", "Tải lên chưa được.", "Tải lại", "Thả tệp vào đây để thêm vào câu hỏi", "Mọi loại tệp", "có thể dán ảnh bằng Ctrl+V", "{tên ảnh} không còn xem lại được", "Tệp không còn trên máy chủ. Cần AI đọc lại thì đính kèm lại."],
   '19': ["Thu gọn danh sách", "Mở danh sách", "Kéo đổi độ rộng danh sách"],
   '20': ["Thêm tệp", "Ghi âm thành chữ", "Gửi", "Hạn mức gói: {nn}%", "Thao tác", "Danh sách cuộc trò chuyện", "Đóng", "Gỡ tệp"],
   chua_doc: "Chưa đọc",   // QĐ546 (14): ô lọc "Chưa đọc"
@@ -2422,14 +2422,14 @@ const CHU_XD = {
   bo_qua: () => (typeof xh === 'function' ? xh : String)('**Đã bỏ qua**: {gọi} đã gửi tin mới · {công cụ}: {việc}'),   // D10 – TAM P19-CHU – chờ anh chốt (QĐ648)
   trang_web: '**Trang web có thể chạy mã khi mở.** IGM360 mở trong khung cách ly, mã không đọc được phiên đăng nhập.',   // D11a = R03 – TAM P19-CHU – chờ anh chốt (QĐ648)
   tep_lenh: '**Tệp {.đuôi} có thể chạy lệnh khi mở.** IGM360 chỉ cho tải về.',   // D11b = R03 – TAM P19-CHU – chờ anh chốt (QĐ648)
-  het_han: () => (typeof xh === 'function' ? xh : String)('**Đã hết hạn** · {công cụ}: {việc} – tệp của lượt đã được dọn, {gọi} gửi lại yêu cầu nếu vẫn cần.'),   // R01 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  het_han: () => (typeof xh === 'function' ? xh : String)('**Đã hết hạn** · {công cụ}: {việc} – {gọi} gửi lại yêu cầu nếu vẫn cần.'),   // R01 – QĐ1112
   cho_hm: '**Đã cho phép 01 lần** · chờ hạn mức, chạy tiếp lúc {giờ}',   // R02 – TAM P19-CHU – chờ anh chốt (QĐ648)
   duoi_viec: ' · {công cụ}: {việc}',   // đuôi dòng R02 theo ảnh Q704_xd_ghi_cho_hm_1440 (cùng khuôn D08) – TAM P19-CHU – chờ anh chốt (QĐ648)
   loai_web: 'Trang web',   // R09 / X02 – TAM P19-CHU – chờ anh chốt (QĐ648)
   tep_phu: '{loại} · {dung lượng}',   // R09 dòng phụ thẻ tệp – TAM P19-CHU – chờ anh chốt (QĐ648)
   xem: 'Xem',   // X01 (icon eye) – TAM P19-CHU – chờ anh chốt (QĐ648)
   tai: 'Tải về',   // X01 / X04 (icon download) – TAM P19-CHU – chờ anh chốt (QĐ648)
-  da_don: 'Tệp đã được dọn sau 03 ngày',   // R10 – TAM P19-CHU – chờ anh chốt (QĐ648)
+  da_don: 'Tệp không còn trên máy chủ',   // R10 – QĐ1112, cùng chữ `CHU_TEP_DA_DON` của máy chủ
   lon: 'Trang web · {n} MB · lớn hơn 5 MB, chỉ tải về',   // R12 – TAM P19-CHU – chờ anh chốt (QĐ648)
   loi_409: 'Yêu cầu này đã được xử lý hoặc cuộc đang trả lời. Tải lại cuộc để xem trạng thái mới.',   // R13 – TAM P19-CHU – chờ anh chốt (QĐ648)
   ghi_xem: 'Xem trong khung cách ly: mã trong trang không đọc được phiên đăng nhập.',   // X03 – TAM P19-CHU – chờ anh chốt (QĐ648)
@@ -3025,7 +3025,7 @@ const CHU_P14D = {
 const CHU_P14F = {   // QĐ727 T5-07 "Xóa vĩnh viễn" (CDO T507-CHU-TL; bản vẽ 74.Banve_Luutru_Daxoa/2.Anh_T507); bố cục 02 chỗ ĐÃ DUYỆT QĐ735, chữ còn TẠM
   xvv: "Xóa vĩnh viễn",   // TAM T507-1 – chờ anh chốt (QĐ648)
   hoiTieu: "Xóa vĩnh viễn?",   // TAM T507-2 – chờ anh chốt (QĐ648)
-  hoiCau: "\"{tên}\" bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",   // TAM T507-3 – chờ anh chốt (QĐ648)
+  hoiCau: "\"{tên}\" và tệp trong cuộc bị xóa hẳn khỏi máy chủ ngay, không chờ đủ 30 ngày. Không lấy lại được.",   // T507-3 – QĐ1112
   xong: "Đã xóa vĩnh viễn cuộc trò chuyện.",   // TAM T507-5 – chờ anh chốt (QĐ648); 02 nút hộp: Hủy · Xóa vĩnh viễn (TAM T507-4)
 };
 function p14HopXvv(x) {   // hộp hỏi kiểu TC_xoa (0 confirm()): icon trash-2 · Xóa vĩnh viễn? · câu T507-3 · Hủy · Xóa vĩnh viễn (nút chính)
@@ -4292,7 +4292,7 @@ function hcSauLuot(e, pX) {   // sự kiện kết thúc lượt, SAU khi xongLu
 // QĐ448 bản vẽ TC_tep, TC_teptin, TC_khongtep; QĐ754 P17-01, P17-02; QĐ755 P17-03; bản vẽ P17 ca_hc_p17_ve). Tệp tải lên ngay khi chọn
 // (A04 – thân yêu cầu là byte tệp), tiến độ vẽ lại ≤ 01 lần / 250 ms, trần 99% tới khi máy chủ trả mã tệp. Gửi khi còn tệp đang tải →
 // báo P17-04, tải xong tự gửi 01 lần kèm đủ mã tệp; có tệp lỗi → chặn cả tin, báo P17-05. Tin đã gửi: thẻ tệp [{ten, co, con}] của máy
-// chủ (CDA PT-T805-TEPTIN, mục 54.1 – cách C: quá 03 ngày thì "không còn xem lại được"). Mục menu khác (công tắc gợi ý T8-07) gắn
+// chủ (`con` = tệp còn trên máy chủ, giữ tới khi xóa hẳn cuộc – QĐ1111). Mục menu khác (công tắc gợi ý T8-07) gắn
 // bằng tkDangKy.
 // Phần lấy từ mã nguồn bên thứ ba (commit af8ab1be – 03 tệp trùng từng byte bản b03b0ef; MIT – tailieu/Giayphep_Benthuba.md, tailieu/Songuongoc.md):
 // dashboard/app.js 2039–2059 chờ tải xong rồi gửi, tệp lỗi thì không gửi; 4806–4860 tải lên có tiến độ; 4939–4994 dán, kéo thả, chép

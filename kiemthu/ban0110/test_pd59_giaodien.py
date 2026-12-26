@@ -55,7 +55,7 @@ def chay(ma_sau: str, js=None):
 
 TOI = {"id": "q1", "vai": "nguoi", "noidung": "Hôm qua nạp bao nhiêu lô, lỗi gì?", "luc": "2026-11-25T21:04:00+07:00"}
 AI = {"id": "a1", "vai": "ai", "noidung": "Hôm qua nạp 12 lô.", "luc": "2026-11-25T21:04:30+07:00", "camxuc": None}
-C4C = ["Tua lại từ câu này?", "Xóa câu này và mọi thứ bên dưới? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại.",
+C4C = ["Tua lại từ câu này?", "Xóa câu này và mọi thứ bên dưới, kể cả tệp? Không lấy lại được. Câu hỏi sẽ quay về ô nhập để sửa rồi gửi lại.",
        "Hủy", "Tua lại"]
 
 

@@ -22,7 +22,7 @@ from maychu.hethong import capnhat, tygia
 from maychu.hethong.caidat import thongso
 from maychu.hethong.giamsat import domay, thongbao
 from maychu.hethong.mohinh import nangcli
-from maychu.hethong.mohinh import chiase, congai, loidan, luot, quytac, trochuyen
+from maychu.hethong.mohinh import chiase, congai, loidan, luot, quytac, tepcuoc, trochuyen
 from maychu.ketnoi import drive
 
 GIO_SAOLUU = 2
@@ -76,8 +76,14 @@ async def chay_mai() -> None:
                     await asyncio.to_thread(chiase.dong_bo_tep)
                 except Exception:  # noqa: BLE001
                     log.exception("đồng bộ tệp link chia sẻ lỗi")
+                du = False
+                try:   # T1210-15 (QĐ1111): giữ bù tệp của cuộc trò chuyện TRƯỚC khi dọn 03 ngày; xóa phần sót của cuộc, tin đã xóa
+                    du = not (await asyncio.to_thread(tepcuoc.dong_bo))["loi"]
+                except Exception:  # noqa: BLE001
+                    log.exception("giữ tệp của cuộc trò chuyện lỗi")
                 try:   # 0.11.0 PD21 (QĐ458): dọn thư mục lượt, tệp chờ, tệp lời dặn quá 03 ngày; tệp bị giữ thì lượt sau dọn
-                    await asyncio.to_thread(loidan.don_tam_luot)
+                    if du:   # còn tệp chưa giữ được thì chưa dọn, giờ sau làm lại
+                        await asyncio.to_thread(loidan.don_tam_luot)
                 except Exception:  # noqa: BLE001
                     log.exception("dọn thư mục lượt trò chuyện lỗi")
                 try:   # 0.11.0 P14 T5-08 (QĐ728): tệp phiên Codex quá 30 ngày, giữ 01 tệp mới nhất; mặc định TẮT (DON_PHIEN_CODEX_BAT)
