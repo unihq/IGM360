@@ -9222,7 +9222,7 @@ function cgnDongNap(t) {
   else if (t.tt === 'loiday') { than = s('loi', 'cloud-alert', esc(CHU_CGN.dLoiCau)); nut = lai; }
   else { than = s('loi', 'circle-alert', t.cau ? cgnD(t.cau, {ten: t.ten}) : esc(CHU_CGN.loiTai)); if (t.cau !== 'quaLon') nut = lai; }
   return `<div class="cgn-t" data-cgn-t="${t.so}">${cgnTep(r, 18)}<div class="n"><span class="ten" title="${esc(t.ten)}">${esc(t.ten)}</span>${than}</div>${nut}</div>`; }
-const cgnDoan = ten => /\.(xlsx|xlsm|csv)$/i.test(ten) ? 'a' : /\.(docx?|pdf|txt|md|pptx|odt|rtf)$/i.test(ten) || cgnAnh(ten) ? 'b' : 'c';   // icon tạm lúc đang tải; nhóm thật do máy chủ trả
+const cgnDoan = ten => /\.(xlsx?|xlsm|csv)$/i.test(ten) ? 'a' : /\.(docx?|pdf|txt|md|pptx|odt|rtf)$/i.test(ten) || cgnAnh(ten) ? 'b' : 'c';   // icon tạm lúc đang tải; nhóm thật do máy chủ trả
 function cgnVeNap() {
   const e = $('#cgn-td'), m = $('#cgn-dem'); if (!e) return; const c = e.scrollTop;
   const me = CGN.nap.filter(t => t.me), xong = me.filter(t => t.tt !== 'cho' && t.tt !== 'tai').length, dang = xong < me.length;

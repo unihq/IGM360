@@ -16,7 +16,7 @@ MUCLUC_TOIDA = 4 * 1024 * 1024    # mục lục zip lớn hơn → coi là tệp
 DAU_OLE = bytes.fromhex("d0cf11e0a1b11ae1")
 KIEU_NEN = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 
-NHOM_A = frozenset(("xlsx", "xlsm", "csv"))
+NHOM_A = frozenset(("xlsx", "xlsm", "xls", "csv"))
 DUOI_CHU = frozenset(("csv", "md", "html", "svg", "json", "xml"))   # tệp chữ: đuôi chỉ dùng để ghi rõ loại chữ; đuôi khác → txt
 NHOM_B = frozenset(("docx", "docm", "pdf", "txt", "png", "jpg", "webp", "gif")) | (DUOI_CHU - NHOM_A)
 # Tên loại hiện cho người dùng (dòng Loại ở hộp Xem trước) – QĐ901

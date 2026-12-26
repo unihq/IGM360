@@ -357,7 +357,8 @@ class KiemKhuon(NenChep):
 
     def test_ban_ghi_duoc(self):
         for loai, duoi, ban in (("luong", "xlsx", "0.12.10"), ("luong", "pdf", "0.12.12"), ("don_hang", "csv", "0.12.12"), ("chiso_shop_ngay", "xlsx", None), ("rut_tien", "xlsx", None),
-                                ("luong", "xls", None), ("chiso_shop_ngay", "docx", "0.12.12")):
+                                ("luong", "xls", "0.12.10"), ("chiso_shop_ngay", "xls", None), (   # .xls như .xlsx (QĐ892, QĐ1088)
+                                "chiso_shop_ngay", "docx", "0.12.12")):
             with self.subTest(loai, duoi=duoi):
                 self.assertEqual(xemso.ban_ghi(loai, duoi), ban)
 

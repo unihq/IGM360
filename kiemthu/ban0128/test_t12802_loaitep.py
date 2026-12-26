@@ -94,7 +94,7 @@ class KiemLoaiTep(unittest.TestCase):
                             (("\x06DataSpaces", "Version", "DataSpaceMap", "DataSpaceInfo", "StrongEncryptionDataSpace", "TransformInfo",
                               "EncryptionInfo", "EncryptedPackage"), "ofkhoa"), (("La",), "ole")):
             with self.subTest(loai):
-                self.assertEqual((self.loai(ole(*luong), "a.xlsx"), loaitep.nhom(loai)), (loai, "c"))
+                self.assertEqual((self.loai(ole(*luong), "a.xlsx"), loaitep.nhom(loai)), (loai, "a" if loai == "xls" else "c"))   # .xls: đọc như .xlsx từ 0.12.10 (QĐ892, QĐ1088)
         self.assertEqual(self.loai(ole("Workbook")[:300]), "ole", "vỏ OLE bị cắt cụt")
         vong = bytearray(ole("A", "B", "C", "D", "E"))
         struct.pack_into("<I", vong, 512 + 8, 1)                # chuỗi cung quay vòng

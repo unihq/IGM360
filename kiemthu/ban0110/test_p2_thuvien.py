@@ -59,6 +59,7 @@ class KiemThuVien(unittest.TestCase):
         ds = dong_thuvien(self.req)
         self.assertIn("pypdf==7.4.2", ds)
         self.assertEqual(ds[ds.index("segno==1.6.6") + 1], "pypdf==7.4.2", "đặt ngay sau dòng segno (phiếu PD04)")
+        self.assertIn("xlrd==2.0.2", ds, "QĐ892")
         self.assertEqual([d for d in ds if not re.fullmatch(r"[A-Za-z0-9_.\-]+(?:\[[\w,]+\])?==[\w.]+", d)], [],
                          "mọi dòng ghim đúng bản bằng ==")
         ten_giong = {ten_goi(g) for g in GOI_GIONG}
@@ -67,6 +68,7 @@ class KiemThuVien(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^\s+import edge_tts\b", doc(TEP_GIONG), re.M)), 1, "01 chỗ, thụt lề = trong hàm")
         co_pypdf = nhap_trong_maychu(re.compile(r"^\s*(?:import|from)\s+pypdf\b", re.M))
         self.assertLessEqual(set(co_pypdf), TEP_BOC_CHU, "pypdf chỉ nhập ở tệp bóc chữ (PD20)")
+        self.assertEqual(nhap_trong_maychu(re.compile(r"^\s*(?:import|from)\s+xlrd\b", re.M)), ["maychu/hethong/mohinh/docxls.py"], "QĐ892: chạy như chương trình riêng")
 
     @unittest.skipUnless(shutil.which("git"), "máy không có git")
     def test_pd05_giayphep_ghi(self):

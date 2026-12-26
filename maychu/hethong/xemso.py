@@ -25,7 +25,7 @@ HUY_HOAN = ("don_huy", "giatri_huy", "don_hoan", "giatri_hoan")
 # Bản ghi được từng loại số liệu, từng kiểu tệp; không có ở đây = chưa xếp bản
 _BAN_LOAI = {"chiso_shop_ngay": (0, 12, 9)} | dict.fromkeys(("chi_phi_chung", "hoadon_quangcao", "luong", "don_mua", "chi_phi_mua", "ton_kho", "danh_muc"), (0, 12, 10)) \
     | dict.fromkeys(("don_hang", "van_don", "quyet_toan_san", "so_quy"), (0, 12, 12))
-_BAN_TEP = dict.fromkeys(("xlsx", "xlsm", "csv"), (0, 12, 9)) | dict.fromkeys(("docx", "docm", "pdf", "png", "jpg", "jpeg", "webp", "heic"), (0, 12, 12))
+_BAN_TEP = dict.fromkeys(("xlsx", "xlsm", "xls", "csv"), (0, 12, 9)) | dict.fromkeys(("docx", "docm", "pdf", "png", "jpg", "jpeg", "webp", "heic"), (0, 12, 12))
 _DANG_MO = (0, 12, 9)
 NGANG = frozenset(("CH4", "CH14"))          # câu hỏi riêng từng cột mà bảng ngang lặp lại ở mỗi ngày: màn hỏi 01 lần
 TU_BIET = frozenset(("CH3", "CH4", "CH5", "CH10", "CH11", "CH12", "CH14"))      # câu máy có thể tự trả lời: `_Xem.tu_biet`
