@@ -1249,7 +1249,7 @@ const DO_M40 = `(async () => { const ngu = ms => new Promise(r => setTimeout(r, 
   for (const k of Object.keys(ca)) { e.hidden = true; TK.cho = false; TT.trich = {id: 'a', chu: 'Đoạn trích mẫu'}; ttVeTrich(); TK.ds = [{so: 990, ten: 'So_Thu.zip', co: 1200, xong: new Promise(() => {}), ...ca[k]}]; tkVe(); o.value = 'Vì sao'; onCao(o);
     const ht = D.htId; if (k === 'mat_khau') { S.tc = 'dang'; D.htId = 'h1'; } await ngu(150); if (k === 'mat_khau') hcXep(); else guiTin(); D.htId = ht; await ngu(250);
     const hop = !e.hidden && e.getBoundingClientRect(), t = document.querySelector('#tc-trich'), rt = t && t.getBoundingClientRect(), d = document.querySelector('#p08 .tc-day').getBoundingClientRect(), n = t && t.querySelector('[data-trich-bo]'), rn = n && n.getBoundingClientRect();
-    ra.o[k] = hop && rt ? {khe: so(d.top - hop.bottom), de: so(Math.max(0, Math.min(hop.bottom, rt.bottom) - Math.max(hop.top, rt.top))), bam: n.contains(document.elementFromPoint(rn.left + rn.width / 2, rn.top + rn.height / 2)), con: [!!TT.trich, o.value, TK.ds.length]} : null; }
+    ra.o[k] = hop && rt ? {khe: so(d.y - hop.bottom), de: so(Math.max(0, Math.min(hop.bottom, rt.bottom) - Math.max(hop.y, rt.y))), bam: n.contains(document.elementFromPoint(rn.left + rn.width / 2, rn.y + rn.height / 2)), con: [!!TT.trich, o.value, TK.ds.length]} : null; }
   e.hidden = true; TK.ds = []; TK.cho = false; TT.trich = null; S.tc = 'co'; ttVeTrich(); tkVe(); o.value = ''; onCao(o); return ra; })()`;
 
 const NOI =(...ds) => '(async () => { ' + ds.map(x => 'await ' + x + ';').join(' ') + ' })()';   // chạy lần lượt, chờ xong từng bước
