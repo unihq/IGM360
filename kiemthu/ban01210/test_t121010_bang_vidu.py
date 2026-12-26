@@ -66,3 +66,24 @@ class KiemKhe(unittest.TestCase):
         self.assertNotIn("+.cna-gy{", css)
         self.assertEqual(js.count('class="cna-gy ch"'), 1)
         self.assertIn('class="cna-gy ch"', js[js.index("const cnaChuaHien = "):].split("\n")[0])
+
+
+class KiemKhungCuon(KiemBangViDu):
+    """Bảng dài cuộn trong khung riêng (QĐ1113, QĐ317): đủ hàng ở trong khung, câu "Chưa hiện…" và các nút ở ngoài."""
+    test_ngay_da_hien_thi_du_hang = test_neu_ro_ngay_chua_hien = test_nhieu_shop = test_cau_trung_bang_giu_nhu_cu = None
+
+    def test_cau_va_nut_ngoai_khung(self):
+        hang = [TD, *([f"2026-12-{n:02d}", "Shop A" if n % 2 else "Shop B", 100 + k, 1] for n in range(1, 6) for k in range(400))]
+        x = self.xem(("T", hang, {}))
+        for gon in (False, True):
+            h = man04.ve(x, gon)
+            khung = re.search(r'<div class="cna-cuon" data-cna-cuon="([^"]+)">(<table.*?</table>)</div>(.*)', h, re.S)
+            self.assertEqual(khung[1], x["cau"][0]["id"])
+            self.assertEqual(khung[2].split("<tbody>")[1].count("<tr>"), 1200, "đủ hàng, không cắt")
+            self.assertLess(khung[3].index("Chưa hiện"), khung[3].index("<button"))
+
+    def test_ve_lai_giu_cho_cuon(self):
+        kq = man04.ve({}, viec="""const lop = new Set(), e = {dataset: {cnaCuon: 'C1'}, scrollTop: 0, scrollHeight: 900, clientHeight: 280, classList: {toggle: (l, b) => b ? lop.add(l) : lop.delete(l)}};
+const ra = [], p = {querySelectorAll: () => [e]}; cnaCuon(p, {C1: 200}); ra.push([e.scrollTop, lop.has('mep-d')]); e.scrollTop = 620; e.onscroll(); ra.push([e.scrollTop, lop.has('mep-d')]);
+cnaCuon(p, {}); ra.push([e.scrollTop, lop.has('mep-d')]); console.log(JSON.stringify(ra));""")
+        self.assertEqual(kq, [[200, True], [620, False], [0, True]])
