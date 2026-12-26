@@ -2,11 +2,11 @@
 
 ## 1. Vai thư mục
 
-Tệp luồng máy GitHub: `dongimage.yml` (kiểm mọi nhánh, chỉ main đóng ảnh GHCR), `tugop.yml` (tự gộp bản sửa lỗi `sualoi/*`). Luật của `.github/cua` và `.github/CODEOWNERS` ghi ở AGENTS.md gốc.
+Tệp luồng máy GitHub: `dongimage.yml` (kiểm và đo giao diện mọi nhánh, chỉ main đóng ảnh GHCR), `tugop.yml` (tự gộp bản sửa lỗi `sualoi/*`). Luật của `.github/cua` và `.github/CODEOWNERS` ghi ở AGENTS.md gốc.
 
 ## 2. Đọc gì trước
 
-- `dongimage.yml`: việc `kiemthu` (tên dùng làm kiểm bắt buộc của luật main), việc `dongimage` (`needs: kiemthu`, chỉ `refs/heads/main`).
+- `dongimage.yml`: việc `kiemthu` (tên dùng làm kiểm bắt buộc của luật main), việc `dogiaodien` (chạy `kiemthu/giaodien/maythu_ci.py`), việc `dongimage` (`needs: kiemthu`, chỉ `refs/heads/main`).
 - `tugop.yml` và `.github/cua/kiem_sualoi.py`, `.github/cua/quet_chung.py`.
 - AGENTS.md ở gốc kho.
 

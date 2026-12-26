@@ -4,6 +4,10 @@
 
 Lược đồ 07 tệp SQLite, mỗi tệp 01 tệp `.sql`. `khoitao.py` chạy các tệp này khi tạo mới và khi nâng.
 
+- `Dulieu_Chinh.sql`: danh mục và số liệu đã ghi. `Hotho.sql`: tệp gốc đã nạp, bố cục đã xác nhận.
+- `Ketnoi.sql`: kết nối và hộp tin nhận. `Baomat.sql`: người dùng, quyền, két khóa.
+- `Viecnen.sql`: việc chạy nền, AI. `Bot.sql`: trò chuyện, thư mục, tìm chữ. `Nhatky.sql`: sổ nhật ký.
+
 ## 2. Đọc gì trước
 
 - `maychu/dulieu/khoitao.py`: `PHIENBAN_LUOCDO`, đường nâng từng bản, bản sao trước khi nâng.

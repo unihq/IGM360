@@ -2,7 +2,7 @@
 
 ## 1. Vai thư mục
 
-Kết nối nền tảng ngoài: Google Drive cho bản sao lưu (`drive.py`), hộp tin nhận báo từ ngoài (`hoptin.py`). Luật của `maychu/mauketnoi` (thư mục ngang hàng) ghi ở `maychu/AGENTS.md`.
+Kết nối nền tảng ngoài: Google Drive cho bản sao lưu và tệp gốc đã nạp (`drive.py`), hộp tin nhận báo từ ngoài (`hoptin.py`). Luật của `maychu/mauketnoi` (thư mục ngang hàng) ghi ở `maychu/AGENTS.md`.
 
 ## 2. Đọc gì trước
 

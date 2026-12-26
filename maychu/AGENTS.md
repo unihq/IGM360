@@ -8,7 +8,7 @@ Tệp này dùng cho `mauketnoi` (không có tệp riêng; thư mục cha gần 
 
 ## 2. Đọc gì trước
 
-- `khoidong.py`: thứ tự khởi động (tạo, nâng lược đồ → chế độ an toàn nếu lỗi → khởi tạo, lịch, kiểm sau cập nhật).
+- `khoidong.py`: thứ tự khởi động (tạo, nâng lược đồ → chế độ an toàn nếu lỗi → khởi tạo, dọn việc dở, lịch, kiểm sau cập nhật); việc dọn lỗi chỉ ghi nhật ký máy chủ, không chặn khởi động.
 - `chay.py`: lệnh chạy của ảnh, chọn bản chạy (bản trong ảnh hay bản trước), trả dữ liệu khi quay về.
 - AGENTS.md của thư mục con sắp sửa.
 

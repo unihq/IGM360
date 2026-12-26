@@ -4,12 +4,12 @@ Tệp này dùng cho mọi thư mục con `banXXX`, `ngayXX` (không có tệp r
 
 ## 1. Vai thư mục
 
-Bài kiểm unittest của toàn phần mềm. Mỗi bản có 01 thư mục `banXXX` (ví dụ `ban083` cho 0.8.3); các ngày giai đoạn 1 ở `ngayXX`.
+Bài kiểm unittest của toàn phần mềm. Mỗi bản có 01 thư mục `banXXX` (ví dụ `ban083` cho 0.8.3); các ngày giai đoạn 1 ở `ngayXX`. `giaodien`: bộ đo màn bằng trình duyệt (`chay_do.mjs`, `ca_giaodien.mjs`, `maythu_ci.py`).
 
 ## 2. Đọc gì trước
 
 - Bài kiểm của bản gần nhất cùng phần đang sửa (khung dựng thư mục dữ liệu tạm, giả CLI, giả Google).
-- `kiemthu/test_chucam.py` (chữ cấm).
+- `kiemthu/test_chucam.py` (chữ cấm); `luocdo_moc.py` (đọc số lược đồ ở commit mốc của bản đã đóng).
 - AGENTS.md của thư mục mã đang kiểm.
 
 ## 3. Luật bắt buộc

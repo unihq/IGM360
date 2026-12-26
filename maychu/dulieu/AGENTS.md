@@ -9,11 +9,15 @@ Lớp dữ liệu: mở 07 tệp SQLite, tạo và nâng lược đồ, mã dòn
 - `ketnoi.py`: danh sách tệp (`CAC_FILE`), số bảng (`SO_BANG`), `mo()`, `thumuc_dulieu()`.
 - `khoitao.py`: `PHIENBAN_LUOCDO`, `tao_het()`, bản sao trước khi nâng, dòng khởi tạo.
 - `phienban.py` (danh mục có phiên bản), `maso.py` (mã ULID), `aibam.py` (giá trị "ai bấm").
-- `saoluu.py` (sao lưu, dọn tệp, bản sao trước khi nâng), `timchu.py`.
+- `saoluu.py` (sao lưu, dọn tệp, bản sao trước khi nâng), `kiemtruoc_ban3.py` (chỉ đọc, kiểm trước khi nâng), `doidau.py` (đổi chữ dấu kiểu cũ đã lưu).
+- Danh mục, sổ: `bomachung.py` (bộ mã chung), `dsmorong.py` (danh sách mở rộng được), `songuoi.py` (sổ người), `luong.py` (lương), `suviec.py` (sổ sự việc), `muigio.py` (múi giờ).
+- Bộ não và tài liệu: `bonao.py` (thư mục bộ não), `caytep.py` (cây tệp), `trithuc.py` (sổ tri thức), `kho.py` (nạp tài liệu), `chimuc.py`, `timchu.py` (tìm chữ), `hoso.py` (hồ sơ theo người).
 
 ## 3. Luật bắt buộc
 
 - Không ghi số bảng, tên cột ra ngoài mã; đọc ở `ketnoi.SO_BANG` và tệp `.sql`.
+- Giờ lấy qua `muigio`, không gọi giờ máy trực tiếp cho giờ lưu hoặc giờ hiện (QĐ636).
+- Mã đã phát sinh giao dịch chỉ ngừng dùng, không xóa, không đổi mã (QĐ38, QĐ142).
 - Mã dòng tạo bằng `maso.tao()`; cột người thao tác nhận giá trị qua `aibam.kiem()`.
 - Danh mục có phiên bản: dòng mã mới dùng `phienban.them`; nội dung có ngày hiệu lực dùng `phienban.phienban_moi` (thêm phiên bản, không sửa đè, không xóa dòng cũ); cột trạng thái (không mang nghĩa phiên bản) sửa tại chỗ bằng `phienban.sua`.
 - Ghi nhiều dòng dùng `BEGIN IMMEDIATE`, lỗi thì `ROLLBACK`.

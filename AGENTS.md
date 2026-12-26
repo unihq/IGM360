@@ -25,6 +25,7 @@ Thư mục không có tệp riêng thì đọc tệp của thư mục cha gần 
 - Không viết chữ cấm (tên mã gốc) trong maychu, kiemthu, mauketnoi (bài kiểm `kiemthu/test_chucam.py`).
 - Đổi số bản: sửa `VERSION` và thêm mục mới đầu `THAYDOI.md`; mục cũ không đổi dòng "Nâng dữ liệu".
 - Quy ước số bản (QĐ396): số đầu giữ 0; bản có tính năng mới: +1 số giữa, số cuối về 0 (0.9.0, 0.10.0); bản chỉ sửa lỗi: +1 số cuối (0.8.10, 0.9.1); mỗi lần gộp `main` = 01 bản. Máy cập nhật so từng phần số (`capnhat._khoa_so`, `tiendo.da_len`) nên số giữa lớn dần không cần đổi mã.
+- Đọc số liệu (QĐ1071, QĐ1072): không đặt mốc cứng, không ép khuôn tệp; lệch hoặc chưa rõ thì để AI hỏi, gợi ý, tới khi người dùng xác nhận đúng mới ghi.
 - Tên tệp, thư mục, hàm, biến: tiếng Việt không dấu.
 - `.github/cua`: chỉ thư viện chuẩn Python; chỉ đọc phần đổi bằng git, không chạy mã của nhánh; in loại và vị trí, không in giá trị nhạy cảm.
 - `.github/CODEOWNERS`: không đổi người giữ `/.github/` khi chưa có QĐ (QĐ293, QĐ294).
@@ -39,7 +40,7 @@ Thư mục không có tệp riêng thì đọc tệp của thư mục cha gần 
 
 - QĐ258: ghim ảnh nền theo sha256 và ghim 02 CLI; đổi thứ tự lớp phải đo lại số MB tải.
 - QĐ259, QĐ266: chỉ nhánh `sualoi/*` qua cửa chặn mới tự gộp main; tính năng, dữ liệu, chữ, giao diện là bản loại 2 (soát, duyệt gộp).
-- QĐ269, QĐ272: 14 tệp AGENTS.md; AI đọc bằng luật đọc bắt buộc.
+- QĐ269, QĐ272, QĐ1100: 14 tệp AGENTS.md; AI đọc bằng luật đọc bắt buộc. Thêm, bỏ, đổi tên tệp mã thì sửa AGENTS.md của thư mục đó cùng lúc (có bài kiểm máy).
 - QĐ289: luật bảo vệ main không khóa tài khoản quản trị.
 
 ## 6. Kiểm trước bàn giao
