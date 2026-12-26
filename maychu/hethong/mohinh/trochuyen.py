@@ -478,7 +478,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
     T128-09: `mk_nen` {mã tệp: mật khẩu tệp nén} chỉ truyền thẳng cho luồng của lượt này, không ghi ở đâu."""
     from maychu.hethong import capnhat
     noidung = (noidung or "").strip()
-    if not noidung:
+    if not noidung and not tep:   # QĐ1106: chỉ gửi tệp thì chữ để trống
         raise ValueError("Chưa có nội dung")
     if capnhat.dang_cho():   # QĐ347 H1: 0 dòng G02, 0 tin
         raise ChoCapNhat(hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT, hoso.cua_nguoidung(nguoidung_id, thumuc)))   # QĐ598 mẫu
@@ -534,7 +534,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
             bay = _bay_gio()
             cn.execute("INSERT INTO hoithoai (id, loai, nguoidung_id, tieude, trangthai, tao_luc, cap_nhat_luc, mohinh_ghim,"
                        " tuychon_ghim_json) VALUES (?, 'troly', ?, ?, 'dung', ?, ?, ?, ?)",
-                       (hoithoai_id, nguoidung_id, _ten_tu_dat(noidung), bay, bay, mohinh_id,
+                       (hoithoai_id, nguoidung_id, _ten_tu_dat(noidung or ds_tep[0]["ten"]), bay, bay, mohinh_id,
                         json.dumps({**({KHOA_MUC: muc} if muc else {}), **({KHOA_NHANH: True} if nhanh else {})})
                         if muc or nhanh else None))   # PD50; T8-02 M1 A; T8-03: mức cuộc mới cùng lúc INSERT; T8-06: Trả lời nhanh
         goi_ls = lichsu.doc_goi(cn, hoithoai_id, thumuc=thumuc)   # P13 T3-01: gói thuần (bản tóm, mốc, tin, cờ nén) – trước tin hỏi
@@ -550,7 +550,7 @@ def bat_luot(hoithoai_id: str | None, nguoidung_id: str, noidung: str, thumuc=No
         raise
     finally:
         cn.close()
-    goi_ls.update(hoi=noidung, n_ts=n_ts)
+    goi_ls.update(hoi=noidung or loidan.CHU_DAN_TEP, n_ts=n_ts)
     # Câu dựng theo mức thận trọng 258.400 (nguồn chưa chọn); `congai._thu` dựng lại theo nguồn đang thử (CDA PTD-23 10 (4))
     cau = lichsu.dung_lichsu(goi_ls, None, {"cua_so": lichsu.CUA_SO_THIEU}, False)["chu"]
     if nghe:
@@ -1021,7 +1021,7 @@ def _chay_luot(lt, hoi: dict, cau: str, mohinh_id, thumuc, ds_tep: list | None =
                 # T124-12 (QĐ841, QĐ196): hướng dẫn + danh sách tài liệu / link của thư mục cuộc – mọi lượt
                 them["khung_thumuc"] = khungthumuc.khoi(lt.hoithoai_id, lt.nguoidung_id, thumuc)
             kq = congai.goi(cau, thumuc=thumuc, loai_viec="trochuyen", nguoi_id=hoso.ma_a18(lt.nguoidung_id, thumuc),
-                            ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
+                            ma_luot=lt.id, tep=tep_goi, cau_kn=hoi.get("noidung") or (ls or {}).get("hoi"), **them,   # PD34: chọn kỹ năng theo câu hỏi mới; P19 PD81
                             hoithoai_id=lt.hoithoai_id, mohinh_id=mohinh_id)   # PD35: nguồn chuông   # CDA (1): không viecnen_id; PD10, PD11
         except congai.DaDung as e:   # nền TC46: ghi phần chữ đã có
             cn = ketnoi.mo("Bot", thumuc)
@@ -1099,10 +1099,10 @@ _KHOA_TIEP = threading.Lock()   # CDA 46.4 điểm 3: xét lượt đang chạy 
 
 def xep_cho(hoithoai_id: str, nguoidung_id: str, noidung, tep_ids: list | None = None, thumuc=None) -> dict:
     """A26 `POST /trochuyen/{ma}/cho`: xếp câu gõ chen cuối hàng chờ của cuộc → {cho_id, vitri}. Cuộc không của người gọi /
-    đã xóa → PermissionError (404); rỗng → `hangcho.NoiDungRong` (400); tệp không còn ở chỗ chờ → ValueError (400, câu PD17);
+    đã xóa → PermissionError (404); không chữ, không tệp → `hangcho.NoiDungRong` (400); tệp không còn ở chỗ chờ → ValueError (400, câu PD17);
     đủ 10 → `hangcho.HangChoDay` (409). 0 ghi H08 lúc xếp (điểm 5), 0 dòng F04 (điểm 7). Cuộc không còn lượt chạy (lượt vừa
     xong lúc trang gửi) → mở lượt cho mục đầu ngay, câu không nằm im trong hàng."""
-    if not isinstance(noidung, str) or not noidung.strip():
+    if not (isinstance(noidung, str) and noidung.strip()) and (noidung or not tep_ids):
         raise hangcho.NoiDungRong("noidung_rong")
     cn = ketnoi.mo("Bot", thumuc)
     try:
@@ -1110,11 +1110,11 @@ def xep_cho(hoithoai_id: str, nguoidung_id: str, noidung, tep_ids: list | None =
             raise PermissionError("Không có cuộc trò chuyện này")
     finally:
         cn.close()
-    _tep_cho(nguoidung_id, tep_ids, thumuc)   # PD17: kiểm lúc xếp; tệp chuyển vào thư mục lượt khi mục chạy (bat_luot)
+    ds_tep = _tep_cho(nguoidung_id, tep_ids, thumuc)   # PD17: kiểm lúc xếp; tệp chuyển vào thư mục lượt khi mục chạy (bat_luot)
     from maychu.hethong import capnhat
     if luot.dang_chay_cua(hoithoai_id) is None and capnhat.dang_cho():   # QĐ347 H1: như gửi thẳng – 0 xếp, giữ chữ ở ô nhập
         raise ChoCapNhat(hoso.ghep_xungho(luot.CHU_CHO_CAPNHAT, hoso.cua_nguoidung(nguoidung_id, thumuc)))
-    kq = hangcho.them(hoithoai_id, nguoidung_id, noidung, tep_ids)
+    kq = hangcho.them(hoithoai_id, nguoidung_id, noidung, tep_ids, ds_tep[0]["ten"] if ds_tep else None)
     if luot.dang_chay_cua(hoithoai_id) is None:   # M5 A: mọi tin qua 01 cửa – chạy câu "chờ" đầu (có thể là câu cũ hơn)
         tiep = _mo_cau_cho(hoithoai_id, thumuc)
         if tiep is not None:

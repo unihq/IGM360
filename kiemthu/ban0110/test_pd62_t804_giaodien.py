@@ -200,8 +200,8 @@ class KiemNoiVaoTrang(unittest.TestCase):
         for x in ("font-size:12px", "color:var(--chu)", "border-radius:6px", "padding:0 8px", "height:28px", "border:0"):
             self.assertIn(x, huy)
         self.assertEqual(luat(h, ".mb .hc-huy"), ["min-width:44px;height:44px"])
-        self.assertIn(".tc-nhap:has(#tc-o:not(:placeholder-shown)) .tc-dung-o{display:none}", h)
-        self.assertIn(".tc-nhap:has(#tc-o:not(:placeholder-shown)) .tc-xep-o:not([hidden]){display:inline-flex}", h)
+        self.assertIn(".tc-nhap.co-gui .tc-dung-o{display:none}", h)
+        self.assertIn(".tc-nhap.co-gui .tc-xep-o:not([hidden]){display:inline-flex}", h)
         k = h[h.index("/* <HANGCHO>"):h.index("/* </HANGCHO> */")]
         self.assertNotIn("border-left", k)                                                               # QĐ575
         self.assertEqual(set(re.findall(r"font-size:(\d+)px", k)), {"12", "14"})

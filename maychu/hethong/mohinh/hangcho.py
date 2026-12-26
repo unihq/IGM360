@@ -44,17 +44,17 @@ class DaChay(Exception):
     """Mục đã bắt đầu chạy, không hủy được → 409 `da_chay`."""
 
 
-def them(hoithoai_id: str, nguoidung_id: str, noidung, tep_ids: list | None = None) -> dict:
-    """Xếp 01 câu cuối hàng của cuộc. Trả {cho_id, vitri} (vitri đếm từ 1, tính cả câu "đã dừng" đứng trước)."""
+def them(hoithoai_id: str, nguoidung_id: str, noidung, tep_ids: list | None = None, tep_ten: str | None = None) -> dict:
+    """Xếp 01 câu cuối hàng của cuộc (chữ trống được khi có tệp – QĐ1106; `tep_ten` = tên tệp đầu tiên). Trả {cho_id, vitri} (vitri đếm từ 1, tính cả câu "đã dừng" đứng trước)."""
     chu = (noidung or "").strip() if isinstance(noidung, str) or noidung is None else None
-    if not chu:
+    if chu is None or not chu and not tep_ids:
         raise NoiDungRong("noidung_rong")
     with _KHOA:
         hang = _HANG.setdefault(hoithoai_id, [])
         if len(hang) >= TOI_DA:
             raise HangChoDay("hangcho_day")
         ma = f"{secrets.token_hex(6)}{next(_SO):x}"
-        hang.append({"cho_id": ma, "nguoidung_id": nguoidung_id, "noidung": chu, "tep_ids": list(tep_ids or []),
+        hang.append({"cho_id": ma, "nguoidung_id": nguoidung_id, "noidung": chu, "tep_ids": list(tep_ids or []), "tep_ten": tep_ten,
                      "luc": time.time(), "trangthai": CHO, "ma_bao": None})
         _MA[ma] = hoithoai_id
         return {"cho_id": ma, "vitri": len(hang)}
@@ -80,11 +80,11 @@ def huy(cho_id: str, nguoidung_id: str) -> dict:
 
 
 def ds(hoithoai_id: str) -> list[dict]:
-    """Hàng chờ của cuộc cho `xem`: [{cho_id, noidung_rut, tep_so, trangthai (+ ma_bao khi 'dung')}] theo thứ tự xếp.
+    """Hàng chờ của cuộc cho `xem`: [{cho_id, noidung_rut, tep_so, trangthai (+ ma_bao khi 'dung', + tep_ten khi câu chỉ có tệp)}] theo thứ tự xếp.
     Trả mã dòng báo, không trả chữ lỗi thô (CDA 50.1 điểm 5)."""
     with _KHOA:
         return [{"cho_id": m["cho_id"], "noidung_rut": m["noidung"][:RUT], "tep_so": len(m["tep_ids"]),
-                 "trangthai": m["trangthai"], **({"ma_bao": m["ma_bao"]} if m["trangthai"] == DUNG else {})}
+                 "trangthai": m["trangthai"], **({} if m["noidung"] else {"tep_ten": m["tep_ten"]}), **({"ma_bao": m["ma_bao"]} if m["trangthai"] == DUNG else {})}
                 for m in _HANG.get(hoithoai_id, [])]
 
 

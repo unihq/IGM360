@@ -189,6 +189,9 @@ def khoi(ds: list) -> str:
 
 
 # ---------------- Gói dữ liệu ----------------
+CHU_CHI_TEP = "(Chỉ gửi tệp: {ten})"   # chữ gửi AI, không hiện trên màn
+
+
 def doc_goi(cn, hoithoai_id: str, bo_tin_id: str | None = None, thumuc=None) -> dict:
     """H07 + H08 của 01 cuộc → gói thuần. `luot` = số lượt (mỗi tin người dùng mở 01 lượt); `nen` = H07
     `tuychon_ghim_json` khóa `nen` khác false (PTD-23 mục 3 (5); công tắc từng cuộc ở T3-06). `bo_tin_id`: tin hỏi đang chạy.
@@ -200,8 +203,8 @@ def doc_goi(cn, hoithoai_id: str, bo_tin_id: str | None = None, thumuc=None) -> 
     except ValueError:
         tc = {}
     tin, so, dx, ai = [], 0, [], -1
-    for i, v, n, phu in cn.execute(
-            "SELECT id, vai, noidung, phu_json FROM tinnhan WHERE hoithoai_id = ? AND (vai IN ('nguoi', 'ai')"
+    for i, v, n, phu, tep in cn.execute(
+            "SELECT id, vai, noidung, phu_json, tep_json FROM tinnhan WHERE hoithoai_id = ? AND (vai IN ('nguoi', 'ai')"
             " OR (vai = 'hethong' AND (phu_json LIKE ? OR phu_json LIKE ?))) ORDER BY luc, rowid",
             (hoithoai_id, '%"loai": "' + PHU_DXK + '"%', '%"loai": "' + PHU_KET_DXK + '"%')):
         if i == bo_tin_id:
@@ -216,6 +219,8 @@ def doc_goi(cn, hoithoai_id: str, bo_tin_id: str | None = None, thumuc=None) -> 
             continue
         if v == "nguoi" or so == 0:
             so += 1
+        if v == "nguoi" and not n and tep:   # QĐ1106: tin chỉ có tệp – AI đọc lại cuộc vẫn biết lượt đó gửi tệp nào
+            n = CHU_CHI_TEP.format(ten=", ".join(t["ten"] for t in json.loads(tep)))
         tin.append({"id": i, "vai": v, "noidung": n or "", "luot": so})
         if v == "ai":
             ai = len(tin) - 1

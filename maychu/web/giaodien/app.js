@@ -3397,6 +3397,7 @@ const ttNut = (ico, nhan, data) => '<button class="nut-ico nho tt-nut" aria-labe
 const ttO = x => x.luc && ttGio(x.luc) ? '<span class="tt-gio">' + ttGio(x.luc) + '</span>' : '';
 function ttHang(x) {   // tin người dùng: giờ · Tua lại (T7-08, bản vẽ tc0110.js dòng 374) · Trích dẫn · Sao chép
   const C = CHU_TC['11'], id = esc(x.id);
+  if (!x.noidung) return '<div class="tn-hang">' + ttO(x) + '</div>';   // QĐ1106: tin chỉ có tệp – không có chữ để tua lại, trích, chép
   return '<div class="tn-hang">' + ttO(x) + ttNut('rotate-ccw', C[2], 'data-tua-tin="' + id + '"') + ttNut('quote', C[3], 'data-trich-tin="' + id + '"') + ttNut('copy', C[4], 'data-chep-tin="' + id + '"') + '</div>';
 }
 function ttCxHtml(x) {   // nút Bày tỏ cảm xúc (đã chọn → hiện đúng cảm xúc) + 06 cảm xúc ẩn tới khi bấm
@@ -3638,7 +3639,7 @@ const ttMocVach = (n, dang, gh) => n < 2 ? '' : '<div class="tt-moc" id="tc-moc"
 const ttMocNut = (n, dang) => n < 2 ? '' : '<button type="button" class="nut-ico tt-moc-nut" id="tc-moc-nut" aria-label="' + CHU_TC['13'][0] + '" title="' + CHU_TC['13'][0]
   + '" data-moc-mo>' + icoMau(ICON.list, 'var(--phu)', 16) + '<span>' + hai(dang + 1) + '/' + hai(n) + '</span></button>';
 const ttMocGhim = e => e.classList.contains('ai') && !!e.querySelector('[data-ghim-tin][aria-pressed="true"]');   // T9-03b QĐ759: tin AI đã ghim (cờ A12 → nút)
-const ttMocTen = e => { const s = e.querySelector('.tn-noi') ? e.querySelector('.tn-noi').innerText : '';   // mốc ghim: dòng đầu câu trả lời (CDO 119)
+const ttMocTen = e => { const n = e.querySelector('.tn-noi') || e.querySelector('.tk-tin b'), s = n ? n.innerText : '';   // mốc ghim: dòng đầu câu trả lời (CDO 119)
   return ttMocGhim(e) ? (s.split('\n').map(x => x.trim()).filter(Boolean)[0] || '') : ttMocChu(s); };
 const ttHep = () => (typeof S === 'object' && S.xem === 'mb') || window.innerWidth < 860;
 // QĐ753 (ảnh 419 A): hộp mốc cách mép trong vùng tin 24 px, tính cả khi vùng tin có thanh cuộn (cuon = offsetWidth − clientWidth);
@@ -3925,7 +3926,8 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 }
 // </GHIMTIN>
 function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
-  if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + '<div class="tn toi" data-tin="' + esc(x.id) + '"><div class="tn-noi">' + esc(x.noidung || (x.tep ? tkCau(x.tep) : '')).replace(/\n/g, '<br>') + '</div>'
+  if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + (!x.noidung && (x.tep || []).length ? '<div class="tn toi" data-tin="' + esc(x.id) + '">'   // QĐ1106: chỉ gửi tệp → chỉ thẻ tệp
+      : '<div class="tn toi" data-tin="' + esc(x.id) + '"><div class="tn-noi">' + esc(x.noidung).replace(/\n/g, '<br>') + '</div>')
     + (typeof tkTinHtml === 'function' ? tkTinHtml(x) : '')   // T8-05 PD61: thẻ tệp của tin (CSS order:-1 → hiện trên bong bóng)
     + (typeof ttHang === 'function' ? ttHang(x) : '') + '</div>';   // T7-07 PD58: hàng nút dưới tin (data-tin: nhảy về tin gốc)
   if (x.phu && x.phu.loai === 'da_tom') return typeof p13DongTom === 'function' ? p13DongTom(x) : '';   // 0.11.0 P13 T3-06: dòng báo đã tóm (cờ TẮT → không vẽ)
@@ -4154,9 +4156,10 @@ function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
   if (ev.key !== 'Enter' || ev.shiftKey) return false;
   return !onCham(w); }
 const onTran = h => Math.round(h * 0.4);   // trần 40% cửa sổ – QĐ757 (anh chọn B, 05/12/2026)
-function onNutGui(o) {   // T1210-03 (QĐ1013, QĐ448): ô trống và chưa kèm tệp → nút Gửi mờ, không bấm được
+function onNutGui(o) {   // T1210-03 (QĐ1013, QĐ448): chỗ xét "có gì để gửi" duy nhất – nút Gửi mờ khi không có, nút xếp hàng hiện khi có (lúc AI đang trả lời)
   const b = typeof document !== 'undefined' && document.querySelector ? document.querySelector('[data-tc-gui]') : null;
-  if (b && o) b.disabled = !String(o.value || '').trim() && !(typeof TK === 'object' && TK.ds.some(t => !t.di)); }
+  if (!o) return; const co = !!String(o.value || '').trim() || (typeof TK === 'object' && TK.ds.some(t => !t.di)), n = o.closest && o.closest('.tc-nhap');
+  if (b) b.disabled = !co; if (n) n.classList.toggle('co-gui', co); }
 function onCaoLai() { const o = $('#tc-o'); if (typeof onNutGui === 'function') onNutGui(o); if (o && o.value && !o.style.height) onCao(o); }   // ô hiện lại sau lúc ẩn (onCao bỏ qua khi ẩn) → đo lại
 function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộn trong ô
   if (typeof onNutGui === 'function') onNutGui(o); if (!o || !o.style) return; const gy = typeof gyCan === 'function' ? gyCan(o) : 0;   // T8-07 PD63: đang hiện gợi ý câu tiếp → cao theo phần xám
@@ -4213,7 +4216,7 @@ const HC_LIEN = ['bị dừng', 'bị lỗi', 'máy chủ', 'tải lại tệp']
 const hcLien = s => HC_LIEN.reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), String(s));
 function hcHtml(x) {
   const [ic, chu, mau] = hcDong(x), [nhan, doc] = hcHuyChu();
-  return '<div class="hc-muc' + (x.trangthai === 'dung' ? ' dung' : '') + '" data-hc="' + esc(x.cho_id) + '"><div class="hc-noi">' + esc(x.noidung) + '</div>'
+  return '<div class="hc-muc' + (x.trangthai === 'dung' ? ' dung' : '') + '" data-hc="' + esc(x.cho_id) + '"><div class="hc-noi">' + esc(x.noidung || x.tep_ten) + '</div>'
     + '<div class="hc-hang">' + icoMau(ic, mau, 14) + '<span>' + esc(hcLien(chu)) + '</span><button type="button" class="hc-huy" data-hc-huy="' + esc(x.cho_id)
     + '" aria-label="' + esc(doc) + '">' + esc(nhan) + '</button></div></div>'; }
 function hcVe() {
@@ -4226,11 +4229,11 @@ function hcVe() {
 function hcTuXem(id, d) {   // màn xem (A26): hang_cho + the_he của cuộc `id`
   if (!d) return; const cu = HC.ht === id ? HC.ds : [], doi = !!HC.theHe && !!d.the_he && d.the_he !== HC.theHe;
   if (d.the_he) HC.theHe = d.the_he;
-  const moi = (d.hang_cho || []).map(x => ({...x, noidung: HC.chu[x.cho_id] || x.noidung_rut}));
+  const moi = (d.hang_cho || []).map(x => ({...x, noidung: HC.chu[x.cho_id] || x.noidung_rut || ''}));
   const mat = doi ? cu.filter(x => !moi.some(y => y.cho_id === x.cho_id)) : [];
   HC.ht = id; HC.ds = moi; hcVe();
-  if (mat.length) { const o = $('#tc-o'), chu = mat.map(x => HC.chu[x.cho_id] || x.noidung).join('\n\n');   // giữ chữ để gửi lại (Tasklist T8-04)
-    if (o) { o.value = o.value ? chu + '\n\n' + o.value : chu; if (typeof onCao === 'function') onCao(o); }
+  if (mat.length) { const o = $('#tc-o'), chu = mat.map(x => HC.chu[x.cho_id] || x.noidung).filter(Boolean).join('\n\n');   // giữ chữ để gửi lại (Tasklist T8-04)
+    if (o && chu) { o.value = o.value ? chu + '\n\n' + o.value : chu; if (typeof onCao === 'function') onCao(o); }
     bao(CHU_HC.mat, 'thongtin'); hcChuaBao(); } }   // N-C8B-1 B (CPO 18:50): P17-06 giữ tới ✕ – tin cuối nằm trên hộp như N2
 async function hcNap() { if (!D.htId) return; const id = D.htId;
   try { const d = await api('/trochuyen/' + encodeURIComponent(id)); if (D.htId === id) hcTuXem(id, d); } catch (e) { /* lần mở cuộc sau vẽ lại */ } }
@@ -4248,11 +4251,11 @@ async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặ
     // (thẻ khác vừa thêm câu) RỒI mới báo + chừa chỗ (N2: câu chờ cuối + Hủy nằm trên hộp báo)
     else bao(cau(e.message), 'loi'); return; }
   if (typeof ttCnBo === 'function') ttCnBo();
-  const nd1 = nd || (tg ? tkCau(tg.the) : ''); HC.chu[kq.cho_id] = nd1; if (tg && typeof tkXong === 'function') tkXong(tg);
+  HC.chu[kq.cho_id] = nd; if (tg && typeof tkXong === 'function') tkXong(tg);
   if (typeof lbGhiCho === 'function') lbGhiCho(kq.cho_id, nd);   // T125-02 (CDA 6.40): câu chờ có "lưu vào bộ não" → chạy khi câu được mở lượt
   if (kq.luot_tiep) { if (D.htId === id) { await moHt(id); if (typeof lbSauCho === 'function') lbSauCho(id, kq.luot_tiep.cho_id); } return; }   // máy rảnh: máy chủ đã mở lượt câu "chờ" đầu → theo lượt đó
   if (HC.ht !== id) { HC.ht = id; HC.ds = []; }
-  HC.ds.push({cho_id: kq.cho_id, noidung: nd1, noidung_rut: nd1, tep_so: tg ? tg.ma.length : 0, trangthai: 'cho'}); hcVe();
+  HC.ds.push({cho_id: kq.cho_id, noidung: nd, noidung_rut: nd, tep_ten: tg ? tg.the[0].ten : '', tep_so: tg ? tg.ma.length : 0, trangthai: 'cho'}); hcVe();
   if (typeof cuonDay === 'function') cuonDay(true); }
 function hcChuaBao() {   // N2 (CPO SUA-T804-GD; hộp báo lỗi giữ tới khi bấm ✕ – QĐ419, QĐ667): hộp báo nằm trên dải ô nhập (T8-01) có thể
   // đè câu chờ cuối → chừa chỗ dưới hàng chờ rồi về đáy để câu cuối và nút Hủy nằm trên hộp (khe 8, đo đè M01 – QĐ681 (3)); hộp đóng → bỏ chỗ chừa
@@ -4402,7 +4405,6 @@ function tkChan(lai) {   // guiTin / hcXep: true = chặn lần gửi này (QĐ4
       if (D.htId === ht) lai(); }); }
   return true; }
 function tkMoi() { return TK.ds.filter(t => !t.di); }   // T1210-03: tệp chờ gửi; tệp của lần gửi đang đi (`di`) không tính, không gửi lần hai
-function tkCau(ds) { return ds.map(t => t.ten).join(', '); }   // T1210-03: câu gửi khi chỉ kèm tệp, chưa gõ chữ – chỉ đặt ở đây, không ghi vào ô nhập
 function tkDi(tg) {   // lần gửi `tg` bắt đầu đi (gọi lại ngay trước api(): lần gửi khác chen vào không lấy mất tệp)
   TK.ds.forEach(t => { if (tg.ma.includes(t.ma)) t.di = true; }); TK.gui = tg.ma; if (tg.mk === undefined) tg.mk = TK.mk; TK.mk = tg.mk; }
 function tkNha(tg) {   // gửi không được: tệp và khối trích trở lại như trước khi bấm
@@ -4414,8 +4416,7 @@ function tkGom() {   // tệp đã tải xong của lần gửi này: mã (api()
 function tkThan(duong, than) {   // api(): kèm mã tệp vào tin A31 (`tep`) / câu chờ A26 (`tep_ids`) – dùng 01 lần
   const k = duong === '/trochuyen' ? 'tep' : /^\/trochuyen\/[^/]+\/cho$/.test(duong) ? 'tep_ids' : null;
   if (!k || !TK.gui) return than; const ma = TK.gui, mk = TK.mk; TK.gui = TK.mk = null;
-  if (!than.noidung) { const cau = tkCau(TK.ds.filter(t => ma.includes(t.ma))), co = typeof TT === 'object' && TT.trich;
-    if (co) TK.trich = co; than = {...than, noidung: co ? ttGhep(cau) : cau}; }
+  if (!than.noidung && typeof TT === 'object' && TT.trich) { TK.trich = TT.trich; than = {...than, noidung: ttGhep(' ').trim()}; }   // đang trích dẫn, chưa gõ chữ: gửi khối trích cùng tệp
   return {...than, [k]: ma, ...(k === 'tep' && mk ? {mk_nen: mk} : {})}; }   // T128-09: mật khẩu chỉ đi kèm tin A31, 01 lần
 function tkXong(tg) { TK.ds = tg ? TK.ds.filter(t => !tg.ma.includes(t.ma)) : []; TK.gui = TK.mk = TK.trich = null; tkVe(); }   // gửi được: bỏ thẻ trên ô nhập
 function tkTinHtml(x) {   // thẻ tệp trong tin đã gửi (TC_teptin): ảnh / tệp còn · "không còn xem lại được" (QĐ455 cột A; CPO T805-CHU-DADON)
@@ -5323,7 +5324,7 @@ async function guiTin(chu) {
     const kq = await api('/trochuyen', {hoithoai_id: D.htId, noidung: nd, mohinh_id: gh});   // api() thêm nen: true
     if (kq.trung) { if (typeof tkNha === 'function') tkNha(tg); o.value = nd; cao(); await moHt(kq.hoithoai_id); return; }
     if (tg && typeof tkXong === 'function') tkXong(tg);   // T8-05: tin đã vào máy chủ kèm tệp → bỏ thẻ trên ô nhập   // N5 (CDA, cách a): cuộc đang có lượt chạy (mở ở 02 nơi) → trả câu hỏi về ô nhập, vẽ cuộc thật, nối vào lượt đang chạy
-    if (!D.htId) $('#tc-tieude').textContent = String(nd || (kq.hoi || {}).noidung || '').slice(0, 80);
+    if (!D.htId) $('#tc-tieude').textContent = String(nd || (kq.hoi || {}).noidung || (tg ? tg.the[0].ten : '')).slice(0, 80);
     D.htId = kq.hoithoai_id; if (!ht0) { (D.tcGhim = D.tcGhim || {})[D.htId] = D.ghimMoi || null; D.ghimMoi = null; }   // T8-02 M1 A: máy chủ ghi lúc INSERT
     if (!ht0) { (D.tcMuc = D.tcMuc || {})[D.htId] = D.mucMoi || null; D.mucMoi = null; }   // T8-03: mức gửi kèm tin đầu, máy chủ ghi lúc INSERT
     if (!ht0) { (D.tcNhanh = D.tcNhanh || {})[D.htId] = !!D.nhanhMoi; D.nhanhMoi = false; }   // T8-06: Trả lời nhanh gửi kèm tin đầu

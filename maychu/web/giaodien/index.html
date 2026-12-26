@@ -980,6 +980,7 @@ button.bdh-so,button.bdh-d,button.bdh-xh,button.bdh-l,.bdh-c button.n{cursor:poi
 .mb .tt-trich .tt-trich-bo{width:44px;height:44px}
 @keyframes tt-nhay{0%,40%{box-shadow:0 0 0 3px rgba(var(--xanh-rgb),.35)}100%{box-shadow:0 0 0 3px rgba(var(--xanh-rgb),0)}}
 .tn.nhay>.tn-noi{animation:tt-nhay 1.2s ease-out}
+.tn.nhay>.tk-tin:first-child>*{animation:tt-nhay 1.2s ease-out}   /* QĐ1106: tin chỉ có tệp */
 .tn.nhay2>.tn-noi{animation:tt-nhay 2s ease-out}   /* T9-03a M2: nhảy tới tin đã ghim nháy 02 giây (đặt trước khối 0.9.0 – khối đó cấm chuyển động) */
 /* 0.11.0 P16 T7-07 PD58 cụm c: thanh mốc câu hỏi (TC_moc; vạch màu viền / đang xem màu xanh dài hơn; danh sách 340; 0 vạch trái).
    QĐ753 (ảnh 419 A, thay lề 28 của Quychuan cũ; số khe CDO đo bản vẽ VE-0110): bong bóng → vạch đang xem 1440 = 19, 1280 / 1024 = 16.
@@ -1077,8 +1078,8 @@ button.bdh-so,button.bdh-d,button.bdh-xh,button.bdh-l,.bdh-c button.n{cursor:poi
 .mb .hc-hang>button{grid-column:1/-1;justify-self:start}
 .mb .hc-huy{min-width:44px;height:44px}
 .tc-xep-o{position:relative;display:none;flex:none}
-.tc-nhap:has(#tc-o:not(:placeholder-shown)) .tc-xep-o:not([hidden]){display:inline-flex}
-.tc-nhap:has(#tc-o:not(:placeholder-shown)) .tc-dung-o{display:none}
+.tc-nhap.co-gui .tc-xep-o:not([hidden]){display:inline-flex}
+.tc-nhap.co-gui .tc-dung-o{display:none}
 .tc-xep-o:hover .tc-dung-nhan,.tc-xep-o:focus-within .tc-dung-nhan{display:flex}
 /* </HANGCHO> */
 /* <TEPDK> 0.11.0 P17 T8-05 PD61 – nút "+", menu, thẻ tệp, lớp thả tệp, hộp đoạn dán dài (khối <TEPDK> app.js; bản vẽ QĐ448 TC_tep,

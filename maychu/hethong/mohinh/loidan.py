@@ -146,6 +146,11 @@ CHU_DAN_CHONNHANH = (
     " \"<câu hỏi ngắn>\", \"lua_chon\": [\"Lựa chọn 1\", \"Lựa chọn 2\"]}--> – nhãn viết hoa, tối đa 20 ký tự; câu hỏi tối đa 200"
     " ký tự; 02–04 lựa chọn, mỗi lựa chọn tối đa 40 ký tự, không thêm lựa chọn kiểu \"Ý khác\" (giao diện tự có)."
     " Không dùng khối này trong trường hợp khác.")
+# 0.12.10 T1210-03 (QĐ1106): tin chỉ có tệp – câu dặn đứng thay câu hỏi trong câu gửi AI, không lưu vào tin, không hiện trên màn. Cách làm
+# như mã gốc `dashboard/app.js` 2213–2227 `tinDocFile` (than trống → thêm câu dặn), đổi ý: nói ngắn tệp có gì rồi hỏi.
+CHU_DAN_TEP = (
+    "(Người dùng chỉ gửi tệp đính kèm, chưa gõ câu nào. Đọc tệp, tóm tắt ngắn trong tệp có gì, rồi kết thúc bằng đúng 01 câu hỏi người"
+    " dùng muốn làm gì với tệp, kèm khối nút chọn nhanh 02–04 lựa chọn hợp với nội dung tệp. Chưa làm việc nào khác.)")
 CHU_DAN_TC = CHU_DAN_KYNANG + "\n\n" + CHU_DAN_CHONNHANH   # phần dặn riêng lượt trò chuyện: K19 rồi câu dặn chọn nhanh
 
 THU = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật")   # như mã gốc `server/main.py` 37093
