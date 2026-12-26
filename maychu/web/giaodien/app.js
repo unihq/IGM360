@@ -3614,9 +3614,10 @@ function ttTrich(id) {   // bấm "Trích dẫn để hỏi tiếp": giữ ≤ 1
 }
 function ttBoTrich() { TT.trich = null; ttVeTrich(); }
 function ttGhep(nd) {   // gửi tin: "> dòng trích" + dòng trống + câu hỏi; câu rỗng → không gửi, giữ khối
-  if (!nd || !TT.trich) return nd;
-  const q = TT.trich.chu.split('\n').map(l => '> ' + l).join('\n'); ttBoTrich(); return q + '\n\n' + nd;
+  TT.vua = null; if (!nd || !TT.trich) return nd;
+  const q = TT.trich.chu.split('\n').map(l => '> ' + l).join('\n'); TT.vua = TT.trich; ttBoTrich(); return q + '\n\n' + nd;
 }
+function ttTra() { if (TT.vua) { TT.trich = TT.vua; TT.vua = null; ttVeTrich(); } }   // T1210-14 (QĐ1110): vừa ghép mà chưa gửi được (tệp đang tải, tệp lỗi…) → khối trích còn nguyên
 function ttNhay(id) { const e = document.querySelector('#ds-tin .tn[data-tin="' + CSS.escape(id) + '"]'); if (e) ttNhayE(e); }
 function ttNhayE(e) {   // cuộn tin vào giữa vùng tin + nháy 1,2 giây (Phieudung PD58); thôi theo đáy (PD57)
   if (typeof CU === 'object') CU.theo = false;
@@ -4388,7 +4389,7 @@ function tkQuenMk() {   // về màn đăng nhập: trang không tải lại nê
   const co = TK.mk || TK.ds.some(t => t.mk || t.mkMo || t.mkHien); TK.mk = null; if (!co) return;
   TK.ds.forEach(t => { if (t.can_mk) { t.mk = ''; t.mkMo = t.mkHien = false; } }); tkVe(); }
 function tkMkCho() {   // hàng chờ không mang mật khẩu (không lưu ở đâu): giữ câu và tệp ở ô nhập tới khi lượt trước xong
-  if (!tkMoi().some(t => t.mk)) return false; bao(CHU_TK.mkCho, 'loi'); return true; }
+  if (!tkMoi().some(t => t.mk)) return false; bao(CHU_TK.mkCho, 'loi'); return tkGiu(); }
 function tkVe() { const e = $('#tk-ds'); if (!e) return; e.hidden = !TK.ds.length;
   e.innerHTML = TK.ds.length ? '<div class="tcm-tep">' + TK.ds.map(tkTheHtml).join('') + '</div>' + TK.ds.filter(t => t.can_mk).map(tkMkHtml).join('') + '<div class="tk-ghi">' + tkIc('info', 'var(--phu)', 14)
     + '<span>' + esc(CHU_TC['18'][0]) + '</span></div>' : '';
@@ -4397,13 +4398,14 @@ function tkVe() { const e = $('#tk-ds'); if (!e) return; e.hidden = !TK.ds.lengt
 function tkVeThe(t) { const e = document.querySelector('#tk-ds [data-tk="' + t.so + '"]'); if (e) e.outerHTML = tkTheHtml(t); else tkVe(); }
 function tkChan(lai) {   // guiTin / hcXep: true = chặn lần gửi này (QĐ440 C – chờ tải xong rồi tự gửi; tệp lỗi → không gửi)
   const ds = tkMoi(); if (!ds.length) return false;
-  if (ds.some(t => t.loi)) { bao(CHU_TK.loi, 'loi'); return true; }
+  if (ds.some(t => t.loi)) { bao(CHU_TK.loi, 'loi'); return tkGiu(); }
   if (ds.every(t => t.ma)) return false;
   if (!TK.cho) { TK.cho = true; const ht = D.htId; bao(CHU_TK.cho, 'thongtin');
     Promise.all(ds.map(t => t.xong)).then(() => { TK.cho = false;
       const e = $('#tb-msg'), s = e && e.querySelector('span.f1'); if (e && !e.hidden && s && s.textContent === CHU_TK.cho) e.hidden = true;   // CDO XEP-N-T805 N1: tải xong → bỏ câu chờ (báo khác giữ)
       if (D.htId === ht) lai(); }); }
-  return true; }
+  return tkGiu(); }
+function tkGiu() { if (typeof ttTra === 'function') ttTra(); return true; }   // lần gửi này bị giữ lại: ô nhập, tệp, khối trích như trước khi bấm
 function tkMoi() { return TK.ds.filter(t => !t.di); }   // T1210-03: tệp chờ gửi; tệp của lần gửi đang đi (`di`) không tính, không gửi lần hai
 function tkDi(tg) {   // lần gửi `tg` bắt đầu đi (gọi lại ngay trước api(): lần gửi khác chen vào không lấy mất tệp)
   TK.ds.forEach(t => { if (tg.ma.includes(t.ma)) t.di = true; }); TK.gui = tg.ma; if (tg.mk === undefined) tg.mk = TK.mk; TK.mk = tg.mk; }
