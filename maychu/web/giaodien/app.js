@@ -10133,7 +10133,7 @@ const cnaSlKhoa = r => { const d = r.doc || {}, t = d.trangthai; return r.nhom !
 const cnaSlDs = r => (r.doc || {}).trangthai === 'da_ghi' ? r.cho || [] : [];   // phần còn chờ của tệp đã ghi
 function cnaSlCho(r) {   // hàng "Chờ xác nhận: …" dưới "Đã ghi", bấm thì mở tệp tới đúng câu (QĐ957); từ 02 phần thì nêu số câu, tới câu đầu
   const ds = cnaSlDs(r), nut = (g, t, c) => !g.length ? '' : `<button type="button" class="btn-chu cna-slc" data-cna-lo="${esc(r.lonap_id)}" data-cna-toi="${esc(g[0].cau || '')}" data-cna-slc="${esc(r.lonap_id)}">${cgnI('triangle-alert', 'var(--xem)')}<span>${cnaE(t)}<br>${cnaE(c)}</span></button>`, cho = ds.filter(x => !x.chua_ghi), chua = ds.filter(x => x.chua_ghi);      // cùng 01 khoản thì ở đây và trong tệp cùng 01 tên
-  return nut(cho, CHU_CNA.cxnT, cnaChoGop(cho, 1)) + nut(chua, cnaC('chuaGhiC', {c: ''}).trim(), chua.map(cnaChoChu).join(' · ')); }
+  return nut(cho, CHU_CNA.cxnT, cnaChoGop(cho, 1)) + nut(chua, cnaC('chuaGhiC', {c: ''}).trim(), chua.map(cnaChoChu).join(' · ')); }   // "Chưa ghi" là hàng riêng (QĐ1115)
 function cnaSl(r) { const k = cnaSlKhoa(r), [ic, m] = CNA_SL[k]; return `<button type="button" class="btn-chu cna-sl" style="color:${m}" data-cna-lo="${esc(r.lonap_id)}">${cgnI(ic, m)}${k === 'trung' ? `<span>${cnaE(CHU_CNA.slTt[k])}<span class="cna-slp">${cnaE(CHU_CNA.slTrung)}</span></span>` : cnaE(CHU_CNA.slTt[k])}</button>${cnaSlCho(r)}`; }
 async function nutCna(t, d) {
   if (d.cnaLo) { const r = cgnLo(d.cnaLo); if (r) await cnaMoLo(r, d.cnaToi); return true; }

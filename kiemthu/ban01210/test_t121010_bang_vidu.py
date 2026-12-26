@@ -68,6 +68,24 @@ class KiemKhe(unittest.TestCase):
         self.assertIn('class="cna-gy ch"', js[js.index("const cnaChuaHien = "):].split("\n")[0])
 
 
+class KiemONgay(KiemBangViDu):
+    """QĐ1118: từ 02 shop trên điện thoại, ngày ở bảng ví dụ nằm trọn 01 dòng; từ 430 trở lên giữ như cũ."""
+    test_ngay_da_hien_thi_du_hang = test_neu_ro_ngay_chua_hien = test_nhieu_shop = test_cau_trung_bang_giu_nhu_cu = None
+
+    def test_o_ngay_du_rong(self):
+        css = (Path(__file__).resolve().parents[2] / "maychu/web/giaodien/index.html").read_text(encoding="utf-8")
+        luat = "@media(max-width:429px){.mb .cna .cna-bg.ml td.tr:nth-child(2){min-width:50px;box-sizing:border-box}}"
+        self.assertEqual(css.count(luat), 1)
+        self.assertGreater(css.index(luat), css.index(".cna .cna-bg.ml td.tr{white-space:normal;overflow-wrap:anywhere}"))
+        x = self.xem(("T", [TD, *([f"2026-12-{n:02d}", s, 100 + k, 1] for n, s in ((1, "Shop A"), (2, "Shop B")) for k in range(2))], {}))
+        bang = re.search(r'<table class="([^"]*)".*?<tbody>(.*?)</tbody>', man04.ve(x, True), re.S)
+        self.assertIn("ml", bang[1].split())
+        for hang in re.findall(r"<tr[^>]*>(.*?)</tr>", bang[2], re.S):          # luật nhắm đúng ô thứ hai = ô ngày
+            o = re.findall(r'<td([^>]*)>(.*?)</td>', hang, re.S)[1]
+            self.assertRegex(o[1], r"\d\d/12")
+            self.assertRegex(o[0], r'class="[^"]*\btr\b')
+
+
 class KiemKhungCuon(KiemBangViDu):
     """Bảng dài cuộn trong khung riêng (QĐ1113, QĐ317): đủ hàng ở trong khung, câu "Chưa hiện…" và các nút ở ngoài."""
     test_ngay_da_hien_thi_du_hang = test_neu_ro_ngay_chua_hien = test_nhieu_shop = test_cau_trung_bang_giu_nhu_cu = None

@@ -1,4 +1,4 @@
-"""T1210-06 lỗi 16, 12 (QĐ956, QĐ957): cùng 01 khoản thì danh sách lần nạp và trong tệp cùng 01 tên; "ngày 01 tháng 10", "cả tháng" không ngắt dòng.
+"""T1210-06 lỗi 16, 12 (QĐ956, QĐ957, QĐ1115): cùng 01 khoản thì danh sách lần nạp và trong tệp cùng 01 tên; "ngày 01 tháng 10", "cả tháng" không ngắt dòng.
 
 AI giả, tệp giả dựng trong bài, 0 mạng, 0 CLI."""
 import re
