@@ -51,6 +51,24 @@ class KiemDocBang(unittest.TestCase):
         (self.d / ten).write_bytes(b)
         return self.d / ten
 
+    def test_khuon_co_dieu_kien_khong_doi_o(self):
+        """.xlsx: khuôn số của định dạng có điều kiện trùng mã với khuôn của ô thì không đổi cách hiểu ngày, số, số chia 1.000."""
+        with zipfile.ZipFile(io.BytesIO(CAP_XLSX)) as z:
+            tep = {n: z.read(n) for n in z.namelist()}
+        khuon = re.findall(rb'<numFmt numFmtId="(\d+)" formatCode="([^"]*)"', tep["xl/styles.xml"])
+        ngay = [n for n, k in khuon if b"yy" in k]
+        self.assertTrue(ngay and len(ngay) < len(khuon) and any(b"0," in k for _, k in khuon))
+        dxf = b"".join(b'<dxf><numFmt numFmtId="%s" formatCode="%s"/></dxf>' % (n, b"0" if n in ngay else b"dd/mm/yyyy") for n, _ in khuon)
+        tep["xl/styles.xml"], so = re.subn(rb"<dxfs[^>]*/>|<dxfs[^>]*>.*?</dxfs>", b'<dxfs count="%d">' % len(khuon) + dxf + b"</dxfs>", tep["xl/styles.xml"])
+        self.assertEqual(so, 1)
+        ra = io.BytesIO()
+        with zipfile.ZipFile(ra, "w") as w:
+            for n, x in tep.items():
+                w.writestr(n, x)
+        a, b = self.tep("a.xlsx", CAP_XLSX), self.tep("b.xlsx", ra.getvalue())
+        self.assertEqual(docchu.doc_bang(a, ".xlsx", day_du=True), docchu.doc_bang(b, ".xlsx", day_du=True))
+        self.assertEqual(docchu.boc(a, "x", duoi=".xlsx")["chu"], docchu.boc(b, "x", duoi=".xlsx")["chu"])
+
     def test_ra_cung_bang_voi_xlsx(self):
         """Ngày, tháng, giờ, khoảng giờ, loại tiền, số chia 1.000, số âm, ô lỗi, ô công thức, ô gộp, hàng ẩn, cột ẩn, trang ẩn, gốc ngày 1904."""
         for goc, (cu, moi) in {"1900": (CAP_XLS, CAP_XLSX), "1904": goc1904(CAP_XLS, CAP_XLSX), "ban": (BAN_XLS, BAN_XLSX)}.items():

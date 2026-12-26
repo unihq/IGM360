@@ -1057,13 +1057,14 @@ def _kieu_ngay(zf: zipfile.ZipFile, tien: dict[int, tuple] | None = None) -> dic
     """`_theo_khuon` của tệp .xlsx."""
     if "xl/styles.xml" not in zf.namelist():
         return {}
-    khuon, kieu = {}, []
+    khuon = {}
     for _, e in _su_kien(zf, "xl/styles.xml", EXCEL_PHAN_TOIDA):
         if e.tag == _S + "numFmt":
             khuon[_so_nguyen(e.get("numFmtId"))] = (e.get("formatCode") or "")[:KHUON_SO_TOIDA + 1]
         elif e.tag == _S + "cellXfs":
-            kieu = [_so_nguyen(x.get("numFmtId")) for x in e.findall(_S + "xf")]
-    return _theo_khuon(khuon, kieu, tien)
+            # dừng ở đây: numFmt phía sau thuộc định dạng có điều kiện (dxfs), có thể trùng mã với khuôn của ô
+            return _theo_khuon(khuon, [_so_nguyen(x.get("numFmtId")) for x in e.findall(_S + "xf")], tien)
+    return {}
 
 
 def _theo_khuon(khuon: dict[int, str], kieu: list[int], tien: dict[int, tuple] | None = None) -> dict[int, bool]:
