@@ -44,14 +44,23 @@ class KiemNut(NenMan):
         self.mau()
         _, h, _ = self.man()
         self.assertEqual(self.nut(h), [("doanhthu", "", "bdh-so"), ("gmv", "", "bdh-d"), ("so_don", "", "bdh-d"), ("quangcao", "", "bdh-so"), ("ads", "", "bdh-d"), ("huyhoan", "", "bdh-so"),
-                                       ("huyhoan", "", "bdh-d"), ("huyhoan", "", "bdh-d"), ("doanhthu", "", "n"), ("chiphi_don", "", "n"), ("doanhthu", "S1", "bdh-xh"), ("doanhthu", "S2", "bdh-xh"), ("doanhthu", "S3", "bdh-xh")])
+                                       ("huyhoan", "", "bdh-d"), ("huyhoan", "", "bdh-d"), ("doanhthu", "", "n"), ("chiphi_don", "", "n"), *((so, s, c) for s in ("S1", "S2", "S3") for so, c in (("doanhthu", "bdh-xn"), ("ads", "bdh-ab")))])      # hàng shop: %Ads bấm riêng (QĐ1092)
 
     def test_chua_co_so_thi_khong_bam_duoc(self):
         self.ba_shop()
         self.them("S1", "2026-12-05", gmv=10000)
         _, h, _ = self.man()
-        self.assertEqual({(a, c) for a, _, c in self.nut(h)}, {("doanhthu", "bdh-so"), ("gmv", "bdh-d"), ("doanhthu", "n"), ("doanhthu", "bdh-xh")})
-        self.assertEqual([b for _, b, c in self.nut(h) if c == "bdh-xh"], ["S1"])
+        self.assertEqual({(a, c) for a, _, c in self.nut(h)}, {("doanhthu", "bdh-so"), ("gmv", "bdh-d"), ("doanhthu", "n"), ("doanhthu", "bdh-xn")})
+        self.assertEqual([b for _, b, c in self.nut(h) if c == "bdh-xn"], ["S1"])                            # chưa có quảng cáo: chỉ có nút doanh thu (QĐ1092)
+
+    def test_shop_chua_co_quang_cao_khong_co_nut_ads(self):
+        """S1 có quảng cáo, S2 chưa có: S2 ghi "Chưa có số", chỉ mở doanh thu (QĐ1092)."""
+        self.ba_shop()
+        self.them("S1", "2026-12-05", gmv=10000, qc_gmvmax=1000)
+        self.them("S2", "2026-12-05", gmv=9000)
+        _, h, _ = self.man()
+        self.assertEqual([(a, b) for a, b, _ in self.nut(h) if b], [("doanhthu", "S1"), ("ads", "S1"), ("doanhthu", "S2")])
+        self.assertIn("Chưa có số", chu(h[h.index('data-bdh-shop="S2"'):]))
 
 
 class KiemDanhSach(_Ngan, NenMan):
