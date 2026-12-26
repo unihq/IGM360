@@ -1,0 +1,48 @@
+"""T1210-06: các lỗi hình của màn 03, 04 (nhãn trục, cột Drive, thẻ đếm, bảng số rộng hơn thẻ, bố cục không đổi khi bấm nút)."""
+import re
+import unittest
+from pathlib import Path
+
+from kiemthu.ban0129 import test_t129m4_man04 as man04
+
+GOC = Path(__file__).resolve().parents[2] / "maychu/web/giaodien"
+BANG = """const mo = rong => { const lop = [], o = {n: ['1.234.567,80\\u00a0MYR · 9.876\\u00a0VND', 'Kho\\u00a0hàng']}, k = {clientWidth: 300, classList: {add: x => lop.push(x)}};
+  const t = {parentElement: k, classList: {add: x => lop.push(x)}, getBoundingClientRect: () => ({width: rong[Math.min(lop.length, rong.length - 1)]}), querySelectorAll: () => [o]};
+  let i; getComputedStyle = () => ({paddingLeft: '10px', paddingRight: '10px'}); document.createTreeWalker = x => (i = 0, {get currentNode() { return {get data() { return x.n[i - 1]; }, set data(v) { x.n[i - 1] = v; }}; }, nextNode: () => ++i <= x.n.length});
+  cnaBangVua({querySelectorAll: () => [t]}); return [lop, o.n]; };
+console.log(JSON.stringify([[280], [290, 280], [330, 310, 280], [390, 380, 370, 360, 360]].map(mo)));"""
+
+
+class KiemHinh(unittest.TestCase):
+    def setUp(self):
+        self.css, self.js = ((GOC / t).read_text(encoding="utf-8") for t in ("index.html", "app.js"))
+
+    def test_bang_rong_hon_the(self):
+        """Bảng vừa thẻ thì giữ nguyên; rộng hơn thì từng bước, loại tiền chỉ xuống dòng từ bước 02; cuối cùng cuộn trong ô."""
+        a, b, c, d = man04.ve({}, viec=BANG)
+        goc = ["1.234.567,80\u00a0MYR · 9.876\u00a0VND", "Kho\u00a0hàng"]
+        self.assertEqual((a, b), ([[], goc], [["vua1"], goc]))
+        self.assertEqual(c, [["vua1", "vua2"], ["1.234.567,80 MYR · 9.876 VND", "Kho\u00a0hàng"]])
+        self.assertEqual(d[0], ["vua1", "vua2", "vua3", "cna-ngang"])
+
+    def test_nhan_truc_mot_hang(self):
+        self.assertIn(".bdh-tr span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap}", self.css)
+        self.assertEqual(re.findall(r"\.bdh-bd\{[^}]*grid-template-columns:minmax\((\d+)px,max-content\)", self.css), ["52", "40"])
+        self.assertIn('data-dai="${[truc(tran), truc(tran / 2)]', self.js)
+
+    def test_bo_cuc_khong_doi_theo_thanh_cuon(self):
+        """Bề rộng để chọn bố cục luôn tính như đã có thanh cuộn 12: lần vẽ đầu và lần vẽ sau ra cùng bố cục."""
+        self.assertIn("::-webkit-scrollbar{width:12px;", self.css)
+        bieu = re.search(r"const pw = (p\.clientWidth - .*?);  ", self.js)[1]
+        kq = man04.ve({}, viec="document.body = {}; const tinh = (co, mb) => { const p = {clientWidth: 766 - (co ? 12 : 0)}, vc = {offsetWidth: 800, clientWidth: 800 - (co ? 12 : 0)}; return "
+                      + bieu + "; }; console.log(JSON.stringify([tinh(false, false), tinh(true, false), tinh(false, true)]));")
+        self.assertEqual(kq, [754, 754, 766])
+
+    def test_the_dem_va_chan_trang(self):
+        self.assertIn(".mb .cgn-o .p{white-space:normal}", self.css)
+        self.assertIn("? 178 : 168, 108, 148]", self.js)
+        self.assertIn(".cna-c .cna-k~.cna-cxd{padding-left:1px;gap:9px}", self.css)   # hàng vàng thứ 02 thẳng hàng với hàng đầu
+
+
+if __name__ == "__main__":
+    unittest.main()
