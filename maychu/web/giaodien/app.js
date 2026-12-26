@@ -8954,7 +8954,8 @@ function bdhNhac(d) {
   const dau = thieu ? bdhC('tgThieu', {t: gon(ds.filter(x => !x.gia).map(x => bdhTh(x.thang))).join(', ')}) : bdhC('tgTruoc');
   const than = thieu ? '' : ds.filter(x => x.tu_thang !== x.thang).map(x => bdhE('tgTruocP', {t: bdhTh(x.thang), u: bdhTh(x.tu_thang), g: bdhGon(Number(x.gia)), c: String(x.cap).split('/').reverse().join('/')})).join('<br>');
   return `<div class="the bdh-nhac" role="status">${bdhI('circle-alert', 'var(--xem)', 18)}<span class="f1"><b>${esc(dau)}</b>${than ? '<br>' + than : ''}</span><button type="button" class="btn btn-phu nho" data-trang="07">${bdhI('calendar', 'var(--chu)')}${bdhE('tgNut')}</button></div>`; }
-const bdhAds = (d, v) => v == null ? bdhE(d.tygia.trangthai === 'thieu' && d.the.quangcao.goc.length && d.the.doanhthu.goc.length ? 'thieuTg' : 'chua') : bdhPt(v);
+const bdhAds = (d, v, thieu = d.tygia.trangthai === 'thieu' && d.the.quangcao.goc.length && d.the.doanhthu.goc.length) => v == null ? bdhE(thieu ? 'thieuTg' : 'chua') : bdhPt(v);
+const bdhAdsShop = (d, x) => bdhAds(d, x && x.ads, !!(x && x.thieu_tygia));   // thiếu tỷ giá xét riêng từng shop, không theo cả bảng (QĐ981, QĐ1092)
 function bdhHang1(d, v) {
   const t = d.the, a = t.doanhthu, q = t.quangcao, h = t.huyhoan, don = n => n == null ? '' : bdhNb(bdhDem(n) + ' đơn');
   const tl = (x, n) => x == null && n == null ? [bdhE('chua'), 0] : [[x == null ? '' : bdhPt(x), don(n)].filter(Boolean).join(' · '), h.goc.length && 'huyhoan'];
@@ -9004,7 +9005,7 @@ function bdhXepHang(d, v) {
   const hang = d.xephang.map((x, k) => {
     if (!x.goc.length) return `<div class="bdh-xh k"><span class="h">–</span><span>${ten(x)}<em>${san(x)}</em></span><span class="ks">${bdhE('chua')}</span></div>`;
     const t = x.tong[0], tong = t ? bdhC(t.ky.includes('W') ? 'tongTuan' : 'tongThang') : '', dau = t ? esc(t.tron || !t.nap ? tong : bdhC(t.them ? 'napCong' : 'napNgay', {t: tong, d: bdhDm(t.nap), n: bdhDem(t.them)})) : '', tam = x.tamtinh.some(y => y.ma !== 'tuan_haithang'), nhieu = x.goc.length > 1;
-    const vnd = x.vnd != null && (nhieu || x.goc[0].tien !== 'VND') ? `<em>${bdhVndDong(x)}</em>` : '', ads = bdhAds(d, x.ads), don = x.so_don == null ? null : bdhNghin(x.so_don, 0);
+    const vnd = x.vnd != null && (nhieu || x.goc[0].tien !== 'VND') ? `<em>${bdhVndDong(x)}</em>` : '', ads = bdhAdsShop(d, x), don = x.so_don == null ? null : bdhNghin(x.so_don, 0);
     const bam = h => x.ads == null ? h : `<button type="button"${bdhNutSo('ads', x.shop)} class="bdh-ab">${h}</button>`;   // %Ads bấm riêng, mở cách tính của đúng shop; chỗ khác trong hàng mở doanh thu (QĐ1030, QĐ1092)
     const da = bdhC('donAds', {n: don == null ? bdhC('chuaNho') : x.so_don < 10 ? bdhDem(x.so_don) : don, a: x.ads == null ? bdhC('chuaNho') : ads}), cat = da.lastIndexOf('%Ads');
     return `<div class="bdh-xh b${t && v.chat ? ' cao' : ''}"><span class="h">${x.thanh == null ? '–' : k ? k + 1 : bdhI('trophy', 'var(--xanh-chu)', 18)}</span><button type="button"${bdhNutSo('doanhthu', x.shop)} class="bdh-xn">${ten(x)}<em>${san(x)}${t ? (v.chat || t.them ? '</em><em>' : ' · ') + dau : ''}</em></button><span class="an bdh-th"${x.thanh == null ? ' style="visibility:hidden"' : ''}><i style="width:${((x.thanh || 0) / 100).toFixed(1)}%;background:${bdhMauSan(x.san)}"></i></span><span class="r"><b>${x.goc.map(o => bdhTien(d, o)).join('<br>')}</b>`
@@ -9049,7 +9050,7 @@ function bdhQuyDoi(ds) {   // mỗi tháng, mỗi loại tiền 01 dòng (QĐ926
 function bdhCachTinh(d, g) {
   const x = g.x, D_ = {tien_le: {...d.tien_le, ...x.tien_le}}, dem = v => bdhNghin(v, 0), so = o => o.tien ? bdhTien(D_, o) : dem(o.so), phan = x.cachtinh.filter(o => o.ma !== 'quydoi'), qd = x.cachtinh.filter(o => o.ma === 'quydoi'), m = bdhSoMan(d, g), ten = bdhNganTen(g.so);
   if (bdhLaTyle(g.so)) { const c = d.cau10.find(y => y.ma === '04').so, hai_ = g.so === 'ads', a = phan.filter(o => o.ve === 'quangcao'), b = phan.filter(o => o.ve !== 'quangcao'), mot = a.length === 1 && b.length === 1 && (!hai_ || a[0].tien === b[0].tien), khongTien = o => o.tien ? bdhSo(D_, o) : dem(o.so);
-    const kq = hai_ ? bdhAds(d, g.shop ? (d.xephang.find(y => y.shop === g.shop) || {}).ads : d.the.quangcao.ads).replace(/&nbsp;/g, '\u00a0') : !c ? bdhC('chua') : c.goc.length === 1 ? bdhTien(D_, c.goc[0]) : c.vnd == null ? bdhC('chua') : bdhVnd(c.vnd) + '\u00a0VND', v1 = m[0].vnd, v2 = hai_ ? m[1].vnd : m[1];
+    const kq = hai_ ? (g.shop ? bdhAdsShop(d, d.xephang.find(y => y.shop === g.shop)) : bdhAds(d, d.the.quangcao.ads)).replace(/&nbsp;/g, '\u00a0') : !c ? bdhC('chua') : c.goc.length === 1 ? bdhTien(D_, c.goc[0]) : c.vnd == null ? bdhC('chua') : bdhVnd(c.vnd) + '\u00a0VND', [a0, b0] = m || [], v1 = a0 && a0.vnd, v2 = hai_ ? b0 && b0.vnd : b0;   // số mới có thể không còn vế quảng cáo, không còn shop
     const pt = mot ? khongTien(a[0]) + ' ÷ ' + khongTien(b[0]) : v1 != null && v2 != null ? bdhVnd(v1) + ' ÷ ' + dem(v2) : '';
     return a.map(o => bdhKv(bdhC('nCpQc'), so(o))).join('') + (mot ? '' : bdhQuyDoi(qd.filter(o => o.ve === 'quangcao'))) + b.map(o => bdhKv(bdhC(hai_ ? 'dThu' : 'soDon'), so(o))).join('') + (mot ? '' : bdhQuyDoi(qd.filter(o => o.ve !== 'quangcao'))) + bdhKv(ten, kq, 1) + (pt ? bdhKv(bdhC('nCach'), pt, 0, 1) : ''); }
   const tong = Array.isArray(x.tong) ? x.tong : [{tien: null, so: x.tong}], rieng = g.so !== 'gmv' && g.so !== 'so_don', vndGoc = phan.some(o => o.tien === 'VND');

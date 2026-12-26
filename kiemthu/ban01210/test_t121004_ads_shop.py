@@ -2,7 +2,7 @@
 Tên giả, số giả, 0 mạng, 0 trình duyệt."""
 import re
 
-from kiemthu.ban0129.test_t129r3_man03 import NenMan, chu
+from kiemthu.ban0129.test_t129r3_man03 import CSS, NenMan, chu
 from kiemthu.ban0129.test_t129r4_man import _Ngan
 
 
@@ -62,8 +62,70 @@ class KiemAdsShop(_Ngan, NenMan):
         for z in ("Chi phí quảng cáo 292.500 VND", "Doanh thu 500,00 MYR", "%Ads trước thuế 10%", "292.500 ÷ 2.925.000", "Khớp số trên màn"):
             self.assertIn(z, c)
 
+    def test_chu_khi_chua_tinh_duoc_theo_tung_shop(self):
+        """KT-01210-14 (QĐ981, QĐ1092): bảng thiếu tỷ giá, shop chưa có quảng cáo vẫn ghi "Chưa có số"; chỉ shop thiếu tỷ giá mới ghi "Thiếu tỷ giá"."""
+        self.ba_shop()
+        self.them("S1", "2026-12-05", gmv=100000)
+        self.them("S1", "2026-12-06", tien="VND", qc_gmvmax=292500)
+        self.them("S2", "2026-12-05", gmv=90000)
+        self.them("S3", "2026-12-05", tien="VND", gmv=9_000_000, qc_gmvmax=900_000)
+        d = self.solieu()
+        self.assertEqual(d["tygia"]["trangthai"], "thieu")
+        h = {k: chu(x) for k, x in self.hang(d).items()}
+        self.assertIn("Thiếu tỷ giá", h["Shop A"])
+        self.assertNotIn("Thiếu tỷ giá", h["Shop B"])
+        self.assertIn("Chưa có số", h["Shop B"])
+        self.assertIn("10%", h["Shop C"])
+
+    def test_dien_thoai_vung_bam_khong_len_dong_doanh_thu(self):
+        """KT-01210-13 (QĐ1092): vùng bấm %Ads bắt đầu từ dòng %Ads, không phủ số doanh thu ngay trên."""
+        m = re.search(r"\.mb \.bdh-ab,\.chat \.bdh-ab\{padding:(\d+)[^;]*;margin:(-?\d+)", CSS)
+        self.assertEqual((m[1], m[2]), ("0", "0"))
+
     def test_thieu_ty_gia_thi_khong_bam_ads(self):
         self.ba_shop()
         self.them("S1", "2026-12-05", gmv=100000)
         self.them("S1", "2026-12-06", tien="VND", qc_gmvmax=292500)
         self.assertEqual(self.ads(self.hang(self.solieu())["Shop A"]), [])
+
+
+class KiemSoDoiSauKhiMoMan(_Ngan, NenMan):
+    """KT-01210-04 (CDA): màn đang có số, rồi số bị bỏ ở nơi khác; bấm số cũ thì màn lấy số mới, khung vẫn phải vẽ được."""
+    SO = ("doanhthu", "gmv", "so_don", "quangcao", "huyhoan", "ads", "chiphi_don")
+
+    def dung(self, qc=True, dt=True, gia=True, shop=True):
+        self.ba_shop()
+        if gia:
+            self.tygia("2026-12", 5850)
+        self.them("S2", "2026-12-05", tien="VND", gmv=9_000_000, so_don=30, qc_gmvmax=1_278_000)
+        if shop and dt:
+            self.them("S1", "2026-12-05", gmv=100000, so_don=20)
+        if shop and qc:
+            self.them("S1", "2026-12-06", tien="VND", qc_gmvmax=292500)
+        return self.solieu()
+
+    def kiem(self, d, cau):
+        for so, s in [(x, "") for x in self.SO] + [("doanhthu", "S1"), ("ads", "S1")]:
+            with self.subTest(so=so, shop=s):
+                _, c, _ = self.ngan(so, s, d)
+                self.assertIn("Tháng 12/2026", c)
+                if so == "ads" and s:
+                    self.assertIn("%Ads trước thuế " + cau, c)
+
+    def test_het_quang_cao(self):
+        self.kiem(self.dung(qc=False), "Chưa có số")
+
+    def test_mat_ty_gia(self):
+        self.kiem(self.dung(gia=False), "Thiếu tỷ giá")
+
+    def test_het_doanh_thu(self):
+        self.kiem(self.dung(dt=False), "Chưa có số")
+
+    def test_shop_khong_con_o_doanh_thu_shop(self):
+        d = self.dung(shop=False)
+        d["xephang"] = [x for x in d["xephang"] if x["shop"] != "S1"]
+        self.kiem(d, "Chưa có số")
+
+    def test_ca_man_het_so(self):
+        self.ba_shop()
+        self.kiem(self.solieu(), "Chưa có số")
