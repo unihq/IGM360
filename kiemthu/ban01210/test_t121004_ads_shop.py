@@ -71,11 +71,17 @@ class KiemAdsShop(_Ngan, NenMan):
         self.them("S3", "2026-12-05", tien="VND", gmv=9_000_000, qc_gmvmax=900_000)
         d = self.solieu()
         self.assertEqual(d["tygia"]["trangthai"], "thieu")
-        h = {k: chu(x) for k, x in self.hang(d).items()}
-        self.assertIn("Thiếu tỷ giá", h["Shop A"])
-        self.assertNotIn("Thiếu tỷ giá", h["Shop B"])
-        self.assertIn("Chưa có số", h["Shop B"])
-        self.assertIn("10%", h["Shop C"])
+        for v, thieu, chua, co in (({}, "Thiếu tỷ giá", "Chưa có số", "10%"), ({"mb": True, "chat": True}, "%Ads Thiếu tỷ giá", "%Ads chưa có số", "%Ads 10%")):
+            with self.subTest(v=v):
+                g = self.hang(d, **v)
+                h = {k: chu(x) for k, x in g.items()}
+                self.assertIn(thieu, h["Shop A"])
+                self.assertNotIn("Thiếu tỷ giá", h["Shop B"])
+                self.assertIn(chua, h["Shop B"])
+                if v:
+                    self.assertIn("%Ads\u00a0Thiếu\u00a0tỷ\u00a0giá", g["Shop A"].replace("&nbsp;", "\u00a0"))          # cụm từ không ngắt dòng
+                self.assertIn(co, h["Shop C"])
+                self.assertEqual([bool(self.ads(g[k])) for k in ("Shop A", "Shop B", "Shop C")], [False, False, True])
 
     def test_dien_thoai_vung_bam_khong_len_dong_doanh_thu(self):
         """KT-01210-13 (QĐ1092): vùng bấm %Ads bắt đầu từ dòng %Ads, không phủ số doanh thu ngay trên."""
