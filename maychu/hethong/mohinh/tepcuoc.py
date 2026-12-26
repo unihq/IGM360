@@ -91,15 +91,19 @@ def _nguon(vai: str, t: dict, goc: Path) -> list[tuple[Path, str]]:
     return [(p, p.name) for p in goc.glob(ma + "*") if p.is_file() and not p.is_symlink()]
 
 
-def giu(cuoc: str, tin: str, vai: str, ds: list, ma_luot: str, thumuc: Path | None = None) -> bool:
-    """Giữ tệp của 01 tin. Lỗi không làm hỏng tin, lượt: ghi nhật ký, vòng mỗi giờ (`dong_bo`) giữ bù khi thư mục lượt còn."""
+def giu(cuoc: str, tin: str, vai: str, ds: list, ma_luot: str, thumuc: Path | None = None) -> bool | None:
+    """Giữ tệp của 01 tin. Lỗi không làm hỏng tin, lượt: ghi nhật ký, vòng mỗi giờ (`dong_bo`) giữ bù khi thư mục lượt còn.
+    Trả True đã giữ, False chưa giữ được, None dữ liệu của tin hỏng (làm lại cũng không được)."""
     try:
         goc = loidan.thumuc_luot(ma_luot, thumuc)
         for t in ds or []:
             for p, ten in _nguon(vai, t, goc):
                 dat(p, cho(cuoc, tin, thumuc) / ten)
         return True
-    except (OSError, ValueError):
+    except ValueError:
+        log.warning("Tin có mã lượt hoặc mã tệp hỏng, không giữ được tệp")
+        return None
+    except OSError:
         log.warning("Chưa giữ được tệp của cuộc trò chuyện, vòng sau giữ bù", exc_info=True)
         return False
 
@@ -191,7 +195,7 @@ def _giu_bu(hang: list, thumuc) -> tuple[int, int]:
             ma = None
         if ma:
             dat_duoc = giu(cuoc, tin, vai, ds, ma, thumuc)
-            so, loi = so + dat_duoc, loi + (not dat_duoc)
+            so, loi = so + (dat_duoc is True), loi + (dat_duoc is False)
         if vai == "ai":
             continue
         for t in _thieu(cuoc, tin, vai, ds, thumuc):
@@ -200,9 +204,9 @@ def _giu_bu(hang: list, thumuc) -> tuple[int, int]:
                 if p and _dung_ma(p, t["ma_tep"]):
                     dat(p, cho(cuoc, tin, thumuc) / p.name)
                     so += 1
-            except KeyError:
+            except (KeyError, ValueError):
                 continue
-            except (OSError, ValueError):
+            except OSError:
                 loi += 1
                 log.warning("Chưa giữ được tệp của cuộc trò chuyện, vòng sau giữ bù", exc_info=True)
     return so, loi

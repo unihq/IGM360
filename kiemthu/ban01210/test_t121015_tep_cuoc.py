@@ -421,6 +421,15 @@ class KiemTepAi(NenP19):
         trochuyen.tua_lai(hoi[0]["id"], self.ng, self.dl)
         self.assertFalse(tepcuoc.cho(ht, tin, self.dl).exists())
 
+    def test_ma_luot_hong_khong_chan_don(self):
+        """01 tin có mã lượt hỏng: tệp tạm quá 03 ngày của cuộc khác vẫn được dọn (QĐ1111 điểm 3)."""
+        ht, tin = self.tao(A)
+        tepcuoc.shutil.rmtree(self.dl / "tep_cuoc" / ht)
+        with closing(ketnoi.mo("Bot", self.dl)) as cn:
+            cn.execute("UPDATE tinnhan SET phu_json = json_set(phu_json, '$.luot_goc', '../hong') WHERE id = ?", (tin,))
+        for _ in (1, 2):
+            self.assertEqual(tepcuoc.dong_bo(self.dl)["loi"], 0)
+
     def test_hai_ban_cung_ten(self):
         """AI tạo lại tệp cùng tên ở lượt sau: mỗi tin giữ đúng bản của mình, AI thấy cả 02 bản, mới trước."""
         ht, t1 = self.tao(A)
