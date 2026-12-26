@@ -2,6 +2,8 @@
 
 Tệp giả → máy chủ đọc → màn vẽ bằng app.js thật. 0 AI, 0 mạng, tên giả, số giả."""
 import re
+import unittest
+from pathlib import Path
 
 from kiemthu.ban0129 import test_t129m4_man04 as man04
 from kiemthu.ban0129.test_t129h3_chepso import TD, NenChep
@@ -54,3 +56,13 @@ class KiemBangViDu(NenChep):
         self.assertEqual([(q["ma"], q["ly"], len(q["dulieu"]["dong_mau"])) for q in x["cau"]], [("CH16", "bang", 5)])
         self.assertNotIn("Chưa hiện", self.chu_(x))
 
+
+class KiemKhe(unittest.TestCase):
+    def test_khe_rieng_cho_cau_moi(self):
+        """Khe 08 chỉ đặt cho câu nêu ngày chưa hiện; câu "AI gợi ý lấy…" cũng đứng ngay sau bảng, giữ khe đã duyệt."""
+        goc = Path(__file__).resolve().parents[2] / "maychu/web/giaodien"
+        css, js = ((goc / t).read_text(encoding="utf-8") for t in ("index.html", "app.js"))
+        self.assertIn(".cna-gy.ch{margin-top:0}", css)
+        self.assertNotIn("+.cna-gy{", css)
+        self.assertEqual(js.count('class="cna-gy ch"'), 1)
+        self.assertIn('class="cna-gy ch"', js[js.index("const cnaChuaHien = "):].split("\n")[0])
