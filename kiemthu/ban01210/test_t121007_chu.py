@@ -35,6 +35,14 @@ class KiemMuoiChinCau(unittest.TestCase):
         self.assertEqual(docchu.CHU_DINHKEM["cat_giainen"], "{ten}: tệp quá lớn, chỉ đọc {n} MB nội dung đầu.")
         self.assertIn("khoa: 'Chỉ tài khoản Chủ đổi giọng đọc',", (MAYCHU / "web/giaodien/app.js").read_text(encoding="utf-8"))
 
+    def test_loi_khuon_ghi_dung_loai(self):
+        """QĐ781: dòng lỗi thiếu tên ghi rõ loại tệp; thiếu mục Khi nào dùng gọi đúng tên mục."""
+        def chu(kieu):
+            return [x["chu"] for x in quytac.kiem_khuon(f"---\nkieu: {kieu}\nma: thu-mau\nmota: Mô tả mẫu\n---\n# Mẫu\n\n## Phần 1. Mẫu\n")]
+        for kieu, loai in (("kynang", "kỹ năng"), ("phuluc", "phụ lục"), ("quytac_chung", "bộ quy tắc chung"), ("quytac_hoc", "bản nền quy tắc học")):
+            self.assertIn(f"Đầu tệp · Thiếu tên {loai} (ten)", chu(kieu))
+            self.assertEqual("Đầu tệp · Thiếu mục Khi nào dùng (khinao)" in chu(kieu), kieu in ("kynang", "phuluc"), kieu)
+
     def test_khong_con_cau_cu(self):
         con = [(p.name, c) for p in MAYCHU.rglob("*") if p.suffix in (".py", ".js", ".html") for t in [p.read_text(encoding="utf-8")] for c in CU if c in t]
         self.assertEqual(con, [])

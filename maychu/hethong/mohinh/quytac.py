@@ -62,10 +62,10 @@ CHU_KHUON = {
 }
 # TẠM – chưa có ở QĐ (P7, chờ CDO soạn / CPO trình; viết theo luật (15) "tên tiếng Việt trước, tên trường trong ngoặc")
 CHU_KHUON_TAM = {
-    "thieu_ten": "{vt} · Thiếu tên (ten)",
+    "thieu_ten": "{vt} · Thiếu tên {loai} (ten)",
     "thieu_ma": "{vt} · Thiếu mã (ma)",
     "thieu_mota": "{vt} · Thiếu mô tả (mota)",
-    "thieu_khinao": "{vt} · Thiếu khi nào dùng (khinao)",
+    "thieu_khinao": "{vt} · Thiếu mục Khi nào dùng (khinao)",
     "ma_kynang_sai": 'Dòng {n} · Mã (ma) "{ma}" chỉ nhận chữ thường a–z, số 0–9 và dấu -',
     "ma_co_a_cong": 'Dòng {n} · Mã (ma) "{ma}" không nhận dấu @',
     "ma_phuluc_sai": 'Dòng {n} · Mã (ma) "{ma}" chỉ nhận chữ, số và dấu - _ .',
@@ -193,7 +193,7 @@ def kiem_khuon(chu: str, ma_da_dung: dict | None = None, muc_chan: int | None = 
     ten, dong_ten = t.get("ten", ("", None))
     if not ten:
         mau = CHU_KHUON["thieu_ten_kynang"] if kieu == "kynang" else CHU_KHUON_TAM["thieu_ten"]
-        loi.append(_loi("thieu_ten", mau.format(vt=_vt(dong_ten)), dong_ten or DAU_TEP))
+        loi.append(_loi("thieu_ten", mau.format(vt=_vt(dong_ten), loai=TEN_LOAI[kieu][0].lower() + TEN_LOAI[kieu][1:]), dong_ten or DAU_TEP))
     can_mota = kieu in ("kynang", "phuluc")   # lõi, quy tắc học không có mô tả / khi nào dùng (tệp mẫu QĐ630)
     mota, dong_mota = t.get("mota", ("", None))
     if mota and len(mota) > MOTA_TOIDA:
