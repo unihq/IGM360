@@ -80,12 +80,19 @@ def doc(thumuc: Path | None = None) -> dict:
         return {}
 
 
+HAN_YEU_CAU_GIAY = 75 * 60   # T1210-09: tổng trần các bước sau khi gửi lệnh ở `tiendo.TRAN_GIAY` (tải và khởi động 35, nâng 30, kiểm 10 phút)
+
+
 def dang_cho_kiem(thumuc: Path | None = None) -> bool:
     """0.11.0 P16 T7-02 (CDA phiếu 23 mục 38.4 điểm 4): đang chuẩn bị cập nhật (`capnhat.dang_cho`) HOẶC tệp trạng thái còn
     `yeu_cau` – từ lúc bản mới khởi động tới khi `kiem_sau_capnhat` chạy xong (khe ≥ `CHO_KIEM_LICH_GIAY`). Thao tác xóa hẳn tin /
-    cuộc (tua lại, xóa vĩnh viễn, vòng dọn 30 ngày) chờ qua khe này để điểm "lược đồ" (số dòng không được ít đi) không báo sai."""
-    from maychu.hethong import capnhat
-    return capnhat.dang_cho() or bool(doc(thumuc).get("yeu_cau"))
+    cuộc (tua lại, xóa vĩnh viễn, vòng dọn 30 ngày) chờ qua khe này để điểm "lược đồ" (số dòng không được ít đi) không báo sai.
+    T1210-09: `yeu_cau` quá `HAN_YEU_CAU_GIAY` mà bản mới vẫn chưa lên thì không chặn nữa."""
+    from maychu.hethong import capnhat, tiendo
+    if capnhat.dang_cho():
+        return True
+    yc = doc(thumuc).get("yeu_cau")
+    return bool(yc) and (tiendo._giay(yc.get("luc"), muigio.gio_luu()) or 0) < HAN_YEU_CAU_GIAY
 
 
 _KHOA_GHI = threading.Lock()

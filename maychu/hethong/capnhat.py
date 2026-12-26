@@ -1,6 +1,7 @@
 """Ngăn Cập nhật (màn 09): bản đang chạy, bản mới nhất trên kho ảnh GHCR (công khai), nội dung thay đổi,
 lệnh "Cập nhật ngay" gửi watchtower (chỉ nghe trong mạng nội bộ Docker), lịch sử ghi ở F04."""
 import json
+import logging
 import os
 import re
 import threading
@@ -12,6 +13,7 @@ import httpx
 from maychu.dulieu import muigio
 from maychu.dulieu import hoso, ketnoi, maso
 
+log = logging.getLogger(__name__)
 ANH = os.environ.get("IGM360_IMAGE", "unihq/igm360")
 KHO_MA = os.environ.get("IGM360_KHO_MA", "unihq/IGM360")
 # QĐ174, QĐ175 (Y29): dò bản mới cố định 05 phút, không làm thông số (nguồn học cách làm: tailieu/Songuongoc.md).
@@ -268,25 +270,33 @@ def tiep_tuc(nguoi_id: str, van: bool, thumuc=None) -> dict:
 
 
 def _gui(nguoi_id: str, ban_moi: str | None, len_drive: bool, thumuc=None) -> None:
+    """Gửi lệnh cập nhật. Lệnh chưa gửi được hoặc bị từ chối thì gỡ hết trạng thái "đang cập nhật" (T1210-09, QĐ1021): không lần nào phải khởi động
+    lại mới dùng tiếp được. Không ném lỗi ra ngoài: đường "Vẫn cập nhật" chạy nền, không còn ai bắt."""
     from maychu.hethong import antoan, tiendo
-    tiendo.sang("gui", thumuc)   # QĐ251 bước 4
-    if _SAO.get("cho_viec"):   # Y38c R4: chế độ "Chờ xong rồi cập nhật"
-        _SAO["buoc"] = "cho_viec"
-        het = time.time() + CHO_TOIDA_GIAY
-        while so_viec_ai_dangchay(thumuc) and time.time() < het:
-            time.sleep(NGHI_DAY_GIAY)
-        _SAO["buoc"] = "gui"
     try:
+        tiendo.sang("gui", thumuc)   # QĐ251 bước 4
+        if _SAO.get("cho_viec"):   # Y38c R4: chế độ "Chờ xong rồi cập nhật"
+            _SAO["buoc"] = "cho_viec"
+            het = time.time() + CHO_TOIDA_GIAY
+            while so_viec_ai_dangchay(thumuc) and time.time() < het:
+                time.sleep(NGHI_DAY_GIAY)
+            _SAO["buoc"] = "gui"
         antoan.ghi(thumuc, yeu_cau={"tu": ban_dang_chay(), "den": ban_moi, "luc": muigio.gio_luu(),
                                     "drive": len_drive})
         r = cap_nhat_ngay(nguoi_id, thumuc)
-        if "loi" in r:
-            _SAO.update(loi=r["loi"])
-            tiendo.loi("gui", thumuc, r.get("ngan"))   # QĐ255 điểm 4: lý do ngắn, không có thì bỏ ngoặc
-        else:
-            tiendo.sang("tai", thumuc)   # bước 5: watchtower kéo gói (ước tính, app không đo được)
-    finally:
-        _SAO.update(buoc="tai" if not _SAO["loi"] else None)
+    except Exception:  # noqa: BLE001 - `cap_nhat_ngay` đã gửi thì không ném lỗi, nên tới đây là chưa gửi
+        log.exception("Chưa gửi được lệnh cập nhật")
+        r = {"loi": CHUA_GUI}
+    if "loi" not in r:
+        tiendo.sang("tai", thumuc)   # bước 5: watchtower kéo gói (ước tính, app không đo được)
+        _SAO.update(buoc="tai")
+        return
+    try:
+        antoan.ghi(thumuc, yeu_cau=None)
+    except Exception:  # noqa: BLE001 - ổ đầy: hết `antoan.HAN_YEU_CAU_GIAY` thì yêu cầu này không chặn nữa
+        log.exception("Chưa gỡ được yêu cầu cập nhật")
+    tiendo.loi("gui", thumuc, r.get("ngan"))   # QĐ255 điểm 4: lý do ngắn, không có thì bỏ ngoặc
+    _SAO.update(loi=r["loi"], buoc=None)
 
 
 def bat_dau(nguoi_id: str, ban_moi: str | None, thumuc=None, cho_viec: bool = False, day_truoc: bool = True) -> dict:
@@ -317,12 +327,12 @@ def _sao_roi_gui(nguoi_id: str, ban_moi: str | None, thumuc=None) -> None:
     from maychu.hethong import antoan, tiendo
     from maychu.hethong.caidat import thongso
     from maychu.ketnoi import drive
-    dang = ban_dang_chay()
     from maychu.hethong.mohinh import nangcli
-    het_cho = time.time() + CHO_NANG_CLI_GIAY   # CDA K1 (Y46): công cụ AI đang nâng dở thì cập nhật chờ xong
-    while nangcli.dang_nang() and time.time() < het_cho:
-        time.sleep(NGHI_DAY_GIAY)
+    dang = ban_dang_chay()
     try:
+        het_cho = time.time() + CHO_NANG_CLI_GIAY   # CDA K1 (Y46): công cụ AI đang nâng dở thì cập nhật chờ xong
+        while nangcli.dang_nang() and time.time() < het_cho:
+            time.sleep(NGHI_DAY_GIAY)
         kq = saoluu.chay(thumuc, truoc_ban=ban_moi or "moi",
                          bao=lambda i, n: tiendo.chi_tiet("chup", thumuc, da=i, tong=n, xong=i == n))   # bước 2: tệp i/07
         if kq["ketqua"] == "loi":
@@ -365,16 +375,33 @@ NGHI_DAY_GIAY = 15
 CHO_NANG_CLI_GIAY = 20 * 60   # CDA K1 (Y46): chờ công cụ AI nâng xong tối đa 20 phút (npm tối đa 15 phút + kiểm thử)
 
 
+CHUA_GUI = "Chưa gửi được lệnh cập nhật"
+
+
 def cap_nhat_ngay(nguoi_id: str, thumuc=None) -> dict:
+    """Gửi lệnh → {loi, ngan?} khi chắc chắn chưa gửi hoặc bị từ chối; còn lại {ok}: đã nhận, hoặc chưa rõ kết quả (đã kết nối rồi hết giờ, đứt
+    giữa chừng, máy cập nhật bận). Chưa rõ thì lượt cập nhật vẫn có thể đang chạy nên giữ yêu cầu để kiểm sau cập nhật."""
+    def f04(ketqua, lydo):
+        try:
+            _ghi_f04("capnhat_ngay", ban_dang_chay(), ketqua, lydo, nguoi_id, thumuc)
+        except Exception:  # noqa: BLE001 - nhật ký lỗi không được đổi kết quả đã gửi hay chưa
+            log.exception("Chưa ghi được nhật ký cập nhật")
     ma = os.environ.get("WATCHTOWER_TOKEN", "")
     if not ma:
         return {"loi": "Máy chủ chưa có mã cập nhật", "ngan": "thiếu mã cập nhật"}   # ngan: lý do ngắn ở thẻ tiến độ (QĐ255 điểm 4)
+    ro = None
     try:
-        httpx.post("http://watchtower:8080/v1/update", headers={"Authorization": f"Bearer {ma}"}, timeout=5)
+        so = httpx.post("http://watchtower:8080/v1/update", headers={"Authorization": f"Bearer {ma}"}, timeout=5).status_code
+        if so in (401, 403, 404):
+            f04("loi", f"HTTP {so}")
+            return {"loi": CHUA_GUI}
+        ro = f"HTTP {so}" if so >= 400 else None
+    except (httpx.ConnectError, httpx.ConnectTimeout) as loi:
+        f04("loi", type(loi).__name__)
+        return {"loi": CHUA_GUI, "ngan": "máy chủ cập nhật không trả lời"}
     except httpx.TimeoutException:
         pass  # watchtower đang kéo bản mới và khởi động lại phần mềm: bình thường
-    except httpx.HTTPError as loi:
-        _ghi_f04("capnhat_ngay", ban_dang_chay(), "loi", type(loi).__name__, nguoi_id, thumuc)
-        return {"loi": "Chưa gửi được lệnh cập nhật", "ngan": "máy chủ cập nhật không trả lời"}
-    _ghi_f04("capnhat_ngay", ban_dang_chay(), "dat", None, nguoi_id, thumuc)
+    except httpx.TransportError as loi:
+        ro = type(loi).__name__
+    f04("dat", ro)
     return {"ok": True}
