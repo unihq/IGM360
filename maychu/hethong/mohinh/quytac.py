@@ -768,26 +768,25 @@ CHU_SUA = {
     "15b": "Phần 2, Phần 6 luôn ở lõi – không tách",
     "15c": "Tách ra phụ lục",
 }
-# TẠM – chưa có ở QĐ645 / Danhsach_Chu_Tam_0110 (P12-CHU, chờ CDO soạn cột A, CPO hỏi khi tới việc – QĐ648): "Cách sửa:" của các
-# dòng lỗi QĐ639 mà bảng chữ QĐ645 chưa có câu; lý do trong câu (10).
+# "Cách sửa:" của các dòng lỗi QĐ639 mà bảng chữ QĐ645 chưa có câu; lý do trong câu (10). Chữ duyệt ở QĐ1091; câu còn chờ thì ghi TẠM ngay tại dòng.
 CHU_SUA_TAM = {
-    "kieu_gan": 'Máy đổi "{gt}" thành "{k}".',
-    "kieu_la": "Sửa dòng kieu thành 01 trong 04 giá trị trên.",
-    "ten_tu_than": 'Máy lấy tên "{ten}" từ dòng "# " đầu thân.',
-    "thieu_ten": "Thêm dòng ten vào khối đầu tệp.",
-    "thieu_ma": "Thêm dòng ma vào khối đầu tệp.",
-    "tieu_de": 'Máy thêm dòng "# {td}" vào đầu thân.',
-    "thieu_moc": 'Thêm mốc "## Phần 1." trước phần gửi AI rồi tải lại.',
-    "khong_khoi_dau": "Thêm khối đầu tệp: dòng ---, các dòng kieu, ma, ten, mota, khinao, rồi dòng ---.",
-    "thieu_mota": "Thêm dòng mota, tối đa 150 ký tự.",
-    "khinao": "Viết đủ 03 phần: Hành động – … · Đối tượng – … · Cách làm – ….",
+    "kieu_gan": 'Máy đổi loại tệp (kieu) "{gt}" thành "{k}".',
+    "kieu_la": "Sửa loại tệp (kieu) thành 01 trong 04 loại trên.",
+    "ten_tu_than": 'Máy lấy dòng tiêu đề trong tệp làm tên (ten): "{ten}".',
+    "thieu_ten": "Thêm dòng tên (ten) vào đầu tệp.",
+    "thieu_ma": "Thêm dòng mã (ma) vào đầu tệp.",
+    "tieu_de": 'Máy thêm dòng tiêu đề "# {td}" vào đầu thân.',
+    "thieu_moc": 'Thêm dòng "## Phần 1." trước phần gửi AI rồi tải lại.',
+    "khong_khoi_dau": "Thêm vào đầu tệp: dòng ---, loại tệp (kieu), mã (ma), tên (ten), mô tả (mota), khi nào dùng (khinao), rồi dòng ---.",
+    "thieu_mota": "Thêm dòng mô tả (mota), tối đa 150 ký tự.",
+    "khinao": "Viết khi nào dùng (khinao) đủ 03 phần: Hành động – … · Đối tượng – … · Cách làm – …",
     "phuluc_phan_loi": ("Xóa mục này và phần chữ dưới nó khỏi phụ lục rồi tải lại. Phần 2, Phần 6 luôn ở bộ quy tắc chung"
                         " – cần đổi thì sửa ở đó."),   # PL01 "Cách sửa:" cột A (CDO mục 1j) – TẠM (QĐ648)
-    "khong_doc_duoc": "Lưu tệp theo mã UTF-8 rồi tải lại.",
-    "than_dai_som": "Rút thân xuống dưới {toida} ký tự. Thân là cách làm của Chủ – người sửa, AI không rút.",
-    "ly_do_than": "bản AI viết đổi cả phần ngoài ten, mota, khinao",
-    "ly_do_khuon": "bản AI viết không đúng khuôn 03 trường ten, mota, khinao",
-    "ly_do_loi": "bản AI viết vẫn sai khuôn ({loi})",
+    "khong_doc_duoc": "Lưu lại tệp dạng UTF-8 rồi tải lên.",
+    "than_dai_som": "Rút thân còn dưới {toida} ký tự. Thân là cách làm của Chủ – người sửa, AI không rút.",
+    "ly_do_than": "bản viết lại đổi cả phần phải giữ nguyên",
+    "ly_do_khuon": "bản viết lại sai khuôn ở tên, mô tả hoặc khi nào dùng",
+    "ly_do_loi": "bản viết lại vẫn còn lỗi ({loi})",
     "ly_do_rong": "AI không trả lời",
 }
 # TẠM (P12-CHU) – chữ gửi AI của lượt viết lại, không hiện trên màn (G04: không đại từ làm nhãn)

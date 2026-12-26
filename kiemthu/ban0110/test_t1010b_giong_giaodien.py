@@ -283,7 +283,7 @@ class KiemChayThat(unittest.TestCase):
         self.assertNotIn(g6[3], h)   # Thử mic ở T10-12
         nv = a["ngan_nv"]
         self.assertIn('aria-label="' + g6[2] + '" disabled>', nv)
-        self.assertIn("Chỉ tài khoản Chủ đổi được giọng đọc.", nv)
+        self.assertIn("Chỉ tài khoản Chủ đổi giọng đọc<", nv)          # QĐ1091
         self.assertIn("data-gdthu", nv)
         self.assertIn('aria-checked="false"', a["ngan_tat"])
         self.assertEqual(a["doi"], [[["/giong", {"giong": "hoaimy"}]], "hoaimy"])

@@ -3429,7 +3429,7 @@ function ttCxHtml(x) {   // nút Bày tỏ cảm xúc (đã chọn → hiện đ
 const GD = {ky: 'igm360_doc_tu', phien: 0, tin: null, nguon: null, ac: null, giong: null, ds: null, daTu: null, phat: false, hen: null};   // T11-02: phat = đã có tiếng, hen = canh nút Thử loa
 // TẠM (chữ chưa duyệt – CPO gom vào gói chữ cuối bản 0.11.0): nút đang đọc, dòng người không phải Chủ, câu Thử loa;
 // loi = hộp báo khi khúc đọc vẫn lỗi sau lần thử lại (bản 0.11.2 T11-03; chữ anh duyệt R2 cột A, QĐ800)
-const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi được giọng đọc.', thu: 'Xin chào, đây là giọng đọc câu trả lời.',
+const CHU_GD = {dung: 'Dừng đọc', khoa: 'Chỉ tài khoản Chủ đổi giọng đọc', thu: 'Xin chào, đây là giọng đọc câu trả lời.',
   loi: 'Giọng\u00a0đọc đã\u00a0chọn chưa\u00a0phát\u00a0được. Bấm\u00a0thử\u00a0lại sau\u00a0ít\u00a0phút.'};   // dấu cách không ngắt (U+00A0): hộp báo đặt textContent – không ngắt dòng giữa cụm từ
 const GD_TEN = {hoaimy: 'Hoài My · Nữ', namminh: 'Nam Minh · Nam'};   // QĐ447; bản vẽ lv_cd.js 86 "Hoài My · Nữ" (G01 giới tính sau tên)
 const gdBat = () => lvnDoc(GD.ky) !== '0';

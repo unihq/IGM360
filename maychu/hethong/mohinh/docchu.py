@@ -61,7 +61,7 @@ CHU_DINHKEM = {
     "cat_trang": "{ten}: chỉ đọc 300 trang đầu.",                               # TẠM – chưa có ở F05, chờ CDO
     "cat_kytu": "{ten}: chỉ đọc 400.000 ký tự đầu.",                            # TẠM – chưa có ở F05, chờ CDO
     "loi_doc": "{ten}: không mở được nội dung.",                                # QĐ900
-    "cat_giainen": "{ten}: chỉ đọc {n} MB đầu sau khi giải nén.",               # TẠM – 0.12.8 T128-02, chờ CDO
+    "cat_giainen": "{ten}: tệp quá lớn, chỉ đọc {n} MB nội dung đầu.",          # QĐ1091
     "o_sai": "{ten}: có ô nằm ngoài bảng tính, đã bỏ qua ô đó.",                # QĐ900
     # Câu báo cắt khi chèn chữ tệp cho Codex (PD19, ghép vào câu gửi AI)
     "cat_codex": "[Tệp {ten} dài hơn 100.000 ký tự, chỉ gửi 100.000 ký tự đầu.]",   # F05-5 – QĐ699

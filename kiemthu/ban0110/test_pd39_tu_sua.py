@@ -251,7 +251,7 @@ class KiemPD39TuSua(NenP12):
                {"dong": "Đầu tệp", "ma_loi": "thieu_kieu", "chu": "Đầu tệp · Thiếu loại tệp (kieu)", "sua": "chon_kieu",
                 "chon": [{"kieu": k, "ten": v} for k, v in TEN_KIEU.items()], "cach_sua": "x"}]
         vuot = [{"dong": "Thân", "ma_loi": "loi_vuot_chan", "chu": "Thân · Phần gửi AI dài quá 50.000 ký tự",
-                 "cach_sua": "tách các mục dài sang phụ lục (AI đọc phụ lục khi cần), giữ lõi gọn rồi tải lại."}]
+                 "cach_sua": "Tách mục dài sang phụ lục rồi tải lại. AI đọc phụ lục khi cần."}]          # QĐ1091
         h = chay_kn("KN.tudong = 1; const a = knKhoiLoi(" + js_json(loi) + "); KN.tudong = 2; const b = knKhoiLoi(" + js_json(loi)
                     + "); KN.tach = null; const v = knKhoiLoi(" + js_json(vuot) + "); console.log(JSON.stringify({a, b, v}));")
         a = h["a"]

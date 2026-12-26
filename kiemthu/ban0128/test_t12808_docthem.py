@@ -69,7 +69,7 @@ class KiemPptx(NenTep):
         self.assertIn(docchu.CHU_DINHKEM["cat_kytu"].format(ten="a.pptx"), kq["ds"])
         with mock.patch.object(docchu, "PPT_TONG_TOIDA", 100_000):
             kq = self.chuan(self.tep("b.pptx", pptx([doan("y" * 1_000)] * 300)))
-        self.assertIn("b.pptx: chỉ đọc", kq["ds"])
+        self.assertIn("b.pptx: tệp quá lớn, chỉ đọc", kq["ds"])          # QĐ1091
         self.assertIn("[Trang 1]", kq["chen"])
         kq = self.chuan(self.tep("d.pptx", pptx([doan("z")], dau="<!DOCTYPE x>")))
         self.assertIn(docchu.CHU_DINHKEM["khong_an_toan"].format(ten="d.pptx"), kq["chen"])
