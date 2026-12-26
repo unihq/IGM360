@@ -3925,7 +3925,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 }
 // </GHIMTIN>
 function tinHtml(x) {   // 0.11.0 PD85: gọi qua map → arguments[2] = danh sách tin của cuộc (tin xin duyệt cần tin sau cùng cùng dấu – R8)
-  if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + '<div class="tn toi" data-tin="' + esc(x.id) + '"><div class="tn-noi">' + esc(x.noidung).replace(/\n/g, '<br>') + '</div>'
+  if (x.vai === 'nguoi') return (typeof p13TruocHoi === 'function' ? p13TruocHoi(arguments[2], arguments[1]) : '') + '<div class="tn toi" data-tin="' + esc(x.id) + '"><div class="tn-noi">' + esc(x.noidung || (x.tep ? tkCau(x.tep) : '')).replace(/\n/g, '<br>') + '</div>'
     + (typeof tkTinHtml === 'function' ? tkTinHtml(x) : '')   // T8-05 PD61: thẻ tệp của tin (CSS order:-1 → hiện trên bong bóng)
     + (typeof ttHang === 'function' ? ttHang(x) : '') + '</div>';   // T7-07 PD58: hàng nút dưới tin (data-tin: nhảy về tin gốc)
   if (x.phu && x.phu.loai === 'da_tom') return typeof p13DongTom === 'function' ? p13DongTom(x) : '';   // 0.11.0 P13 T3-06: dòng báo đã tóm (cờ TẮT → không vẽ)
@@ -4156,7 +4156,7 @@ function onEnterGui(ev, dangGo, w) {   // true = Enter này gửi tin
 const onTran = h => Math.round(h * 0.4);   // trần 40% cửa sổ – QĐ757 (anh chọn B, 05/12/2026)
 function onNutGui(o) {   // T1210-03 (QĐ1013, QĐ448): ô trống và chưa kèm tệp → nút Gửi mờ, không bấm được
   const b = typeof document !== 'undefined' && document.querySelector ? document.querySelector('[data-tc-gui]') : null;
-  if (b && o) b.disabled = !String(o.value || '').trim() && !(typeof TK === 'object' && TK.ds.length); }
+  if (b && o) b.disabled = !String(o.value || '').trim() && !(typeof TK === 'object' && TK.ds.some(t => !t.di)); }
 function onCaoLai() { const o = $('#tc-o'); if (typeof onNutGui === 'function') onNutGui(o); if (o && o.value && !o.style.height) onCao(o); }   // ô hiện lại sau lúc ẩn (onCao bỏ qua khi ẩn) → đo lại
 function onCao(o) {   // ô cao theo chữ tới 40% cửa sổ; quá thì cuộn trong ô
   if (typeof onNutGui === 'function') onNutGui(o); if (!o || !o.style) return; const gy = typeof gyCan === 'function' ? gyCan(o) : 0;   // T8-07 PD63: đang hiện gợi ý câu tiếp → cao theo phần xám
@@ -4236,23 +4236,23 @@ async function hcNap() { if (!D.htId) return; const id = D.htId;
   try { const d = await api('/trochuyen/' + encodeURIComponent(id)); if (D.htId === id) hcTuXem(id, d); } catch (e) { /* lần mở cuộc sau vẽ lại */ } }
 async function hcXep(chu) {   // A26 POST /cho: câu gõ khi đang chạy (hoặc còn câu chờ) → cuối hàng
   const o = $('#tc-o'), cao = () => { if (typeof onCao === 'function') onCao(o); };
-  const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd || !D.htId) return;
+  const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!D.htId || (!nd && !(typeof tkMoi === 'function' && tkMoi().length))) return;
   if (typeof tkChan === 'function' && tkChan(() => hcXep(chu))) return;   // T8-05 PD61: như guiTin
   if (typeof tkMkCho === 'function' && tkMkCho()) return;   // T128-09
-  const tg = typeof tkGom === 'function' ? tkGom() : null;   // api() kèm `tep_ids`
+  const tg = typeof tkGom === 'function' ? tkGom() : null; if (tg && typeof tkDi === 'function') tkDi(tg);   // api() kèm `tep_ids`
   const id = D.htId; if (chu == null) { o.value = ''; cao(); }
   let kq;
   try { kq = await api('/trochuyen/' + encodeURIComponent(id) + '/cho', {noidung: nd}); }
-  catch (e) { if (chu == null) { o.value = nd; cao(); }   // mọi lỗi: câu trở lại ô nhập (như guiTin)
+  catch (e) { if (typeof tkNha === 'function') tkNha(tg); if (chu == null) { o.value = nd; cao(); }   // mọi lỗi: câu trở lại ô nhập (như guiTin)
     if (e.ma === 'hangcho_day') { await hcNap(); bao(CHU_HC.day, 'loi'); hcChuaBao(); }   // N3 (CPO SUA-N3-T804): hàng theo máy chủ
     // (thẻ khác vừa thêm câu) RỒI mới báo + chừa chỗ (N2: câu chờ cuối + Hủy nằm trên hộp báo)
     else bao(cau(e.message), 'loi'); return; }
   if (typeof ttCnBo === 'function') ttCnBo();
-  HC.chu[kq.cho_id] = nd; if (tg && typeof tkXong === 'function') tkXong();
+  const nd1 = nd || (tg ? tkCau(tg.the) : ''); HC.chu[kq.cho_id] = nd1; if (tg && typeof tkXong === 'function') tkXong(tg);
   if (typeof lbGhiCho === 'function') lbGhiCho(kq.cho_id, nd);   // T125-02 (CDA 6.40): câu chờ có "lưu vào bộ não" → chạy khi câu được mở lượt
   if (kq.luot_tiep) { if (D.htId === id) { await moHt(id); if (typeof lbSauCho === 'function') lbSauCho(id, kq.luot_tiep.cho_id); } return; }   // máy rảnh: máy chủ đã mở lượt câu "chờ" đầu → theo lượt đó
   if (HC.ht !== id) { HC.ht = id; HC.ds = []; }
-  HC.ds.push({cho_id: kq.cho_id, noidung: nd, noidung_rut: nd, tep_so: tg ? tg.ma.length : 0, trangthai: 'cho'}); hcVe();
+  HC.ds.push({cho_id: kq.cho_id, noidung: nd1, noidung_rut: nd1, tep_so: tg ? tg.ma.length : 0, trangthai: 'cho'}); hcVe();
   if (typeof cuonDay === 'function') cuonDay(true); }
 function hcChuaBao() {   // N2 (CPO SUA-T804-GD; hộp báo lỗi giữ tới khi bấm ✕ – QĐ419, QĐ667): hộp báo nằm trên dải ô nhập (T8-01) có thể
   // đè câu chờ cuối → chừa chỗ dưới hàng chờ rồi về đáy để câu cuối và nút Hủy nằm trên hộp (khe 8, đo đè M01 – QĐ681 (3)); hộp đóng → bỏ chỗ chừa
@@ -4385,7 +4385,7 @@ function tkQuenMk() {   // về màn đăng nhập: trang không tải lại nê
   const co = TK.mk || TK.ds.some(t => t.mk || t.mkMo || t.mkHien); TK.mk = null; if (!co) return;
   TK.ds.forEach(t => { if (t.can_mk) { t.mk = ''; t.mkMo = t.mkHien = false; } }); tkVe(); }
 function tkMkCho() {   // hàng chờ không mang mật khẩu (không lưu ở đâu): giữ câu và tệp ở ô nhập tới khi lượt trước xong
-  if (!TK.ds.some(t => t.mk)) return false; bao(CHU_TK.mkCho, 'loi'); return true; }
+  if (!tkMoi().some(t => t.mk)) return false; bao(CHU_TK.mkCho, 'loi'); return true; }
 function tkVe() { const e = $('#tk-ds'); if (!e) return; e.hidden = !TK.ds.length;
   e.innerHTML = TK.ds.length ? '<div class="tcm-tep">' + TK.ds.map(tkTheHtml).join('') + '</div>' + TK.ds.filter(t => t.can_mk).map(tkMkHtml).join('') + '<div class="tk-ghi">' + tkIc('info', 'var(--phu)', 14)
     + '<span>' + esc(CHU_TC['18'][0]) + '</span></div>' : '';
@@ -4393,26 +4393,31 @@ function tkVe() { const e = $('#tk-ds'); if (!e) return; e.hidden = !TK.ds.lengt
   if (typeof onCao === 'function') { const o = $('#tc-o'); if (o) onCao(o); } }
 function tkVeThe(t) { const e = document.querySelector('#tk-ds [data-tk="' + t.so + '"]'); if (e) e.outerHTML = tkTheHtml(t); else tkVe(); }
 function tkChan(lai) {   // guiTin / hcXep: true = chặn lần gửi này (QĐ440 C – chờ tải xong rồi tự gửi; tệp lỗi → không gửi)
-  if (!TK.ds.length) return false;
-  if (TK.ds.some(t => t.loi)) { bao(CHU_TK.loi, 'loi'); return true; }
-  if (TK.ds.every(t => t.ma)) return false;
+  const ds = tkMoi(); if (!ds.length) return false;
+  if (ds.some(t => t.loi)) { bao(CHU_TK.loi, 'loi'); return true; }
+  if (ds.every(t => t.ma)) return false;
   if (!TK.cho) { TK.cho = true; const ht = D.htId; bao(CHU_TK.cho, 'thongtin');
-    Promise.all(TK.ds.map(t => t.xong)).then(() => { TK.cho = false;
+    Promise.all(ds.map(t => t.xong)).then(() => { TK.cho = false;
       const e = $('#tb-msg'), s = e && e.querySelector('span.f1'); if (e && !e.hidden && s && s.textContent === CHU_TK.cho) e.hidden = true;   // CDO XEP-N-T805 N1: tải xong → bỏ câu chờ (báo khác giữ)
       if (D.htId === ht) lai(); }); }
   return true; }
-function tkTen() {   // T1210-03: chỉ kèm tệp, chưa gõ chữ mà bấm Gửi / Enter → câu gửi là tên tệp
-  const o = $('#tc-o'); if (o && TK.ds.length && !o.value.trim()) { o.value = TK.ds.map(t => t.ten).join(', '); onCao(o); } }
-document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('[data-tc-gui]')) tkTen(); }, true);   // chạy trước bộ gửi tin
-document.addEventListener('keydown', ev => { if (ev.target && ev.target.id === 'tc-o' && onEnterGui(ev, ON.go, window)) tkTen(); }, true);
+function tkMoi() { return TK.ds.filter(t => !t.di); }   // T1210-03: tệp chờ gửi; tệp của lần gửi đang đi (`di`) không tính, không gửi lần hai
+function tkCau(ds) { return ds.map(t => t.ten).join(', '); }   // T1210-03: câu gửi khi chỉ kèm tệp, chưa gõ chữ – chỉ đặt ở đây, không ghi vào ô nhập
+function tkDi(tg) {   // lần gửi `tg` bắt đầu đi (gọi lại ngay trước api(): lần gửi khác chen vào không lấy mất tệp)
+  TK.ds.forEach(t => { if (tg.ma.includes(t.ma)) t.di = true; }); TK.gui = tg.ma; if (tg.mk === undefined) tg.mk = TK.mk; TK.mk = tg.mk; }
+function tkNha(tg) {   // gửi không được: tệp và khối trích trở lại như trước khi bấm
+  if (!tg) return; TK.ds.forEach(t => { if (tg.ma.includes(t.ma)) t.di = false; });
+  if (TK.trich) { TT.trich = TK.trich; TK.trich = null; ttVeTrich(); } }
 function tkGom() {   // tệp đã tải xong của lần gửi này: mã (api() kèm vào thân tin) + thẻ cho bong bóng tin vừa gửi
-  if (!TK.ds.length) return null; TK.gui = TK.ds.map(t => t.ma); const mk = TK.ds.filter(t => t.mk).map(t => [t.ma, t.mk]); TK.mk = mk.length ? Object.fromEntries(mk) : null;
-  return {ma: TK.gui, the: TK.ds.map(t => ({ten: t.ten, co: t.co, con: true}))}; }
+  const ds = TK.ds.filter(t => !t.di); if (!ds.length) { TK.gui = TK.mk = null; return null; } TK.gui = ds.map(t => t.ma); const mk = ds.filter(t => t.mk).map(t => [t.ma, t.mk]); TK.mk = mk.length ? Object.fromEntries(mk) : null;
+  return {ma: TK.gui, the: ds.map(t => ({ten: t.ten, co: t.co, con: true}))}; }
 function tkThan(duong, than) {   // api(): kèm mã tệp vào tin A31 (`tep`) / câu chờ A26 (`tep_ids`) – dùng 01 lần
   const k = duong === '/trochuyen' ? 'tep' : /^\/trochuyen\/[^/]+\/cho$/.test(duong) ? 'tep_ids' : null;
   if (!k || !TK.gui) return than; const ma = TK.gui, mk = TK.mk; TK.gui = TK.mk = null;
+  if (!than.noidung) { const cau = tkCau(TK.ds.filter(t => ma.includes(t.ma))), co = typeof TT === 'object' && TT.trich;
+    if (co) TK.trich = co; than = {...than, noidung: co ? ttGhep(cau) : cau}; }
   return {...than, [k]: ma, ...(k === 'tep' && mk ? {mk_nen: mk} : {})}; }   // T128-09: mật khẩu chỉ đi kèm tin A31, 01 lần
-function tkXong() { TK.ds = []; TK.gui = TK.mk = null; tkVe(); }   // gửi được: bỏ thẻ trên ô nhập
+function tkXong(tg) { TK.ds = tg ? TK.ds.filter(t => !tg.ma.includes(t.ma)) : []; TK.gui = TK.mk = TK.trich = null; tkVe(); }   // gửi được: bỏ thẻ trên ô nhập
 function tkTinHtml(x) {   // thẻ tệp trong tin đã gửi (TC_teptin): ảnh / tệp còn · "không còn xem lại được" (QĐ455 cột A; CPO T805-CHU-DADON)
   const ds = Array.isArray(x.tep) ? x.tep : []; if (!ds.length) return '';
   const C = CHU_TC['18'], mat = ds.some(t => !t.con);
@@ -5304,9 +5309,9 @@ async function guiTin(chu) {
   const o = $('#tc-o'); if (typeof hcChen === 'function' && hcChen()) return hcXep(chu);   // T8-04 A26
   if (!chu && typeof micPhim === 'function' && micPhim(true)) return;
   const cao = () => { if (typeof onCao === 'function') onCao(o); };   // T8-01 PD62 cao ô
-  const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd) return;   // T7-07 PD58: ghép khối trích
-  if (typeof tkChan === 'function' && tkChan(() => guiTin(chu))) return;   // T8-05
-  const tg = typeof tkGom === 'function' ? tkGom() : null;
+  const nd = typeof ttGhep === 'function' ? ttGhep((chu ?? o.value).trim()) : (chu ?? o.value).trim(); if (!nd && !(typeof tkMoi === 'function' && tkMoi().length)) return;
+  if (typeof tkChan === 'function' && tkChan(() => guiTin(chu))) return;
+  const tg = typeof tkGom === 'function' ? tkGom() : null; if (tg && typeof tkDi === 'function') tkDi(tg);
   o.value = ''; cao(); const cu = D.tin && D.htId ? D.tin : [], toi = tinHtml({vai: 'nguoi', noidung: nd, tep: tg ? tg.the : undefined});
   $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChay(); if (typeof ttCnBo === 'function') ttCnBo(); S.tc = 'dang'; ve();
   if (typeof gyBo === 'function') gyBo();   // T8-07 PD63: gửi tin bỏ gợi ý
@@ -5314,17 +5319,18 @@ async function guiTin(chu) {
   if (typeof cuonDay === 'function') cuonDay(true);   // T7-06 PD57: gửi tin → theo đáy lại, ẩn nút
   try { if (D.htId && D.ghimCho && D.ghimCho[D.htId]) await D.ghimCho[D.htId];   // T8-02 (CDA NÊN): đang chuyển khóa ghim cũ → chờ xong rồi gửi
     const ht0 = D.htId, gh = ghimKhoa();   // QĐ180: mỗi tin gửi kèm khóa mô hình ghim (trình duyệt nhớ)
+    if (tg && typeof tkDi === 'function') tkDi(tg);
     const kq = await api('/trochuyen', {hoithoai_id: D.htId, noidung: nd, mohinh_id: gh});   // api() thêm nen: true
-    if (kq.trung) { o.value = nd; cao(); await moHt(kq.hoithoai_id); return; }
-    if (tg && typeof tkXong === 'function') tkXong();   // T8-05: tin đã vào máy chủ kèm tệp → bỏ thẻ trên ô nhập   // N5 (CDA, cách a): cuộc đang có lượt chạy (mở ở 02 nơi) → trả câu hỏi về ô nhập, vẽ cuộc thật, nối vào lượt đang chạy
-    if (!D.htId) $('#tc-tieude').textContent = nd.slice(0, 80);
+    if (kq.trung) { if (typeof tkNha === 'function') tkNha(tg); o.value = nd; cao(); await moHt(kq.hoithoai_id); return; }
+    if (tg && typeof tkXong === 'function') tkXong(tg);   // T8-05: tin đã vào máy chủ kèm tệp → bỏ thẻ trên ô nhập   // N5 (CDA, cách a): cuộc đang có lượt chạy (mở ở 02 nơi) → trả câu hỏi về ô nhập, vẽ cuộc thật, nối vào lượt đang chạy
+    if (!D.htId) $('#tc-tieude').textContent = String(nd || (kq.hoi || {}).noidung || '').slice(0, 80);
     D.htId = kq.hoithoai_id; if (!ht0) { (D.tcGhim = D.tcGhim || {})[D.htId] = D.ghimMoi || null; D.ghimMoi = null; }   // T8-02 M1 A: máy chủ ghi lúc INSERT
     if (!ht0) { (D.tcMuc = D.tcMuc || {})[D.htId] = D.mucMoi || null; D.mucMoi = null; }   // T8-03: mức gửi kèm tin đầu, máy chủ ghi lúc INSERT
     if (!ht0) { (D.tcNhanh = D.tcNhanh || {})[D.htId] = !!D.nhanhMoi; D.nhanhMoi = false; }   // T8-06: Trả lời nhanh gửi kèm tin đầu
     if (!ht0) { D.htNen = true; p13NutTc(); }   // 0.11.0 P13 T3-06: cuộc mới – công tắc tự tóm mặc định bật
     theoLuot(kq.luot_id, [...cu, kq.hoi || {vai: 'nguoi', noidung: nd}], gh);
     if (LB_RE.test(nd) && kq.hoi && kq.hoi.id) lbChay(kq.hoithoai_id, kq.hoi.id); }   // T125-02: "lưu vào bộ não" – chạy song song lượt AI
-  catch (e) {
+  catch (e) { if (typeof tkNha === 'function') tkNha(tg);
     o.value = nd; cao();   // 0.11.0 T8-01: mọi nhánh lỗi trả câu hỏi về ô nhập → đặt lại cao ô (nhánh dưới gán lại cùng chữ)
     if (e.ma === 'cho_capnhat') { $('#ds-tin').innerHTML = cu.map(tinHtml).join('') + toi + htmlChoCn(e.message);
       o.value = nd; S.tc = 'co'; ve(); return; }
