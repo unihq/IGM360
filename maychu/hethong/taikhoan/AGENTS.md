@@ -9,7 +9,7 @@ Tài khoản và đăng nhập: người dùng (`nguoidung.py`), mật khẩu (`
 - `chan.py`: ngưỡng sai liền, thời gian khóa theo địa chỉ.
 - `totp.py`: RFC 6238, lệch 01 bước, không nhận lại mã của bước đã dùng.
 - `phien.py`: mã phiên, thu hồi phiên, hết hạn sau 30 ngày.
-- `quyen.py`: hàm duy nhất `duoc_phep`; đường gọi mới dùng hàm này, không tự so vai trò. Ngoại lệ đang có: trang Tự học (`mohinh/hoc.py`) tự so tài khoản Chủ.
+- `quyen.py`: hàm duy nhất `duoc_phep`; đường gọi mới dùng hàm này; mã cũ còn nhiều chỗ tự so tài khoản Chủ (`web/api.py`, `saoluu.py` và các tệp trong `mohinh`), chưa chuyển.
 
 ## 3. Luật bắt buộc
 
