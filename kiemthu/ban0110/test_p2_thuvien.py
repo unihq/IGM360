@@ -1,6 +1,6 @@
 """Bài kiểm 0.11.0 phần P2 – thư viện (phiếu PD04, PD05; QĐ459 anh duyệt thư viện, QĐ451; CPO PD-0110-CPO (2)).
 
-PD04: `requirements.txt` ghim `pypdf==7.1.1` ngay sau `segno==1.6.6`; mọi dòng ghim `==`; `pypdf` chỉ được nhập ở tệp bóc chữ.
+PD04: `requirements.txt` ghim `pypdf==7.2.0` (QĐ1058) ngay sau `segno==1.6.6`; mọi dòng ghim `==`; `pypdf` chỉ được nhập ở tệp bóc chữ.
 T10-10a (QĐ451): edge-tts 7.3.1 và đúng 09 gói kèm ghim đúng bản anh duyệt, thêm cùng commit với mã dùng; `import edge_tts`
 chỉ ở `maychu/hethong/giong/doc.py` (01 chỗ, trong hàm – điều kiện CDA của QĐ451).
 PD05: mỗi gói ghim thêm từ 0.11.0 (so với main d9a2bc5) có tên trong `tailieu/Giayphep_Benthuba.md`.
@@ -57,8 +57,8 @@ class KiemThuVien(unittest.TestCase):
 
     def test_pd04_ghim_thuvien(self):
         ds = dong_thuvien(self.req)
-        self.assertIn("pypdf==7.1.1", ds)
-        self.assertEqual(ds[ds.index("segno==1.6.6") + 1], "pypdf==7.1.1", "đặt ngay sau dòng segno (phiếu PD04)")
+        self.assertIn("pypdf==7.2.0", ds)
+        self.assertEqual(ds[ds.index("segno==1.6.6") + 1], "pypdf==7.2.0", "đặt ngay sau dòng segno (phiếu PD04)")
         self.assertEqual([d for d in ds if not re.fullmatch(r"[A-Za-z0-9_.\-]+(?:\[[\w,]+\])?==[\w.]+", d)], [],
                          "mọi dòng ghim đúng bản bằng ==")
         ten_giong = {ten_goi(g) for g in GOI_GIONG}

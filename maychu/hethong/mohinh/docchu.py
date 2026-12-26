@@ -1,6 +1,6 @@
 """Bóc chữ tệp đính kèm của lượt trò chuyện (QĐ459, QĐ460; phiếu dựng 0.11.0 PD20, P6 – T04).
 
-Word, Excel: 0 thư viện (`zipfile` + `xml.etree`); PDF: `pypdf` (bản ghim 7.1.1 – QĐ459; tệp DUY NHẤT trong `maychu` được
+Word, Excel: 0 thư viện (`zipfile` + `xml.etree`); PDF: `pypdf` (bản ghim 7.2.0 – QĐ459, QĐ1058; tệp DUY NHẤT trong `maychu` được
 nhập `pypdf` – bài `test_pd04_ghim_thuvien`). Mức bảo vệ đúng QĐ460:
 - Word: phần `word/document.xml` ≤ 20 MB khi giải nén (vượt → báo, không bóc);
 - Excel: mỗi phần XML ≤ 40 MB; ≤ 5.000 hàng mỗi trang tính; tổng ≤ 400.000 ký tự (vượt → giữ phần đầu, báo cắt);
