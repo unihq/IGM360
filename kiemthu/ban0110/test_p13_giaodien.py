@@ -107,7 +107,7 @@ class KiemChuTam(unittest.TestCase):
         dong = k[k.index("const CHU_P13"):k.index("};", k.index("const CHU_P13"))]
         for ma in MONG:
             d = next(x for x in dong.split("\n") if f"  {ma}: " in x or f" {ma}() " in x)
-            self.assertIn("TAM P13-CHU – chờ anh chốt (QĐ648)", d, ma)
+            self.assertIn({"N06": "// N06 – QĐ1133", "N38": "hiện làm mục 07 khi có) – QĐ1133"}.get(ma, "TAM P13-CHU – chờ anh chốt (QĐ648)"), d, ma)
 
 
 @unittest.skipUnless(CO_NODE, "máy không có node")

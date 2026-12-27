@@ -476,7 +476,7 @@ class KiemT507Gd(unittest.TestCase):   # QĐ727 T5-07 giao diện – chữ / b�
         self.assertIn("function p14HopXvv(", p14)
         self.assertIn("{viec: 'xoa_vinh_vien'}", p14)
         self.assertNotIn("confirm(", re.sub(r"(?m)(^|\s)//.*$", "", p14))   # bỏ chú thích "0 confirm()" có sẵn (p14HopXoa) – chỉ bắt lời gọi thật
-        self.assertIn('CHU_XVV_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi xóa vĩnh viễn."   # TAM T507-6',
+        self.assertIn('CHU_XVV_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi xóa vĩnh viễn."   # QĐ1133',
                       (Path(__file__).resolve().parents[2] / "maychu" / "web" / "api.py").read_text(encoding="utf-8"))
         self.assertIn(".p14-xvv{color:var(--canh);border-color:var(--canh)}", html)
         self.assertIn(".mb .tc-daxoa>span{flex:1 0 calc(100% - 26px)}", html)                                       # 390: 02 nút chia đôi hàng, cao 44
