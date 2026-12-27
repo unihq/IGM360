@@ -28,6 +28,9 @@ Nâng dữ liệu: không
 - Thông báo: tệp trong cuộc trò chuyện không mở được thì chuông báo, nêu rõ tệp nào, cuộc nào và cách xử lý.
 - Bộ mã chung: thêm nhân viên có chọn Tình trạng, Ngày nghỉ việc thì lưu được, đúng như đã nhập.
 - Cổng nạp trên máy tính xếp lại: khung Nạp tệp nằm cùng hàng với 04 ô số, danh sách rộng trọn khung, tên tệp hiện đủ.
+- Trò chuyện AI: tìm cuộc cũ theo tên cuộc cũng ra. Bấm Gửi khi tệp chưa tải xong thì đoạn trích dẫn vẫn còn. Trên điện thoại, câu trả lời của AI luôn nằm sát trái.
+- Trang đọc tệp: bảng "AI hiểu là", "Đối chiếu tổng tháng" không đủ chỗ thì xếp thành từng khối, không phải kéo ngang. Bảng điều hành: tên trang tính dài hiện đủ.
+- Cập nhật mà bản mới không lên: sau 75 phút bấm lại được nút "Quay về bản trước".
 
 ## 0.12.9
 Tóm tắt: AI đọc sổ bán hàng, ra báo cáo

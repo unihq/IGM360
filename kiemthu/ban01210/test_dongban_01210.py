@@ -1,4 +1,4 @@
-"""Bài kiểm 0.12.10 – đóng bản (QĐ1104, QĐ1108, QĐ1112, QĐ1139: "Có gì mới" anh duyệt nguyên văn): VERSION 0.12.10 + mục THAYDOI (Tóm tắt + 22 dòng).
+"""Bài kiểm 0.12.10 – đóng bản (QĐ1104, QĐ1108, QĐ1112, QĐ1139, QĐ1140: "Có gì mới" anh duyệt nguyên văn): VERSION 0.12.10 + mục THAYDOI (Tóm tắt + 25 dòng).
 "Nâng dữ liệu: không" – lược đồ giữ bản 6. 0 CLI thật, 0 mạng.
 """
 import unittest
@@ -32,6 +32,9 @@ DONG = [
     'Thông báo: tệp trong cuộc trò chuyện không mở được thì chuông báo, nêu rõ tệp nào, cuộc nào và cách xử lý.',
     'Bộ mã chung: thêm nhân viên có chọn Tình trạng, Ngày nghỉ việc thì lưu được, đúng như đã nhập.',
     'Cổng nạp trên máy tính xếp lại: khung Nạp tệp nằm cùng hàng với 04 ô số, danh sách rộng trọn khung, tên tệp hiện đủ.',
+    'Trò chuyện AI: tìm cuộc cũ theo tên cuộc cũng ra. Bấm Gửi khi tệp chưa tải xong thì đoạn trích dẫn vẫn còn. Trên điện thoại, câu trả lời của AI luôn nằm sát trái.',
+    'Trang đọc tệp: bảng "AI hiểu là", "Đối chiếu tổng tháng" không đủ chỗ thì xếp thành từng khối, không phải kéo ngang. Bảng điều hành: tên trang tính dài hiện đủ.',
+    'Cập nhật mà bản mới không lên: sau 75 phút bấm lại được nút "Quay về bản trước".',
 ]
 
 
