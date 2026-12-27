@@ -518,15 +518,14 @@ button.bdh-so,button.bdh-d,button.bdh-xn,button.bdh-ab,button.bdh-l,.bdh-c butto
 /* <CGN> 0.12.8 T128-03 màn 04 Cổng nạp – CSS bản vẽ đã duyệt của CDO (QĐ898, QĐ899, QĐ900), lớp cgn-*; bảng dùng chung lớp bmv-* */
 #p04{gap:16px;box-sizing:border-box}
 #dau-man > .dau-trang[data-cua="p04"] .t20{white-space:nowrap}
-.cgn-g{display:grid;grid-template-columns:328px minmax(0,1fr);gap:16px;flex:1 1 0;min-height:0}
-#p04:not(.mot) .cgn-g{min-height:380px}   /* màn thấp hoặc nội dung dài: khung nạp tệp không bị ép mất dòng cuối */
+.cgn-g{display:flex;flex-direction:column;gap:16px;flex:1 0 auto;min-height:0}
 .cgn-nap{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .cgn-dau{display:flex;align-items:center;gap:8px;padding:0 16px;height:52px;flex:none;border-bottom:1px solid var(--ke);font-size:16px;font-weight:600}
 .cgn-dau .phu{font-size:13px;font-weight:400;margin-left:auto;white-space:nowrap}
 .cgn-tha{margin:16px;border:1px dashed var(--vien);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px 16px;text-align:center;flex:none;color:var(--chu)}
 .cgn-tha.chon{cursor:pointer}.cgn-tha.keo{border-color:var(--xanh-chu);background:rgba(var(--xanh-rgb),.08)}
 .cgn-tha b{font-size:14px}.cgn-tha>span{font-size:12px;color:var(--phu)}.cgn-tha .btn{margin-top:4px}
-.cgn-td{flex:1 1 0;min-height:0;overflow:auto;border-top:1px solid var(--ke)}.cgn-td.trong{border-top:0}
+.cgn-td{flex:1 1 0;min-height:0;overflow:auto;border-top:1px solid var(--ke)}
 .cgn-t{display:flex;gap:10px;padding:10px 16px;border-bottom:1px solid var(--ke);align-items:flex-start}.cgn-t:last-child{border-bottom:0}.cgn-t>svg{flex:none;margin-top:2px}
 .cgn-t .n{flex:1;min-width:0}.cgn-t .ten,.cgn-l .ten{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .cgn-t .s{font-size:12px;color:var(--phu);display:flex;align-items:flex-start;gap:6px;margin-top:2px;line-height:1.45}.cgn-t .s svg{flex:none;margin-top:1px}.cgn-t .s span{min-width:0;overflow-wrap:anywhere}
@@ -571,14 +570,27 @@ button.bdh-so,button.bdh-d,button.bdh-xn,button.bdh-ab,button.bdh-l,.bdh-c butto
 .ht-menu.cgn-menu{width:232px}.cgn-menu .tha-muc{min-height:44px;font-size:14px;width:100%}
 .cgn-mk{display:flex;flex-direction:column;gap:6px;border:1px solid var(--ke);border-radius:10px;padding:10px 12px;max-width:440px;font-size:13px;background:var(--khoi)}.cgn-mk label{font-size:12px;font-weight:600;color:var(--phu);overflow-wrap:anywhere}
 .cgn-mk .o-nhap{height:40px;padding-right:4px}.cgn-mk .nut-ico{width:32px;height:32px}.cgn-mk .g{font-size:12px;color:var(--phu)}
-#p04.hep .cgn-g{grid-template-columns:280px minmax(0,1fr)}#p04.hep .cgn-o .p{display:none}#p04.hep .cgn-o{padding:10px 12px}#p04.hep .cgn-o .c svg{display:none}#p04.hep .cgn-o .s{font-size:20px}
-#p04.mot .cgn-g{display:flex;flex-direction:column;flex:1 0 auto}#p04.mot .cgn-nap{flex:none;overflow:visible}#p04.mot .cgn-td{flex:none;overflow:visible}
+#p04.hep .cgn-o .p{display:none}#p04.hep .cgn-o{padding:10px 12px}#p04.hep .cgn-o .c svg{display:none}#p04.hep .cgn-o .s{font-size:20px}
+#p04.mot .cgn-nap{flex:none;overflow:visible}#p04.mot .cgn-td{flex:none;overflow:visible}
 #p04.mot .cgn-phai{flex:1 1 0;min-height:420px}.mb #p04.mot .cgn-phai{flex:none;min-height:0}
 .mb .cgn-o4{grid-template-columns:1fr 1fr;gap:8px}.mb .cgn-o{padding:10px 12px}.mb .cgn-o .s{font-size:20px}
 .mb .cgn-tha .btn{width:100%;height:44px}.mb .cgn-tha{margin:14px;padding:16px}
 .mb .cgn-t .btn-chu{min-height:44px}.mb .cgn-l .nut-ico,.mb .cgn-hop .nut-ico,.mb .cgn-mk .nut-ico{width:44px;height:44px}.mb .cgn-sh .chip{height:44px}
 .mb .cgn-hop{width:100vw;max-width:none}.mb .cgn-hop.rong{width:100vw;height:100%;max-height:none;border-radius:0}.mb .cgn-hop .hop-chan .btn{min-height:44px;padding:0 10px}.mb .cgn-hop .hop-chan{padding:12px 14px}.mb .cgn-mk{max-width:none}.mb .cgn-mk .o-nhap{height:44px;padding-right:0}.mb .tk-mk0 .btn-chu{min-height:44px}
 .mb #p04 .bmv-ds{flex:none;overflow:visible;min-height:0}.mb #p04 .bmv-cuon{overflow:visible}.mb #tha-cgn{left:auto;right:auto;width:240px}
+/* QĐ1130, QĐ1135: máy tính từ 1080 – khung nạp cùng hàng 04 ô, danh sách rộng trọn khối dưới; .may = tên tệp hiện đủ, không cắt */
+#p04.ngang .cgn-tren{display:grid;grid-template-columns:clamp(256px,31%,328px) minmax(0,1fr);gap:12px;flex:none}
+#p04.ngang .bmv-ds{min-height:300px}   /* màn thấp hoặc nội dung dài: danh sách không bị ép mất */
+#p04.ngang .cgn-nap{border:0;background:none;box-shadow:none;overflow:visible}
+#p04.ngang .cgn-tha{margin:0;flex:1;align-items:stretch;text-align:left;gap:4px;padding:10px 12px 12px 14px;background:var(--khoi)}#p04.ngang .cgn-tha.keo{background:rgba(var(--xanh-rgb),.08)}
+#p04.ngang .cgn-tha .h{display:flex;align-items:center;gap:8px}#p04.ngang .cgn-tha .t{font-size:16px;font-weight:600;flex:1;white-space:nowrap}#p04.ngang .cgn-tha .btn{margin:0;height:36px}
+#p04.ngang .cgn-tha b{font-size:13px;line-height:18px}#p04.ngang .cgn-tha>span{line-height:16px}
+#p04.ngang .cgn-o{justify-content:center}#p04.ngang .cgn-o .p{white-space:normal;display:block;line-height:16px}#p04.ngang.hep .cgn-o .s{font-size:24px}#p04.ngang.hep .cgn-o4{gap:8px}
+#p04.ngang .cgn-dau{height:44px;gap:12px}#p04.ngang .cgn-dau .phu{margin-left:0;font-size:12px}#p04.ngang .cgn-dau .dem{font-size:13px;font-weight:600;color:var(--xanh-chu);white-space:nowrap;margin-right:auto}
+#p04.ngang .cgn-td{flex:none;max-height:144px;border-top:0;border-bottom:1px solid var(--ke)}
+#p04.ngang .cgn-t{align-items:center;padding:6px 16px;min-height:43px;box-sizing:border-box}#p04.ngang .cgn-t>svg{margin:0}#p04.ngang .cgn-t .n{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);gap:16px;align-items:center}#p04.ngang .cgn-t .s{margin:0}
+#p04.may .cgn-t .ten,#p04.may .cgn-l .ten,#p04.may .cgn-ten span{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+#p04.may .bmv-bg td:first-child{padding-top:6px;padding-bottom:6px}
 /* </CGN> */
 /* <CNA> 0.12.9 T129-M4 (QĐ921, QĐ935, QĐ939): trang đọc 01 tệp ở Cổng nạp, cột "Số liệu" ở danh sách lô */
 #p04.cna{gap:12px;box-sizing:border-box;height:auto!important;padding-bottom:0}.cna .the{flex:none}

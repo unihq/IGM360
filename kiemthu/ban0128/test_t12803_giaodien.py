@@ -201,9 +201,10 @@ class KiemKhungKhongBiEp(unittest.TestCase):
 
     def test_khung_co_chieu_cao_toi_thieu(self):
         html = (GOC / "maychu/web/giaodien/index.html").read_text(encoding="utf-8")
-        cao = int(re.search(r"#p04:not\(\.mot\) \.cgn-g\{min-height:(\d+)px\}", html).group(1))
-        self.assertGreaterEqual(cao, 362, "đủ chỗ: đầu khung, vùng thả tệp, dòng cuối (đo thật 362 px lúc chưa nối Drive)")
-        self.assertLessEqual(cao, 460, "không cao hơn phần màn thật (tối thiểu 480 px trừ đầu màn) để không sinh thanh cuộn thừa")
+        self.assertRegex(html, r"#p04\.ngang \.cgn-tren\{[^}]*flex:none\}", "hàng khung nạp và 04 ô không bị ép (QĐ1135)")
+        cao = int(re.search(r"#p04\.ngang \.bmv-ds\{min-height:(\d+)px\}", html).group(1))
+        self.assertGreaterEqual(cao, 44 + 144 + 40 + 52, "đủ chỗ: đầu khối, 03 tệp đang nạp, tiêu đề bảng, 01 tệp")
+        self.assertLessEqual(cao, 330, "không cao hơn phần còn lại của màn thấp nhất (480 px) để không sinh thanh cuộn thừa")
 
 
 class KiemDoiNguoiTheKhac(unittest.TestCase):
