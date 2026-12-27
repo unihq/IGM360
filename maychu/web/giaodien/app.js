@@ -10062,8 +10062,10 @@ const cnaCuon = (p, giu) => p.querySelectorAll('.cna-cuon').forEach(e => { const
 function cnaBangVua(p) {      // bảng số rộng hơn thẻ: mỗi bước chỉ áp khi bước trước chưa đủ, số không bị cắt
   p.querySelectorAll('.cna-bg.td:not(.dgr),.cna-bg.dc').forEach(t => {
     const k = t.parentElement, c = getComputedStyle(k), cho = k.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), tran = () => t.getBoundingClientRect().width > cho + .5;
-    for (const b of [1, 2, 3]) { if (!tran()) return; t.classList.add('vua' + b); if (b === 2) t.querySelectorAll('td+td').forEach(o => { const w = document.createTreeWalker(o, 4); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/\u00a0(?=[A-Z]{3}\b)/g, ' '); }); }
-    if (tran()) k.classList.add('cna-ngang'); }); }
+    const td = t.classList.contains('td'); for (const b of td && t.querySelector('tr.c') ? [1] : [1, 2, 3]) { if (!tran()) return; t.classList.add('vua' + b); if (b === 2) t.querySelectorAll('td+td').forEach(o => { const w = document.createTreeWalker(o, 4); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/\u00a0(?=[A-Z]{3}\b)/g, ' '); }); }
+    if (!tran()) return; if (!td) { k.classList.add('cna-ngang'); return; }
+    const n = [...t.querySelectorAll('th')].map(x => x.textContent.replace(/ (?=\S+$)/, '\u00a0')); t.classList.add('khoi');      // bảng "AI hiểu là": mỗi hàng 01 khối, mỗi dòng 01 số kèm tên cột (QĐ1122)
+    t.querySelectorAll('tbody tr').forEach(h => [...h.children].forEach((o, i) => { if (i) o.dataset.t = n[i]; })); }); }
 function cnaVe() {
   const p = $('#p04'), v = CNA.v; if (!p || !CNA.lo || S.trang !== '04') return; const mb = S.xem === 'mb';
   let vc = p.parentElement; while (vc && vc !== document.body) { const o = getComputedStyle(vc).overflowY; if (o === 'auto' || o === 'scroll') break; vc = vc.parentElement; }
