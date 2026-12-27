@@ -1,6 +1,8 @@
 """T1210-05, phần màn: ngăn Dòng gốc của số cộng nhiều hàng (QĐ1030, QĐ1093, ảnh 669; chữ V9 đã duyệt). Tên giả, số giả, 0 mạng, 0 trình duyệt."""
 import re
+import unittest
 
+from kiemthu.ban0128.test_t12803_giaodien import HTML
 from kiemthu.ban0129.test_t129c1_ghiso import NenGhi
 from kiemthu.ban0129.test_t129r4_man import KiemHanhVi as _HV
 from kiemthu.ban0129.test_t129r4_man import _Ngan
@@ -77,3 +79,19 @@ class KiemBam(_HV):
 
 
 del _HV
+
+
+class KiemTenTrangDu(unittest.TestCase):
+    """QĐ1136: tên trang tính hiện đủ ở Nội dung gốc và danh sách dòng tạo ra số, dài thì xuống dòng; "hàng n" không tách đôi."""
+
+    def test_khong_cat_ten_trang(self):
+        luat = re.findall(r"([^{}]*\.bdh-cd[^{}]*)\{([^}]*)\}", HTML)
+        self.assertTrue(luat)
+        for ten, than in luat:
+            with self.subTest(ten=ten):
+                self.assertNotRegex(than, r"ellipsis|overflow:hidden|display:(flex|inline-block)")
+                if not ten.rstrip().endswith(".h"):
+                    self.assertNotIn("nowrap", than)
+        gop = {t.strip(): x for t, x in luat}
+        self.assertIn("overflow-wrap:anywhere", gop[".bdh-cd"])
+        self.assertIn("white-space:nowrap", gop[".bdh-cd .h"])
