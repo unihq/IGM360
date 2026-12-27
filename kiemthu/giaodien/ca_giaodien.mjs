@@ -1211,7 +1211,7 @@ const DO_M37 = `(async () => { ${DO_DAY} const p = document.querySelector('#p04'
   const o = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r['top']), Math.round(r.width), Math.round(r.height)]; }, thay = e => e.getClientRects().length > 0;
   const kq = {W: innerWidth, mb: S.xem === 'mb', o4: [...p.querySelectorAll('#cgn-o4 .cgn-o')].map(o), hang: p.querySelectorAll('[data-cgn-hang]').length, tran: document.documentElement.scrollWidth > innerWidth + 1,
     tran_o: [...p.querySelectorAll('.the, .cgn-o')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className), nut: [...p.querySelectorAll('button')].filter(thay).map(e => [e.getAttribute('aria-label') || e.innerText.trim().slice(0, 30), ...o(e).slice(2)])};
-  if (kq.mb) kq.day = await doDay(p);
+  if (kq.mb) { kq.cat = [...p.querySelectorAll('#cgn-o4 .p')].filter(e => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight).map(e => e.innerText); kq.day = await doDay(p); }
   CGN.xem = {r: CGN.ds[0], i: 0, kq: {nhom: 'a', loi_tep: null, cat_xem: false, tong_sheet: 1, sheet: [{ten: 'Trang 1', hang: Array.from({length: 20}, (_, i) => Array.from({length: 12}, (_, c) => i ? String(i * c) : 'Cột ' + c)), so_hang: Array.from({length: 20}, (_, i) => i + 1), loi: [], so_loi: 0, loi_trang: null, cat_xem: false}]}};
   cgnHop(CGN.ds[0], true, '<div class="cgn-xem" id="cgn-xem"></div>'); cgnVeXem(); await new Promise(r => setTimeout(r, 400));
   const h = document.querySelector('#cgn-lop .cgn-hop'); kq.hop = h && thay(h) ? o(h) : null; kq.cao = innerHeight; kq.bang = p.ownerDocument.querySelectorAll('#cgn-xem tbody tr').length; dongHop(); return kq; })()`;

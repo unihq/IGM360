@@ -270,6 +270,8 @@ def cham_m37(g):
         return [f"ca rỗng: {len(o4)} ô đếm (cần 04), {g.get('hang')} lô (cần 24)"]
     if max(o[2] for o in o4) - min(o[2] for o in o4) > 1 or max(o[3] for o in o4) - min(o[3] for o in o4) > 1:
         kq.append(f"04 ô đếm khác cỡ: {[o[2:] for o in o4]}")
+    if g.get("cat"):   # KT-01210-22: 04 ô bằng nhau nhưng dòng phụ vẫn hiện đủ chữ
+        kq.append(f"dòng phụ của ô đếm bị cắt chữ: {g['cat']}")
     hang = sorted({o[1] for o in o4})
     if len(hang) != (2 if g.get("mb") else 1):
         kq.append(f"04 ô đếm lệch hàng: {hang}")

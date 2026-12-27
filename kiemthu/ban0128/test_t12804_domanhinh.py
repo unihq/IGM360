@@ -34,6 +34,7 @@ class KiemChamM37(unittest.TestCase):
         o4 = so_do()["gt"]["o4"]
         for ten, doi, cau in (("không thấy màn", {"loi_man": "không thấy màn Cổng nạp"}, "không thấy màn"), ("thiếu lô", {"hang": 0}, "ca rỗng"),
                               ("ô khác cỡ", {"o4": o4[:3] + [[187, 483, 150, 87]]}, "khác cỡ"),
+                              ("dòng phụ cắt chữ", {"cat": ["Word, PDF, ảnh, ghi chú"]}, "cắt chữ"),
                               ("ô lệch hàng", {"o4": o4[:3] + [[187, 490, 165, 87]]}, "lệch hàng"),
                               ("tràn", {"tran": True}, "tràn ngang"), ("nút thấp", {"nut": [["Chọn tệp", 120, 27.5]]}, "cần từ 44"),
                               ("hộp ra ngoài màn", {"hop": [0, 0, 420, 844]}, "hộp Xem trước"), ("hộp thiếu hàng", {"bang": 3}, "hộp Xem trước"),

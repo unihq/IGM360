@@ -55,6 +55,7 @@ class KiemHinh(unittest.TestCase):
 
     def test_the_dem_va_chan_trang(self):
         self.assertIn(".mb .cgn-o .p{white-space:normal}", self.css)
+        self.assertRegex(self.css, r"\.mb \.cgn-o4\{[^}]*grid-auto-rows:1fr")   # KT-01210-22: dòng phụ xuống dòng thì cả 04 ô cao bằng nhau
         self.assertIn("? 178 : 168, 108, 148]", self.js)
         self.assertIn(".cna-c .cna-k~.cna-cxd{padding-left:1px;gap:9px}", self.css)   # hàng vàng thứ 02 thẳng hàng với hàng đầu
 
