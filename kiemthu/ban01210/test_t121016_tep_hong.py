@@ -72,6 +72,21 @@ class KiemNguoiGui(Chung, Nen):
                 self.assertEqual((len(self.bao(ng)), x["chu"], x["phu"]), (n + 1, "Không mở được tệp “Bao_cao_thang_11.xlsx.csv”", PHU.format(ten)))
                 self.assertEqual((x["muc"], x["icon"], x["di"], x["noi"], x["moi"]), ("xem", "file-x", "08", "Trò chuyện AI", True))
 
+    def test_dong_bao_sai_khoa_thi_bo_qua(self):
+        """01 dòng báo sai dạng khóa không làm hỏng cả chuông, không làm ngừng báo tệp khác."""
+        ht, tin, ng, _ = self.mot()
+        self.hong(tin, ma_tep="hong")
+        self.vong(1)
+        cot = [r[1] for r in self.doc_ds("PRAGMA table_info(canhbao)", ten="Dulieu_Chinh")]
+        for i, k in enumerate(("tep_hong:abc", "tep_hong:", "tep_hong:a:b:c")):
+            chon = ", ".join({"id": f"'SAI{i}'", "khoa_chongtrung": f"'{k}'"}.get(c, c) for c in cot)
+            self.ghi(f"INSERT INTO canhbao ({', '.join(cot)}) SELECT {chon} FROM canhbao WHERE khoa_chongtrung LIKE 'tep_hong:%:0'", ten="Dulieu_Chinh")
+        self.assertEqual([x["cuoc"] for x in self.bao(ng)], [ht])
+        ht2, tin2, _, _ = self.mot("khac.csv", B)
+        self.hong(tin2, ma_tep="hong")
+        self.vong()
+        self.assertEqual({x["cuoc"] for x in self.bao(ng)}, {ht, ht2})
+
     def test_ba_tep_hong_hai(self):
         ht = self.gui("Xem", [self.tai("a.csv", A), self.tai("b.csv", B), self.tai("c.csv", b"x,y\n1,2\n")])[0]["hoithoai_id"]
         tin, ng = self.tin_tep(ht)[0], self.chu(ht)[0]

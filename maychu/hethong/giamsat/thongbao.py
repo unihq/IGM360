@@ -600,9 +600,10 @@ def quet_token_truocsau(thumuc: Path | None = None, bay=None) -> None:
             _mo(w, truocsau.khoa_tin(kq), None, None)
 
 
-def _khoa_tep_hong(khoa: str) -> tuple[str, str]:
-    _, tin, so = khoa.split(":")
-    return tin, so
+def _khoa_tep_hong(khoa: str) -> tuple[str, str] | None:
+    """(mã tin, thứ tự tệp); khóa sai dạng: None, nơi gọi bỏ qua dòng đó."""
+    p = khoa.split(":")
+    return (p[1], p[2]) if len(p) == 3 else None
 
 
 def quet_tep_hong(tim, thumuc: Path | None = None) -> None:
@@ -612,6 +613,7 @@ def quet_tep_hong(tim, thumuc: Path | None = None) -> None:
     try:
         co = {_khoa_tep_hong(k): (luc, ma, tt in CON_MO) for ma, k, luc, tt in cn.execute(
             "SELECT id, khoa_chongtrung, tao_luc, trangthai FROM canhbao WHERE substr(khoa_chongtrung, 1, 9) = 'tep_hong:'")}
+        co.pop(None, None)
     finally:
         cn.close()
     dang = {k: v[:2] for k, v in co.items() if v[2]}
@@ -634,6 +636,7 @@ def _doc_tep_hong(dong: list[dict], thumuc) -> list[dict]:
     from maychu.hethong.mohinh import tepcuoc
     try:
         moc = {_khoa_tep_hong(d["khoa_chongtrung"]): (d["tao_luc"], d["id"]) for d in cua}
+        moc.pop(None, None)
         con, cuoc = tepcuoc.hong_dang_bao(moc, sorted({d["dong_nguon_id"] for d in cua}), thumuc)
     except Exception:  # noqa: BLE001 - 01 loại tin không làm hỏng cả chuông
         log.warning("Không đọc được tệp của cuộc trò chuyện cho tin chuông", exc_info=True)
