@@ -279,21 +279,22 @@ def nhan_tin(cuoc: str, tin: str, vai: str, tj, phu, thumuc: Path | None = None)
 def con_hong(hang: list, cuoc_tt: dict, moc: dict, thumuc: Path | None = None) -> dict:
     """Các tệp nhãn hỏng còn phải báo: {(mã tin, thứ tự | CA): {ten, vai, luc, cuoc}}. `hang` theo `_CAU_TIN`, `cuoc_tt` = {mã cuộc:
     (chủ, tên, trạng thái)}, `moc` = {(mã tin, thứ tự): (giờ, mã) của dòng báo đang mở}. Thôi báo khi cuộc ở mục Đã xóa, tin không
-    còn, nhãn lành lại, tin sau trong cuộc có tệp lành cùng tên; không biết tên thì khi có tệp lành gửi vào cuộc sau lúc báo."""
+    còn, nhãn lành lại, tin sau trong cuộc có tệp lành cùng tên; không biết tên thì khi có tệp lành gửi vào cuộc sau lúc báo,
+    riêng tin AI thì tính cả tệp lành AI tạo."""
     ra, theo = {}, {}
     for r in hang:
         if r[1] in cuoc_tt and cuoc_tt[r[1]][0] and cuoc_tt[r[1]][2] != "daxoa":
             theo.setdefault(r[1], []).append(r)
     for cuoc, ds in theo.items():
-        sau, gui = set(), ("", "")   # tên tệp lành ở các tin sau; lần gửi tệp lành gần nhất
+        sau, gui = set(), {"nguoi": ("", ""), "ai": ("", "")}   # tên tệp lành ở các tin sau; lần gần nhất có tệp lành: người gửi, AI tạo
         for tin, _, vai, tj, phu, luc in reversed(ds):
             hong, lanh = nhan_tin(cuoc, tin, vai, tj, phu, thumuc)
-            if lanh and vai == "nguoi":
-                gui = max(gui, ((luc or "")[:19], tin[:10]))   # cùng giây thì so mili giây ở 10 ký tự đầu của mã
+            if lanh and vai in gui:
+                gui[vai] = max(gui[vai], ((luc or "")[:19], tin[:10]))   # cùng giây thì so mili giây ở 10 ký tự đầu của mã
             for so, ten in hong.items():
                 if ten is None:
                     m = moc.get((tin, so))
-                    het = bool(m) and gui > ((m[0] or "")[:19], m[1][:10])
+                    het = bool(m) and (max(gui.values()) if vai == "ai" else gui["nguoi"]) > ((m[0] or "")[:19], m[1][:10])
                 else:
                     het = ten in sau
                 if not het:

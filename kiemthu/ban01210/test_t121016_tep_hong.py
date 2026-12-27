@@ -241,6 +241,25 @@ class KiemAiTao(Chung, KiemTepAi):
                 self.assertEqual([(x["chu"], x["phu"]) for x in self.bao(ng) if x["cuoc"] == ht],
                                  [(f"Không mở được tệp trong tin gửi 09:15{NB}ngày{NB}26/12/2026", PHU_AI.format(ten))])
 
+    def test_mat_ca_ten_ai_tao_lai_thi_het(self):
+        """Tin AI mất tên: tệp lành AI tạo sau lúc báo thì hết, tạo trước lúc báo không tính. Tin người gửi mất tên vẫn chờ người gửi."""
+        ht, tin = self.tao(A)
+        ng = self.chu(ht)[0]
+        self.tao(B, ht, ten="truoc.csv")
+        self.hong(tin, ca="{hong")
+        self.vong()
+        self.assertEqual(len(self.bao(ng)), 1, "tệp AI tạo trước lúc báo không tính")
+        self.tao(b"p,q\n3,4\n", ht, ten="lam_lai.csv")
+        self.assertEqual(self.bao(ng), [])
+        self.vong()
+        self.assertEqual(self.dong(), ["dadong"])
+        gui = self.doc_ds("SELECT id FROM tinnhan WHERE hoithoai_id = ? AND vai = 'nguoi' ORDER BY rowid DESC", (ht,))[0][0]
+        self.hong(gui, ca="{hong")
+        self.vong()
+        self.tao(b"r,s\n5,6\n", ht, ten="khac.csv")
+        self.vong()
+        self.assertEqual((len(self.bao(ng)), self.dong()), (1, ["dadong", "moi"]), "tin người gửi vẫn chờ người gửi")
+
     def test_phu_hong_ten_hong(self):
         ht, tin = self.tao(A)
         ng = self.chu(ht)[0]
