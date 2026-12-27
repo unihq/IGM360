@@ -72,10 +72,9 @@ class DongBan0124(unittest.TestCase):
                    "// T8-01…T8-04 TẠM", "// T8-20 TẠM", "// T8-30 TẠM", "TẠM CTO", "TẠM T8-28", "chữ TẠM T9-01", "// T9-09 TẠM"):
             self.assertNotIn(cu, app)
         self.assertEqual(app.count("QĐ854"), 58)   # 57 dòng chú thích (dòng T7-08 có 02 chỗ)
-        # dấu "TAM" không dấu ở khối T6 / T9: T6-04, T9-11 đã chốt (QĐ855); chỉ còn câu lỗi
-        # hướng dẫn ngoài danh sách (CTO HOI-T12412 (4))
+        # dấu "TAM" không dấu ở khối T6 / T9: T6-04, T9-11 đã chốt (QĐ855); câu lỗi hướng dẫn, ghi chú đã duyệt (QĐ1133)
         con = sorted(set(re.findall(r"// TAM (T[69]-\d\d[ab]?|\(CTO HOI-T12412)", app)))
-        self.assertEqual(con, ["(CTO HOI-T12412"])
+        self.assertEqual(con, [])
         tb = (GOC / "maychu" / "hethong" / "giamsat" / "thongbao.py").read_text(encoding="utf-8")
         self.assertNotIn("TẠM T8-27", tb)
         self.assertEqual(tb.count("QĐ854"), 3)
