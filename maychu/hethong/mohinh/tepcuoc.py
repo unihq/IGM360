@@ -276,6 +276,9 @@ def nhan_tin(cuoc: str, tin: str, vai: str, tj, phu, thumuc: Path | None = None)
     return hong, lanh
 
 
+DAI_GIO_MA = 10          # số ký tự đầu của mã tin, mã thông báo ghi giờ tới mili giây
+
+
 def con_hong(hang: list, cuoc_tt: dict, moc: dict, thumuc: Path | None = None) -> dict:
     """Các tệp nhãn hỏng còn phải báo: {(mã tin, thứ tự | CA): {ten, vai, luc, cuoc}}. `hang` theo `_CAU_TIN`, `cuoc_tt` = {mã cuộc:
     (chủ, tên, trạng thái)}, `moc` = {(mã tin, thứ tự): (giờ, mã) của dòng báo đang mở}. Thôi báo khi cuộc ở mục Đã xóa, tin không
@@ -290,11 +293,11 @@ def con_hong(hang: list, cuoc_tt: dict, moc: dict, thumuc: Path | None = None) -
         for tin, _, vai, tj, phu, luc in reversed(ds):
             hong, lanh = nhan_tin(cuoc, tin, vai, tj, phu, thumuc)
             if lanh and vai in gui:
-                gui[vai] = max(gui[vai], ((luc or "")[:19], tin[:10]))   # cùng giây thì so mili giây ở 10 ký tự đầu của mã
+                gui[vai] = max(gui[vai], ((luc or "")[:19], tin[:DAI_GIO_MA]))   # cùng giây thì so mili giây ghi ở đầu mã
             for so, ten in hong.items():
                 if ten is None:
                     m = moc.get((tin, so))
-                    het = bool(m) and (max(gui.values()) if vai == "ai" else gui["nguoi"]) > ((m[0] or "")[:19], m[1][:10])
+                    het = bool(m) and (max(gui.values()) if vai == "ai" else gui["nguoi"]) > ((m[0] or "")[:19], m[1][:DAI_GIO_MA])
                 else:
                     het = ten in sau
                 if not het:
