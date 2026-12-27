@@ -60,7 +60,7 @@ CHU_KHUON = {
     "than_dai": "Thân · Dài {so} ký tự, tối đa {toida}",
     "khinao_thieu": "Dòng {n} · Khi nào dùng (khinao) thiếu phần {phan}",
 }
-# TẠM – chưa có ở QĐ (P7, chờ CDO soạn / CPO trình; viết theo luật (15) "tên tiếng Việt trước, tên trường trong ngoặc")
+# TẠM, trừ dòng ghi số QĐ (P7, chờ CDO soạn / CPO trình; viết theo luật (15) "tên tiếng Việt trước, tên trường trong ngoặc")
 CHU_KHUON_TAM = {
     "thieu_ten": "{vt} · Thiếu tên {loai} (ten)",
     "thieu_ma": "{vt} · Thiếu mã (ma)",
@@ -69,7 +69,7 @@ CHU_KHUON_TAM = {
     "ma_kynang_sai": 'Dòng {n} · Mã (ma) "{ma}" chỉ nhận chữ thường a–z, số 0–9 và dấu -',
     "ma_co_a_cong": 'Dòng {n} · Mã (ma) "{ma}" không nhận dấu @',
     "ma_phuluc_sai": 'Dòng {n} · Mã (ma) "{ma}" chỉ nhận chữ, số và dấu - _ .',
-    "khong_doc_duoc": "Đầu tệp · Tệp không đọc được chữ (cần mã UTF-8)",
+    "khong_doc_duoc": "Cả tệp · Không đọc được chữ",   # QĐ1133
     # dừng đọc sớm (K-b): chưa biết đủ số ký tự thân nên không ghi được số đúng của dòng (15) "Thân · Dài {n} ký tự…"
     "than_dai_som": "Thân · Dài quá {toida} ký tự",   # K-SOM cột A (CDO mục 1h, CPO CHU-DUNGSOM-NHAN) – không lặp số
     # T2-02 (PD37, QĐ617 "Phần 2, Phần 6 LUÔN ở lõi"): phụ lục có mục Phần 2 / Phần 6 → từ chối. PL01 cột A (CDO
@@ -149,6 +149,11 @@ def do_dai_gui(chu: str) -> int:
 
 # ---------------- Kiểm khuôn ----------------
 DAU_TEP, THAN, CA_TEP = "Đầu tệp", "Thân", "Cả tệp"   # nhãn vị trí khi lỗi không ở 01 dòng (QĐ639 (10), (11), (12), (15))
+
+
+def loi_khong_doc() -> dict:
+    """Dòng lỗi của tệp máy không đọc được chữ, dùng chung mọi đường tải (QĐ1133)."""
+    return _loi("khong_doc_duoc", CHU_KHUON_TAM["khong_doc_duoc"], CA_TEP)
 
 
 def _loi(ma_loi: str, chu: str, dong: int | str = DAU_TEP) -> dict:
@@ -388,7 +393,7 @@ class DocTaiLen:
         try:
             s = self._chuan(self._giai.decode(khoi, final=False))
         except UnicodeDecodeError:
-            return self._dung({"loi": [_loi("khong_doc_duoc", CHU_KHUON_TAM["khong_doc_duoc"])]})
+            return self._dung({"loi": [loi_khong_doc()]})
         self._tong += len(s)
         if self._dau_tep is None:
             self._phan.append(s)
@@ -431,7 +436,7 @@ class DocTaiLen:
         try:
             cuoi = self._giai.decode(b"", final=True)
         except UnicodeDecodeError:
-            return self._dung({"loi": [_loi("khong_doc_duoc", CHU_KHUON_TAM["khong_doc_duoc"])]})
+            return self._dung({"loi": [loi_khong_doc()]})
         s = self._chuan(cuoi) + ("\n" if self._cr else "")
         self._cr = False
         if self._dau_tep is None:
@@ -787,7 +792,7 @@ CHU_SUA_TAM = {
     "ly_do_than": "bản viết lại đổi cả phần phải giữ nguyên",
     "ly_do_khuon": "bản viết lại sai khuôn ở tên, mô tả hoặc khi nào dùng",
     "ly_do_loi": "bản viết lại vẫn còn lỗi ({loi})",
-    "ly_do_rong": "AI không trả lời",
+    "ly_do_rong": "AI không trả lời",   # QĐ1133
 }
 # TẠM (P12-CHU) – chữ gửi AI của lượt viết lại, không hiện trên màn (G04: không đại từ làm nhãn)
 CHU_AI_VIET = ("Viết lại 03 trường đầu tệp ten, mota, khinao của tệp dưới đây cho đúng khuôn: ten ngắn gọn; mota tối đa 150 ký tự;"

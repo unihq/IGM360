@@ -221,7 +221,7 @@ def tai_len(du_lieu, nguoi_id: str, thumuc: Path | None = None) -> dict:
     try:
         chu = quytac.chuan_chu(du_lieu)
     except ValueError:
-        return {"loi": [{"dong": quytac.DAU_TEP, "ma_loi": "khong_doc_duoc", "chu": quytac.CHU_KHUON_TAM["khong_doc_duoc"]}]}
+        return {"loi": [quytac.loi_khong_doc()]}
     with bonao.KHOA_GIT:
         ma_co, ma_chuan, chan = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc)   # QĐ717: mức đọc mỗi lần tải
         loi = quytac.kiem_khuon(chu, ma_co, chan, ma_chuan)   # P12 D1: chặn trùng mã sau chuẩn hóa ngay lúc tải
@@ -915,8 +915,7 @@ def tao_de_xuat(du_lieu, nguoi_id: str, kieu: str | None = None, ma: str | None 
     try:
         chu = quytac.chuan_chu(du_lieu)
     except ValueError:
-        return {"loi": quytac.cach_sua_som([{"dong": quytac.DAU_TEP, "ma_loi": "khong_doc_duoc",
-                                             "chu": quytac.CHU_KHUON_TAM["khong_doc_duoc"]}])}
+        return {"loi": quytac.cach_sua_som([quytac.loi_khong_doc()])}
     ma_co, ma_chuan, chan, canh = ma_dang_co(thumuc), ma_chuan_dang_co(thumuc), quytac.muc_chan(thumuc), quytac.muc_canh_bao(thumuc)
     loi = quytac.kiem_khuon(chu, ma_co, chan, ma_chuan)
     gy = quytac.goi_y_sua(chu, loi, ma_co, ma_chuan, canh, chan)

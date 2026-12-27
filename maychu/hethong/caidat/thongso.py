@@ -103,19 +103,19 @@ KHONG_SUA = {"phuongphap_giaxuat": "Chưa cho đổi ở GĐ 1", "nhip_lay_dulie
 # gửi cho mọi việc chờ; luồng Giám đốc sản phẩm quyết 20:55 ngày 21/11/2026).
 GIAIDOAN_SAU = {"nguong_tien_ai_tuapdung"}
 THEO_TEN = {d[0]: d for d in DANHMUC}
-# TẠM – Q22…Q26 cột A, chờ anh (QĐ648) – CDO Danhsach_Chu_Tam_0110.md mục 1h (CPO QD717-CHU-NHAN); chép nguyên văn.
+# TẠM, trừ dòng ghi số QĐ – Q22…Q26 cột A, chờ anh (QĐ648) – CDO Danhsach_Chu_Tam_0110.md mục 1h (CPO QD717-CHU-NHAN); chép nguyên văn.
 # Q22, Q23 = nhãn 02 dòng DANHMUC trên (đơn vị "ký tự"); Q24, Q25 dòng lỗi + cách sửa (`quytac.kiem_khuon`,
 # `quytac.DocTaiLen`); Q26 dòng nhắc ở Thông số khi mức báo > mức không nhận (icon `triangle-alert`, không chặn lưu).
 CHU_QUYTAC_TAM = {
     "Q22": "Báo khi bộ quy tắc chung dài quá",
     "Q23": "Không nhận bộ quy tắc chung dài quá",
-    "Q24": "Thân · Phần gửi AI dài {so} ký tự, tối đa {toida}",
+    "Q24": "Thân · Phần gửi AI dài {so} ký tự, tối đa {toida}",          # QĐ1133
     "Q24_sua": "Tách mục dài sang phụ lục rồi tải lại. AI đọc phụ lục khi cần.",          # QĐ1091
     "Q25": "Cả tệp · Dài {so} ký tự, tối đa {toida}",
     "Q25_sua": "Rút {n} ký tự ở mục dài nhất: {mục} {số} ký tự.",
     # dừng đọc sớm (K-b, K-c2, K-c3 – chưa có số ký tự thật): CDO mục 1h Q24-SOM, Q25-SOM cột A (CPO CHU-DUNGSOM-NHAN)
-    "Q24_som": "Thân · Phần gửi AI dài quá {toida} ký tự",
-    "Q25_som": "Cả tệp · Dài quá {toida} ký tự",
+    "Q24_som": "Thân · Phần gửi AI dài quá {toida} ký tự",          # QĐ1133
+    "Q25_som": "Cả tệp · Dài quá {toida} ký tự",          # QĐ1133
     "Q25_som_sua": "Rút gọn mục Cách dùng, Lịch sử rồi tải lại. 02 mục này không gửi AI.",          # QĐ1091
     "Q26": "Mức báo ({canh} ký tự) đang lớn hơn mức không nhận ({chan} ký tự) nên sẽ không có cảnh báo trước khi tệp bị"
            " chặn. Nên đặt mức báo nhỏ hơn.",

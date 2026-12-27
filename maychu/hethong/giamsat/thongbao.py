@@ -876,7 +876,7 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
         return "Đã bỏ tên miền riêng" if not moi else "Đã đổi tên miền riêng" if cu else "Đã đặt tên miền riêng"
     if loai == "muigio_doi":   # khóa muigio_doi:<tên thông số>:<mới>:<cũ>
         ten, _, gt_mg = sau.partition(":")
-        if ten == "muigio_doisoat":   # TẠM tới 0.12.0 (0.10.0 chưa có nút đổi – CPO)
+        if ten == "muigio_doisoat":   # QĐ1133; chưa có nút đổi múi giờ đối soát
             return f"Đã đổi múi giờ đối soát sang {gt_mg.partition(':')[0]}"
         return "Đã đổi múi giờ"   # QĐ662 (1)
     return "Có cảnh báo mới"

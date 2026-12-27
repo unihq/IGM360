@@ -1135,7 +1135,7 @@ def trangthai_trochuyen(ma: str, body: ViecCuoc, p: dict = Depends(can_dang_nhap
     return _menu(lambda: trochuyen.doi_trangthai(ma, p["nguoidung_id"], body.viec))
 
 
-CHU_XVV_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi xóa vĩnh viễn."   # TAM T507-6 – chờ anh chốt (QĐ648)
+CHU_XVV_DANG_CHAY = "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi xóa vĩnh viễn."   # QĐ1133
 CHU_BI_CHAN = {   # QĐ750 (anh duyệt 04/12/2026 23:24, CPO QD750); {gọi} ghép theo QĐ598 tại chỗ báo (hoso.ghep_xungho, mặc định "bạn")
     "dang_chay": "AI đang trả lời trong cuộc này. Chờ trả lời xong rồi tua lại.",
     "cho_duyet": "Cuộc đang có yêu cầu chờ {gọi} duyệt. Cho phép hoặc từ chối yêu cầu đó rồi tua lại.",

@@ -101,7 +101,7 @@ CHU = {
             " gộp ý trùng, bỏ ý đã bị thay ở lượt sau, rút gọn lời diễn giải. Giữ nguyên văn mọi con số, đơn vị, ngày, giờ,"
             " tên tệp, mã và quyết định đã chốt – không bỏ, không làm tròn. Chỉ in bản tóm."),   # N36 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N37": "Bản tóm cần viết lại:",   # N37 – TAM P13-CHU – chờ anh chốt (QĐ648)
-    "N38": "Chi tiết giữ nguyên văn",   # N38 – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N38": "Chi tiết giữ nguyên văn",   # N38 – QĐ1133
 }
 # 06 tiêu đề cố định của khuôn N34 (mốc tách mục cho hộp bản tóm T3-06); bản tóm thiếu / sai thứ tự → không dùng
 # T3-04 (CDA PTD-23 mục 10 (6)): tệp gốc lịch sử trong thư mục lượt – máy chủ ghi, AI chỉ đọc (chặn ghi: `moc_duyet.LICHSU`,

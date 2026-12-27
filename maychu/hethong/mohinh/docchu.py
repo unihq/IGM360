@@ -854,7 +854,7 @@ CHU_DOCTEP = {
     "N29": "Tệp {ten} có {tong} đoạn. Gọi lại với doan từ 1 đến {tong}.",   # N29 – TAM P13-CHU – chờ anh chốt (QĐ648)
     "N30": ("Chưa đọc được chữ của tệp {ten}. Trả lời tiếp không theo tệp này và nói rõ với người dùng là chưa đọc được"
             " tệp."),   # N30 – TAM P13-CHU – chờ anh chốt (QĐ648)
-    "N32": ("đọc tệp {ten}", "đọc tệp"),   # N32 (A · B dự phòng) – TAM P13-CHU – chờ anh chốt (QĐ648)
+    "N32": ("đọc tệp {ten}", "đọc tệp"),   # N32 (A · B dự phòng) – QĐ1133
 }
 TEP_TOIDA_TEN = 128   # `maxLength` tham số tep (tên lưu = 64 ký tự băm + đuôi ≤ 11)
 

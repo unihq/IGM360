@@ -1971,7 +1971,7 @@ const oTrong = ds => [1, 2].find(n => !ds.some(x => x.taikhoan === n));
 // tiên còn chạy được, nút "…" canh phải) và 4771–4800 (menu "…": "Lên" khi không đứng đầu, "Xuống" khi không đứng cuối, mục gỡ tách
 // vạch cuối menu) – viết lại theo khuôn IGM360: hộp nổi role=menu #tha-ht
 // (QĐ448, không tấm trượt), lời gọi giữ nguyên (data-goithu, data-go-goi, data-md-lay, data-md-dan, data-ttd-len / data-ttd-xuong).
-const CHU_M13 = {dung: 'Đang dùng', ganNhat: 'Dùng gần nhất lúc ', chuaChay: 'Chưa dùng lần nào'};   // QĐ771 (Tudien 87, 88, 89); chuaChay CPO UT-5 (QĐ723; căn cứ QĐ771 + mã gốc cs.tk_never_used) thay TẠM M13-01
+const CHU_M13 = {dung: 'Đang dùng', ganNhat: 'Dùng gần nhất lúc ', chuaChay: 'Chưa dùng lần nào'};   // QĐ771 (Tudien 87, 88, 89); chuaChay QĐ1133
 // C-a (QĐ771, như dashboard/console.js 3839 của mã nguồn bên thứ ba): tài khoản gói đứng đầu thứ tự còn chạy được (không tạm nghỉ, không mô hình hết hạn mức)
 const vcMaDung = nguon => ((nguon || []).find(n => n.trangthai === 'dung' && n.loai === 'goi' && !n.tk_nghi_den && !(n.het_mh || []).length) || {}).ma || null;
 const vcHm = n => { const o = (ten, v, k) => { const p = pct(v), cu = k in D.hmCu ? D.hmCu[k] : (p ?? 0); D.hmCu[k] = p ?? 0;
@@ -2524,13 +2524,13 @@ const CHU_P13 = {   // chữ TẠM VE-P13 – bảng chữ tạm mục 1i cột 
   N03: 'Bản tóm lượt 1–{n}',   // N03 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N04: 'Tóm lúc {giờ} · AI dùng bản này thay cho lượt 1–{n}. Cần chi tiết thì AI mở lại nguyên văn, không đoán.',   // N04 – TAM P13-CHU – chờ anh chốt (QĐ648)
   get N05() { return ['Chủ đề, mục tiêu', 'Quyết định đã chốt', 'Số liệu', 'Tệp, mã, tên riêng', 'Việc dở, câu hỏi mở', (typeof xh === 'function' ? xh : String)('Yêu cầu của {gọi}')]; },   // N05 (mỗi lần đọc thay {gọi} theo hồ sơ – PD09) – TAM P13-CHU – chờ anh chốt (QĐ648)
-  N06: ['Chưa có', '· lượt {số}', 'Đóng'],   // N06 – TAM P13-CHU – chờ anh chốt (QĐ648)
+  N06: ['Chưa có', '· lượt {số}', 'Đóng'],   // N06 – QĐ1133
   N07: 'Tự tóm cuộc trò chuyện dài',   // N07 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N08: ['Đang bật: tóm khi cuộc dài', 'Đang tắt: AI đọc toàn bộ'],   // N08 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N09: ['Đã tắt tự tóm cho cuộc này.', 'Đã bật lại tự tóm cho cuộc này.'],   // N09 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N10: ['AI không đọc lượt 1–{n}', ': cuộc đã vượt mức đọc tối đa khi tắt tự tóm. Nguyên văn vẫn lưu đủ trong cuộc.', 'Bật lại tự tóm'],   // N10 – TAM P13-CHU – chờ anh chốt (QĐ648)
   N11: ['AI không đọc lượt 1–{n}', ': cuộc đã vượt mức đọc tối đa của {Công cụ}. Nguyên văn vẫn lưu đủ trong cuộc.'],   // N11 – TAM P13-CHU – chờ anh chốt (QĐ648)
-  N38: 'Chi tiết giữ nguyên văn',   // N38 (tiêu đề mục máy chủ nối vào bản tóm, hiện làm mục 07 khi có) – TAM P13-CHU – chờ anh chốt (QĐ648)
+  N38: 'Chi tiết giữ nguyên văn',   // N38 (tiêu đề mục máy chủ nối vào bản tóm, hiện làm mục 07 khi có) – QĐ1133
 };
 ICON.list = ICON.list || svgLucide('list', ['M3 12h.01', 'M3 18h.01', 'M3 6h.01', 'M8 12h13', 'M8 18h13', 'M8 6h13']);   // Lucide (ISC): nút Xem tất cả, Tìm trong tất cả màn 06 (QĐ1094)
 ICON['list-collapse'] = ICON['list-collapse'] || svgLucide('list-collapse', ['m3 10 2.5-2.5L3 5', 'm3 19 2.5-2.5L3 14', 'M10 6h11', 'M10 12h11', 'M10 18h11']);   // Lucide (ISC): I3 TẠM VE-P13
@@ -2802,7 +2802,7 @@ const CHU_P14B = {
   huy: "Hủy",   // QĐ208 #19 (dấu kiểu mới QĐ297)
   daXoa: "Đã chuyển vào mục Đã xóa.", layLaiXong: "Đã lấy lại cuộc trò chuyện.",   // QĐ208 #27 (dấu kiểu mới QĐ297)
   duaLai: "Đưa trở lại", layLai: "Lấy lại",   // QĐ208 #31, #26
-  daLuu: "Đã lưu trữ cuộc trò chuyện.",   // TAM P14-01 – chờ anh chốt (QĐ648)
+  daLuu: "Đã lưu trữ cuộc trò chuyện.",   // QĐ1133
   duaLaiXong: "Đã đưa cuộc trò chuyện trở lại danh sách.",   // TAM P14-02 – chờ anh chốt (QĐ648)
   loi: "Chưa làm được: {việc}. Thử lại sau ít phút.",   // TAM P14-03 – chờ anh chốt (QĐ648)
 };
@@ -6292,7 +6292,7 @@ const CHU_KN_NUT = {
 const CHU_KN_TAM = {
   qt_chung: 'Bộ quy tắc chung',   // TẠM – bản vẽ Kynang_03; Quychuan 5.17 dòng 339 (nghĩa icon scroll-text, QĐ643 ảnh 305)
   qt_hoc: 'Bản nền quy tắc học',   // TẠM – như trên
-  dang_dung: 'Đang dùng'};   // TẠM – bản vẽ Kynang_04: nhãn bản đang dùng ở bảng "Các bản"
+  dang_dung: 'Đang dùng'};   // QĐ1133: nhãn bản đang dùng ở bảng "Các bản"
 // <KYNANG_SUA> 0.11.0 P12 (PD39–PD41): chữ QĐ645 cột A (anh "Duyệt cột A", ảnh 307 – Bangdulieu_Manhinh_GD2 dòng 108), phần giao diện
 // hiện; khóa = d + số dòng (NN) của bảng chữ (tránh khóa '15' trùng dạng mã màn 15 – bài PD69), chữ cái sau = vế thứ mấy. (04)–(08) "Cách sửa" do máy chủ ghép (quytac.CHU_SUA) – không chép ở đây.
 const CHU_SUA = {
@@ -6318,7 +6318,7 @@ const CHU_SUA = {
   'd15c': "Tách ra phụ lục"};
 // </KYNANG_SUA>
 // TẠM – chưa có ở QĐ645 (P12-CHU, chờ CDO / CPO – QĐ648): ô Trước / Sau trống (bản vẽ Kynang_20_SuaGiup_4 "(không có)"); nhãn ẩn cho
-// trình đọc màn hình (PD40 "đã thêm" / "đã bỏ"); đơn vị số ký tự của mục tách (bản vẽ Kynang_20_SuaGiup_8).
+// trình đọc màn hình (PD40 "đã thêm" / "đã bỏ" – QĐ1133); đơn vị số ký tự của mục tách (bản vẽ Kynang_20_SuaGiup_8).
 const CHU_SUA_TAM = {khong_co: '(không có)', them: 'đã thêm ', bo: 'đã bỏ ', ky_tu: '{n} ký tự',
   // PL05 cột A (CDO CHU-E3-KQ + E3b-QD vế cuối, Danhsach_Chu_Tam_0110 mục 1j) – TẠM, chờ anh (QĐ648): A45 dừng giữa chừng (CDA E3)
   pl05_dau: 'Đã tải lên {so} phụ lục trước khi dừng:',
@@ -6610,7 +6610,7 @@ const CHU_TTD = {   // TAM P20-CHU
   T01: "Thứ tự dùng: kéo thẻ hoặc bấm ⇅ để đổi; ưu tiên 1 hết hạn mức thì sang ưu tiên 2, rồi khóa API.",
   T02: "Ưu tiên {n}",
   T03: "Luôn dùng sau gói",
-  T04: ["Kéo đổi chỗ", "Lên", "Xuống", "Đổi chỗ"],
+  T04: ["Kéo đổi chỗ", "Lên", "Xuống", "Đổi chỗ"],   // "Đổi chỗ": QĐ1133
   T05: "Đã đổi thứ tự dùng. Áp dụng từ lượt AI sau.",
   M01: "Theo Thứ tự dùng ở trên",
   M02: "Ưu tiên 1: {nguồn thẻ đầu}",
@@ -7126,7 +7126,7 @@ const CHU_M9 = {
   hd: 'Hướng dẫn', dh: 'Đã học',   // T9-01 (thẻ thứ 03 dùng K01)
   hdGy: 'Hướng dẫn riêng cho thư mục này. Ví dụ: báo số theo VNĐ, làm tròn đến nghìn.',   // T9-02 (QĐ854) (bỏ ví dụ thứ 02 "gọi khách là anh, chị": giao diện không xưng "anh" – bài y38; CPO duyệt)
   hdGhep: 'Ghép vào đầu mỗi lượt trò chuyện trong thư mục này', daLuu: 'Đã lưu', kyTu: '{n}/4.000 ký tự', dangLuu: 'Đang lưu…',   // T9-03 (QĐ854) ("Đang lưu…" có sẵn)
-  get hdLoi() { return (typeof xh === 'function' ? xh : String)('Chưa lưu được hướng dẫn. {Gọi} thử lại.'); }, get gcLoi() { return (typeof xh === 'function' ? xh : String)('Chưa lưu được ghi chú. {Gọi} thử lại.'); },   // TAM (CTO HOI-T12412 (4)) – khuôn T7-05
+  get hdLoi() { return (typeof xh === 'function' ? xh : String)('Chưa lưu được hướng dẫn. {Gọi} thử lại.'); }, get gcLoi() { return (typeof xh === 'function' ? xh : String)('Chưa lưu được ghi chú. {Gọi} thử lại.'); },   // QĐ1133 – khuôn T7-05
   get dhGy() { return (typeof xh === 'function' ? xh : String)('AI tự ghi trong lúc làm việc ở thư mục này. {Gọi} sửa, gỡ, thêm được.'); },   // T9-04 (QĐ854)
   them: 'Thêm ghi chú', themGy: 'Thêm một điều AI cần nhớ về thư mục này',   // T9-05, T9-06 (QĐ854)
   loai: [['suthat', 'Sự thật'], ['trithuc', 'Tri thức'], ['quyetdinh', 'Quyết định'], ['cauhoi', 'Câu hỏi']],   // T9-07 (QĐ601; 04 tệp sổ QĐ469)
