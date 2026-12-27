@@ -93,6 +93,14 @@ class KiemHoiMaNgoai(Nen):
         self.assertEqual([x["ma"] for x in ds], [self.c3["ma"], self.a["ma"]])
         self.ghep("AO99", self.b, da_hoi=[[x["ma_ngoai"], x["loai"], x["id"]] for x in ds])
 
+    def test_ngay_ghep_cua_tung_ma(self):
+        """QĐ1128: ghép từ hôm nay không kèm ngày, ghép từ ngày sau kèm ngày, đã hết hạn thì không nêu."""
+        g = self.ghep("AO/99", self.c3)
+        self.post(f"/mangoai/{g['id']}/boghep", {"den_ngay": HN})
+        self.ghep("AO-99", self.a, hieuluc_tu=HN)
+        self.ghep("AO.99", self.c3, hieuluc_tu=SAU, da_hoi=[["AO-99", "sku", self.a["ma"]]])
+        self.assertEqual({x["ma_ngoai"]: x["tu"] for x in self.ghep("AO99", self.b, 409)["ds"]}, {"AO-99": None, "AO.99": SAU})
+
     def test_da_bo_ghep_thi_khong_hoi(self):
         g = self.ghep("AO-99", self.a)
         self.post(f"/mangoai/{g['id']}/boghep", {"den_ngay": HN})
@@ -246,6 +254,14 @@ class KiemHopHoi(unittest.TestCase):
         chu, nut, _ = self.ma(self.A, self.C)
         self.assertEqual(chu, ["AO99 gần giống 02 mã đã có. Ghép AO99 với mã nào?", "00001 Áo thun trắng: đang ghép với AO-99.", "00003 Quần kaki be: đang ghép với AO.99.", "Mã khác: AO99 ghép với 00002 vừa chọn."])
         self.assertEqual([t for t, _ in nut], ["Mã khác", "00001", "00003"])
+
+    def test_v12d(self):
+        """QĐ1128: mã chưa tới ngày ghép thì nêu ngày; có mã đang ghép thì vẫn "đang ghép với"."""
+        sau = {"tu": "2027-01-01"}
+        chu = self.ma(self.A | sau, self.C)[0]
+        self.assertEqual(chu[1:3], ["00001 Áo thun trắng: ghép với AO-99 từ 01/01/2027.", "00003 Quần kaki be: đang ghép với AO.99."])
+        chu = self.ma(self.A | sau, self.C, self.A | {"ma_ngoai": "AO/99"})[0]
+        self.assertEqual(chu[1], "00001 Áo thun trắng: đang ghép với AO/99.")
 
     def test_v14(self):
         x = {"ma": "00001", "ten": "Áo thun trắng M"}

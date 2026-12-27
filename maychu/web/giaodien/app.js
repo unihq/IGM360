@@ -8512,7 +8512,7 @@ async function bmcLuuGhep(them) {
 // 0.12.10 T1210-11: thêm mã gần giống mã đã có thì hỏi ngay trong hộp, người thêm quyết (QĐ874, QĐ1095, QĐ1116; bảng chữ V12–V14a)
 const CHU_BMC_HOI = {ma: 'Mã gần giống {g}, đang ghép {v}. {m} là cùng một mã hay mã khác?', maSau: 'Mã gần giống {g}, ghép {v} từ {n}. {m} là cùng một mã hay mã khác?',
   cung: 'Cùng một mã: {m} ghép với {a}, không phải {c} vừa chọn.', khac: 'Mã khác: {m} ghép với {c} vừa chọn.', nCung: 'Cùng một mã', nKhac: 'Mã khác',
-  nhieu: '{m} gần giống {so} mã đã có. Ghép {m} với mã nào?', dong: '{v}: đang ghép với {g}.',
+  nhieu: '{m} gần giống {so} mã đã có. Ghép {m} với mã nào?', dong: '{v}: đang ghép với {g}.', dongSau: '{v}: ghép với {g} từ {n}.',
   ten: 'Tên gần giống {ds} – vẫn thêm mã mới?', cu: 'Dùng mã cũ: giữ {a}, không thêm.', cus: 'Dùng mã cũ: giữ các mã đã có, không thêm.', them: 'Vẫn thêm: máy cấp mã mới.', nCu: 'Dùng mã cũ', nThem: 'Vẫn thêm'};
 for (const k in CHU_BMC_HOI) CHU_BMC_HOI[k] = ['gần giống', 'vừa chọn', 'đang ghép', 'mã mới', 'mã khác', 'một mã'].reduce((t, c) => t.split(c).join(c.replace(/ /g, '\u00a0')), CHU_BMC_HOI[k]);
 function bmcHoi(e, gui) {   // lỗi 409 "gần giống" → câu hỏi + nút; `gui(thêm)` gửi lại kèm các mã người thêm đã thấy (có mã gần giống mới thì máy chủ hỏi lại)
@@ -8525,7 +8525,7 @@ function bmcHoi(e, gui) {   // lỗi 409 "gần giống" → câu hỏi + nút; 
     for (const n of nhom) { const nay = n.ds.filter(x => !x.tu); n.sau = nay.length ? '' : n.ds.map(x => x.tu).sort()[0]; n.g = [...new Set((nay.length ? nay : n.ds).map(x => x.ma_ngoai))]; n.chu = n.g.map(lien).join(', '); }
     const khac = [C.nKhac, {da_hoi}], ve = n => ({doituong_loai: n.loai, doituong_id: n.id, da_hoi}), a = nhom[0];
     if (nhom.length === 1) { tieu = dien(a.sau ? C.maSau : C.ma, {g: a.chu, v: vat(a), n: bmcNgay(a.sau), m}); phu = [dien(C.cung, {m, a: lien(a.ma), c: chon})]; nut = [khac, [C.nCung, ve(a)]]; }
-    else { tieu = dien(C.nhieu, {m, so: hai(new Set(nhom.flatMap(n => n.g)).size)}); phu = nhom.map(n => dien(C.dong, {v: vat(n), g: n.chu})); nut = [khac, ...nhom.map(n => [n.ma, ve(n)])]; }
+    else { tieu = dien(C.nhieu, {m, so: hai(new Set(nhom.flatMap(n => n.g)).size)}); phu = nhom.map(n => dien(n.sau ? C.dongSau : C.dong, {v: vat(n), g: n.chu, n: lien(bmcNgay(n.sau))})); nut = [khac, ...nhom.map(n => [n.ma, ve(n)])]; }
     phu.push(dien(C.khac, {m, c: chon}));
   } else {
     tieu = dien(C.ten, {ds: c.ds.map(vat).join(', ')}); phu = [c.ds.length > 1 ? esc(C.cus) : dien(C.cu, {a: lien(c.ds[0].ma)}), esc(C.them)];
