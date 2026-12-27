@@ -83,10 +83,12 @@ class KiemAdsShop(_Ngan, NenMan):
                 self.assertIn(co, h["Shop C"])
                 self.assertEqual([bool(self.ads(g[k])) for k in ("Shop A", "Shop B", "Shop C")], [False, False, True])
 
-    def test_dien_thoai_vung_bam_khong_len_dong_doanh_thu(self):
-        """KT-01210-13 (QĐ1092): vùng bấm %Ads bắt đầu từ dòng %Ads, không phủ số doanh thu ngay trên."""
-        m = re.search(r"\.mb \.bdh-ab,\.chat \.bdh-ab\{padding:(\d+)[^;]*;margin:(-?\d+)", CSS)
-        self.assertEqual((m[1], m[2]), ("0", "0"))
+    def test_dien_thoai_vung_bam_cao_44(self):
+        """KT-01210-13, KT-01210-15 (QĐ1092, QĐ1131): vùng bấm %Ads ở điện thoại cao từ 44 (chữ 18), không lùi lên số doanh thu, không lấn hàng dưới; màn hẹp trên máy tính giữ như cũ."""
+        m = re.search(r"\.mb \.bdh-ab\{padding:(\d+)px 8px;margin:0 -8px\}", CSS)
+        self.assertGreaterEqual(2 * int(m[1]) + 18, 44)
+        self.assertIn(".chat .bdh-ab{padding:0 8px 10px;margin:0 -8px -10px}", CSS)
+        self.assertIn(".mb .bdh-xh.b em:has(.bdh-ab)+.tam{margin-top:-" + m[1] + "px}", CSS)          # "Tạm tính" vẫn ngay dưới dòng %Ads
 
     def test_thieu_ty_gia_thi_khong_bam_ads(self):
         self.ba_shop()
