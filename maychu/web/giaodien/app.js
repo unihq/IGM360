@@ -796,8 +796,9 @@ const lucTb = iso => { if (!iso) return ''; const h = homNay(), q = new Date(Dat
   return d === h ? gio(iso) : d === q ? 'Hôm qua ' + gio(iso) : d.slice(8, 10) + '/' + d.slice(5, 7); };
 const icoTb = x => (ICON[x.icon] || ICON['circle-alert']).replace(/width="\d+"/, 'width="16"').replace(/height="\d+"/, 'height="16"')
   .replace(/color:[^;"]*/, 'color:' + MAU_TB[x.muc][1]);
+const ngatTb = (x, h) => x.loai === 'tep_hong' ? h.replace(/_/g, '_<wbr>') : h;   // T1210-16 (ảnh 693): tên tệp đi liền 01 khối xuống dòng, dài quá mới ngắt ở dấu gạch
 const thanTb = x => '<span class="tl-cham" aria-hidden="true"></span><span class="ico-tron nho '
-  + MAU_TB[x.muc][0] + '">' + icoTb(x) + '</span><span class="f1 trai"><span class="b6 t13 khoi">' + cum(x.chu) + '</span>' + (dong2Tb(x) ? '<span class="t13 khoi">' + esc(dong2Tb(x)) + '</span>' : '') + '<span class="t12 phu">'
+  + MAU_TB[x.muc][0] + '">' + icoTb(x) + '</span><span class="f1 trai"><span class="b6 t13 khoi">' + ngatTb(x, cum(x.chu)).replace(/“.*”/, x.loai === 'tep_hong' ? '<span class="tb-tentep">$&</span>' : '$&') + '</span>' + (dong2Tb(x) ? '<span class="t13 khoi">' + ngatTb(x, esc(dong2Tb(x))) + '</span>' : '') + '<span class="t12 phu">'
   + (x.noi ? esc(lucTb(x.luc)) + ' · ' + esc(x.noi) : esc(lucTb(x.luc))) + '</span></span>';
 // QĐ718 (F05-15): tin không có màn đích (lượt việc nền bị chặn công cụ lạ) là dòng chỉ đọc – không phải nút, 0 nút mở;
 // tin của 01 cuộc mang mã cuộc (`data-cuoc`, máy chủ đã lọc quyền) hoặc cờ cuộc đã xóa (`data-cuocxoa`)
@@ -6078,6 +6079,7 @@ const CHU_TBL = {dem: (n, k) => hai(n) + ' loại' + (k ? ' · ' + hai(k) + ' đ
     token_truocsau: 'So token trước / sau',   // T10-14 (QĐ785): TẠM, CPO gom duyệt cuối bản
     tk_khoa: 'Tài khoản bị khóa',   // 0.12.0 T120-02: CDO Chu_0120 dòng 1 cột A (QĐ807)
     nap_trung: 'Trùng tệp đã nạp',   // 0.12.9 T129-C1 (QĐ925, QĐ926), chữ đã duyệt ở QĐ985
+    tep_hong: 'Tệp không mở được',   // 0.12.10 T1210-16 (QĐ1126, ảnh 693)
     hoc_boqua: 'Sự việc bị bỏ qua'}};   // 0.12.4 T124-13 (QĐ845): T8-28 cột A (QĐ854)
 async function napThongBaoCd() { D.tbl = await api('/thongbao/loai'); D.tbTamTat = !!D.tbl.tamtat; veThongBaoCd(); }   // nút Mở lại / Tạm tắt dùng trạng thái mới nhất
 function veThongBaoCd() {

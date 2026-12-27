@@ -17,6 +17,7 @@ Giám sát và chạy nền: lịch chạy nền (`lich.py`), chuông thông bá
 - Giữ bù tệp của cuộc trò chuyện chạy trước lượt dọn; còn tệp chưa giữ được thì chưa dọn (QĐ1111).
 - Việc có thể chạy lâu (lượt kiểm công cụ AI 03:00: tải npm, kiểm thử; lấy tỷ giá: gọi mạng) chạy thành việc nền riêng (`asyncio.create_task`, giữ tham chiếu, không chạy chồng); vòng lịch không chờ (CDA KT-Y46-3 L2).
 - Chuông mở 01 dòng cho cả chuỗi lỗi liên tiếp, tự đóng khi hết lỗi; khóa chuông là chữ không dấu ổn định.
+- `tep_hong` (QĐ1119, QĐ1120, QĐ1126): mỗi tệp báo 01 lần, đã đóng không mở lại; chữ đọc lúc mở chuông; người không phải chủ cuộc không thấy cả dòng.
 - Công tắc "Sao lưu Google Drive" tắt thì lịch không đẩy Drive, chuông Drive không mở (QĐ277).
 - Lịch tắt khi `IGM360_LICH=tat` (bài kiểm, máy GitHub).
 - `domay` không mở cổng ra ngoài mạng.

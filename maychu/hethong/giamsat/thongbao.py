@@ -78,7 +78,14 @@ LOAI = {
     # 0.12.9 T129-C1 (QĐ925, QĐ926): tệp nạp có số giống hết số đã có, chỉ khác ngày – lô chờ người nạp xác nhận. Khóa
     # `nap_trung:<mã lô>` – 01 tin mỗi lô, tự đóng khi đã trả lời hoặc loại bỏ lô; dòng 2 = tên tệp, đọc lúc hiện
     "nap_trung": ("xem", "files", "04", None, "Cổng nạp"),
+    # 0.12.10 T1210-16 (QĐ1119, QĐ1120, QĐ1126): tệp trong cuộc trò chuyện có nhãn hỏng. Khóa `tep_hong:<mã tin>:<thứ tự tệp | ca>` –
+    # mỗi tệp báo 01 lần (đã đóng không mở lại); nguồn 'hoithoai' + mã cuộc; chữ đọc lúc mở chuông, chỉ chủ cuộc thấy
+    "tep_hong": ("xem", "file-x", "08", None, "Trò chuyện AI"),
 }
+CHU_TEP_HONG = {"nguoi": "Không mở được tệp “{ten}”", "ai": "Không mở được tệp AI tạo “{ten}”",
+                "khong_ten": "Không mở được tệp trong tin gửi {luc}",
+                "phu": "Cuộc “{cuoc}”. Gửi lại tệp vào cuộc này. Không cần nữa thì xóa cuộc.",
+                "phu_ai": "Cuộc “{cuoc}”. Nhờ AI tạo lại trong cuộc này. Không cần nữa thì xóa cuộc."}
 CHU_NAP_TRUNG = "Số liệu trùng hết với tệp đã nạp, chỉ khác ngày"   # cùng câu với câu hỏi trên màn (QĐ985)
 # T8-27 (QĐ846, chữ duyệt QĐ854): 02 dòng tin chuông bỏ qua; "03 lần", "học hỏng" không ngắt dòng
 CHU_HOC_BOQUA = {"tin1": "{n} nhóm sự việc bị bỏ qua sau 03 lần học hỏng", "tin2": "{ten} · AI chưa học được {m} sự việc",
@@ -593,6 +600,55 @@ def quet_token_truocsau(thumuc: Path | None = None, bay=None) -> None:
             _mo(w, truocsau.khoa_tin(kq), None, None)
 
 
+def _khoa_tep_hong(khoa: str) -> tuple[str, str]:
+    _, tin, so = khoa.split(":")
+    return tin, so
+
+
+def quet_tep_hong(tim, thumuc: Path | None = None) -> None:
+    """T1210-16: vòng mỗi giờ của `tepcuoc.dong_bo`. `tim(mốc các dòng đang mở)` trả các tệp còn phải báo: tệp mới thì mở 01 dòng, dòng
+    không còn trong đó thì đóng. Đã có dòng cùng khóa, kể cả đã đóng, thì không mở nữa (QĐ1120)."""
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        co = {_khoa_tep_hong(k): (luc, ma, tt in CON_MO) for ma, k, luc, tt in cn.execute(
+            "SELECT id, khoa_chongtrung, tao_luc, trangthai FROM canhbao WHERE substr(khoa_chongtrung, 1, 9) = 'tep_hong:'")}
+    finally:
+        cn.close()
+    dang = {k: v[:2] for k, v in co.items() if v[2]}
+    con = tim(dang)
+    moi, het = [k for k in con if k not in co], [k for k in dang if k not in con]
+    if not moi and not het:
+        return
+    with _Ghi(thumuc) as w:
+        for k in moi:
+            _mo(w, "tep_hong:" + ":".join(k), "hoithoai", con[k]["cuoc"])
+        for k in het:
+            _dong(w, "tep_hong:" + ":".join(k), "Đã xử lý")
+
+
+def _doc_tep_hong(dong: list[dict], thumuc) -> list[dict]:
+    """Lúc mở chuông: gắn tên tệp, tên cuộc, chủ cuộc cho dòng `tep_hong`; dòng đã xử lý xong, không đọc được thì bỏ khỏi danh sách."""
+    cua = [d for d in dong if (d["khoa_chongtrung"] or "").startswith("tep_hong:") and d["dong_nguon_id"]]
+    if not cua:
+        return dong
+    from maychu.hethong.mohinh import tepcuoc
+    try:
+        moc = {_khoa_tep_hong(d["khoa_chongtrung"]): (d["tao_luc"], d["id"]) for d in cua}
+        con, cuoc = tepcuoc.hong_dang_bao(moc, sorted({d["dong_nguon_id"] for d in cua}), thumuc)
+    except Exception:  # noqa: BLE001 - 01 loại tin không làm hỏng cả chuông
+        log.warning("Không đọc được tệp của cuộc trò chuyện cho tin chuông", exc_info=True)
+        con, cuoc = {}, {}
+    ra = []
+    for d in dong:
+        if (d["khoa_chongtrung"] or "").startswith("tep_hong:"):
+            x = con.get(_khoa_tep_hong(d["khoa_chongtrung"]))
+            if not x:
+                continue
+            d = {**d, "tep": x, "cuoc_chu": cuoc[x["cuoc"]][0], "cuoc_ten": cuoc[x["cuoc"]][1] or ""}
+        ra.append(d)
+    return ra
+
+
 NGUON = (quet_goi, quet_khoa, quet_madaihan, quet_saoluu, quet_maychu, quet_banmoi, quet_drive_nen, quet_2lop,
          quet_token_truocsau)
 
@@ -615,7 +671,10 @@ def loc_quyen(nguoi_id: str | None, ds: list[dict]) -> list[dict]:
     """01 hàm lọc quyền duy nhất của chuông (dùng cho cả số và danh sách). GĐ 1 chỉ có Chủ: trả hết (QĐ141).
     Khi làm phân quyền: áp PTD-04 lối 03 tại đây (`bang_nguon` → nhóm Dữ liệu mật, `congty_id`, `shop_id` → F08).
     QĐ718 (CDA L-P8-1-CDA): dòng nguồn 'hoithoai' của cuộc người khác (`cuoc_chu` – chủ cuộc H07 do `danh_sach` đọc sẵn)
-    → bỏ nguồn (không lộ mã cuộc, không nút mở); tin vẫn hiện. `nguoi_id` None (lịch, hệ thống) → trả hết."""
+    → bỏ nguồn (không lộ mã cuộc, không nút mở); tin vẫn hiện. `nguoi_id` None (lịch, hệ thống) → trả hết.
+    T1210-16: tin `tep_hong` có tên cuộc, tên tệp nên bỏ cả dòng với người không phải chủ cuộc."""
+    if nguoi_id is not None and any("tep" in d for d in ds):
+        ds = [d for d in ds if "tep" not in d or d.get("cuoc_chu") == nguoi_id]
     def la(d):
         return d.get("bang_nguon") == "hoithoai" and d.get("cuoc_chu") not in (None, nguoi_id)
     if nguoi_id is None or not any(la(d) for d in ds):
@@ -732,6 +791,12 @@ def _chu(loai: str, khoa: str, d: dict, ten_khoa: dict, gio_sl: dict, ten_nguoi:
         return CHU_HOC_BOQUA["tin1"].format(n=_dem(ng)).replace("03 lần", _nb("03 lần")).replace("học hỏng", _nb("học hỏng"))
     if loai == "nap_trung":
         return CHU_NAP_TRUNG
+    if loai == "tep_hong":   # T1210-16 – 03 câu đã duyệt (QĐ1126)
+        x = d["tep"]
+        if x["ten"] is None:
+            luc = x["luc"] or ""
+            return CHU_TEP_HONG["khong_ten"].format(luc=_nb(f"{luc[11:16]} ngày {luc[8:10]}/{luc[5:7]}/{luc[:4]}"))
+        return CHU_TEP_HONG[x["vai"]].format(ten=x["ten"])
     if loai == "tk_khoa":   # T120-02 – CDO Chu_0120 dòng 2 cột A (QĐ807)
         ten = _ten_goi(sau) if sau.startswith("goi_") else (_ten_nguon_ai(d.get("dong_nguon_id")) or "Khóa API")
         return f"{ten} {_nb('bị hãng khóa')}: đã ngắt, {_nb('bật lại')} ở {_nb('Mô hình AI')}"
@@ -846,6 +911,9 @@ def _dong2(loai: str, khoa: str, d: dict | None = None, thumuc: Path | None = No
     tên múi theo QĐ652 ("Việt Nam – Hồ Chí Minh (UTC+7)" – tên nước tiếng Việt do trình duyệt dịch, như ngăn Chung)."""
     if loai == "hoc_boqua":   # T124-13 – T8-27 dòng 2 (QĐ854): tên bộ não · số mục
         return {"phu": CHU_HOC_BOQUA["tin2"].format(ten=_ten_bonao(khoa.split(":", 1)[1], thumuc), m=_dem((d or {}).get("giatri")))}
+    if loai == "tep_hong":
+        x = d["tep"]
+        return {"phu": CHU_TEP_HONG["phu_ai" if x["vai"] == "ai" and x["ten"] else "phu"].format(cuoc=d["cuoc_ten"]), "cuoc": x["cuoc"]}
     if loai == "nap_trung":
         return {"phu": _ten_tep_lo(khoa.split(":", 1)[1], thumuc)}
     if loai == "token_truocsau":   # T10-14 dòng 2 (TẠM CHU_TS): Trò chuyện AI a → b token mỗi lượt (giảm x%) · Việc nền c → d (tăng y%)
@@ -889,7 +957,7 @@ def danh_sach(nguoi_id: str | None = None, thumuc: Path | None = None) -> dict:
         if d["bang_nguon"] == "hoithoai" and d["dong_nguon_id"] in cuoc:
             d["cuoc_chu"], d["cuoc_tt"] = cuoc[d["dong_nguon_id"]]
             d["cuoc_co"] = True
-    dong = loc_quyen(nguoi_id, dong)
+    dong = loc_quyen(nguoi_id, _doc_tep_hong(dong, thumuc))
     da_doc = _da_doc(_nguoi_a18(nguoi_id, thumuc), thumuc) if nguoi_id else set()   # T11-01 (QĐ794): D05 theo người
     ten_khoa = _ten_khoa(thumuc) if any((d["khoa_chongtrung"] or "").startswith("khoa_") for d in dong) else {}
     gio_sl = _gio_saoluu([d["dong_nguon_id"] for d in dong if d["khoa_chongtrung"] == "saoluu_loi" and d["dong_nguon_id"]], thumuc)

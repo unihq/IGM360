@@ -5,6 +5,8 @@
 - `_nho.<mã tệp>.json` cạnh tệp: kết quả đọc ở lượt gửi (`teptruoc`). `<mã cuộc>/_luot/<mã lượt>`: tệp rỗng, để xóa hẳn cuộc thì
   xóa được cả thư mục lượt (dòng việc nền chỉ giữ 24 giờ – QĐ348).
 - Cuộc ở mục Đã xóa còn đủ tệp; xóa hẳn cuộc, tua lại thì hết tệp của đúng cuộc, đúng tin.
+- T1210-16 (QĐ1119, QĐ1120): nhãn tệp (`tep_json`) hỏng thì chuông báo chủ cuộc, mỗi tệp 01 lần (`con_hong`, `thongbao.quet_tep_hong`);
+  máy không tự xóa cuộc, tin.
 """
 import hashlib
 import json
@@ -14,6 +16,7 @@ import re
 import secrets
 import shutil
 import time
+import unicodedata
 from pathlib import Path
 
 from maychu.dulieu import ketnoi
@@ -149,8 +152,12 @@ def xoa_cuoc(cuoc: str, thumuc: Path | None = None) -> None:
     """Xóa mọi tệp của cuộc: thư mục lượt trước, chỗ giữ sau. Lỗi → ném lỗi, gọi lại thì làm tiếp phần còn sót."""
     g = cho(cuoc, None, thumuc)
     for m in (list((g / LUOT).iterdir()) if (g / LUOT).is_dir() else []):
-        _xoa(loidan.thumuc_luot(m.name, thumuc))
-        _xoa(loidan.thumuc_duyet(m.name, thumuc))
+        try:
+            ds = loidan.thumuc_luot(m.name, thumuc), loidan.thumuc_duyet(m.name, thumuc)
+        except ValueError:   # T1210-16: tên lượt hỏng không trỏ tới thư mục nào, vẫn xóa hết cuộc
+            continue
+        for d in ds:
+            _xoa(d)
     _xoa(g)
 
 
@@ -184,7 +191,7 @@ def _giu_bu(hang: list, thumuc) -> tuple[int, int]:
     cn = ketnoi.mo("Viecnen", thumuc)
     try:
         luot_tin = {t: m for m, t in cn.execute("SELECT id, json_extract(ketqua_json, '$.tin_hoi_id') FROM viecnen WHERE loai = ?"
-                                                " AND ketqua_json IS NOT NULL ORDER BY tao_luc DESC", (luot.LOAI,))}
+                                                " AND json_valid(ketqua_json) ORDER BY tao_luc DESC", (luot.LOAI,))}
     finally:
         cn.close()
     so = loi = 0
@@ -204,12 +211,107 @@ def _giu_bu(hang: list, thumuc) -> tuple[int, int]:
                 if p and _dung_ma(p, t["ma_tep"]):
                     dat(p, cho(cuoc, tin, thumuc) / p.name)
                     so += 1
-            except (KeyError, ValueError):
+            except (KeyError, ValueError, TypeError):
                 continue
             except OSError:
                 loi += 1
                 log.warning("Chưa giữ được tệp của cuộc trò chuyện, vòng sau giữ bù", exc_info=True)
     return so, loi
+
+
+# ---------------- T1210-16 (QĐ1119, QĐ1120): nhãn tệp hỏng ----------------
+CA = "ca"   # cả danh sách tệp của tin hỏng, không đếm được từng tệp
+_CAU_TIN = ("SELECT id, hoithoai_id, vai, tep_json, phu_json, luc FROM tinnhan WHERE tep_json IS NOT NULL AND vai IN ('nguoi', 'ai')"
+            "{} ORDER BY luc, rowid")
+_CAU_CUOC = "SELECT id, nguoidung_id, tieude, trangthai FROM hoithoai"
+
+
+def _ten(t) -> str | None:
+    """Tên hiện (phần cuối) của 01 mục trong `tep_json`; thiếu, trống → None."""
+    ten = t.get("ten") if isinstance(t, dict) else None
+    ten = re.split(r"[\\/]", ten)[-1].strip() if isinstance(ten, str) else ""
+    return unicodedata.normalize("NFC", ten) if re.search(r"\w", ten) else None
+
+
+def _da_cat(cuoc: str, tin: str, ten: str, thumuc) -> bool:
+    try:
+        os.stat(cho(cuoc, tin, thumuc) / ten)
+        return True
+    except (FileNotFoundError, NotADirectoryError, ValueError):
+        return False   # ổ bận → ném OSError: chưa rõ thì không báo, không đóng
+
+
+def _luot_doc_duoc(phu) -> bool:
+    try:
+        loidan.thumuc_luot(json.loads(phu)["luot_goc"])
+        return True
+    except (ValueError, TypeError, LookupError):
+        return False
+
+
+def nhan_tin(cuoc: str, tin: str, vai: str, tj, phu, thumuc: Path | None = None) -> tuple[dict, set]:
+    """Xét nhãn tệp của 01 tin → ({thứ tự | CA: tên | None} nhãn hỏng, {tên} nhãn lành). Chỉ xét nhãn: nhãn lành mà tệp không còn
+    (hết hạn trước 0.12.10, khôi phục sao lưu) không phải hỏng."""
+    from maychu.hethong.mohinh import trochuyen
+    try:
+        ds = json.loads(tj)
+    except (ValueError, TypeError):
+        ds = None
+    if not isinstance(ds, list) or not ds:
+        return {CA: None}, set()
+    hong, lanh = {}, set()
+    for i, t in enumerate(ds):
+        ten = _ten(t)
+        if ten is None:
+            xau = True
+        elif vai == "ai":
+            xau = trochuyen._tep_trong(Path("_"), t["ten"]) is None or \
+                not (_luot_doc_duoc(phu) or _da_cat(cuoc, tin, t["ten"], thumuc))
+        else:
+            xau = not (isinstance(t.get("ma_tep"), str) and _MA_TEP.fullmatch(t["ma_tep"]))
+        if xau:
+            hong[str(i)] = ten
+        else:
+            lanh.add(ten)
+    return hong, lanh
+
+
+def con_hong(hang: list, cuoc_tt: dict, moc: dict, thumuc: Path | None = None) -> dict:
+    """Các tệp nhãn hỏng còn phải báo: {(mã tin, thứ tự | CA): {ten, vai, luc, cuoc}}. `hang` theo `_CAU_TIN`, `cuoc_tt` = {mã cuộc:
+    (chủ, tên, trạng thái)}, `moc` = {(mã tin, thứ tự): (giờ, mã) của dòng báo đang mở}. Thôi báo khi cuộc ở mục Đã xóa, tin không
+    còn, nhãn lành lại, tin sau trong cuộc có tệp lành cùng tên; không biết tên thì khi có tệp lành gửi vào cuộc sau lúc báo."""
+    ra, theo = {}, {}
+    for r in hang:
+        if r[1] in cuoc_tt and cuoc_tt[r[1]][0] and cuoc_tt[r[1]][2] != "daxoa":
+            theo.setdefault(r[1], []).append(r)
+    for cuoc, ds in theo.items():
+        sau, gui = set(), ("", "")   # tên tệp lành ở các tin sau; lần gửi tệp lành gần nhất
+        for tin, _, vai, tj, phu, luc in reversed(ds):
+            hong, lanh = nhan_tin(cuoc, tin, vai, tj, phu, thumuc)
+            if lanh and vai == "nguoi":
+                gui = max(gui, ((luc or "")[:19], tin[:10]))   # cùng giây thì so mili giây ở 10 ký tự đầu của mã
+            for so, ten in hong.items():
+                if ten is None:
+                    m = moc.get((tin, so))
+                    het = bool(m) and gui > ((m[0] or "")[:19], m[1][:10])
+                else:
+                    het = ten in sau
+                if not het:
+                    ra[(tin, so)] = {"ten": ten, "vai": vai, "luc": luc, "cuoc": cuoc}
+            sau |= lanh
+    return ra
+
+
+def hong_dang_bao(moc: dict, cuoc: list[str], thumuc: Path | None = None) -> tuple[dict, dict]:
+    """Lúc mở chuông: (`con_hong`, {mã cuộc: (chủ, tên, trạng thái)}) của các cuộc có dòng báo đang mở."""
+    o = ",".join("?" * len(cuoc))
+    cn = ketnoi.mo("Bot", thumuc)
+    try:
+        tt = {r[0]: r[1:] for r in cn.execute(f"{_CAU_CUOC} WHERE id IN ({o})", cuoc)}
+        hang = cn.execute(_CAU_TIN.format(f" AND hoithoai_id IN ({o})"), cuoc).fetchall()
+    finally:
+        cn.close()
+    return con_hong(hang, tt, moc, thumuc), tt
 
 
 def dong_bo(thumuc: Path | None = None) -> dict:
@@ -221,14 +323,19 @@ def dong_bo(thumuc: Path | None = None) -> dict:
     cay = {c.name: [d.name for d in c.iterdir()] for c in goc.iterdir() if c.is_dir() and _MA.fullmatch(c.name)} if goc.is_dir() else {}
     cn = ketnoi.mo("Bot", thumuc)
     try:
-        song = {r[0] for r in cn.execute("SELECT id FROM hoithoai")}
-        hang = cn.execute("SELECT id, hoithoai_id, vai, tep_json, phu_json FROM tinnhan WHERE tep_json IS NOT NULL AND vai IN ('nguoi', 'ai')").fetchall()
+        song = {r[0]: r[1:] for r in cn.execute(_CAU_CUOC)}
+        hang = cn.execute(_CAU_TIN.format("")).fetchall()
     finally:
         cn.close()
-    so, loi = _giu_bu(hang, thumuc)
+    so, loi = _giu_bu([r[:5] for r in hang], thumuc)
     kq = {"giu": so, "xoa": 0, "loi": loi}
     if not song or antoan.dang_cho_kiem(thumuc):
         return kq
+    try:   # T1210-16: báo tệp nhãn hỏng; lỗi thì vẫn dọn
+        from maychu.hethong.giamsat import thongbao
+        thongbao.quet_tep_hong(lambda moc: con_hong(hang, song, moc, thumuc), thumuc)
+    except Exception:  # noqa: BLE001
+        log.warning("Chưa xét được nhãn tệp của cuộc trò chuyện, vòng sau xét lại", exc_info=True)
     tin_song, cu = {(r[1], r[0]) for r in hang}, time.time() - loidan.GIU_GIAY
     for cuoc, con in cay.items():
         try:
@@ -239,7 +346,11 @@ def dong_bo(thumuc: Path | None = None) -> dict:
             for d in con:
                 if d == LUOT:
                     for m in (goc / cuoc / LUOT).iterdir():
-                        if m.stat().st_mtime < cu and not loidan.thumuc_luot(m.name, thumuc).exists():
+                        try:
+                            con_tm = loidan.thumuc_luot(m.name, thumuc).exists()
+                        except ValueError:   # tên lượt hỏng: để lại tới khi xóa cuộc, vẫn dọn các tin khác
+                            continue
+                        if not con_tm and m.stat().st_mtime < cu:
                             m.unlink()
                 elif (cuoc, d) not in tin_song:
                     xoa_tin(cuoc, d, thumuc)
