@@ -229,6 +229,18 @@ class KiemAiTao(Chung, KiemTepAi):
         self.vong()
         self.assertEqual((self.bao(ng), self.dong()), ([], ["dadong"]))
 
+    def test_mat_ca_ten(self):
+        """Tệp AI tạo mất tên, mất cả danh sách: dòng đậm nêu giờ gửi, dòng dưới nhờ AI tạo lại (QĐ1126)."""
+        for ca in ('[{"ten": 3}]', "{hong"):
+            with self.subTest(ca):
+                ht, tin = self.tao(A)
+                ng, ten = self.chu(ht)
+                self.ghi("UPDATE tinnhan SET luc = '2026-12-26T09:15:00+07:00' WHERE id = ?", (tin,))
+                self.hong(tin, ca=ca)
+                self.vong()
+                self.assertEqual([(x["chu"], x["phu"]) for x in self.bao(ng) if x["cuoc"] == ht],
+                                 [(f"Không mở được tệp trong tin gửi 09:15{NB}ngày{NB}26/12/2026", PHU_AI.format(ten))])
+
     def test_phu_hong_ten_hong(self):
         ht, tin = self.tao(A)
         ng = self.chu(ht)[0]

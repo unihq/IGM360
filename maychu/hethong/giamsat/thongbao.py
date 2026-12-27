@@ -916,7 +916,7 @@ def _dong2(loai: str, khoa: str, d: dict | None = None, thumuc: Path | None = No
         return {"phu": CHU_HOC_BOQUA["tin2"].format(ten=_ten_bonao(khoa.split(":", 1)[1], thumuc), m=_dem((d or {}).get("giatri")))}
     if loai == "tep_hong":
         x = d["tep"]
-        return {"phu": CHU_TEP_HONG["phu_ai" if x["vai"] == "ai" and x["ten"] else "phu"].format(cuoc=d["cuoc_ten"]), "cuoc": x["cuoc"]}
+        return {"phu": CHU_TEP_HONG["phu_ai" if x["vai"] == "ai" else "phu"].format(cuoc=d["cuoc_ten"]), "cuoc": x["cuoc"]}
     if loai == "nap_trung":
         return {"phu": _ten_tep_lo(khoa.split(":", 1)[1], thumuc)}
     if loai == "token_truocsau":   # T10-14 dòng 2 (TẠM CHU_TS): Trò chuyện AI a → b token mỗi lượt (giảm x%) · Việc nền c → d (tăng y%)
