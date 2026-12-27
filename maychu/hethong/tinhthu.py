@@ -269,6 +269,42 @@ def _bo_nghia_cu(x, q: dict, dong: list, f: str, da_go: dict) -> list[dict]:
     return ra
 
 
+def _cho_chua_ro(x, kq: dict, dong: list) -> list[tuple[dict, list]]:
+    """Gõ để chờ ở "Sửa cách hiểu": số đã rõ của hàng vẫn ghi, chỉ phần chưa rõ nằm lại (QĐ956, QĐ1134, QĐ1138) → [(việc, các dòng)].
+    Câu gõ nói nghĩa cột, đơn vị của cột: cột đó; nói loại tiền, đơn vị, dấu số: các số tiền; không nói: các số câu còn hỏi đang nghi.
+    Chưa rõ shop, ngày, hoặc không còn gì chưa rõ: cả hàng."""
+    khoa = lambda k, d: (k["trang"], d["hang"], d["nhom"])
+    phan = {khoa(k, d): k["i"] for k, d in x.het}
+    ca = {khoa(k, d) for k, d in x.het if not x._shop_cua(d) or not tukiem._Kiem.ngay(d)}
+    nghi = [(x.khoa_cua(c), c["id"], tudogop.nghi(c)) for c in x.kq["cau"]]
+    ca = ca.union(*(ds for ds, _, y in nghi if y is None))
+    y_cot = [(t, c, h) for h, a in zip(kq["hieu"], kq["ap"]) if h["ma"] == "nghia_cot" or h["ma"] == "cach_doc" and a.get("cot") for t, c in a["cot"].items()]
+    y_tien = {z for h, a in zip(kq["hieu"], kq["ap"]) if h["ma"] == "cach_doc" and not a.get("cot") and {"tien", "he_so", "kieu_so"} & set(h) for z in a["dong"]}
+    bo = {(t, c) for t, c, h in y_cot if h.get("truong") == "khong_dung"}
+    ra: dict[str, tuple[dict, list]] = {}
+    for z in dong:
+        v, i = {}, f"{z[0]}:{phan.get(z)}"
+        if z in phan and z not in ca:
+            v = {f"cho_so:CH2:{i}:{c}": {"ma": "CH2", "so": [], "cot": [c]} for t, c, _ in y_cot if t == z[0] and (t, c) not in bo}
+            if z in y_tien:
+                v[f"cho_so:CH3:{i}"] = {"ma": "CH3", "so": sorted(tukiem.TIEN), "cot": []}
+            v = v or {f"cho_so:{j}": y for ds, j, y in nghi if z in ds and not (y["cot"] and {(z[0], c) for c in y["cot"]} <= bo)}
+        v = v or {"cho": PHAN}
+        ra.setdefault(repr(v), (v, []))[1].append(z)
+    return [*ra.values()]
+
+
+def _cho_ca_hang(truoc, x, ap: list) -> list | None:
+    """Áp xong mà hàng gõ để chờ không có số nào nằm lại (ô của cột vừa gõ để trống): hàng đó đã rõ hết, chờ cả hàng → việc theo dòng mới; không có hàng nào thế: None."""
+    hoi, cua, ra, het = {c["id"]: truoc.khoa_cua(c) for c in truoc.kq["cau"]}, {i: {*v} for i, v in x.kq["cho_cua"].items()}, [], set()
+    for a in ap:
+        ds, y = set(tudogop.mo(a["dong"])), [*tudogop.ds_cho_so(a["viec"])]
+        trong = {z for z in ds if not any(z in hoi.get(i, ()) or z in cua.get(i, ()) for i in y)} if y else set()
+        het |= trong
+        ra += [a | {"dong": tudogop.gon(ds - trong)}] if ds - trong or not trong else []
+    return [*ra, {"dong": tudogop.gon(het), "viec": {"cho": PHAN}}] if het else None
+
+
 def _ap(x, q: dict, pv: dict, kq: dict, ct_nay: list) -> tuple[list, list, dict, list, object]:
     """Các thao tác đã kiểm → (việc theo dòng, loại tiền và đơn vị theo dòng, câu trả lời của máy, chỗ sửa cách tách, nút cho phần còn lại)."""
     ra, doc, tl, ct, nut, ten = [], [], {}, [], None, {}
@@ -325,6 +361,8 @@ def _ap(x, q: dict, pv: dict, kq: dict, ct_nay: list) -> tuple[list, list, dict,
                     tl[c["id"]] = {"chon": "de_cho"}
                 elif ds:
                     ra.append({"dong": tudogop.gon(ds), "viec": {f"cho_so:{c['id']}": nghi}})
+        elif ma == "de_cho" and q["ma"] == PHAN:
+            ra += [{"dong": tudogop.gon(ds), "viec": v} for v, ds in _cho_chua_ro(x, kq, a["dong"])]
         elif ma == "de_cho":
             viec = {"cho": q["ma"]}
         elif ma == "cach_doc" and "ky_dai" in h:
@@ -694,7 +732,8 @@ def thu(tinh, xem, q: dict, truoc, traloi: dict, bi_danh: dict | None, goc: str,
         doc = [a if any(f.endswith(":rieng") or f.startswith("he_so:cot:") and v[1] == "rieng" for f, v in a["viec"].items()) else a | {"ca": True} for a in doc]
     cach = lambda **k: {"chon": xemso.TU_DO, "them": None, "td": [*((traloi.get(tudogop.SUA) or {}).get("td") or ()), {"id": ma, "stt": stt} | k | dau]}
     if la_phan := q["ma"] == PHAN:
-        moi = traloi | {tudogop.SUA: cach(ap=[*ap, *_ca_hang(truoc, doc)], ct=ct, cau=None, phan=q["phan"])}
+        sua = lambda: traloi | {tudogop.SUA: cach(ap=[*ap, *_ca_hang(truoc, doc)], ct=ct, cau=None, phan=q["phan"])}
+        moi = sua()
     elif "cung" in q:
         moi, js, nut_cua, roi, ct = _ap_cung(truoc, q, traloi, tinh, xem, cach, {"id": ma, "stt": stt}, ap, doc, tl, ct, nut)
         doc = [*doc, *roi]
@@ -733,6 +772,11 @@ def thu(tinh, xem, q: dict, truoc, traloi: dict, bi_danh: dict | None, goc: str,
         js, nut_cua = [i], [i]
     r = tinh(moi)
     x = xem(r)
+    if la_phan and (ap_ca := _cho_ca_hang(truoc, x, ap)):
+        ap = ap_ca
+        moi = sua()
+        r = tinh(moi)
+        x = xem(r)
     if nut is not None and (cac := [y for y in x.kq["cau"] if y["id"] in nut_cua and y["id"] in r["traloi"]]):                 # phần chưa thao tác nào nói tới: như bấm nút trên câu còn lại
         for con in cac:
             c = x.cau(con)
