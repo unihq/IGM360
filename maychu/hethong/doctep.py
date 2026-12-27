@@ -795,6 +795,8 @@ def tra_loi(lo: str, cau: str, chon, them, p: dict, thumuc: Path | None = None, 
         ra = luu_xem(lo, r[2], moi | (go[0] if go else {}), kq.get("lan", 0), p, thumuc, (go[1],) if go else ())
         congnap._f04("traloi", f"lô {lo}: {q['ma']}{'' if chon is not None else ' đổi lại'}", p, thumuc=thumuc)
         return ra
+    if chon is not None and not go and not nut:
+        kq["vua_bam"] = {i: tra[i] for i in cung if i in tra}          # vừa bấm mà ngay lượt này câu có thêm hàng: cũng là câu phải hỏi lại, không lưu
     if "::" in cau and not nut and not xemso.go_so(kq["traloi"].get(cau)) and tra.get(tudogop.SUA) == kq["traloi"].get(tudogop.SUA):            # câu của bước tự kiểm: đủ dữ liệu ở phần đã lưu
         truoc = _da_chep(tra)
         so = _tinh_lai(kq, tra, truoc, {i: x for i, x in kq["xong"].items() if i in truoc}, shop, lo, thumuc)
@@ -809,6 +811,11 @@ def tra_loi(lo: str, cau: str, chon, them, p: dict, thumuc: Path | None = None, 
             finally:
                 cn.close()
             nut["nho"]["so"] = tinhthu.so_doi(sau, so["traloi"], nut["id"], nut["truoc"])
+    if mat := [i for i, y in kq["traloi"].items() if y.get("td") and i != tudogop.SUA and i in tra and i not in so["traloi"]]:          # câu gõ nay phải hỏi lại: ý khác gõ cùng câu, dấu để chờ còn nguyên, như bấm Đổi (QĐ956)
+        for i in mat:
+            tra = _doi_y({j: y for j, y in tra.items() if j != i}, i, kq)
+        so = tinh_tu_tep(lo, kq | _hoi_lai(kq, so["traloi"]), tra, shop, p, thumuc)
+        moi = moi | {"goi": so["goi"], "goi_thu": so["goi_thu"]}
     ra = luu_xem(lo, r[2], moi | _phan_luu(so, kq, shop), kq.get("lan", 0), p, thumuc)
     congnap._f04("traloi", f"lô {lo}: {q['ma']}{'' if chon is not None else ' đổi lại'}", p, ketqua="dat", thumuc=thumuc)
     return ra
@@ -886,7 +893,7 @@ def bo_nhap(lo: str, p: dict, thumuc: Path | None = None) -> dict:
     tl, shop = _tl_ghi(kq, luc), _shop(thumuc)
     cu = {"tl_cu": tl["tl_cu"], "ten_mo": tl.get("ten_mo") or []}
     so = tinh_tu_tep(lo, kq | cu, tl["traloi"], shop, p, thumuc)
-    luu_xem(lo, r[2], _phan_luu(so, kq, shop) | {"goi": so["goi"], "goi_thu": so["goi_thu"], "traloi": tl["traloi"]} | cu, kq.get("lan", 0), p, thumuc)
+    luu_xem(lo, r[2], _phan_luu(so, kq | {"traloi": tl["traloi"]}, shop) | {"goi": so["goi"], "goi_thu": so["goi_thu"], "traloi": tl["traloi"]} | cu, kq.get("lan", 0), p, thumuc)
     congnap._f04("bo_nhap", f"lô {lo}", p, thumuc=thumuc)
     chuong_trung(thumuc)
     return ket_qua(lo, p, thumuc)
@@ -894,7 +901,13 @@ def bo_nhap(lo: str, p: dict, thumuc: Path | None = None) -> dict:
 
 def _phan_luu(so: dict, kq: dict, shop: list[dict]) -> dict:
     """Phần của G02 đổi theo câu trả lời."""
-    return {"traloi": so["traloi"], "xong": so["xong"], "con": so["con"], "ly_do": "cho_chu" if so["con"] or kq.get("thieu") else "da_hieu", "lan": kq.get("lan", 0) + 1, "shop": _bam_shop(shop)}
+    return {"traloi": so["traloi"], "xong": so["xong"], "con": so["con"], "ly_do": "cho_chu" if so["con"] or kq.get("thieu") else "da_hieu", "lan": kq.get("lan", 0) + 1, "shop": _bam_shop(shop)} | _hoi_lai(kq, so["traloi"])
+
+
+def _hoi_lai(kq: dict, nay: dict) -> dict:
+    """Câu người nạp đã trả lời mà nay phải hỏi lại (thêm hàng, đổi số): máy không tự trả lời thay, như câu người nạp bấm Đổi (QĐ935)."""
+    mat = sorted(i for i, x in ((kq.get("traloi") or {}) | (kq.get("vua_bam") or {})).items() if x.get("boi") != "ai" and i not in nay and i != tudogop.SUA)
+    return {"tra_loi": (kq.get("tra_loi") or {}) | xemso.mo_lai(kq.get("tra_loi"), mat)} if mat else {}
 
 
 def tinh_tu_tep(lo: str, kq: dict, traloi: dict, shop: list[dict], p: dict, thumuc) -> dict:
@@ -1182,6 +1195,7 @@ def _xong(so: dict, thieu: list, kq: dict) -> str:
     for i in go(kq.get("traloi") or {}) - go(so["traloi"]):
         if i in (kq.get("tudo") or {}):
             kq["tudo"][i]["mat"] = True           # sửa cách hiểu của phần nay AI tách khác: không áp được nữa, báo người nạp gõ lại
+    kq.update(_hoi_lai(kq, so["traloi"]))
     kq.update({k: so[k] for k in ("goi", "goi_thu", "traloi", "xong", "con")},
               cau=[_vua(q) for q in so["so"]["cau"]], bao=[_vua(q) for q in so["so"]["bao"]])
     return "cho_chu" if thieu or kq["con"] else "da_hieu"       # AI có câu muốn hỏi mà máy không thấy gì phải hỏi thì không chặn

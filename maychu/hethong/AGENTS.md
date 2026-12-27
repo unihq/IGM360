@@ -7,6 +7,7 @@ Tệp này dùng cho `caidat`, `nhatky`, `giong` (không có tệp riêng, QĐ26
 Phần hệ thống: cập nhật (`capnhat.py`), an toàn cập nhật và quay về (`antoan.py`), tiến độ 08 bước (`tiendo.py`), thông số P01 (`caidat/thongso.py`), tên miền riêng (`caidat/tenmien.py`), nhật ký thao tác F04 (`nhatky`), giọng đọc câu trả lời (`giong/doc.py`, 0.11.0 T10-10a). 
 
 - Nạp tệp: `congnap.py` (nhận tệp), `loaitep.py` (nhận loại thật), `doctep.py` (đọc hiểu 01 lô), `bocuc.py` (nhớ bố cục đã xác nhận), `xemso.py` (số sẽ ghi, câu hỏi), `caugo.py` và `tinhthu.py` (câu trả lời gõ tự do, tính thử), `napghi.py` (bấm ghi, loại bỏ lô), `ghiso.py` (so và ghi số).
+- Câu trả lời khi tính lại: câu người nạp đã trả lời, đã để chờ mà nay phải hỏi lại thì `doctep._hoi_lai` đánh dấu, máy không tự trả lời thay (QĐ935, QĐ1124); không thêm lượt tính ở bước tính thử câu gõ.
 - Báo cáo: `baocao.py` (số màn điều hành), `nguonso.py` (chọn nguồn số của kỳ), `donggoc.py` (từ 01 số về dòng gốc), `tygia.py` (tỷ giá).
 
 Thư mục con có tệp riêng: `kekhoa`, `taikhoan`, `mohinh`, `giamsat`.
