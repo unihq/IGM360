@@ -6,12 +6,12 @@ from pathlib import Path
 from kiemthu.ban0129 import test_t129m4_man04 as man04
 
 GOC = Path(__file__).resolve().parents[2] / "maychu/web/giaodien"
-BANG = """const mo = (lop, tong, rong) => { const them = [], ngang = [], o = {n: ['1.234.567,80\\u00a0MYR · 9.876\\u00a0VND', 'Kho\\u00a0hàng']}, chu = c => ({textContent: c, dataset: {}}), dau = ['Ghi vào', 'Hàng', 'Quảng cáo GMV Max'].map(chu), hang = [0, 1].map(() => ({children: ['a', '1', '2'].map(chu)}));
-  const k = {clientWidth: 300, classList: {add: x => ngang.push(x)}}, t = {className: lop, parentElement: k, classList: {add: x => them.push(x), contains: x => lop.split(' ').includes(x)}, getBoundingClientRect: () => ({width: rong[Math.min(them.length, rong.length - 1)]}),
+BANG = """const mo = (lop, tong, rong, dataset = {}) => { const them = [], ngang = [], o = {n: ['1.234.567,80\\u00a0MYR · 9.876\\u00a0VND', 'Kho\\u00a0hàng']}, chu = c => ({textContent: c, dataset: {}}), dau = ['Ghi vào', 'Hàng', 'Quảng cáo GMV Max'].map(chu), hang = [0, 1].map(() => ({children: ['a', '1', '2'].map(chu)}));
+  const k = {clientWidth: 300, classList: {add: x => ngang.push(x)}}, t = {className: lop, dataset, parentElement: k, classList: {add: x => them.push(x), contains: x => lop.split(' ').includes(x)}, getBoundingClientRect: () => ({width: rong[Math.min(them.length, rong.length - 1)]}),
     querySelector: x => x === 'tr.c' && tong ? hang[1] : null, querySelectorAll: x => x === 'th' ? dau : x === 'tbody tr' ? hang : [o]};
   let i; getComputedStyle = () => ({paddingLeft: '10px', paddingRight: '10px'}); document.createTreeWalker = x => (i = 0, {get currentNode() { return {get data() { return x.n[i - 1]; }, set data(v) { x.n[i - 1] = v; }}; }, nextNode: () => ++i <= x.n.length});
   cnaBangVua({querySelectorAll: () => [t]}); return [them, ngang, o.n, hang.map(h => h.children.map(x => x.dataset.t || ''))]; }, R = [390, 380, 370, 360, 360];
-console.log(JSON.stringify({tong: [[280], [290, 280], R].map(r => mo('cna-bg td', 1, r)), le: [[280], [290, 280], [330, 310, 280], R].map(r => mo('cna-bg td', 0, r)), so: [[280], [290, 280], [330, 310, 280], R].map(r => mo('cna-bg dc', 0, r))}));"""
+console.log(JSON.stringify({tong: [[280], [290, 280], R].map(r => mo('cna-bg td', 1, r)), le: [[280], [290, 280], [330, 310, 280], R].map(r => mo('cna-bg td', 0, r)), so: [[280], [290, 280], [330, 310, 280], R].map(r => mo('cna-bg dc', 0, r)), dt: [[280], [290, 280], [330, 310, 280], R].map(r => mo('cna-bg dc', 0, r, {khoi: ''}))}));"""
 
 
 class KiemHinh(unittest.TestCase):
@@ -19,17 +19,23 @@ class KiemHinh(unittest.TestCase):
         self.css, self.js = ((GOC / t).read_text(encoding="utf-8") for t in ("index.html", "app.js"))
 
     def test_bang_rong_hon_the(self):
-        """Bảng vừa thẻ thì giữ nguyên; rộng hơn thì từng bước, loại tiền chỉ xuống dòng từ bước 02; còn rộng thì bảng "AI hiểu là" xếp khối (QĐ1122), bảng so số cuộn trong ô."""
+        """Bảng vừa thẻ thì giữ nguyên; rộng hơn thì từng bước, loại tiền chỉ xuống dòng từ bước 02; còn rộng thì bảng "AI hiểu là" (QĐ1122), bảng "Đối chiếu tổng tháng" (QĐ1123) xếp khối, bảng so tháng trước cuộn trong ô."""
         kq = man04.ve({}, viec=BANG)
         goc, doi = ["1.234.567,80\u00a0MYR · 9.876\u00a0VND", "Kho\u00a0hàng"], ["1.234.567,80 MYR · 9.876 VND", "Kho\u00a0hàng"]
         trong, nhan = [["", "", ""]] * 2, [["", "Hàng", "Quảng cáo GMV\u00a0Max"]] * 2      # hàng thứ 02 là hàng Tổng
         self.assertEqual(kq["tong"], [[[], [], goc, trong], [["vua1"], [], goc, trong], [["vua1", "khoi"], [], goc, nhan]])
         dau = [[[], [], goc, trong], [["vua1"], [], goc, trong], [["vua1", "vua2"], [], doi, trong]]
         self.assertEqual(kq["le"], [*dau, [["vua1", "vua2", "vua3", "khoi"], [], doi, nhan]])
+        self.assertEqual(kq["dt"], kq["le"])
         self.assertEqual(kq["so"], [*dau, [["vua1", "vua2", "vua3"], ["cna-ngang"], doi, trong]])
 
+    def test_chi_bang_doi_chieu_tong_xep_khoi(self):
+        ham = lambda ten: self.js[self.js.index("function " + ten):].split("\nfunction ", 1)[0]
+        self.assertIn('<table class="cna-bg dc" data-khoi>', ham("cnaDoi("))
+        self.assertIn('<table class="cna-bg dc">', ham("cnaThang("))
+
     def test_luat_hinh_cua_khoi(self):
-        luat = dict(re.findall(r"\.cna \.cna-bg\.td\.khoi ([^{},]+)\{([^}]*)\}", self.css))
+        luat = dict(re.findall(r"\.cna \.cna-bg\.khoi:is\(\.td,\.dc\) ([^{},]+)\{([^}]*)\}", self.css))
         self.assertIn("display:none", luat["thead"])
         self.assertIn("content:attr(data-t)", luat["td[data-t]::before"])
         self.assertIn("display:none", luat["td:empty"])      # ô trống ở hàng Tổng không thành dòng trơ
