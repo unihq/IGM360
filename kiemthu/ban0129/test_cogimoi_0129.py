@@ -1,12 +1,15 @@
 """Bài kiểm chữ "Có gì mới" bản 0.12.9: 01 dòng Tóm tắt, 11 dòng nội dung đúng chữ đã duyệt (QĐ994, QĐ1011).
 12 dòng đã duyệt (QĐ994, QĐ1011, QĐ1015): trước khi cập nhật còn soát từng dòng trên bản ghép cuối, dòng nào đổi thì đổi ở THAYDOI.md và ở đây. VERSION lên cùng lúc đóng bản, không nằm ở bài này.
 """
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
+MOC_0129 = "b5dd689"   # main 0.12.9; bản 0.12.10 kiểm ở kiemthu/ban01210/test_dongban_01210.py
 TOMTAT = 'AI đọc sổ bán hàng, ra báo cáo'
 DONG = [
     'Nạp sổ bán hàng Excel, CSV ở Cổng nạp: AI tách doanh số, số đơn, quảng cáo, hủy, hoàn theo từng shop, từng ngày. Xem lại rồi bấm "Ghi và xem báo cáo".',
@@ -23,9 +26,17 @@ DONG = [
 ]
 
 
+def doc_moc(tc, tep):
+    r = subprocess.run(["git", "show", MOC_0129 + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        tc.skipTest("máy chạy không có commit mốc " + MOC_0129)
+    return r.stdout
+
+
+@unittest.skipUnless(shutil.which("git"), "máy không có git")
 class CoGiMoi0129(unittest.TestCase):
     def test_dung_chu_da_duyet(self):
-        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        ds = capnhat.phan_tich_thaydoi(doc_moc(self, "THAYDOI.md"))
         self.assertEqual([m["ban"] for m in ds[:2]], ["0.12.9", "0.12.8"])   # mục mới nhất đứng đầu
         muc = ds[0]
         self.assertIs(muc["nang_dulieu"], True)
