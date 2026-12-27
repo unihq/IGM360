@@ -550,7 +550,7 @@ def them(ten: str, dl: dict, nguoi: dict) -> dict:
     if ten == GIAVON:
         return them_giavon(dl, nguoi)
     bang, rong, loigo, tungay = DM.get(ten) or (bang_cua(ten),)
-    duoc = tuple(c for c in (*loigo, *tungay) if c not in ("tinhtrang", "ngay_nghiviec")) + ("hieuluc_tu",)
+    duoc = (*loigo, *tungay, "hieuluc_tu")
     if ten == "nhanvien":
         duoc += ("nguoi_id",)
     dl = dict(dl or {})
@@ -567,6 +567,8 @@ def them(ten: str, dl: dict, nguoi: dict) -> dict:
             dong["hieuluc_tu"] = _ngay(dong["hieuluc_tu"], "sai_truong") if dong.get("hieuluc_tu") else muigio.hom_nay()
             if ten == "shop":
                 _shop_trung(cn, dong)
+            if dong.get("tinhtrang", "") is None:   # để trống thì theo mặc định của bảng, "Đang làm" (QĐ1129)
+                del dong["tinhtrang"]
             _hoi_ten(cn, bang, dong["ten"], da_hoi)
             if ten == "nhanvien":   # CDA L3 (QĐ108, QĐ98): chọn hoặc tạo A18 trong cùng giao dịch, `nguoi_id` bắt buộc
                 if dong.get("nguoi_id"):
