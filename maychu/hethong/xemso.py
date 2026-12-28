@@ -33,6 +33,7 @@ CAN_MAY = ("nho", "khai", "tep")      # máy tự trả lời theo: lần trư�
 GO_DU, GO_THEO, GO_GIU, GO_DOI = NUT_GO = ("go_du", "go_theo", "go_giu", "go_doi")          # nút trả lời câu hỏi lại số đã gõ: đủ đơn vị, theo đơn vị của cột; giữ chỉ số đã nói, theo nghĩa mới của cột
 TU_DO = "tudo"          # `chon` của câu trả lời bằng câu gõ tự do; còn dòng chưa nói tới mà bấm nút thì `chon` là mã nút, phần câu gõ giữ ở `td`
 KHO, STT_KHO = "kho", -1       # số gõ thay ở tệp trước, máy tự dùng lại: đứng trước mọi câu gõ của tệp này
+GIU_TRANG = "TD::trang"          # {id câu: các trang nằm lại theo câu đó} trong câu trả lời dạng của máy
 MO_LAI = "nho:mo"       # các câu người nạp đã mở lại: máy không tự trả lời nữa
 PHAN_DONG = ("dong", "hoi_dong", "cho_dong", "bo_dong")
 NGAY_CHO = 100          # số ngày nêu tên ở phần báo hàng để chờ; `so_ngay` luôn đếm đủ
@@ -137,6 +138,8 @@ def tra_loi_may(nho: dict | None, tl: dict | None) -> dict:
             goc, _, _ = i.rpartition(":qh")
             ra[f"{goc}:{them['cot']}"], chon = {"chon": chon}, "dung"
         ra[i] = {"chon": chon} | ({"them": them} if chon == "theo_shop" else {}) | ({"nho": x["nho"]} if x.get("nho") else {}) | ({"boi": "ai"} if x.get("boi") == "ai" else {})
+    if giu := {i: x["giu_trang"] for i, x in (tl or {}).items() if x.get("giu_trang")}:
+        ra[GIU_TRANG] = {"trang": giu}
     return ra
 
 
@@ -216,6 +219,7 @@ class _Xem:
                 d["shop_tep"] = ten[z]
                 d["shop_doi"], d["shop_moi"] = (self._shop_theo(ten[z]) or {}).get("ma") != s[0], s[0]
         self.kq = tukiem.kiem_so(self.goc, shop, so_cu, tl, hom_nay)
+        self._giu_trang()
         nhan = {id(d) for k in self.kq["khoi"] for d in k["dong"]}
         self.nhan = [(k, d) for k, d in self.het if id(d) in nhan]
         hoi = {id(d) for d in self.kq["dang_hoi"]} | {id(d) for k in self.goc["khoi"] for d in k["hoi_dong"]}
@@ -229,6 +233,16 @@ class _Xem:
             ds = self._khoa[id(q)] = frozenset(self.khoa_cua(q))
             self._khoa_ma[q["id"]] = self._khoa_ma.get(q["id"], frozenset()) | ds
         self._dem_khoa = Counter(x for ds in self._khoa_ma.values() for x in ds)            # mỗi dòng đang thuộc mấy câu
+
+    def _giu_trang(self) -> None:
+        """Câu đã gõ mà AI lỗi, chưa hiểu có thể nói tới mọi hàng của trang đang hỏi: cả trang nằm lại, thuộc câu đó; trang khác vẫn ghi (QĐ1158). Câu hỏi khác của trang giữ nguyên."""
+        for i, ds in (self.tl.get(GIU_TRANG) or {}).get("trang", {}).items():
+            giu = {(k["trang"], d["hang"], d["nhom"]) for k in self.kq["khoi"] if k["trang"] in ds for d in k["dong"]}
+            for k in self.kq["khoi"]:
+                if k["trang"] in ds:
+                    k["cho_dong"], k["dong"] = [*k["cho_dong"], *k["dong"]], []
+            self.kq["cho"] = [*self.kq["cho"], *giu]
+            self.kq["cho_cua"] = self.kq["cho_cua"] | {i: {*self.kq["cho_cua"].get(i, ()), *giu}}
 
     def _tieu(self, trang: str, cot, hang=()) -> str | None:
         """Tiêu đề của cột; 01 trang có nhiều bảng thì lấy của bảng chứa hàng đang nói tới."""
@@ -1587,7 +1601,7 @@ def _nhan(x: _Xem, cau: list, traloi: dict, dung: dict, xong: dict, giu: dict | 
         if t and t.get("td"):
             if q["id"] not in dung:
                 if cung_hoi(t["dau0"], c["dau"]):
-                    dung[q["id"]] = {"chon": TU_DO, "them": None, "boi": "nguoi", "dau0": t["dau0"], "td": t["td"], "cua": tudogop.gon(x.khoa_cua(q)), "cua_cot": sorted(cot_cau(q))} | ({"cung": t["cung"]} if t.get("cung") else {}) | kem(q)
+                    dung[q["id"]] = {"chon": TU_DO, "them": None, "boi": "nguoi", "dau0": t["dau0"], "td": t["td"], "cua": tudogop.gon(x.khoa_cua(q)), "cua_cot": sorted(cot_cau(q))} | {k: t[k] for k in ("cung", "giu_trang") if t.get(k)} | kem(q)
                     xong[q["id"]], bac = c, _bac(q)
             elif cung_hoi(t.get("dau"), c["dau"]) and (y := kiem_chon(c, t["chon"], t.get("them"))):
                 dung[q["id"]], bac = dung[q["id"]] | y | {"dau": t["dau"]}, _bac(q)
@@ -1600,7 +1614,7 @@ def _nhan(x: _Xem, cau: list, traloi: dict, dung: dict, xong: dict, giu: dict | 
         if not t or khac:
             t = x.tu_biet(q, c)
         if t and (y := t if t.get("boi") == "ai" else kiem_chon(c, t["chon"], t.get("them"))):
-            dung[q["id"]], xong[q["id"]], bac = y | {k: t[k] for k in ("boi", "can", "nho", "cho_ct", "goc", "cung") if k in t} | ({"shop_go": x.dau_go(q)} | ({} if t.get("boi") == "ai" else {"shop_co": t.get("shop_co") or x.shop_co(q)}) if giu is not None and q["ma"] in ("CH3", "CH14") else {}) | {"dau": t.get("dau") or c["dau"]} | (kem(q) if y is not t else {}), c, _bac(q)
+            dung[q["id"]], xong[q["id"]], bac = y | {k: t[k] for k in ("boi", "can", "nho", "cho_ct", "goc", "cung", "giu_trang") if k in t} | ({"shop_go": x.dau_go(q)} | ({} if t.get("boi") == "ai" else {"shop_co": t.get("shop_co") or x.shop_co(q)}) if giu is not None and q["ma"] in ("CH3", "CH14") else {}) | {"dau": t.get("dau") or c["dau"]} | (kem(q) if y is not t else {}), c, _bac(q)
             if q["ma"] == "CH2":             # chọn cột này là số gì làm đổi lựa chọn của cột khác: nhận từng câu
                 break
     return bac is not None

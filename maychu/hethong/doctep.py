@@ -317,7 +317,7 @@ def ket_qua(lo: str, p: dict, thumuc: Path | None = None, sua: dict | None = Non
     shop = _shop(thumuc)
     nhap = t == "da_ghi" and _co_nhap(kq, ra["da_ghi"]["luc"])
     x = None
-    if t != "da_ghi" and not (cu := _het_dung(kq, shop, lo, thumuc)):
+    if t != "da_ghi" and not (cu := _het_dung(kq, shop, lo, thumuc) | _bo_do(kq)):
         x = _xem(kq, shop, ten, dinhdang, lo, thumuc, False)
         cu = _doc_lech(kq["traloi"], x["cau"])
     if t != "da_ghi" and cu:
@@ -474,6 +474,29 @@ def _het_dung(kq: dict, shop: list[dict], lo: str, thumuc) -> set[str]:
         if any(not (co.get(s) or {}).get("co") for s in can - {*x.get("cho_ct", ())}) or any((co.get(s) or {}).get("so_ngay", 0) < tukiem.NGAY_SO_CU for s in khai):
             ra.add(i)
     return ra
+
+
+def cau_do(kq: dict) -> list[dict]:
+    """Các câu đã gõ mà chưa áp dụng của lô: câu vừa gõ, rồi chuỗi hỏi – đáp dở của câu hỏi, phần khác."""
+    return [d for d in (cau_go(kq), *(kq.get("tudo_cho") or {}).values()) if d]
+
+
+def _bo_do(kq: dict) -> set[str]:
+    """Các câu bản trước nhận "để chờ" khi câu đã gõ ở đó chưa áp dụng: hỏi lại, để số không ghi trái câu đã gõ."""
+    return {d["cau"] for d in cau_do(kq) if (t := kq["traloi"].get(d["cau"])) and t["chon"] == "de_cho" and not t.get("giu_trang")}
+
+
+def _trang_giu(kq: dict, cung: list, do: list[dict], shop: list[dict], ten: str, dinhdang: str, lo: str, thumuc) -> list[str]:
+    """Để chờ các câu `cung` khi câu đã gõ ở đó (`do`) chưa áp dụng → các trang phải nằm lại cả; rỗng = chưa nhận: đang chờ người nạp áp dụng, đáp AI, hoặc ngoài trang đó không còn số đã rõ."""
+    if any(d["trangthai"] != "loi" for d in do):
+        return []
+    cn = ketnoi.mo("Dulieu_Chinh", thumuc)
+    try:
+        x = dung_xem(cn, kq, shop, ten, dinhdang, lo, thumuc).x
+    finally:
+        cn.close()
+    trang = {z[0] for q in x.kq["cau"] if q["id"] in cung for z in x.khoa_cua(q)}
+    return sorted(trang) if trang and any(k["trang"] not in trang and d["so"] for k, d in x.nhan) else []
 
 
 def _y_ai(kq: dict, q: dict) -> dict | None:
@@ -743,6 +766,11 @@ def tra_loi(lo: str, cau: str, chon, them, p: dict, thumuc: Path | None = None, 
         moi = xemso.kiem_chon(q, chon, them)
         if not moi:
             raise LoiNap(422, "chon_la")
+        giu = {}
+        if chon == "de_cho" and not go and (do := [d for d in cau_do(kq) if d["cau"] in cung]):
+            giu = {"giu_trang": _trang_giu(kq, cung, do, shop, ten, dinhdang, lo, thumuc)}
+            if not giu["giu_trang"]:
+                return ket_qua(lo, p, thumuc)
         if chon in xemso.NUT_GO:
             if not nay:                # đã trả lời: mở lại câu đó rồi trả lời lại, vì câu trả lời cũ đã đổi chính các số đang hỏi
                 tra_loi(lo, cau, None, None, p, thumuc, ca=True)
@@ -768,9 +796,9 @@ def tra_loi(lo: str, cau: str, chon, them, p: dict, thumuc: Path | None = None, 
                 tra = _doi_y(tra, i, kq)
         if len(cung) > 1:
             rieng = lambda t: {k: t[k] for k in ("td", "dau0")} if "td" in moi and t.get("td") else {}          # câu gõ trước mới nói một phần: mỗi câu giữ phần của mình
-            tra |= {i: moi | rieng(kq["traloi"].get(i) or {}) | {"cung": cung, "dau": q["dau_cung"][i] if nay else kq["xong"][i]["dau"]} for i in cung}
+            tra |= {i: moi | rieng(kq["traloi"].get(i) or {}) | {"cung": cung, "dau": q["dau_cung"][i] if nay else kq["xong"][i]["dau"]} | giu for i in cung}
         else:
-            tra[cau] = moi | dau
+            tra[cau] = moi | dau | giu
     else:                 # người nạp mở lại câu: máy không tự trả lời câu đó nữa
         nho = kq.get("tra_loi") or {}
         cuoi = None if ca else _bo_lan_cuoi({i: kq["traloi"].get(i) or {} for i in cung})

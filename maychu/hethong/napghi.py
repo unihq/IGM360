@@ -83,7 +83,7 @@ def _ghi(lo: str, dau_xem: str | None, ghi_lai: bool, p: dict, thumuc) -> dict:
             raise LoiNap(409, "so_da_doi", {"xem": man})
     if not g or "dau_xem" not in man:
         raise LoiNap(409, "phai_doc_lai")
-    if any(q["traloi"] is None for q in man["cau"]):
+    if any(q["traloi"] is None for q in man["cau"]) or any(d["phan"] for d in doctep.cau_do(g[1])):          # kể cả "Sửa cách hiểu" gõ ở máy khác mà chưa áp dụng
         raise LoiNap(409, "con_cau_hoi")
     if "cho_xacnhan" in (man["trangthai"], man["nhap"]):
         raise LoiNap(403, "cho_xacnhan")
