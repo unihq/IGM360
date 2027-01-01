@@ -353,7 +353,8 @@ def ket_qua(lo: str, p: dict, thumuc: Path | None = None, sua: dict | None = Non
             t = cu.get(c["id"])
             if t and c.get("traloi") and any(t.get(k) != c["traloi"].get(k) for k in ("chon", "them")):
                 c["lan_truoc"] = {k: t.get(k) for k in ("chon", "them")}
-    ra["tudo"], ra["tudo_cho"] = _cau_go(cau_go(kq), hoi), [y for d in (kq.get("tudo_cho") or {}).values() if (y := _cau_go(d, hoi))]
+    go = hoi | {i for i, t in tl.items() if t.get("giu_trang")}          # trang đang nằm lại vì câu gõ chưa áp dụng: màn phải thấy câu đó, để người nạp bỏ hoặc gõ lại
+    ra["tudo"], ra["tudo_cho"] = _cau_go(cau_go(kq), go), [y for d in (kq.get("tudo_cho") or {}).values() if (y := _cau_go(d, go))]
     dung = {y["id"] for t in tl.values() for y in t.get("td") or ()}
     ra["da_go"] = {i: {"goc": y["goc"], "hieu": y["thaotac"]} | ({"so": xemso.so_trong_tep(kq["goi"], y["so"], x["o_lai"])} if y.get("so") else {}) for i, y in (kq.get("tudo") or {}).items() if i in dung}        # chữ người nạp đã gõ ở các câu đang dùng
     if mat := sum(bool(y.get("mat") and y["phan"]) for y in (kq.get("tudo") or {}).values()):      # câu gõ cho 01 câu hỏi thì câu đó đã hỏi lại

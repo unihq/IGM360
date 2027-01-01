@@ -254,6 +254,9 @@ def bo(lo: str, id_: str, p: dict, thumuc: Path | None = None) -> dict:
     _lay_ra(viec, kq, id_, thumuc)
     if (kq.get("tudo_dang") or {}).get("id") == id_:
         doctep._luu_lai(viec, {"tudo_dang": None}, None, thumuc, (id_,))
+        cau = kq["tudo_dang"]["cau"]
+        if (kq["traloi"].get(cau) or {}).get("giu_trang"):          # cả trang nằm lại chỉ vì câu này: câu đã bỏ thì hàng đã rõ của trang ghi được (QĐ1134)
+            return doctep.tra_loi(lo, cau, "de_cho", None, p, thumuc)
         return doctep.ket_qua(lo, p, thumuc)
     tra, hoi = dict(kq["traloi"]), {y["id"] for i, t in kq["traloi"].items() if i != tudogop.SUA for y in t.get("td") or ()}
     ds = (tra.pop(tudogop.SUA, None) or {}).get("td") or []

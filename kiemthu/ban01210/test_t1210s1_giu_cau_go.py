@@ -116,6 +116,30 @@ class KiemGiuCauGo(NenGop):
                 self.ghi(lo)
                 self.assertEqual(self.kho("gmv"), {("S2", NGAY[1]): 1031})
 
+    def test_de_cho_roi_xoa_chu_thi_ghi_phan_da_ro(self):
+        """Đã để cả trang chờ vì câu gõ chưa áp dụng: màn vẫn thấy câu đó và nút; xóa chữ rồi bấm nút thì bỏ câu, hàng đã rõ của trang ghi được."""
+        cau = "CH8::Tiệm X"
+        for tt_ in ("chua_hieu", "ai_loi"):
+            for da_ghi in (False, True):
+                with self.subTest(tt_, da_ghi=da_ghi):
+                    lo = self.moi(*HAI)
+                    t = self.go_(lo, tt_)
+                    m = self.bam_nut(lo)
+                    if da_ghi:
+                        self.ghi(lo)
+                        m = self.xem(lo)
+                    self.assertEqual(((m["tudo"] or {}).get("id"), m["duoc_ghi"]), (t["id"], True))
+                    q = next(q for q in m["cau"] if q["id"] == cau)
+                    i = str(next(i for i, c in enumerate(q["chon"]) if c["ma"] == "de_cho"))
+                    html = ve(m, doi=cau)
+                    self.assertIn(f'data-cna-chon="{i}"', html[html.index('class="cna-cx"'):])
+                    r = ve(m, viec=BAM, nut=[{"go": "", "k": "q:" + cau}, {"cnaCau": cau, "cnaChon": i}], tra=[[200, m | {"tudo": None}], [200, m | {"tudo": None}]])
+                    self.assertEqual([y[1].rsplit("/", 1)[1] for y in r["goi"]], ["bo", "traloi"])
+                    m = self.goi_tudo(lo, f"/{t['id']}/bo", {}).json()
+                    self.assertEqual([(y["tudo"], [z["so_dong"] for z in y["cho"]], y["duoc_ghi"]) for y in (m, self.bam_nut(lo))], [(None, [1], True)] * 2)
+                    self.ghi(lo, ghi_lai=da_ghi)
+                    self.assertEqual(self.kho("gmv"), {("S2", NGAY[0]): 700, ("S2", NGAY[1]): 1031})
+
     def test_giu_trang_roi_tra_loi_lai(self):
         """Để cả trang chờ rồi mở lại câu, chọn shop: mọi hàng của trang lại ghi được."""
         lo = self.moi(*HAI)

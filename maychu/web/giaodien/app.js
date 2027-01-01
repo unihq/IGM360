@@ -9744,7 +9744,7 @@ function cnaXn(d, q, so, kh) {
   return [dong, '']; }
 const cnaCxd = (c, k) => `<span class="cna-cxd">${cgnI('triangle-alert', 'var(--xem)')}<span>${cnaE(cnaC(k || 'cxn', {c}))}</span></span>`;
 function cnaCx(d, q) {   // nút "Ghi nhận phần đã rõ": chỉ hiện khi tệp còn số đã rõ để ghi (`con_ro`)
-  const i = q.chon.findIndex(x => x.ma === 'de_cho'); if (i < 0 || q.ma === 'CH12' && !q.dulieu.so_go || q.con_ro !== true || (q.traloi || {}).chon === 'de_cho') return ''; const [a, b] = cnaXn(d, (q.dulieu.cho_cot || []).length ? {...q, dulieu: {...q.dulieu, cho_cot: []}} : q);   // cột đã để chờ ở câu gõ trước không phải phần nút này để chờ
+  const i = q.chon.findIndex(x => x.ma === 'de_cho'); if (i < 0 || q.ma === 'CH12' && !q.dulieu.so_go || q.con_ro !== true || (q.traloi || {}).chon === 'de_cho' && !cnaTdMay(d, 'q:' + q.id)) return ''; const [a, b] = cnaXn(d, (q.dulieu.cho_cot || []).length ? {...q, dulieu: {...q.dulieu, cho_cot: []}} : q);   // cột đã để chờ ở câu gõ trước không phải phần nút này để chờ
   return `<div class="cna-cx"><button type="button" class="btn btn-phu" data-cna-cau="${esc(q.id)}" data-cna-chon="${i}">${cnaE(CHU_CNA.ghiRo)}</button>${cnaCxd(a)}${b ? `<em>${cnaE(b)}</em>` : ''}</div>`; }
 // ---- các phần đang chờ xác nhận: máy chủ đếm và gộp (`cho`), màn chỉ hiện; chân trang và danh sách lần nạp dùng chung 01 hàm chữ (QĐ955, QĐ957)
 function cnaChoChu(x) {
@@ -10170,7 +10170,7 @@ async function nutCna(t, d) {
   const v = CNA.v; if (!CNA.lo || !v) return false; const cau_ = id => (CNA.d.cau || []).find(q => q.id === id);
   if ('cnaLui' in d) { cnaLui(); return true; }
   if (CNA.ban) return Object.keys(d).some(k => k.startsWith('cna'));
-  if (d.cnaCau) { const q = cau_(d.cnaCau), x = q && q.chon[+d.cnaChon]; if (!x) return true; if (q.traloi && q.traloi.chon === x.ma && !(q.con_lai > 0) && q.traloi.boi !== 'ai' && !(x.ma === 'de_cho' && cnaConGo('q:' + q.id))) { v.doi = null; cnaVe(); return true; } await (x.ma === 'de_cho' ? cnaGuiCho(q.id) : cnaGui(q.id, x.ma)); return true; }
+  if (d.cnaCau) { const q = cau_(d.cnaCau), x = q && q.chon[+d.cnaChon]; if (!x) return true; if (q.traloi && q.traloi.chon === x.ma && !(q.con_lai > 0) && q.traloi.boi !== 'ai' && !(x.ma === 'de_cho' && (cnaConGo('q:' + q.id) || cnaTdMay(CNA.d, 'q:' + q.id)))) { v.doi = null; cnaVe(); return true; } await (x.ma === 'de_cho' ? cnaGuiCho(q.id) : cnaGui(q.id, x.ma)); return true; }
   if (d.cnaTheo) { const q = cau_(d.cnaTheo); if (!q) return true; const ds = q.dulieu.shop, o = v.theo[q.id] = {...((q.traloi || {}).them || {}), ...(v.theo[q.id] || {}), [ds[+d.cnaShop].ten_tep]: d.cnaTien}; if (ds.every(s => o[s.ten_tep])) await cnaGui(q.id, 'theo_shop', o); else cnaVe(); return true; }
   if (d.cnaMocau) { v.hoi = d.cnaMocau; cnaVe(); const b = $('#p04 .cna-h .cna-q.d :is(textarea,button)'); if (b) b.focus({preventScroll: true}); return true; }
   if (d.cnaKhac) { v.khac[d.cnaKhac] = 1; cnaVe(); return true; }
