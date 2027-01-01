@@ -1,6 +1,8 @@
 """Bài kiểm 0.12.10 – đóng bản (QĐ1104, QĐ1108, QĐ1112, QĐ1139, QĐ1140: "Có gì mới" anh duyệt nguyên văn): VERSION 0.12.10 + mục THAYDOI (Tóm tắt + 25 dòng).
 "Nâng dữ liệu: không" – lược đồ giữ bản 6. 0 CLI thật, 0 mạng.
 """
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -8,6 +10,7 @@ from maychu.dulieu import khoitao
 from maychu.hethong import capnhat
 
 GOC = Path(__file__).resolve().parents[2]
+MOC_01210 = "4466bb5"   # main 0.12.10; bản 0.12.11 kiểm ở kiemthu/ban01211/test_dongban_01211.py
 TOMTAT = 'Đọc tệp .xls, tìm mã viết kiểu nào cũng ra'
 DONG = [
     'Đọc được tệp Excel cũ (.xls) như .xlsx: ghi số, hỏi AI.',
@@ -38,12 +41,20 @@ DONG = [
 ]
 
 
+def doc_moc(tc, tep):
+    r = subprocess.run(["git", "show", MOC_01210 + ":" + tep], cwd=GOC, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        tc.skipTest("máy chạy không có commit mốc " + MOC_01210)
+    return r.stdout
+
+
+@unittest.skipUnless(shutil.which("git"), "máy không có git")
 class DongBan01210(unittest.TestCase):
     def test_version_01210(self):
-        self.assertEqual((GOC / "VERSION").read_text(encoding="utf-8").strip(), "0.12.10")
+        self.assertEqual(doc_moc(self, "VERSION").strip(), "0.12.10")
 
     def test_thaydoi_khop_version(self):
-        ds = capnhat.phan_tich_thaydoi((GOC / "THAYDOI.md").read_text(encoding="utf-8"))
+        ds = capnhat.phan_tich_thaydoi(doc_moc(self, "THAYDOI.md"))
         self.assertEqual([m["ban"] for m in ds[:2]], ["0.12.10", "0.12.9"])          # mục mới nhất đứng đầu
         muc = ds[0]
         self.assertIs(muc["nang_dulieu"], False)

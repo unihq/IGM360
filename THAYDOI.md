@@ -3,6 +3,12 @@
 Mỗi bản 01 mục, viết bằng lời thường. Phần mềm đọc tệp này để hiện "Có bản mới" ở Cài đặt, ngăn Cập nhật.
 Dòng "Tóm tắt:" ngắn (dưới 50 ký tự) hiện ở bảng lịch sử cập nhật; các dòng "- " hiện ở khối có gì mới.
 
+## 0.12.11
+Tóm tắt: Sửa lỗi ghi số khi bấm “Ghi nhận phần đã rõ”
+Nâng dữ liệu: không
+- Sửa lỗi bấm “Ghi nhận phần đã rõ” khi câu trả lời còn trong ô hoặc chưa áp dụng thì số vẫn được ghi theo cách hiểu cũ, ví dụ số ghi theo nghìn chưa nhân nghìn.
+- Sửa lỗi câu trả lời đã gõ bị mất khi bấm nút này.
+
 ## 0.12.10
 Tóm tắt: Đọc tệp .xls, tìm mã viết kiểu nào cũng ra
 Nâng dữ liệu: không
