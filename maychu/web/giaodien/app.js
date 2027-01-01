@@ -10105,8 +10105,8 @@ async function cnaGoi(ban, viec) {   // 01 việc mỗi lúc; người dùng đ�
   try { const d = await viec(); CNA.ban = false; if (CNA.lo === lo) { CNA.v.vua_doi = false; if (d) cnaNhan(d); cnaVe(); } }
   catch (e) { CNA.ban = false; if (CNA.lo !== lo) return; const ma = (e.ct || {}).loi; if (ma === 'so_da_doi') CNA.v.vua_doi = true; else cnaBaoLoi(e); cnaVe(); if (e.status !== 401 && !e.matKetNoi) await cnaNap(); else cnaHen(); } }
 const cnaDoc = () => cnaGoi('doc', () => api(cnaDuong('doc'), {}));
-const cnaChuaGui = k => { const o = (CNA.v.nhap[k] || '').trim(), t = cnaTdMay(CNA.d, k); return !!o && !(t && o === t.goc.trim()); };   // trong ô còn chữ máy chủ chưa nhận: để chờ thì giữ lại
-const cnaGui = (id, chon, them) => cnaGoi('tl', async () => { const d = await api(cnaDuong('traloi'), {cau: id, chon, them: them || null}); const v = CNA.v, giu = chon === 'de_cho' && (d.cau || []).some(q => q.id === id && cnaCho(q)); v.doi = null; v.hoi = giu ? id : null; if (!giu && !(chon === 'de_cho' && cnaChuaGui('q:' + id))) delete v.nhap['q:' + id]; delete v.nam[id]; delete v.theo[id]; return d; });
+const cnaConGo = k => { const t = cnaTdMay(CNA.d, k), o = CNA.v.nhap[k] ?? (t && t.trangthai === 'loi' ? t.goc : ''); return o.trim() ? o : ''; };   // chữ chưa gửi, câu AI chưa đọc được: để chờ thì ô vẫn mở, chữ còn nguyên
+const cnaGui = (id, chon, them) => cnaGoi('tl', async () => { const d = await api(cnaDuong('traloi'), {cau: id, chon, them: them || null}); const v = CNA.v, giu = chon === 'de_cho' && (d.cau || []).some(q => q.id === id && cnaCho(q)), con = !giu && chon === 'de_cho' && cnaConGo('q:' + id); v.doi = con ? id : null; v.hoi = giu ? id : null; if (con) v.nhap['q:' + id] = con; else if (!giu) delete v.nhap['q:' + id]; delete v.nam[id]; delete v.theo[id]; return d; });
 async function cnaGuiCho(id) {   // "Ghi nhận phần đã rõ": chữ chưa gửi thì gửi AI đọc; đã xóa câu gõ thì bỏ câu đó rồi mới ghi nhận; câu chưa áp dụng thì vẫn ở câu này, chữ đã gõ hiện lại trong ô (T1210-S1)
   const lo = CNA.lo, k = 'q:' + id, t = cnaTdMay(CNA.d, k), o = CNA.v.nhap[k], chu = (o || '').trim(), hoiLai = x => x.trangthai === 'hoi_lai' || x.loi_ma === 'chua_hieu';
   if (chu && !cnaTdKhoa(t) && !(t && hoiLai(t) && chu === t.goc.trim())) return cnaTdGui(k, chu, t && t.id);
@@ -10170,7 +10170,7 @@ async function nutCna(t, d) {
   const v = CNA.v; if (!CNA.lo || !v) return false; const cau_ = id => (CNA.d.cau || []).find(q => q.id === id);
   if ('cnaLui' in d) { cnaLui(); return true; }
   if (CNA.ban) return Object.keys(d).some(k => k.startsWith('cna'));
-  if (d.cnaCau) { const q = cau_(d.cnaCau), x = q && q.chon[+d.cnaChon]; if (!x) return true; if (q.traloi && q.traloi.chon === x.ma && !(q.con_lai > 0) && q.traloi.boi !== 'ai') { v.doi = null; cnaVe(); return true; } await (x.ma === 'de_cho' ? cnaGuiCho(q.id) : cnaGui(q.id, x.ma)); return true; }
+  if (d.cnaCau) { const q = cau_(d.cnaCau), x = q && q.chon[+d.cnaChon]; if (!x) return true; if (q.traloi && q.traloi.chon === x.ma && !(q.con_lai > 0) && q.traloi.boi !== 'ai' && !(x.ma === 'de_cho' && cnaConGo('q:' + q.id))) { v.doi = null; cnaVe(); return true; } await (x.ma === 'de_cho' ? cnaGuiCho(q.id) : cnaGui(q.id, x.ma)); return true; }
   if (d.cnaTheo) { const q = cau_(d.cnaTheo); if (!q) return true; const ds = q.dulieu.shop, o = v.theo[q.id] = {...((q.traloi || {}).them || {}), ...(v.theo[q.id] || {}), [ds[+d.cnaShop].ten_tep]: d.cnaTien}; if (ds.every(s => o[s.ten_tep])) await cnaGui(q.id, 'theo_shop', o); else cnaVe(); return true; }
   if (d.cnaMocau) { v.hoi = d.cnaMocau; cnaVe(); const b = $('#p04 .cna-h .cna-q.d :is(textarea,button)'); if (b) b.focus({preventScroll: true}); return true; }
   if (d.cnaKhac) { v.khac[d.cnaKhac] = 1; cnaVe(); return true; }

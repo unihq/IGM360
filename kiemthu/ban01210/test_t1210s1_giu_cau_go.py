@@ -157,7 +157,7 @@ class KiemGiuCauGo(NenGop):
         self.assertEqual(self.kho("gmv"), {("S2", NGAY[0]): 700})
 
     def test_chu_chua_gui_con_trong_o(self):
-        """Gói AI chưa dùng lại được, trang khác đã rõ: bấm nút thì trang đã rõ ghi được, chữ vừa gõ thêm còn nguyên. Gõ tiếp khi lệnh đang chạy cũng còn; chữ đã gửi thì ô trống."""
+        """Gói AI chưa dùng lại được, trang khác đã rõ: bấm nút thì trang đã rõ ghi được, ô vẫn mở, chữ vừa gõ thêm, câu AI chưa đọc được còn nguyên. Gõ tiếp khi lệnh đang chạy cũng còn; gửi xong thì ô trống."""
         k, moi, tiep = "q:CH8::Tiệm X", "là Shop B", "là Shop B, bỏ hàng 3"
         lo = self.moi(*HAI)
         self.go_(lo, "ai_loi")
@@ -165,14 +165,15 @@ class KiemGiuCauGo(NenGop):
         sau = self.bam_nut(lo)
         self.assertEqual((self.con(sau), sau["duoc_ghi"]), ([], True))
         khoa = d | {"tudo": d["tudo"] | {"loi_ma": "het_hanmuc", "dung_lai_luc": (muigio.bay() + timedelta(hours=1)).isoformat()}}
+        chua = d | {"tudo": d["tudo"] | {"loi_ma": "chua_hieu"}}
         nut = {"cnaCau": k[2:], "cnaChon": str(next(i for i, c in enumerate(d["cau"][0]["chon"]) if c["ma"] == "de_cho"))}
-        bam = BAM.replace("const [ma, y] = TRA.shift();", "if (x && VAO.v.tiep) CNA.v.nhap[VAO.v.k] = VAO.v.tiep; const [ma, y] = TRA.shift();", 1)
+        bam = BAM.replace("const [ma, y] = TRA.shift();", "if (x && VAO.v.tiep) CNA.v.nhap[VAO.v.k] = VAO.v.tiep; const [ma, y] = TRA.shift();", 1).replace("hoi: CNA.v.hoi", "hoi: CNA.v.hoi, doi: CNA.v.doi || null", 1)
         cho, gui = [[200, sau]], [[200, {"id": "9"}], [200, d]]
-        for ten, xem, go, them, tra, duong, con in (("khóa hạn mức", khoa, moi, None, cho, "traloi", {k: moi}), ("khóa hạn mức, chữ này đã gửi", khoa, GOC, None, cho, "traloi", {}),
+        for ten, xem, go, them, tra, duong, con in (("khóa hạn mức", khoa, moi, None, cho, "traloi", {k: moi}), ("khóa hạn mức, câu đã gửi", khoa, GOC, None, cho, "traloi", {k: GOC}), ("AI chưa hiểu câu đã gửi", chua, None, None, cho, "traloi", {k: GOC}),
                                                     ("gõ tiếp khi đang để chờ", khoa, moi, tiep, cho, "traloi", {k: tiep}), ("gõ tiếp khi đang gửi", d, moi, tiep, gui, "tudo", {k: tiep}), ("gửi xong", d, moi, None, gui, "tudo", {})):
             with self.subTest(ten):
-                r = json.loads(json.dumps(ve(xem, viec=bam, nut=[{"go": go, "k": k}, nut], tra=tra, tiep=them, k=k)).replace("\\u00a0", " "))
-                self.assertEqual((r["goi"][0][1].rsplit("/", 1)[1], r["nhap"]), (duong, con))
+                r = json.loads(json.dumps(ve(xem, viec=bam, nut=[*([{"go": go, "k": k}] if go else []), nut], tra=tra, tiep=them, k=k)).replace("\\u00a0", " "))
+                self.assertEqual((r["goi"][0][1].rsplit("/", 1)[1], r["nhap"], r["doi"]), (duong, con, k[2:] if con and duong == "traloi" else None))
 
 
 if __name__ == "__main__":
