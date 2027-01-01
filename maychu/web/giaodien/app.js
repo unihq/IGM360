@@ -10105,7 +10105,8 @@ async function cnaGoi(ban, viec) {   // 01 việc mỗi lúc; người dùng đ�
   try { const d = await viec(); CNA.ban = false; if (CNA.lo === lo) { CNA.v.vua_doi = false; if (d) cnaNhan(d); cnaVe(); } }
   catch (e) { CNA.ban = false; if (CNA.lo !== lo) return; const ma = (e.ct || {}).loi; if (ma === 'so_da_doi') CNA.v.vua_doi = true; else cnaBaoLoi(e); cnaVe(); if (e.status !== 401 && !e.matKetNoi) await cnaNap(); else cnaHen(); } }
 const cnaDoc = () => cnaGoi('doc', () => api(cnaDuong('doc'), {}));
-const cnaGui = (id, chon, them) => cnaGoi('tl', async () => { const d = await api(cnaDuong('traloi'), {cau: id, chon, them: them || null}); const v = CNA.v, giu = chon === 'de_cho' && (d.cau || []).some(q => q.id === id && cnaCho(q)); v.doi = null; v.hoi = giu ? id : null; if (!giu) delete v.nhap['q:' + id]; delete v.nam[id]; delete v.theo[id]; return d; });
+const cnaChuaGui = k => { const o = (CNA.v.nhap[k] || '').trim(), t = cnaTdMay(CNA.d, k); return !!o && !(t && o === t.goc.trim()); };   // trong ô còn chữ máy chủ chưa nhận: để chờ thì giữ lại
+const cnaGui = (id, chon, them) => cnaGoi('tl', async () => { const d = await api(cnaDuong('traloi'), {cau: id, chon, them: them || null}); const v = CNA.v, giu = chon === 'de_cho' && (d.cau || []).some(q => q.id === id && cnaCho(q)); v.doi = null; v.hoi = giu ? id : null; if (!giu && !(chon === 'de_cho' && cnaChuaGui('q:' + id))) delete v.nhap['q:' + id]; delete v.nam[id]; delete v.theo[id]; return d; });
 async function cnaGuiCho(id) {   // "Ghi nhận phần đã rõ": chữ chưa gửi thì gửi AI đọc; đã xóa câu gõ thì bỏ câu đó rồi mới ghi nhận; câu chưa áp dụng thì vẫn ở câu này, chữ đã gõ hiện lại trong ô (T1210-S1)
   const lo = CNA.lo, k = 'q:' + id, t = cnaTdMay(CNA.d, k), o = CNA.v.nhap[k], chu = (o || '').trim(), hoiLai = x => x.trangthai === 'hoi_lai' || x.loi_ma === 'chua_hieu';
   if (chu && !cnaTdKhoa(t) && !(t && hoiLai(t) && chu === t.goc.trim())) return cnaTdGui(k, chu, t && t.id);
@@ -10114,9 +10115,9 @@ async function cnaGuiCho(id) {   // "Ghi nhận phần đã rõ": chữ chưa g�
   if (hoiLai(y) && CNA.v.nhap[k] === undefined) { CNA.v.nhap[k] = y.goc; cnaVe(); }
   const e = $('#p04 [data-cna-tdap="' + CSS.escape(k) + '"]'); if (e) { e.scrollIntoView({block: 'center'}); e.focus({preventScroll: true}); } else cnaTdNhay(k, 1); }
 // ---- câu gõ tự do: gửi, áp dụng, đóng
-const cnaTdGui = (k, goc, tiep) => { const lo = CNA.lo, n = k.slice(2), q = k[0] === 'q' && CNA.d.cau.find(x => x.id === n); return cnaGoi('tl', async () => {
+const cnaTdGui = (k, goc, tiep) => { const lo = CNA.lo, o = CNA.v.nhap[k], n = k.slice(2), q = k[0] === 'q' && CNA.d.cau.find(x => x.id === n); return cnaGoi('tl', async () => {
   if (q && !cnaCho(q)) { await api(cnaDuong('traloi'), {cau: n, chon: null, them: null, ca: true}); if (CNA.lo !== lo) return null; Object.assign(CNA.v, {hoi: n, doi: null}); }      // câu đã trả lời: hỏi lại cả câu đó rồi mới nhận chữ vừa gõ
-  await api(cnaDuong('tudo'), {goc, ...(k[0] === 'q' ? {cau: n} : {phan: n}), ...(tiep ? {tiep} : {})}); if (CNA.lo !== lo) return null; delete CNA.v.nhap[k]; return api(cnaDuong('doc')); }); };
+  await api(cnaDuong('tudo'), {goc, ...(k[0] === 'q' ? {cau: n} : {phan: n}), ...(tiep ? {tiep} : {})}); if (CNA.lo !== lo) return null; if (CNA.v.nhap[k] === o) delete CNA.v.nhap[k]; return api(cnaDuong('doc')); }); };      // gõ tiếp khi đang gửi thì chữ mới còn nguyên
 const cnaTdAp = (t, k) => cnaGoi('tl', async () => { const d = await api(cnaDuong('tudo/' + encodeURIComponent(t.id) + '/apdung'), {dau_thu: t.dau_thu}); if (CNA.v) delete CNA.v.nhap[k]; return d; });
 function cnaTdNhay(k, cuon) { const o = $('#p04 textarea[data-cna-otd="' + CSS.escape(k) + '"]'); if (cuon) { const h = o || $('#p04 [data-cna-sua="' + CSS.escape(k) + '"]'); if (h) h.scrollIntoView({block: 'center'}); } if (o) { o.focus({preventScroll: true}); o.setSelectionRange(o.value.length, o.value.length); } }
 async function cnaTdMoDong(k) {   // bấm lần nữa, hoặc Đóng: bỏ câu gõ đang làm dở

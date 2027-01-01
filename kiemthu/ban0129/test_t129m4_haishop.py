@@ -70,12 +70,18 @@ class KiemHaiShop(NenBang):
                         self.assertEqual({k: v for k, v in so.items() if k[0] == "S1"}.items() - self.A.items(), set())
                         self.assertIn(("S1", "14" if "tu" in cho else "15"), so)
 
+    def bo_sua(self, lo, t):
+        """Còn câu ở "Sửa cách hiểu" chưa áp dụng: bấm ghi thì từ chối, không số nào vào sổ (QĐ1158); bấm Đóng thì hết chặn."""
+        r = self.goi_api(lo, "ghi", {"dau_xem": self.xem(lo)["dau_xem"]})
+        self.assertEqual((r.status_code, r.json()["detail"], self.so_kho()), (409, {"loi": "con_cau_hoi"}, {}))
+        self.goi_tudo(lo, f"/{t['id']}/bo", {})
+
     def test_khong_ap_thi_so_giu_nguyen(self):
-        """Máy hỏi rồi mà người nạp ghi luôn, không đáp: số từng shop như trước câu gõ."""
+        """Máy hỏi rồi mà người nạp không đáp: bấm ghi thì từ chối (QĐ1158); bỏ câu gõ thì ghi được, số từng shop như trước câu gõ."""
         for kieu in KIEU:
             with self.subTest(kieu=kieu):
                 lo = self.san(kieu, None)
-                self.go_y(lo, "ngày 14/12 là Shop A", [x("shop", D1, shop="Shop A")], phan="p1")
+                self.bo_sua(lo, self.go_y(lo, "ngày 14/12 là Shop A", [x("shop", D1, shop="Shop A")], phan="p1"))
                 self.assertEqual(self.so(lo), self.A | self.B)
 
     def test_neu_ten_thi_lay_lai(self):
@@ -155,6 +161,7 @@ class KiemHaiShop(NenBang):
                         if nhan:          # 02 shop vào chung Shop A: trùng ngày nên máy hỏi tiếp, đủ 06 dòng
                             self.assertEqual(sum(y["so_dong"] for y in t["thu"] if y["shop"] == "S1"), 2 * len(hai))
                         else:
+                            self.bo_sua(lo, t)
                             self.assertEqual({k: v for k, v in self.so(lo).items() if k[0] == "S2"}, self.B)
 
     def test_dap_khong_chi_ra_shop(self):
@@ -182,6 +189,7 @@ class KiemHaiShop(NenBang):
                 self.assertEqual((t["trangthai"], t["hoi"]), ("hoi_lai", HOI))
                 t = self.go(lo, "không biết", tt(x("shop", shop="Shop A")), tt(x("shop", {"ten": "Shop B"}, shop="Shop A")), phan="p1", tiep=t["id"])
                 self.assertEqual((t["trangthai"], t["loi_ma"], len(self.goi)), ("loi", "chua_hieu", 1))
+                self.bo_sua(lo, t)
                 self.assertEqual({k: v for k, v in self.so(lo).items() if k[0] == "S2"}, self.B)
 
     def test_dap_ten_kem_con_lai(self):

@@ -3,12 +3,15 @@
 Đang chờ "Đúng, áp dụng" hoặc AI đang hỏi lại: câu hỏi còn nguyên. AI lỗi, chưa hiểu: cả trang đang hỏi chờ, trang khác đã rõ vẫn ghi; không có trang khác thì câu hỏi còn nguyên."""
 import json
 import unittest
+from datetime import timedelta
 
 from kiemthu.ban0129.test_t129m4_gopcau import NenGop
+from kiemthu.ban0129.test_t129m4_man04 import ve
+from kiemthu.ban0129.test_t129m4_traloikhac import BAM
 from kiemthu.ban0129.test_t129tdb_dichcau import ht
 from kiemthu.ban0129.test_t129tdc_thu import x
 from kiemthu.ban0129.test_t129tdd_caugo import tt
-from maychu.dulieu import ketnoi
+from maychu.dulieu import ketnoi, muigio
 from maychu.hethong import doctep
 
 NGAY = ("2026-12-14", "2026-12-15")
@@ -152,6 +155,24 @@ class KiemGiuCauGo(NenGop):
         self.goi_tudo(lo, f"/{t['id']}/bo", {})
         self.ghi(lo)
         self.assertEqual(self.kho("gmv"), {("S2", NGAY[0]): 700})
+
+    def test_chu_chua_gui_con_trong_o(self):
+        """Gói AI chưa dùng lại được, trang khác đã rõ: bấm nút thì trang đã rõ ghi được, chữ vừa gõ thêm còn nguyên. Gõ tiếp khi lệnh đang chạy cũng còn; chữ đã gửi thì ô trống."""
+        k, moi, tiep = "q:CH8::Tiệm X", "là Shop B", "là Shop B, bỏ hàng 3"
+        lo = self.moi(*HAI)
+        self.go_(lo, "ai_loi")
+        d = self.xem(lo)
+        sau = self.bam_nut(lo)
+        self.assertEqual((self.con(sau), sau["duoc_ghi"]), ([], True))
+        khoa = d | {"tudo": d["tudo"] | {"loi_ma": "het_hanmuc", "dung_lai_luc": (muigio.bay() + timedelta(hours=1)).isoformat()}}
+        nut = {"cnaCau": k[2:], "cnaChon": str(next(i for i, c in enumerate(d["cau"][0]["chon"]) if c["ma"] == "de_cho"))}
+        bam = BAM.replace("const [ma, y] = TRA.shift();", "if (x && VAO.v.tiep) CNA.v.nhap[VAO.v.k] = VAO.v.tiep; const [ma, y] = TRA.shift();", 1)
+        cho, gui = [[200, sau]], [[200, {"id": "9"}], [200, d]]
+        for ten, xem, go, them, tra, duong, con in (("khóa hạn mức", khoa, moi, None, cho, "traloi", {k: moi}), ("khóa hạn mức, chữ này đã gửi", khoa, GOC, None, cho, "traloi", {}),
+                                                    ("gõ tiếp khi đang để chờ", khoa, moi, tiep, cho, "traloi", {k: tiep}), ("gõ tiếp khi đang gửi", d, moi, tiep, gui, "tudo", {k: tiep}), ("gửi xong", d, moi, None, gui, "tudo", {})):
+            with self.subTest(ten):
+                r = json.loads(json.dumps(ve(xem, viec=bam, nut=[{"go": go, "k": k}, nut], tra=tra, tiep=them, k=k)).replace("\\u00a0", " "))
+                self.assertEqual((r["goi"][0][1].rsplit("/", 1)[1], r["nhap"]), (duong, con))
 
 
 if __name__ == "__main__":

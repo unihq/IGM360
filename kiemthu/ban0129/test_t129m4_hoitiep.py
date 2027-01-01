@@ -68,17 +68,20 @@ class KiemChuoi(NenGop):
 
 
     def test_ghi_giua_chuoi(self):
-        """Ca 12: đang hỏi thì phần đã rõ vẫn ghi được; bấm Đổi thấy lại chuỗi, trả lời xong ghi thêm, không ghi trùng (QĐ955, QĐ956)."""
+        """Ca 12: AI đang hỏi mà bấm để chờ thì vẫn ở câu đó, chuỗi còn nguyên, chưa ghi (QĐ1158); bỏ câu gõ thì phần đã rõ ghi được; trả lời xong ghi thêm, không ghi trùng (QĐ955, QĐ956)."""
         lo, i = self.dt2()
         t = self.go(lo, "tiền khách trả lại", CAU, cau=i)
         self.assertEqual(self.xem(lo)["tudo"]["chuoi"], t["chuoi"])
         m = self.tra(lo, i, "de_cho")
-        self.assertTrue(m["duoc_ghi"])
+        self.assertEqual((m["duoc_ghi"], m["tudo"]["trangthai"], m["tudo"]["chuoi"]), (False, "hoi_lai", t["chuoi"]))
+        self.ghi(lo, 409)
+        self.assertEqual(self.so_kho(), {})
+        self.goi_tudo(lo, f"/{t['id']}/bo", {})
+        self.assertTrue(self.tra(lo, i, "de_cho")["duoc_ghi"])
         self.ghi(lo)
         self.assertEqual((len(self.kho("gmv")), self.kho(HOAN)), (2, {}))
-        m = self.tra(lo, i, None)
-        self.assertEqual((m["tudo"]["trangthai"], m["tudo"]["chuoi"]), ("hoi_lai", t["chuoi"]))
-        t = self.go(lo, "nghìn", tt(la(HOAN), NGHIN), cau=i, tiep=m["tudo"]["id"])
+        self.tra(lo, i, None)
+        t = self.go(lo, "tiền khách trả lại, số theo nghìn", tt(la(HOAN), NGHIN), cau=i)
         self.ap(lo, t)
         self.ghi(lo, ghi_lai=True)
         self.assertEqual((sorted(self.kho(HOAN).values()), [*self.kho("gmv").values()]), ([30000, 45000], [100000, 100000]))

@@ -153,8 +153,10 @@ class KiemLoaiCot(NenBang):
         lo = self.nap_la(CO_GMV, ("Số tiền (RM)", "GMV (RM)"), ("?", "gmv"))
         t = self.go(lo, "phí vận chuyển", {"loi": "không gọi được AI", "bo_qua": [{"lydo": "hết hạn mức"}]}, ma="CH2")
         self.assertEqual((t["trangthai"], t["goc"]), ("loi", "phí vận chuyển"))
-        m = self.tra(lo, CH2, "de_cho")
-        self.ghi_so(lo, m, S1("gmv", (1000, 1100, 1200)))
+        m = self.tra(lo, CH2, "de_cho")          # tệp chỉ có 01 trang: câu gõ còn nguyên, chưa ghi; bỏ câu gõ thì ghi được phần đã rõ (QĐ1158)
+        self.assertEqual((m["duoc_ghi"], m["tudo"]["goc"], self.so_kho()), (False, "phí vận chuyển", {}))
+        self.goi_tudo(lo, f"/{t['id']}/bo", {})
+        self.ghi_so(lo, self.tra(lo, CH2, "de_cho"), S1("gmv", (1000, 1100, 1200)))
 
     def test_h_co_chu_noi_ro_thi_khong_hoi(self):
         self.assertEqual(self.hoi(self.xem(self.nap_la(td=("GMV (RM)",), truong=("gmv",), ten="doanh thu.csv"))), [])
