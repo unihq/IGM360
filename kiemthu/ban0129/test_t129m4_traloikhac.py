@@ -194,7 +194,7 @@ class KiemHoiTiep(NenMan):
         lo = self.nap_doc(*BA_NGAY, (4, "Shop A", 40, 1))
         self.dap(lo, ("là shop kia", ht("Đó là shop nào?", "Shop A", chua_ro=True)), ("không nhớ", ht("Tháng trước là shop nào?", chua_ro=True)))
         x_ = self.xem(lo)
-        self.man_(x_, co=("Đã nhận câu trả lời “là shop kia”", "“không nhớ”", "Chưa đủ rõ để ghi 03 hàng của “Tiệm X”. Gõ thêm hoặc ghi nhận phần đã rõ.", "Gửi"), khong=("Tháng trước",))
+        self.man_(x_, co=("Đã nhận câu trả lời “là shop kia”", "“không nhớ”", "Chưa đủ rõ để ghi 03 hàng của “Tiệm X”. Gõ thêm hoặc chọn nút có sẵn.", "Gửi"), khong=("Tháng trước", "hoặc ghi nhận"))      # QĐ1158
         self.assertNotIn("data-cna-tdgoiy", ve(x_))
         self.assertRegex(ve(x_), r"<textarea[^>]*></textarea>")
         q = x_["cau"][0] | {"con_ro": False}

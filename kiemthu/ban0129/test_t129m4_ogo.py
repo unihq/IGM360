@@ -96,8 +96,8 @@ class KiemMoSan(NenOgo):
         """Hết hạn mức, AI lỗi: chữ đã gõ còn nguyên trong ô, gửi lại được; chưa hiểu: chữ đã gõ nằm ở phần đã đáp, ô trống (QĐ1002). Không nhắc tới nút có sẵn."""
         d = self.them_cho(self.xem(self.hai_cot()))
         go = {"id": "g", "cau": d["cau"][0]["id"], "phan": None, "goc": "tiền gì đó", "trangthai": "loi", "hieu": [], "thu": [], "hoi": None, "dung_lai_luc": None}
-        for them, mong in (({"loi_ma": "chua_hieu", "chuoi": [{"hoi": None, "goi_y": [], "goc": "tiền gì đó"}]}, "Chưa hiểu câu này. Gõ câu khác hoặc ghi nhận phần đã rõ."), ({"loi_ma": "ai_loi"}, "AI đang lỗi. Câu trả lời còn nguyên, gửi lại hoặc ghi nhận phần đã rõ."),
-                           ({"loi_ma": "het_hanmuc", "dung_lai_luc": "2026-12-22T14:00:00+07:00"}, "Gói AI đã hết hạn mức, dùng lại được lúc 14:00. Câu trả lời còn nguyên.")):      # QĐ991
+        for them, mong in (({"loi_ma": "chua_hieu", "chuoi": [{"hoi": None, "goi_y": [], "goc": "tiền gì đó"}]}, "Chưa hiểu câu này. Gõ rõ hơn: cột nào, hàng nào, là số gì."), ({"loi_ma": "ai_loi"}, "AI đang lỗi. Câu trả lời còn nguyên, gửi lại sau ít phút."),
+                           ({"loi_ma": "het_hanmuc", "dung_lai_luc": "2026-12-22T14:00:00+07:00"}, "Gói AI đã hết hạn mức, dùng lại được lúc 14:00. Câu trả lời còn nguyên.")):      # QĐ991; không mời bấm nút không ghi được: QĐ1158
             with self.subTest(mong):
                 self.man_(d | {"tudo": go | them}, co=(mong, "Ghi nhận phần đã rõ"), khong=("nút có sẵn", "Đóng"))
                 h = ve(d | {"tudo": go | them})
